@@ -8,11 +8,14 @@
  *   PG_POOL_MAX   Postgres connections (default 5)
  *   DATABASE_CA_CERT  optional PEM to verify the database's TLS certificate
  *   WEB_DIST      built web app to serve (default ../web/dist, if built)
+ *   KEEPALIVE_HOURS  how often to check in with Postgres so a free Supabase
+ *                 project doesn't pause (default 6; 0 = off)
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app';
 import { createDb } from './db';
+import { startKeepalive } from './keepalive';
 
 // A .env at the repo root (git-ignored) is loaded if present; real environment variables win.
 const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
@@ -29,7 +32,10 @@ const port = Number(process.env.PORT ?? 3001);
 await app.listen({ port, host: '0.0.0.0' });
 app.log.info(`Database: ${db.kind === 'pglite' ? `PGlite at ${url}` : `Postgres at ${new URL(url).host}`}`);
 
+const stopKeepalive = startKeepalive(db, (m) => app.log.info(m));
+
 const shutdown = async () => {
+  stopKeepalive();
   scheduler.stop();
   await app.close();
   await db.close();
