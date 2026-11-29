@@ -7,13 +7,14 @@ import { constants as zlib, gzipSync } from 'node:zlib';
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import Fastify from 'fastify';
 import { Scheduler } from './advance';
-import { userFromToken } from './auth';
+import { newId, userFromToken } from './auth';
 import type { Db } from './db';
 import { subscribe } from './events';
 import { leagueMeta, readLeague, readLeagueJson } from './state';
 import { authRouter } from './routers/auth';
 import { dataRouter } from './routers/data';
-import { leaguesRouter } from './routers/leagues';
+import { ImportError, IMPORT_MAX_BYTES, importLeague } from './leagueimport';
+import { inviteCode, leaguesRouter } from './routers/leagues';
 import { lifeRouter } from './routers/life';
 import { offseasonRouter } from './routers/offseason';
 import { simRouter } from './routers/sim';
@@ -131,6 +132,26 @@ export async function buildApp(opts: { db: Db; scheduler?: Scheduler; logger?: b
       .header('Content-Disposition', `attachment; filename="${file}"`)
       .header('Cache-Control', 'no-store')
       .send(gzipSync(json));
+  });
+  // Anyone signed in: rebuild a league from its export file (the raw file is the request body, gzipped or not).
+  app.register(async (scope) => {
+    scope.addContentTypeParser(['application/octet-stream', 'application/gzip', 'application/json'], { parseAs: 'buffer', bodyLimit: IMPORT_MAX_BYTES }, (_req, body, done) =>
+      done(null, body),
+    );
+    scope.post<{ Querystring: { name?: string } }>('/api/leagues/import', { bodyLimit: IMPORT_MAX_BYTES }, async (req, reply) => {
+      const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+      const user = await userFromToken(opts.db, bearer || req.cookies[SESSION_COOKIE] || undefined);
+      if (!user) return reply.code(401).send({ error: 'Sign in first' });
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return reply.code(400).send({ error: 'Choose a league file to import' });
+      try {
+        const res = await importLeague(opts.db, user.id, req.body, { name: req.query.name, newId: () => newId('lg'), inviteCode });
+        await scheduler.sync(res.id);
+        return res;
+      } catch (e) {
+        if (e instanceof ImportError) return reply.code(400).send({ error: e.message });
+        throw e;
+      }
+    });
   });
   if (opts.webDist && existsSync(join(opts.webDist, 'index.html'))) {
     // Production: one service serves both the API and the built web app.

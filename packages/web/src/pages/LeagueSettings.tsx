@@ -38,7 +38,8 @@ export function LeagueSettings() {
           <Card title="League data">
             <p className="text-sm text-ice-300">
               Download the whole league as a JSON file: every player, stat, contract, trade and past season. (The league is stored compressed in the
-              database, so this is the way to look inside it or keep a backup.)
+              database, so this is the way to look inside it or keep a backup.) Keep the file somewhere safe: <span className="font-semibold">Import a league</span> on
+              the Leagues page rebuilds the league from it, should the database ever be lost.
             </p>
             <p className="mt-2 text-xs text-warn">
               The file includes what the game hides from managers: true potentials and every team's scouting. If you also manage a team, opening it

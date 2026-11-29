@@ -38,7 +38,7 @@ describe('phase 42: watching undrafted players from the stats page', () => {
     expect(after.watchCount).toBe(1);
     // He's on the same watchlist the draft class uses.
     const cls = await c.life.draftClass({ leagueId });
-    expect(cls.players.find((p) => p.id === top.id)?.watched).toBe(true);
+    expect(cls!.players.find((p) => p.id === top.id)?.watched).toBe(true);
     await c.offseason.setWatch({ leagueId, playerId: top.id, watched: false });
     expect((await c.data.minorLeaders({ leagueId, scope: 'undrafted' })).watchCount).toBe(0);
     const pros = await c.data.minorLeaders({ leagueId, scope: 'prospects' });

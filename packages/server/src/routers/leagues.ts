@@ -36,7 +36,7 @@ function validateAdvance(adv: AdvanceMode) {
   }
 }
 
-const inviteCode = () => randomBytes(4).toString('hex').toUpperCase();
+export const inviteCode = () => randomBytes(4).toString('hex').toUpperCase();
 
 export const leaguesRouter = router({
   mine: authedProcedure.query(async ({ ctx }) => {
