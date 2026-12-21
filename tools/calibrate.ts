@@ -5,17 +5,19 @@
  *
  *   npm run calibrate -- [seasons=10]   (fewer seasons → noisier league-leader maxima)
  */
-import { advanceToEndOfSeason, generateLeague, overall, standings, type League } from '../packages/sim-core/src/index';
+import { advanceToEndOfSeason, generateLeague, overall, standings, type GameSummary, type League } from '../packages/sim-core/src/index';
 
-interface Target {
+export interface Target {
   label: string;
+  /** 'game': worked out from single games' box scores alone (check-match.ts uses only these). */
+  scope?: 'game';
   nhl: number;
   tol: number; // acceptable absolute deviation
   fmt?: (x: number) => string;
   get: (m: Metrics) => number;
 }
 
-interface Metrics {
+export interface Metrics {
   teamGames: number;
   games: number;
   goals: number;
@@ -64,22 +66,22 @@ const f3 = (x: number) => x.toFixed(3);
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
 
-const TARGETS: Target[] = [
-  { label: 'Goals / team / game', nhl: 3.05, tol: 0.15, fmt: f2, get: (m) => (m.goals - m.so) / m.teamGames },
-  { label: 'Shots on goal / team / game', nhl: 28.8, tol: 1.2, fmt: f1, get: (m) => m.shots / m.teamGames },
-  { label: 'Shot attempts / team / game', nhl: 57, tol: 4, fmt: f1, get: (m) => m.attempts / m.teamGames },
-  { label: 'League save % (non-EN)', nhl: 0.901, tol: 0.004, fmt: f3, get: (m) => m.savesNonEN / m.shotsAgainstNonEN },
-  { label: 'Power plays / team / game', nhl: 3.0, tol: 0.35, fmt: f2, get: (m) => m.ppOpps / m.teamGames },
-  { label: 'Power-play %', nhl: 0.21, tol: 0.02, fmt: pct, get: (m) => m.ppGoals / m.ppOpps },
-  { label: 'Short-handed goals / team / game', nhl: 0.07, tol: 0.04, fmt: f2, get: (m) => m.shGoals / m.teamGames },
-  { label: 'Empty-net goals / game', nhl: 0.24, tol: 0.08, fmt: f2, get: (m) => m.enGoals / m.games },
-  { label: 'Assists per goal', nhl: 1.7, tol: 0.08, fmt: f2, get: (m) => m.assists / (m.goals - m.so) },
-  { label: 'Hits / team / game', nhl: 22, tol: 3, fmt: f1, get: (m) => m.hits / m.teamGames },
-  { label: 'Blocked shots / team / game', nhl: 14, tol: 2, fmt: f1, get: (m) => m.blocks / m.teamGames },
-  { label: 'PIM / team / game', nhl: 7.5, tol: 1.5, fmt: f1, get: (m) => m.pim / m.teamGames },
-  { label: 'Games to overtime', nhl: 0.23, tol: 0.03, fmt: pct, get: (m) => m.ot / m.games },
-  { label: 'Games to shootout', nhl: 0.075, tol: 0.025, fmt: pct, get: (m) => m.so / m.games },
-  { label: 'Home win %', nhl: 0.54, tol: 0.02, fmt: pct, get: (m) => m.homeWins / m.games },
+export const TARGETS: Target[] = [
+  { label: 'Goals / team / game', scope: 'game', nhl: 3.05, tol: 0.15, fmt: f2, get: (m) => (m.goals - m.so) / m.teamGames },
+  { label: 'Shots on goal / team / game', scope: 'game', nhl: 28.8, tol: 1.2, fmt: f1, get: (m) => m.shots / m.teamGames },
+  { label: 'Shot attempts / team / game', scope: 'game', nhl: 57, tol: 4, fmt: f1, get: (m) => m.attempts / m.teamGames },
+  { label: 'League save % (non-EN)', scope: 'game', nhl: 0.901, tol: 0.004, fmt: f3, get: (m) => m.savesNonEN / m.shotsAgainstNonEN },
+  { label: 'Power plays / team / game', scope: 'game', nhl: 3.0, tol: 0.35, fmt: f2, get: (m) => m.ppOpps / m.teamGames },
+  { label: 'Power-play %', scope: 'game', nhl: 0.21, tol: 0.02, fmt: pct, get: (m) => m.ppGoals / m.ppOpps },
+  { label: 'Short-handed goals / team / game', scope: 'game', nhl: 0.07, tol: 0.04, fmt: f2, get: (m) => m.shGoals / m.teamGames },
+  { label: 'Empty-net goals / game', scope: 'game', nhl: 0.24, tol: 0.08, fmt: f2, get: (m) => m.enGoals / m.games },
+  { label: 'Assists per goal', scope: 'game', nhl: 1.7, tol: 0.08, fmt: f2, get: (m) => m.assists / (m.goals - m.so) },
+  { label: 'Hits / team / game', scope: 'game', nhl: 22, tol: 3, fmt: f1, get: (m) => m.hits / m.teamGames },
+  { label: 'Blocked shots / team / game', scope: 'game', nhl: 14, tol: 2, fmt: f1, get: (m) => m.blocks / m.teamGames },
+  { label: 'PIM / team / game', scope: 'game', nhl: 7.5, tol: 1.5, fmt: f1, get: (m) => m.pim / m.teamGames },
+  { label: 'Games to overtime', scope: 'game', nhl: 0.23, tol: 0.03, fmt: pct, get: (m) => m.ot / m.games },
+  { label: 'Games to shootout', scope: 'game', nhl: 0.075, tol: 0.025, fmt: pct, get: (m) => m.so / m.games },
+  { label: 'Home win %', scope: 'game', nhl: 0.54, tol: 0.02, fmt: pct, get: (m) => m.homeWins / m.games },
   { label: 'Best team points', nhl: 122, tol: 10, fmt: f1, get: (m) => mean(m.ptsMax) },
   { label: 'Worst team points', nhl: 58, tol: 8, fmt: f1, get: (m) => mean(m.ptsMin) },
   { label: 'Team points std. dev.', nhl: 14, tol: 3, fmt: f1, get: (m) => mean(m.ptsSd) },
@@ -102,8 +104,8 @@ const TARGETS: Target[] = [
   { label: 'Worst goalie save % (min 40 GP)', nhl: 0.885, tol: 0.008, fmt: f3, get: (m) => mean(m.worstSvPct) },
 ];
 
-export function collect(leagues: League[]): Metrics {
-  const m: Metrics = {
+export function emptyMetrics(): Metrics {
+  return {
     teamGames: 0, games: 0, goals: 0, enGoals: 0, shots: 0, attempts: 0, ppOpps: 0, ppGoals: 0, shGoals: 0,
     hits: 0, blocks: 0, pim: 0, ot: 0, so: 0, homeWins: 0, assists: 0, savesNonEN: 0, shotsAgainstNonEN: 0,
     ptsMax: [], ptsMin: [], ptsSd: [], topPoints: [], topGoals: [], topAssists: [], topDToi: [], topFToi: [],
@@ -111,36 +113,41 @@ export function collect(leagues: League[]): Metrics {
     injuries: 0, manGamesLost: 0, teamSeasons: 0, seriesGames: 0, series: 0, playoffGames: 0, playoffOT: 0,
     backupStarts: 0, goalieStarts: 0,
   };
+}
+
+/** Add one game's box score to the game-level totals. */
+export function addGame(m: Metrics, r: Pick<GameSummary, 'homeScore' | 'awayScore' | 'overtime' | 'shootout' | 'box'>) {
+  const b = r.box;
+  m.games++;
+  m.teamGames += 2;
+  m.goals += r.homeScore + r.awayScore;
+  if (r.overtime) m.ot++;
+  if (r.shootout) m.so++;
+  if (r.homeScore > r.awayScore) m.homeWins++;
+  for (const side of [b.home, b.away]) {
+    m.shots += side.shots;
+    m.attempts += side.attempts;
+    m.ppOpps += side.ppOpps;
+    m.ppGoals += side.ppGoals;
+    m.hits += side.hits;
+    m.blocks += side.blocks;
+    m.pim += side.pim;
+  }
+  for (const goal of b.goals) {
+    m.assists += goal.assists.length;
+    if (goal.strength === 'EN') m.enGoals++;
+    if (goal.strength === 'SH') m.shGoals++;
+  }
+  for (const gl of Object.values(b.goalies)) {
+    m.savesNonEN += gl.sa - gl.ga;
+    m.shotsAgainstNonEN += gl.sa;
+  }
+}
+
+export function collect(leagues: League[]): Metrics {
+  const m = emptyMetrics();
   for (const L of leagues) {
-    for (const g of L.schedule) {
-      const r = g.result;
-      if (!r) continue;
-      const b = r.box;
-      m.games++;
-      m.teamGames += 2;
-      m.goals += r.homeScore + r.awayScore;
-      if (r.overtime) m.ot++;
-      if (r.shootout) m.so++;
-      if (r.homeScore > r.awayScore) m.homeWins++;
-      for (const side of [b.home, b.away]) {
-        m.shots += side.shots;
-        m.attempts += side.attempts;
-        m.ppOpps += side.ppOpps;
-        m.ppGoals += side.ppGoals;
-        m.hits += side.hits;
-        m.blocks += side.blocks;
-        m.pim += side.pim;
-      }
-      for (const goal of b.goals) {
-        m.assists += goal.assists.length;
-        if (goal.strength === 'EN') m.enGoals++;
-        if (goal.strength === 'SH') m.shGoals++;
-      }
-      for (const gl of Object.values(b.goalies)) {
-        m.savesNonEN += gl.sa - gl.ga;
-        m.shotsAgainstNonEN += gl.sa;
-      }
-    }
+    for (const g of L.schedule) if (g.result) addGame(m, g.result);
     // Injuries and man-games lost (regular season only).
     m.teamSeasons += Object.keys(L.teams).length;
     const teamDays = new Map<string, number[]>();
@@ -205,12 +212,16 @@ export function collect(leagues: League[]): Metrics {
   return m;
 }
 
-export function report(m: Metrics) {
+/**
+ * Print each target against the metrics. `targets` picks which (all by default);
+ * `loose` widens every tolerance to at least that fraction of the NHL figure.
+ */
+export function report(m: Metrics, targets: Target[] = TARGETS, loose = 0) {
   let ok = 0;
-  const rows = TARGETS.map((t) => {
+  const rows = targets.map((t) => {
     const v = t.get(m);
     const fmt = t.fmt ?? f2;
-    const good = Math.abs(v - t.nhl) <= t.tol;
+    const good = Math.abs(v - t.nhl) <= Math.max(t.tol, loose * Math.abs(t.nhl));
     if (good) ok++;
     return { stat: t.label, sim: fmt(v), nhl: fmt(t.nhl), status: good ? 'OK' : v > t.nhl ? 'HIGH' : 'LOW' };
   });

@@ -1,0 +1,3890 @@
+{
+  "kind": "MatchResult",
+  "schemaVersion": 1,
+  "matchId": "league-2026:2026:244",
+  "seed": 3636759481,
+  "producer": {
+    "name": "stat-sim",
+    "version": "1"
+  },
+  "difficulty": "pro",
+  "controlledSide": null,
+  "homeScore": 3,
+  "awayScore": 4,
+  "overtime": false,
+  "shootout": false,
+  "box": {
+    "home": {
+      "goals": 3,
+      "shots": 25,
+      "attempts": 53,
+      "hits": 20,
+      "blocks": 15,
+      "pim": 23,
+      "ppGoals": 0,
+      "ppOpps": 4,
+      "fow": 40,
+      "periodGoals": [
+        1,
+        0,
+        2
+      ]
+    },
+    "away": {
+      "goals": 4,
+      "shots": 32,
+      "attempts": 52,
+      "hits": 16,
+      "blocks": 12,
+      "pim": 13,
+      "ppGoals": 1,
+      "ppOpps": 7,
+      "fow": 31,
+      "periodGoals": [
+        2,
+        0,
+        2
+      ]
+    },
+    "overtime": false,
+    "shootout": false,
+    "goals": [
+      {
+        "period": 1,
+        "time": 205,
+        "teamId": "BHM",
+        "scorer": "p326",
+        "assists": [
+          "p327"
+        ],
+        "strength": "PP"
+      },
+      {
+        "period": 1,
+        "time": 373,
+        "teamId": "BHM",
+        "scorer": "p336",
+        "assists": [
+          "p340",
+          "p339"
+        ],
+        "strength": "EV"
+      },
+      {
+        "period": 1,
+        "time": 378,
+        "teamId": "PRV",
+        "scorer": "p367",
+        "assists": [
+          "p366",
+          "p357"
+        ],
+        "strength": "EV"
+      },
+      {
+        "period": 3,
+        "time": 122,
+        "teamId": "BHM",
+        "scorer": "p344",
+        "assists": [
+          "p332"
+        ],
+        "strength": "EV"
+      },
+      {
+        "period": 3,
+        "time": 123,
+        "teamId": "PRV",
+        "scorer": "p352",
+        "assists": [
+          "p366"
+        ],
+        "strength": "EV"
+      },
+      {
+        "period": 3,
+        "time": 231,
+        "teamId": "BHM",
+        "scorer": "p339",
+        "assists": [
+          "p340",
+          "p334"
+        ],
+        "strength": "EV"
+      },
+      {
+        "period": 3,
+        "time": 534,
+        "teamId": "PRV",
+        "scorer": "p350",
+        "assists": [
+          "p363"
+        ],
+        "strength": "EV"
+      }
+    ],
+    "penalties": [
+      {
+        "period": 1,
+        "time": 128,
+        "teamId": "PRV",
+        "playerId": "p367",
+        "minutes": 2,
+        "infraction": "Interference"
+      },
+      {
+        "period": 1,
+        "time": 168,
+        "teamId": "PRV",
+        "playerId": "p349",
+        "minutes": 2,
+        "infraction": "Hooking"
+      },
+      {
+        "period": 1,
+        "time": 471,
+        "teamId": "BHM",
+        "playerId": "p344",
+        "minutes": 2,
+        "infraction": "Tripping"
+      },
+      {
+        "period": 1,
+        "time": 1136,
+        "teamId": "PRV",
+        "playerId": "p349",
+        "minutes": 2,
+        "infraction": "High-sticking"
+      },
+      {
+        "period": 2,
+        "time": 21,
+        "teamId": "PRV",
+        "playerId": "p368",
+        "minutes": 2,
+        "infraction": "Cross-checking"
+      },
+      {
+        "period": 2,
+        "time": 615,
+        "teamId": "BHM",
+        "playerId": "p343",
+        "minutes": 2,
+        "infraction": "Hooking"
+      },
+      {
+        "period": 2,
+        "time": 761,
+        "teamId": "PRV",
+        "playerId": "p350",
+        "minutes": 2,
+        "infraction": "High-sticking"
+      },
+      {
+        "period": 2,
+        "time": 898,
+        "teamId": "PRV",
+        "playerId": "p356",
+        "minutes": 2,
+        "infraction": "Holding"
+      },
+      {
+        "period": 2,
+        "time": 1149,
+        "teamId": "PRV",
+        "playerId": "p363",
+        "minutes": 5,
+        "infraction": "Fighting"
+      },
+      {
+        "period": 2,
+        "time": 1149,
+        "teamId": "BHM",
+        "playerId": "p343",
+        "minutes": 5,
+        "infraction": "Fighting"
+      },
+      {
+        "period": 3,
+        "time": 248,
+        "teamId": "BHM",
+        "playerId": "p333",
+        "minutes": 2,
+        "infraction": "Holding the stick"
+      },
+      {
+        "period": 3,
+        "time": 259,
+        "teamId": "PRV",
+        "playerId": "p356",
+        "minutes": 2,
+        "infraction": "Tripping"
+      },
+      {
+        "period": 3,
+        "time": 328,
+        "teamId": "PRV",
+        "playerId": "p348",
+        "minutes": 2,
+        "infraction": "Holding"
+      },
+      {
+        "period": 3,
+        "time": 844,
+        "teamId": "PRV",
+        "playerId": "p363",
+        "minutes": 2,
+        "infraction": "Interference"
+      },
+      {
+        "period": 3,
+        "time": 1085,
+        "teamId": "BHM",
+        "playerId": "p342",
+        "minutes": 2,
+        "infraction": "Interference"
+      }
+    ],
+    "injuries": [],
+    "rosters": {
+      "home": [
+        "p348",
+        "p349",
+        "p350",
+        "p356",
+        "p352",
+        "p353",
+        "p354",
+        "p355",
+        "p359",
+        "p357",
+        "farm2026-PRV-247",
+        "p361",
+        "p362",
+        "p363",
+        "p367",
+        "p366",
+        "p368",
+        "p365",
+        "p369",
+        "p370"
+      ],
+      "away": [
+        "p328",
+        "p326",
+        "p327",
+        "p331",
+        "p329",
+        "p330",
+        "p334",
+        "p335",
+        "p333",
+        "farm2026-BHM-231",
+        "p332",
+        "p336",
+        "p339",
+        "p340",
+        "p343",
+        "p341",
+        "p342",
+        "p344",
+        "p346",
+        "p347"
+      ]
+    },
+    "skaters": {
+      "p348": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 4,
+        "att": 9,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1450
+      },
+      "p349": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 4,
+        "sog": 2,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 1,
+        "fow": 22,
+        "fol": 11,
+        "toi": 1369
+      },
+      "p350": {
+        "g": 1,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 1,
+        "att": 1,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 3,
+        "fow": 0,
+        "fol": 0,
+        "toi": 970
+      },
+      "p356": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 4,
+        "sog": 1,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 903
+      },
+      "p352": {
+        "g": 1,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 6,
+        "att": 11,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 1,
+        "fow": 5,
+        "fol": 9,
+        "toi": 1311
+      },
+      "p353": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 0,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 772
+      },
+      "p354": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 4,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 677
+      },
+      "p355": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 1,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 1,
+        "fow": 3,
+        "fol": 4,
+        "toi": 677
+      },
+      "p359": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 532
+      },
+      "p357": {
+        "g": 0,
+        "a": 1,
+        "pm": 0,
+        "pim": 0,
+        "sog": 0,
+        "att": 1,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 789
+      },
+      "farm2026-PRV-247": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 0,
+        "att": 1,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 2,
+        "fol": 1,
+        "toi": 452
+      },
+      "p361": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 0,
+        "att": 0,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 452
+      },
+      "p362": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 4,
+        "blk": 1,
+        "fow": 8,
+        "fol": 6,
+        "toi": 1645
+      },
+      "p363": {
+        "g": 0,
+        "a": 1,
+        "pm": 0,
+        "pim": 7,
+        "sog": 1,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 4,
+        "blk": 2,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1354
+      },
+      "p367": {
+        "g": 1,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 1,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1206
+      },
+      "p366": {
+        "g": 0,
+        "a": 2,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 801
+      },
+      "p368": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 2,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 3,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1049
+      },
+      "p365": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 2,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 724
+      },
+      "p328": {
+        "g": 0,
+        "a": 0,
+        "pm": -1,
+        "pim": 0,
+        "sog": 4,
+        "att": 6,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1172
+      },
+      "p326": {
+        "g": 1,
+        "a": 0,
+        "pm": -1,
+        "pim": 0,
+        "sog": 4,
+        "att": 6,
+        "ppg": 1,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 1,
+        "fow": 13,
+        "fol": 23,
+        "toi": 1418
+      },
+      "p327": {
+        "g": 0,
+        "a": 1,
+        "pm": -1,
+        "pim": 0,
+        "sog": 3,
+        "att": 4,
+        "ppg": 0,
+        "ppa": 1,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 3,
+        "toi": 1402
+      },
+      "p331": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 2,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 671
+      },
+      "p329": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 4,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 0,
+        "fow": 11,
+        "fol": 5,
+        "toi": 1005
+      },
+      "p330": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 3,
+        "att": 4,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1161
+      },
+      "p334": {
+        "g": 0,
+        "a": 1,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 4,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1061
+      },
+      "p335": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 0,
+        "sog": 1,
+        "att": 1,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 3,
+        "fol": 5,
+        "toi": 571
+      },
+      "p333": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 0,
+        "att": 0,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 571
+      },
+      "farm2026-BHM-231": {
+        "g": 0,
+        "a": 0,
+        "pm": 1,
+        "pim": 0,
+        "sog": 1,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 431
+      },
+      "p332": {
+        "g": 0,
+        "a": 1,
+        "pm": 1,
+        "pim": 0,
+        "sog": 0,
+        "att": 0,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 4,
+        "fol": 4,
+        "toi": 431
+      },
+      "p336": {
+        "g": 1,
+        "a": 0,
+        "pm": 1,
+        "pim": 0,
+        "sog": 2,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 431
+      },
+      "p339": {
+        "g": 1,
+        "a": 1,
+        "pm": 1,
+        "pim": 0,
+        "sog": 2,
+        "att": 3,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 3,
+        "blk": 4,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1779
+      },
+      "p340": {
+        "g": 0,
+        "a": 2,
+        "pm": 1,
+        "pim": 0,
+        "sog": 5,
+        "att": 6,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 3,
+        "blk": 2,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1468
+      },
+      "p343": {
+        "g": 0,
+        "a": 0,
+        "pm": -1,
+        "pim": 7,
+        "sog": 0,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 2,
+        "blk": 1,
+        "fow": 0,
+        "fol": 0,
+        "toi": 939
+      },
+      "p341": {
+        "g": 0,
+        "a": 0,
+        "pm": -1,
+        "pim": 0,
+        "sog": 2,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 1349
+      },
+      "p342": {
+        "g": 0,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 0,
+        "att": 0,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 1,
+        "blk": 2,
+        "fow": 0,
+        "fol": 0,
+        "toi": 942
+      },
+      "p344": {
+        "g": 1,
+        "a": 0,
+        "pm": 0,
+        "pim": 2,
+        "sog": 1,
+        "att": 2,
+        "ppg": 0,
+        "ppa": 0,
+        "shg": 0,
+        "hits": 0,
+        "blk": 0,
+        "fow": 0,
+        "fol": 0,
+        "toi": 723
+      }
+    },
+    "goalies": {
+      "p369": {
+        "sa": 32,
+        "ga": 4,
+        "toi": 3430,
+        "decision": "L"
+      },
+      "p346": {
+        "sa": 25,
+        "ga": 3,
+        "toi": 3600,
+        "decision": "W"
+      }
+    },
+    "gwg": "p339",
+    "stars": [
+      "p339",
+      "p340",
+      "p366"
+    ]
+  },
+  "events": [
+    {
+      "t": 0,
+      "period": 1,
+      "clock": 0,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 0,
+      "awayShots": 0,
+      "type": "period-start",
+      "side": null
+    },
+    {
+      "t": 29,
+      "period": 1,
+      "clock": 29,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 0,
+      "awayShots": 0,
+      "type": "hit",
+      "side": "away",
+      "player": "p340",
+      "other": "p348"
+    },
+    {
+      "t": 31,
+      "period": 1,
+      "clock": 31,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 0,
+      "awayShots": 1,
+      "type": "shot",
+      "side": "away",
+      "player": "p328",
+      "other": "p369",
+      "rebound": false,
+      "x": -44.2,
+      "y": 13.2,
+      "text": "covered"
+    },
+    {
+      "t": 128,
+      "period": 1,
+      "clock": 128,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 0,
+      "awayShots": 1,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p367",
+      "text": "Interference, 2 minutes"
+    },
+    {
+      "t": 159,
+      "period": 1,
+      "clock": 159,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 1,
+      "awayShots": 1,
+      "box": {
+        "home": [
+          89
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p349",
+      "other": "p346",
+      "rebound": false,
+      "x": 68.2,
+      "y": 34.5,
+      "text": "covered"
+    },
+    {
+      "t": 168,
+      "period": 1,
+      "clock": 168,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 1,
+      "awayShots": 1,
+      "box": {
+        "home": [
+          80,
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p349",
+      "text": "Hooking, 2 minutes"
+    },
+    {
+      "t": 191,
+      "period": 1,
+      "clock": 191,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 1,
+      "awayShots": 1,
+      "box": {
+        "home": [
+          57,
+          97
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p363",
+      "other": "p339"
+    },
+    {
+      "t": 203,
+      "period": 1,
+      "clock": 203,
+      "homeScore": 0,
+      "awayScore": 0,
+      "homeShots": 1,
+      "awayShots": 1,
+      "box": {
+        "home": [
+          45,
+          85
+        ],
+        "away": []
+      },
+      "type": "block",
+      "side": "away",
+      "player": "p326",
+      "other": "p362",
+      "x": -77.8,
+      "y": 12.3
+    },
+    {
+      "t": 205,
+      "period": 1,
+      "clock": 205,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 2,
+      "box": {
+        "home": [
+          83
+        ],
+        "away": []
+      },
+      "type": "goal",
+      "side": "away",
+      "player": "p326",
+      "other": "p369",
+      "assists": [
+        "p327"
+      ],
+      "strength": "PP",
+      "rebound": false,
+      "x": -80.1,
+      "y": -1.8
+    },
+    {
+      "t": 218,
+      "period": 1,
+      "clock": 218,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 2,
+      "box": {
+        "home": [
+          70
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p363",
+      "other": "p326"
+    },
+    {
+      "t": 274,
+      "period": 1,
+      "clock": 274,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 2,
+      "box": {
+        "home": [
+          14
+        ],
+        "away": []
+      },
+      "type": "block",
+      "side": "away",
+      "player": "p334",
+      "other": "p368",
+      "x": -75.9,
+      "y": 22.7
+    },
+    {
+      "t": 286,
+      "period": 1,
+      "clock": 286,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 2,
+      "box": {
+        "home": [
+          2
+        ],
+        "away": []
+      },
+      "type": "block",
+      "side": "away",
+      "player": "p334",
+      "other": "p367",
+      "x": -72.7,
+      "y": 0.5
+    },
+    {
+      "t": 288,
+      "period": 1,
+      "clock": 288,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 2,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 297,
+      "period": 1,
+      "clock": 297,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 3,
+      "type": "shot",
+      "side": "away",
+      "player": "p331",
+      "other": "p369",
+      "rebound": false,
+      "x": -82.6,
+      "y": 6
+    },
+    {
+      "t": 320,
+      "period": 1,
+      "clock": 320,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 3,
+      "type": "miss",
+      "side": "home",
+      "player": "p354",
+      "rebound": false,
+      "x": 71.2,
+      "y": 1.2
+    },
+    {
+      "t": 338,
+      "period": 1,
+      "clock": 338,
+      "homeScore": 0,
+      "awayScore": 1,
+      "homeShots": 1,
+      "awayShots": 3,
+      "type": "block",
+      "side": "away",
+      "player": "p336",
+      "other": "p368",
+      "x": -79,
+      "y": -6.5
+    },
+    {
+      "t": 373,
+      "period": 1,
+      "clock": 373,
+      "homeScore": 0,
+      "awayScore": 2,
+      "homeShots": 1,
+      "awayShots": 4,
+      "type": "goal",
+      "side": "away",
+      "player": "p336",
+      "other": "p369",
+      "assists": [
+        "p340",
+        "p339"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": -73.9,
+      "y": -5
+    },
+    {
+      "t": 374,
+      "period": 1,
+      "clock": 374,
+      "homeScore": 0,
+      "awayScore": 2,
+      "homeShots": 1,
+      "awayShots": 5,
+      "type": "shot",
+      "side": "away",
+      "player": "p336",
+      "other": "p369",
+      "rebound": false,
+      "x": -51.9,
+      "y": -21.9
+    },
+    {
+      "t": 378,
+      "period": 1,
+      "clock": 378,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 2,
+      "awayShots": 5,
+      "type": "goal",
+      "side": "home",
+      "player": "p367",
+      "other": "p346",
+      "assists": [
+        "p366",
+        "p357"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": 40.3,
+      "y": -4.3
+    },
+    {
+      "t": 392,
+      "period": 1,
+      "clock": 392,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 3,
+      "awayShots": 5,
+      "type": "shot",
+      "side": "home",
+      "player": "p366",
+      "other": "p346",
+      "rebound": false,
+      "x": 35.5,
+      "y": -17.9
+    },
+    {
+      "t": 396,
+      "period": 1,
+      "clock": 396,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 5,
+      "type": "shot",
+      "side": "home",
+      "player": "p348",
+      "other": "p346",
+      "rebound": false,
+      "x": 81.6,
+      "y": -8.4,
+      "text": "covered"
+    },
+    {
+      "t": 435,
+      "period": 1,
+      "clock": 435,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "type": "shot",
+      "side": "away",
+      "player": "p326",
+      "other": "p369",
+      "rebound": false,
+      "x": -71.3,
+      "y": 3.1
+    },
+    {
+      "t": 458,
+      "period": 1,
+      "clock": 458,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "type": "hit",
+      "side": "home",
+      "player": "p362",
+      "other": "p344"
+    },
+    {
+      "t": 471,
+      "period": 1,
+      "clock": 471,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          120
+        ]
+      },
+      "type": "penalty",
+      "side": "away",
+      "player": "p344",
+      "text": "Tripping, 2 minutes"
+    },
+    {
+      "t": 473,
+      "period": 1,
+      "clock": 473,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          118
+        ]
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p339",
+      "other": "p356"
+    },
+    {
+      "t": 484,
+      "period": 1,
+      "clock": 484,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          107
+        ]
+      },
+      "type": "block",
+      "side": "home",
+      "player": "p356",
+      "other": "p339",
+      "x": 62.4,
+      "y": -27.1
+    },
+    {
+      "t": 505,
+      "period": 1,
+      "clock": 505,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          86
+        ]
+      },
+      "type": "block",
+      "side": "home",
+      "player": "p356",
+      "other": "p326",
+      "x": 62.3,
+      "y": -5.4
+    },
+    {
+      "t": 530,
+      "period": 1,
+      "clock": 530,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 4,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          61
+        ]
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p349",
+      "other": "p328"
+    },
+    {
+      "t": 539,
+      "period": 1,
+      "clock": 539,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 5,
+      "awayShots": 6,
+      "box": {
+        "home": [],
+        "away": [
+          52
+        ]
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p348",
+      "other": "p346",
+      "rebound": false,
+      "x": 37.6,
+      "y": -4.4,
+      "text": "covered"
+    },
+    {
+      "t": 541,
+      "period": 1,
+      "clock": 541,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 5,
+      "awayShots": 7,
+      "box": {
+        "home": [],
+        "away": [
+          50
+        ]
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p327",
+      "other": "p369",
+      "rebound": false,
+      "x": -73.3,
+      "y": -14.1
+    },
+    {
+      "t": 542,
+      "period": 1,
+      "clock": 542,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 5,
+      "awayShots": 7,
+      "box": {
+        "home": [],
+        "away": [
+          49
+        ]
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p354",
+      "other": "p334"
+    },
+    {
+      "t": 547,
+      "period": 1,
+      "clock": 547,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 5,
+      "awayShots": 7,
+      "box": {
+        "home": [],
+        "away": [
+          44
+        ]
+      },
+      "type": "block",
+      "side": "home",
+      "player": "p363",
+      "other": "p339",
+      "x": 45.7,
+      "y": 8
+    },
+    {
+      "t": 550,
+      "period": 1,
+      "clock": 550,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 7,
+      "box": {
+        "home": [],
+        "away": [
+          41
+        ]
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "rebound": false,
+      "x": 42.9,
+      "y": 1
+    },
+    {
+      "t": 591,
+      "period": 1,
+      "clock": 591,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 7,
+      "type": "penalty-over",
+      "side": "away"
+    },
+    {
+      "t": 598,
+      "period": 1,
+      "clock": 598,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 7,
+      "type": "block",
+      "side": "home",
+      "player": "p366",
+      "other": "p342",
+      "x": 41.2,
+      "y": -21.8
+    },
+    {
+      "t": 608,
+      "period": 1,
+      "clock": 608,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 8,
+      "type": "shot",
+      "side": "away",
+      "player": "p330",
+      "other": "p369",
+      "rebound": false,
+      "x": -73.2,
+      "y": 1.7,
+      "text": "covered"
+    },
+    {
+      "t": 611,
+      "period": 1,
+      "clock": 611,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 8,
+      "type": "miss",
+      "side": "home",
+      "player": "p366",
+      "rebound": false,
+      "x": 41.3,
+      "y": -38
+    },
+    {
+      "t": 641,
+      "period": 1,
+      "clock": 641,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 9,
+      "type": "shot",
+      "side": "away",
+      "player": "p330",
+      "other": "p369",
+      "rebound": false,
+      "x": -80.3,
+      "y": 0.6
+    },
+    {
+      "t": 643,
+      "period": 1,
+      "clock": 643,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 9,
+      "type": "miss",
+      "side": "away",
+      "player": "p329",
+      "rebound": false,
+      "x": -81.1,
+      "y": -12.7
+    },
+    {
+      "t": 650,
+      "period": 1,
+      "clock": 650,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 9,
+      "type": "block",
+      "side": "home",
+      "player": "farm2026-PRV-247",
+      "other": "p340",
+      "x": 60.7,
+      "y": 19.5
+    },
+    {
+      "t": 674,
+      "period": 1,
+      "clock": 674,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 9,
+      "type": "hit",
+      "side": "home",
+      "player": "p362",
+      "other": "p341"
+    },
+    {
+      "t": 685,
+      "period": 1,
+      "clock": 685,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 6,
+      "awayShots": 9,
+      "type": "miss",
+      "side": "away",
+      "player": "farm2026-BHM-231",
+      "rebound": false,
+      "x": -81.4,
+      "y": 3.3
+    },
+    {
+      "t": 724,
+      "period": 1,
+      "clock": 724,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 9,
+      "type": "shot",
+      "side": "home",
+      "player": "p348",
+      "other": "p346",
+      "rebound": false,
+      "x": 72.5,
+      "y": 2.9,
+      "text": "covered"
+    },
+    {
+      "t": 740,
+      "period": 1,
+      "clock": 740,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 10,
+      "type": "shot",
+      "side": "away",
+      "player": "p327",
+      "other": "p369",
+      "rebound": false,
+      "x": -67.6,
+      "y": -36.6
+    },
+    {
+      "t": 770,
+      "period": 1,
+      "clock": 770,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 10,
+      "type": "block",
+      "side": "home",
+      "player": "p353",
+      "other": "p342",
+      "x": 51.6,
+      "y": -35.1
+    },
+    {
+      "t": 788,
+      "period": 1,
+      "clock": 788,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 11,
+      "type": "shot",
+      "side": "away",
+      "player": "p335",
+      "other": "p369",
+      "rebound": false,
+      "x": -77.1,
+      "y": -17.3,
+      "text": "covered"
+    },
+    {
+      "t": 791,
+      "period": 1,
+      "clock": 791,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 11,
+      "type": "miss",
+      "side": "home",
+      "player": "p362",
+      "rebound": false,
+      "x": 32.7,
+      "y": 0.1
+    },
+    {
+      "t": 799,
+      "period": 1,
+      "clock": 799,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 11,
+      "type": "block",
+      "side": "away",
+      "player": "p334",
+      "other": "p363",
+      "x": -79.4,
+      "y": -1.4
+    },
+    {
+      "t": 814,
+      "period": 1,
+      "clock": 814,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 12,
+      "type": "shot",
+      "side": "away",
+      "player": "p331",
+      "other": "p369",
+      "rebound": false,
+      "x": -70.9,
+      "y": -12.3
+    },
+    {
+      "t": 833,
+      "period": 1,
+      "clock": 833,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 12,
+      "type": "block",
+      "side": "away",
+      "player": "p339",
+      "other": "p350",
+      "x": -51.6,
+      "y": 26.4
+    },
+    {
+      "t": 840,
+      "period": 1,
+      "clock": 840,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 13,
+      "type": "shot",
+      "side": "away",
+      "player": "p339",
+      "other": "p369",
+      "rebound": false,
+      "x": -34.9,
+      "y": 28.1
+    },
+    {
+      "t": 912,
+      "period": 1,
+      "clock": 912,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 13,
+      "type": "hit",
+      "side": "away",
+      "player": "p340",
+      "other": "p357"
+    },
+    {
+      "t": 955,
+      "period": 1,
+      "clock": 955,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 13,
+      "type": "miss",
+      "side": "home",
+      "player": "p359",
+      "rebound": false,
+      "x": 78.3,
+      "y": -6.3
+    },
+    {
+      "t": 967,
+      "period": 1,
+      "clock": 967,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 13,
+      "type": "miss",
+      "side": "home",
+      "player": "p359",
+      "rebound": false,
+      "x": 44.1,
+      "y": 17.8
+    },
+    {
+      "t": 998,
+      "period": 1,
+      "clock": 998,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 7,
+      "awayShots": 14,
+      "type": "shot",
+      "side": "away",
+      "player": "p341",
+      "other": "p369",
+      "rebound": false,
+      "x": -42.4,
+      "y": 25.1,
+      "text": "covered"
+    },
+    {
+      "t": 1028,
+      "period": 1,
+      "clock": 1028,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "shot",
+      "side": "home",
+      "player": "p368",
+      "other": "p346",
+      "rebound": false,
+      "x": 41.9,
+      "y": -32.7,
+      "text": "covered"
+    },
+    {
+      "t": 1029,
+      "period": 1,
+      "clock": 1029,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "block",
+      "side": "away",
+      "player": "p328",
+      "other": "p350",
+      "x": -71.4,
+      "y": -30.2
+    },
+    {
+      "t": 1030,
+      "period": 1,
+      "clock": 1030,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "hit",
+      "side": "away",
+      "player": "p328",
+      "other": "p350"
+    },
+    {
+      "t": 1055,
+      "period": 1,
+      "clock": 1055,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "hit",
+      "side": "home",
+      "player": "p363",
+      "other": "p326"
+    },
+    {
+      "t": 1104,
+      "period": 1,
+      "clock": 1104,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "block",
+      "side": "away",
+      "player": "p343",
+      "other": "p350",
+      "x": -42.7,
+      "y": 1.1
+    },
+    {
+      "t": 1126,
+      "period": 1,
+      "clock": 1126,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "type": "hit",
+      "side": "away",
+      "player": "p343",
+      "other": "p349"
+    },
+    {
+      "t": 1136,
+      "period": 1,
+      "clock": 1136,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 14,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p349",
+      "text": "High-sticking, 2 minutes"
+    },
+    {
+      "t": 1143,
+      "period": 1,
+      "clock": 1143,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 15,
+      "box": {
+        "home": [
+          113
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p340",
+      "other": "p369",
+      "rebound": false,
+      "x": -39,
+      "y": -23.8
+    },
+    {
+      "t": 1157,
+      "period": 1,
+      "clock": 1157,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 16,
+      "box": {
+        "home": [
+          99
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p326",
+      "other": "p369",
+      "rebound": false,
+      "x": -67.9,
+      "y": 5.3,
+      "text": "covered"
+    },
+    {
+      "t": 1200,
+      "period": 1,
+      "clock": 1200,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 16,
+      "box": {
+        "home": [
+          56
+        ],
+        "away": []
+      },
+      "type": "period-end",
+      "side": null
+    },
+    {
+      "t": 1200,
+      "period": 2,
+      "clock": 0,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 16,
+      "box": {
+        "home": [
+          56
+        ],
+        "away": []
+      },
+      "type": "period-start",
+      "side": null
+    },
+    {
+      "t": 1214,
+      "period": 2,
+      "clock": 14,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 17,
+      "box": {
+        "home": [
+          42
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p341",
+      "other": "p369",
+      "rebound": false,
+      "x": 46.7,
+      "y": -31.7,
+      "text": "covered"
+    },
+    {
+      "t": 1221,
+      "period": 2,
+      "clock": 21,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 17,
+      "box": {
+        "home": [
+          35,
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p368",
+      "text": "Cross-checking, 2 minutes"
+    },
+    {
+      "t": 1256,
+      "period": 2,
+      "clock": 56,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 17,
+      "box": {
+        "home": [
+          85
+        ],
+        "away": []
+      },
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 1257,
+      "period": 2,
+      "clock": 57,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 17,
+      "box": {
+        "home": [
+          84
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p362",
+      "other": "p327"
+    },
+    {
+      "t": 1281,
+      "period": 2,
+      "clock": 81,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 17,
+      "box": {
+        "home": [
+          60
+        ],
+        "away": []
+      },
+      "type": "miss",
+      "side": "away",
+      "player": "p330",
+      "rebound": false,
+      "x": 83,
+      "y": -7.8
+    },
+    {
+      "t": 1300,
+      "period": 2,
+      "clock": 100,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 8,
+      "awayShots": 18,
+      "box": {
+        "home": [
+          41
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p334",
+      "other": "p369",
+      "rebound": false,
+      "x": 62.3,
+      "y": -16,
+      "text": "covered"
+    },
+    {
+      "t": 1306,
+      "period": 2,
+      "clock": 106,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "box": {
+        "home": [
+          35
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "rebound": false,
+      "x": -83.4,
+      "y": 6.9,
+      "text": "rebound"
+    },
+    {
+      "t": 1307,
+      "period": 2,
+      "clock": 107,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "box": {
+        "home": [
+          34
+        ],
+        "away": []
+      },
+      "type": "miss",
+      "side": "home",
+      "player": "p348",
+      "rebound": true,
+      "x": -84.7,
+      "y": -1.3
+    },
+    {
+      "t": 1318,
+      "period": 2,
+      "clock": 118,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "box": {
+        "home": [
+          23
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p334",
+      "other": "p367"
+    },
+    {
+      "t": 1341,
+      "period": 2,
+      "clock": 141,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 1341,
+      "period": 2,
+      "clock": 141,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "type": "miss",
+      "side": "away",
+      "player": "p331",
+      "rebound": false,
+      "x": 81.9,
+      "y": -4.6
+    },
+    {
+      "t": 1342,
+      "period": 2,
+      "clock": 142,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "type": "hit",
+      "side": "home",
+      "player": "p366",
+      "other": "p331"
+    },
+    {
+      "t": 1418,
+      "period": 2,
+      "clock": 218,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 18,
+      "type": "block",
+      "side": "away",
+      "player": "p327",
+      "other": "p368",
+      "x": 82.7,
+      "y": -10.4
+    },
+    {
+      "t": 1446,
+      "period": 2,
+      "clock": 246,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "shot",
+      "side": "away",
+      "player": "p329",
+      "other": "p369",
+      "rebound": false,
+      "x": 67.4,
+      "y": 25,
+      "text": "covered"
+    },
+    {
+      "t": 1475,
+      "period": 2,
+      "clock": 275,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "block",
+      "side": "home",
+      "player": "p352",
+      "other": "p330",
+      "x": -66.8,
+      "y": -36
+    },
+    {
+      "t": 1517,
+      "period": 2,
+      "clock": 317,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "block",
+      "side": "home",
+      "player": "p367",
+      "other": "p339",
+      "x": -32.9,
+      "y": -22.9
+    },
+    {
+      "t": 1519,
+      "period": 2,
+      "clock": 319,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "block",
+      "side": "away",
+      "player": "p340",
+      "other": "p366",
+      "x": 63,
+      "y": 31.9
+    },
+    {
+      "t": 1551,
+      "period": 2,
+      "clock": 351,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "block",
+      "side": "home",
+      "player": "p354",
+      "other": "p340",
+      "x": -57.8,
+      "y": -9.1
+    },
+    {
+      "t": 1566,
+      "period": 2,
+      "clock": 366,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "block",
+      "side": "away",
+      "player": "p326",
+      "other": "p355",
+      "x": 72.7,
+      "y": 21.8
+    },
+    {
+      "t": 1606,
+      "period": 2,
+      "clock": 406,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 9,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "home",
+      "player": "p362",
+      "other": "p329"
+    },
+    {
+      "t": 1622,
+      "period": 2,
+      "clock": 422,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "shot",
+      "side": "home",
+      "player": "p362",
+      "other": "p346",
+      "rebound": false,
+      "x": -43,
+      "y": -14.5,
+      "text": "covered"
+    },
+    {
+      "t": 1638,
+      "period": 2,
+      "clock": 438,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "home",
+      "player": "p366",
+      "other": "p341"
+    },
+    {
+      "t": 1665,
+      "period": 2,
+      "clock": 465,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "away",
+      "player": "p343",
+      "other": "p366"
+    },
+    {
+      "t": 1685,
+      "period": 2,
+      "clock": 485,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "block",
+      "side": "home",
+      "player": "p352",
+      "other": "p339",
+      "x": -51.9,
+      "y": 4.2
+    },
+    {
+      "t": 1733,
+      "period": 2,
+      "clock": 533,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "away",
+      "player": "p342",
+      "other": "p365"
+    },
+    {
+      "t": 1795,
+      "period": 2,
+      "clock": 595,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "home",
+      "player": "p352",
+      "other": "p329"
+    },
+    {
+      "t": 1815,
+      "period": 2,
+      "clock": 615,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "box": {
+        "home": [],
+        "away": [
+          120
+        ]
+      },
+      "type": "penalty",
+      "side": "away",
+      "player": "p343",
+      "text": "Hooking, 2 minutes"
+    },
+    {
+      "t": 1829,
+      "period": 2,
+      "clock": 629,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 10,
+      "awayShots": 19,
+      "box": {
+        "home": [],
+        "away": [
+          106
+        ]
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p339",
+      "other": "p356"
+    },
+    {
+      "t": 1844,
+      "period": 2,
+      "clock": 644,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 19,
+      "box": {
+        "home": [],
+        "away": [
+          91
+        ]
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p356",
+      "other": "p346",
+      "rebound": false,
+      "x": -64.1,
+      "y": -27.7,
+      "text": "covered"
+    },
+    {
+      "t": 1851,
+      "period": 2,
+      "clock": 651,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 19,
+      "box": {
+        "home": [],
+        "away": [
+          84
+        ]
+      },
+      "type": "miss",
+      "side": "home",
+      "player": "p362",
+      "rebound": false,
+      "x": -75.1,
+      "y": -7
+    },
+    {
+      "t": 1935,
+      "period": 2,
+      "clock": 735,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 19,
+      "type": "penalty-over",
+      "side": "away"
+    },
+    {
+      "t": 1946,
+      "period": 2,
+      "clock": 746,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 19,
+      "type": "hit",
+      "side": "away",
+      "player": "p340",
+      "other": "p348"
+    },
+    {
+      "t": 1961,
+      "period": 2,
+      "clock": 761,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 19,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p350",
+      "text": "High-sticking, 2 minutes"
+    },
+    {
+      "t": 2004,
+      "period": 2,
+      "clock": 804,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 20,
+      "box": {
+        "home": [
+          77
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p340",
+      "other": "p369",
+      "rebound": false,
+      "x": 28,
+      "y": -2.6
+    },
+    {
+      "t": 2015,
+      "period": 2,
+      "clock": 815,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 21,
+      "box": {
+        "home": [
+          66
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p340",
+      "other": "p369",
+      "rebound": false,
+      "x": 73.1,
+      "y": 18.3,
+      "text": "covered"
+    },
+    {
+      "t": 2061,
+      "period": 2,
+      "clock": 861,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          20
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p328",
+      "other": "p369",
+      "rebound": false,
+      "x": 52.6,
+      "y": 17.4
+    },
+    {
+      "t": 2081,
+      "period": 2,
+      "clock": 881,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 2098,
+      "period": 2,
+      "clock": 898,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p356",
+      "text": "Holding, 2 minutes"
+    },
+    {
+      "t": 2144,
+      "period": 2,
+      "clock": 944,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          74
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p330",
+      "other": "p363"
+    },
+    {
+      "t": 2197,
+      "period": 2,
+      "clock": 997,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          21
+        ],
+        "away": []
+      },
+      "type": "miss",
+      "side": "home",
+      "player": "p348",
+      "rebound": false,
+      "x": -81.9,
+      "y": 3.9
+    },
+    {
+      "t": 2206,
+      "period": 2,
+      "clock": 1006,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 11,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          12
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p348",
+      "other": "p328"
+    },
+    {
+      "t": 2216,
+      "period": 2,
+      "clock": 1016,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "box": {
+        "home": [
+          2
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "home",
+      "player": "p368",
+      "other": "p346",
+      "rebound": false,
+      "x": -48.5,
+      "y": 20
+    },
+    {
+      "t": 2218,
+      "period": 2,
+      "clock": 1018,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 2260,
+      "period": 2,
+      "clock": 1060,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "hit",
+      "side": "home",
+      "player": "p361",
+      "other": "p329"
+    },
+    {
+      "t": 2261,
+      "period": 2,
+      "clock": 1061,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "hit",
+      "side": "home",
+      "player": "farm2026-PRV-247",
+      "other": "p339"
+    },
+    {
+      "t": 2266,
+      "period": 2,
+      "clock": 1066,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "hit",
+      "side": "away",
+      "player": "p331",
+      "other": "p368"
+    },
+    {
+      "t": 2290,
+      "period": 2,
+      "clock": 1090,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "miss",
+      "side": "home",
+      "player": "p352",
+      "rebound": false,
+      "x": -54,
+      "y": 25.6
+    },
+    {
+      "t": 2331,
+      "period": 2,
+      "clock": 1131,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "miss",
+      "side": "home",
+      "player": "p348",
+      "rebound": false,
+      "x": -72.6,
+      "y": 7.5
+    },
+    {
+      "t": 2338,
+      "period": 2,
+      "clock": 1138,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "miss",
+      "side": "home",
+      "player": "p348",
+      "rebound": false,
+      "x": -53,
+      "y": -26.5
+    },
+    {
+      "t": 2349,
+      "period": 2,
+      "clock": 1149,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 12,
+      "awayShots": 22,
+      "type": "fight",
+      "side": "home",
+      "player": "p363",
+      "other": "p343",
+      "text": "Fighting, 5 minutes each"
+    },
+    {
+      "t": 2364,
+      "period": 2,
+      "clock": 1164,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 22,
+      "type": "shot",
+      "side": "home",
+      "player": "p363",
+      "other": "p346",
+      "rebound": false,
+      "x": -31,
+      "y": -13
+    },
+    {
+      "t": 2400,
+      "period": 2,
+      "clock": 1200,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 22,
+      "type": "period-end",
+      "side": null
+    },
+    {
+      "t": 2400,
+      "period": 3,
+      "clock": 0,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 22,
+      "type": "period-start",
+      "side": null
+    },
+    {
+      "t": 2409,
+      "period": 3,
+      "clock": 9,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 22,
+      "type": "hit",
+      "side": "home",
+      "player": "p363",
+      "other": "p339"
+    },
+    {
+      "t": 2428,
+      "period": 3,
+      "clock": 28,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 23,
+      "type": "shot",
+      "side": "away",
+      "player": "p328",
+      "other": "p369",
+      "rebound": false,
+      "x": -80.5,
+      "y": -7
+    },
+    {
+      "t": 2441,
+      "period": 3,
+      "clock": 41,
+      "homeScore": 1,
+      "awayScore": 2,
+      "homeShots": 13,
+      "awayShots": 23,
+      "type": "hit",
+      "side": "home",
+      "player": "p350",
+      "other": "p334"
+    },
+    {
+      "t": 2522,
+      "period": 3,
+      "clock": 122,
+      "homeScore": 1,
+      "awayScore": 3,
+      "homeShots": 13,
+      "awayShots": 24,
+      "type": "goal",
+      "side": "away",
+      "player": "p344",
+      "other": "p369",
+      "assists": [
+        "p332"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": -43.7,
+      "y": 25.8
+    },
+    {
+      "t": 2523,
+      "period": 3,
+      "clock": 123,
+      "homeScore": 2,
+      "awayScore": 3,
+      "homeShots": 14,
+      "awayShots": 24,
+      "type": "goal",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "assists": [
+        "p366"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": 67.6,
+      "y": 10
+    },
+    {
+      "t": 2576,
+      "period": 3,
+      "clock": 176,
+      "homeScore": 2,
+      "awayScore": 3,
+      "homeShots": 14,
+      "awayShots": 24,
+      "type": "miss",
+      "side": "home",
+      "player": "p357",
+      "rebound": false,
+      "x": 82,
+      "y": -7.9
+    },
+    {
+      "t": 2611,
+      "period": 3,
+      "clock": 211,
+      "homeScore": 2,
+      "awayScore": 3,
+      "homeShots": 15,
+      "awayShots": 24,
+      "type": "shot",
+      "side": "home",
+      "player": "p348",
+      "other": "p346",
+      "rebound": false,
+      "x": 43.9,
+      "y": 21.1
+    },
+    {
+      "t": 2623,
+      "period": 3,
+      "clock": 223,
+      "homeScore": 2,
+      "awayScore": 3,
+      "homeShots": 15,
+      "awayShots": 24,
+      "type": "miss",
+      "side": "home",
+      "player": "p348",
+      "rebound": false,
+      "x": 51,
+      "y": 12.9
+    },
+    {
+      "t": 2631,
+      "period": 3,
+      "clock": 231,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "type": "goal",
+      "side": "away",
+      "player": "p339",
+      "other": "p369",
+      "assists": [
+        "p340",
+        "p334"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": -38.9,
+      "y": 0.5
+    },
+    {
+      "t": 2648,
+      "period": 3,
+      "clock": 248,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "box": {
+        "home": [],
+        "away": [
+          120
+        ]
+      },
+      "type": "penalty",
+      "side": "away",
+      "player": "p333",
+      "text": "Holding the stick, 2 minutes"
+    },
+    {
+      "t": 2659,
+      "period": 3,
+      "clock": 259,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": [
+          109
+        ]
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p356",
+      "text": "Tripping, 2 minutes"
+    },
+    {
+      "t": 2664,
+      "period": 3,
+      "clock": 264,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "box": {
+        "home": [
+          115
+        ],
+        "away": [
+          104
+        ]
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p339",
+      "other": "p352"
+    },
+    {
+      "t": 2724,
+      "period": 3,
+      "clock": 324,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "box": {
+        "home": [
+          55
+        ],
+        "away": [
+          44
+        ]
+      },
+      "type": "hit",
+      "side": "away",
+      "player": "p328",
+      "other": "p348"
+    },
+    {
+      "t": 2728,
+      "period": 3,
+      "clock": 328,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 25,
+      "box": {
+        "home": [
+          51,
+          120
+        ],
+        "away": [
+          40
+        ]
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p348",
+      "text": "Holding, 2 minutes"
+    },
+    {
+      "t": 2738,
+      "period": 3,
+      "clock": 338,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 26,
+      "box": {
+        "home": [
+          41,
+          110
+        ],
+        "away": [
+          30
+        ]
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p340",
+      "other": "p369",
+      "rebound": false,
+      "x": -68.7,
+      "y": -14
+    },
+    {
+      "t": 2739,
+      "period": 3,
+      "clock": 339,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 27,
+      "box": {
+        "home": [
+          40,
+          109
+        ],
+        "away": [
+          29
+        ]
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p340",
+      "other": "p369",
+      "rebound": false,
+      "x": -36,
+      "y": -26.6
+    },
+    {
+      "t": 2768,
+      "period": 3,
+      "clock": 368,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 27,
+      "box": {
+        "home": [
+          11,
+          80
+        ],
+        "away": []
+      },
+      "type": "penalty-over",
+      "side": "away"
+    },
+    {
+      "t": 2779,
+      "period": 3,
+      "clock": 379,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 27,
+      "box": {
+        "home": [
+          69
+        ],
+        "away": []
+      },
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 2825,
+      "period": 3,
+      "clock": 425,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 27,
+      "box": {
+        "home": [
+          23
+        ],
+        "away": []
+      },
+      "type": "hit",
+      "side": "home",
+      "player": "p352",
+      "other": "p328"
+    },
+    {
+      "t": 2831,
+      "period": 3,
+      "clock": 431,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 27,
+      "box": {
+        "home": [
+          17
+        ],
+        "away": []
+      },
+      "type": "block",
+      "side": "away",
+      "player": "p328",
+      "other": "p349",
+      "x": -74.8,
+      "y": -24.2
+    },
+    {
+      "t": 2837,
+      "period": 3,
+      "clock": 437,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 28,
+      "box": {
+        "home": [
+          11
+        ],
+        "away": []
+      },
+      "type": "shot",
+      "side": "away",
+      "player": "p328",
+      "other": "p369",
+      "rebound": false,
+      "x": -81.5,
+      "y": 9.7,
+      "text": "covered"
+    },
+    {
+      "t": 2848,
+      "period": 3,
+      "clock": 448,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 28,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 2859,
+      "period": 3,
+      "clock": 459,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 28,
+      "type": "block",
+      "side": "home",
+      "player": "p352",
+      "other": "p333",
+      "x": 47.7,
+      "y": 28.8
+    },
+    {
+      "t": 2890,
+      "period": 3,
+      "clock": 490,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 28,
+      "type": "miss",
+      "side": "home",
+      "player": "p353",
+      "rebound": false,
+      "x": 73.5,
+      "y": -13.7
+    },
+    {
+      "t": 2923,
+      "period": 3,
+      "clock": 523,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 29,
+      "type": "shot",
+      "side": "away",
+      "player": "p327",
+      "other": "p369",
+      "rebound": false,
+      "x": -60.7,
+      "y": -8.9,
+      "text": "rebound"
+    },
+    {
+      "t": 2924,
+      "period": 3,
+      "clock": 524,
+      "homeScore": 2,
+      "awayScore": 4,
+      "homeShots": 15,
+      "awayShots": 30,
+      "type": "shot",
+      "side": "away",
+      "player": "p326",
+      "other": "p369",
+      "rebound": true,
+      "x": -85,
+      "y": -1.5,
+      "text": "covered"
+    },
+    {
+      "t": 2934,
+      "period": 3,
+      "clock": 534,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 16,
+      "awayShots": 30,
+      "type": "goal",
+      "side": "home",
+      "player": "p350",
+      "other": "p346",
+      "assists": [
+        "p363"
+      ],
+      "strength": "EV",
+      "rebound": false,
+      "x": 80.6,
+      "y": 6.6
+    },
+    {
+      "t": 2954,
+      "period": 3,
+      "clock": 554,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 17,
+      "awayShots": 30,
+      "type": "shot",
+      "side": "home",
+      "player": "p354",
+      "other": "p346",
+      "rebound": false,
+      "x": 50,
+      "y": -2.7,
+      "text": "covered"
+    },
+    {
+      "t": 3062,
+      "period": 3,
+      "clock": 662,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 17,
+      "awayShots": 30,
+      "type": "miss",
+      "side": "away",
+      "player": "p343",
+      "rebound": false,
+      "x": -44.7,
+      "y": 29
+    },
+    {
+      "t": 3096,
+      "period": 3,
+      "clock": 696,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 17,
+      "awayShots": 30,
+      "type": "hit",
+      "side": "home",
+      "player": "p348",
+      "other": "p326"
+    },
+    {
+      "t": 3113,
+      "period": 3,
+      "clock": 713,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 18,
+      "awayShots": 30,
+      "type": "shot",
+      "side": "home",
+      "player": "p359",
+      "other": "p346",
+      "rebound": false,
+      "x": 45.9,
+      "y": 17.6
+    },
+    {
+      "t": 3154,
+      "period": 3,
+      "clock": 754,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 18,
+      "awayShots": 30,
+      "type": "block",
+      "side": "away",
+      "player": "p329",
+      "other": "p363",
+      "x": -68.7,
+      "y": -33.9
+    },
+    {
+      "t": 3169,
+      "period": 3,
+      "clock": 769,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 18,
+      "awayShots": 30,
+      "type": "block",
+      "side": "away",
+      "player": "p344",
+      "other": "p357",
+      "x": -39.6,
+      "y": 10.1
+    },
+    {
+      "t": 3189,
+      "period": 3,
+      "clock": 789,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 18,
+      "awayShots": 31,
+      "type": "shot",
+      "side": "away",
+      "player": "p330",
+      "other": "p369",
+      "rebound": false,
+      "x": -42.1,
+      "y": 19.8
+    },
+    {
+      "t": 3202,
+      "period": 3,
+      "clock": 802,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 31,
+      "type": "shot",
+      "side": "home",
+      "player": "p365",
+      "other": "p346",
+      "rebound": false,
+      "x": 46.4,
+      "y": -34.1
+    },
+    {
+      "t": 3215,
+      "period": 3,
+      "clock": 815,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 31,
+      "type": "hit",
+      "side": "home",
+      "player": "p353",
+      "other": "p341"
+    },
+    {
+      "t": 3219,
+      "period": 3,
+      "clock": 819,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 32,
+      "type": "shot",
+      "side": "away",
+      "player": "farm2026-BHM-231",
+      "other": "p369",
+      "rebound": false,
+      "x": -66.8,
+      "y": 2.7,
+      "text": "covered"
+    },
+    {
+      "t": 3244,
+      "period": 3,
+      "clock": 844,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 32,
+      "box": {
+        "home": [
+          120
+        ],
+        "away": []
+      },
+      "type": "penalty",
+      "side": "home",
+      "player": "p363",
+      "text": "Interference, 2 minutes"
+    },
+    {
+      "t": 3338,
+      "period": 3,
+      "clock": 938,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 32,
+      "box": {
+        "home": [
+          26
+        ],
+        "away": []
+      },
+      "type": "block",
+      "side": "away",
+      "player": "p329",
+      "other": "p352",
+      "x": -46.1,
+      "y": 30
+    },
+    {
+      "t": 3364,
+      "period": 3,
+      "clock": 964,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 32,
+      "type": "penalty-over",
+      "side": "home"
+    },
+    {
+      "t": 3373,
+      "period": 3,
+      "clock": 973,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 19,
+      "awayShots": 32,
+      "type": "hit",
+      "side": "away",
+      "player": "p334",
+      "other": "p365"
+    },
+    {
+      "t": 3397,
+      "period": 3,
+      "clock": 997,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "type": "shot",
+      "side": "home",
+      "player": "p365",
+      "other": "p346",
+      "rebound": false,
+      "x": 42.9,
+      "y": 2.4,
+      "text": "rebound"
+    },
+    {
+      "t": 3398,
+      "period": 3,
+      "clock": 998,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "type": "miss",
+      "side": "home",
+      "player": "p354",
+      "rebound": true,
+      "x": 84.1,
+      "y": 2
+    },
+    {
+      "t": 3430,
+      "period": 3,
+      "clock": 1030,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "pulled": "home",
+      "type": "goalie-pulled",
+      "side": "home",
+      "player": "p369"
+    },
+    {
+      "t": 3437,
+      "period": 3,
+      "clock": 1037,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "pulled": "home",
+      "type": "block",
+      "side": "home",
+      "player": "p352",
+      "other": "p343",
+      "x": 66,
+      "y": 10.1
+    },
+    {
+      "t": 3478,
+      "period": 3,
+      "clock": 1078,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "pulled": "home",
+      "type": "hit",
+      "side": "away",
+      "player": "p329",
+      "other": "p352"
+    },
+    {
+      "t": 3485,
+      "period": 3,
+      "clock": 1085,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 20,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          120
+        ]
+      },
+      "pulled": "home",
+      "type": "penalty",
+      "side": "away",
+      "player": "p342",
+      "text": "Interference, 2 minutes"
+    },
+    {
+      "t": 3494,
+      "period": 3,
+      "clock": 1094,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 21,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          111
+        ]
+      },
+      "pulled": "home",
+      "type": "shot",
+      "side": "home",
+      "player": "p349",
+      "other": "p346",
+      "rebound": false,
+      "x": 63,
+      "y": -29.5
+    },
+    {
+      "t": 3574,
+      "period": 3,
+      "clock": 1174,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 22,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          31
+        ]
+      },
+      "pulled": "home",
+      "type": "shot",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "rebound": false,
+      "x": 41.9,
+      "y": -20.4
+    },
+    {
+      "t": 3578,
+      "period": 3,
+      "clock": 1178,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 23,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          27
+        ]
+      },
+      "pulled": "home",
+      "type": "shot",
+      "side": "home",
+      "player": "p355",
+      "other": "p346",
+      "rebound": false,
+      "x": 72.2,
+      "y": 6.3
+    },
+    {
+      "t": 3581,
+      "period": 3,
+      "clock": 1181,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 24,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          24
+        ]
+      },
+      "pulled": "home",
+      "type": "shot",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "rebound": false,
+      "x": 65.6,
+      "y": 5.6
+    },
+    {
+      "t": 3589,
+      "period": 3,
+      "clock": 1189,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 24,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          16
+        ]
+      },
+      "pulled": "home",
+      "type": "miss",
+      "side": "home",
+      "player": "p363",
+      "rebound": false,
+      "x": 38.7,
+      "y": 4.6
+    },
+    {
+      "t": 3598,
+      "period": 3,
+      "clock": 1198,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 25,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          7
+        ]
+      },
+      "pulled": "home",
+      "type": "shot",
+      "side": "home",
+      "player": "p352",
+      "other": "p346",
+      "rebound": false,
+      "x": 65.5,
+      "y": -13,
+      "text": "covered"
+    },
+    {
+      "t": 3600,
+      "period": 3,
+      "clock": 1200,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 25,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          5
+        ]
+      },
+      "pulled": "home",
+      "type": "period-end",
+      "side": null
+    },
+    {
+      "t": 3600,
+      "period": 3,
+      "clock": 1200,
+      "homeScore": 3,
+      "awayScore": 4,
+      "homeShots": 25,
+      "awayShots": 32,
+      "box": {
+        "home": [],
+        "away": [
+          5
+        ]
+      },
+      "pulled": "home",
+      "type": "final",
+      "side": "away"
+    }
+  ]
+}

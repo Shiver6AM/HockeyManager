@@ -13,11 +13,16 @@
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w @hockey-gm/server\" \"npm run dev -w @hockey-gm/web\"",
     "build": "npm run build -w @hockey-gm/web",
     "dynasty": "tsx tools/dynasty.ts",
-    "start": "npm run start -w @hockey-gm/server"
+    "start": "npm run start -w @hockey-gm/server",
+    "contract:types": "tsx tools/contract-types.ts",
+    "export-match": "tsx tools/export-match.ts",
+    "check-match": "tsx tools/check-match.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "ajv": "^8.20.0",
     "concurrently": "^10.0.5",
+    "json-schema-to-typescript": "^15.0.4",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"

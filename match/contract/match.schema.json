@@ -1,0 +1,1238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hockeygm.local/match.schema.json",
+  "title": "MatchContract",
+  "description": "The two documents HockeyManager and the playable match exchange. MatchSetup goes from the server to the game; MatchResult comes back. This file is the source of truth: the TypeScript types are generated from it (npm run contract:types) and the C# classes in match/core/Contract mirror it.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/MatchSetup"
+    },
+    {
+      "$ref": "#/$defs/MatchResult"
+    }
+  ],
+  "$defs": {
+    "MatchSetup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schemaVersion",
+        "matchId",
+        "seed",
+        "league",
+        "game",
+        "rules",
+        "difficulty",
+        "controlledSide",
+        "home",
+        "away"
+      ],
+      "properties": {
+        "kind": {
+          "const": "MatchSetup"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique id for this match: league id, season and game id."
+        },
+        "seed": {
+          "$ref": "#/$defs/Seed"
+        },
+        "league": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "season",
+            "day"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "season": {
+              "type": "integer"
+            },
+            "day": {
+              "type": "integer"
+            }
+          }
+        },
+        "game": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "playoff"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "playoff": {
+              "type": "boolean"
+            },
+            "seriesId": {
+              "type": "string"
+            },
+            "gameNumber": {
+              "type": "integer"
+            }
+          }
+        },
+        "rules": {
+          "$ref": "#/$defs/Rules"
+        },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty"
+        },
+        "controlledSide": {
+          "description": "The side a person controls; null for an AI-vs-AI game.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "home": {
+          "$ref": "#/$defs/TeamSetup"
+        },
+        "away": {
+          "$ref": "#/$defs/TeamSetup"
+        }
+      }
+    },
+    "Seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Unsigned 32-bit seed."
+    },
+    "Side": {
+      "enum": [
+        "home",
+        "away"
+      ]
+    },
+    "Difficulty": {
+      "enum": [
+        "rookie",
+        "pro",
+        "allstar",
+        "superstar"
+      ]
+    },
+    "Rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "periods",
+        "periodSeconds",
+        "overtime",
+        "shootout",
+        "sliders"
+      ],
+      "properties": {
+        "periods": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "periodSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "overtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "skaters",
+            "periodSeconds",
+            "maxPeriods"
+          ],
+          "properties": {
+            "skaters": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 5,
+              "description": "Skaters a side at even strength: 3 in the regular season, 5 in the playoffs."
+            },
+            "periodSeconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxPeriods": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Overtime periods before a shootout; null means sudden death until someone scores."
+            }
+          }
+        },
+        "shootout": {
+          "type": "boolean",
+          "description": "A tie after overtime goes to a shootout."
+        },
+        "sliders": {
+          "type": "object",
+          "description": "The commissioner's game-play sliders (1 = normal).",
+          "additionalProperties": false,
+          "required": [
+            "injuryRate",
+            "injuryLength",
+            "scoring",
+            "penalties",
+            "fights",
+            "homeIce",
+            "randomness"
+          ],
+          "properties": {
+            "injuryRate": {
+              "type": "number"
+            },
+            "injuryLength": {
+              "type": "number"
+            },
+            "scoring": {
+              "type": "number"
+            },
+            "penalties": {
+              "type": "number"
+            },
+            "fights": {
+              "type": "number"
+            },
+            "homeIce": {
+              "type": "number"
+            },
+            "randomness": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "TeamSetup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "city",
+        "name",
+        "abbr",
+        "colors",
+        "tactics",
+        "lines",
+        "startingGoalie",
+        "backToBack",
+        "players"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "abbr": {
+          "type": "string"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Primary and secondary colour."
+        },
+        "tactics": {
+          "$ref": "#/$defs/Tactics"
+        },
+        "lines": {
+          "$ref": "#/$defs/LinesSetup"
+        },
+        "startingGoalie": {
+          "type": "string"
+        },
+        "backToBack": {
+          "type": "boolean",
+          "description": "Played yesterday: starts the game tired."
+        },
+        "players": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlayerSetup"
+          }
+        }
+      }
+    },
+    "Color": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "Tactics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forecheck",
+        "offense",
+        "pp",
+        "pk",
+        "fUsage",
+        "dUsage"
+      ],
+      "properties": {
+        "forecheck": {
+          "enum": [
+            "aggressive",
+            "balanced",
+            "trap"
+          ]
+        },
+        "offense": {
+          "enum": [
+            "cycle",
+            "crash",
+            "perimeter",
+            "rush"
+          ]
+        },
+        "pp": {
+          "enum": [
+            "umbrella",
+            "1-3-1",
+            "overload"
+          ]
+        },
+        "pk": {
+          "enum": [
+            "box",
+            "diamond",
+            "aggressive"
+          ]
+        },
+        "fUsage": {
+          "enum": [
+            "balanced",
+            "top-heavy",
+            "top6",
+            "top9",
+            "roll4"
+          ]
+        },
+        "dUsage": {
+          "enum": [
+            "balanced",
+            "top2",
+            "top4",
+            "roll3"
+          ]
+        }
+      }
+    },
+    "Unit": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "LinesSetup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forwards",
+        "defense",
+        "goalies",
+        "pp",
+        "pk",
+        "fourOnFour",
+        "threeOnThree",
+        "pp4",
+        "pk3",
+        "extraAttacker",
+        "shootout"
+      ],
+      "properties": {
+        "forwards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "Forward lines: [LW, C, RW]."
+        },
+        "defense": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "Defence pairs."
+        },
+        "goalies": {
+          "$ref": "#/$defs/Unit"
+        },
+        "pp": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "Power-play units, 5 skaters each, in the PP formation's slot order."
+        },
+        "pk": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "Penalty-kill units: [F, F, D, D]."
+        },
+        "fourOnFour": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "4-on-4 units: [F, F, D, D]."
+        },
+        "threeOnThree": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Unit"
+          },
+          "description": "3-on-3 units: [F, F, D]."
+        },
+        "pp4": {
+          "$ref": "#/$defs/Unit"
+        },
+        "pk3": {
+          "$ref": "#/$defs/Unit"
+        },
+        "extraAttacker": {
+          "$ref": "#/$defs/Unit"
+        },
+        "shootout": {
+          "$ref": "#/$defs/Unit"
+        }
+      },
+      "description": "A team's units for this game. goalies: [starter, backup] as the coach has them. pp4: 4-on-3 power play: [half wall, flank, bumper, point]. pk3: 3-man penalty kill: [F, D, D]. extraAttacker: Six skaters with the goalie pulled. shootout: Shootout order."
+    },
+    "Position": {
+      "enum": [
+        "C",
+        "LW",
+        "RW",
+        "D",
+        "G"
+      ]
+    },
+    "PlayerSetup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "number",
+        "pos",
+        "altPos",
+        "shoots",
+        "age",
+        "heightIn",
+        "weightLb",
+        "archetype",
+        "overall",
+        "traits",
+        "hidden"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "lastName": {
+          "type": "string"
+        },
+        "number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Jersey number; null until HockeyManager assigns them."
+        },
+        "pos": {
+          "$ref": "#/$defs/Position"
+        },
+        "altPos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Position"
+          }
+        },
+        "shoots": {
+          "enum": [
+            "L",
+            "R"
+          ],
+          "description": "Skaters: the side of the stick blade. Goalies: the catching (glove) hand, as rosters list it."
+        },
+        "age": {
+          "type": "integer"
+        },
+        "heightIn": {
+          "type": "number"
+        },
+        "weightLb": {
+          "type": "number"
+        },
+        "archetype": {
+          "type": "string"
+        },
+        "overall": {
+          "type": "number"
+        },
+        "skater": {
+          "$ref": "#/$defs/SkaterRatings"
+        },
+        "goalie": {
+          "$ref": "#/$defs/GoalieRatings"
+        },
+        "roleSkills": {
+          "type": "object",
+          "description": "Situational skills (point, net front, half wall...), skaters only.",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "traits": {
+          "type": "object",
+          "description": "Badges by id, tier 1-4.",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          }
+        },
+        "hidden": {
+          "type": "object",
+          "description": "Values the game uses but must not show.",
+          "additionalProperties": false,
+          "required": [
+            "consistency",
+            "injuryProneness"
+          ],
+          "properties": {
+            "consistency": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "injuryProneness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    },
+    "SkaterRatings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "skating",
+        "shooting",
+        "passing",
+        "handling",
+        "offIQ",
+        "defIQ",
+        "checking",
+        "faceoffs",
+        "discipline",
+        "endurance"
+      ],
+      "properties": {
+        "skating": {
+          "type": "number"
+        },
+        "shooting": {
+          "type": "number"
+        },
+        "passing": {
+          "type": "number"
+        },
+        "handling": {
+          "type": "number"
+        },
+        "offIQ": {
+          "type": "number"
+        },
+        "defIQ": {
+          "type": "number"
+        },
+        "checking": {
+          "type": "number"
+        },
+        "faceoffs": {
+          "type": "number"
+        },
+        "discipline": {
+          "type": "number"
+        },
+        "endurance": {
+          "type": "number"
+        }
+      }
+    },
+    "GoalieRatings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reflexes",
+        "positioning",
+        "rebounds",
+        "mental"
+      ],
+      "properties": {
+        "reflexes": {
+          "type": "number"
+        },
+        "positioning": {
+          "type": "number"
+        },
+        "rebounds": {
+          "type": "number"
+        },
+        "mental": {
+          "type": "number"
+        }
+      }
+    },
+    "MatchResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schemaVersion",
+        "matchId",
+        "seed",
+        "producer",
+        "difficulty",
+        "controlledSide",
+        "homeScore",
+        "awayScore",
+        "overtime",
+        "shootout",
+        "box",
+        "events"
+      ],
+      "properties": {
+        "kind": {
+          "const": "MatchResult"
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "$ref": "#/$defs/Seed"
+        },
+        "producer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "description": "What played the game: the playable match core and its build, or the statistical sim.",
+          "properties": {
+            "name": {
+              "enum": [
+                "match-core",
+                "stat-sim"
+              ]
+            },
+            "version": {
+              "type": "string"
+            },
+            "inputHash": {
+              "type": "string",
+              "description": "Hash of the recorded inputs, for replays."
+            }
+          }
+        },
+        "difficulty": {
+          "$ref": "#/$defs/Difficulty"
+        },
+        "controlledSide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Side"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "homeScore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awayScore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overtime": {
+          "type": "boolean"
+        },
+        "shootout": {
+          "type": "boolean"
+        },
+        "box": {
+          "$ref": "#/$defs/BoxScore"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlayEvent"
+          }
+        }
+      }
+    },
+    "Strength": {
+      "enum": [
+        "EV",
+        "PP",
+        "SH",
+        "EN"
+      ]
+    },
+    "InjurySeverity": {
+      "enum": [
+        "day-to-day",
+        "short-term",
+        "medium-term",
+        "long-term",
+        "season-ending"
+      ]
+    },
+    "TeamGameLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goals",
+        "shots",
+        "attempts",
+        "hits",
+        "blocks",
+        "pim",
+        "ppGoals",
+        "ppOpps",
+        "fow",
+        "periodGoals"
+      ],
+      "properties": {
+        "goals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pim": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ppGoals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ppOpps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodGoals": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Goals in each regulation period (overtime goals are not here)."
+        }
+      }
+    },
+    "SkaterGameLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "g",
+        "a",
+        "pm",
+        "pim",
+        "sog",
+        "att",
+        "ppg",
+        "ppa",
+        "shg",
+        "hits",
+        "blk",
+        "fow",
+        "fol",
+        "toi"
+      ],
+      "properties": {
+        "g": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "a": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pm": {
+          "type": "integer"
+        },
+        "pim": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sog": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "att": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ppg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ppa": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blk": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fow": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fol": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "toi": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds."
+        }
+      }
+    },
+    "GoalieGameLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sa",
+        "ga",
+        "toi",
+        "decision"
+      ],
+      "properties": {
+        "sa": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ga": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "toi": {
+          "type": "number",
+          "minimum": 0
+        },
+        "decision": {
+          "enum": [
+            "W",
+            "L",
+            "OTL",
+            null
+          ]
+        }
+      }
+    },
+    "GoalEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period",
+        "time",
+        "teamId",
+        "scorer",
+        "assists",
+        "strength"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "teamId": {
+          "type": "string"
+        },
+        "scorer": {
+          "type": "string"
+        },
+        "assists": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "At most two."
+        },
+        "strength": {
+          "$ref": "#/$defs/Strength"
+        }
+      }
+    },
+    "PenaltyEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period",
+        "time",
+        "teamId",
+        "playerId",
+        "minutes",
+        "infraction"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "teamId": {
+          "type": "string"
+        },
+        "playerId": {
+          "type": "string"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "infraction": {
+          "type": "string"
+        }
+      }
+    },
+    "InjuryEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "period",
+        "time",
+        "teamId",
+        "playerId",
+        "type",
+        "severity",
+        "days"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "teamId": {
+          "type": "string"
+        },
+        "playerId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/InjurySeverity"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "BoxScore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "home",
+        "away",
+        "overtime",
+        "shootout",
+        "goals",
+        "penalties",
+        "injuries",
+        "rosters",
+        "skaters",
+        "goalies",
+        "gwg",
+        "stars"
+      ],
+      "properties": {
+        "home": {
+          "$ref": "#/$defs/TeamGameLine"
+        },
+        "away": {
+          "$ref": "#/$defs/TeamGameLine"
+        },
+        "overtime": {
+          "type": "boolean"
+        },
+        "shootout": {
+          "type": "boolean"
+        },
+        "goals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GoalEvent"
+          }
+        },
+        "penalties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PenaltyEvent"
+          }
+        },
+        "injuries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InjuryEvent"
+          }
+        },
+        "rosters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "home",
+            "away"
+          ],
+          "properties": {
+            "home": {
+              "$ref": "#/$defs/Unit"
+            },
+            "away": {
+              "$ref": "#/$defs/Unit"
+            }
+          }
+        },
+        "skaters": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SkaterGameLine"
+          }
+        },
+        "goalies": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/GoalieGameLine"
+          }
+        },
+        "gwg": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stars": {
+          "$ref": "#/$defs/Unit"
+        }
+      }
+    },
+    "PlayEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t",
+        "period",
+        "clock",
+        "type",
+        "side",
+        "homeScore",
+        "awayScore",
+        "homeShots",
+        "awayShots"
+      ],
+      "properties": {
+        "t": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds since the opening faceoff."
+        },
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds into the period."
+        },
+        "type": {
+          "enum": [
+            "period-start",
+            "period-end",
+            "faceoff",
+            "shot",
+            "miss",
+            "block",
+            "goal",
+            "penalty",
+            "penalty-over",
+            "fight",
+            "hit",
+            "injury",
+            "goalie-pulled",
+            "goalie-back",
+            "goalie-change",
+            "shootout",
+            "final"
+          ]
+        },
+        "side": {
+          "enum": [
+            "home",
+            "away",
+            null
+          ]
+        },
+        "player": {
+          "type": "string"
+        },
+        "other": {
+          "type": "string"
+        },
+        "assists": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "strength": {
+          "$ref": "#/$defs/Strength"
+        },
+        "rebound": {
+          "type": "boolean"
+        },
+        "x": {
+          "type": "number",
+          "description": "Feet from centre ice toward the far goal."
+        },
+        "y": {
+          "type": "number",
+          "description": "Feet from centre ice across the rink."
+        },
+        "text": {
+          "type": "string"
+        },
+        "homeScore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awayScore": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "homeShots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awayShots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "box": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "home",
+            "away"
+          ],
+          "properties": {
+            "home": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "away": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "pulled": {
+          "$ref": "#/$defs/Side"
+        }
+      }
+    }
+  }
+}

@@ -9,8 +9,9 @@ the rest). See README.md for features and DEPLOY.md for hosting.
 packages/sim-core/   pure TypeScript sim, no I/O. Deterministic: seeds come from league seed + season + game id
 packages/server/     Fastify + tRPC 11, PGlite locally, Postgres (Supabase) in production
 packages/web/        React + Vite + TanStack Query + Tailwind v4
-tools/               calibrate.ts, dynasty.ts, demo.ts
-docs/                screenshots, playable-games-plan.md (the plan for playable games / in-game AI)
+match/               playable 3D match: contract schema, fixtures, C# core (see match/README.md)
+tools/               calibrate.ts, dynasty.ts, demo.ts, export-match.ts, check-match.ts, contract-types.ts
+docs/                screenshots, playable-games-plan.md (in-game AI plan), playable-3d-build-plan.md (3D build order)
 ```
 
 Key places:
@@ -40,6 +41,8 @@ npx vitest run packages/sim-core     # run the two halves separately: the full s
 npx vitest run packages/server
 npm run calibrate                    # 10 seasons vs NHL figures; `npm run calibrate -- 25` for 25
 npx tsx tools/dynasty.ts 10 7        # long-run stability
+npm run contract:types               # after editing match/contract/match.schema.json
+cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
 ```
 
 Before finishing a change to the sim, run calibrate and keep every stat inside tolerance.
@@ -61,6 +64,8 @@ fixed that way.
 
 ## Playable games (planned)
 
-`docs/playable-games-plan.md` is the plan: a C# match core with no Unity dependencies,
+`docs/playable-games-plan.md` is the plan, and `docs/playable-3d-build-plan.md` the stage-by-stage build order for the 3D version: a C# match core with no Unity dependencies,
 rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
-The statistical sim keeps playing every unplayed game.
+The statistical sim keeps playing every unplayed game. Stage 1 (the contract) is built:
+`match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
+generated from it and `match/core/Contract/` mirrors it in C#.
