@@ -1,0 +1,17 @@
+{
+    "name": "HockeyGM.Game",
+    "rootNamespace": "HockeyGM.Game",
+    "references": [
+        "HockeyGM.Match",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

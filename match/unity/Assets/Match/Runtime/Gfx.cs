@@ -1,0 +1,173 @@
+#nullable enable
+using System.Collections.Generic;
+using HockeyGM.Match.Maths;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace HockeyGM.Game
+{
+    /// <summary>
+    /// The core's rink coordinates are metres with x along the rink, y across and z up; Unity's are
+    /// x, y up, z. Core (x, y, z) is drawn at Unity (x, z, y).
+    /// </summary>
+    public static class Coords
+    {
+        public static Vector3 ToUnity(Vec3 v) => new Vector3((float)v.X, (float)v.Z, (float)v.Y);
+        public static Vector3 ToUnity(Vec2 v, double height = 0) => new Vector3((float)v.X, (float)height, (float)v.Y);
+        public static Vec2 ToCore(Vector3 v) => new Vec2(v.x, v.z);
+
+        /// <summary>A core facing angle as a Unity direction on the ice.</summary>
+        public static Vector3 Direction(double angle) => new Vector3(Mathf.Cos((float)angle), 0, Mathf.Sin((float)angle));
+
+        /// <summary>A rotation that looks along a core facing angle.</summary>
+        public static Quaternion Facing(double angle) => Quaternion.LookRotation(Direction(angle), Vector3.up);
+
+        /// <summary>
+        /// A stick push on screen turned into a rink direction for this camera: up on the stick is
+        /// away from the camera along the ice, right is the camera's right.
+        /// </summary>
+        public static Vec2 StickToRink(Vector2 stick, Transform camera)
+        {
+            var fwd = camera.forward;
+            fwd.y = 0;
+            if (fwd.sqrMagnitude < 1e-6f) fwd = camera.up;
+            fwd.y = 0;
+            fwd.Normalize();
+            var right = new Vector3(fwd.z, 0, -fwd.x);
+            var world = right * stick.x + fwd * stick.y;
+            return new Vec2(world.x, world.z).ClampLength(1);
+        }
+    }
+
+    /// <summary>Gray-box materials, made at runtime from the URP shaders.</summary>
+    public static class Mats
+    {
+        private static readonly Dictionary<(Color, int), Material> Cache = new Dictionary<(Color, int), Material>();
+
+        private static Shader? Find(params string[] names)
+        {
+            foreach (var n in names)
+            {
+                var s = Shader.Find(n);
+                if (s != null) return s;
+            }
+            return null;
+        }
+
+        /// <summary>A lit, opaque colour.</summary>
+        public static Material? Solid(Color c) => Make(c, 0);
+
+        /// <summary>An unlit colour, for ice markings.</summary>
+        public static Material? Flat(Color c) => Make(c, 1);
+
+        private static Material? _lines;
+
+        /// <summary>For LineRenderers: colour comes from the line's own start and end colours.</summary>
+        public static Material? Lines()
+        {
+            if (_lines != null) return _lines;
+            var shader = Find("Sprites/Default", "Universal Render Pipeline/Particles/Unlit");
+            return _lines = shader == null ? null : new Material(shader);
+        }
+
+        /// <summary>An unlit, see-through colour, for glass and netting.</summary>
+        public static Material? Clear(Color c) => Make(c, 2);
+
+        private static Material? Make(Color c, int kind)
+        {
+            if (Cache.TryGetValue((c, kind), out var m) && m != null) return m;
+            var shader = kind == 0
+                ? Find("Universal Render Pipeline/Lit", "Standard")
+                : Find("Universal Render Pipeline/Unlit", "Unlit/Color", "Universal Render Pipeline/Lit");
+            if (shader == null) return null;
+            m = new Material(shader) { color = c };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (kind == 2)
+            {
+                m.SetFloat("_Surface", 1);
+                m.SetFloat("_Blend", 0);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0);
+                m.SetFloat("_Cull", 0);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.renderQueue = (int)RenderQueue.Transparent;
+            }
+            Cache[(c, kind)] = m;
+            return m;
+        }
+    }
+
+    /// <summary>Builds a mesh from triangles. Every triangle is two-sided, so winding never hides a face.</summary>
+    public sealed class MeshBuilder
+    {
+        private readonly List<Vector3> _v = new List<Vector3>();
+        private readonly List<int> _t = new List<int>();
+
+        public int Triangles => _t.Count / 3;
+
+        public void Tri(Vector3 a, Vector3 b, Vector3 c)
+        {
+            Add(a, b, c);
+            Add(a, c, b);
+        }
+
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            Tri(a, b, c);
+            Tri(a, c, d);
+        }
+
+        private void Add(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var i = _v.Count;
+            _v.Add(a);
+            _v.Add(b);
+            _v.Add(c);
+            _t.Add(i);
+            _t.Add(i + 1);
+            _t.Add(i + 2);
+        }
+
+        public Mesh Build(string name)
+        {
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(_v);
+            mesh.SetTriangles(_t, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>A child object drawing this mesh.</summary>
+        public GameObject Spawn(string name, Transform parent, Material? material)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = Build(name);
+            var r = go.AddComponent<MeshRenderer>();
+            if (material != null) r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return go;
+        }
+    }
+
+    public static class Shapes
+    {
+        /// <summary>A Unity primitive without its collider (the core does all the physics).</summary>
+        public static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material? material)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Object.DestroyImmediate(col);
+            go.transform.SetParent(parent, false);
+            if (material != null) go.GetComponent<Renderer>().sharedMaterial = material;
+            return go;
+        }
+
+        public static Color Parse(string? hex, Color fallback) =>
+            hex != null && ColorUtility.TryParseHtmlString(hex, out var c) ? c : fallback;
+    }
+}

@@ -261,10 +261,14 @@ namespace HockeyGM.Match.Sim
             Puck.InNet = inNet;
             if (hit >= 0) Puck.LastTouch = hit;
 
-            // Placeholder stoppages until stage 7's rules: a faceoff at centre ice. Goals still come from scripted events until stage 6.
+            // Placeholder stoppages until stage 7's rules: a short pause, then a faceoff at centre ice.
+            // Goals still come from scripted events until stage 6.
             if ((LastPuckContact & PuckContact.OutOfPlay) != 0 || Puck.InNet)
             {
-                StartFaceoff();
+                Phase = MatchPhase.Stoppage;
+                Stoppage = Puck.InNet ? StoppageReason.InNet : StoppageReason.OutOfPlay;
+                _phaseTicks = 0;
+                Puck.Carrier = -1;
                 return false;
             }
             PickUp();
@@ -272,6 +276,31 @@ namespace HockeyGM.Match.Sim
         }
 
         private void AddObstacle(PuckObstacle o) => _obstacles[_obstacleCount++] = o;
+
+        /// <summary>
+        /// Play has stopped: skaters coast to a stop (they can still skate, but no actions), a puck in
+        /// the net settles in the mesh, and a puck over the glass is gone.
+        /// </summary>
+        private void StoppageTick()
+        {
+            foreach (var p in _players)
+            {
+                if (!p.OnIce || p.IsGoalie) continue;
+                p.Action = ActionKind.None;
+                Skating.Step(p, 1.0, CoreInfo.Dt);
+            }
+            Collide();
+            foreach (var p in _players) if (p.OnIce) Stick.Step(p, CoreInfo.Dt);
+            if (Puck.InNet)
+            {
+                var pos = Puck.Position;
+                var vel = Puck.Velocity;
+                var inNet = true;
+                PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                Puck.Position = pos;
+                Puck.Velocity = vel;
+            }
+        }
 
         /// <summary>The carried puck rides the blade with a wobble that grows with speed and pressure and shrinks with handling.</summary>
         private void Carry(PlayerState c)

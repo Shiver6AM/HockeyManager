@@ -43,6 +43,7 @@ npm run calibrate                    # 10 seasons vs NHL figures; `npm run calib
 npx tsx tools/dynasty.ts 10 7        # long-run stability
 npm run contract:types               # after editing match/contract/match.schema.json
 cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
+# Unity tests (editor closed): Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <xml>
 npm run match -- batch match/fixtures --out <dir>   # play setups headless with the C# core
 ```
 
@@ -70,7 +71,7 @@ fixed that way.
 `docs/playable-games-plan.md` is the plan, and `docs/playable-3d-build-plan.md` the stage-by-stage build order for the 3D version: a C# match core with no Unity dependencies,
 rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
 The statistical sim keeps playing every unplayed game. Stages 1 (the contract), 2 (the core
-skeleton: tick loop, rink, state, recordings) and 3 (physics: skating, puck, bodies, sticks,
-actions) are built; see `match/README.md`. Stage 1:
+skeleton: tick loop, rink, state, recordings), 3 (physics: skating, puck, bodies, sticks,
+actions) and 4 (Unity gray box, live mode, replay viewer; Unity project in `match/unity`) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.
