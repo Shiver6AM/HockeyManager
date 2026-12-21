@@ -1,0 +1,330 @@
+using System;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Rink;
+using HockeyGM.Match.Sim;
+
+namespace HockeyGM.Match.Physics
+{
+    /// <summary>What a loose puck touched during one tick.</summary>
+    [Flags]
+    public enum PuckContact : ushort
+    {
+        None = 0,
+        Ice = 1 << 0,
+        Boards = 1 << 1,
+        Glass = 1 << 2,
+        Post = 1 << 3,
+        Crossbar = 1 << 4,
+        /// <summary>The outside of the net: its back, sides or top.</summary>
+        NetOutside = 1 << 5,
+        /// <summary>Crossed the goal line between the posts and under the bar this tick.</summary>
+        EnteredNet = 1 << 6,
+        /// <summary>Went over the glass: out of play.</summary>
+        OutOfPlay = 1 << 7,
+        Body = 1 << 8,
+    }
+
+    /// <summary>A vertical cylinder the puck bounces off: a skater, a goalie, a shot-blocker.</summary>
+    public readonly struct PuckObstacle
+    {
+        public readonly int Player;
+        public readonly Vec2 Centre;
+        public readonly double Radius;
+        public readonly double Height;
+        public readonly Vec2 Velocity;
+        /// <summary>Share of the puck's speed into the body that it keeps (0 = dead puck).</summary>
+        public readonly double Restitution;
+
+        public PuckObstacle(int player, Vec2 centre, double radius, double height, Vec2 velocity, double restitution)
+        {
+            Player = player;
+            Centre = centre;
+            Radius = radius;
+            Height = height;
+            Velocity = velocity;
+            Restitution = restitution;
+        }
+    }
+
+    /// <summary>
+    /// A loose puck in 3D: gravity, ice friction and air drag, bounces off the ice, boards and
+    /// glass (different restitution), posts and the crossbar, the outside of the net, and bodies;
+    /// the mesh catches it inside the goal; over the glass is out of play. The step is cut into
+    /// substeps short enough that the puck can't pass through a post. Pure maths on the puck's
+    /// state, so it runs the same in tests, in the match and in Unity.
+    /// </summary>
+    public static class PuckPhysics
+    {
+        public const double Gravity = 9.81;
+        /// <summary>Sliding friction, m/s² of slowing on the ice.</summary>
+        public const double IceFriction = 0.35;
+        /// <summary>Air drag: slowing of k·v² (m/s²).</summary>
+        public const double Drag = 0.004;
+        public const double IceRestitution = 0.25;
+        public const double BoardRestitution = 0.55;
+        public const double GlassRestitution = 0.35;
+        public const double PostRestitution = 0.75;
+        public const double MeshRestitution = 0.15;
+        /// <summary>Below this vertical speed a puck landing on the ice settles flat.</summary>
+        public const double SettleSpeed = 0.4;
+
+        /// <summary>Longest substep near a net (shorter than a post plus the puck) and elsewhere.</summary>
+        public const double FineStep = 0.03;
+        public const double CoarseStep = 0.25;
+        private const double NearNet = 3.0;
+
+        private static readonly double R = PuckState.Radius;
+        private static readonly double HalfThick = PuckState.Thickness / 2;
+
+        /// <summary>Glass top at a point on the boards: higher at the ends.</summary>
+        public static double GlassTop(Vec2 p) =>
+            Math.Abs(p.X) > RinkGeometry.HalfLength - RinkGeometry.CornerRadius ? RinkGeometry.EndGlassTop : RinkGeometry.SideGlassTop;
+
+        /// <summary>
+        /// Advance a loose puck by <paramref name="dt"/>. <paramref name="inNet"/> is true once the
+        /// puck is inside a goal (the mesh then holds it there). Bodies may be empty.
+        /// </summary>
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, out int bodyHit)
+        {
+            bodyHit = -1;
+            var contact = PuckContact.None;
+            var speed = vel.Length;
+            var nearNet = Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) < NearNet && Math.Abs(pos.Y) < NearNet;
+            var maxStep = nearNet || inNet ? FineStep : CoarseStep;
+            var n = Math.Max(1, Math.Min(64, (int)Math.Ceiling(speed * dt / maxStep)));
+            var h = dt / n;
+            for (var i = 0; i < n; i++)
+            {
+                contact |= SubStep(ref pos, ref vel, ref inNet, h, bodies, ref bodyHit);
+                if ((contact & PuckContact.OutOfPlay) != 0) break;
+            }
+            return contact;
+        }
+
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt) =>
+            Step(ref pos, ref vel, ref inNet, dt, ReadOnlySpan<PuckObstacle>.Empty, out _);
+
+        private static PuckContact SubStep(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double h, ReadOnlySpan<PuckObstacle> bodies, ref int bodyHit)
+        {
+            var contact = PuckContact.None;
+            var prev = pos;
+            var onIce = pos.Z <= 1e-9 && vel.Z <= 1e-9;
+
+            // Forces: drag always, gravity in the air, friction on the ice.
+            var v = vel;
+            var speed = v.Length;
+            if (speed > 0) v = v * Math.Max(0, 1 - Drag * speed * h);
+            if (onIce)
+            {
+                var flat = v.XY;
+                var fs = flat.Length;
+                flat = fs > IceFriction * h ? flat * (1 - IceFriction * h / fs) : Vec2.Zero;
+                v = new Vec3(flat, 0);
+            }
+            else v = new Vec3(v.X, v.Y, v.Z - Gravity * h);
+            pos = pos + v * h;
+
+            // The ice.
+            if (pos.Z < 0)
+            {
+                pos = new Vec3(pos.X, pos.Y, 0);
+                if (v.Z < 0)
+                {
+                    contact |= PuckContact.Ice;
+                    var up = -v.Z * IceRestitution;
+                    v = up < SettleSpeed ? new Vec3(v.X * 0.98, v.Y * 0.98, 0) : new Vec3(v.X * 0.95, v.Y * 0.95, up);
+                }
+            }
+
+            contact |= Nets(prev, ref pos, ref v, ref inNet);
+
+            for (var i = 0; i < bodies.Length; i++)
+            {
+                if (Body(bodies[i], ref pos, ref v))
+                {
+                    contact |= PuckContact.Body;
+                    bodyHit = bodies[i].Player;
+                }
+            }
+
+            // Last, so nothing above can leave the puck through the boards.
+            contact |= Boards(ref pos, ref v);
+
+            vel = v;
+            return contact;
+        }
+
+        /// <summary>Boards and glass bounce the puck back; above the glass it carries on, and once clear of the boards it's out of play.</summary>
+        private static PuckContact Boards(ref Vec3 pos, ref Vec3 v)
+        {
+            var contact = PuckContact.None;
+            var xy = pos.XY;
+            var d = RinkGeometry.BoardDistance(xy);
+            if (d > -R)
+            {
+                var top = GlassTop(xy);
+                if (pos.Z >= top)
+                {
+                    if (d > R) contact |= PuckContact.OutOfPlay;
+                }
+                else
+                {
+                    var nrm = RinkGeometry.InwardNormal(xy);
+                    var back = RinkGeometry.ClampInside(xy, R);
+                    pos = new Vec3(back, pos.Z);
+                    var vn = v.X * nrm.X + v.Y * nrm.Y;
+                    if (vn < 0)
+                    {
+                        var glass = pos.Z > RinkGeometry.BoardHeight;
+                        contact |= glass ? PuckContact.Glass : PuckContact.Boards;
+                        var e = glass ? GlassRestitution : BoardRestitution;
+                        var tangent = new Vec2(v.X - nrm.X * vn, v.Y - nrm.Y * vn) * 0.9;
+                        var flat = tangent - nrm * (vn * e);
+                        v = new Vec3(flat, v.Z * 0.9);
+                    }
+                }
+            }
+
+            return contact;
+        }
+
+        // ------------------------------------------------------------------ nets
+
+        private static PuckContact Nets(Vec3 prev, ref Vec3 pos, ref Vec3 v, ref bool inNet)
+        {
+            if (Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) > NetGeometry.Depth + 0.3 || Math.Abs(pos.Y) > NetGeometry.MouthWidth) return PuckContact.None;
+            var net = RinkGeometry.Net(pos.X > 0 ? 1 : -1);
+            var c = PuckContact.None;
+            c |= Post(net.LeftPost, ref pos, ref v);
+            c |= Post(net.RightPost, ref pos, ref v);
+            c |= Crossbar(net, ref pos, ref v);
+            c |= Frame(net, prev, ref pos, ref v, ref inNet);
+            return c;
+        }
+
+        /// <summary>A post: a vertical cylinder from the ice to the crossbar.</summary>
+        private static PuckContact Post(Vec2 centre, ref Vec3 pos, ref Vec3 v)
+        {
+            if (pos.Z > NetGeometry.Height + NetGeometry.PostRadius) return PuckContact.None;
+            var off = pos.XY - centre;
+            var reach = NetGeometry.PostRadius + R;
+            var dist = off.Length;
+            if (dist >= reach) return PuckContact.None;
+            var nrm = dist > 1e-9 ? off / dist : new Vec2(-Math.Sign(centre.X), 0);
+            pos = new Vec3(centre + nrm * reach, pos.Z);
+            var vn = v.X * nrm.X + v.Y * nrm.Y;
+            if (vn >= 0) return PuckContact.None;
+            var flat = new Vec2(v.X, v.Y) - nrm * (vn * (1 + PostRestitution));
+            v = new Vec3(flat, v.Z);
+            return PuckContact.Post;
+        }
+
+        /// <summary>The crossbar: a cylinder across the top of the mouth, its top at the net's height.</summary>
+        private static PuckContact Crossbar(NetGeometry net, ref Vec3 pos, ref Vec3 v)
+        {
+            if (Math.Abs(pos.Y) > NetGeometry.MouthWidth / 2 + NetGeometry.PostRadius) return PuckContact.None;
+            var cx = net.Sign * RinkGeometry.GoalLineX;
+            var cz = NetGeometry.Height - NetGeometry.PostRadius;
+            var dx = pos.X - cx;
+            var dz = pos.Z - cz;
+            var reach = NetGeometry.PostRadius + HalfThick;
+            var dist = Math.Sqrt(dx * dx + dz * dz);
+            if (dist >= reach) return PuckContact.None;
+            double nx, nz;
+            if (dist > 1e-9)
+            {
+                nx = dx / dist;
+                nz = dz / dist;
+            }
+            else
+            {
+                nx = -net.Sign;
+                nz = 0;
+            }
+            pos = new Vec3(cx + nx * reach, pos.Y, cz + nz * reach);
+            var vn = v.X * nx + v.Z * nz;
+            if (vn >= 0) return PuckContact.None;
+            v = new Vec3(v.X - nx * vn * (1 + PostRestitution), v.Y, v.Z - nz * vn * (1 + PostRestitution));
+            return PuckContact.Crossbar;
+        }
+
+        /// <summary>
+        /// The goal's box behind the goal line. In through the mouth: the mesh catches it and holds it.
+        /// From the back, sides or top: it bounces off the netting.
+        /// </summary>
+        private static PuckContact Frame(NetGeometry net, Vec3 prev, ref Vec3 pos, ref Vec3 v, ref bool inNet)
+        {
+            var half = NetGeometry.MouthWidth / 2;
+            var gx = net.Sign * RinkGeometry.GoalLineX;
+            double Behind(Vec3 p) => (p.X - gx) * net.Sign;
+
+            if (inNet)
+            {
+                // Held by the mesh: kept inside and slowed hard.
+                var b = Math.Max(R, Math.Min(NetGeometry.Depth - R, Behind(pos)));
+                var y = Math.Max(-half + R, Math.Min(half - R, pos.Y));
+                var z = Math.Max(0, Math.Min(NetGeometry.Height - HalfThick, pos.Z));
+                var moved = Math.Abs(b - Behind(pos)) + Math.Abs(y - pos.Y) + Math.Abs(z - pos.Z) > 1e-12;
+                pos = new Vec3(gx + net.Sign * b, y, z);
+                if (moved) v = v * MeshRestitution;
+                return PuckContact.None;
+            }
+
+            var behind = Behind(pos);
+            var inside = behind > -R && behind < NetGeometry.Depth + R && Math.Abs(pos.Y) < half + R && pos.Z < NetGeometry.Height + HalfThick;
+            if (!inside) return PuckContact.None;
+
+            // Came through the mouth: in front of the goal line a moment ago, between the posts, under the bar.
+            if (Behind(prev) <= 0 && behind > 0 && Math.Abs(pos.Y) < half && pos.Z < NetGeometry.Height)
+            {
+                inNet = true;
+                return PuckContact.EnteredNet;
+            }
+            if (behind <= 0) return PuckContact.None; // in front of the line, beside a post: the post handles it
+
+            // The outside of the net: push out through the nearest face that isn't the mouth.
+            var toBack = NetGeometry.Depth + R - behind;
+            var toSide = half + R - Math.Abs(pos.Y);
+            var toTop = NetGeometry.Height + HalfThick - pos.Z;
+            if (toBack <= toSide && toBack <= toTop)
+            {
+                pos = new Vec3(gx + net.Sign * (NetGeometry.Depth + R), pos.Y, pos.Z);
+                var vb = v.X * net.Sign;
+                if (vb < 0) v = new Vec3(-v.X * MeshRestitution, v.Y * 0.7, v.Z * 0.7);
+            }
+            else if (toSide <= toTop)
+            {
+                var s = pos.Y >= 0 ? 1 : -1;
+                pos = new Vec3(pos.X, s * (half + R), pos.Z);
+                if (v.Y * s < 0) v = new Vec3(v.X * 0.7, -v.Y * MeshRestitution, v.Z * 0.7);
+            }
+            else
+            {
+                pos = new Vec3(pos.X, pos.Y, NetGeometry.Height + HalfThick);
+                if (v.Z < 0) v = new Vec3(v.X * 0.7, v.Y * 0.7, -v.Z * MeshRestitution);
+            }
+            return PuckContact.NetOutside;
+        }
+
+        // ------------------------------------------------------------------ bodies
+
+        private static bool Body(in PuckObstacle b, ref Vec3 pos, ref Vec3 v)
+        {
+            if (pos.Z > b.Height) return false;
+            var off = pos.XY - b.Centre;
+            var reach = b.Radius + R;
+            var dist = off.Length;
+            if (dist >= reach) return false;
+            var nrm = dist > 1e-9 ? off / dist : Vec2.FromAngle(0);
+            pos = new Vec3(b.Centre + nrm * reach, pos.Z);
+            // Bounce in the body's frame, so a moving skater carries the puck along.
+            var rel = v.XY - b.Velocity;
+            var vn = Vec2.Dot(rel, nrm);
+            if (vn >= 0) return false;
+            var tangent = (rel - nrm * vn) * 0.6;
+            var flat = tangent - nrm * (vn * b.Restitution) + b.Velocity;
+            v = new Vec3(flat, v.Z * 0.5);
+            return true;
+        }
+    }
+}

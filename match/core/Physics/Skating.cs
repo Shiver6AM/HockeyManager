@@ -1,0 +1,234 @@
+using System;
+using HockeyGM.Match.Contract;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Rink;
+using HockeyGM.Match.Sim;
+
+namespace HockeyGM.Match.Physics
+{
+    /// <summary>
+    /// A skater's limits from his ratings and body. Skating sets top speed, acceleration, braking
+    /// and how hard he can lean into a turn (so the turn radius grows with speed); backward skating
+    /// is slower; energy (drained faster with low endurance) lowers all of them.
+    /// </summary>
+    public sealed class SkatingLimits
+    {
+        public double TopSpeed { get; }
+        public double Acceleration { get; }
+        /// <summary>Hockey-stop deceleration, m/s².</summary>
+        public double Braking { get; }
+        /// <summary>Most sideways acceleration in a turn, m/s²; radius = v² / this.</summary>
+        public double Lean { get; }
+        /// <summary>Turn rate at a standstill, rad/s.</summary>
+        public double Pivot { get; }
+        public double BackwardTopSpeed => TopSpeed * 0.65;
+        public double BackwardAcceleration => Acceleration * 0.7;
+
+        public SkatingLimits(PlayerSetup p)
+        {
+            var s = ActionSpec.Scale(p.Skater?.Skating ?? 50);
+            TopSpeed = 7.6 + 2.6 * s;
+            Acceleration = 3.4 + 2.6 * s;
+            Braking = 6.0 + 4.0 * s;
+            Lean = 6.0 + 4.0 * s;
+            Pivot = 7.0 + 3.0 * s;
+        }
+
+        /// <summary>Everything scales with energy: 80% at empty, 100% fresh.</summary>
+        public static double Fatigue(double energy) => 0.8 + 0.2 * Math.Max(0, Math.Min(100, energy)) / 100;
+
+        /// <summary>Turn radius at a speed (metres).</summary>
+        public double TurnRadius(double speed, double energy) => speed * speed / (Lean * Fatigue(energy));
+
+        /// <summary>Distance to stop from a speed with a hockey stop.</summary>
+        public double StoppingDistance(double speed, double energy) => speed * speed / (2 * Braking * Fatigue(energy));
+    }
+
+    public static class Skating
+    {
+        /// <summary>A knocked-down skater slides to a stop at this rate (m/s²).</summary>
+        public const double SlideFriction = 3.0;
+        /// <summary>Above this angle between where he's going and where he wants to go, he stops first.</summary>
+        public const double StopAngle = 1.75;
+
+        /// <summary>
+        /// One tick of skating from the skater's intent. <paramref name="speedScale"/> is 1 normally,
+        /// less while carrying the puck or winding up, 0 when down or blocking a shot.
+        /// </summary>
+        public static void Step(PlayerState p, double speedScale, double dt)
+        {
+            var lim = p.Skating;
+            var f = SkatingLimits.Fatigue(p.Energy);
+            var backward = p.Intent.Has(IntentButtons.Backskate);
+            var v = p.Velocity;
+            var speed = v.Length;
+
+            if (p.DownTicks > 0 || speedScale <= 0)
+            {
+                p.Velocity = speed > SlideFriction * dt ? v * (1 - SlideFriction * dt / speed) : Vec2.Zero;
+            }
+            else
+            {
+                var top = (backward ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
+                var accel = (backward ? lim.BackwardAcceleration : lim.Acceleration) * f;
+                var desired = p.Intent.Move * top;
+                var want = desired.Length;
+                if (speed < 0.3)
+                {
+                    // From (nearly) a standstill he can push off any way.
+                    p.Velocity = v + (desired - v).ClampLength(accel * dt);
+                }
+                else
+                {
+                    var dir = v / speed;
+                    var angle = want > 1e-6 ? Math.Abs(AngleBetween(dir, desired / want)) : 0;
+                    if (want < 1e-6 || angle > StopAngle)
+                    {
+                        // Stop (or just glide to a stop with no input, more gently).
+                        var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f;
+                        var s = Math.Max(0, speed - b * dt);
+                        p.Velocity = dir * s;
+                    }
+                    else
+                    {
+                        // Turn toward the wanted direction no faster than the lean allows at this speed.
+                        var maxTurn = Math.Min(lim.Pivot, lim.Lean * f / speed) * dt;
+                        var heading = TurnToward(v.Angle, desired.Angle, maxTurn);
+                        var s = want > speed ? Math.Min(want, speed + accel * dt) : Math.Max(want, speed - lim.Braking * f * 0.5 * dt);
+                        p.Velocity = Vec2.FromAngle(heading) * s;
+                    }
+                }
+            }
+
+            var next = p.Position + p.Velocity * dt;
+            if (!RinkGeometry.Contains(next, p.Radius))
+            {
+                var n = RinkGeometry.InwardNormal(next);
+                next = RinkGeometry.ClampInside(next, p.Radius);
+                var into = Vec2.Dot(p.Velocity, n);
+                if (into < 0) p.Velocity -= n * into;
+            }
+            p.Position = next;
+
+            // The body faces the way he's going, or away from it skating backward.
+            if (p.DownTicks == 0 && p.Velocity.Length > 0.5)
+            {
+                var face = backward ? (-p.Velocity).Angle : p.Velocity.Angle;
+                p.Facing = Normalize(TurnToward(p.Facing, face, lim.Pivot * dt));
+            }
+            if (p.DownTicks > 0) p.DownTicks--;
+        }
+
+        public static double AngleBetween(Vec2 a, Vec2 b) => Math.Atan2(a.X * b.Y - a.Y * b.X, Vec2.Dot(a, b));
+
+        public static double TurnToward(double from, double to, double maxStep)
+        {
+            var d = Normalize(to - from);
+            return from + Math.Max(-maxStep, Math.Min(maxStep, d));
+        }
+
+        public static double Normalize(double a)
+        {
+            while (a > Math.PI) a -= 2 * Math.PI;
+            while (a < -Math.PI) a += 2 * Math.PI;
+            return a;
+        }
+    }
+
+    /// <summary>Where the stick blade is: ahead and to the shooting side, by height, following the body with a little lag.</summary>
+    public static class Stick
+    {
+        /// <summary>Fastest the blade moves relative to the body, m/s.</summary>
+        public const double BladeSpeed = 14.0;
+
+        /// <summary>+1 for a left shot (blade on the left of the body), -1 for a right shot.</summary>
+        public static int Hand(PlayerSetup p) => p.Shoots == "R" ? -1 : 1;
+
+        /// <summary>Stick reach from the body centre, metres: a 6-foot skater reaches about 1.6 m.</summary>
+        public static double Reach(PlayerSetup p) => 1.6 + ((p.HeightIn > 0 ? p.HeightIn : 73) - 73) * 0.02;
+
+        /// <summary>Where the blade wants to be for what he's doing now.</summary>
+        public static Vec2 Target(PlayerState p)
+        {
+            var f = Vec2.FromAngle(p.Facing);
+            var side = new Vec2(-f.Y, f.X) * p.Hand; // left of the body for a left shot
+            var r = p.Reach;
+            if (p.DownTicks > 0) return p.Position + side * 0.3 * r;
+            var spec = p.Action == ActionKind.None ? null : ActionSpec.Of(p.Action);
+            if (spec != null)
+            {
+                switch (p.Action)
+                {
+                    case ActionKind.PokeCheck when p.ActionPhase == ActionPhase.Release:
+                        return p.Position + f * (r + 0.6);
+                    case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
+                    case ActionKind.OneTimer when p.ActionPhase == ActionPhase.Windup:
+                        return p.Position + f * 0.45 * r + side * 0.5 * r;
+                    case ActionKind.Backhand:
+                    case ActionKind.BackhandPass:
+                        return p.Position + f * 0.55 * r - side * 0.2 * r;
+                    case ActionKind.ShotBlock when p.ActionPhase != ActionPhase.Recovery:
+                        return p.Position + f * 0.5 * r;
+                }
+            }
+            // Carrying or ready: ahead and to the shooting side.
+            return p.Position + f * 0.55 * r + side * 0.3 * r;
+        }
+
+        public static void Step(PlayerState p, double dt)
+        {
+            var target = Target(p);
+            // The blade moves with the body, then catches up to where it should be.
+            var carried = p.Blade + p.Velocity * dt;
+            p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);
+            // It can't go through the boards.
+            p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
+        }
+    }
+
+    /// <summary>Body contact: skaters as capsules (circles on the ice) that push each other apart by mass.</summary>
+    public static class Bodies
+    {
+        /// <summary>How much of the closing speed bounces back when two bodies meet (bodies are soft).</summary>
+        public const double Restitution = 0.15;
+
+        /// <summary>
+        /// Separate two overlapping bodies and exchange momentum along the line between them.
+        /// Returns the closing speed at contact (0 if they weren't touching or were moving apart).
+        /// </summary>
+        public static double Resolve(PlayerState a, PlayerState b)
+        {
+            var off = b.Position - a.Position;
+            var dist = off.Length;
+            var reach = a.Radius + b.Radius;
+            if (dist >= reach) return 0;
+            var n = dist > 1e-9 ? off / dist : Vec2.FromAngle(a.Index * 0.7);
+            var ima = 1 / a.Mass;
+            var imb = 1 / b.Mass;
+            var push = (reach - dist) / (ima + imb);
+            a.Position -= n * (push * ima);
+            b.Position += n * (push * imb);
+            var closing = Vec2.Dot(a.Velocity - b.Velocity, n);
+            if (closing <= 0) return 0;
+            var j = (1 + Restitution) * closing / (ima + imb);
+            a.Velocity -= n * (j * ima);
+            b.Velocity += n * (j * imb);
+            return closing;
+        }
+
+        /// <summary>
+        /// A body check landing: extra impulse from the hitter's checking, and the target goes down
+        /// if the hit beats his balance (his weight and his own checking). Returns true if he went down.
+        /// </summary>
+        public static bool Hit(PlayerState hitter, PlayerState target, double closing, double chance)
+        {
+            var n = (target.Position - hitter.Position).Normalized();
+            var power = hitter.Mass * closing * (0.6 + 0.8 * ActionSpec.Scale(hitter.Setup.Skater?.Checking ?? 50));
+            target.Velocity += n * (power * 0.5 / target.Mass);
+            var balance = target.Mass * (4.0 + 3.0 * ActionSpec.Scale(target.Setup.Skater?.Checking ?? 50));
+            // The bigger the hit is next to his balance, the likelier he falls.
+            var p = Math.Max(0, Math.Min(0.95, (power / balance - 0.5) * 1.2));
+            return chance < p;
+        }
+    }
+}

@@ -12,6 +12,7 @@ fixtures/                    real setups and stat-sim results exported from a le
 core/                        HockeyGM.Match (netstandard2.1, no UnityEngine)
   Contract/                  MatchSetup / MatchResult classes and JSON
   Maths/                     Vec2, Vec3, Rng (sim-core's Mulberry32 and deriveSeed), FNV-64
+  Physics/                   skating limits, bodies, the stick blade, puck flight and bounces, actions with phases
   Rink/                      NHL rink and nets in metres: boards, lines, dots, creases, benches
   Sim/                       Match (60 Hz tick loop), player, puck and team state, intents, results
   Recording/                 recordings (inputs + a state hash per tick), MatchRunner, replay
@@ -57,19 +58,37 @@ npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: np
 A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
 `check-match` 15/15, so it's the reference the match core's results are held to.
 
-## The core so far (stage 2)
+## The core so far (stages 2 and 3)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core
   (x, y, z) at (x, z, y).
 - **Ticks:** 60 a second, fixed. `Match.Step(TickInput)` advances one. Inputs are each skater's
-  `SkaterIntent` (quantized stick axes and buttons, the same for a person and the AI) and, for
-  now, `ScriptedEvent`s.
+  `SkaterIntent` (quantized move and aim axes, loft, an action request and buttons, the same for
+  a person and the AI) and, for now, `ScriptedEvent`s. An action starts when the request changes
+  to it, like a button press.
 - **Determinism:** every random draw comes from the match seed; `Match.StateHash()` hashes a full
   snapshot. A recording stores the inputs and each tick's hash, so a replay on the same build
   checks itself tick by tick and points at the first tick that differs.
 - **Real so far:** periods, overtime by the setup's rules (3-on-3 or sudden death), the shootout's
   place in the game, units from the lines and shift changes through the bench door, faceoffs
   from the faceoff rating, and the full box score, events, game-winner, decisions and stars.
-- **Placeholders:** skating (stage 3), goalies holding the crease (stage 6), shift timers (stage 7),
-  the shootout's attempts (stage 7), and shots and goals from `PlaceholderDirector` (stage 6).
+- **Physics (stage 3):**
+  - *Skating:* top speed, acceleration, braking, lean (turn radius = v² / lean, so turns widen with
+    speed) and pivot rate from `skating`; backward skating (`Backskate`) at 65% speed; energy, drained
+    faster with low `endurance`, scales them all down to 80%.
+  - *Puck:* 3D flight with gravity and drag, ice friction, bounces off the ice, boards (livelier) and
+    glass, posts and crossbar (ringing in or out), the outside of the net; the mesh holds a puck that
+    came in through the mouth; over the glass is out of play. Substeps near the nets are 3 cm.
+  - *Bodies:* skaters are circles on the ice with mass from weight; collisions trade momentum; a
+    body check adds power from `checking` and knocks a man down if it beats his balance.
+  - *Sticks:* the blade sits ahead and to the shooting side, reach from height, and lags the body a
+    little. The carried puck wobbles on it, more with speed and pressure, less with `handling`, and a
+    big wobble can lose it. A loose puck goes to the nearest blade in reach that can take its speed.
+  - *Actions:* wrist, snap, slap, one-timer and backhand shots; forehand, backhand and saucer passes;
+    dump, chip, poke check, stick lift, body check and shot block, each with windup, release and
+    recovery ticks (`ActionSpec`). Shot speeds by rating sit in NHL ranges (wrist 70-85 mph, slap
+    85-105); aim error shrinks with `shooting` / `passing`.
+- **Placeholders:** goalies holding the crease (stage 6), shift timers (stage 7), the shootout's
+  attempts (stage 7), shots and goals that count from `PlaceholderDirector` (stage 6), and stoppages
+  (a puck over the glass or in a net is just a faceoff at centre ice until stage 7).

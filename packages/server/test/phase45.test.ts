@@ -37,8 +37,10 @@ function setupAndResult(seed: number, days = 5) {
 
 describe('phase 45: match contract', () => {
   it('keeps the generated TypeScript types in step with the schema', async () => {
+    // Compare without line endings: a Windows checkout (core.autocrlf) has CRLF, the generator writes LF.
+    const lf = (t: string) => t.replace(/\r\n/g, '\n');
     const current = readFileSync(`${root}packages/sim-core/src/contract.ts`, 'utf8');
-    expect(await generateContractTypes()).toBe(current);
+    expect(lf(await generateContractTypes())).toBe(lf(current));
   });
 
   it('has fixtures that match the schema and pass the result checks', () => {

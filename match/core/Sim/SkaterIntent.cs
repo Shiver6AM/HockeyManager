@@ -16,6 +16,8 @@ namespace HockeyGM.Match.Sim
         Protect = 1 << 5,
         SwitchPlayer = 1 << 6,
         CallForPuck = 1 << 7,
+        /// <summary>Skate backward: the body faces away from the direction of travel.</summary>
+        Backskate = 1 << 8,
     }
 
     /// <summary>
@@ -31,17 +33,29 @@ namespace HockeyGM.Match.Sim
         /// <summary>Where the stick is aimed (passes, shots), rink coordinates, each -127..127.</summary>
         public readonly sbyte AimX;
         public readonly sbyte AimY;
+        /// <summary>
+        /// Height for shots and passes, 0..127: a shot's launch angle, a saucer pass's lift. The
+        /// aim's length is a pass's power (shots always go at full speed).
+        /// </summary>
+        public readonly sbyte Loft;
+        /// <summary>
+        /// The action asked for. An action starts when this changes to it (a button press), so a
+        /// source that wants the same action twice sends <see cref="ActionKind.None"/> in between.
+        /// </summary>
+        public readonly ActionKind Action;
         public readonly IntentButtons Buttons;
 
-        public const int ByteSize = 6;
+        public const int ByteSize = 8;
 
-        public SkaterIntent(sbyte moveX, sbyte moveY, sbyte aimX, sbyte aimY, IntentButtons buttons)
+        public SkaterIntent(sbyte moveX, sbyte moveY, sbyte aimX, sbyte aimY, IntentButtons buttons, sbyte loft = 0, ActionKind action = ActionKind.None)
         {
             MoveX = moveX;
             MoveY = moveY;
             AimX = aimX;
             AimY = aimY;
             Buttons = buttons;
+            Loft = loft < 0 ? (sbyte)0 : loft;
+            Action = action;
         }
 
         public static readonly SkaterIntent Idle = default;
@@ -60,20 +74,39 @@ namespace HockeyGM.Match.Sim
 
         public Vec2 Aim => new Vec2(AimX / 127.0, AimY / 127.0).ClampLength(1);
 
+        /// <summary>Loft as 0..1.</summary>
+        public double LoftFraction => Loft / 127.0;
+
+        /// <summary>This intent with an action, aim and loft added (the move and buttons kept).</summary>
+        public SkaterIntent WithAction(ActionKind action, Vec2 aim, double loft = 0) =>
+            new SkaterIntent(MoveX, MoveY, Quantize(aim.ClampLength(1).X), Quantize(aim.ClampLength(1).Y), Buttons, Quantize(loft), action);
+
+        public bool Has(IntentButtons b) => (Buttons & b) != 0;
+
         public void Write(BinaryWriter w)
         {
             w.Write(MoveX);
             w.Write(MoveY);
             w.Write(AimX);
             w.Write(AimY);
+            w.Write(Loft);
+            w.Write((byte)Action);
             w.Write((ushort)Buttons);
         }
 
-        public static SkaterIntent Read(BinaryReader r) =>
-            new SkaterIntent(r.ReadSByte(), r.ReadSByte(), r.ReadSByte(), r.ReadSByte(), (IntentButtons)r.ReadUInt16());
+        public static SkaterIntent Read(BinaryReader r)
+        {
+            var mx = r.ReadSByte();
+            var my = r.ReadSByte();
+            var ax = r.ReadSByte();
+            var ay = r.ReadSByte();
+            var loft = r.ReadSByte();
+            var action = (ActionKind)r.ReadByte();
+            return new SkaterIntent(mx, my, ax, ay, (IntentButtons)r.ReadUInt16(), loft, action);
+        }
 
-        public bool Equals(SkaterIntent o) => MoveX == o.MoveX && MoveY == o.MoveY && AimX == o.AimX && AimY == o.AimY && Buttons == o.Buttons;
+        public bool Equals(SkaterIntent o) => MoveX == o.MoveX && MoveY == o.MoveY && AimX == o.AimX && AimY == o.AimY && Loft == o.Loft && Action == o.Action && Buttons == o.Buttons;
         public override bool Equals(object? obj) => obj is SkaterIntent i && Equals(i);
-        public override int GetHashCode() => (MoveX << 24) ^ (MoveY << 16) ^ (AimX << 8) ^ AimY ^ ((int)Buttons << 4);
+        public override int GetHashCode() => (MoveX << 24) ^ (MoveY << 16) ^ (AimX << 8) ^ AimY ^ ((int)Buttons << 4) ^ (Loft << 12) ^ ((int)Action << 20);
     }
 }
