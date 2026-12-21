@@ -16,7 +16,8 @@ core/                        HockeyGM.Match (netstandard2.1, no UnityEngine); al
   Rink/                      NHL rink and nets in metres: boards, lines, dots, creases, benches
   Sim/                       Match (60 Hz tick loop), player, puck and team state, intents, results
   Recording/                 recordings (inputs + a state hash per tick), MatchRunner, replay
-  Scripted/                  WanderBot and PlaceholderDirector: stand-in inputs until the AI exists
+  AI/                        the team AI: team brain, roles, anchors, influence map, steering, failure checks
+  Scripted/                  WanderBot (test input) and PlaceholderDirector (shots and goals until stage 6)
   View/                      MatchFrame (what a viewer draws), puck prediction, the debug hook, PadControl
 core.tests/                  xUnit tests
 core.compat.tests/           the core compiled as Unity compiles it (Newtonsoft JSON), checked against the fixtures
@@ -76,14 +77,14 @@ Open `Assets/Match/Scenes/GrayBox.unity` and press Play. `MatchApp` builds every
 - **Cameras:** the broadcast camera follows the puck and widens with play; F2 toggles a free camera.
 - **Live practice:** you on the home side, everyone else standing still, empty nets, your team wins
   every draw. Control follows a pass to the receiver; RB / Tab switches to the skater nearest the
-  puck. **Live game:** the same with the others wandering. The core runs at 60 Hz and Unity draws
+  puck. **Live game:** the team AI plays everyone else, your teammates filling the roles around you. The core runs at 60 Hz and Unity draws
   between ticks.
 - **Replay viewer:** open a recording from `npm run match -- play <setup> --out <dir>` and scrub it
   forward and back (`ReplayCursor`: keyframes every 10 seconds, every tick checked against the
   recording's hash).
 - **Debug overlay (F1):** intended skating direction, action and phase, who has the puck, the loose
-  puck's predicted path, and each skater's role, target and decision once the AI fills them in
-  (`IDebugSource`, stage 5).
+  puck's predicted path, and in a live game each skater's role, target spot and his team's
+  situation from the team AI (`IDebugSource`).
 
 Batch mode (close the editor first):
 
@@ -92,7 +93,42 @@ Unity.exe -batchmode -quit -projectPath match/unity -executeMethod HockeyGM.Game
 Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <file.xml>      # Unity tests
 ```
 
-## The core so far (stages 2 to 4)
+## The team AI (stage 5)
+
+`AI/TeamAI` is an input source like a controller: it only produces `SkaterIntent`s, so it can't do
+anything a person can't. The harness now plays both teams with it (plus `PlaceholderDirector` for
+shots and goals until stage 6).
+
+- **Team brain** (`TeamBrain`, 5 Hz, and at once when possession changes): possession (a loose
+  puck goes to the team that can get there first, sticky by 0.25 s) and zone (sticky within 1.5 m
+  of a blue line) pick the situation: breakout, regroup, offensive zone, forecheck, neutral-zone
+  defence or defensive zone.
+- **Roles** (`Roles`): each situation has one role per skater (3 to 6). With the puck: carrier (or
+  retriever), support, far side, point, cover. Without it: pressure (F1), strong-side D, weak-side
+  D, high, contain. Only the carrier, retriever or pressure role goes to the puck, so there's one
+  per team. Roles are given out by the Hungarian method (`Hungarian`, ported from `lines.ts`) on
+  time to the spot, plus a cost for a forward on the point or a D up front; a current role is 15%
+  cheaper, held at least 0.75 s, and the strong side changes only once the puck is 2.5 m across.
+- **Anchors** (`Anchors`): each role's spot from the puck, the zone and the team's tactics
+  (forecheck aggressive / balanced / trap; offence cycle / crash / perimeter / rush). Defending
+  spots read 0.8 s ahead of the carrier. Every spot but the puck role's stays 4.6 m off the puck,
+  and nobody but the puck player crosses the attacking blue line before the puck (offside).
+- **Influence map** (`InfluenceMap`): a 2 m grid of open ice per team. Attacking roles slide up to
+  4 m from their anchor toward open ice with a clear passing lane.
+- **Steering** (`Steering`): arrive, pursue (goal-side, a stick's length off; 3 m off in a trap),
+  intercept along the predicted puck path, separation, and boards avoidance. Defencemen retreating
+  while facing play skate backward. Each skater rethinks at 20 Hz, staggered, and only sends a new
+  intent when it changes, which keeps a recording around 4 MB a game.
+- **The person** (`SetHuman`): the AI never drives his skater. He keeps the role nearest him and
+  his teammates take the rest.
+- **Failure checks** (`AiChecks`): swarming (three of a team within 4 m of the puck), double-chasing
+  (two of a team going for the puck), spacing, role changes and flips, direction reversals and
+  dithering. A full game on each fixture runs in the tests: about 1-2% swarming, no double-chasing,
+  7+ m between teammates, under 0.5 role flips a minute.
+- **Not yet:** passing, shooting and defensive actions (stage 6), so possession mostly changes on
+  fumbles under pressure; reaction delays and difficulty (stage 9); special-teams formations.
+
+## The core so far (stages 2 to 5)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core

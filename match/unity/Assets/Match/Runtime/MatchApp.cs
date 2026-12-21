@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HockeyGM.Match;
+using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
@@ -146,7 +147,7 @@ namespace HockeyGM.Game
 
         private readonly PadReader _reader = new PadReader();
         private PadControl _pad = new PadControl();
-        private WanderBot? _wander;
+        private TeamAI? _ai;
 
         private ReplayCursor? _cursor;
         private double _replayTick;
@@ -212,12 +213,13 @@ namespace HockeyGM.Game
             var setup = LoadSetup();
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
             Match = new CoreMatch(setup, options);
-            _wander = practice ? null : new WanderBot(setup.Seed);
+            _ai = practice ? null : new TeamAI(Match);
             _pad = new PadControl();
             Controlled = -1;
             Show(Match);
+            _overlay.Source = _ai;
             Current = Mode.Live;
-            Status = practice ? "Practice: carry the puck, pass, score on the empty net" : "Live game";
+            Status = practice ? "Practice: carry the puck, pass, score on the empty net" : "Live game: the team AI plays everyone but you (F1 shows roles)";
         }
 
         public void StartReplay(string path)
@@ -251,6 +253,8 @@ namespace HockeyGM.Game
             _view = null;
             Match = null;
             _cursor = null;
+            _ai = null;
+            _overlay.Source = null;
             Current = Mode.Menu;
         }
 
@@ -317,7 +321,8 @@ namespace HockeyGM.Game
             PickControlled(m, _reader.SwitchPressed);
             _reader.SwitchPressed = false;
             var input = new TickInput();
-            _wander?.Produce(m, input);
+            _ai?.SetHuman(Side.Home, Controlled);
+            _ai?.Produce(m, input);
             if (_released >= 0 && _released != Controlled) input.SetIntent(_released, SkaterIntent.Idle);
             _released = -1;
             if (Controlled >= 0)
@@ -417,7 +422,7 @@ namespace HockeyGM.Game
             {
                 case Mode.Menu:
                     if (GUILayout.Button("Live: practice (empty nets)")) StartLive(true);
-                    if (GUILayout.Button("Live: game (others wander)")) StartLive(false);
+                    if (GUILayout.Button("Live: game against the team AI")) StartLive(false);
                     GUILayout.Label("Recording (.hgmr) from `npm run match -- play <setup> --out <dir>`:");
                     RecordingPath = GUILayout.TextField(RecordingPath);
 #if UNITY_EDITOR

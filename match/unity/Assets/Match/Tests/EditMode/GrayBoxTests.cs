@@ -121,6 +121,35 @@ namespace HockeyGM.Game.Tests
             Assert.That(cursor.Match.IsOver, Is.True);
         }
 
+        [Test]
+        public void TheLiveGameRunsOnTheTeamAiAroundYou()
+        {
+            _root = new GameObject("Match");
+            _root.AddComponent<Camera>();
+            var app = _root.AddComponent<MatchApp>();
+            typeof(MatchApp).GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(app, null);
+            app.StartLive(practice: false);
+            var m = app.Match!;
+            var moving = 0;
+            for (var t = 0; t < 900; t++)
+            {
+                app.StepLive(m, new PadState());
+                moving = System.Math.Max(moving, m.Players.Count(p => p.OnIce && !p.IsGoalie && p.Velocity.Length > 0.5));
+            }
+            Assert.That(app.Controlled, Is.GreaterThanOrEqualTo(0));
+            // Everyone else on the ice has a role from the AI, and your skater's intent is yours (idle here).
+            var overlay = Object.FindAnyObjectByType<DebugOverlay>();
+            Assert.That(overlay.Source, Is.Not.Null);
+            while (m.Phase != MatchPhase.Play) app.StepLive(m, new PadState());
+            app.StepLive(m, new PadState());
+            foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie))
+            {
+                Assert.That(overlay.Source!.Describe(m, p.Index, out var note), Is.True);
+                Assert.That(note.Role, Is.Not.EqualTo("None"), p.Id);
+            }
+            Assert.That(moving, Is.GreaterThan(4), "the AI skates");
+        }
+
         /// <summary>Stage 4's exit check, through the app's live mode: carry, pass to a still teammate, score on the empty net.</summary>
         [Test]
         public void LivePracticeCarryPassAndScore()
