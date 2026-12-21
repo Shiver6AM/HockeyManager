@@ -98,7 +98,11 @@ Built as described below; see [match/README.md](../match/README.md). Jersey numb
 - **Exit:** a fixture MatchSetup round-trips through C# and TypeScript; a hand-made MatchResult
   passes `check-match.ts`.
 
-### Stage 2: Core skeleton
+### Stage 2: Core skeleton (done)
+
+Built; see [match/README.md](../match/README.md). Until stages 3, 6 and 7 replace them, skating,
+goalies, shift changes, shootout attempts and shots come from simple placeholders.
+
 
 - Fixed 60 Hz step, a seeded random number generator per match, game clock, periods.
 - Rink geometry at NHL dimensions: 200 × 85 ft, 28 ft corner radius, goal lines, blue lines,

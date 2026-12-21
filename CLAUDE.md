@@ -43,6 +43,7 @@ npm run calibrate                    # 10 seasons vs NHL figures; `npm run calib
 npx tsx tools/dynasty.ts 10 7        # long-run stability
 npm run contract:types               # after editing match/contract/match.schema.json
 cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
+npm run match -- batch match/fixtures --out <dir>   # play setups headless with the C# core
 ```
 
 Before finishing a change to the sim, run calibrate and keep every stat inside tolerance.
@@ -54,7 +55,9 @@ fixed that way.
 
 - Work on a feature branch, never directly on `main`. `main` auto-deploys to Render.
 - Open a pull request when the work is done, with a short summary and how it was tested.
-- Merge only when the owner says "merge".
+- Merge only when the owner says "merge". Exception, by the owner's standing instruction: the playable-match
+  stages in `docs/playable-3d-build-plan.md` run on their own, one PR per stage, and Claude merges each
+  stage's PR itself once every test passes. (Merging `main` redeploys the live game on Render.)
 - Keep tests passing and add a test file per feature (`packages/server/test/phaseNN.test.ts`).
 
 ## Never commit
@@ -66,6 +69,7 @@ fixed that way.
 
 `docs/playable-games-plan.md` is the plan, and `docs/playable-3d-build-plan.md` the stage-by-stage build order for the 3D version: a C# match core with no Unity dependencies,
 rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
-The statistical sim keeps playing every unplayed game. Stage 1 (the contract) is built:
+The statistical sim keeps playing every unplayed game. Stages 1 (the contract) and 2 (the core
+skeleton: tick loop, rink, state, recordings) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

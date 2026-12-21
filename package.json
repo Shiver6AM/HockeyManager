@@ -16,7 +16,8 @@
     "start": "npm run start -w @hockey-gm/server",
     "contract:types": "tsx tools/contract-types.ts",
     "export-match": "tsx tools/export-match.ts",
-    "check-match": "tsx tools/check-match.ts"
+    "check-match": "tsx tools/check-match.ts",
+    "match": "dotnet run --project match/harness --"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

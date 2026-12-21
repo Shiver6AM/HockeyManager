@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HockeyGM.Match.Contract;
+
+namespace HockeyGM.Match.Sim
+{
+    /// <summary>Turns a finished match into the MatchResult the server records, with the same box score a simmed game has.</summary>
+    public static class ResultBuilder
+    {
+        public static MatchResult Build(Match m, string? inputHash = null)
+        {
+            if (!m.IsOver) throw new InvalidOperationException("The game isn't over");
+            var s = m.Setup;
+            var overtime = m.Period > s.Rules.Periods || m.ShootoutWinner.HasValue;
+            var shootout = m.ShootoutWinner.HasValue;
+            var box = new BoxScore
+            {
+                Home = TeamLine(m.Home),
+                Away = TeamLine(m.Away),
+                Overtime = overtime,
+                Shootout = shootout,
+                Goals = m.GoalEvents.ToList(),
+                Rosters = new Rosters
+                {
+                    Home = s.Home.Players.Select(p => p.Id).ToList(),
+                    Away = s.Away.Players.Select(p => p.Id).ToList(),
+                },
+            };
+            foreach (var p in m.Players.Where(p => !p.IsGoalie))
+            {
+                box.Skaters[p.Id] = new SkaterGameLine
+                {
+                    G = p.Goals,
+                    A = p.Assists,
+                    Pm = p.PlusMinus,
+                    Sog = p.ShotsOnGoal,
+                    Att = p.Attempts,
+                    Fow = p.FaceoffsWon,
+                    Fol = p.FaceoffsLost,
+                    Toi = p.IceTicks / CoreInfo.TickRate,
+                };
+            }
+            var homeWon = m.Home.Score > m.Away.Score;
+            foreach (var t in new[] { m.Home, m.Away })
+            {
+                var g = m.Players[t.Goalie];
+                var won = (t.Side == Side.Home) == homeWon;
+                box.Goalies[g.Id] = new GoalieGameLine
+                {
+                    Sa = g.ShotsAgainst,
+                    Ga = g.GoalsAgainst,
+                    Toi = g.IceTicks / CoreInfo.TickRate,
+                    Decision = won ? "W" : overtime && !s.Game.Playoff ? "OTL" : "L",
+                };
+            }
+            box.Gwg = GameWinner(m, homeWon);
+            box.Stars = Stars(m);
+            return new MatchResult
+            {
+                MatchId = s.MatchId,
+                Seed = s.Seed,
+                Producer = new Producer { Name = "match-core", Version = CoreInfo.Version, InputHash = inputHash },
+                Difficulty = s.Difficulty,
+                ControlledSide = s.ControlledSide,
+                HomeScore = m.Home.Score,
+                AwayScore = m.Away.Score,
+                Overtime = overtime,
+                Shootout = shootout,
+                Box = box,
+                Events = m.Events.ToList(),
+            };
+        }
+
+        private static TeamGameLine TeamLine(TeamState t) => new TeamGameLine
+        {
+            Goals = t.Score,
+            Shots = t.Shots,
+            Attempts = t.ShotAttempts,
+            Fow = t.FaceoffWins,
+            PeriodGoals = t.PeriodGoals.ToList(),
+        };
+
+        /// <summary>The winners' goal that put them one ahead of the losers' final total (none after a shootout).</summary>
+        private static string? GameWinner(Match m, bool homeWon)
+        {
+            if (m.ShootoutWinner.HasValue) return null;
+            var winner = homeWon ? m.Home : m.Away;
+            var loserGoals = (homeWon ? m.Away : m.Home).Score;
+            var theirs = m.GoalEvents.Where(g => g.TeamId == winner.Setup.Id).ToList();
+            return theirs.Count > loserGoals ? theirs[loserGoals].Scorer : null;
+        }
+
+        /// <summary>Three stars: points first for skaters, saves and the win for goalies.</summary>
+        private static List<string> Stars(Match m)
+        {
+            var homeWon = m.Home.Score > m.Away.Score;
+            double Score(PlayerState p)
+            {
+                if (p.IsGoalie)
+                {
+                    if (p.IceTicks == 0) return -1;
+                    var won = (p.Side == Side.Home) == homeWon;
+                    return (p.ShotsAgainst - p.GoalsAgainst) * 0.12 - p.GoalsAgainst * 0.8 + (won ? 1.0 : 0);
+                }
+                return p.Goals * 3 + p.Assists * 2 + p.ShotsOnGoal * 0.15 + p.PlusMinus * 0.3;
+            }
+            return m.Players.Select(p => (p, score: Score(p))).OrderByDescending(x => x.score).ThenBy(x => x.p.Index)
+                .Take(3).Select(x => x.p.Id).ToList();
+        }
+    }
+}
