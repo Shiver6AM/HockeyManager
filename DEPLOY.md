@@ -54,8 +54,18 @@ Any other Node host uses the same settings:
   Render's free plan sleeps after 15 idle minutes; if a tick is missed while asleep,
   the server catches up with one advance when it wakes. For scheduled leagues use an
   always-on plan (Render Starter). Commissioner-advanced leagues are fine on free.
-- **Supabase free projects pause** after a week without activity. Restore them from the
-  dashboard; nothing is lost.
+- **Supabase free projects pause** after about a week without database activity. The
+  game server checks in with the database every 6 hours (`KEEPALIVE_HOURS`, 0 turns it
+  off), so as long as the server is running the project stays awake. If it does pause,
+  resume it from the dashboard (Supabase allows this for up to a year); nothing is lost.
+- **Starting over with a new database.** Everything needed to run the game is in this
+  repo, and the server creates its tables on startup. Make a new Supabase project, put
+  its Session pooler string in Render's `DATABASE_URL`, and Render redeploys. To bring a
+  league back, its commissioner's file from *League settings → Download league data* can
+  be loaded with *Import a league* on the Leagues page: the league comes back as it was,
+  with the importer as commissioner and every team AI-run until managers join and claim
+  them (accounts and past box scores aren't in the file). Download your leagues now and
+  then to keep that option.
 - **Security.** Every table has row-level security enabled with no policies, so
   Supabase's public REST API (the anon key) can't read anything. Only the game server,
   which connects as the database owner, can. Passwords are hashed with scrypt.

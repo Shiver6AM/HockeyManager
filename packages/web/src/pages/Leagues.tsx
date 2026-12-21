@@ -137,7 +137,64 @@ export function LeaguesPage() {
             </Button>
           </form>
         </Card>
+        <ImportLeague />
       </div>
     </div>
+  );
+}
+
+/** Bring a league back from its export file (League settings → Download league data). */
+function ImportLeague() {
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/leagues/import${name.trim() ? `?name=${encodeURIComponent(name.trim())}` : ''}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: file,
+      });
+      const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string; message?: string };
+      if (!res.ok || !body.id) throw new Error(body.error ?? body.message ?? `Import failed (${res.status})`);
+      await qc.invalidateQueries();
+      nav(`/league/${body.id}/teams`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Import a league">
+      <div className="space-y-3">
+        <p className="text-sm text-ice-300">
+          Rebuild a league from the file its commissioner downloaded (League settings → Download league data), to restore it or start a copy. You become
+          its commissioner. Accounts aren't in the file, so teams that had managers go back to the AI until people join and claim them, and past box
+          scores aren't included.
+        </p>
+        <label className="block text-sm text-ice-200">
+          League file
+          <input
+            type="file"
+            accept=".json,.gz,application/json,application/gzip"
+            className="mt-1 block w-full text-sm text-ice-300 file:mr-3 file:rounded-md file:border-0 file:bg-rink-700 file:px-3 file:py-1.5 file:font-semibold file:text-ice-50 hover:file:bg-rink-600"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        <Field label="Name (optional)" value={name} onChange={setName} placeholder="Keep the league's own name" />
+        {error && <p className="rounded-lg border border-goal/40 bg-goal/10 px-3 py-2 text-sm text-red-200">{error}</p>}
+        <Button variant="secondary" disabled={!file || busy} onClick={() => void submit()}>
+          {busy ? 'Importing…' : 'Import league'}
+        </Button>
+      </div>
+    </Card>
   );
 }
