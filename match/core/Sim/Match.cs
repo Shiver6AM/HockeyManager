@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
 
 namespace HockeyGM.Match.Sim
@@ -23,12 +24,13 @@ namespace HockeyGM.Match.Sim
     /// snapshot writes, and every random draw comes from the match seed, so the same setup and the
     /// same inputs always give the same game.
     ///
-    /// Stage 2 skeleton: the clock, periods, overtime, the shootout, units and shift changes,
-    /// faceoffs and the box score are the real structure. Skating is a placeholder until the
-    /// stage 3 physics, goalies just hold their crease, the bench rotates units on a timer until
-    /// stage 7, and shots and goals come in as <see cref="ScriptedEvent"/>s until stage 6.
+    /// The clock, periods, overtime, the shootout, units and shift changes, faceoffs and the box
+    /// score are the real structure; skating, bodies, sticks, the puck and actions are the stage 3
+    /// physics (Match.Physics.cs). Goalies just hold their crease until stage 6, the bench rotates
+    /// units on a timer until stage 7, and shots and goals that count come in as
+    /// <see cref="ScriptedEvent"/>s until stage 6.
     /// </summary>
-    public sealed class Match
+    public sealed partial class Match
     {
         /// <summary>The clock stays stopped this long while teams line up for a faceoff.</summary>
         public const int FaceoffPauseTicks = CoreInfo.TickRate;
@@ -137,7 +139,8 @@ namespace HockeyGM.Match.Sim
                 if (p.IsGoalie) continue;
                 if (p.OnIce)
                 {
-                    Skate(p);
+                    StepAction(p);
+                    Skating.Step(p, SpeedScale(p), CoreInfo.Dt);
                     p.IceTicks++;
                     p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Setup.Skater?.Endurance ?? 60) / 200.0));
                 }
@@ -147,39 +150,12 @@ namespace HockeyGM.Match.Sim
             HoldCrease(_players[Away.Goalie]);
             _players[Home.Goalie].IceTicks++;
             _players[Away.Goalie].IceTicks++;
-            CarryPuck();
+            Collide();
+            foreach (var p in _players) if (p.OnIce) Stick.Step(p, CoreInfo.Dt);
+            if (!MovePuck()) return; // a stoppage: lined up for a faceoff
 
             PeriodTicks++;
             if (PeriodTicks >= PeriodLengthTicks) EndPeriod();
-        }
-
-        // ------------------------------------------------------------------ movement (placeholder)
-
-        /// <summary>Placeholder skating: head toward the intended velocity within acceleration limits; the boards stop you.</summary>
-        private void Skate(PlayerState p)
-        {
-            var fatigue = 0.85 + 0.15 * p.Energy / 100;
-            var desired = p.Intent.Move * (p.MaxSpeed * fatigue);
-            var dv = (desired - p.Velocity).ClampLength(p.Acceleration * CoreInfo.Dt);
-            p.Velocity += dv;
-            var next = p.Position + p.Velocity * CoreInfo.Dt;
-            if (!RinkGeometry.Contains(next, p.Radius))
-            {
-                var n = RinkGeometry.InwardNormal(next);
-                next = RinkGeometry.ClampInside(next, p.Radius);
-                var into = Vec2.Dot(p.Velocity, n);
-                if (into < 0) p.Velocity -= n * into;
-            }
-            p.Position = next;
-            if (p.Velocity.Length > 0.5) p.Facing = TurnToward(p.Facing, p.Velocity.Angle, 6.0 * CoreInfo.Dt);
-        }
-
-        private static double TurnToward(double from, double to, double maxStep)
-        {
-            var d = to - from;
-            while (d > Math.PI) d -= 2 * Math.PI;
-            while (d < -Math.PI) d += 2 * Math.PI;
-            return from + Math.Max(-maxStep, Math.Min(maxStep, d));
         }
 
         /// <summary>Placeholder goalie: stays in the crease, sliding across with the puck.</summary>
@@ -192,23 +168,6 @@ namespace HockeyGM.Match.Sim
             g.Position += g.Velocity * CoreInfo.Dt;
             g.Facing = sign > 0 ? Math.PI : 0;
             g.OnIce = true;
-        }
-
-        /// <summary>Placeholder: the carrier holds the puck on his stick, a stick-length ahead.</summary>
-        private void CarryPuck()
-        {
-            if (Puck.Carrier < 0) return;
-            var c = _players[Puck.Carrier];
-            if (!c.OnIce)
-            {
-                Puck.Carrier = -1;
-                Puck.Velocity = Vec3.Zero;
-                return;
-            }
-            var reach = c.IsGoalie ? 0.5 : 0.9;
-            var at = RinkGeometry.ClampInside(c.Position + Vec2.FromAngle(c.Facing) * reach, PuckState.Radius);
-            Puck.Velocity = new Vec3((at - Puck.Position.XY) / CoreInfo.Dt, 0);
-            Puck.Position = new Vec3(at, 0);
         }
 
         // ------------------------------------------------------------------ units and shifts
@@ -264,6 +223,8 @@ namespace HockeyGM.Match.Sim
                 p.Position = new Vec2(from + (to - from) * (0.25 + 0.25 * k++), RinkGeometry.HalfWidth - 1.0);
                 p.Velocity = Vec2.Zero;
                 p.Facing = -Math.PI / 2;
+                ResetBody(p);
+                p.Blade = Stick.Target(p);
             }
         }
 
@@ -273,6 +234,7 @@ namespace HockeyGM.Match.Sim
             p.OnIce = false;
             p.Position = new Vec2((from + to) / 2, RinkGeometry.HalfWidth + 1.0);
             p.Velocity = Vec2.Zero;
+            ResetBody(p);
             if (Puck.Carrier == p.Index) Puck.Carrier = -1;
         }
 
@@ -282,9 +244,8 @@ namespace HockeyGM.Match.Sim
         {
             Phase = MatchPhase.Faceoff;
             _phaseTicks = 0;
-            Puck.Carrier = -1;
-            Puck.Position = new Vec3(RinkGeometry.CentreDot, 0);
-            Puck.Velocity = Vec3.Zero;
+            ResetPuck(new Vec3(RinkGeometry.CentreDot, 0));
+            foreach (var p in _players) ResetBody(p);
             foreach (var t in new[] { Home, Away })
             {
                 var unit = CurrentUnit(t);
@@ -317,11 +278,13 @@ namespace HockeyGM.Match.Sim
                     p.Position = RinkGeometry.ClampInside(spot, p.Radius);
                     p.Velocity = Vec2.Zero;
                     p.Facing = d > 0 ? 0 : Math.PI;
+                    p.Blade = Stick.Target(p);
                 }
                 var g = _players[t.Goalie];
                 g.Position = new Vec2(-d * (RinkGeometry.GoalLineX - 1.0), 0);
                 g.Velocity = Vec2.Zero;
                 g.Facing = d > 0 ? 0 : Math.PI;
+                g.Blade = Stick.Target(g);
             }
         }
 
@@ -353,7 +316,7 @@ namespace HockeyGM.Match.Sim
             win.FaceoffsWon++;
             lose.FaceoffsLost++;
             Team(win.Side).FaceoffWins++;
-            Puck.Carrier = win.Index;
+            TakePuck(win);
             Phase = MatchPhase.Play;
             _phaseTicks = 0;
             Emit("faceoff", win.Side, win.Id, lose.Id);
@@ -460,7 +423,7 @@ namespace HockeyGM.Match.Sim
             {
                 Emit("miss", e.Side, shooter.Id, rebound: false, at: spot);
                 var outlet = CurrentUnit(opp).LastOrDefault();
-                Puck.Carrier = _players[outlet].OnIce ? outlet : goalie.Index;
+                TakePuck(_players[outlet].OnIce ? _players[outlet] : goalie);
                 return;
             }
 
@@ -470,7 +433,7 @@ namespace HockeyGM.Match.Sim
             if (e.Kind == ScriptedEventKind.Shot)
             {
                 Emit("shot", e.Side, shooter.Id, goalie.Id, rebound: false, at: spot);
-                Puck.Carrier = goalie.Index;
+                TakePuck(goalie);
                 return;
             }
 

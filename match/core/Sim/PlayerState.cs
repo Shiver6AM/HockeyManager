@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
 
 namespace HockeyGM.Match.Sim
 {
@@ -15,9 +16,14 @@ namespace HockeyGM.Match.Sim
         public bool IsGoalie { get; }
         /// <summary>Body radius on the ice (metres).</summary>
         public double Radius { get; }
-        /// <summary>Placeholder skating limits until the stage 3 skating model.</summary>
-        public double MaxSpeed { get; }
-        public double Acceleration { get; }
+        /// <summary>Kilograms, body plus equipment.</summary>
+        public double Mass { get; }
+        /// <summary>Stick reach from the body centre (metres) and the blade side (+1 left shot, -1 right).</summary>
+        public double Reach { get; }
+        public int Hand { get; }
+        /// <summary>Body height (metres), for the puck hitting him.</summary>
+        public double BodyHeight { get; }
+        public SkatingLimits Skating { get; }
 
         // ---- Changes every tick ----
         public Vec2 Position;
@@ -28,6 +34,23 @@ namespace HockeyGM.Match.Sim
         /// <summary>0..100; fatigue lowers speed.</summary>
         public double Energy;
         public SkaterIntent Intent;
+        /// <summary>Stick blade on the ice.</summary>
+        public Vec2 Blade;
+        /// <summary>The action under way, its phase and ticks into that phase.</summary>
+        public ActionKind Action;
+        public ActionPhase ActionPhase;
+        public int ActionTicks;
+        /// <summary>Aim and loft taken when the action started.</summary>
+        public Vec2 ActionAim;
+        public double ActionLoft;
+        /// <summary>A defensive action has already landed (one poke, lift or hit per action).</summary>
+        public bool ActionLanded;
+        /// <summary>The action request seen last tick: actions start on a change.</summary>
+        public ActionKind LastRequest;
+        /// <summary>Knocked down: no skating or stick until this runs out.</summary>
+        public int DownTicks;
+        /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
+        public int LiftedTicks;
 
         // ---- Game stats ----
         public int Goals, Assists, PlusMinus, ShotsOnGoal, Attempts, FaceoffsWon, FaceoffsLost;
@@ -42,9 +65,11 @@ namespace HockeyGM.Match.Sim
             IsGoalie = setup.Pos == "G";
             // Shoulder width plus pads, a little more for bigger bodies.
             Radius = 0.35 + Math.Max(0, setup.WeightLb - 180) * 0.0008;
-            var skating = setup.Skater?.Skating ?? 60;
-            MaxSpeed = 7.0 + skating / 100.0 * 3.0;
-            Acceleration = 3.5 + skating / 100.0 * 2.5;
+            Mass = (setup.WeightLb > 0 ? setup.WeightLb : 200) * 0.4536 + (IsGoalie ? 20 : 9);
+            Reach = Stick.Reach(setup);
+            Hand = Stick.Hand(setup);
+            BodyHeight = (setup.HeightIn > 0 ? setup.HeightIn : 73) * 0.0254 + 0.08;
+            Skating = new SkatingLimits(setup);
             Energy = backToBack ? 90 : 100;
         }
 
@@ -61,6 +86,18 @@ namespace HockeyGM.Match.Sim
             w.Write(OnIce);
             w.Write(Energy);
             Intent.Write(w);
+            w.Write(Blade.X);
+            w.Write(Blade.Y);
+            w.Write((byte)Action);
+            w.Write((byte)ActionPhase);
+            w.Write(ActionTicks);
+            w.Write(ActionAim.X);
+            w.Write(ActionAim.Y);
+            w.Write(ActionLoft);
+            w.Write(ActionLanded);
+            w.Write((byte)LastRequest);
+            w.Write(DownTicks);
+            w.Write(LiftedTicks);
             w.Write(Goals);
             w.Write(Assists);
             w.Write(PlusMinus);
@@ -81,6 +118,16 @@ namespace HockeyGM.Match.Sim
             OnIce = r.ReadBoolean();
             Energy = r.ReadDouble();
             Intent = SkaterIntent.Read(r);
+            Blade = new Vec2(r.ReadDouble(), r.ReadDouble());
+            Action = (ActionKind)r.ReadByte();
+            ActionPhase = (ActionPhase)r.ReadByte();
+            ActionTicks = r.ReadInt32();
+            ActionAim = new Vec2(r.ReadDouble(), r.ReadDouble());
+            ActionLoft = r.ReadDouble();
+            ActionLanded = r.ReadBoolean();
+            LastRequest = (ActionKind)r.ReadByte();
+            DownTicks = r.ReadInt32();
+            LiftedTicks = r.ReadInt32();
             Goals = r.ReadInt32();
             Assists = r.ReadInt32();
             PlusMinus = r.ReadInt32();
@@ -94,7 +141,7 @@ namespace HockeyGM.Match.Sim
         }
     }
 
-    /// <summary>The puck: full 3D position and velocity, and who has it.</summary>
+    /// <summary>The puck: full 3D position and velocity, who has it, and how it's carried.</summary>
     public sealed class PuckState
     {
         public const double Radius = 1.5 * Rink.RinkGeometry.Inches;
@@ -104,6 +151,16 @@ namespace HockeyGM.Match.Sim
         public Vec3 Velocity;
         /// <summary>Index of the player carrying it, or -1 when it's loose.</summary>
         public int Carrier = -1;
+        /// <summary>Inside a goal, held by the mesh.</summary>
+        public bool InNet;
+        /// <summary>The last player to touch it, or -1.</summary>
+        public int LastTouch = -1;
+        /// <summary>Who just released it can't touch it (or be hit by it) for this many ticks.</summary>
+        public int ReleasedBy = -1;
+        public int ReleaseTicks;
+        /// <summary>Ticks the current carrier has had it, and the phase of his wobble.</summary>
+        public int CarryTicks;
+        public double WobblePhase;
 
         public void Write(BinaryWriter w)
         {
@@ -114,6 +171,12 @@ namespace HockeyGM.Match.Sim
             w.Write(Velocity.Y);
             w.Write(Velocity.Z);
             w.Write(Carrier);
+            w.Write(InNet);
+            w.Write(LastTouch);
+            w.Write(ReleasedBy);
+            w.Write(ReleaseTicks);
+            w.Write(CarryTicks);
+            w.Write(WobblePhase);
         }
 
         public void Read(BinaryReader r)
@@ -121,6 +184,12 @@ namespace HockeyGM.Match.Sim
             Position = new Vec3(r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
             Velocity = new Vec3(r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
             Carrier = r.ReadInt32();
+            InNet = r.ReadBoolean();
+            LastTouch = r.ReadInt32();
+            ReleasedBy = r.ReadInt32();
+            ReleaseTicks = r.ReadInt32();
+            CarryTicks = r.ReadInt32();
+            WobblePhase = r.ReadDouble();
         }
     }
 }

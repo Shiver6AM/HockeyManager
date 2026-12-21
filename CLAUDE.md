@@ -69,7 +69,8 @@ fixed that way.
 
 `docs/playable-games-plan.md` is the plan, and `docs/playable-3d-build-plan.md` the stage-by-stage build order for the 3D version: a C# match core with no Unity dependencies,
 rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
-The statistical sim keeps playing every unplayed game. Stages 1 (the contract) and 2 (the core
-skeleton: tick loop, rink, state, recordings) are built; see `match/README.md`. Stage 1:
+The statistical sim keeps playing every unplayed game. Stages 1 (the contract), 2 (the core
+skeleton: tick loop, rink, state, recordings) and 3 (physics: skating, puck, bodies, sticks,
+actions) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

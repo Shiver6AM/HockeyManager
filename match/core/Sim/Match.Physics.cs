@@ -1,0 +1,412 @@
+using System;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Rink;
+
+namespace HockeyGM.Match.Sim
+{
+    /// <summary>
+    /// Stage 3: actions with phases, body contact, the carried puck's wobble, the loose puck's
+    /// flight, pickups and stoppages. Every random draw here comes from the match's generator in a
+    /// fixed order (player index order), so games stay deterministic.
+    /// </summary>
+    public sealed partial class Match
+    {
+        /// <summary>Who just released the puck can't touch it again for this long.</summary>
+        public const int ReleaseGraceTicks = 12;
+        public const int KnockdownTicks = 90;
+        public const int LiftedTicks = 40;
+        /// <summary>Puck height a stick can play.</summary>
+        public const double StickHeight = 0.25;
+
+        /// <summary>What the loose puck touched last tick (for tests, the viewer and later the rules).</summary>
+        public PuckContact LastPuckContact { get; private set; }
+
+        private PuckObstacle[] _obstacles = new PuckObstacle[0];
+        private int _obstacleCount;
+
+        // ------------------------------------------------------------------ actions
+
+        private double SpeedScale(PlayerState p)
+        {
+            var scale = Puck.Carrier == p.Index ? 0.95 : 1.0;
+            if (p.Action == ActionKind.None) return scale;
+            var spec = ActionSpec.Of(p.Action);
+            switch (p.Action)
+            {
+                case ActionKind.ShotBlock when p.ActionPhase != ActionPhase.Recovery:
+                    return 0;
+                case ActionKind.BodyCheck when p.ActionPhase != ActionPhase.Recovery:
+                    return 1.08; // the stride into a hit
+                case ActionKind.SlapShot when p.ActionPhase != ActionPhase.Recovery:
+                case ActionKind.OneTimer when p.ActionPhase != ActionPhase.Recovery:
+                    return 0.6 * scale;
+            }
+            return spec.IsShot || spec.IsPass ? 0.85 * scale : scale;
+        }
+
+        /// <summary>Start an action on a new request, then advance the one under way through its phases.</summary>
+        private void StepAction(PlayerState p)
+        {
+            if (p.LiftedTicks > 0) p.LiftedTicks--;
+            var req = p.Intent.Action;
+            if (req != p.LastRequest)
+            {
+                p.LastRequest = req;
+                if (req != ActionKind.None && p.Action == ActionKind.None && p.DownTicks == 0) StartAction(p, req);
+            }
+            if (p.Action == ActionKind.None) return;
+            if (p.DownTicks > 0)
+            {
+                p.Action = ActionKind.None;
+                return;
+            }
+
+            var spec = ActionSpec.Of(p.Action);
+            // Lost the puck during the windup: the shot or pass never happens.
+            if (spec.NeedsPuck && p.ActionPhase == ActionPhase.Windup && Puck.Carrier != p.Index)
+            {
+                p.ActionPhase = ActionPhase.Recovery;
+                p.ActionTicks = 0;
+            }
+
+            p.ActionTicks++;
+            var length = p.ActionPhase == ActionPhase.Windup ? spec.Windup : p.ActionPhase == ActionPhase.Release ? spec.Release : spec.Recovery;
+            if (p.ActionPhase == ActionPhase.Release) Defend(p);
+            if (p.ActionTicks < length) return;
+            p.ActionTicks = 0;
+            switch (p.ActionPhase)
+            {
+                case ActionPhase.Windup:
+                    p.ActionPhase = ActionPhase.Release;
+                    if (spec.IsShot || spec.IsPass || spec.NeedsPuck) Launch(p, spec);
+                    break;
+                case ActionPhase.Release:
+                    p.ActionPhase = ActionPhase.Recovery;
+                    break;
+                default:
+                    p.Action = ActionKind.None;
+                    break;
+            }
+        }
+
+        private void StartAction(PlayerState p, ActionKind kind)
+        {
+            var spec = ActionSpec.Of(kind);
+            if (spec.NeedsPuck && Puck.Carrier != p.Index) return;
+            p.Action = kind;
+            p.ActionPhase = ActionPhase.Windup;
+            p.ActionTicks = 0;
+            p.ActionLanded = false;
+            var aim = p.Intent.Aim;
+            p.ActionAim = aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
+            p.ActionLoft = p.Intent.LoftFraction;
+        }
+
+        /// <summary>The puck leaves the stick: direction from the aim, speed and accuracy from the ratings, lift from the loft.</summary>
+        private void Launch(PlayerState p, ActionSpec spec)
+        {
+            if (Puck.Carrier != p.Index)
+            {
+                // A one-timer swings at whatever has arrived on the blade.
+                if (p.Action != ActionKind.OneTimer || Puck.Carrier >= 0 || Puck.InNet) return;
+                if (Vec2.Distance(Puck.Position.XY, p.Blade) > 0.6 || Puck.Position.Z > StickHeight) return;
+            }
+            var r = p.Setup.Skater;
+            var dir = p.ActionAim.Normalized();
+            var power = Math.Min(1, p.ActionAim.Length);
+            var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
+            var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
+            var err = spec.Error(rating);
+            var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
+            var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
+            lift = Math.Max(0, lift);
+            var flat = Vec2.FromAngle(yaw) * (speed * Math.Cos(lift));
+            Puck.Carrier = -1;
+            Puck.InNet = false;
+            Puck.Position = new Vec3(RinkGeometry.ClampInside(p.Blade, PuckState.Radius), 0);
+            Puck.Velocity = new Vec3(flat, speed * Math.Sin(lift));
+            Puck.LastTouch = p.Index;
+            Puck.ReleasedBy = p.Index;
+            Puck.ReleaseTicks = ReleaseGraceTicks;
+        }
+
+        /// <summary>A poke check or stick lift while it's live (body checks land in <see cref="Collide"/>).</summary>
+        private void Defend(PlayerState p)
+        {
+            if (p.ActionLanded) return;
+            var r = p.Setup.Skater;
+            switch (p.Action)
+            {
+                case ActionKind.PokeCheck:
+                {
+                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet) return;
+                    p.ActionLanded = true;
+                    var away = (Puck.Position.XY - p.Position).Normalized();
+                    if (Puck.Carrier >= 0)
+                    {
+                        var c = _players[Puck.Carrier];
+                        if (c.Side == p.Side) return;
+                        var chance = 0.35 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50));
+                        if (!_rng.Chance(Math.Max(0.1, Math.Min(0.8, chance)))) return;
+                        KnockLoose(c.Velocity + away * 4.0, p.Index);
+                    }
+                    else
+                    {
+                        Puck.Velocity = new Vec3(Puck.Velocity.XY + away * 4.0, 0);
+                        Puck.LastTouch = p.Index;
+                    }
+                    return;
+                }
+                case ActionKind.StickLift:
+                {
+                    PlayerState? target = null;
+                    var best = 0.6;
+                    foreach (var q in _players)
+                    {
+                        if (!q.OnIce || q.Side == p.Side || q.IsGoalie) continue;
+                        var d = Vec2.Distance(q.Blade, p.Blade);
+                        if (d < best)
+                        {
+                            best = d;
+                            target = q;
+                        }
+                    }
+                    if (target == null) return;
+                    p.ActionLanded = true;
+                    target.LiftedTicks = LiftedTicks;
+                    if (Puck.Carrier == target.Index)
+                    {
+                        var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Setup.Skater?.Handling ?? 50));
+                        if (_rng.Chance(Math.Max(0.15, Math.Min(0.85, chance)))) KnockLoose(target.Velocity * 0.6, p.Index);
+                    }
+                    return;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ bodies
+
+        private void Collide()
+        {
+            for (var i = 0; i < _players.Count; i++)
+            {
+                var a = _players[i];
+                if (!a.OnIce) continue;
+                for (var j = i + 1; j < _players.Count; j++)
+                {
+                    var b = _players[j];
+                    if (!b.OnIce) continue;
+                    var closing = Bodies.Resolve(a, b);
+                    if (closing <= 0 || a.Side == b.Side) continue;
+                    if (IsHitting(a)) LandHit(a, b, closing);
+                    if (IsHitting(b)) LandHit(b, a, closing);
+                }
+            }
+            foreach (var p in _players)
+            {
+                if (!p.OnIce || RinkGeometry.Contains(p.Position, p.Radius)) continue;
+                var n = RinkGeometry.InwardNormal(p.Position);
+                p.Position = RinkGeometry.ClampInside(p.Position, p.Radius);
+                var into = Vec2.Dot(p.Velocity, n);
+                if (into < 0) p.Velocity -= n * into;
+            }
+        }
+
+        private static bool IsHitting(PlayerState p) => p.Action == ActionKind.BodyCheck && p.ActionPhase == ActionPhase.Release && !p.ActionLanded;
+
+        private void LandHit(PlayerState hitter, PlayerState target, double closing)
+        {
+            hitter.ActionLanded = true;
+            if (target.IsGoalie) return;
+            var down = Bodies.Hit(hitter, target, closing, _rng.Next());
+            if (down)
+            {
+                target.DownTicks = KnockdownTicks;
+                target.Action = ActionKind.None;
+            }
+            if (Puck.Carrier == target.Index && (down || _rng.Chance(0.3))) KnockLoose(target.Velocity, hitter.Index);
+        }
+
+        // ------------------------------------------------------------------ the puck
+
+        /// <summary>Move the puck one tick. False if it went out of play or into a net, which stops play.</summary>
+        private bool MovePuck()
+        {
+            if (Puck.ReleaseTicks > 0 && --Puck.ReleaseTicks == 0) Puck.ReleasedBy = -1;
+            LastPuckContact = PuckContact.None;
+            if (Puck.Carrier >= 0)
+            {
+                Carry(_players[Puck.Carrier]);
+                if (Puck.Carrier >= 0) return true;
+            }
+
+            if (_obstacles.Length < _players.Count) _obstacles = new PuckObstacle[_players.Count];
+            _obstacleCount = 0;
+            foreach (var p in _players)
+            {
+                if (!p.OnIce || p.Index == Puck.ReleasedBy) continue;
+                if (p.IsGoalie) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2));
+                else if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
+                else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.2));
+                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius, p.BodyHeight, p.Velocity, 0.25));
+            }
+            var pos = Puck.Position;
+            var vel = Puck.Velocity;
+            var inNet = Puck.InNet;
+            var span = new ReadOnlySpan<PuckObstacle>(_obstacles, 0, _obstacleCount);
+            LastPuckContact = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, span, out var hit);
+            Puck.Position = pos;
+            Puck.Velocity = vel;
+            Puck.InNet = inNet;
+            if (hit >= 0) Puck.LastTouch = hit;
+
+            // Placeholder stoppages until stage 7's rules: a faceoff at centre ice. Goals still come from scripted events until stage 6.
+            if ((LastPuckContact & PuckContact.OutOfPlay) != 0 || Puck.InNet)
+            {
+                StartFaceoff();
+                return false;
+            }
+            PickUp();
+            return true;
+        }
+
+        private void AddObstacle(PuckObstacle o) => _obstacles[_obstacleCount++] = o;
+
+        /// <summary>The carried puck rides the blade with a wobble that grows with speed and pressure and shrinks with handling.</summary>
+        private void Carry(PlayerState c)
+        {
+            if (!c.OnIce || c.DownTicks > 0)
+            {
+                KnockLoose(c.Velocity, c.Index);
+                return;
+            }
+            var old = Puck.Position.XY;
+            Vec2 at;
+            if (c.IsGoalie)
+            {
+                at = c.Position + Vec2.FromAngle(c.Facing) * 0.5;
+            }
+            else
+            {
+                var amp = WobbleAmplitude(c);
+                var t = Puck.CarryTicks * CoreInfo.Dt;
+                var w = 2 * Math.PI * 1.3;
+                var f = Vec2.FromAngle(c.Facing);
+                var side = new Vec2(-f.Y, f.X);
+                var offset = f * (amp * Math.Sin(w * t + Puck.WobblePhase)) + side * (amp * 0.6 * Math.Sin(1.7 * w * t + 2 * Puck.WobblePhase));
+                at = c.Blade + offset;
+                // A big wobble can get away from him.
+                if (amp > LoseWobble && _rng.Chance((amp - LoseWobble) * 5.0 * CoreInfo.Dt))
+                {
+                    Puck.Position = new Vec3(RinkGeometry.ClampInside(at, PuckState.Radius), 0);
+                    KnockLoose(c.Velocity + offset.Normalized() * 1.5, c.Index);
+                    return;
+                }
+            }
+            at = RinkGeometry.ClampInside(at, PuckState.Radius);
+            Puck.Velocity = new Vec3((at - old) / CoreInfo.Dt, 0);
+            Puck.Position = new Vec3(at, 0);
+            Puck.CarryTicks++;
+        }
+
+        /// <summary>Above this wobble (metres) the carrier starts to lose the puck.</summary>
+        public const double LoseWobble = 0.09;
+
+        /// <summary>How far the carried puck strays from the blade's centre, metres.</summary>
+        public double WobbleAmplitude(PlayerState c)
+        {
+            var speedFrac = Math.Min(1.2, c.Velocity.Length / c.Skating.TopSpeed);
+            var pressure = 0.0;
+            foreach (var q in _players)
+            {
+                if (!q.OnIce || q.Side == c.Side || q.IsGoalie || q.DownTicks > 0) continue;
+                var d = Math.Min(Vec2.Distance(q.Blade, Puck.Position.XY), Vec2.Distance(q.Position, Puck.Position.XY));
+                pressure = Math.Max(pressure, Math.Max(0, Math.Min(1, 1 - d / 2.5)));
+            }
+            var handling = ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50);
+            return (0.03 + 0.08 * speedFrac + 0.10 * pressure) * (1.15 - 0.7 * handling);
+        }
+
+        /// <summary>A skater who loses the puck can't get his stick back on it at once.</summary>
+        public const int FumbleTicks = 20;
+
+        private void KnockLoose(Vec2 velocity, int touchedBy)
+        {
+            var loser = Puck.Carrier;
+            Puck.Carrier = -1;
+            Puck.Velocity = new Vec3(velocity, 0);
+            Puck.Position = new Vec3(Puck.Position.XY, 0);
+            Puck.LastTouch = touchedBy;
+            Puck.ReleasedBy = loser;
+            Puck.ReleaseTicks = loser >= 0 ? FumbleTicks : 0;
+        }
+
+        /// <summary>A loose puck low enough to play goes to the nearest blade (or goalie) that can take it at its speed.</summary>
+        private void PickUp()
+        {
+            if (Puck.InNet || Puck.Position.Z > StickHeight + 0.75) return;
+            PlayerState? best = null;
+            var bestDist = double.MaxValue;
+            var pxy = Puck.Position.XY;
+            foreach (var p in _players)
+            {
+                if (!p.OnIce || p.DownTicks > 0 || p.LiftedTicks > 0 || p.Index == Puck.ReleasedBy) continue;
+                double d;
+                if (p.IsGoalie)
+                {
+                    d = Vec2.Distance(p.Position, pxy);
+                    if (d > 0.75 || Puck.Position.Z > 1.0 || (Puck.Velocity.XY - p.Velocity).Length > 8) continue;
+                }
+                else
+                {
+                    if (Puck.Position.Z > StickHeight) continue;
+                    if (p.Action == ActionKind.OneTimer || (p.Action != ActionKind.None && p.ActionPhase == ActionPhase.Release && ActionSpec.Of(p.Action).NeedsPuck)) continue;
+                    var handling = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+                    d = Vec2.Distance(p.Blade, pxy);
+                    if (d > 0.3 + 0.15 * handling) continue;
+                    if ((Puck.Velocity.XY - p.Velocity).Length > 10 + 14 * handling) continue;
+                }
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = p;
+                }
+            }
+            if (best != null) TakePuck(best);
+        }
+
+        private void TakePuck(PlayerState p)
+        {
+            Puck.Carrier = p.Index;
+            Puck.InNet = false;
+            Puck.CarryTicks = 0;
+            Puck.WobblePhase = _rng.Range(0, 2 * Math.PI);
+            Puck.LastTouch = p.Index;
+            Puck.ReleasedBy = -1;
+            Puck.ReleaseTicks = 0;
+            Puck.Position = new Vec3(p.IsGoalie ? p.Position + Vec2.FromAngle(p.Facing) * 0.5 : p.Blade, 0);
+            Puck.Velocity = new Vec3(p.Velocity, 0);
+        }
+
+        private void ResetPuck(Vec3 at)
+        {
+            Puck.Carrier = -1;
+            Puck.Position = at;
+            Puck.Velocity = Vec3.Zero;
+            Puck.InNet = false;
+            Puck.LastTouch = -1;
+            Puck.ReleasedBy = -1;
+            Puck.ReleaseTicks = 0;
+            Puck.CarryTicks = 0;
+        }
+
+        private static void ResetBody(PlayerState p)
+        {
+            p.Action = ActionKind.None;
+            p.ActionTicks = 0;
+            p.DownTicks = 0;
+            p.LiftedTicks = 0;
+        }
+    }
+}

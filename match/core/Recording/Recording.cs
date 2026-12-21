@@ -20,7 +20,8 @@ namespace HockeyGM.Match.Recording
     public static class RecordingFormat
     {
         public const string Magic = "HGMREC";
-        public const int Version = 1;
+        /// <summary>2: intents gained loft and an action request (core 0.3).</summary>
+        public const int Version = 2;
         public const byte TickTag = 0x01;
         public const byte EndTag = 0x02;
     }

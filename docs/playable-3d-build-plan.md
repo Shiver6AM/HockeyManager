@@ -116,7 +116,11 @@ goalies, shift changes, shootout attempts and shots come from simple placeholder
 - Harness: run an empty match, write a recording (snapshots plus inputs) and a MatchResult.
 - **Exit:** two runs with the same seed produce identical recordings, byte for byte.
 
-### Stage 3: Physics
+### Stage 3: Physics (done)
+
+Built; see [match/README.md](../match/README.md). The exit checks are in
+`match/core.tests/PhysicsTests.cs`. Stoppages after the puck leaves play stay a placeholder until stage 7.
+
 
 - **Skating:** top speed, acceleration, turn rate, stopping distance and backward skating
   from `skating`; a bigger turn radius at speed; fatigue from `endurance` lowers all of them.
