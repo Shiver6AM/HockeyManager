@@ -1,0 +1,2037 @@
+{
+  "kind": "MatchSetup",
+  "schemaVersion": 1,
+  "matchId": "league-2026:2026:244",
+  "seed": 3636759481,
+  "league": {
+    "id": "league-2026",
+    "name": "Continental Hockey League",
+    "season": 2026,
+    "day": 30
+  },
+  "game": {
+    "id": 244,
+    "playoff": false
+  },
+  "rules": {
+    "periods": 3,
+    "periodSeconds": 1200,
+    "overtime": {
+      "skaters": 3,
+      "periodSeconds": 300,
+      "maxPeriods": 1
+    },
+    "shootout": true,
+    "sliders": {
+      "injuryRate": 1,
+      "injuryLength": 1,
+      "scoring": 1,
+      "penalties": 1,
+      "fights": 1,
+      "homeIce": 1,
+      "randomness": 1
+    }
+  },
+  "difficulty": "pro",
+  "controlledSide": null,
+  "home": {
+    "id": "PRV",
+    "city": "Providence",
+    "name": "Reds",
+    "abbr": "PRV",
+    "colors": [
+      "#BA0C2F",
+      "#5B6770"
+    ],
+    "tactics": {
+      "forecheck": "trap",
+      "offense": "rush",
+      "pp": "umbrella",
+      "pk": "aggressive",
+      "fUsage": "balanced",
+      "dUsage": "balanced"
+    },
+    "lines": {
+      "forwards": [
+        [
+          "p348",
+          "p349",
+          "p350"
+        ],
+        [
+          "p356",
+          "p352",
+          "p353"
+        ],
+        [
+          "p354",
+          "p355",
+          "p359"
+        ],
+        [
+          "p357",
+          "farm2026-PRV-247",
+          "p361"
+        ]
+      ],
+      "defense": [
+        [
+          "p362",
+          "p363"
+        ],
+        [
+          "p367",
+          "p366"
+        ],
+        [
+          "p368",
+          "p365"
+        ]
+      ],
+      "goalies": [
+        "p369",
+        "p370"
+      ],
+      "pp": [
+        [
+          "p362",
+          "p356",
+          "p348",
+          "p349",
+          "p350"
+        ],
+        [
+          "p363",
+          "p352",
+          "p355",
+          "p353",
+          "p354"
+        ]
+      ],
+      "pk": [
+        [
+          "p357",
+          "p349",
+          "p363",
+          "p362"
+        ],
+        [
+          "p352",
+          "p348",
+          "p367",
+          "p368"
+        ]
+      ],
+      "fourOnFour": [
+        [
+          "p348",
+          "p350",
+          "p362",
+          "p366"
+        ],
+        [
+          "p352",
+          "p349",
+          "p368",
+          "p365"
+        ]
+      ],
+      "threeOnThree": [
+        [
+          "p348",
+          "farm2026-PRV-247",
+          "p362"
+        ],
+        [
+          "p350",
+          "p359",
+          "p366"
+        ],
+        [
+          "p352",
+          "p349",
+          "p368"
+        ]
+      ],
+      "pp4": [
+        "p348",
+        "p356",
+        "p350",
+        "p362"
+      ],
+      "pk3": [
+        "p349",
+        "p363",
+        "p362"
+      ],
+      "extraAttacker": [
+        "p349",
+        "p348",
+        "p352",
+        "p356",
+        "p362",
+        "p350"
+      ],
+      "shootout": [
+        "p348",
+        "p349",
+        "p350",
+        "p354",
+        "p356"
+      ]
+    },
+    "startingGoalie": "p370",
+    "backToBack": false,
+    "players": [
+      {
+        "id": "p348",
+        "firstName": "Parker",
+        "lastName": "Downey",
+        "number": null,
+        "pos": "LW",
+        "altPos": [
+          "RW"
+        ],
+        "shoots": "R",
+        "age": 31,
+        "heightIn": 70,
+        "weightLb": 177,
+        "archetype": "Speedster",
+        "overall": 88,
+        "traits": {
+          "speedster": 4,
+          "dangler": 4,
+          "shootoutArtist": 2
+        },
+        "hidden": {
+          "consistency": 0.5244183189260696,
+          "injuryProneness": 0.45025061191766236
+        },
+        "skater": {
+          "skating": 96,
+          "shooting": 79,
+          "passing": 91,
+          "handling": 97,
+          "offIQ": 88,
+          "defIQ": 74,
+          "checking": 78,
+          "faceoffs": 64,
+          "discipline": 79,
+          "endurance": 82
+        },
+        "roleSkills": {
+          "netFront": 81,
+          "bumper": 86,
+          "halfWall": 91,
+          "oneTimer": 85,
+          "point": 82,
+          "forecheck": 86,
+          "transition": 99,
+          "pkForward": 83,
+          "pkDefense": 70,
+          "shootout": 91
+        }
+      },
+      {
+        "id": "p349",
+        "firstName": "Connor",
+        "lastName": "Frankley",
+        "number": null,
+        "pos": "C",
+        "altPos": [
+          "LW",
+          "RW"
+        ],
+        "shoots": "L",
+        "age": 34,
+        "heightIn": 74,
+        "weightLb": 200,
+        "archetype": "Two-Way",
+        "overall": 77,
+        "traits": {
+          "faceoffAce": 2
+        },
+        "hidden": {
+          "consistency": 0.43709829276320217,
+          "injuryProneness": 0.13722479805826754
+        },
+        "skater": {
+          "skating": 77,
+          "shooting": 76,
+          "passing": 81,
+          "handling": 80,
+          "offIQ": 71,
+          "defIQ": 82,
+          "checking": 74,
+          "faceoffs": 83,
+          "discipline": 69,
+          "endurance": 79
+        },
+        "roleSkills": {
+          "netFront": 74,
+          "bumper": 74,
+          "halfWall": 79,
+          "oneTimer": 74,
+          "point": 70,
+          "forecheck": 76,
+          "transition": 83,
+          "pkForward": 87,
+          "pkDefense": 74,
+          "shootout": 81
+        }
+      },
+      {
+        "id": "p350",
+        "firstName": "Ales",
+        "lastName": "Petar",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW"
+        ],
+        "shoots": "L",
+        "age": 24,
+        "heightIn": 71,
+        "weightLb": 189,
+        "archetype": "Speedster",
+        "overall": 80,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6775248168300618,
+          "injuryProneness": 0.41452822289395197
+        },
+        "skater": {
+          "skating": 87,
+          "shooting": 80,
+          "passing": 73,
+          "handling": 77,
+          "offIQ": 83,
+          "defIQ": 74,
+          "checking": 73,
+          "faceoffs": 61,
+          "discipline": 68,
+          "endurance": 81
+        },
+        "roleSkills": {
+          "netFront": 73,
+          "bumper": 78,
+          "halfWall": 76,
+          "oneTimer": 78,
+          "point": 72,
+          "forecheck": 81,
+          "transition": 92,
+          "pkForward": 81,
+          "pkDefense": 68,
+          "shootout": 81
+        }
+      },
+      {
+        "id": "p356",
+        "firstName": "Adam",
+        "lastName": "Benacek",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW"
+        ],
+        "shoots": "R",
+        "age": 31,
+        "heightIn": 73,
+        "weightLb": 195,
+        "archetype": "Sniper",
+        "overall": 69,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6099620761159416,
+          "injuryProneness": 0.2911900449836772
+        },
+        "skater": {
+          "skating": 61,
+          "shooting": 77,
+          "passing": 69,
+          "handling": 72,
+          "offIQ": 73,
+          "defIQ": 61,
+          "checking": 61,
+          "faceoffs": 54,
+          "discipline": 74,
+          "endurance": 71
+        },
+        "roleSkills": {
+          "netFront": 71,
+          "bumper": 80,
+          "halfWall": 70,
+          "oneTimer": 82,
+          "point": 65,
+          "forecheck": 61,
+          "transition": 65,
+          "pkForward": 60,
+          "pkDefense": 56,
+          "shootout": 76
+        }
+      },
+      {
+        "id": "p352",
+        "firstName": "Scott",
+        "lastName": "Riley",
+        "number": null,
+        "pos": "C",
+        "altPos": [],
+        "shoots": "L",
+        "age": 26,
+        "heightIn": 71,
+        "weightLb": 180,
+        "archetype": "Speedster",
+        "overall": 75,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6850665730571179,
+          "injuryProneness": 0.3807227436445785
+        },
+        "skater": {
+          "skating": 82,
+          "shooting": 73,
+          "passing": 69,
+          "handling": 78,
+          "offIQ": 74,
+          "defIQ": 69,
+          "checking": 65,
+          "faceoffs": 78,
+          "discipline": 64,
+          "endurance": 78
+        },
+        "roleSkills": {
+          "netFront": 67,
+          "bumper": 74,
+          "halfWall": 75,
+          "oneTimer": 78,
+          "point": 66,
+          "forecheck": 76,
+          "transition": 84,
+          "pkForward": 79,
+          "pkDefense": 65,
+          "shootout": 73
+        }
+      },
+      {
+        "id": "p353",
+        "firstName": "Yaroslav",
+        "lastName": "Martev",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW"
+        ],
+        "shoots": "R",
+        "age": 21,
+        "heightIn": 72,
+        "weightLb": 175,
+        "archetype": "Two-Way",
+        "overall": 71,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5034616831141638,
+          "injuryProneness": 0.4638328285440574
+        },
+        "skater": {
+          "skating": 67,
+          "shooting": 68,
+          "passing": 76,
+          "handling": 73,
+          "offIQ": 70,
+          "defIQ": 76,
+          "checking": 74,
+          "faceoffs": 62,
+          "discipline": 64,
+          "endurance": 75
+        },
+        "roleSkills": {
+          "netFront": 68,
+          "bumper": 68,
+          "halfWall": 75,
+          "oneTimer": 65,
+          "point": 65,
+          "forecheck": 73,
+          "transition": 72,
+          "pkForward": 77,
+          "pkDefense": 72,
+          "shootout": 70
+        }
+      },
+      {
+        "id": "p354",
+        "firstName": "Travis",
+        "lastName": "Fonlande",
+        "number": null,
+        "pos": "LW",
+        "altPos": [],
+        "shoots": "R",
+        "age": 32,
+        "heightIn": 73,
+        "weightLb": 192,
+        "archetype": "Sniper",
+        "overall": 67,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.7454471854229521,
+          "injuryProneness": 0.30866800434611386
+        },
+        "skater": {
+          "skating": 60,
+          "shooting": 72,
+          "passing": 66,
+          "handling": 70,
+          "offIQ": 69,
+          "defIQ": 62,
+          "checking": 65,
+          "faceoffs": 46,
+          "discipline": 91,
+          "endurance": 70
+        },
+        "roleSkills": {
+          "netFront": 72,
+          "bumper": 74,
+          "halfWall": 68,
+          "oneTimer": 77,
+          "point": 64,
+          "forecheck": 56,
+          "transition": 64,
+          "pkForward": 64,
+          "pkDefense": 58,
+          "shootout": 77
+        }
+      },
+      {
+        "id": "p355",
+        "firstName": "Drew",
+        "lastName": "Burncombe",
+        "number": null,
+        "pos": "C",
+        "altPos": [],
+        "shoots": "R",
+        "age": 33,
+        "heightIn": 73,
+        "weightLb": 193,
+        "archetype": "Playmaker",
+        "overall": 66,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6710659950345346,
+          "injuryProneness": 0.21632490427925702
+        },
+        "skater": {
+          "skating": 69,
+          "shooting": 62,
+          "passing": 75,
+          "handling": 59,
+          "offIQ": 69,
+          "defIQ": 65,
+          "checking": 58,
+          "faceoffs": 69,
+          "discipline": 64,
+          "endurance": 63
+        },
+        "roleSkills": {
+          "netFront": 57,
+          "bumper": 70,
+          "halfWall": 75,
+          "oneTimer": 65,
+          "point": 65,
+          "forecheck": 60,
+          "transition": 70,
+          "pkForward": 71,
+          "pkDefense": 57,
+          "shootout": 58
+        }
+      },
+      {
+        "id": "p359",
+        "firstName": "Caleb",
+        "lastName": "Moormont",
+        "number": null,
+        "pos": "RW",
+        "altPos": [],
+        "shoots": "L",
+        "age": 26,
+        "heightIn": 72,
+        "weightLb": 183,
+        "archetype": "Speedster",
+        "overall": 65,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.4145471458491098,
+          "injuryProneness": 0.3997235577261674
+        },
+        "skater": {
+          "skating": 76,
+          "shooting": 60,
+          "passing": 65,
+          "handling": 62,
+          "offIQ": 69,
+          "defIQ": 61,
+          "checking": 59,
+          "faceoffs": 49,
+          "discipline": 67,
+          "endurance": 61
+        },
+        "roleSkills": {
+          "netFront": 59,
+          "bumper": 62,
+          "halfWall": 60,
+          "oneTimer": 62,
+          "point": 62,
+          "forecheck": 69,
+          "transition": 78,
+          "pkForward": 64,
+          "pkDefense": 55,
+          "shootout": 62
+        }
+      },
+      {
+        "id": "p357",
+        "firstName": "Oskar",
+        "lastName": "Holmgren",
+        "number": null,
+        "pos": "LW",
+        "altPos": [],
+        "shoots": "L",
+        "age": 27,
+        "heightIn": 72,
+        "weightLb": 178,
+        "archetype": "Two-Way",
+        "overall": 62,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6879383196784694,
+          "injuryProneness": 0.34154594177331754
+        },
+        "skater": {
+          "skating": 62,
+          "shooting": 56,
+          "passing": 66,
+          "handling": 59,
+          "offIQ": 65,
+          "defIQ": 77,
+          "checking": 50,
+          "faceoffs": 48,
+          "discipline": 78,
+          "endurance": 59
+        },
+        "roleSkills": {
+          "netFront": 53,
+          "bumper": 64,
+          "halfWall": 63,
+          "oneTimer": 59,
+          "point": 60,
+          "forecheck": 61,
+          "transition": 64,
+          "pkForward": 83,
+          "pkDefense": 58,
+          "shootout": 57
+        }
+      },
+      {
+        "id": "farm2026-PRV-247",
+        "firstName": "Kalle",
+        "lastName": "Rantaoja",
+        "number": null,
+        "pos": "C",
+        "altPos": [],
+        "shoots": "R",
+        "age": 27,
+        "heightIn": 69,
+        "weightLb": 169,
+        "archetype": "Speedster",
+        "overall": 63,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.4838011049258234,
+          "injuryProneness": 0.2232952146574549
+        },
+        "skater": {
+          "skating": 68,
+          "shooting": 62,
+          "passing": 59,
+          "handling": 70,
+          "offIQ": 63,
+          "defIQ": 56,
+          "checking": 51,
+          "faceoffs": 61,
+          "discipline": 77,
+          "endurance": 63
+        },
+        "roleSkills": {
+          "netFront": 56,
+          "bumper": 62,
+          "halfWall": 64,
+          "oneTimer": 63,
+          "point": 54,
+          "forecheck": 64,
+          "transition": 78,
+          "pkForward": 60,
+          "pkDefense": 50,
+          "shootout": 68
+        }
+      },
+      {
+        "id": "p361",
+        "firstName": "Elmeri",
+        "lastName": "Pajula",
+        "number": null,
+        "pos": "RW",
+        "altPos": [],
+        "shoots": "R",
+        "age": 27,
+        "heightIn": 72,
+        "weightLb": 202,
+        "archetype": "Grinder",
+        "overall": 65,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.4101864759499297,
+          "injuryProneness": 0.39181886873652966
+        },
+        "skater": {
+          "skating": 64,
+          "shooting": 65,
+          "passing": 70,
+          "handling": 60,
+          "offIQ": 63,
+          "defIQ": 68,
+          "checking": 71,
+          "faceoffs": 50,
+          "discipline": 66,
+          "endurance": 67
+        },
+        "roleSkills": {
+          "netFront": 70,
+          "bumper": 62,
+          "halfWall": 55,
+          "oneTimer": 62,
+          "point": 62,
+          "forecheck": 72,
+          "transition": 63,
+          "pkForward": 68,
+          "pkDefense": 57,
+          "shootout": 58
+        }
+      },
+      {
+        "id": "p362",
+        "firstName": "Mitch",
+        "lastName": "Ashwell",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 30,
+        "heightIn": 76,
+        "weightLb": 219,
+        "archetype": "Two-Way D",
+        "overall": 86,
+        "traits": {
+          "speedster": 3,
+          "pkSpecialist": 2,
+          "playmaker": 2
+        },
+        "hidden": {
+          "consistency": 0.6867587329882572,
+          "injuryProneness": 0.32034984291489393
+        },
+        "skater": {
+          "skating": 91,
+          "shooting": 82,
+          "passing": 91,
+          "handling": 85,
+          "offIQ": 83,
+          "defIQ": 87,
+          "checking": 82,
+          "faceoffs": 71,
+          "discipline": 73,
+          "endurance": 82
+        },
+        "roleSkills": {
+          "netFront": 73,
+          "bumper": 79,
+          "halfWall": 83,
+          "oneTimer": 76,
+          "point": 88,
+          "forecheck": 81,
+          "transition": 90,
+          "pkForward": 76,
+          "pkDefense": 85,
+          "shootout": 75
+        }
+      },
+      {
+        "id": "p363",
+        "firstName": "Tommy",
+        "lastName": "Burnmore",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "R",
+        "age": 30,
+        "heightIn": 75,
+        "weightLb": 219,
+        "archetype": "Shutdown D",
+        "overall": 78,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.8409023806650532,
+          "injuryProneness": 0.4433704385152017
+        },
+        "skater": {
+          "skating": 76,
+          "shooting": 72,
+          "passing": 70,
+          "handling": 72,
+          "offIQ": 78,
+          "defIQ": 82,
+          "checking": 82,
+          "faceoffs": 69,
+          "discipline": 62,
+          "endurance": 82
+        },
+        "roleSkills": {
+          "netFront": 68,
+          "bumper": 69,
+          "halfWall": 70,
+          "oneTimer": 71,
+          "point": 69,
+          "forecheck": 77,
+          "transition": 69,
+          "pkForward": 65,
+          "pkDefense": 90,
+          "shootout": 69
+        }
+      },
+      {
+        "id": "p367",
+        "firstName": "Sean",
+        "lastName": "Marlridge",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "R",
+        "age": 27,
+        "heightIn": 75,
+        "weightLb": 192,
+        "archetype": "Two-Way D",
+        "overall": 66,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5954560751116533,
+          "injuryProneness": 0.3967029896961925
+        },
+        "skater": {
+          "skating": 72,
+          "shooting": 67,
+          "passing": 70,
+          "handling": 65,
+          "offIQ": 61,
+          "defIQ": 65,
+          "checking": 64,
+          "faceoffs": 54,
+          "discipline": 74,
+          "endurance": 61
+        },
+        "roleSkills": {
+          "netFront": 57,
+          "bumper": 60,
+          "halfWall": 63,
+          "oneTimer": 63,
+          "point": 67,
+          "forecheck": 61,
+          "transition": 71,
+          "pkForward": 62,
+          "pkDefense": 64,
+          "shootout": 60
+        }
+      },
+      {
+        "id": "p366",
+        "firstName": "Leo",
+        "lastName": "Wallholm",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 28,
+        "heightIn": 73,
+        "weightLb": 197,
+        "archetype": "Offensive D",
+        "overall": 65,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5744575951039648,
+          "injuryProneness": 0.5586143066887037
+        },
+        "skater": {
+          "skating": 70,
+          "shooting": 62,
+          "passing": 75,
+          "handling": 59,
+          "offIQ": 72,
+          "defIQ": 57,
+          "checking": 67,
+          "faceoffs": 51,
+          "discipline": 82,
+          "endurance": 63
+        },
+        "roleSkills": {
+          "netFront": 59,
+          "bumper": 64,
+          "halfWall": 76,
+          "oneTimer": 60,
+          "point": 78,
+          "forecheck": 60,
+          "transition": 75,
+          "pkForward": 56,
+          "pkDefense": 54,
+          "shootout": 52
+        }
+      },
+      {
+        "id": "p368",
+        "firstName": "Kieran",
+        "lastName": "Fanning",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 32,
+        "heightIn": 74,
+        "weightLb": 218,
+        "archetype": "Two-Way D",
+        "overall": 62,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5299405902787264,
+          "injuryProneness": 0.21251331757643332
+        },
+        "skater": {
+          "skating": 66,
+          "shooting": 65,
+          "passing": 53,
+          "handling": 77,
+          "offIQ": 64,
+          "defIQ": 59,
+          "checking": 67,
+          "faceoffs": 52,
+          "discipline": 60,
+          "endurance": 53
+        },
+        "roleSkills": {
+          "netFront": 62,
+          "bumper": 60,
+          "halfWall": 62,
+          "oneTimer": 64,
+          "point": 72,
+          "forecheck": 62,
+          "transition": 72,
+          "pkForward": 49,
+          "pkDefense": 61,
+          "shootout": 65
+        }
+      },
+      {
+        "id": "p365",
+        "firstName": "Otto",
+        "lastName": "Falblad",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 33,
+        "heightIn": 73,
+        "weightLb": 196,
+        "archetype": "Offensive D",
+        "overall": 62,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5384249222601623,
+          "injuryProneness": 0.22242982638968223
+        },
+        "skater": {
+          "skating": 67,
+          "shooting": 66,
+          "passing": 65,
+          "handling": 62,
+          "offIQ": 71,
+          "defIQ": 56,
+          "checking": 58,
+          "faceoffs": 49,
+          "discipline": 80,
+          "endurance": 60
+        },
+        "roleSkills": {
+          "netFront": 55,
+          "bumper": 60,
+          "halfWall": 63,
+          "oneTimer": 67,
+          "point": 72,
+          "forecheck": 55,
+          "transition": 67,
+          "pkForward": 61,
+          "pkDefense": 53,
+          "shootout": 63
+        }
+      },
+      {
+        "id": "p369",
+        "firstName": "Zakhar",
+        "lastName": "Shubin",
+        "number": null,
+        "pos": "G",
+        "altPos": [],
+        "shoots": "R",
+        "age": 27,
+        "heightIn": 73,
+        "weightLb": 195,
+        "archetype": "Athletic",
+        "overall": 76,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6855785682502091,
+          "injuryProneness": 0.2842987199618537
+        },
+        "goalie": {
+          "reflexes": 80,
+          "positioning": 73,
+          "rebounds": 72,
+          "mental": 78
+        }
+      },
+      {
+        "id": "p370",
+        "firstName": "Dylan",
+        "lastName": "Clifton",
+        "number": null,
+        "pos": "G",
+        "altPos": [],
+        "shoots": "R",
+        "age": 25,
+        "heightIn": 75,
+        "weightLb": 208,
+        "archetype": "Butterfly",
+        "overall": 69,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6078909731861509,
+          "injuryProneness": 0.30262387356245096
+        },
+        "goalie": {
+          "reflexes": 65,
+          "positioning": 74,
+          "rebounds": 70,
+          "mental": 68
+        }
+      }
+    ]
+  },
+  "away": {
+    "id": "BHM",
+    "city": "Birmingham",
+    "name": "Bulls",
+    "abbr": "BHM",
+    "colors": [
+      "#8A1538",
+      "#F1BE48"
+    ],
+    "tactics": {
+      "forecheck": "aggressive",
+      "offense": "crash",
+      "pp": "overload",
+      "pk": "aggressive",
+      "fUsage": "balanced",
+      "dUsage": "balanced"
+    },
+    "lines": {
+      "forwards": [
+        [
+          "p328",
+          "p326",
+          "p327"
+        ],
+        [
+          "p331",
+          "p329",
+          "p330"
+        ],
+        [
+          "p334",
+          "p335",
+          "p333"
+        ],
+        [
+          "farm2026-BHM-231",
+          "p332",
+          "p336"
+        ]
+      ],
+      "defense": [
+        [
+          "p339",
+          "p340"
+        ],
+        [
+          "p343",
+          "p341"
+        ],
+        [
+          "p342",
+          "p344"
+        ]
+      ],
+      "goalies": [
+        "p346",
+        "p347"
+      ],
+      "pp": [
+        [
+          "p340",
+          "p339",
+          "p326",
+          "p327",
+          "p330"
+        ],
+        [
+          "p328",
+          "p342",
+          "p341",
+          "p329",
+          "p334"
+        ]
+      ],
+      "pk": [
+        [
+          "p328",
+          "p326",
+          "p339",
+          "p341"
+        ],
+        [
+          "p327",
+          "p334",
+          "p343",
+          "p344"
+        ]
+      ],
+      "fourOnFour": [
+        [
+          "p327",
+          "p326",
+          "p340",
+          "p339"
+        ],
+        [
+          "p329",
+          "p328",
+          "p342",
+          "p341"
+        ]
+      ],
+      "threeOnThree": [
+        [
+          "p327",
+          "p331",
+          "p340"
+        ],
+        [
+          "p326",
+          "p330",
+          "p339"
+        ],
+        [
+          "p329",
+          "p328",
+          "p342"
+        ]
+      ],
+      "pp4": [
+        "p339",
+        "p326",
+        "p327",
+        "p340"
+      ],
+      "pk3": [
+        "p328",
+        "p339",
+        "p341"
+      ],
+      "extraAttacker": [
+        "p330",
+        "p341",
+        "p326",
+        "p327",
+        "p340",
+        "p339"
+      ],
+      "shootout": [
+        "p326",
+        "p340",
+        "p327",
+        "p329",
+        "p339"
+      ]
+    },
+    "startingGoalie": "p346",
+    "backToBack": false,
+    "players": [
+      {
+        "id": "p328",
+        "firstName": "Grant",
+        "lastName": "Cransley",
+        "number": null,
+        "pos": "LW",
+        "altPos": [],
+        "shoots": "R",
+        "age": 30,
+        "heightIn": 75,
+        "weightLb": 200,
+        "archetype": "Two-Way",
+        "overall": 70,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6194126105928932,
+          "injuryProneness": 0.42771073923418873
+        },
+        "skater": {
+          "skating": 75,
+          "shooting": 65,
+          "passing": 72,
+          "handling": 65,
+          "offIQ": 67,
+          "defIQ": 78,
+          "checking": 73,
+          "faceoffs": 65,
+          "discipline": 79,
+          "endurance": 77
+        },
+        "roleSkills": {
+          "netFront": 67,
+          "bumper": 65,
+          "halfWall": 65,
+          "oneTimer": 68,
+          "point": 66,
+          "forecheck": 78,
+          "transition": 72,
+          "pkForward": 87,
+          "pkDefense": 69,
+          "shootout": 62
+        }
+      },
+      {
+        "id": "p326",
+        "firstName": "Hudson",
+        "lastName": "Eustace",
+        "number": null,
+        "pos": "C",
+        "altPos": [
+          "RW"
+        ],
+        "shoots": "L",
+        "age": 26,
+        "heightIn": 72,
+        "weightLb": 209,
+        "archetype": "Speedster",
+        "overall": 82,
+        "traits": {
+          "speedster": 2,
+          "dangler": 1
+        },
+        "hidden": {
+          "consistency": 0.9468817442746136,
+          "injuryProneness": 0.02
+        },
+        "skater": {
+          "skating": 93,
+          "shooting": 81,
+          "passing": 80,
+          "handling": 84,
+          "offIQ": 79,
+          "defIQ": 77,
+          "checking": 77,
+          "faceoffs": 76,
+          "discipline": 73,
+          "endurance": 77
+        },
+        "roleSkills": {
+          "netFront": 80,
+          "bumper": 81,
+          "halfWall": 82,
+          "oneTimer": 83,
+          "point": 75,
+          "forecheck": 85,
+          "transition": 90,
+          "pkForward": 80,
+          "pkDefense": 70,
+          "shootout": 83
+        }
+      },
+      {
+        "id": "p327",
+        "firstName": "Elias",
+        "lastName": "Lovros",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW",
+          "C"
+        ],
+        "shoots": "L",
+        "age": 24,
+        "heightIn": 74,
+        "weightLb": 198,
+        "archetype": "Speedster",
+        "overall": 76,
+        "traits": {
+          "leader": 1
+        },
+        "hidden": {
+          "consistency": 1,
+          "injuryProneness": 0.3429691521831527
+        },
+        "skater": {
+          "skating": 84,
+          "shooting": 73,
+          "passing": 76,
+          "handling": 81,
+          "offIQ": 70,
+          "defIQ": 75,
+          "checking": 66,
+          "faceoffs": 67,
+          "discipline": 80,
+          "endurance": 76
+        },
+        "roleSkills": {
+          "netFront": 65,
+          "bumper": 74,
+          "halfWall": 74,
+          "oneTimer": 74,
+          "point": 65,
+          "forecheck": 73,
+          "transition": 92,
+          "pkForward": 80,
+          "pkDefense": 63,
+          "shootout": 78
+        }
+      },
+      {
+        "id": "p331",
+        "firstName": "Jonathan",
+        "lastName": "Ridgefield",
+        "number": null,
+        "pos": "LW",
+        "altPos": [
+          "RW"
+        ],
+        "shoots": "R",
+        "age": 28,
+        "heightIn": 76,
+        "weightLb": 248,
+        "archetype": "Enforcer",
+        "overall": 67,
+        "traits": {
+          "enforcer": 1
+        },
+        "hidden": {
+          "consistency": 0.6367814766865386,
+          "injuryProneness": 0.26427752563126833
+        },
+        "skater": {
+          "skating": 69,
+          "shooting": 67,
+          "passing": 63,
+          "handling": 61,
+          "offIQ": 66,
+          "defIQ": 77,
+          "checking": 83,
+          "faceoffs": 54,
+          "discipline": 76,
+          "endurance": 71
+        },
+        "roleSkills": {
+          "netFront": 74,
+          "bumper": 63,
+          "halfWall": 55,
+          "oneTimer": 57,
+          "point": 58,
+          "forecheck": 80,
+          "transition": 64,
+          "pkForward": 69,
+          "pkDefense": 67,
+          "shootout": 55
+        }
+      },
+      {
+        "id": "p329",
+        "firstName": "Jeff",
+        "lastName": "Kingston",
+        "number": null,
+        "pos": "C",
+        "altPos": [],
+        "shoots": "L",
+        "age": 30,
+        "heightIn": 68,
+        "weightLb": 156,
+        "archetype": "Speedster",
+        "overall": 69,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6618388523656422,
+          "injuryProneness": 0.2083877738235025
+        },
+        "skater": {
+          "skating": 73,
+          "shooting": 70,
+          "passing": 70,
+          "handling": 71,
+          "offIQ": 68,
+          "defIQ": 60,
+          "checking": 58,
+          "faceoffs": 68,
+          "discipline": 69,
+          "endurance": 67
+        },
+        "roleSkills": {
+          "netFront": 62,
+          "bumper": 70,
+          "halfWall": 69,
+          "oneTimer": 75,
+          "point": 66,
+          "forecheck": 59,
+          "transition": 82,
+          "pkForward": 68,
+          "pkDefense": 53,
+          "shootout": 77
+        }
+      },
+      {
+        "id": "p330",
+        "firstName": "Drew",
+        "lastName": "Carver",
+        "number": null,
+        "pos": "RW",
+        "altPos": [],
+        "shoots": "R",
+        "age": 21,
+        "heightIn": 75,
+        "weightLb": 220,
+        "archetype": "Power Forward",
+        "overall": 71,
+        "traits": {
+          "enforcer": 1
+        },
+        "hidden": {
+          "consistency": 0.7608346591981647,
+          "injuryProneness": 0.4077946382010128
+        },
+        "skater": {
+          "skating": 67,
+          "shooting": 73,
+          "passing": 70,
+          "handling": 69,
+          "offIQ": 71,
+          "defIQ": 68,
+          "checking": 85,
+          "faceoffs": 57,
+          "discipline": 76,
+          "endurance": 70
+        },
+        "roleSkills": {
+          "netFront": 81,
+          "bumper": 74,
+          "halfWall": 68,
+          "oneTimer": 70,
+          "point": 65,
+          "forecheck": 80,
+          "transition": 65,
+          "pkForward": 69,
+          "pkDefense": 65,
+          "shootout": 70
+        }
+      },
+      {
+        "id": "p334",
+        "firstName": "Reed",
+        "lastName": "Heath",
+        "number": null,
+        "pos": "LW",
+        "altPos": [],
+        "shoots": "R",
+        "age": 29,
+        "heightIn": 72,
+        "weightLb": 208,
+        "archetype": "Grinder",
+        "overall": 66,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.757641338567057,
+          "injuryProneness": 0.2960709505592122
+        },
+        "skater": {
+          "skating": 61,
+          "shooting": 64,
+          "passing": 63,
+          "handling": 63,
+          "offIQ": 70,
+          "defIQ": 79,
+          "checking": 79,
+          "faceoffs": 57,
+          "discipline": 61,
+          "endurance": 70
+        },
+        "roleSkills": {
+          "netFront": 73,
+          "bumper": 67,
+          "halfWall": 57,
+          "oneTimer": 62,
+          "point": 58,
+          "forecheck": 79,
+          "transition": 62,
+          "pkForward": 74,
+          "pkDefense": 69,
+          "shootout": 57
+        }
+      },
+      {
+        "id": "p335",
+        "firstName": "Felix",
+        "lastName": "Thorne",
+        "number": null,
+        "pos": "C",
+        "altPos": [
+          "RW"
+        ],
+        "shoots": "R",
+        "age": 30,
+        "heightIn": 73,
+        "weightLb": 214,
+        "archetype": "Power Forward",
+        "overall": 62,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5497879212605449,
+          "injuryProneness": 0.23822269712500277
+        },
+        "skater": {
+          "skating": 62,
+          "shooting": 59,
+          "passing": 65,
+          "handling": 62,
+          "offIQ": 62,
+          "defIQ": 61,
+          "checking": 72,
+          "faceoffs": 67,
+          "discipline": 79,
+          "endurance": 50
+        },
+        "roleSkills": {
+          "netFront": 72,
+          "bumper": 61,
+          "halfWall": 57,
+          "oneTimer": 56,
+          "point": 50,
+          "forecheck": 67,
+          "transition": 63,
+          "pkForward": 58,
+          "pkDefense": 56,
+          "shootout": 59
+        }
+      },
+      {
+        "id": "p333",
+        "firstName": "Chris",
+        "lastName": "Bradden",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW"
+        ],
+        "shoots": "L",
+        "age": 28,
+        "heightIn": 76,
+        "weightLb": 229,
+        "archetype": "Grinder",
+        "overall": 66,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.8458771024316872,
+          "injuryProneness": 0.2532825576644522
+        },
+        "skater": {
+          "skating": 67,
+          "shooting": 63,
+          "passing": 64,
+          "handling": 59,
+          "offIQ": 65,
+          "defIQ": 67,
+          "checking": 78,
+          "faceoffs": 58,
+          "discipline": 52,
+          "endurance": 80
+        },
+        "roleSkills": {
+          "netFront": 75,
+          "bumper": 66,
+          "halfWall": 60,
+          "oneTimer": 60,
+          "point": 62,
+          "forecheck": 80,
+          "transition": 63,
+          "pkForward": 72,
+          "pkDefense": 63,
+          "shootout": 53
+        }
+      },
+      {
+        "id": "farm2026-BHM-231",
+        "firstName": "Maxime",
+        "lastName": "Bonjean",
+        "number": null,
+        "pos": "LW",
+        "altPos": [],
+        "shoots": "L",
+        "age": 23,
+        "heightIn": 74,
+        "weightLb": 221,
+        "archetype": "Grinder",
+        "overall": 61,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.40944088671143936,
+          "injuryProneness": 0.28321747824763993
+        },
+        "skater": {
+          "skating": 61,
+          "shooting": 66,
+          "passing": 53,
+          "handling": 60,
+          "offIQ": 58,
+          "defIQ": 60,
+          "checking": 74,
+          "faceoffs": 45,
+          "discipline": 74,
+          "endurance": 67
+        },
+        "roleSkills": {
+          "netFront": 68,
+          "bumper": 57,
+          "halfWall": 51,
+          "oneTimer": 59,
+          "point": 52,
+          "forecheck": 76,
+          "transition": 60,
+          "pkForward": 69,
+          "pkDefense": 61,
+          "shootout": 53
+        }
+      },
+      {
+        "id": "p332",
+        "firstName": "Denis",
+        "lastName": "Sidorushkin",
+        "number": null,
+        "pos": "C",
+        "altPos": [],
+        "shoots": "L",
+        "age": 20,
+        "heightIn": 74,
+        "weightLb": 219,
+        "archetype": "Grinder",
+        "overall": 62,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5754166902583795,
+          "injuryProneness": 0.47165096947717755
+        },
+        "skater": {
+          "skating": 63,
+          "shooting": 57,
+          "passing": 59,
+          "handling": 58,
+          "offIQ": 59,
+          "defIQ": 68,
+          "checking": 77,
+          "faceoffs": 71,
+          "discipline": 67,
+          "endurance": 69
+        },
+        "roleSkills": {
+          "netFront": 74,
+          "bumper": 58,
+          "halfWall": 52,
+          "oneTimer": 53,
+          "point": 55,
+          "forecheck": 80,
+          "transition": 63,
+          "pkForward": 74,
+          "pkDefense": 61,
+          "shootout": 48
+        }
+      },
+      {
+        "id": "p336",
+        "firstName": "Lucas",
+        "lastName": "Bjorkberg",
+        "number": null,
+        "pos": "RW",
+        "altPos": [
+          "LW"
+        ],
+        "shoots": "L",
+        "age": 25,
+        "heightIn": 75,
+        "weightLb": 208,
+        "archetype": "Power Forward",
+        "overall": 64,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6019126994369145,
+          "injuryProneness": 0.33374211581694363
+        },
+        "skater": {
+          "skating": 67,
+          "shooting": 67,
+          "passing": 61,
+          "handling": 64,
+          "offIQ": 64,
+          "defIQ": 64,
+          "checking": 64,
+          "faceoffs": 43,
+          "discipline": 74,
+          "endurance": 62
+        },
+        "roleSkills": {
+          "netFront": 73,
+          "bumper": 68,
+          "halfWall": 63,
+          "oneTimer": 66,
+          "point": 61,
+          "forecheck": 73,
+          "transition": 60,
+          "pkForward": 66,
+          "pkDefense": 50,
+          "shootout": 65
+        }
+      },
+      {
+        "id": "p339",
+        "firstName": "Patrick",
+        "lastName": "Ridgefield",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "R",
+        "age": 22,
+        "heightIn": 74,
+        "weightLb": 211,
+        "archetype": "Two-Way D",
+        "overall": 82,
+        "traits": {
+          "playmaker": 1,
+          "ppSpecialist": 1
+        },
+        "hidden": {
+          "consistency": 0.5437768714745445,
+          "injuryProneness": 0.43591163844456277
+        },
+        "skater": {
+          "skating": 76,
+          "shooting": 82,
+          "passing": 88,
+          "handling": 78,
+          "offIQ": 84,
+          "defIQ": 81,
+          "checking": 81,
+          "faceoffs": 63,
+          "discipline": 72,
+          "endurance": 88
+        },
+        "roleSkills": {
+          "netFront": 77,
+          "bumper": 74,
+          "halfWall": 80,
+          "oneTimer": 78,
+          "point": 87,
+          "forecheck": 72,
+          "transition": 81,
+          "pkForward": 72,
+          "pkDefense": 91,
+          "shootout": 74
+        }
+      },
+      {
+        "id": "p340",
+        "firstName": "Loke",
+        "lastName": "Stromholm",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 31,
+        "heightIn": 72,
+        "weightLb": 201,
+        "archetype": "Offensive D",
+        "overall": 78,
+        "traits": {
+          "ppSpecialist": 1,
+          "clutch": 1,
+          "speedster": 1
+        },
+        "hidden": {
+          "consistency": 0.5931880303046413,
+          "injuryProneness": 0.3647090417453607
+        },
+        "skater": {
+          "skating": 81,
+          "shooting": 88,
+          "passing": 83,
+          "handling": 79,
+          "offIQ": 92,
+          "defIQ": 70,
+          "checking": 69,
+          "faceoffs": 66,
+          "discipline": 73,
+          "endurance": 84
+        },
+        "roleSkills": {
+          "netFront": 74,
+          "bumper": 85,
+          "halfWall": 78,
+          "oneTimer": 88,
+          "point": 94,
+          "forecheck": 74,
+          "transition": 87,
+          "pkForward": 71,
+          "pkDefense": 66,
+          "shootout": 83
+        }
+      },
+      {
+        "id": "p343",
+        "firstName": "Patrick",
+        "lastName": "Sayers",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 23,
+        "heightIn": 75,
+        "weightLb": 209,
+        "archetype": "Shutdown D",
+        "overall": 68,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6782306951493149,
+          "injuryProneness": 0.32779455197549007
+        },
+        "skater": {
+          "skating": 69,
+          "shooting": 60,
+          "passing": 63,
+          "handling": 68,
+          "offIQ": 63,
+          "defIQ": 70,
+          "checking": 74,
+          "faceoffs": 49,
+          "discipline": 71,
+          "endurance": 65
+        },
+        "roleSkills": {
+          "netFront": 60,
+          "bumper": 56,
+          "halfWall": 62,
+          "oneTimer": 59,
+          "point": 56,
+          "forecheck": 64,
+          "transition": 69,
+          "pkForward": 59,
+          "pkDefense": 73,
+          "shootout": 61
+        }
+      },
+      {
+        "id": "p341",
+        "firstName": "Colton",
+        "lastName": "Brentford",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "R",
+        "age": 22,
+        "heightIn": 72,
+        "weightLb": 192,
+        "archetype": "Two-Way D",
+        "overall": 70,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.6140865086459987,
+          "injuryProneness": 0.04804675346328391
+        },
+        "skater": {
+          "skating": 59,
+          "shooting": 65,
+          "passing": 76,
+          "handling": 68,
+          "offIQ": 72,
+          "defIQ": 76,
+          "checking": 69,
+          "faceoffs": 54,
+          "discipline": 83,
+          "endurance": 69
+        },
+        "roleSkills": {
+          "netFront": 61,
+          "bumper": 65,
+          "halfWall": 74,
+          "oneTimer": 68,
+          "point": 71,
+          "forecheck": 61,
+          "transition": 67,
+          "pkForward": 64,
+          "pkDefense": 75,
+          "shootout": 57
+        }
+      },
+      {
+        "id": "p342",
+        "firstName": "Gavin",
+        "lastName": "Kinsella",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "L",
+        "age": 24,
+        "heightIn": 70,
+        "weightLb": 178,
+        "archetype": "Offensive D",
+        "overall": 67,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5448723094088919,
+          "injuryProneness": 0.3476316890611964
+        },
+        "skater": {
+          "skating": 66,
+          "shooting": 74,
+          "passing": 80,
+          "handling": 64,
+          "offIQ": 74,
+          "defIQ": 62,
+          "checking": 60,
+          "faceoffs": 56,
+          "discipline": 68,
+          "endurance": 69
+        },
+        "roleSkills": {
+          "netFront": 60,
+          "bumper": 65,
+          "halfWall": 66,
+          "oneTimer": 70,
+          "point": 79,
+          "forecheck": 58,
+          "transition": 71,
+          "pkForward": 61,
+          "pkDefense": 56,
+          "shootout": 68
+        }
+      },
+      {
+        "id": "p344",
+        "firstName": "Vladislav",
+        "lastName": "Ustushkin",
+        "number": null,
+        "pos": "D",
+        "altPos": [],
+        "shoots": "R",
+        "age": 32,
+        "heightIn": 74,
+        "weightLb": 222,
+        "archetype": "Shutdown D",
+        "overall": 63,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.7900282776105237,
+          "injuryProneness": 0.11507040117140577
+        },
+        "skater": {
+          "skating": 60,
+          "shooting": 58,
+          "passing": 56,
+          "handling": 67,
+          "offIQ": 57,
+          "defIQ": 69,
+          "checking": 69,
+          "faceoffs": 48,
+          "discipline": 64,
+          "endurance": 65
+        },
+        "roleSkills": {
+          "netFront": 54,
+          "bumper": 54,
+          "halfWall": 59,
+          "oneTimer": 57,
+          "point": 50,
+          "forecheck": 62,
+          "transition": 58,
+          "pkForward": 57,
+          "pkDefense": 75,
+          "shootout": 66
+        }
+      },
+      {
+        "id": "p346",
+        "firstName": "Liam",
+        "lastName": "Kingsby",
+        "number": null,
+        "pos": "G",
+        "altPos": [],
+        "shoots": "R",
+        "age": 21,
+        "heightIn": 76,
+        "weightLb": 193,
+        "archetype": "Butterfly",
+        "overall": 74,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.5578343535469086,
+          "injuryProneness": 0.4980808851007057
+        },
+        "goalie": {
+          "reflexes": 74,
+          "positioning": 74,
+          "rebounds": 74,
+          "mental": 73
+        }
+      },
+      {
+        "id": "p347",
+        "firstName": "Grant",
+        "lastName": "Clairmont",
+        "number": null,
+        "pos": "G",
+        "altPos": [],
+        "shoots": "R",
+        "age": 32,
+        "heightIn": 75,
+        "weightLb": 209,
+        "archetype": "Hybrid",
+        "overall": 68,
+        "traits": {},
+        "hidden": {
+          "consistency": 0.49567697062896704,
+          "injuryProneness": 0.38562260539202703
+        },
+        "goalie": {
+          "reflexes": 65,
+          "positioning": 67,
+          "rebounds": 74,
+          "mental": 72
+        }
+      }
+    ]
+  }
+}

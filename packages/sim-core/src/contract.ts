@@ -1,0 +1,367 @@
+/* Generated from match/contract/match.schema.json by `npm run contract:types`. Do not edit by hand. */
+
+/**
+ * The two documents HockeyManager and the playable match exchange. MatchSetup goes from the server to the game; MatchResult comes back. This file is the source of truth: the TypeScript types are generated from it (npm run contract:types) and the C# classes in match/core/Contract mirror it.
+ */
+export type MatchContract = MatchSetup | MatchResult;
+/**
+ * Unsigned 32-bit seed.
+ */
+export type Seed = number;
+export type Difficulty = 'rookie' | 'pro' | 'allstar' | 'superstar';
+export type Side = 'home' | 'away';
+export type Color = string;
+export type Unit = string[];
+export type Position = 'C' | 'LW' | 'RW' | 'D' | 'G';
+export type Strength = 'EV' | 'PP' | 'SH' | 'EN';
+export type InjurySeverity = 'day-to-day' | 'short-term' | 'medium-term' | 'long-term' | 'season-ending';
+
+export interface MatchSetup {
+  kind: 'MatchSetup';
+  schemaVersion: 1;
+  /**
+   * Unique id for this match: league id, season and game id.
+   */
+  matchId: string;
+  seed: Seed;
+  league: {
+    id: string;
+    name: string;
+    season: number;
+    day: number;
+  };
+  game: {
+    id: number;
+    playoff: boolean;
+    seriesId?: string;
+    gameNumber?: number;
+  };
+  rules: Rules;
+  difficulty: Difficulty;
+  /**
+   * The side a person controls; null for an AI-vs-AI game.
+   */
+  controlledSide: Side | null;
+  home: TeamSetup;
+  away: TeamSetup;
+}
+export interface Rules {
+  periods: number;
+  periodSeconds: number;
+  overtime: {
+    /**
+     * Skaters a side at even strength: 3 in the regular season, 5 in the playoffs.
+     */
+    skaters: number;
+    periodSeconds: number;
+    /**
+     * Overtime periods before a shootout; null means sudden death until someone scores.
+     */
+    maxPeriods: number | null;
+  };
+  /**
+   * A tie after overtime goes to a shootout.
+   */
+  shootout: boolean;
+  /**
+   * The commissioner's game-play sliders (1 = normal).
+   */
+  sliders: {
+    injuryRate: number;
+    injuryLength: number;
+    scoring: number;
+    penalties: number;
+    fights: number;
+    homeIce: number;
+    randomness: number;
+  };
+}
+export interface TeamSetup {
+  id: string;
+  city: string;
+  name: string;
+  abbr: string;
+  /**
+   * Primary and secondary colour.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  colors: [Color, Color];
+  tactics: Tactics;
+  lines: LinesSetup;
+  startingGoalie: string;
+  /**
+   * Played yesterday: starts the game tired.
+   */
+  backToBack: boolean;
+  players: PlayerSetup[];
+}
+export interface Tactics {
+  forecheck: 'aggressive' | 'balanced' | 'trap';
+  offense: 'cycle' | 'crash' | 'perimeter' | 'rush';
+  pp: 'umbrella' | '1-3-1' | 'overload';
+  pk: 'box' | 'diamond' | 'aggressive';
+  fUsage: 'balanced' | 'top-heavy' | 'top6' | 'top9' | 'roll4';
+  dUsage: 'balanced' | 'top2' | 'top4' | 'roll3';
+}
+/**
+ * A team's units for this game. goalies: [starter, backup] as the coach has them. pp4: 4-on-3 power play: [half wall, flank, bumper, point]. pk3: 3-man penalty kill: [F, D, D]. extraAttacker: Six skaters with the goalie pulled. shootout: Shootout order.
+ */
+export interface LinesSetup {
+  /**
+   * Forward lines: [LW, C, RW].
+   */
+  forwards: Unit[];
+  /**
+   * Defence pairs.
+   */
+  defense: Unit[];
+  goalies: Unit;
+  /**
+   * Power-play units, 5 skaters each, in the PP formation's slot order.
+   */
+  pp: Unit[];
+  /**
+   * Penalty-kill units: [F, F, D, D].
+   */
+  pk: Unit[];
+  /**
+   * 4-on-4 units: [F, F, D, D].
+   */
+  fourOnFour: Unit[];
+  /**
+   * 3-on-3 units: [F, F, D].
+   */
+  threeOnThree: Unit[];
+  pp4: Unit;
+  pk3: Unit;
+  extraAttacker: Unit;
+  shootout: Unit;
+}
+export interface PlayerSetup {
+  id: string;
+  firstName: string;
+  lastName: string;
+  /**
+   * Jersey number; null until HockeyManager assigns them.
+   */
+  number: number | null;
+  pos: Position;
+  altPos: Position[];
+  /**
+   * Skaters: the side of the stick blade. Goalies: the catching (glove) hand, as rosters list it.
+   */
+  shoots: 'L' | 'R';
+  age: number;
+  heightIn: number;
+  weightLb: number;
+  archetype: string;
+  overall: number;
+  skater?: SkaterRatings;
+  goalie?: GoalieRatings;
+  /**
+   * Situational skills (point, net front, half wall...), skaters only.
+   */
+  roleSkills?: {
+    [k: string]: number;
+  };
+  /**
+   * Badges by id, tier 1-4.
+   */
+  traits: {
+    [k: string]: number;
+  };
+  /**
+   * Values the game uses but must not show.
+   */
+  hidden: {
+    consistency: number;
+    injuryProneness: number;
+  };
+}
+export interface SkaterRatings {
+  skating: number;
+  shooting: number;
+  passing: number;
+  handling: number;
+  offIQ: number;
+  defIQ: number;
+  checking: number;
+  faceoffs: number;
+  discipline: number;
+  endurance: number;
+}
+export interface GoalieRatings {
+  reflexes: number;
+  positioning: number;
+  rebounds: number;
+  mental: number;
+}
+export interface MatchResult {
+  kind: 'MatchResult';
+  schemaVersion: 1;
+  matchId: string;
+  seed: Seed;
+  /**
+   * What played the game: the playable match core and its build, or the statistical sim.
+   */
+  producer: {
+    name: 'match-core' | 'stat-sim';
+    version: string;
+    /**
+     * Hash of the recorded inputs, for replays.
+     */
+    inputHash?: string;
+  };
+  difficulty: Difficulty;
+  controlledSide: Side | null;
+  homeScore: number;
+  awayScore: number;
+  overtime: boolean;
+  shootout: boolean;
+  box: BoxScore;
+  events: PlayEvent[];
+}
+export interface BoxScore {
+  home: TeamGameLine;
+  away: TeamGameLine;
+  overtime: boolean;
+  shootout: boolean;
+  goals: GoalEvent[];
+  penalties: PenaltyEvent[];
+  injuries: InjuryEvent[];
+  rosters: {
+    home: Unit;
+    away: Unit;
+  };
+  skaters: {
+    [k: string]: SkaterGameLine;
+  };
+  goalies: {
+    [k: string]: GoalieGameLine;
+  };
+  gwg: string | null;
+  stars: Unit;
+}
+export interface TeamGameLine {
+  goals: number;
+  shots: number;
+  attempts: number;
+  hits: number;
+  blocks: number;
+  pim: number;
+  ppGoals: number;
+  ppOpps: number;
+  fow: number;
+  /**
+   * Goals in each regulation period (overtime goals are not here).
+   */
+  periodGoals: number[];
+}
+export interface GoalEvent {
+  period: number;
+  time: number;
+  teamId: string;
+  scorer: string;
+  /**
+   * At most two.
+   */
+  assists: string[];
+  strength: Strength;
+}
+export interface PenaltyEvent {
+  period: number;
+  time: number;
+  teamId: string;
+  playerId: string;
+  minutes: number;
+  infraction: string;
+}
+export interface InjuryEvent {
+  period: number;
+  time: number;
+  teamId: string;
+  playerId: string;
+  type: string;
+  severity: InjurySeverity;
+  days: number;
+}
+export interface SkaterGameLine {
+  g: number;
+  a: number;
+  pm: number;
+  pim: number;
+  sog: number;
+  att: number;
+  ppg: number;
+  ppa: number;
+  shg: number;
+  hits: number;
+  blk: number;
+  fow: number;
+  fol: number;
+  /**
+   * Seconds.
+   */
+  toi: number;
+}
+export interface GoalieGameLine {
+  sa: number;
+  ga: number;
+  toi: number;
+  decision: 'W' | 'L' | 'OTL' | null;
+}
+export interface PlayEvent {
+  /**
+   * Seconds since the opening faceoff.
+   */
+  t: number;
+  period: number;
+  /**
+   * Seconds into the period.
+   */
+  clock: number;
+  type:
+    | 'period-start'
+    | 'period-end'
+    | 'faceoff'
+    | 'shot'
+    | 'miss'
+    | 'block'
+    | 'goal'
+    | 'penalty'
+    | 'penalty-over'
+    | 'fight'
+    | 'hit'
+    | 'injury'
+    | 'goalie-pulled'
+    | 'goalie-back'
+    | 'goalie-change'
+    | 'shootout'
+    | 'final';
+  side: 'home' | 'away' | null;
+  player?: string;
+  other?: string;
+  assists?: string[];
+  strength?: Strength;
+  rebound?: boolean;
+  /**
+   * Feet from centre ice toward the far goal.
+   */
+  x?: number;
+  /**
+   * Feet from centre ice across the rink.
+   */
+  y?: number;
+  text?: string;
+  homeScore: number;
+  awayScore: number;
+  homeShots: number;
+  awayShots: number;
+  box?: {
+    home: number[];
+    away: number[];
+  };
+  pulled?: Side;
+}

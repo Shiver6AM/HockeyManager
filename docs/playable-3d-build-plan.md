@@ -78,7 +78,11 @@ core can't drift apart.
 Each stage ends with an exit check. A stage isn't done until its check passes, and every
 failure check from the original plan is added in the stage that builds the behaviour it covers.
 
-### Stage 1: Contract and export
+### Stage 1: Contract and export (done)
+
+Built as described below; see [match/README.md](../match/README.md). Jersey numbers are
+`null` until HockeyManager has them.
+
 
 - Write the MatchSetup schema. Per player: id, name, position, `shoots`, ratings, archetype,
   traits, height, weight, fatigue, injury. Per team: lines from `Lines` (forwards, defence,

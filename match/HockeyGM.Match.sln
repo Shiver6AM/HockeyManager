@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HockeyGM.Match", "core\HockeyGM.Match.csproj", "{940CC5D9-E494-48B1-BEEB-7DF383C084C9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HockeyGM.Match.Tests", "core.tests\HockeyGM.Match.Tests.csproj", "{A396A9CF-F43C-4C70-8EE7-D172812CF4D2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{940CC5D9-E494-48B1-BEEB-7DF383C084C9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{940CC5D9-E494-48B1-BEEB-7DF383C084C9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{940CC5D9-E494-48B1-BEEB-7DF383C084C9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{940CC5D9-E494-48B1-BEEB-7DF383C084C9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A396A9CF-F43C-4C70-8EE7-D172812CF4D2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A396A9CF-F43C-4C70-8EE7-D172812CF4D2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A396A9CF-F43C-4C70-8EE7-D172812CF4D2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A396A9CF-F43C-4C70-8EE7-D172812CF4D2}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
