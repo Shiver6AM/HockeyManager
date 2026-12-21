@@ -1,0 +1,66 @@
+# Hockey GM: notes for Claude Code
+
+A multiplayer hockey management web game (32-team league, friends manage teams, AI runs
+the rest). See README.md for features and DEPLOY.md for hosting.
+
+## Layout
+
+```
+packages/sim-core/   pure TypeScript sim, no I/O. Deterministic: seeds come from league seed + season + game id
+packages/server/     Fastify + tRPC 11, PGlite locally, Postgres (Supabase) in production
+packages/web/        React + Vite + TanStack Query + Tailwind v4
+tools/               calibrate.ts, dynasty.ts, demo.ts
+docs/                screenshots, playable-games-plan.md (the plan for playable games / in-game AI)
+```
+
+Key places:
+
+- Ratings and core types: `sim-core/src/types.ts` (SkaterRatings, GoalieRatings, HiddenTraits)
+- Game engine: `sim-core/src/game.ts`; lines and the Hungarian assignment: `lines.ts`, `roster.ts`
+- Season assessment: `performance.ts` (`ROLE_WEIGHTS` per archetype); scouting: `scouting.ts`; coachability: `skills.ts`
+- League storage: `server/src/state.ts` (`readLeague`, `saveLeague`, hot/cold split, skips unchanged writes),
+  `server/src/advance.ts` (`mutateLeague`, versioned optimistic writes), `codec.ts` (Brotli pack/unpack)
+- Migrations: `MIGRATIONS` in `server/src/schema.ts`, run on startup. Add a new numbered entry; never edit old ones
+- tRPC routers: `server/src/routers/`; pages: `web/src/pages/`; live refresh: `web/src/live.ts`
+
+## Storage model
+
+The live league is one JSON document, cached in memory and written with a version check.
+Box scores live in the `box_scores` table (`box_z`, compressed); the archive (career stats,
+retired players) is in `archive_z` and written only when it changes. Render bandwidth
+matters: don't add per-request work that writes the league or sends large payloads.
+
+## Commands
+
+```bash
+npm install
+npm run dev                          # API on 3001, web on 5173
+npm run typecheck
+npx vitest run packages/sim-core     # run the two halves separately: the full suite is slow
+npx vitest run packages/server
+npm run calibrate                    # 10 seasons vs NHL figures; `npm run calibrate -- 25` for 25
+npx tsx tools/dynasty.ts 10 7        # long-run stability
+```
+
+Before finishing a change to the sim, run calibrate and keep every stat inside tolerance.
+Tests that depend on random rosters must pick players deliberately (e.g. the skater with the
+most games, healthy defencemen) rather than assume a fixed one; several flaky tests were
+fixed that way.
+
+## Workflow
+
+- Work on a feature branch, never directly on `main`. `main` auto-deploys to Render.
+- Open a pull request when the work is done, with a short summary and how it was tested.
+- Merge only when the owner says "merge".
+- Keep tests passing and add a test file per feature (`packages/server/test/phaseNN.test.ts`).
+
+## Never commit
+
+- `.env`, `DATABASE_URL`, or any connection string or password (the repo is public).
+- `.data/` (local PGlite database).
+
+## Playable games (planned)
+
+`docs/playable-games-plan.md` is the plan: a C# match core with no Unity dependencies,
+rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
+The statistical sim keeps playing every unplayed game.
