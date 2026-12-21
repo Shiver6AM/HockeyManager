@@ -10,7 +10,7 @@ packages/sim-core/   pure TypeScript sim, no I/O. Deterministic: seeds come from
 packages/server/     Fastify + tRPC 11, PGlite locally, Postgres (Supabase) in production
 packages/web/        React + Vite + TanStack Query + Tailwind v4
 tools/               calibrate.ts, dynasty.ts, demo.ts
-docs/                screenshots, playable-games-plan.md (the plan for playable games / in-game AI)
+docs/                screenshots, playable-games-plan.md (in-game AI plan), playable-3d-build-plan.md (3D build order)
 ```
 
 Key places:
@@ -61,6 +61,6 @@ fixed that way.
 
 ## Playable games (planned)
 
-`docs/playable-games-plan.md` is the plan: a C# match core with no Unity dependencies,
+`docs/playable-games-plan.md` is the plan, and `docs/playable-3d-build-plan.md` the stage-by-stage build order for the 3D version: a C# match core with no Unity dependencies,
 rendered by Unity, talking to this server through a JSON MatchSetup / MatchResult contract.
 The statistical sim keeps playing every unplayed game.
