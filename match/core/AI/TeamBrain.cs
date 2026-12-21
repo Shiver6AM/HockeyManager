@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Rink;
+using HockeyGM.Match.Sim;
+using HockeyGM.Match.View;
+
+namespace HockeyGM.Match.AI
+{
+    /// <summary>
+    /// One team's brain. Five times a second (and at once when possession changes) it reads the
+    /// game, picks the situation, and gives every skater on the ice one role in it with the
+    /// Hungarian method. Hysteresis and minimum hold times stop roles flickering.
+    /// </summary>
+    public sealed class TeamBrain
+    {
+        /// <summary>Ticks between decisions: 5 Hz.</summary>
+        public const int ThinkTicks = CoreInfo.TickRate / 5;
+        /// <summary>A role is kept at least this long unless the situation changes.</summary>
+        public const int HoldTicks = 45;
+        /// <summary>A new role must be this much cheaper than the current one (the 15% of the plan).</summary>
+        public const double Hysteresis = 0.85;
+        /// <summary>Time on top of the cost of a role a skater isn't built for (a forward on the point, a D up front).</summary>
+        public const double OffPositionCost = 0.8;
+
+        public Side Side { get; }
+        public Situation Situation { get; private set; }
+        /// <summary>The puck is loose and this team expects to win it.</summary>
+        public bool Loose { get; private set; }
+        public readonly InfluenceMap Map = new InfluenceMap();
+
+        private readonly Role[] _role;
+        private readonly int[] _since;
+        /// <summary>Per role: the anchor's offset from the open-ice nudge, kept between decisions.</summary>
+        private readonly Dictionary<Role, Vec2> _nudge = new Dictionary<Role, Vec2>();
+        private int _lastThink = int.MinValue;
+        private int _lastCarrier = -2;
+        private int _expectSide = -1;
+        private int _onIceKey;
+
+        public TeamBrain(Side side, int players)
+        {
+            Side = side;
+            _role = new Role[players];
+            _since = new int[players];
+        }
+
+        public Role RoleOf(int player) => _role[player];
+        public int RoleSince(int player) => _since[player];
+
+        public AttackFrame Frame(Sim.Match m) => new AttackFrame(m.AttackSign(Side));
+
+        /// <summary>Where the team plays the puck from: the puck, or where a loose puck will be won.</summary>
+        public Vec2 PuckSpot { get; private set; }
+
+        /// <summary>The strong side (+1 or -1 in y): it only changes once the puck is clearly across the middle.</summary>
+        public int StrongSide { get; private set; } = 1;
+        public const double SideBand = 2.5;
+        /// <summary>The zone only changes once the puck is clearly across a blue line.</summary>
+        public const double ZoneBand = 1.5;
+        private Zone _zone = Zone.Neutral;
+
+        /// <summary>
+        /// Update the situation and roles if it's time. <paramref name="human"/> is the skater a
+        /// person controls on this team (or -1): he keeps whatever role suits where he is, and the
+        /// AI fills the others around him.
+        /// </summary>
+        public void Think(Sim.Match m, int human, LooseRead loose)
+        {
+            var carrier = m.Puck.Carrier;
+            var key = 0;
+            foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie) key = key * 31 + p.Index + 1;
+            var due = m.Tick - _lastThink >= ThinkTicks || carrier != _lastCarrier || key != _onIceKey
+                || (carrier < 0 && loose.ExpectSide != _expectSide);
+            if (!due) return;
+            _lastThink = m.Tick;
+            _lastCarrier = carrier;
+            _onIceKey = key;
+            _expectSide = loose.ExpectSide;
+
+            var f = Frame(m);
+            var skaters = m.Players.Where(p => p.OnIce && p.Side == Side && !p.IsGoalie).ToList();
+            var ours = carrier >= 0 ? m.Players[carrier].Side == Side : loose.ExpectSide == (int)Side;
+            Loose = carrier < 0 && ours;
+            PuckSpot = carrier >= 0 ? m.Puck.Position.XY : loose.AtFor(Side);
+            if (PuckSpot.Y * StrongSide < -SideBand) StrongSide = -StrongSide;
+            var zone = RinkGeometry.ZoneOf(PuckSpot.X, f.Sign);
+            if (zone != _zone && (RinkGeometry.ZoneOf(PuckSpot.X - ZoneBand, f.Sign) == _zone || RinkGeometry.ZoneOf(PuckSpot.X + ZoneBand, f.Sign) == _zone))
+                zone = _zone; // within the band of a blue line: keep the zone we had
+            _zone = zone;
+            var situation = ours
+                ? zone == Zone.Defensive ? Situation.Breakout : zone == Zone.Neutral ? Situation.Regroup : Situation.OffensiveZone
+                : zone == Zone.Offensive ? Situation.Forecheck : zone == Zone.Neutral ? Situation.NeutralDefence : Situation.DefensiveZone;
+            Situation = situation;
+
+            var roles = Roles.For(situation, skaters.Count, Loose).ToList();
+            Map.Build(m, Side);
+            var tactics = m.Team(Side).Setup.Tactics;
+            _nudge.Clear();
+            if (Roles.Attacking(situation))
+                foreach (var r in roles)
+                {
+                    if (Roles.Chases(r) || r == Role.Cover) continue;
+                    var spot = Anchors.Spot(r, situation, f, PuckSpot, tactics, StrongSide);
+                    _nudge[r] = Map.Nudge(spot, PuckSpot) - spot;
+                }
+
+            // Fixed first: the carrier carries, the person keeps the role nearest him, and anyone
+            // who took a role recently keeps it if the situation still has it.
+            var fixedRole = new Dictionary<int, Role>();
+            if (carrier >= 0 && ours && roles.Contains(Role.Carrier))
+            {
+                fixedRole[carrier] = Role.Carrier;
+                roles.Remove(Role.Carrier);
+            }
+            if (human >= 0 && m.Players[human].OnIce && !fixedRole.ContainsKey(human) && roles.Count > 0)
+            {
+                var h = m.Players[human];
+                var best = roles.OrderBy(r => Vec2.Distance(h.Position, Anchor(m, r, loose))).First();
+                fixedRole[human] = best;
+                roles.Remove(best);
+            }
+            foreach (var p in skaters)
+            {
+                if (fixedRole.ContainsKey(p.Index)) continue;
+                var r = _role[p.Index];
+                if (m.Tick - _since[p.Index] < HoldTicks && roles.Contains(r) && !Roles.Chases(r))
+                {
+                    fixedRole[p.Index] = r;
+                    roles.Remove(r);
+                }
+            }
+
+            var free = skaters.Where(p => !fixedRole.ContainsKey(p.Index)).ToList();
+            while (roles.Count < free.Count) roles.Add(Role.Support);
+            var cost = new double[free.Count, roles.Count];
+            for (var i = 0; i < free.Count; i++)
+            for (var j = 0; j < roles.Count; j++)
+                cost[i, j] = Cost(m, free[i], roles[j], loose);
+            var pick = Hungarian.Assign(cost);
+            for (var i = 0; i < free.Count; i++) fixedRole[free[i].Index] = roles[pick[i]];
+
+            for (var i = 0; i < _role.Length; i++)
+            {
+                var r = fixedRole.TryGetValue(i, out var got) ? got : Role.None;
+                if (r != _role[i])
+                {
+                    _role[i] = r;
+                    _since[i] = m.Tick;
+                }
+            }
+        }
+
+        /// <summary>Seconds for this skater to take up a role, plus fit and hysteresis.</summary>
+        private double Cost(Sim.Match m, PlayerState p, Role r, LooseRead loose)
+        {
+            double t;
+            if (r == Role.Retrieve) t = loose.SecondsFor(p.Index) * 1.5;
+            else if (r == Role.Pressure && m.Puck.Carrier >= 0)
+                t = Vec2.Distance(p.Position, m.Players[m.Puck.Carrier].Position) / p.Skating.TopSpeed * 1.5;
+            else
+            {
+                var at = Anchor(m, r, loose);
+                var d = at - p.Position;
+                t = d.Length / p.Skating.TopSpeed;
+                if (d.Length > 1)
+                {
+                    var facing = Vec2.Dot(Vec2.FromAngle(p.Facing), d.Normalized());
+                    t += (1 - facing) * 0.25; // turning round costs time
+                }
+            }
+            if (!Roles.Chases(r) && Roles.ForDefence(r) != (p.Setup.Pos == "D")) t += OffPositionCost;
+            if (r == _role[p.Index]) t = t * Hysteresis - 0.1;
+            return t;
+        }
+
+        /// <summary>The spot for a role right now: the table's spot, nudged to open ice, kept onside.</summary>
+        public Vec2 Anchor(Sim.Match m, Role r, LooseRead loose)
+        {
+            var f = Frame(m);
+            if (r == Role.Retrieve) return loose.AtFor(Side);
+            // Defending, read where the carrier is going, not where he is: gaps open before he arrives.
+            var from = PuckSpot;
+            if (!Roles.Attacking(Situation) && m.Puck.Carrier >= 0) from += m.Players[m.Puck.Carrier].Velocity * Lead;
+            var spot = Anchors.Spot(r, Situation, f, from, m.Team(Side).Setup.Tactics, StrongSide);
+            if (_nudge.TryGetValue(r, out var n)) spot += n;
+            if (Roles.Chases(r)) return spot;
+            spot = KeepOff(spot, m.Puck.Position.XY);
+            return Anchors.Onside(spot, f, m.Puck.Position.XY);
+        }
+
+        /// <summary>Seconds of the carrier's skating a defending team reads ahead.</summary>
+        public const double Lead = 0.8;
+
+        /// <summary>Only the puck role goes to the puck: every other spot stays at least this far from it.</summary>
+        public const double PuckBerth = 4.6;
+
+        private static Vec2 KeepOff(Vec2 spot, Vec2 puck)
+        {
+            var d = spot - puck;
+            var len = d.Length;
+            if (len >= PuckBerth) return spot;
+            var dir = len > 0.1 ? d / len : RinkGeometry.InwardNormal(puck);
+            var pushed = RinkGeometry.ClampInside(puck + dir * PuckBerth, 1.0);
+            // Against the boards the push can slide back in: go round the puck the other way.
+            return Vec2.Distance(pushed, puck) >= PuckBerth - 0.5 ? pushed : RinkGeometry.ClampInside(puck - dir * PuckBerth, 1.0);
+        }
+    }
+
+    /// <summary>
+    /// A loose puck read once for both teams: its predicted path, when each skater can get to it,
+    /// and which team expects to win it (sticky, so a near tie doesn't flip every tick).
+    /// </summary>
+    public sealed class LooseRead
+    {
+        public const int Every = 3;
+        public const int Horizon = 120;
+        public readonly List<Vec3> Path = new List<Vec3>();
+        private readonly double[] _seconds;
+        private readonly Vec2[] _at;
+        public int ExpectSide = -1;
+        public int Fastest = -1;
+        public Vec2 At;
+
+        public LooseRead(int players)
+        {
+            _seconds = new double[players];
+            _at = new Vec2[players];
+        }
+
+        private readonly Vec2[] _sideAt = new Vec2[2];
+
+        public double SecondsFor(int player) => _seconds[player];
+        /// <summary>Where this team's quickest skater can get to the puck.</summary>
+        public Vec2 AtFor(Side side) => _sideAt[(int)side];
+        public Vec2 AtFor(int player) => _at[player];
+
+        public void Read(Sim.Match m)
+        {
+            if (m.Puck.Carrier >= 0)
+            {
+                ExpectSide = -1;
+                Fastest = -1;
+                At = m.Puck.Position.XY;
+                _sideAt[0] = _sideAt[1] = At;
+                return;
+            }
+            PuckPrediction.Predict(m.Puck.Position, m.Puck.Velocity, m.Puck.InNet, Horizon, Path, Every);
+            double best = double.MaxValue, bestHome = double.MaxValue, bestAway = double.MaxValue;
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce || p.IsGoalie) continue;
+                var (at, s) = Steering.Intercept(p, Path, Every);
+                if (p.Index == m.Puck.ReleasedBy) s += m.Puck.ReleaseTicks * CoreInfo.Dt;
+                _seconds[p.Index] = s;
+                _at[p.Index] = at;
+                if (s < best)
+                {
+                    best = s;
+                    Fastest = p.Index;
+                }
+                if (p.Side == Side.Home && s < bestHome)
+                {
+                    bestHome = s;
+                    _sideAt[0] = at;
+                }
+                if (p.Side == Side.Away && s < bestAway)
+                {
+                    bestAway = s;
+                    _sideAt[1] = at;
+                }
+            }
+            // Sticky: the other team must be clearly quicker to take over.
+            if (ExpectSide == (int)Side.Home && bestAway < bestHome - 0.25) ExpectSide = (int)Side.Away;
+            else if (ExpectSide == (int)Side.Away && bestHome < bestAway - 0.25) ExpectSide = (int)Side.Home;
+            else if (ExpectSide < 0) ExpectSide = bestHome <= bestAway ? (int)Side.Home : (int)Side.Away;
+            At = Fastest >= 0 ? _at[Fastest] : m.Puck.Position.XY;
+        }
+    }
+}

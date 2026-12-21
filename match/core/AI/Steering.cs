@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Rink;
+using HockeyGM.Match.Sim;
+
+namespace HockeyGM.Match.AI
+{
+    /// <summary>
+    /// Steering behaviours (arrive, pursue, intercept, separation, boards avoidance). Each gives a
+    /// wanted velocity; the skater's own limits (acceleration, turning, stopping) are applied by the
+    /// physics, so the AI only asks for what a person could ask for with a stick.
+    /// </summary>
+    public static class Steering
+    {
+        /// <summary>Within this distance of an anchor a skater stops asking to move.</summary>
+        public const double ArriveRadius = 0.8;
+
+        /// <summary>Head for a spot and stop on it, slowing in time for the skater's braking.</summary>
+        public static Vec2 Arrive(PlayerState p, Vec2 target)
+        {
+            var d = target - p.Position;
+            var dist = d.Length;
+            if (dist < ArriveRadius) return Vec2.Zero;
+            var brake = p.Skating.Braking * 0.6;
+            var speed = Math.Min(p.Skating.TopSpeed, Math.Sqrt(2 * brake * (dist - ArriveRadius * 0.5)));
+            return d / dist * speed;
+        }
+
+        /// <summary>Head for a spot at a set share of top speed, not stopping there.</summary>
+        public static Vec2 Seek(PlayerState p, Vec2 target, double effort)
+        {
+            var d = target - p.Position;
+            return d.Length < 0.05 ? Vec2.Zero : d.Normalized() * (p.Skating.TopSpeed * effort);
+        }
+
+        /// <summary>
+        /// Close on a carrier from the goal side: aim where he'll be shortly, offset toward the net
+        /// we defend, and stop about a stick's length off him.
+        /// </summary>
+        public static Vec2 Pursue(PlayerState p, PlayerState carrier, Vec2 ownNet, double standOff)
+        {
+            var dist = Vec2.Distance(p.Position, carrier.Position);
+            var lead = Math.Min(0.8, dist / Math.Max(1, p.Skating.TopSpeed));
+            var ahead = carrier.Position + carrier.Velocity * lead;
+            var goalSide = ahead + (ownNet - ahead).Normalized() * standOff;
+            var v = Arrive(p, goalSide);
+            return v.LengthSquared > 0 ? v : (carrier.Velocity * 0.9).ClampLength(p.Skating.TopSpeed);
+        }
+
+        /// <summary>
+        /// Where and when this skater can first reach a moving puck, from its predicted path (one
+        /// point every <paramref name="every"/> ticks). Falls back to the path's end.
+        /// </summary>
+        public static (Vec2 At, double Seconds) Intercept(PlayerState p, IReadOnlyList<Vec3> path, int every)
+        {
+            var top = p.Skating.TopSpeed * 0.9;
+            for (var k = 0; k < path.Count; k++)
+            {
+                var at = path[k].XY;
+                var reach = Vec2.Distance(p.Position, at) / top + 0.3;
+                var t = k * every * CoreInfo.Dt;
+                if (reach <= t) return (at, t);
+            }
+            var end = path.Count > 0 ? path[path.Count - 1].XY : p.Position;
+            return (end, Vec2.Distance(p.Position, end) / top + 0.3);
+        }
+
+        /// <summary>A push away from teammates closer than <paramref name="within"/>.</summary>
+        public static Vec2 Separation(PlayerState p, IEnumerable<PlayerState> mates, double within = 3.0)
+        {
+            var push = Vec2.Zero;
+            foreach (var q in mates)
+            {
+                if (q == p) continue;
+                var d = p.Position - q.Position;
+                var len = d.Length;
+                if (len >= within || len < 1e-6) continue;
+                push += d / len * ((within - len) / within);
+            }
+            return push;
+        }
+
+        /// <summary>A push off the boards when the skater is about to run into them.</summary>
+        public static Vec2 AvoidBoards(PlayerState p, Vec2 wanted)
+        {
+            var ahead = p.Position + wanted * 0.35;
+            var d = RinkGeometry.BoardDistance(ahead);
+            if (d < -1.2) return Vec2.Zero;
+            var n = RinkGeometry.InwardNormal(ahead);
+            var into = -Vec2.Dot(wanted, n);
+            return into > 0 ? n * (into * Math.Min(1, (d + 1.2) / 1.2)) : Vec2.Zero;
+        }
+    }
+}

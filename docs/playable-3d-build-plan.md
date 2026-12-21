@@ -162,7 +162,11 @@ debug when you can watch it in 3D.
 - **Exit:** you can skate a capsule around, carry the puck, pass to a still teammate and score
   on an empty net with a gamepad, and replay a headless game in 3D.
 
-### Stage 5: Team AI, roles and positioning
+### Stage 5: Team AI, roles and positioning (done)
+
+Built; see [match/README.md](../match/README.md#the-team-ai-stage-5). The exit scenarios are in
+`match/core.tests/AiTests.cs`, along with a full game on each fixture held to the failure checks.
+
 
 The original plan's layers 1, 2, 3 and 5.
 

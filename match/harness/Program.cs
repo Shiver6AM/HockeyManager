@@ -4,14 +4,15 @@
 //   batch  <dir of *.setup.json> --out <dir>          play every setup; copies each setup beside its result for check-match
 //   verify <recording.hgmr>                           replay a recording and check every tick's state hash
 //
-// Inputs are the scripted stand-ins (WanderBot skating, PlaceholderDirector shots) until the
-// team AI and puck decisions exist.
+// Inputs: the team AI skates both teams (stage 5); PlaceholderDirector still supplies the shots
+// and goals until puck decisions exist (stage 6).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using HockeyGM.Match;
+using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
@@ -29,7 +30,7 @@ static string? Opt(string[] a, string name)
     return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
 }
 
-static IReadOnlyList<IInputSource> Sources(MatchSetup s) => new IInputSource[] { new WanderBot(s.Seed), new PlaceholderDirector(s.Seed) };
+static IReadOnlyList<IInputSource> Sources(MatchSetup s) => new IInputSource[] { new TeamAI(s), new PlaceholderDirector(s.Seed) };
 
 static string BaseName(string setupPath) => Path.GetFileName(setupPath).Replace(".setup.json", "").Replace(".json", "");
 
