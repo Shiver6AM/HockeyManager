@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The core's source compiled the way Unity compiles it: with the Newtonsoft JSON path
+    (HGM_NEWTONSOFT stands in for UNITY_5_3_OR_NEWER). Its tests check that path reads and
+    writes the contract exactly like the System.Text.Json build.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <DefineConstants>$(DefineConstants);HGM_NEWTONSOFT</DefineConstants>
+    <!-- The shim's types share names with the framework's System.Text.Json; the source ones win, as intended. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../core/**/*.cs" Link="core/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The version Unity's com.unity.nuget.newtonsoft-json 3.2 ships. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+</Project>

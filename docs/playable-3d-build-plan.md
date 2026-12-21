@@ -140,7 +140,12 @@ Built; see [match/README.md](../match/README.md). The exit checks are in
   the glass; posts and crossbars bounce plausibly; shot speeds by rating fall in NHL ranges
   (wrist about 70–85 mph, slap about 85–105 mph).
 
-### Stage 4: Unity gray box and replay viewer
+### Stage 4: Unity gray box and replay viewer (done)
+
+Built; see [match/README.md](../match/README.md). The exit check runs headless in
+`match/core.tests/ViewerTests.cs` and through the app's live mode in the Unity EditMode tests
+(`match/unity/Assets/Match/Tests`); the hands-on gamepad check is yours in the editor.
+
 
 Unity comes in as early as this, as a viewer for the core, because the AI is much easier to
 debug when you can watch it in 3D.

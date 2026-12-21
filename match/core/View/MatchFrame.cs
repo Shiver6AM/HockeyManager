@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Sim;
+
+namespace HockeyGM.Match.View
+{
+    /// <summary>One skater or goalie as drawn: where he is, which way he faces, where his blade is, what he's doing.</summary>
+    public struct PlayerFrame
+    {
+        public Vec2 Position;
+        public Vec2 Velocity;
+        public double Facing;
+        public Vec2 Blade;
+        public bool OnIce;
+        public bool Down;
+        public ActionKind Action;
+        public ActionPhase ActionPhase;
+        public Vec2 Move;
+    }
+
+    /// <summary>
+    /// What a viewer needs to draw one tick, copied out of the match so it can draw between two
+    /// ticks (the match only ever holds the latest). Plain data: Unity reads it, never the match.
+    /// </summary>
+    public sealed class MatchFrame
+    {
+        public int Tick;
+        public MatchPhase Phase;
+        public StoppageReason Stoppage;
+        public int Period;
+        /// <summary>Seconds left in the period.</summary>
+        public int ClockLeft;
+        public int HomeScore, AwayScore;
+        public Vec3 Puck;
+        public int Carrier = -1;
+        public bool PuckInNet;
+        public PlayerFrame[] Players = Array.Empty<PlayerFrame>();
+
+        public void Capture(Sim.Match m)
+        {
+            Tick = m.Tick;
+            Phase = m.Phase;
+            Stoppage = m.Stoppage;
+            Period = m.Period;
+            ClockLeft = Math.Max(0, (m.PeriodLengthTicks - m.PeriodTicks + CoreInfo.TickRate - 1) / CoreInfo.TickRate);
+            HomeScore = m.Home.Score;
+            AwayScore = m.Away.Score;
+            Puck = m.Puck.Position;
+            Carrier = m.Puck.Carrier;
+            PuckInNet = m.Puck.InNet;
+            if (Players.Length != m.Players.Count) Players = new PlayerFrame[m.Players.Count];
+            for (var i = 0; i < Players.Length; i++)
+            {
+                var p = m.Players[i];
+                Players[i] = new PlayerFrame
+                {
+                    Position = p.Position,
+                    Velocity = p.Velocity,
+                    Facing = p.Facing,
+                    Blade = p.Blade,
+                    OnIce = p.OnIce,
+                    Down = p.DownTicks > 0,
+                    Action = p.Action,
+                    ActionPhase = p.ActionPhase,
+                    Move = p.Intent.Move,
+                };
+            }
+        }
+
+        public void CopyFrom(MatchFrame o)
+        {
+            Tick = o.Tick;
+            Phase = o.Phase;
+            Stoppage = o.Stoppage;
+            Period = o.Period;
+            ClockLeft = o.ClockLeft;
+            HomeScore = o.HomeScore;
+            AwayScore = o.AwayScore;
+            Puck = o.Puck;
+            Carrier = o.Carrier;
+            PuckInNet = o.PuckInNet;
+            if (Players.Length != o.Players.Length) Players = new PlayerFrame[o.Players.Length];
+            Array.Copy(o.Players, Players, Players.Length);
+        }
+
+        /// <summary>
+        /// A player's position between two frames. Someone who left or came onto the ice (or was
+        /// moved for a faceoff) jumps rather than sliding across the rink.
+        /// </summary>
+        public static Vec2 Lerp(in PlayerFrame a, in PlayerFrame b, double t) =>
+            Vec2.Distance(a.Position, b.Position) > 2 || a.OnIce != b.OnIce ? b.Position : a.Position + (b.Position - a.Position) * t;
+
+        public static double LerpAngle(double a, double b, double t) => a + Skating.Normalize(b - a) * t;
+
+        public static Vec3 LerpPuck(MatchFrame a, MatchFrame b, double t)
+        {
+            var d = b.Puck - a.Puck;
+            return d.Length > 3 ? b.Puck : a.Puck + d * t;
+        }
+    }
+
+    /// <summary>A label for one player in the debug overlay. The AI (stage 5 on) fills these in.</summary>
+    public struct DebugNote
+    {
+        public string? Role;
+        public Vec2? Target;
+        public string? Decision;
+    }
+
+    /// <summary>An input source that can explain itself to the debug overlay.</summary>
+    public interface IDebugSource
+    {
+        bool Describe(Sim.Match match, int player, out DebugNote note);
+    }
+
+    public static class PuckPrediction
+    {
+        /// <summary>Where a loose puck will go over the next ticks if nothing touches it (bodies ignored).</summary>
+        public static void Predict(Vec3 pos, Vec3 vel, bool inNet, int ticks, List<Vec3> into, int every = 3)
+        {
+            into.Clear();
+            into.Add(pos);
+            for (var t = 1; t <= ticks; t++)
+            {
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                if (t % every == 0 || (c & (PuckContact.OutOfPlay | PuckContact.EnteredNet)) != 0) into.Add(pos);
+                if ((c & PuckContact.OutOfPlay) != 0 || inNet || vel.Length < 0.05) break;
+            }
+        }
+    }
+}

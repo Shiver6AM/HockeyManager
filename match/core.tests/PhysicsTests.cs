@@ -202,11 +202,11 @@ namespace HockeyGM.Match.Tests
         private const double Mph = 0.44704;
 
         /// <summary>A match at the start of play with every skater parked out of the way along the far boards.</summary>
-        internal static Sim.Match Ready(Action<MatchSetup>? edit = null)
+        internal static Sim.Match Ready(Action<MatchSetup>? edit = null, MatchOptions? options = null)
         {
             var setup = Fixtures.Setup(Fixtures.Regular);
             edit?.Invoke(setup);
-            var m = new Sim.Match(setup);
+            var m = new Sim.Match(setup, options);
             while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
             var k = 0;
             foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie))

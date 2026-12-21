@@ -17,6 +17,32 @@ namespace HockeyGM.Match.Sim
         Play = 1,
         /// <summary>The game is over.</summary>
         Final = 2,
+        /// <summary>Play has stopped (the puck is in a net or over the glass); a faceoff follows. The clock is stopped.</summary>
+        Stoppage = 3,
+    }
+
+    /// <summary>Why play last stopped.</summary>
+    public enum StoppageReason : byte
+    {
+        None = 0,
+        OutOfPlay = 1,
+        InNet = 2,
+    }
+
+    /// <summary>
+    /// Settings for games that aren't a league game: practice in Unity, test scenarios. They aren't
+    /// in recordings, so a recorded game always uses the defaults.
+    /// </summary>
+    public sealed class MatchOptions
+    {
+        public static readonly MatchOptions Default = new MatchOptions();
+
+        /// <summary>No goalies: both nets are empty.</summary>
+        public bool EmptyNets { get; set; }
+        /// <summary>The starting units stay on all game.</summary>
+        public bool NoShiftChanges { get; set; }
+        /// <summary>The home side wins every faceoff.</summary>
+        public bool HomeWinsFaceoffs { get; set; }
     }
 
     /// <summary>
@@ -42,12 +68,17 @@ namespace HockeyGM.Match.Sim
         public const int MaxSuddenDeathPeriods = 10;
 
         public MatchSetup Setup { get; }
+        public MatchOptions Options { get; }
         public IReadOnlyList<PlayerState> Players => _players;
         public TeamState Home { get; }
         public TeamState Away { get; }
         public PuckState Puck { get; } = new PuckState();
 
         public MatchPhase Phase { get; private set; } = MatchPhase.Faceoff;
+        /// <summary>Why play last stopped, until the next faceoff is dropped.</summary>
+        public StoppageReason Stoppage { get; private set; }
+        /// <summary>Ticks the clock stays stopped after the puck goes in a net or out of play, before the faceoff.</summary>
+        public const int StoppageTicks = 90;
         /// <summary>Ticks since the match began, stoppages included.</summary>
         public int Tick { get; private set; }
         /// <summary>1-based; periods after the regulation ones are overtime.</summary>
@@ -71,9 +102,10 @@ namespace HockeyGM.Match.Sim
         private Rng _rng;
         private int _phaseTicks;
 
-        public Match(MatchSetup setup)
+        public Match(MatchSetup setup, MatchOptions? options = null)
         {
             Setup = setup;
+            Options = options ?? MatchOptions.Default;
             foreach (var (side, team) in new[] { (Side.Home, setup.Home), (Side.Away, setup.Away) })
             {
                 foreach (var p in team.Players)
@@ -126,14 +158,21 @@ namespace HockeyGM.Match.Sim
                     }
                     if (Phase == MatchPhase.Play) PlayTick();
                     break;
+                case MatchPhase.Stoppage:
+                    StoppageTick();
+                    if (++_phaseTicks >= StoppageTicks) StartFaceoff();
+                    break;
             }
             Tick++;
         }
 
         private void PlayTick()
         {
-            ChangeShifts(Home);
-            ChangeShifts(Away);
+            if (!Options.NoShiftChanges)
+            {
+                ChangeShifts(Home);
+                ChangeShifts(Away);
+            }
             foreach (var p in _players)
             {
                 if (p.IsGoalie) continue;
@@ -146,10 +185,13 @@ namespace HockeyGM.Match.Sim
                 }
                 else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * 1.0);
             }
-            HoldCrease(_players[Home.Goalie]);
-            HoldCrease(_players[Away.Goalie]);
-            _players[Home.Goalie].IceTicks++;
-            _players[Away.Goalie].IceTicks++;
+            if (!Options.EmptyNets)
+            {
+                HoldCrease(_players[Home.Goalie]);
+                HoldCrease(_players[Away.Goalie]);
+                _players[Home.Goalie].IceTicks++;
+                _players[Away.Goalie].IceTicks++;
+            }
             Collide();
             foreach (var p in _players) if (p.OnIce) Stick.Step(p, CoreInfo.Dt);
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
@@ -251,7 +293,8 @@ namespace HockeyGM.Match.Sim
                 var unit = CurrentUnit(t);
                 foreach (var i in t.Players) if (!unit.Contains(i) && i != t.Goalie) PutOnBench(_players[i]);
                 foreach (var i in unit) _players[i].OnIce = true;
-                _players[t.Goalie].OnIce = true;
+                if (Options.EmptyNets) PutOnBench(_players[t.Goalie]);
+                else _players[t.Goalie].OnIce = true;
             }
             HoldFaceoffPositions();
         }
@@ -281,6 +324,7 @@ namespace HockeyGM.Match.Sim
                     p.Blade = Stick.Target(p);
                 }
                 var g = _players[t.Goalie];
+                if (Options.EmptyNets) continue;
                 g.Position = new Vec2(-d * (RinkGeometry.GoalLineX - 1.0), 0);
                 g.Velocity = Vec2.Zero;
                 g.Facing = d > 0 ? 0 : Math.PI;
@@ -311,7 +355,7 @@ namespace HockeyGM.Match.Sim
             var h = FaceoffTaker(Home);
             var a = FaceoffTaker(Away);
             var p = Math.Max(0.2, Math.Min(0.8, 0.5 + ((h.Setup.Skater?.Faceoffs ?? 50) - (a.Setup.Skater?.Faceoffs ?? 50)) / 200.0));
-            var homeWins = _rng.Chance(p);
+            var homeWins = _rng.Chance(p) || Options.HomeWinsFaceoffs;
             var (win, lose) = homeWins ? (h, a) : (a, h);
             win.FaceoffsWon++;
             lose.FaceoffsLost++;
@@ -319,6 +363,7 @@ namespace HockeyGM.Match.Sim
             TakePuck(win);
             Phase = MatchPhase.Play;
             _phaseTicks = 0;
+            Stoppage = StoppageReason.None;
             Emit("faceoff", win.Side, win.Id, lose.Id);
         }
 
@@ -510,6 +555,7 @@ namespace HockeyGM.Match.Sim
         {
             w.Write(Tick);
             w.Write((byte)Phase);
+            w.Write((byte)Stoppage);
             w.Write(_phaseTicks);
             w.Write(Period);
             w.Write(PeriodTicks);
@@ -530,6 +576,7 @@ namespace HockeyGM.Match.Sim
         {
             Tick = r.ReadInt32();
             Phase = (MatchPhase)r.ReadByte();
+            Stoppage = (StoppageReason)r.ReadByte();
             _phaseTicks = r.ReadInt32();
             Period = r.ReadInt32();
             PeriodTicks = r.ReadInt32();

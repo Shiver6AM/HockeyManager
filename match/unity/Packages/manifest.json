@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.hockeygm.match": "file:../../core",
     "com.unity.ai.navigation": "2.0.16",
     "com.unity.collab-proxy": "2.14.0",
     "com.unity.ide.rider": "3.1.0",

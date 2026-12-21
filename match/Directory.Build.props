@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Build output goes to match/.build/, not next to the sources: match/core is also a Unity
+    package, and Unity would import (and compile) anything under core/bin or core/obj.
+  -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build/$(MSBuildProjectName)/bin/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

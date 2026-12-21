@@ -9,7 +9,7 @@ to HockeyManager through two JSON documents. The order of work is in
 ```
 contract/match.schema.json   MatchSetup and MatchResult: the source of truth for both
 fixtures/                    real setups and stat-sim results exported from a league
-core/                        HockeyGM.Match (netstandard2.1, no UnityEngine)
+core/                        HockeyGM.Match (netstandard2.1, no UnityEngine); also the Unity package com.hockeygm.match
   Contract/                  MatchSetup / MatchResult classes and JSON
   Maths/                     Vec2, Vec3, Rng (sim-core's Mulberry32 and deriveSeed), FNV-64
   Physics/                   skating limits, bodies, the stick blade, puck flight and bounces, actions with phases
@@ -17,9 +17,11 @@ core/                        HockeyGM.Match (netstandard2.1, no UnityEngine)
   Sim/                       Match (60 Hz tick loop), player, puck and team state, intents, results
   Recording/                 recordings (inputs + a state hash per tick), MatchRunner, replay
   Scripted/                  WanderBot and PlaceholderDirector: stand-in inputs until the AI exists
+  View/                      MatchFrame (what a viewer draws), puck prediction, the debug hook, PadControl
 core.tests/                  xUnit tests
+core.compat.tests/           the core compiled as Unity compiles it (Newtonsoft JSON), checked against the fixtures
 harness/                     match-harness: plays setups headless, records, verifies replays
-unity/                       the Unity project (Unity 6000.3, URP), once it's pushed
+unity/                       the Unity project (Unity 6000.3.28f1, URP): the gray box and replay viewer in Assets/Match
 ```
 
 The TypeScript side lives with the sim: `packages/sim-core/src/contract.ts` (types generated
@@ -49,7 +51,7 @@ npm run export-match -- --seed 2026 --games 3 --results  # setups (and stat-sim 
 npm run export-match -- --league league.json.gz --games 1 --controlled home   # from a real league's export
 npm run check-match -- match/fixtures                    # schema, consistency and NHL targets
 npm run check-match -- <dir> --loose 0.2                 # wider bars for early match-core builds
-cd match && dotnet test                                  # C# core tests
+cd match && dotnet test                                  # C# core tests and the Unity-compat JSON tests
 npm run match -- play match/fixtures/game-243.setup.json --out /tmp/m   # one game: result + recording
 npm run match -- verify /tmp/m/game-243.hgmr             # replay it and compare every tick
 npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: npm run check-match -- /tmp/b
@@ -58,7 +60,39 @@ npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: np
 A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
 `check-match` 15/15, so it's the reference the match core's results are held to.
 
-## The core so far (stages 2 and 3)
+## Unity (stage 4)
+
+`match/core` is a local package (`package.json`, `HockeyGM.Match.asmdef`) that the Unity project
+loads from `Packages/manifest.json` as `file:../../core`, so Unity compiles the same source as
+dotnet. dotnet's build output goes to `match/.build/` (`Directory.Build.props`) so Unity never sees
+`bin/` or `obj/`. Unity has no System.Text.Json, so inside Unity `ContractJson` uses Newtonsoft
+with the same rules; `core.compat.tests` keeps the two identical.
+
+Open `Assets/Match/Scenes/GrayBox.unity` and press Play. `MatchApp` builds everything at runtime:
+
+- **Gray box:** the rink from the core's geometry (lines, circles, dots, creases, boards, glass,
+  nets with posts, crossbar and netting, benches), skaters as capsules in team colours with a stick
+  and a number (or last name until HockeyManager assigns numbers), the puck.
+- **Cameras:** the broadcast camera follows the puck and widens with play; F2 toggles a free camera.
+- **Live practice:** you on the home side, everyone else standing still, empty nets, your team wins
+  every draw. Control follows a pass to the receiver; RB / Tab switches to the skater nearest the
+  puck. **Live game:** the same with the others wandering. The core runs at 60 Hz and Unity draws
+  between ticks.
+- **Replay viewer:** open a recording from `npm run match -- play <setup> --out <dir>` and scrub it
+  forward and back (`ReplayCursor`: keyframes every 10 seconds, every tick checked against the
+  recording's hash).
+- **Debug overlay (F1):** intended skating direction, action and phase, who has the puck, the loose
+  puck's predicted path, and each skater's role, target and decision once the AI fills them in
+  (`IDebugSource`, stage 5).
+
+Batch mode (close the editor first):
+
+```bash
+Unity.exe -batchmode -quit -projectPath match/unity -executeMethod HockeyGM.Game.Editor.SceneBuilder.Build   # rebuild the scene
+Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <file.xml>      # Unity tests
+```
+
+## The core so far (stages 2 to 4)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core
@@ -89,6 +123,9 @@ A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
     dump, chip, poke check, stick lift, body check and shot block, each with windup, release and
     recovery ticks (`ActionSpec`). Shot speeds by rating sit in NHL ranges (wrist 70-85 mph, slap
     85-105); aim error shrinks with `shooting` / `passing`.
+- **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
+  (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
+  games empty nets, no line changes and home faceoff wins.
 - **Placeholders:** goalies holding the crease (stage 6), shift timers (stage 7), the shootout's
-  attempts (stage 7), shots and goals that count from `PlaceholderDirector` (stage 6), and stoppages
-  (a puck over the glass or in a net is just a faceoff at centre ice until stage 7).
+  attempts (stage 7), shots and goals that count from `PlaceholderDirector` (stage 6), and where
+  faceoffs happen after a stoppage (always centre ice until stage 7).
