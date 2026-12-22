@@ -187,5 +187,38 @@ namespace HockeyGM.Game.Tests
             for (var t = 0; t < 120 && m.Phase == MatchPhase.Play; t++) app.StepLive(m, new PadState());
             Assert.That(m.Stoppage, Is.EqualTo(StoppageReason.InNet));
         }
+
+        /// <summary>Stage 8: the skill stick through the app. Skate in, pull the puck back, flick it into the empty net.</summary>
+        [Test]
+        public void LivePracticeSkillStickFlickScores()
+        {
+            _root = new GameObject("Match");
+            _root.AddComponent<Camera>();
+            var app = _root.AddComponent<MatchApp>();
+            typeof(MatchApp).GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(app, null);
+            app.StartLive(practice: true);
+            var m = app.Match!;
+            while (m.Phase != MatchPhase.Play) app.StepLive(m, new PadState());
+            var k = 0;
+            foreach (var o in m.Players.Where(p => p.OnIce && p.Side == Side.Away))
+            {
+                o.Position = new Vec2(-25 + 3 * k++, -RinkGeometry.HalfWidth + 1.5);
+                o.Blade = o.Position;
+            }
+            var sign = m.AttackSign(Side.Home);
+            var me = m.Players[app.Controlled];
+            var goal = RinkGeometry.Net(sign).GoalCentre;
+            for (var t = 0; t < 400 && System.Math.Abs(goal.X - me.Position.X) > 9; t++) app.StepLive(m, new PadState { Move = (goal - me.Position).Normalized() });
+            Assert.That(m.Puck.Carrier, Is.EqualTo(me.Index));
+            Assert.That(app.PassTarget, Is.GreaterThanOrEqualTo(0), "a pass target is shown");
+
+            // Pull it back with the skill stick, then flick it at the net.
+            var toNet = (goal - me.Position).Normalized();
+            for (var t = 0; t < 30; t++) app.StepLive(m, new PadState { StickMode = true, Stick = toNet * -1 });
+            foreach (var s in new[] { -0.3, 0.3, 0.9, 1.0, 1.0 }) app.StepLive(m, new PadState { StickMode = true, Stick = toNet * s });
+            for (var t = 0; t < 120 && m.Phase == MatchPhase.Play; t++) app.StepLive(m, new PadState());
+            Assert.That(m.Stoppage, Is.EqualTo(StoppageReason.InNet));
+            Assert.That(Hud.Strength(m, Side.Home), Does.StartWith("5 on 5"));
+        }
     }
 }

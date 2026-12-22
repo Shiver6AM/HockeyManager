@@ -18,6 +18,8 @@ namespace HockeyGM.Game
         public float MaxFov = 55f;
         /// <summary>How quickly the camera catches up (per second).</summary>
         public float Follow = 2.5f;
+        /// <summary>How far the camera's focus leans from the puck toward the skater you control (0..1).</summary>
+        public const float ControlledPull = 0.3f;
 
         private float _x;
         private float _fov = 45f;

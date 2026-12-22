@@ -36,6 +36,15 @@ namespace HockeyGM.Match.Sim
         public SkaterIntent Intent;
         /// <summary>Stick blade on the ice.</summary>
         public Vec2 Blade;
+        /// <summary>The blade's velocity relative to the body (his hands), m/s.</summary>
+        public Vec2 BladeVelocity;
+        /// <summary>
+        /// Ticks the puck has been drawn back on the blade (the skill stick pulled back, or the shoot
+        /// button held): a shot taken now skips that much of its windup.
+        /// </summary>
+        public int Drawback;
+        /// <summary>Ticks left in which a stroke forward still counts the drawback.</summary>
+        public int DrawbackGrace;
         /// <summary>The action under way, its phase and ticks into that phase.</summary>
         public ActionKind Action;
         public ActionPhase ActionPhase;
@@ -95,6 +104,10 @@ namespace HockeyGM.Match.Sim
             Intent.Write(w);
             w.Write(Blade.X);
             w.Write(Blade.Y);
+            w.Write(BladeVelocity.X);
+            w.Write(BladeVelocity.Y);
+            w.Write(Drawback);
+            w.Write(DrawbackGrace);
             w.Write((byte)Action);
             w.Write((byte)ActionPhase);
             w.Write(ActionTicks);
@@ -137,6 +150,9 @@ namespace HockeyGM.Match.Sim
             Energy = r.ReadDouble();
             Intent = SkaterIntent.Read(r);
             Blade = new Vec2(r.ReadDouble(), r.ReadDouble());
+            BladeVelocity = new Vec2(r.ReadDouble(), r.ReadDouble());
+            Drawback = r.ReadInt32();
+            DrawbackGrace = r.ReadInt32();
             Action = (ActionKind)r.ReadByte();
             ActionPhase = (ActionPhase)r.ReadByte();
             ActionTicks = r.ReadInt32();

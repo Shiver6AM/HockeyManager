@@ -234,11 +234,14 @@ namespace HockeyGM.Match.AI
         /// <summary>The carrier's choice, rethought 4-10 times a second by offIQ.</summary>
         private SkaterIntent Carry(Sim.Match m, PlayerState p, TeamBrain brain, SkaterIntent intent, Vec2 v, double top)
         {
-            if (m.Tick < _nextDecide[p.Index]) return intent;
+            // A person on his team calling for it: he looks for the pass now.
+            var human = _human[(int)p.Side];
+            var calling = human >= 0 && human != p.Index && m.Players[human].OnIce && m.Players[human].Intent.Has(IntentButtons.CallForPuck) ? human : -1;
+            if (m.Tick < _nextDecide[p.Index] && calling < 0) return intent;
             var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
             _nextDecide[p.Index] = m.Tick + (int)Math.Round(15 - 9 * offIq);
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
-            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch);
+            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
             LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;

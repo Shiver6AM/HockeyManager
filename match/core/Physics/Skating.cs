@@ -147,8 +147,29 @@ namespace HockeyGM.Match.Physics
         /// <summary>Stick reach from the body centre, metres: a 6-foot skater reaches about 1.6 m.</summary>
         public static double Reach(PlayerSetup p) => 1.6 + ((p.HeightIn > 0 ? p.HeightIn : 73) - 73) * 0.02;
 
+        /// <summary>Closest the blade comes to the middle of the body, metres.</summary>
+        public const double BodyClearance = 0.35;
+
+        /// <summary>
+        /// The skill stick's spot: <paramref name="aim"/> in his own frame (x ahead, y toward the
+        /// forehand), in units of reach. The blade goes back past the skates only a little, reaches less
+        /// across to the backhand, and never through his body.
+        /// </summary>
+        public static Vec2 StickSpot(PlayerState p, Vec2 aim)
+        {
+            var f = Vec2.FromAngle(p.Facing);
+            var side = new Vec2(-f.Y, f.X) * p.Hand;
+            var a = aim.ClampLength(1);
+            var ahead = Math.Max(-0.45, a.X);
+            var across = Math.Max(-0.75, a.Y);
+            var off = (f * ahead + side * across) * p.Reach;
+            var len = off.Length;
+            if (len < BodyClearance) off = len > 1e-6 ? off * (BodyClearance / len) : f * BodyClearance;
+            return p.Position + off.ClampLength(p.Reach);
+        }
+
         /// <summary>Where the blade wants to be for what he's doing now.</summary>
-        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null)
+        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null, bool carrying = false)
         {
             var f = Vec2.FromAngle(p.Facing);
             var side = new Vec2(-f.Y, f.X) * p.Hand; // left of the body for a left shot
@@ -171,6 +192,9 @@ namespace HockeyGM.Match.Physics
                         return p.Position + f * 0.5 * r;
                 }
             }
+            if (spec == null && carrying && p.Intent.Has(IntentButtons.Shoot))
+                return p.Position - f * 0.15 * r + side * 0.6 * r; // drawn back, winding up the shot
+            if (spec == null && p.Intent.Has(IntentButtons.Stick)) return StickSpot(p, p.Intent.Aim);
             var ready = p.Position + f * 0.55 * r + side * 0.3 * r;
             // A loose puck within reach: the blade goes for it (in front of him, not behind).
             if (spec == null && loosePuck is Vec2 puck)
@@ -183,15 +207,33 @@ namespace HockeyGM.Match.Physics
         }
 
         /// <param name="loosePuck">A loose puck low enough to play, which a free blade reaches for.</param>
-        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null)
+        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false)
         {
-            var target = Target(p, loosePuck);
+            var target = Target(p, loosePuck, carrying);
+            var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
             p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);
             // It can't go through the boards.
             p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
+            p.BladeVelocity = (p.Blade - before) / dt - p.Velocity;
+
+            // The drawback: the puck pulled back beside the skates is a shot's windup already done.
+            var ahead = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
+            if (carrying && p.Action == ActionKind.None && ahead < DrawbackLine && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
+            {
+                p.Drawback = Math.Min(MaxDrawback, p.Drawback + 1);
+                p.DrawbackGrace = DrawbackGraceTicks;
+            }
+            else if (p.DrawbackGrace > 0) p.DrawbackGrace--;
+            else p.Drawback = 0;
         }
+
+        /// <summary>The blade counts as drawn back behind this much of his reach ahead of his centre.</summary>
+        public const double DrawbackLine = 0.1;
+        public const int MaxDrawback = 60;
+        /// <summary>A stroke forward has this long to turn the drawback into the shot.</summary>
+        public const int DrawbackGraceTicks = 12;
     }
 
     /// <summary>Body contact: skaters as capsules (circles on the ice) that push each other apart by mass.</summary>

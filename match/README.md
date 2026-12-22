@@ -232,7 +232,67 @@ that in stage 11.
   penalty and fight sliders, `IcingCost` and `ShootNowCost` are the others. They're the natural
   hooks for difficulty sliders later.
 
-## The core so far (stages 2 to 7)
+## Controls, camera and heads-up display (stage 8)
+
+The person's controls (`View/PadControl`) turn a `PadState` into the same `SkaterIntent` the AI
+sends, so a person can do nothing the core doesn't allow anyone. Unity reads the devices
+(`Runtime/Controls.cs`, `PadReader`); everything that decides what a press means is in the core
+and tested headless (`core.tests/ControlTests`).
+
+**Mouse and keyboard**
+
+| Input | With the puck | Without it |
+|---|---|---|
+| WASD | skate (up the screen is away from the camera) | skate |
+| Cursor on the ice | aims passes, shots and checks | aims checks |
+| Left button | pass to the teammate nearest the cursor, or into space if nobody is near it; hold for a saucer | poke check |
+| Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
+| **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
+| Space / Left Shift / Left Ctrl | body check / protect the puck / skate backward | |
+| Q / E or Tab | call for the puck / switch player | |
+| C / B / R / F | stick lift / block / saucer pass / poke | |
+
+**The skill stick.** Holding the middle button locks the cursor and turns the mouse into a
+stick: moving it moves the blade around the skater, up the screen being away from the camera,
+150 pixels (of a 1080-line screen) for full reach. It stays where you leave it, so you can hold
+the puck out wide; letting go of the button returns the blade to the ready spot. On a gamepad the
+right stick does the same.
+
+- *Where the blade can go* (`Stick.StickSpot`): anywhere within his reach in front and to the
+  forehand, only 75% of it across to the backhand, a little behind the skates, and never through
+  his body. The carried puck follows the blade, so the blade *is* the puck.
+- *Dekes:* sweeping it side to side moves the puck around a defender's stick. A puck on the move
+  is harder to poke (up to 45% less at a full stroke) and the goalie's tracking lags it, but quick
+  hands and a puck at the edge of his reach make it wobble more, and a big wobble loses it; good
+  `handling` pays less for both.
+- *Shooting:* pull it back beside him and the shot's windup is under way (`PlayerState.Drawback`);
+  a quick stroke forward (5 stick lengths a second) shoots at once. Drawn back a third of a second
+  or more it's a slap shot; a stroke from the backhand side is a backhand. The stroke's speed sets
+  the shot's speed (80 to 100% of what he can do) and lift; a stroke toward the net goes where its
+  line crosses the goal line, kept inside the posts. A slow sweep or a pull back never shoots.
+- *Protecting* (Shift): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
+  For everyone, a poke can't reach a puck through the carrier's body: the stick catches the man.
+- *Calling for the puck* (Q): the AI carrier rethinks at once and values a pass to you a little
+  more (`Decisions.CallBonus`). Over 12 test games a call gets the pass far more often than none.
+
+Why the mouse works this way: a thumbstick springs back to the middle, a mouse doesn't, so the
+stick holds its place and the button is the "let go". The cursor locks while the button is down,
+so the aim spot stays put and a deke never drags the camera's view of the aim. Flicks are
+measured over 4 ticks, fast enough to feel instant and slow enough that a slow, careful drag is
+never mistaken for a shot.
+
+**Camera and heads-up display.** The broadcast camera follows a point 30% of the way from the
+puck toward the skater you control, so he stays in the picture. The heads-up display shows the
+score, period and clock, the strength from your side (`View/Hud`: "Power play 5 on 4", "empty
+net", "delayed penalty"), who you are, the pass target (also ringed in cyan on the ice), the shot
+charge and the skill stick's position. H hides the control help.
+
+**Checks:** core 90 tests, Unity 8; a 1,000-game soak is as clean as stage 7's (no stuck games, no
+too-many-men, 6.1 goals and 29 shots a team a game), and 40 exported games are 10/15 inside the 30%
+bars with the same outliers (PP% and assists low, SH and EN goals high, overtime a little low).
+The fun check (a full game with one controlled skater) is the owner's, before stage 9.
+
+## The core so far (stages 2 to 8)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core

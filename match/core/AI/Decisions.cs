@@ -165,7 +165,10 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>Score every option and pick one.</summary>
-        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch)
+        /// <summary>What a teammate calling for the puck adds to a pass to him (a person asking; stage 8).</summary>
+        public const double CallBonus = 0.03;
+
+        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch, int callingForIt = -1)
         {
             scratch.Clear();
             var f = brain.Frame(m);
@@ -250,6 +253,7 @@ namespace HockeyGM.Match.AI
                 // From behind centre, a missed pass up ice runs on for icing: a faceoff in our end.
                 if (u < 0 && !shortHanded && f.U(lead) > u + 5) value -= (1 - success) * IcingCost;
                 if (q.Index == lastPassedToMe) value *= 0.6; // no ping-pong
+                if (q.Index == callingForIt) value += CallBonus;
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
                 if (arch.Contains("Playmaker")) value *= 1.15;
                 var spec = ActionSpec.Of(kind);

@@ -23,6 +23,7 @@ namespace HockeyGM.Game
             public Transform Blade = null!;
             public Transform Label = null!;
             public Transform Marker = null!;
+            public Transform PassRing = null!;
             public float Height;
             public float Radius;
         }
@@ -55,6 +56,7 @@ namespace HockeyGM.Game
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var stickMat = Mats.Solid(new Color(0.12f, 0.12f, 0.12f));
             var markerMat = Mats.Flat(new Color(1f, 0.85f, 0.1f));
+            var passMat = Mats.Flat(new Color(0.2f, 0.9f, 1f));
             _figures = new Figure[match.Players.Count];
             for (var i = 0; i < match.Players.Count; i++)
             {
@@ -94,6 +96,11 @@ namespace HockeyGM.Game
                 f.Marker.localScale = new Vector3(2 * f.Radius + 0.5f, 0.005f, 2 * f.Radius + 0.5f);
                 f.Marker.localPosition = new Vector3(0, 0.01f, 0);
                 f.Marker.gameObject.SetActive(false);
+
+                f.PassRing = Shapes.Primitive(PrimitiveType.Cylinder, "Pass target", f.Root, passMat).transform;
+                f.PassRing.localScale = new Vector3(2 * f.Radius + 0.3f, 0.004f, 2 * f.Radius + 0.3f);
+                f.PassRing.localPosition = new Vector3(0, 0.012f, 0);
+                f.PassRing.gameObject.SetActive(false);
                 _figures[i] = f;
             }
 
@@ -107,7 +114,9 @@ namespace HockeyGM.Game
         private static float Distance(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
 
         /// <summary>Draw <paramref name="t"/> of the way from frame a to frame b (0..1).</summary>
-        public void Apply(MatchFrame a, MatchFrame b, float t, int controlled = -1, Camera? camera = null)
+        /// <param name="controlled">The skater you control (ringed in yellow), or -1.</param>
+        /// <param name="passTarget">The teammate a pass would go to (ringed in cyan), or -1.</param>
+        public void Apply(MatchFrame a, MatchFrame b, float t, int controlled = -1, Camera? camera = null, int passTarget = -1)
         {
             for (var i = 0; i < _figures.Length && i < b.Players.Length; i++)
             {
@@ -127,6 +136,7 @@ namespace HockeyGM.Game
                 f.Body.localRotation = pb.Down ? Quaternion.Euler(80, 0, 0) : Quaternion.identity;
                 f.Body.localPosition = pb.Down ? new Vector3(0, f.Radius, 0) : new Vector3(0, f.Height / 2, 0);
                 f.Marker.gameObject.SetActive(i == controlled);
+                f.PassRing.gameObject.SetActive(i == passTarget);
 
                 // The stick runs from his hands down to the blade.
                 var bladePos = Coords.ToUnity(MatchFrame.Lerp(
