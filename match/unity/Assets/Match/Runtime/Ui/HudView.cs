@@ -39,10 +39,12 @@ namespace HockeyGM.Game
 
         public readonly VisualElement Root;
         private readonly VisualElement _tag, _card, _cardAway, _cardHome;
-        private readonly Label _skip;
+        private readonly VisualElement _skip, _keys;
+        private readonly Label _drawHow;
+        private readonly VisualElement[] _drawKeys = new VisualElement[4];
         private readonly VisualElement _bug, _strength, _player, _energy, _power, _powerFill, _stick, _dot, _banner, _bannerStrip, _toast;
         private readonly TeamRow _away, _home;
-        private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText, _keys;
+        private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText;
 
         private CoreMatch? _match;
         private int _goals, _penalties;
@@ -80,7 +82,7 @@ namespace HockeyGM.Game
 
             _stick = Root.Box("stick");
             _dot = _stick.Box("stick-dot");
-            _keys = Root.Text("H  controls     Esc  pause", "keys");
+            _keys = Root.Box("keys");
 
             _banner = Root.Box("banner");
             _bannerStrip = _banner.Box("banner-strip");
@@ -97,11 +99,12 @@ namespace HockeyGM.Game
             foreach (var (k, key) in new[] { (0, "W"), (1, "A"), (2, "S"), (3, "D") })
             {
                 var box = pad.Box("draw-pick pick-" + key.ToLowerInvariant());
-                box.Text(key, "draw-key");
+                _drawKeys[k] = box.Box("draw-key");
                 var words_ = box.Box("draw-words");
                 _picks[k] = (box, words_.Text("", "draw-name"), words_.Text("", "draw-beats"));
             }
             _drawNote = _draw.Text("", "draw-note");
+            _drawHow = _draw.Text("", "draw-how");
 
             _tag = Root.Box("replay-tag");
             _tag.Box("replay-dot");
@@ -110,7 +113,40 @@ namespace HockeyGM.Game
             _cardAway = _card.Box("card-side");
             _card.Text("AT", "card-at");
             _cardHome = _card.Box("card-side");
-            _skip = Root.Text("Space  skip", "skip");
+            _skip = Root.Box("skip");
+            Redevice();
+        }
+
+        /// <summary>The prompts, for the device in use.</summary>
+        public void Redevice()
+        {
+            _keys.Clear();
+            _skip.Clear();
+            void Key(VisualElement at, string key, string words)
+            {
+                at.Text(key, "cap");
+                at.Text(words, "hint-words");
+            }
+            if (Device.Pad)
+            {
+                _keys.Hint(PadKeys.Select, "Controls");
+                _keys.Hint(PadKeys.Start, "Pause");
+                _skip.Hint(PadKeys.A, "Skip");
+            }
+            else
+            {
+                Key(_keys, "H", "Controls");
+                Key(_keys, "Esc", "Pause");
+                Key(_skip, "Space", "Skip");
+            }
+            for (var k = 0; k < 4; k++)
+            {
+                _drawKeys[k].Clear();
+                // A stick pushed the way it has to go, or the key.
+                if (Device.Pad) _drawKeys[k].Box("stick-cap").Box("stick-nub nub-" + "wasd"[k]);
+                else _drawKeys[k].Text("WASD"[k].ToString(), "draw-letter");
+            }
+            _drawHow.text = Device.Pad ? $"Flick the right stick as the puck lands, or hold the left one and press {Device.Name(PadKeys.A)}" : "Hold a key, and click as the puck lands";
         }
 
         /// <summary>One side of the matchup card.</summary>
@@ -228,7 +264,7 @@ namespace HockeyGM.Game
             var held = app.Person.Pad.ShootHeld;
             var hint = "";
             if (app.Person.OneTimerCalled) hint = "ONE-TIMER READY";
-            else if (app.Person.Receiving) hint = "Pass coming: shoot for a one-timer";
+            else if (app.Person.Receiving) hint = Device.Pad ? "Pass coming: push the right stick for a one-timer" : "Pass coming: shoot for a one-timer";
             else if (mine)
             {
                 var to = app.PassTarget;
@@ -275,6 +311,7 @@ namespace HockeyGM.Game
                 }
             _draw.EnableInClassList("won", !taking && d.Winner == side);
             _draw.EnableInClassList("lost", !taking && d.Winner != side);
+            _drawHow.Show(taking);
             if (taking)
             {
                 var him = m.DrawMan(side == Side.Home ? Side.Away : Side.Home);

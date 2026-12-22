@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.View;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -31,7 +32,24 @@ namespace HockeyGM.Game
                 act();
             }) { text = text, name = text }, classes);
 
-        /// <summary>One choice out of a few, side by side.</summary>
+        /// <summary>A gamepad's button, drawn as one.</summary>
+        public static Label Cap(this VisualElement parent, PadKeys key)
+        {
+            var face = !Device.Sony && (key is PadKeys.A or PadKeys.B or PadKeys.X or PadKeys.Y);
+            return parent.Text(Device.Name(key), face ? $"cap face face-{key.ToString().ToLowerInvariant()}" : "cap");
+        }
+
+        /// <summary>A button and what it does.</summary>
+        public static void Hint(this VisualElement parent, PadKeys key, string words)
+        {
+            parent.Cap(key);
+            parent.Text(words, "hint-words");
+        }
+
+        /// <summary>
+        /// One choice out of a few, side by side. Only the one chosen can be stepped onto, so up and down go from setting to
+        /// setting, and left and right change it there and then.
+        /// </summary>
         public static VisualElement Pick(this VisualElement parent, string label, IReadOnlyList<string> options, int now, Action<int> set)
         {
             var row = parent.Box("setting");
@@ -44,11 +62,33 @@ namespace HockeyGM.Game
                 var b = group.Press(options[i], () =>
                 {
                     set(k);
-                    for (var j = 0; j < buttons.Count; j++) buttons[j].EnableInClassList("on", j == k);
+                    Mark(k);
                 }, "segment");
-                b.EnableInClassList("on", i == now);
                 buttons.Add(b);
             }
+            Mark(now);
+            void Mark(int k)
+            {
+                now = k;
+                for (var j = 0; j < buttons.Count; j++)
+                {
+                    buttons[j].EnableInClassList("on", j == k);
+                    buttons[j].focusable = j == k;
+                }
+            }
+            group.RegisterCallback<NavigationMoveEvent>(e =>
+            {
+                var by = e.direction switch { NavigationMoveEvent.Direction.Left => -1, NavigationMoveEvent.Direction.Right => 1, _ => 0 };
+                if (by == 0) return;
+                e.StopPropagation();
+                group.focusController?.IgnoreEvent(e);
+                var to = Mathf.Clamp(now + by, 0, buttons.Count - 1);
+                if (to == now) return;
+                Pressed?.Invoke();
+                set(to);
+                Mark(to);
+                buttons[to].Focus();
+            }, TrickleDown.TrickleDown);
             return row;
         }
 

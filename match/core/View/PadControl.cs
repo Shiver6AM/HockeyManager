@@ -27,6 +27,8 @@ namespace HockeyGM.Match.View
         /// fraction of his reach (0 is the ready spot in front, on his forehand).
         /// </summary>
         public Vec2 Stick;
+        /// <summary>Without the puck a flick of the skill stick throws a hit that way, unless his stick is held out: then it's a poke.</summary>
+        public bool FlickHits;
         /// <summary>Held to wind up (the puck drawn back), released to shoot: a tap is a wrist shot, a long hold a slap shot.</summary>
         public bool Shoot;
         /// <summary>Released to pass: a tap is a flat pass, a longer hold a saucer. Without the puck, a poke.</summary>
@@ -52,7 +54,8 @@ namespace HockeyGM.Match.View
     /// reach and out of his body), and the carried puck follows the blade. Pulling it back beside him
     /// winds up a shot; a quick stroke forward shoots (a slap shot if it was drawn back long enough, a
     /// backhand from the backhand side), as hard as the stroke. Without the puck, a stroke forward
-    /// is a poke.</item>
+    /// is a poke, or a hit where the layout says so. With a pass on its way it's a one-timer. At a faceoff it goes for the puck
+    /// and picks the draw in one.</item>
     /// <item>Shoot: hold to draw it back, release to shoot at the spot you're aiming at. The hold is the
     /// windup, so a long hold releases a slap shot at once. Without the puck it's a one-timer.</item>
     /// <item>Poke (or pass, without the puck): a press jabs where you aim. Kept down, he holds his stick out in one hand and it follows
@@ -107,7 +110,10 @@ namespace HockeyGM.Match.View
             if (m.Phase == MatchPhase.Faceoff)
             {
                 // Taking the draw: the way he pushes is what he'll do with it, and any of the stick or body buttons goes for it.
-                var go = Pressed(pad.Shoot, _prev.Shoot) || Pressed(pad.Pass, _prev.Pass) || Pressed(pad.Check, _prev.Check) || Pressed(pad.Poke, _prev.Poke) || Pressed(pad.Saucer, _prev.Saucer);
+                // So does a push of the skill stick, which is the pick and the swing in one.
+                var flicked = pad.StickMode && pad.Stick.Length > DrawPush;
+                var go = flicked && !(_prev.StickMode && _prev.Stick.Length > DrawPush) || Pressed(pad.Shoot, _prev.Shoot) || Pressed(pad.Pass, _prev.Pass) || Pressed(pad.Check, _prev.Check) || Pressed(pad.Poke, _prev.Poke) || Pressed(pad.Saucer, _prev.Saucer);
+                if (flicked) move = pad.Stick.ClampLength(1);
                 _prev = pad;
                 (_shootHeld, _passHeld, _swing, _out) = (0, 0, 0, false);
                 return SkaterIntent.Skate(move, move.Length, go ? IntentButtons.Draw : IntentButtons.None);
@@ -124,7 +130,13 @@ namespace HockeyGM.Match.View
                 buttons |= IntentButtons.Stick;
                 stickAim = BodyFrame(me, pad.Stick);
                 Remember(pad.Stick);
-                var flick = Flick(m, me, hasPuck);
+                if (!hasPuck && Incoming(m, me) && Stroke(out var way, out _) && Vec2.Dot(way, pad.Stick) > 0.4)
+                {
+                    // Swinging at a pass on its way: whichever way he's facing.
+                    _swing = SwingWait;
+                    _cooldown = FlickCooldown;
+                }
+                var flick = Flick(m, me, hasPuck, pad);
                 if (flick.kind != ActionKind.None) (action, aim, loft) = flick;
             }
             else _strokeCount = 0;
@@ -224,17 +236,44 @@ namespace HockeyGM.Match.View
             _strokeCount = Math.Min(StrokeTicks + 1, _strokeCount + 1);
         }
 
-        /// <summary>A quick stroke of the stick: a shot with the puck (forward of him), a poke without.</summary>
-        private (ActionKind kind, Vec2 aim, double loft) Flick(Sim.Match m, PlayerState me, bool hasPuck)
+        /// <summary>A teammate's pass, or a loose puck off him, is about to reach this man.</summary>
+        private static bool Incoming(Sim.Match m, PlayerState me)
         {
-            if (_cooldown > 0 || _strokeCount <= StrokeTicks) return (ActionKind.None, Vec2.Zero, 0);
+            if (m.Puck.Carrier >= 0 || m.Puck.LastTouch < 0 || m.Puck.LastTouch == me.Index || m.Players[m.Puck.LastTouch].Side != me.Side) return false;
+            var to = me.Blade - m.Puck.Position.XY;
+            var rel = m.Puck.Velocity.XY - me.Velocity;
+            if (rel.LengthSquared < 9) return false;
+            var t = Vec2.Dot(to, rel) / rel.LengthSquared;
+            return t > 0 && t * CoreInfo.TickRate < SwingWait && (to - rel * t).Length <= me.Reach;
+        }
+
+        /// <summary>The stick has just moved fast: which way, and how fast (stick lengths a second).</summary>
+        private bool Stroke(out Vec2 dir, out double rate)
+        {
+            (dir, rate) = (Vec2.Zero, 0);
+            if (_cooldown > 0 || _strokeCount <= StrokeTicks) return false;
+            var stroke = _strokes[0] - _strokes[StrokeTicks];
+            rate = stroke.Length / (StrokeTicks * CoreInfo.Dt);
+            if (rate < FlickRate) return false;
+            dir = stroke.Normalized();
+            return true;
+        }
+
+        /// <summary>A quick stroke of the stick: a shot with the puck (forward of him), a poke or a hit without.</summary>
+        private (ActionKind kind, Vec2 aim, double loft) Flick(Sim.Match m, PlayerState me, bool hasPuck, PadState pad)
+        {
+            if (!Stroke(out var dir, out var rate)) return (ActionKind.None, Vec2.Zero, 0);
             var from = _strokes[StrokeTicks];
             var to = _strokes[0];
-            var stroke = to - from;
-            var rate = stroke.Length / (StrokeTicks * CoreInfo.Dt);
-            if (rate < FlickRate) return (ActionKind.None, Vec2.Zero, 0);
             var f = Vec2.FromAngle(me.Facing);
-            var dir = stroke.Normalized();
+            if (!hasPuck && pad.FlickHits && !pad.Poke)
+            {
+                // A hit goes out from the middle, any way but behind him. Letting the stick spring back isn't one.
+                if (to.Length < 0.6 || Vec2.Dot(dir, to) < 0.4 || Vec2.Dot(dir, f) < -0.3) return (ActionKind.None, Vec2.Zero, 0);
+                _cooldown = FlickCooldown;
+                LastFlick = rate;
+                return (ActionKind.BodyCheck, dir, 0);
+            }
             // A stroke going forward-ish that ends ahead of him; one back toward him is a drag, not a flick.
             if (Vec2.Dot(dir, f) < 0.2 || Vec2.Dot(to, f) < -0.1) return (ActionKind.None, Vec2.Zero, 0);
             _cooldown = FlickCooldown;
@@ -243,7 +282,7 @@ namespace HockeyGM.Match.View
             var side = new Vec2(-f.Y, f.X) * me.Hand;
             var backhand = Vec2.Dot(from, side) < -0.3 && Vec2.Dot(to, side) < 0.2;
             var kind = backhand ? ActionKind.Backhand : me.Drawback >= SlapHoldTicks ? ActionKind.SlapShot : ActionKind.WristShot;
-            var (aim, loft) = FlickAim(m, me, dir, kind);
+            var (aim, loft) = FlickAim(m, me, dir, kind, pad.AimAt == null ? pad.Move.Y * SkateLean : 0);
             // A harder flick lifts it more.
             loft = Math.Min(0.6, loft + 0.15 * Math.Max(0, rate / FlickRate - 1));
             return (kind, aim, loft);
@@ -252,15 +291,15 @@ namespace HockeyGM.Match.View
         /// <summary>
         /// A flick toward the net goes where its line crosses the goal line (kept inside the posts);
         /// one that isn't toward the net goes where it was flicked. In the attacking zone any flick roughly at the
-        /// net is a shot on it, leaning to the side it was flicked.
+        /// net is a shot on it, leaning to the side it was flicked, and on a gamepad to the side the left stick is pushed.
         /// </summary>
-        private static (Vec2 aim, double loft) FlickAim(Sim.Match m, PlayerState me, Vec2 dir, ActionKind kind)
+        private static (Vec2 aim, double loft) FlickAim(Sim.Match m, PlayerState me, Vec2 dir, ActionKind kind, double skate)
         {
             var net = RinkGeometry.Net(m.AttackSign(me.Side));
             var from = AI.Decisions.ReleasePoint(me, kind);
             var toNet = net.GoalCentre - from;
             if (m.InAttackingZone(me) && Math.Abs(Skating.AngleBetween(toNet, dir)) < FlickCatch)
-                return (At(net, Leaning(toNet, dir), from), ShotLoft);
+                return (At(net, Leaning(toNet, dir) + skate, from), ShotLoft);
             if (Math.Abs(Skating.AngleBetween(dir, toNet)) > 0.6 || Math.Abs(dir.X) < 1e-6) return (dir, ShotLoft);
             var t = (net.GoalCentre.X - from.X) / dir.X;
             if (t <= 0) return (dir, ShotLoft);
@@ -288,6 +327,10 @@ namespace HockeyGM.Match.View
         public const double FullLean = 0.62;
         /// <summary>Pointing this far off the middle of the net (radians) is all the way to one side.</summary>
         public const double LeanAngle = 0.3;
+        /// <summary>How much of the way to a post pushing the left stick all the way across aims a flicked shot.</summary>
+        public const double SkateLean = 0.8;
+        /// <summary>The skill stick pushed this far at a faceoff goes for the puck.</summary>
+        public const double DrawPush = 0.7;
         /// <summary>In the attacking zone, a flick within this of the net (radians) is a shot at it.</summary>
         public const double FlickCatch = 1.1;
 

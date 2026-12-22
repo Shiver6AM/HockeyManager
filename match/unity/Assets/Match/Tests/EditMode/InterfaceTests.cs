@@ -25,6 +25,7 @@ namespace HockeyGM.Game.Tests
         public void SetUp()
         {
             Prefs.ReadOnly = true;
+            Device.Use(pad: false);
             _root = new GameObject("Interface test");
             _app = _root.AddComponent<MatchApp>();
             typeof(MatchApp).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(_app, null);
@@ -199,6 +200,70 @@ namespace HockeyGM.Game.Tests
             finally
             {
                 Designs.Folder = null;
+            }
+        }
+
+        /// <summary>Every prompt is for the device in use, whatever is on screen when it changes hands.</summary>
+        [Test]
+        public void PromptsFollowTheDeviceInUse()
+        {
+            string Caps() => string.Join(" ", _ui.Root.Query<Label>(className: "cap").ToList().Select(l => l.text));
+            _app.StartLive(practice: false);
+            _ui.Tick(0.01f);
+            StringAssert.Contains("Esc", Caps());
+            Assert.That(Words("draw-letter"), Is.EqualTo("W\nA\nS\nD"));
+            Device.Use(pad: true);
+            _ui.Tick(0.01f);
+            StringAssert.DoesNotContain("Esc", Caps());
+            StringAssert.Contains("Menu", Caps());
+            Assert.That(_ui.Root.Query(className: "stick-nub").ToList().Count, Is.EqualTo(4));
+            Assert.That(_ui.Root.ClassListContains("with-pad"));
+
+            _ui.Screens.Go(Screens.Page.Controls);
+            _ui.Tick(0.01f);
+            var row = _ui.Root.Query<VisualElement>(className: "row").ToList().First(r => r.Q<Label>().text == "Pass (hold: saucer)");
+            Assert.That(row.Q<Label>(className: "cap").text, Is.EqualTo(Prefs.Scheme == PadScheme.SkillStick ? "RT" : "A"));
+            StringAssert.Contains("B", string.Join(" ", _ui.Root.Q(className: "prompts").Query<Label>().ToList().Select(l => l.text)));
+            Device.Use(pad: true, sony: true);
+            _ui.Tick(0.01f);
+            StringAssert.Contains("Circle", Caps());
+            Device.Use(pad: false);
+            _ui.Tick(0.01f);
+            Assert.That(_ui.Root.Q(className: "prompts").childCount, Is.Zero);
+        }
+
+        [Test]
+        public void AStepGoesToTheNextRowAndItsMainButton()
+        {
+            var page = new System.Collections.Generic.List<(string, Rect, bool)>
+            {
+                ("mine <", new Rect(100, 100, 60, 60), false), ("mine >", new Rect(300, 100, 60, 60), false), ("yours <", new Rect(600, 100, 60, 60), false),
+                ("pro", new Rect(350, 300, 100, 44), false), ("5 min", new Rect(450, 360, 100, 44), false),
+                ("back", new Rect(300, 460, 170, 58), false), ("play", new Rect(800, 460, 170, 58), true),
+            };
+            string Step(string from, float x, float y) => Screens.Next(page.First(b => b.Item1 == from).Item2, page.Where(b => b.Item1 != from).ToList(), new Vector2(x, y));
+            Assert.That(Step("play", 0, -1), Is.EqualTo("5 min"));
+            Assert.That(Step("5 min", 0, -1), Is.EqualTo("pro"));
+            Assert.That(Step("pro", 0, -1), Is.EqualTo("mine >"));
+            Assert.That(Step("mine >", 1, 0), Is.EqualTo("yours <"));
+            Assert.That(Step("mine <", -1, 0), Is.Null);
+            Assert.That(Step("mine <", 0, 1), Is.EqualTo("pro"));
+            Assert.That(Step("5 min", 0, 1), Is.EqualTo("play"), "the main button, not the nearest");
+            Assert.That(Step("play", -1, 0), Is.EqualTo("back"));
+            Assert.That(Step("play", 0, 1), Is.EqualTo("yours <"), "round to the top");
+            Assert.That(Step("mine <", 0, -1), Is.EqualTo("play"), "and back");
+        }
+
+        /// <summary>Only the choice that's on can be stepped onto, so up and down go from setting to setting.</summary>
+        [Test]
+        public void ASettingIsOneStep()
+        {
+            _ui.Screens.Go(Screens.Page.Settings);
+            foreach (var group in _ui.Root.Query(className: "segments").ToList())
+            {
+                var stops = group.Query<Button>().ToList().Where(b => b.focusable).ToList();
+                Assert.That(stops.Count, Is.EqualTo(1));
+                Assert.That(stops[0].ClassListContains("on"));
             }
         }
 

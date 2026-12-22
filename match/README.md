@@ -256,7 +256,7 @@ and tested headless (`core.tests/ControlTests`).
 stick: moving it moves the blade around the skater, up the screen being away from the camera,
 150 pixels (of a 1080-line screen) for full reach. It stays where you leave it, so you can hold
 the puck out wide; letting go of the button returns the blade to the ready spot. On a gamepad the
-right stick does the same.
+right stick does the same (stage 15.12 has what else it does, and the gamepad's buttons).
 
 - *Where the blade can go* (`Stick.StickSpot`): anywhere within his reach in front and to the
   forehand, only 75% of it across to the backhand, a little behind the skates, and never through
@@ -519,6 +519,23 @@ Players get a build when `build.json` reaches `main`, not before. The files are 
 cost Render nothing. The web build is parked at 0.16.0 while the Unity version is worked on (the owner, 2026-12-22), so it may be behind the core;
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## Built for a controller (stage 15.12, core 0.21.0)
+
+Matches are meant for a gamepad; the mouse and keyboard still work, and are what the manager's side of the game (and the team editor) is made for.
+
+- **Two layouts** (`core/View/PadLayout.cs`), chosen in Settings or on the Controls page. *Skill stick*, the default, is laid out as hockey games are: the right stick handles the puck,
+  shoots (back, then forward) and, without the puck, hits; RT passes, or picks another man; RB is a saucer pass, or a poke (hold it to keep the stick out); LB protects the puck, or
+  lifts a stick; A shoots, X hits, B blocks, Y calls for the puck, LT skates backward. *Buttons* is the first layout, with a button for everything.
+- **What a button means is settled when it's pressed.** A trigger held for a pass that's broken up doesn't jump to another man, and one that picked a man doesn't pass away the puck he gets.
+- **The right stick** also takes a faceoff (flick it the way you want the draw to go as the puck lands) and, pushed while a pass is coming, is the one-timer. The left stick aims a flicked shot.
+- **The device in use** (`Device.cs` in Unity) is the one touched last. Only that one plays, and every prompt is for it, with PlayStation names on a PlayStation pad. Before this, a
+  mouse lying beside the gamepad aimed its passes and shots. If the gamepad is unplugged the game pauses.
+- **Menus:** every match screen works from the d-pad or left stick, with A and B; the right stick scrolls, going back lands where you were, and left and right change a setting. The end
+  of a period or a game waits a moment before it listens, so a press meant for the game doesn't skip it.
+- **D-pad in a game:** up changes the camera, left and right zoom. In a replay: A pauses, LB and RB change the speed, left and right go back and forward.
+- **Vibration** (`Rumble`) for hits by how hard they were, shots, blocks, the iron and goals; there's a setting for it.
+- The build's self-check plays from the menu into a game, through a draw and out again with a pretend gamepad.
 
 ## Faceoffs, clears and pucks in the air (stage 15.11, core 0.20.0)
 

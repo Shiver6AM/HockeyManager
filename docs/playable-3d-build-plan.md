@@ -426,10 +426,10 @@ stumble, a fall, or for the hardest a ragdoll.
 From the third playtest. A draw is timed against the drop and picked like rock, paper, scissors (pull, tie up, sweep). The computer keeps the puck off a draw instead of chipping it out,
 and players knock slow pucks out of the air. In the editor shapes bend like text and letters have a size slider; 26 fonts and 214 shapes.
 
-### Stage 15.12: Built for a controller
+### Stage 15.12: Built for a controller (done)
 
-The owner expects matches to be played on a gamepad, with mouse and keyboard for the manager's side of the game. Prompts show the pad's own buttons, every match screen and menu
-works from it, and the feel of the sticks is tuned. Mouse and keyboard stay as a second way to play.
+The owner expects matches to be played on a gamepad, with mouse and keyboard for the manager's side of the game. A layout like other hockey games', prompts for the device in use,
+menus that work from the pad, and vibration. Mouse and keyboard stay as a second way to play.
 
 ### After stage 15: the whole game in Unity
 
