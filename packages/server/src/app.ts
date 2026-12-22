@@ -167,7 +167,8 @@ export async function buildApp(opts: { db: Db; scheduler?: Scheduler; logger?: b
       cacheControl: false,
       setHeaders(res, path) {
         if (/[\\/]assets[\\/]/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        else if (path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        // (The match's page and the list of its files change together, so they're checked too.)
+        else if (path.endsWith('.html') || /[\\/]ice[\\/][^\\/]+$/.test(path)) res.setHeader('Cache-Control', 'no-cache');
         else res.setHeader('Cache-Control', 'public, max-age=3600');
       },
     });

@@ -1,0 +1,26 @@
+{
+  "version": "0.14.0",
+  "from": "https://raw.githubusercontent.com/Shiver6AM/HockeyManager/e7f5b9fc5f5908c66063c6e037900ff17cfa3667/",
+  "files": {
+    "loader": {
+      "name": "loader-94de6240df07.bin",
+      "size": 7237,
+      "sha256": "94de6240df0753217694d5e11ebffa68e014e0c1a40a31bfbefbf5f81d186431"
+    },
+    "framework": {
+      "name": "framework-ce9f7a6121c5.bin",
+      "size": 84977,
+      "sha256": "ce9f7a6121c56237e0302255203e7a3a68e27809b7069ec6dee14d5e36096de2"
+    },
+    "data": {
+      "name": "data-f66d80bef707.bin",
+      "size": 7455524,
+      "sha256": "f66d80bef70764b547b2831b4d7165518f1c3ef34d161dbe9a31464db96965aa"
+    },
+    "code": {
+      "name": "code-bcbcc1809309.bin",
+      "size": 15284604,
+      "sha256": "bcbcc1809309e4689cef80b6133064bb1724cf1361e0c11fd887f4e475565e12"
+    }
+  }
+}

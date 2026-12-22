@@ -288,7 +288,7 @@ function TradeSettings() {
   );
 }
 
-/** Games managers play themselves in the desktop app: the commissioner's rules. */
+/** Games managers play themselves on the ice: the commissioner's rules. */
 function PlayableSettings() {
   const L = useLeague();
   const trpc = useTRPC();
@@ -303,7 +303,7 @@ function PlayableSettings() {
   return (
     <Card title="Playing games yourself">
       <p className="text-sm text-ice-300">
-        Managers can play their team's next game in the desktop app, and the result counts. The league can't sim while one is being played.
+        Managers can play their team's next game themselves, and the result counts. The league can't sim while one is being played.
       </p>
       <label className="mt-3 flex items-center gap-2 text-sm text-ice-200">
         <input type="checkbox" disabled={off} checked={rules.on} onChange={(e) => save({ on: e.target.checked })} />

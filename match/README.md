@@ -463,8 +463,8 @@ Recordings made with 0.12.1 or earlier don't replay in this version.
 
 ## League games (stage 13, core 0.14.0)
 
-A manager plays his team's next scheduled game in the desktop app, and it counts. On the website: **Play** at the top
-of the league gives a one-time code. In the app: **League game**, the website's address, the code.
+A manager plays his team's next scheduled game, and it counts. Since stage 15 that happens in the browser (next section). The
+Windows build can still do it, for checking: **League game**, the website's address, and a one-time code from `play.code`.
 
 - **Opening a game holds the league.** Nobody can sim until the result is in or the time is up (3 hours unless the
   commissioner changes it); then the game is simmed as usual. Scheduled and all-ready advances wait and run afterwards,
@@ -491,6 +491,32 @@ the app, or any weighting of played games in player development. Short periods m
 players under 8 minutes a game fall outside the season assessment.
 
 Recordings made with 0.13.0 or earlier don't replay in this version.
+
+## The match in the website (stage 15)
+
+One program: **Play** at the top of a league opens the match in the browser, signed in, at your team's game. There's
+nothing to install and no code. It needs a computer with a mouse and keyboard or a gamepad.
+
+- **The page** is `packages/web/public/ice` (`/ice/index.html?league=<id>`; `&menu=1` opens at the menu, to practise). It's outside
+  the React app because the match wants the whole window and its own memory. It downloads the build (23 MB), checks each file against
+  the checksums in `build.json`, keeps them in the browser's cache, and starts it. It asks before closing a league game under way.
+- **Signing in** is the website's own cookie: `LeagueAccount` is given the site's address and sends no token.
+- **What a browser lacks** (`Runtime/Web`): threads, so `Work.Run` queues jobs and does one a frame there; and lasting files, so
+  results and settings go to the browser's storage (`Site.Save`), and recordings last only while the page is open. Awaits come back to the
+  main thread (`LeagueAccount.Here`), since there's no thread pool to run them. Backskating is on X, because Ctrl+W closes the page.
+- **A result that doesn't get there** is kept in the browser and sent again every 20 seconds, and the next time the match is opened.
+
+**Publishing a new build.** With the editor closed:
+
+```bash
+Unity.exe -batchmode -quit -projectPath match/unity -buildTarget WebGL -executeMethod HockeyGM.Game.Editor.PlayerBuilder.Web
+npm run ice              # pack it to try on localhost
+npm run ice -- publish   # push the files to the ice-builds branch and pin them in build.json; commit that file
+```
+
+Players get a build when `build.json` reaches `main`, not before. The files are served from GitHub's `ice-builds` branch, so they
+cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
+refuses results from versions below `MIN_MATCH_VERSION`.
 
 ## Sound, replays and the building (stage 14)
 

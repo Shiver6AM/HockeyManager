@@ -83,7 +83,11 @@ namespace HockeyGM.Game
             {
                 if (_broadcast.View == value) return;
                 _broadcast.View = value;
-                if (Application.isPlaying && Hands == null) PlayerPrefs.SetInt("view", (int)value);
+                if (Application.isPlaying && Hands == null)
+                {
+                    PlayerPrefs.SetInt("view", (int)value);
+                    Prefs.Keep();
+                }
                 _broadcast.Snap(_view != null ? _view.Puck.position : Vector3.zero, Attack);
             }
         }
@@ -199,7 +203,8 @@ namespace HockeyGM.Game
             {
                 NewSeeds = true;
                 QualitySettings.vSyncCount = 1; // no faster than the screen can show
-                RecordTo = Path.Combine(Application.persistentDataPath, "games");
+                Site.Arrive();
+                RecordTo = Site.Recordings;
             }
             if (!Application.isPlaying) return;
             Showtime = true;
@@ -207,25 +212,14 @@ namespace HockeyGM.Game
             Booth = SoundBooth.Build(transform);
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
-            Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Application.persistentDataPath, "designs");
-            var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Application.persistentDataPath, "league")));
+            Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
+            var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin));
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
         }
 
         // ------------------------------------------------------------------ files
 
-        /// <summary>match/fixtures, found from the Unity project (match/unity) or from StreamingAssets in a build.</summary>
-        public static string FixturesDir()
-        {
-            var fromProject = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "fixtures"));
-            return Directory.Exists(fromProject) ? fromProject : Path.Combine(Application.streamingAssetsPath, "fixtures");
-        }
-
-        private MatchSetup LoadSetup()
-        {
-            var path = string.IsNullOrEmpty(SetupPath) ? Path.Combine(FixturesDir(), "game-243.setup.json") : SetupPath;
-            return ContractJson.ReadSetup(File.ReadAllText(path));
-        }
+        private MatchSetup LoadSetup() => ContractJson.ReadSetup(string.IsNullOrEmpty(SetupPath) ? Fixtures.Setup("game-243") : File.ReadAllText(SetupPath));
 
         // ------------------------------------------------------------------ modes
 
@@ -403,6 +397,7 @@ namespace HockeyGM.Game
 
         private void Update()
         {
+            Work.Tick();
             var kb = Keyboard.current;
             if (kb != null)
             {

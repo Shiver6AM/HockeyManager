@@ -34,7 +34,7 @@ namespace HockeyGM.Game.Tests
         }
 
         private static MatchSetup Setup() =>
-            ContractJson.ReadSetup(File.ReadAllText(Path.Combine(MatchApp.FixturesDir(), "game-243.setup.json")));
+            ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json")));
 
         [Test]
         public void TheContractReadsInUnity()

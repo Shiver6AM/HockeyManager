@@ -56,7 +56,7 @@ namespace HockeyGM.Game
             foreach (var s in SoundBank.All)
             {
                 var sound = s;
-                _making.Add((sound, Task.Run(() => SoundBank.Make(sound))));
+                _making.Add((sound, Work.Run(() => SoundBank.Make(sound), patient: true)));
             }
         }
 
@@ -85,6 +85,7 @@ namespace HockeyGM.Game
         /// <summary>Wait for them all (tests).</summary>
         public void CollectAll()
         {
+            Work.Finish();
             Task.WaitAll(_making.Select(m => (Task)m.Made).ToArray());
             Collect(int.MaxValue);
         }

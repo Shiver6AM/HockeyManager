@@ -153,7 +153,7 @@ export function HeaderActions() {
   ) : inSeason && L.myTeamId ? (
     <Link
       to={`/league/${L.id}/play`}
-      title="Play your team's next game yourself in the desktop app"
+      title="Play your team's next game yourself"
       className="inline-flex items-center gap-1.5 rounded-lg bg-rink-800 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-ice-100 ring-1 ring-rink-600 transition hover:bg-rink-700"
     >
       🎮 Play

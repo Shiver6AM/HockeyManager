@@ -15,7 +15,7 @@ namespace HockeyGM.Game
     /// one-timer. Hold the middle button for the skill stick: the cursor locks and the mouse moves the
     /// blade around the skater (up the screen is away from the camera). Sweep it side to side to
     /// deke, pull it back to wind up, flick it forward to shoot; without the puck a flick pokes.
-    /// Space body check, Left Shift protect the puck, Left Ctrl skate backward, Q call for the puck,
+    /// Space body check, Left Shift protect the puck, X or Left Ctrl skate backward, Q call for the puck,
     /// E or Tab switch player, C stick lift, B block, R saucer pass, F poke.</para>
     /// <para>Gamepad: left stick skates, right stick is the skill stick, RT shoot, A pass (hold for a
     /// saucer), B body check, X poke, Y call for the puck, LB stick lift, L3 protect, LT skate backward,
@@ -131,7 +131,8 @@ namespace HockeyGM.Game
                 if (k.sqrMagnitude > 0) r.Move = k.normalized;
                 r.Check |= kb.spaceKey.isPressed;
                 r.Protect |= kb.leftShiftKey.isPressed;
-                r.Backskate |= kb.leftCtrlKey.isPressed;
+                // (Not Ctrl in a browser: Ctrl and W closes the page.)
+                r.Backskate |= kb.xKey.isPressed || (Site.Here == null && kb.leftCtrlKey.isPressed);
                 r.Call |= kb.qKey.isPressed;
                 r.Saucer |= kb.rKey.isPressed;
                 r.Poke |= kb.fKey.isPressed;
@@ -169,7 +170,8 @@ namespace HockeyGM.Game
             {
                 _frozenAim = camera != null ? OnIce(camera, mouse.position.ReadValue()) : null;
                 _mouseStick = Vector2.zero;
-                Cursor.lockState = CursorLockMode.Locked;
+                // (A browser would put a message over the game each time.)
+                if (Site.Here == null) Cursor.lockState = CursorLockMode.Locked;
             }
             else if (!held && _mouseStickHeld)
             {

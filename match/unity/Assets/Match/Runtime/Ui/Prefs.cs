@@ -50,12 +50,22 @@ namespace HockeyGM.Game
 
         private static void Set(string key, int value)
         {
-            if (!ReadOnly) PlayerPrefs.SetInt(key, value);
+            if (ReadOnly) return;
+            PlayerPrefs.SetInt(key, value);
+            Keep();
         }
 
         private static void Text(string key, string value)
         {
-            if (!ReadOnly) PlayerPrefs.SetString(key, value);
+            if (ReadOnly) return;
+            PlayerPrefs.SetString(key, value);
+            Keep();
+        }
+
+        /// <summary>A browser page is closed without warning, so there settings are written as they change.</summary>
+        public static void Keep()
+        {
+            if (Site.Here != null) PlayerPrefs.Save();
         }
     }
 }

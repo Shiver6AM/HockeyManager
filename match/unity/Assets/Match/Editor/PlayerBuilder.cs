@@ -9,14 +9,16 @@ using UnityEngine.UIElements;
 namespace HockeyGM.Game.Editor
 {
     /// <summary>
-    /// Makes the Windows build: match/unity/Builds/Windows/HockeyGM.exe, with the fixture games inside.
-    /// Run it from the menu, or in batch mode with -executeMethod HockeyGM.Game.Editor.PlayerBuilder.Windows.
+    /// Makes the builds, with the fixture games inside: the website's (Builds/Web), and one for Windows to check and try
+    /// things with (Builds/Windows/HockeyGM.exe). Run them from the menu, or in batch mode with
+    /// -executeMethod HockeyGM.Game.Editor.PlayerBuilder.Web or .Windows.
     /// </summary>
     public static class PlayerBuilder
     {
         public const string Output = "Builds/Windows/HockeyGM.exe";
+        public const string WebOutput = "Builds/Web";
         private const string Materials = "Assets/Match/Resources/Materials";
-        private const string Streaming = "Assets/StreamingAssets";
+        private const string Packed = "Assets/Match/Resources/" + Fixtures.Packed;
 
         /// <summary>The template materials <see cref="Mats"/> loads: being in Resources keeps their shaders in a build.</summary>
         [MenuItem("HockeyGM/Make material templates")]
@@ -53,30 +55,47 @@ namespace HockeyGM.Game.Editor
         [MenuItem("HockeyGM/Build for Windows")]
         public static void Windows()
         {
+            // The contract is read by reflection: nothing may be stripped.
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Disabled);
+            Build(BuildTarget.StandaloneWindows64, Output);
+        }
+
+        /// <summary>
+        /// The match the website opens: match/unity/Builds/Web. It isn't compressed here; `npm run ice` packs it and writes
+        /// down what the website should fetch. In batch mode it needs -buildTarget WebGL.
+        /// </summary>
+        [MenuItem("HockeyGM/Build for the website")]
+        public static void Web()
+        {
+            // (The least a Web build strips. link.xml keeps what the contract's reader finds by reflection.)
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Minimal);
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.dataCaching = false; // the page keeps the files itself
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.WebGL.wasm2023 = true;
+            PlayerSettings.WebGL.initialMemorySize = 256;
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSpeed);
+            Build(BuildTarget.WebGL, WebOutput);
+        }
+
+        private static void Build(BuildTarget target, string output)
+        {
             MakeMaterials();
             MakePanel();
-            var had = Directory.Exists(Streaming);
-            var fixtures = Path.Combine(Streaming, "fixtures");
             try
             {
-                Directory.CreateDirectory(fixtures);
-                foreach (var f in Directory.GetFiles(MatchApp.FixturesDir(), "*.setup.json"))
-                    File.Copy(f, Path.Combine(fixtures, Path.GetFileName(f)), true);
+                Directory.CreateDirectory(Packed);
+                foreach (var f in Directory.GetFiles(Fixtures.Dir, "*.setup.json"))
+                    File.Copy(f, Path.Combine(Packed, Path.GetFileName(f)), true);
                 AssetDatabase.Refresh();
-                // The contract is read by reflection: nothing may be stripped.
-                PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Disabled);
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-                {
-                    scenes = new[] { SceneBuilder.ScenePath },
-                    locationPathName = Output,
-                    target = BuildTarget.StandaloneWindows64,
-                });
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SceneBuilder.ScenePath }, locationPathName = output, target = target });
                 Debug.Log($"Build {report.summary.result}: {report.summary.outputPath}, {report.summary.totalErrors} errors");
                 if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("The build failed");
             }
             finally
             {
-                AssetDatabase.DeleteAsset(had ? fixtures : Streaming);
+                AssetDatabase.DeleteAsset(Packed);
             }
         }
     }

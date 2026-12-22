@@ -50,7 +50,7 @@ namespace HockeyGM.Game.Tests
             var lit = false;
             for (var seed = 1u; seed < 9 && !shown; seed++)
             {
-                _app.NextSetup = HockeyGM.Match.Contract.ContractJson.ReadSetup(File.ReadAllText(Path.Combine(MatchApp.FixturesDir(), "game-243.setup.json")));
+                _app.NextSetup = HockeyGM.Match.Contract.ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json")));
                 _app.NextSetup.Seed = seed;
                 _app.StartLive(practice: false);
                 while (!shown && !_app.Match.IsOver)

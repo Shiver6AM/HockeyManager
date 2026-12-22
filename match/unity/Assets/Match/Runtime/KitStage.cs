@@ -86,7 +86,7 @@ namespace HockeyGM.Game
             else if (_next is { } n)
             {
                 _next = null;
-                _making = (n.Design, n.Uniform, n.Team, Task.Run(TeamKit.Weave(new Kit(Designs.Parts, n.Design, n.Uniform, n.Team))));
+                _making = (n.Design, n.Uniform, n.Team, Work.Run(TeamKit.Weave(new Kit(Designs.Parts, n.Design, n.Uniform, n.Team))));
             }
         }
 

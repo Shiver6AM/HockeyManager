@@ -111,7 +111,7 @@ namespace HockeyGM.Game.Tests
             return a;
         }
 
-        private static MatchSetup Setup() => ContractJson.ReadSetup(File.ReadAllText(Path.Combine(MatchApp.FixturesDir(), "game-243.setup.json")));
+        private static MatchSetup Setup() => ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json")));
 
         [Test]
         public void OnlyASafeAddressIsUsed()
@@ -162,6 +162,28 @@ namespace HockeyGM.Game.Tests
             var e = Fails(a, a.Games());
             StringAssert.Contains("Can't reach", e.Message);
             Assert.That(e.Final, Is.False);
+        }
+
+        [Test]
+        public void InsideTheWebsiteThePagesOwnSignInIsUsed()
+        {
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            var a = new LeagueAccount(_dir, _site.Url);
+            Assert.That((a.SignedIn, a.Website, a.Server), Is.EqualTo((true, true, _site.Url)));
+            Do(a, a.Games());
+            Assert.That((_site.Asked.Last().What, _site.Asked.Last().Auth), Is.EqualTo(("play.mine", "")), "the browser sends its cookie, not us");
+            _site.No("play.mine", 401, "Please log in");
+            StringAssert.Contains("Go back to the website", Fails(a, a.Games()).Message);
+
+            // Results are kept and sent the same way.
+            var r = ContractJson.ReadResult(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.result.json")));
+            foreach (var id in new[] { 243, 244 }) a.Keep(new LeagueGame { LeagueId = "lg_1", LeagueName = "Friends", GameId = id }, r);
+            _site.Data("play.submit", "{\"ok\":true,\"again\":false}");
+            var sending = a.Send();
+            Assert.That(a.Sending);
+            Do(a, Task.WhenAll(sending, a.Send())); // (asked twice, sent once)
+            Assert.That(a.Waiting(), Is.Empty);
+            Assert.That((a.Sending, _site.Asked.Count(x => x.What == "play.submit")), Is.EqualTo((false, 2)));
         }
 
         [Test]
@@ -264,7 +286,7 @@ namespace HockeyGM.Game.Tests
         public void ARefusedResultIsKeptAsideAndNotSentAgain()
         {
             var a = SignedIn();
-            var r = ContractJson.ReadResult(File.ReadAllText(Path.Combine(MatchApp.FixturesDir(), "game-243.result.json")));
+            var r = ContractJson.ReadResult(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.result.json")));
             a.Keep(new LeagueGame { LeagueId = "lg_1", LeagueName = "Friends", GameId = 243 }, r);
             _site.No("play.submit", 409, "The league is simming right now");
             Do(a, a.Send());

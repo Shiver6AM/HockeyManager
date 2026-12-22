@@ -18,7 +18,11 @@ namespace HockeyGM.Game
         private const float FinalWait = 3f;
 
         private MatchApp _app = null!;
-        private float _over;
+        private float _over, _again;
+        private PanelSettings? _panel;
+        private bool _busy;
+        /// <summary>Seconds before a result that didn't get there is sent again.</summary>
+        private const float Resend = 20;
 
         public HudView Hud { get; private set; } = null!;
         public Screens Screens { get; private set; } = null!;
@@ -33,12 +37,14 @@ namespace HockeyGM.Game
             go.SetActive(false);
             go.transform.SetParent(app.transform, false);
             var doc = go.AddComponent<UIDocument>();
-            doc.panelSettings = Resources.Load<PanelSettings>("UI/Panel");
+            doc.panelSettings = Instantiate(Resources.Load<PanelSettings>("UI/Panel")); // (its own: Fit changes it)
             var ui = go.AddComponent<GameUi>();
+            ui._panel = doc.panelSettings;
             go.SetActive(true);
             ui.Build(app, doc.rootVisualElement, account);
             app.StartDemo();
             ui.Screens.Go(Screens.Page.Main);
+            if (Site.Here is { Menu: false } site && site.LeagueId != "") ui.Screens.Go(Screens.Page.League); // opened from a league: straight to its game
             Ui.Pressed = () => app.Booth?.Say(Sfx.Click, 0.6f);
             _ = ui.Account.Send(); // a result that couldn't be sent last time
             return ui;
@@ -54,7 +60,7 @@ namespace HockeyGM.Game
             root.AddToClassList("root");
             root.pickingMode = PickingMode.Ignore;
             Hud = new HudView(root);
-            Screens = new Screens(root, app, Teams.Load(MatchApp.FixturesDir()), Account);
+            Screens = new Screens(root, app, Teams.Load(), Account);
         }
 
         private void Update()
@@ -69,8 +75,15 @@ namespace HockeyGM.Game
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
                 else if (Screens.Open == Screens.Page.Controls) Screens.Back();
             }
+            if (_panel != null) _panel.match = Fit(Screen.width, Screen.height);
             Tick(Time.unscaledDeltaTime);
         }
+
+        /// <summary>
+        /// Which way the interface is scaled: to the window's height (1), or in a window narrower than 16 by 9, which a
+        /// browser's often is, to its width (0), so nothing is cut off at the sides.
+        /// </summary>
+        public static float Fit(int width, int height) => width * 9 < height * 16 ? 0 : 1;
 
         /// <summary>One frame: what the game is doing decides what shows.</summary>
         public void Tick(float dt)
@@ -82,7 +95,15 @@ namespace HockeyGM.Game
                 _kept = done;
                 Account.Keep(_app.League, ResultBuilder.Build(done));
                 _ = Account.Send();
+                _again = 0;
             }
+            if (Account.Trouble && (_app.Current != MatchApp.Mode.Live || _app.Match is { IsOver: true }) && (_again += dt) > Resend)
+            {
+                _again = 0;
+                _ = Account.Send();
+            }
+            var busy = Account.Sending || (_app.League != null && _app.Match is { IsOver: false });
+            if (busy != _busy) Site.Busy(_busy = busy);
             if (_app.Current == MatchApp.Mode.Live && Screens.Open == Screens.Page.None && _app.Match != null)
             {
                 _over = _app.Match.IsOver && !_app.ReplayComing ? _over + dt : 0;

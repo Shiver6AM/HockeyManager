@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
@@ -48,8 +47,9 @@ namespace HockeyGM.Game
     }
 
     /// <summary>
-    /// The desktop app's side of a league on the website: signing in with a code, your games, and sending results. A
-    /// result goes to disk before it goes anywhere, and stays there until the league has it or has refused it.
+    /// The match's side of a league on the website: signing in, your games, and sending results. Inside the website the
+    /// page's own sign-in is used (the browser sends its cookie); on the desktop a code from the website is. A result
+    /// goes to disk before it goes anywhere, and stays there until the league has it or has refused it.
     /// Files are in one folder: account.json (the session) and results/.
     /// </summary>
     public sealed class LeagueAccount
@@ -77,22 +77,42 @@ namespace HockeyGM.Game
 
         private readonly Queue<Ask> _asked = new Queue<Ask>();
         private readonly List<Ask> _out = new List<Ask>();
-        private readonly SemaphoreSlim _sending = new SemaphoreSlim(1, 1);
+        private readonly object _line = new object();
+        private Task _sending = Task.CompletedTask;
+        private bool _busy, _again;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        /// <summary>A browser gives Unity one thread, so what follows an answer has to come back to it.</summary>
+        private const bool Here = true;
+#else
+        /// <summary>What follows an answer runs on any thread, so it doesn't wait for a frame.</summary>
+        private const bool Here = false;
+#endif
         private Saved _saved = new Saved();
 
         /// <summary>Where it's all kept; null keeps nothing (tests of other things).</summary>
         public string? Folder { get; }
         public string Server => _saved.Server;
         public string Name => _saved.Name;
-        public bool SignedIn => _saved.Token != "";
+        public bool SignedIn => Website || _saved.Token != "";
+        /// <summary>Running inside the website, signed in as whoever is using it.</summary>
+        public bool Website { get; }
         /// <summary>How sending is going, for the screens.</summary>
         public string Note { get; private set; } = "";
+        /// <summary>A result is on its way.</summary>
+        public bool Sending => _busy;
         /// <summary>The note is bad news.</summary>
         public bool Trouble { get; private set; }
 
-        public LeagueAccount(string? folder)
+        /// <param name="website">The address of the website this is running in, if it is.</param>
+        public LeagueAccount(string? folder, string? website = null)
         {
             Folder = folder;
+            if (website != null)
+            {
+                (Website, _saved) = (true, new Saved { Server = website });
+                return;
+            }
             try
             {
                 if (File.Exists(AccountFile)) _saved = JsonConvert.DeserializeObject<Saved>(File.ReadAllText(AccountFile)) ?? new Saved();
@@ -108,7 +128,7 @@ namespace HockeyGM.Game
 
         private void Save()
         {
-            if (Folder == null) return;
+            if (Folder == null || Website) return;
             Directory.CreateDirectory(Folder);
             Replace(AccountFile, JsonConvert.SerializeObject(_saved));
         }
@@ -120,6 +140,7 @@ namespace HockeyGM.Game
             File.WriteAllText(temp, text);
             if (File.Exists(path)) File.Delete(path);
             File.Move(temp, path);
+            Site.Save();
         }
 
         // ------------------------------------------------------------------ talking to the server
@@ -137,7 +158,8 @@ namespace HockeyGM.Game
                 }
                 try
                 {
-                    a.Web = new UnityWebRequest(a.Url, a.Body == null ? "GET" : "POST") { downloadHandler = new DownloadHandlerBuffer(), timeout = TimeoutSeconds, redirectLimit = 0 };
+                    a.Web = new UnityWebRequest(a.Url, a.Body == null ? "GET" : "POST") { downloadHandler = new DownloadHandlerBuffer(), timeout = TimeoutSeconds };
+                    if (!Website) a.Web.redirectLimit = 0;
                     // (No redirects: the session goes to the server you typed and nowhere else.)
                     if (a.Body != null)
                     {
@@ -187,7 +209,7 @@ namespace HockeyGM.Game
             string text;
             try
             {
-                (status, text) = await ask.Done.Task.ConfigureAwait(false);
+                (status, text) = await ask.Done.Task.ConfigureAwait(Here);
             }
             catch (IOException e)
             {
@@ -209,7 +231,7 @@ namespace HockeyGM.Game
             {
                 var said = (string?)error["message"] ?? "The website said no";
                 if (status == 400 && said.StartsWith("[")) said = "The website couldn't read what this app sent"; // a list of field errors
-                throw new LeagueException(status == 401 && token != "" ? "Your sign-in has run out. Sign in again." : said, status == 400 || status == 403 || status == 404);
+                throw new LeagueException(status == 401 && Website ? "Your sign-in has run out. Go back to the website and sign in again." : status == 401 && token != "" ? "Your sign-in has run out. Sign in again." : said, status == 400 || status == 403 || status == 404);
             }
             return body["result"]?["data"] ?? throw new LeagueException("There's no Hockey GM at that address");
         }
@@ -224,7 +246,7 @@ namespace HockeyGM.Game
         {
             var server = Address(address);
             if (code.Trim() == "") throw new LeagueException("Type the code from the website");
-            var r = await Call(server, "", "play.link", new JObject { ["code"] = code.Trim() }, true).ConfigureAwait(false);
+            var r = await Call(server, "", "play.link", new JObject { ["code"] = code.Trim() }, true).ConfigureAwait(Here);
             _saved = new Saved { Server = server, Token = (string)r["token"]!, Name = (string)r["displayName"]! };
             Save();
         }
@@ -237,7 +259,7 @@ namespace HockeyGM.Game
             Save();
             try
             {
-                if (token != "") await Call(server, token, "auth.logout", null, true).ConfigureAwait(false);
+                if (token != "") await Call(server, token, "auth.logout", null, true).ConfigureAwait(Here);
             }
             catch (LeagueException)
             {
@@ -249,7 +271,7 @@ namespace HockeyGM.Game
 
         public async Task<List<LeagueRow>> Games()
         {
-            var r = await Call("play.mine", null, false).ConfigureAwait(false);
+            var r = await Call("play.mine", null, false).ConfigureAwait(Here);
             return r["leagues"]!.Select(Read).ToList();
         }
 
@@ -293,7 +315,7 @@ namespace HockeyGM.Game
                 ["difficulty"] = difficulty,
                 ["minutes"] = minutes,
                 ["version"] = CoreInfo.Version,
-            }, true).ConfigureAwait(false);
+            }, true).ConfigureAwait(Here);
             return ContractJson.ReadSetup(r["setup"]!.ToString(Formatting.None));
         }
 
@@ -322,17 +344,36 @@ namespace HockeyGM.Game
         private void Tell(string note, bool trouble = false) => (Note, Trouble) = (note, trouble);
 
         /// <summary>Send every result that's waiting. Never throws: <see cref="Note"/> says how it went.</summary>
-        public async Task Send()
+        public Task Send()
         {
-            if (Waiting().Count == 0) return;
-            await _sending.WaitAsync().ConfigureAwait(false);
-            try
+            if (Waiting().Count == 0) return Task.CompletedTask;
+            lock (_line)
             {
-                foreach (var file in Waiting()) await Send(file).ConfigureAwait(false);
+                // (One at a time: asked again while sending, it goes round once more.)
+                _again = _busy;
+                if (!_busy)
+                {
+                    _busy = true;
+                    _sending = SendAll();
+                }
+                return _sending;
             }
-            finally
+        }
+
+        private async Task SendAll()
+        {
+            while (true)
             {
-                _sending.Release();
+                foreach (var file in Waiting()) await Send(file).ConfigureAwait(Here);
+                lock (_line)
+                {
+                    if (!_again)
+                    {
+                        _busy = false;
+                        return;
+                    }
+                    _again = false;
+                }
             }
         }
 
@@ -350,8 +391,9 @@ namespace HockeyGM.Game
                 Tell("Sending the result to the league...");
                 try
                 {
-                    await Call("play.submit", (JObject)kept["send"]!, true).ConfigureAwait(false);
+                    await Call("play.submit", (JObject)kept["send"]!, true).ConfigureAwait(Here);
                     File.Delete(file);
+                    Site.Save();
                     Tell($"{league} has the result. It counts when the league sims this day.");
                 }
                 catch (LeagueException e) when (e.Final)

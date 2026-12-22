@@ -48,7 +48,7 @@ namespace HockeyGM.Game.Tests
         [Test]
         public void EveryPairOfTeamsMakesAGame()
         {
-            var teams = Teams.Load(MatchApp.FixturesDir());
+            var teams = Teams.Load();
             Assert.That(teams.All.Count, Is.EqualTo(6));
             Assert.That(teams.All.Select(t => t.Abbr).Distinct().Count(), Is.EqualTo(6));
             for (var h = 0; h < 6; h++)
@@ -117,7 +117,7 @@ namespace HockeyGM.Game.Tests
             Designs.Folder = Path.Combine(_dir, "designs");
             try
             {
-                var teams = Teams.Load(MatchApp.FixturesDir());
+                var teams = Teams.Load();
                 var i = teams.IndexOf("REG");
                 var before = teams.All[i].Colors.ToList();
                 var studio = new Studio(new VisualElement(), teams, "REG", null, () => { });

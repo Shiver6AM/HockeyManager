@@ -351,7 +351,7 @@ namespace HockeyGM.Game
             var now = $"{away} {home} {period} {clock}".Trim();
             if (now == _shown) return;
             _asked = now;
-            _painting = Task.Run(Score(away, home, period, clock));
+            _painting = Work.Run(Score(away, home, period, clock));
         }
 
         private void OnDestroy()

@@ -192,11 +192,12 @@ namespace HockeyGM.Game
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button first");
             p.Press("League game", () => Go(Page.League), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
-            p.Press("Design a team", () => Go(Page.Design), "menu-button");
+            if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
-            if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
+            if (Site.Here != null) p.Press("Back to the website", Site.Leave, "menu-button");
+            else if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
             else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open League game to send it.", "menu-status");
         }
@@ -274,7 +275,7 @@ namespace HockeyGM.Game
             p.Pick("You wear", new[] { "Usual jersey", "Third jersey" }, Prefs.Third ? 1 : 0, i => Prefs.Third = i == 1);
             var foot = p.Box("foot");
             foot.Press("Back", Back);
-            foot.Press("Design your team", () => Go(Page.Design));
+            if (Site.Here == null) foot.Press("Design your team", () => Go(Page.Design));
             foot.Press("Drop the puck", () => Play(practice: false), "button main first");
         }
 
@@ -321,6 +322,11 @@ namespace HockeyGM.Game
             if (!Application.isEditor)
                 p.Pick("Window", new[] { "Full screen", "Window" }, Screen.fullScreen ? 0 : 1, i =>
                 {
+                    if (Site.Here != null)
+                    {
+                        Screen.fullScreen = i == 0;
+                        return;
+                    }
                     var r = Screen.currentResolution;
                     if (i == 0) Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
@@ -343,7 +349,7 @@ namespace HockeyGM.Game
             ("Stick lift", "C", "LB"),
             ("Block a shot", "B", "D-pad down"),
             ("Protect the puck", "Left Shift", "Click left stick"),
-            ("Skate backward", "Left Ctrl", "LT"),
+            ("Skate backward", "X", "LT"),
             ("Call for the puck", "Q", "Y"),
             ("Switch player", "E or Tab", "RB"),
             ("Camera and zoom", "V, mouse wheel", ""),
@@ -410,7 +416,8 @@ namespace HockeyGM.Game
                 if (_app.Current == MatchApp.Mode.Replay) Close();
                 else Leave();
             });
-            if (league)
+            if (league && Site.Here != null) foot.Press("Back to the league", Site.Leave, "button main first");
+            else if (league)
                 foot.Press("League games", () =>
                 {
                     Leave();
