@@ -279,6 +279,50 @@ namespace HockeyGM.Match.Tests
             Assert.True(Math.Abs(p.Blade.Y + wide.Y / Math.Abs(wide.X) * Math.Abs(net.X - p.Blade.X) - net.Y) <= 0.76, "kept inside the posts");
         }
 
+        /// <summary>
+        /// The owner's ask: pass, press shoot while it's on its way, and the receiver one-times it. Without
+        /// the press he takes the pass, and the person has him from the moment it leaves.
+        /// </summary>
+        [Fact]
+        public void ShootWhileYourPassIsOnItsWayIsAOneTimer()
+        {
+            int oneTimed = 0, unasked = 0, settled = 0;
+            const int games = 30;
+            for (uint seed = 0; seed < games; seed++)
+            foreach (var ask in new[] { true, false })
+            {
+                var (m, p, sign) = Carrier(new Vec2(19, -6), seed);
+                var ai = new TeamAI(m);
+                var mate = Skater(m, Side.Home, 1);
+                foreach (var o in m.Players.Where(q => q.OnIce && !q.IsGoalie && q != p && q != mate)) Place(o, new Vec2(-20 * sign, o.Index % 9 - 4));
+                Place(mate, new Vec2(0, 3));
+                m.Step(new TickInput()); // the puck is in the zone before he is: onside
+                Place(mate, new Vec2(20 * sign, 3 + seed % 3), sign > 0 ? -0.6 : Math.PI + 0.6);
+                var me = new PersonControl(ai, Side.Home);
+                var swung = false;
+                var took = false;
+                for (var t = 0; t < 100 && m.Phase == MatchPhase.Play && !swung && !took; t++)
+                {
+                    me.Choose(m, false);
+                    var pad = new PadState { AimAt = me.Receiving ? RinkGeometry.Net(sign).GoalCentre : mate.Position, Pass = t is > 2 and < 6 };
+                    // A tap a little after the pass leaves, not a perfectly timed press.
+                    if (ask && t > 14 && t < 19) pad.Shoot = true;
+                    var input = new TickInput();
+                    me.Produce(m, pad, input);
+                    m.Step(input);
+                    if (me.Receiving) Assert.Equal(mate.Index, me.Controlled);
+                    swung = mate.Action == ActionKind.OneTimer && mate.ActionLanded;
+                    took = m.Puck.Carrier == mate.Index;
+                }
+                if (ask && swung) oneTimed++;
+                if (!ask && swung) unasked++;
+                if (!ask && took) settled++;
+            }
+            Assert.True(oneTimed >= games * 0.8, $"{oneTimed} of {games} one-timed when asked");
+            Assert.Equal(0, unasked);
+            Assert.True(settled >= games * 0.8, $"{settled} of {games} taken when not asked");
+        }
+
         [Fact]
         public void CallingForThePuckGetsTheAiCarrierToPassToYou()
         {

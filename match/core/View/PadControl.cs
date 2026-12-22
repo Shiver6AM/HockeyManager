@@ -75,7 +75,9 @@ namespace HockeyGM.Match.View
         public const double PassToSpaceDistance = 7.0;
 
         private PadState _prev;
-        private int _shootHeld, _passHeld, _cooldown;
+        private int _shootHeld, _passHeld, _cooldown, _swing;
+        /// <summary>A one-timer asked for this long before the puck gets there is still on.</summary>
+        public const int SwingWait = 75;
         private readonly Vec2[] _strokes = new Vec2[StrokeTicks + 1];
         private int _strokeCount;
 
@@ -88,7 +90,7 @@ namespace HockeyGM.Match.View
         {
             var me = m.Players[player];
             var hasPuck = m.Puck.Carrier == player;
-            var buttons = IntentButtons.None;
+            var buttons = IntentButtons.Direct;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;
             if (pad.Protect && hasPuck) buttons |= IntentButtons.Protect;
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
@@ -115,8 +117,12 @@ namespace HockeyGM.Match.View
             if (pad.Shoot) _shootHeld++;
             if (action == ActionKind.None)
             {
-                if (pad.Shoot && !_prev.Shoot && !hasPuck)
+                if (pad.Shoot && !_prev.Shoot && !hasPuck) _swing = SwingWait;
+                if (hasPuck) _swing = 0;
+                else if (_swing > 0) _swing--;
+                if (_swing > 0 && !StillComing(m, me))
                 {
+                    _swing = 0;
                     action = ActionKind.OneTimer;
                     (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, action);
                 }
@@ -148,6 +154,18 @@ namespace HockeyGM.Match.View
             if (action != ActionKind.None) return intent.WithAction(action, aim, loft);
             // No action: with the skill stick the aim axes carry the blade's spot.
             return pad.StickMode ? intent.WithAction(ActionKind.None, stickAim) : intent;
+        }
+
+        /// <summary>The puck is on its way to him but not close enough to swing at yet: the swing waits for it.</summary>
+        private static bool StillComing(Sim.Match m, PlayerState me)
+        {
+            if (m.Puck.Carrier >= 0) return false;
+            var to = me.Blade - m.Puck.Position.XY;
+            var rel = m.Puck.Velocity.XY - me.Velocity;
+            if (rel.LengthSquared < 9) return false;
+            var t = Vec2.Dot(to, rel) / rel.LengthSquared;
+            if (t <= 0 || (to - rel * t).Length > me.Reach) return false; // going away, or going by
+            return t * CoreInfo.TickRate > ActionSpec.Of(ActionKind.OneTimer).Windup + 1;
         }
 
         private static bool Pressed(bool now, bool before) => now && !before;

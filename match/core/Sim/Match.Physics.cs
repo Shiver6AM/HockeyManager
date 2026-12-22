@@ -140,15 +140,15 @@ namespace HockeyGM.Match.Sim
             // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
             if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
-            var err = spec.Error(rating);
+            var err = spec.Error(rating) * (spec.IsShot ? 1 + HurryError * Hurried(p) : 1);
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
-            var flat = Vec2.FromAngle(yaw) * (speed * Math.Cos(lift));
+            var flat = Vec2.FromAngle(yaw) * (speed * DetMath.Cos(lift));
             Puck.Carrier = -1;
             Puck.InNet = false;
             Puck.Position = new Vec3(RinkGeometry.ClampInside(p.Blade, PuckState.Radius), 0);
-            Puck.Velocity = new Vec3(flat, speed * Math.Sin(lift));
+            Puck.Velocity = new Vec3(flat, speed * DetMath.Sin(lift));
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
@@ -294,7 +294,7 @@ namespace HockeyGM.Match.Sim
                 if (p.IsGoalie) { if (!(Shot.Active && Shot.OnNet)) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2)); }
                 else if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
                 else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.2));
-                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius, p.BodyHeight, p.Velocity, 0.25));
+                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (Shot.Active && Shot.Side != p.Side ? ShotBodyWidth : 1), p.BodyHeight, p.Velocity, 0.25));
             }
             var pos = Puck.Position;
             var vel = Puck.Velocity;
@@ -402,6 +402,22 @@ namespace HockeyGM.Match.Sim
             return Vec2.Distance(from + d * t, c.Position) < c.Radius * 0.9;
         }
 
+        /// <summary>A man this close (metres) starts to hurry a shooter; right on him it's a full 1.</summary>
+        public const double HurryDistance = 3.0;
+        /// <summary>How much wilder a fully hurried shot is.</summary>
+        public const double HurryError = 4;
+        /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
+        public const double ShotBodyWidth = 1.8;
+
+        /// <summary>How much a shooter is hurried, 0 to 1, by the nearest opponent.</summary>
+        public double Hurried(PlayerState p)
+        {
+            var near = HurryDistance;
+            foreach (var q in _players)
+                if (q.OnIce && !q.IsGoalie && q.Side != p.Side && q.DownTicks == 0) near = Math.Min(near, Vec2.Distance(q.Position, p.Position));
+            return Math.Max(0, Math.Min(1, (HurryDistance - near) / (HurryDistance - 1.0)));
+        }
+
         /// <summary>The carried puck rides the blade with a wobble that grows with speed and pressure and shrinks with handling.</summary>
         private void Carry(PlayerState c)
         {
@@ -423,7 +439,7 @@ namespace HockeyGM.Match.Sim
                 var w = 2 * Math.PI * 1.3;
                 var f = Vec2.FromAngle(c.Facing);
                 var side = new Vec2(-f.Y, f.X);
-                var offset = f * (amp * Math.Sin(w * t + Puck.WobblePhase)) + side * (amp * 0.6 * Math.Sin(1.7 * w * t + 2 * Puck.WobblePhase));
+                var offset = f * (amp * DetMath.Sin(w * t + Puck.WobblePhase)) + side * (amp * 0.6 * DetMath.Sin(1.7 * w * t + 2 * Puck.WobblePhase));
                 at = c.Blade + offset;
                 // A big wobble can get away from him.
                 if (amp > LoseWobble && _rng.Chance((amp - LoseWobble) * 5.0 * CoreInfo.Dt))

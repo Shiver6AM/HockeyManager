@@ -6,47 +6,96 @@ using UnityEngine.InputSystem;
 
 namespace HockeyGM.Game
 {
-    /// <summary>
-    /// The low broadcast camera: high in the stands on the side opposite the benches, sliding along
-    /// the rink with the puck and widening when play spreads out.
-    /// </summary>
-    public sealed class BroadcastCamera : MonoBehaviour
+    /// <summary>How the game is filmed. In the first two your team is at the bottom, attacking up the screen, every period.</summary>
+    public enum GameView
     {
+        /// <summary>From high above and a little behind.</summary>
+        Overhead,
+        /// <summary>Straight down, like a rink diagram.</summary>
+        TopDown,
+        /// <summary>From the stands, side on.</summary>
+        Broadcast,
+    }
+
+    /// <summary>The game camera: follows the puck, leaning toward the skater you control, in any <see cref="GameView"/>.</summary>
+    public sealed class GameCamera : MonoBehaviour
+    {
+        public const float OverheadTilt = 66f;
+        public const float OverheadFov = 34f;
+        /// <summary>Metres of ice up and down the screen from above, before zooming.</summary>
+        public const float OverheadLength = 24f;
+        /// <summary>From above, how far up the ice of the puck the picture is centred, so you see what's ahead.</summary>
+        public const float LookAhead = 2.5f;
+        /// <summary>And this much behind it when it's deep in his own end.</summary>
+        public const float LookBack = 3.5f;
+        /// <summary>How far the camera's focus leans from the puck toward the skater you control (0..1).</summary>
+        public const float ControlledPull = 0.3f;
+        public const float MinZoom = 0.6f, MaxZoom = 1.6f;
+
         public float Height = 14f;
         public float Back = 15f;
         public float MinFov = 32f;
         public float MaxFov = 55f;
         /// <summary>How quickly the camera catches up (per second).</summary>
         public float Follow = 2.5f;
-        /// <summary>How far the camera's focus leans from the puck toward the skater you control (0..1).</summary>
-        public const float ControlledPull = 0.3f;
+
+        public GameView View = GameView.Overhead;
+        /// <summary>From above: bigger is farther away.</summary>
+        public float Zoom = 1f;
 
         private float _x;
         private float _fov = 45f;
         private Vector3 _look;
+        private int _attack = 1;
 
-        public void Snap(Vector3 puck)
+        /// <param name="attack">+1 if your team attacks the +x net now, -1 if the other.</param>
+        public void Snap(Vector3 puck, int attack = 1)
         {
+            _attack = attack;
             _x = Mathf.Clamp(puck.x * 0.85f, -24f, 24f);
-            _look = puck;
+            _look = Focus(puck);
             Place(GetComponent<Camera>());
         }
 
         /// <summary>Follow the puck; <paramref name="spread"/> is how far play reaches from it, in metres.</summary>
-        public void Track(Vector3 puck, float spread, float dt)
+        public void Track(Vector3 puck, float spread, float dt, int attack = 1)
         {
-            var k = 1 - Mathf.Exp(-Follow * dt);
+            if (attack != _attack)
+            {
+                Snap(puck, attack); // the teams changed ends
+                return;
+            }
+            var k = 1 - Mathf.Exp(-(View == GameView.Broadcast ? Follow : Follow * 1.8f) * dt);
             _x = Mathf.Lerp(_x, Mathf.Clamp(puck.x * 0.85f, -24f, 24f), k);
-            _look = Vector3.Lerp(_look, new Vector3(puck.x, 0, puck.z * 0.5f), k);
+            _look = Vector3.Lerp(_look, Focus(puck), k);
             _fov = Mathf.Lerp(_fov, Mathf.Clamp(MinFov + spread * 1.1f, MinFov, MaxFov), k * 0.5f);
             Place(GetComponent<Camera>());
         }
 
+        private Vector3 Focus(Vector3 puck)
+        {
+            if (View == GameView.Broadcast) return new Vector3(puck.x, 0, puck.z * 0.5f);
+            // Past the end boards there's nothing to see, and the rink nearly fits across.
+            var end = Mathf.Max(0, (float)RinkGeometry.HalfLength - OverheadLength * Zoom / 2 + 3);
+            // Up the ice he looks ahead; deep in his own end, back, so his goalie stays in the picture.
+            var u = puck.x * _attack;
+            var ahead = Mathf.Lerp(-LookBack, LookAhead, Mathf.InverseLerp(-22, -6, u));
+            return new Vector3(_attack * Mathf.Clamp(u + ahead, -end - 2.5f, end), 0, puck.z * Mathf.Lerp(0.55f, 0.1f, Zoom - 0.5f));
+        }
+
         private void Place(Camera? cam)
         {
-            transform.position = new Vector3(_x, Height, -(float)RinkGeometry.HalfWidth - Back);
-            transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z));
-            if (cam != null) cam.fieldOfView = _fov;
+            if (View == GameView.Broadcast)
+            {
+                transform.position = new Vector3(_x, Height, -(float)RinkGeometry.HalfWidth - Back);
+                transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z));
+                if (cam != null) cam.fieldOfView = _fov;
+                return;
+            }
+            var turn = Quaternion.Euler(View == GameView.TopDown ? 90 : OverheadTilt, _attack > 0 ? 90 : -90, 0);
+            var away = OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
+            transform.SetPositionAndRotation(_look - turn * Vector3.forward * away, turn);
+            if (cam != null) cam.fieldOfView = OverheadFov;
         }
 
         /// <summary>How far play reaches from the puck: the farthest of the nearer skaters.</summary>

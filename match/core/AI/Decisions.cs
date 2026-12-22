@@ -53,6 +53,31 @@ namespace HockeyGM.Match.AI
         /// </summary>
         public const double ShootNowCost = 0.018;
 
+        // The slot (from the owner's playtest: carriers skated in between the hashmarks, stopped, and passed
+        // it off). There's nowhere better to carry it to, so the shot is the play, and at once.
+        /// <summary>Within this of the net (metres) and in front of it, he's in the slot.</summary>
+        public const double SlotDistance = 10.5;
+        /// <summary>The slot's edge, as an angle off the middle (radians).</summary>
+        public const double SlotAngle = 0.75;
+        /// <summary>Over the next few metres out, carrying closer starts to be worth something again.</summary>
+        public const double SlotFade = 5;
+        /// <summary>What a second of waiting there costs: the goalie squares up and sticks close in.</summary>
+        public const double SlotHoldCost = 0.05;
+        /// <summary>From there a pass is for a clearly better chance, not just another one.</summary>
+        public const double SlotPassCost = 0.02;
+
+        /// <summary>How much he's in the slot: 1 in it, fading to 0 outside.</summary>
+        public static double InSlot(double dist, double angle) =>
+            Math.Max(0, Math.Min(1, 1 - (dist - SlotDistance) / SlotFade)) * Math.Max(0, Math.Min(1, 1 - (angle - SlotAngle) / 0.25));
+
+        /// <summary>He's in the slot of the net he attacks, in front of it.</summary>
+        public static bool InSlot(Sim.Match m, PlayerState p)
+        {
+            var net = RinkGeometry.Net(m.AttackSign(p.Side));
+            var (dist, angle) = ShotQuality.Geometry(p.Position, net);
+            return InSlot(dist, angle) >= 1 && p.Position.X * net.Sign < RinkGeometry.GoalLineX;
+        }
+
         /// <summary>What losing the puck costs a power play on top of that: the kill clears it and twenty seconds go with it.</summary>
         public const double PowerPlayLoss = 0.06;
 
@@ -93,6 +118,9 @@ namespace HockeyGM.Match.AI
 
         /// <summary>The worth of having the puck this far up the ice (attack frame u), shooting aside.</summary>
         public static double Advance(double u) => 0.010 + 0.018 * (u + RinkGeometry.GoalLineX) / (2 * RinkGeometry.GoalLineX);
+
+        /// <summary>The share of his accuracy a shooter expects to lose with a man right on him.</summary>
+        public const double HurryCost = 0.6;
 
         /// <summary>The chance a shot from here hits the net, before bodies in the way.</summary>
         public static double Accuracy(PlayerState p, double dist, double angle) =>
@@ -136,7 +164,7 @@ namespace HockeyGM.Match.AI
         /// <summary>A one-timer is on when it's at least this good a chance: a quick shot before the goalie is set.</summary>
         public const double OneTimerWorth = 0.045;
         /// <summary>At even strength there's less time and a miss goes the other way: only from closer in.</summary>
-        public const double OneTimerWorthEven = 0.13;
+        public const double OneTimerWorthEven = 0.07;
 
         /// <summary>The chance (at the level choices are judged at) of a one-timer from here, now, with the goalie still coming across.</summary>
         public static double OneTimerValue(Sim.Match m, PlayerState p)
@@ -164,8 +192,8 @@ namespace HockeyGM.Match.AI
             var len = d.Length;
             var odds = 1.0;
             if (len < 1e-3) return odds;
-            var flat = Math.Max(5, speed * Math.Cos(lift));
-            var up = speed * Math.Sin(lift);
+            var flat = Math.Max(5, speed * DetMath.Cos(lift));
+            var up = speed * DetMath.Sin(lift);
             const int steps = 8;
             foreach (var q in m.Players)
             {
@@ -217,7 +245,7 @@ namespace HockeyGM.Match.AI
             var spec = ActionSpec.Of(ActionKind.SaucerPass);
             speed = spec.PassSpeed(p.Setup.Skater, PassPower(distance));
             var flight = 0.75 * distance / speed;
-            lift = Math.Max(spec.MinLift, Math.Min(spec.MaxLift, Math.Asin(Math.Min(0.6, 4.9 * flight / speed))));
+            lift = Math.Max(spec.MinLift, Math.Min(spec.MaxLift, DetMath.Asin(Math.Min(0.6, 4.9 * flight / speed))));
             return (lift - spec.MinLift) / (spec.MaxLift - spec.MinLift);
         }
 
@@ -244,7 +272,7 @@ namespace HockeyGM.Match.AI
         {
             var g = 9.81;
             var t = dist / Math.Max(5, speed);
-            var lift = Math.Atan2(z + 0.5 * g * t * t, Math.Max(0.5, dist));
+            var lift = DetMath.Atan2(z + 0.5 * g * t * t, Math.Max(0.5, dist));
             if (spec.MaxLift <= spec.MinLift) return 0;
             return Math.Max(0, Math.Min(1, (lift - spec.MinLift) / (spec.MaxLift - spec.MinLift)));
         }
@@ -305,11 +333,17 @@ namespace HockeyGM.Match.AI
             var next = p.Position + dir * Math.Min(Vec2.Distance(ahead, p.Position), p.Skating.TopSpeed * 0.8);
             var keep = 1 - 0.35 * pressure * (1.1 - 0.6 * ActionSpec.Scale(r?.Handling ?? 50));
             var carry = keep * SpotValue(m, p, next) - (1 - keep) * lossHere;
+            var net = RinkGeometry.Net(f.Sign);
+            var (dist, angle) = ShotQuality.Geometry(p.Position, net);
+            var lane = SkaterLane(m, p, net.GoalCentre);
+            // In the slot with a way through: shoot. With bodies in front, it's worth moving it.
+            var slot = u < RinkGeometry.GoalLineX ? InSlot(dist, angle) * Math.Min(1, lane / 0.6) : 0;
             // Set up on the power play with nobody on him, he can wait for a lane to open.
             var patient = brain.Special == SpecialPlay.PowerPlay && pressure < 0.4;
             var held = patient ? holdSeconds * 0.35 : holdSeconds;
-            carry *= Math.Exp(-held / 10); // the longer he's had it, the more he should do something
+            carry *= DetMath.Exp(-held / 10); // the longer he's had it, the more he should do something
             if (powerPlay) carry -= (1 - keep) * PowerPlayLoss;
+            carry -= slot * SlotHoldCost * (0.5 + holdSeconds);
             carry -= HoldCost * held; // and standing on it gets worse, not just less good
             scratch.Add(new PuckOption { Action = ActionKind.None, Value = carry, To = -1, Label = "carry" });
 
@@ -318,8 +352,6 @@ namespace HockeyGM.Match.AI
                 scratch.Add(new PuckOption { Action = ActionKind.None, Value = here * 0.6 - lossHere * 0.3, To = -1, Label = "protect" });
 
             // Shoot.
-            var net = RinkGeometry.Net(f.Sign);
-            var (dist, angle) = ShotQuality.Geometry(p.Position, net);
             var g = m.Players[m.Team(p.Side == Side.Home ? Side.Away : Side.Home).Goalie];
             if (u > RinkGeometry.BlueLineX && dist < 22 && angle < 1.25)
             {
@@ -328,9 +360,9 @@ namespace HockeyGM.Match.AI
                 else if (pressure > 0.6) kind = ActionKind.SnapShot;
                 var speed = ActionSpec.Of(kind).ShotSpeed(r, p.Energy);
                 var chance = g.OnIce ? Judged(m.Chance(p, g, p.Position, speed)) : 0.9;
-                var accuracy = Accuracy(p, dist, angle) * SkaterLane(m, p, net.GoalCentre); // bodies in the way get blocked
+                var accuracy = Accuracy(p, dist, angle) * (1 - HurryCost * m.Hurried(p)) * lane; // bodies in the way get blocked
                 // A shot usually gives the puck up, though rebounds and the forecheck win some back.
-                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - ShootNowCost;
+                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - ShootNowCost * (1 - slot);
                 if (Playbook.IsSniper(p.Setup)) value *= 1.2;
                 if (p.Setup.Pos == "D") value *= Playbook.IsOffensiveD(p.Setup) ? 1.15 : Playbook.IsShutdown(p.Setup) ? 0.85 : 1;
                 if (arch.Contains("Playmaker")) value *= 0.9;
@@ -358,24 +390,24 @@ namespace HockeyGM.Match.AI
                 if (offsideMate && f.U(lead) > zoneEdge) continue;
                 var stretch = d > 25;
                 if (stretch && passing < 0.35) continue;
-                var lane = LaneOdds(m, p.Side, from, lead, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(r, PassPower(d)));
+                var odds = LaneOdds(m, p.Side, from, lead, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(r, PassPower(d)));
                 var passLoft = 0.0;
                 var kind = ActionKind.ForehandPass;
-                if (lane < 0.6 && d < 22)
+                if (odds < 0.6 && d < 22)
                 {
                     // A saucer pass gets over sticks, at some cost in accuracy.
                     var (from2, lead2) = Lead(p, q, ActionKind.SaucerPass);
                     var loft2 = SaucerLoft(p, Vec2.Distance(from2, lead2), out var speed, out var lift);
                     var saucer = (0.75 + 0.15 * passing) * LaneOdds(m, p.Side, from2, lead2, speed, lift, 0.22);
-                    if (saucer > lane)
+                    if (saucer > odds)
                     {
                         kind = ActionKind.SaucerPass;
-                        lane = saucer;
+                        odds = saucer;
                         passLoft = loft2;
                         (from, lead) = (from2, lead2);
                     }
                 }
-                var success = lane * (0.92 + 0.06 * passing - d * (0.006 - 0.003 * passing)) * (1 - 0.25 * pressure);
+                var success = odds * (0.92 + 0.06 * passing - d * (0.006 - 0.003 * passing)) * (1 - 0.25 * pressure);
                 var receiverSpace = Space(m, p.Side, lead);
                 if (receiverSpace < 2) success *= 0.6;
                 var worth = (SpotValue(m, q, lead) + GoalieMoves(m, p, q, lead, d / 20.0)) * (receiverSpace > 4 ? 1.1 : 1.0);
@@ -383,6 +415,7 @@ namespace HockeyGM.Match.AI
                 if (d < 5 && pressure < 0.6) value -= 0.004; // a flip to the man beside him changes nothing
                 // From behind centre, a missed pass up ice runs on for icing: a faceoff in our end.
                 if (u < 0 && !shortHanded && f.U(lead) > u + 5) value -= (1 - success) * IcingCost;
+                value -= slot * SlotPassCost;
                 if (q.Index == lastPassedToMe) value *= 0.6; // no ping-pong
                 if (q.Index == callingForIt) value += CallBonus;
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
@@ -415,7 +448,7 @@ namespace HockeyGM.Match.AI
             var top = Math.Min(3, scratch.Count);
             var temperature = (0.0006 + 0.0018 * (1 - offIq)) * noise;
             var weights = new double[top];
-            for (var i = 0; i < top; i++) weights[i] = Math.Exp((scratch[i].Value - scratch[0].Value) / temperature);
+            for (var i = 0; i < top; i++) weights[i] = DetMath.Exp((scratch[i].Value - scratch[0].Value) / temperature);
             return scratch[rng.Weighted(weights)];
         }
     }

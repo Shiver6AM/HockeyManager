@@ -46,14 +46,34 @@ namespace HockeyGM.Game
 
         public Mode Current { get; private set; } = Mode.Menu;
         public CoreMatch? Match { get; private set; }
-        public int Controlled { get; private set; } = -1;
-        private int _released = -1;
+        public int Controlled => Current == Mode.Live ? _person.Controlled : -1;
         public string Status { get; private set; } = "";
+
+        /// <summary>How the game is filmed; remembered between runs.</summary>
+        public GameView View
+        {
+            get => _broadcast.View;
+            set
+            {
+                if (_broadcast.View == value) return;
+                _broadcast.View = value;
+                if (Application.isPlaying && Hands == null) PlayerPrefs.SetInt("view", (int)value);
+                _broadcast.Snap(_view != null ? _view.Puck.position : Vector3.zero, Attack);
+            }
+        }
+
+        private static readonly string[] ViewNames = { "Overhead", "Top-down", "Broadcast" };
+
+        /// <summary>The way your team (the home side) attacks now, +1 or -1 along the rink.</summary>
+        private int Attack => Match?.AttackSign(Side.Home) ?? 1;
+
+        /// <summary>Stands in for your hands when a build checks itself.</summary>
+        public Func<PadState>? Hands;
 
         private RinkView? _rink;
         private MatchView? _view;
         private Camera _camera = null!;
-        private BroadcastCamera _broadcast = null!;
+        private GameCamera _broadcast = null!;
         private FreeCamera _free = null!;
         private DebugOverlay _overlay = null!;
         private readonly MatchFrame _prev = new MatchFrame();
@@ -73,7 +93,7 @@ namespace HockeyGM.Game
                 return PadControl.PassTarget(Match, Match.Players[Controlled], _lastPad.AimAt, _lastPad.Move);
             }
         }
-        private PadControl _pad = new PadControl();
+        private PersonControl _person = new PersonControl(null, Side.Home);
         private TeamAI? _ai;
         private RecordingWriter? _recorder;
         private FileStream? _recordingStream;
@@ -107,9 +127,14 @@ namespace HockeyGM.Game
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.12f, 0.13f, 0.16f);
             // Not `??`: a missing component is Unity's fake null in the editor.
-            _broadcast = cam.TryGetComponent<BroadcastCamera>(out var b) ? b : cam.gameObject.AddComponent<BroadcastCamera>();
+            _broadcast = cam.TryGetComponent<GameCamera>(out var b) ? b : cam.gameObject.AddComponent<GameCamera>();
             _free = cam.TryGetComponent<FreeCamera>(out var fc) ? fc : cam.gameObject.AddComponent<FreeCamera>();
             _free.enabled = false;
+            if (Application.isPlaying)
+            {
+                _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
+                _broadcast.Zoom = Mathf.Clamp(PlayerPrefs.GetFloat("zoom", 1), GameCamera.MinZoom, GameCamera.MaxZoom);
+            }
             _broadcast.Snap(Vector3.zero);
             _overlay = new GameObject("Debug overlay").AddComponent<DebugOverlay>();
             _overlay.transform.SetParent(transform, false);
@@ -157,8 +182,7 @@ namespace HockeyGM.Game
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
             Match = new CoreMatch(setup, options);
             _ai = practice ? null : new TeamAI(Match);
-            _pad = new PadControl();
-            Controlled = -1;
+            _person = new PersonControl(_ai, Side.Home);
             if (!practice) StartRecording(setup);
             Show(Match);
             _overlay.Source = _ai;
@@ -226,7 +250,6 @@ namespace HockeyGM.Game
                 return;
             }
             Match = _cursor.Match;
-            Controlled = -1;
             _replayTick = 0;
             _paused = false;
             Show(Match);
@@ -257,7 +280,7 @@ namespace HockeyGM.Game
             _prev.CopyFrom(_curr);
             _accumulator = 0;
             _overlay.Show(m, _camera);
-            _broadcast.Snap(Coords.ToUnity(m.Puck.Position));
+            _broadcast.Snap(Coords.ToUnity(m.Puck.Position), Attack);
         }
 
         // ------------------------------------------------------------------ the loop
@@ -271,6 +294,13 @@ namespace HockeyGM.Game
                 if (kb.f2Key.wasPressedThisFrame) _free.enabled = !_free.enabled;
                 if (kb.escapeKey.wasPressedThisFrame) Stop();
                 if (kb.hKey.wasPressedThisFrame) _help = !_help;
+                if (kb.vKey.wasPressedThisFrame) View = (GameView)(((int)View + 1) % ViewNames.Length);
+            }
+            var wheel = Mouse.current?.scroll.ReadValue().y ?? 0;
+            if (wheel != 0 && Current != Mode.Menu)
+            {
+                _broadcast.Zoom = Mathf.Clamp(_broadcast.Zoom * (wheel > 0 ? 0.92f : 1.08f), GameCamera.MinZoom, GameCamera.MaxZoom);
+                PlayerPrefs.SetFloat("zoom", _broadcast.Zoom);
             }
             _reader.Sample(_camera);
             var alpha = 1f;
@@ -285,14 +315,14 @@ namespace HockeyGM.Game
             }
             if (_view != null && Match != null)
             {
-                _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget);
+                _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, Current == Mode.Replay ? _paused ? 0 : Time.deltaTime * _speed : Time.deltaTime);
                 if (!_free.enabled)
                 {
                     var skaters = Match.Players.Where(p => p.OnIce && !p.IsGoalie).Select(p => Coords.ToUnity(p.Position));
                     // Follow the puck, leaning toward the skater you control so he stays in the picture.
                     var focus = _view.Puck.position;
-                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, BroadcastCamera.ControlledPull);
-                    _broadcast.Track(focus, BroadcastCamera.Spread(focus, skaters), Time.deltaTime);
+                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, GameCamera.ControlledPull);
+                    _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
             }
         }
@@ -305,7 +335,7 @@ namespace HockeyGM.Game
             while (_accumulator >= CoreInfo.Dt && !m.IsOver)
             {
                 _accumulator -= CoreInfo.Dt;
-                StepLive(m);
+                StepLive(m, Hands?.Invoke());
             }
             if (m.IsOver && _recorder != null) EndRecording();
             if (m.IsOver) Status = $"Final: {m.Setup.Home.Abbr} {m.Home.Score}, {m.Setup.Away.Abbr} {m.Away.Score}";
@@ -315,42 +345,16 @@ namespace HockeyGM.Game
         /// <summary>One live tick: the controlled skater from the pad, the others from the wander bot (or nothing).</summary>
         public void StepLive(CoreMatch m, PadState? forced = null)
         {
-            PickControlled(m, _reader.SwitchPressed);
+            _person.Choose(m, _reader.SwitchPressed);
             _reader.SwitchPressed = false;
             var input = new TickInput();
-            _ai?.SetHuman(Side.Home, Controlled);
-            _ai?.Produce(m, input);
-            if (_released >= 0 && _released != Controlled) input.SetIntent(_released, SkaterIntent.Idle);
-            _released = -1;
-            if (Controlled >= 0)
-            {
-                var state = forced ?? _reader.Take(_camera);
-                _lastPad = state;
-                input.SetIntent(Controlled, _pad.Produce(m, Controlled, state));
-            }
+            var state = Controlled >= 0 ? forced ?? _reader.Take(_camera) : default;
+            _lastPad = state;
+            _person.Produce(m, state, input);
             _prev.CopyFrom(_curr);
             m.Step(input);
             _recorder?.WriteTick(input, m.StateHash());
             _curr.Capture(m);
-        }
-
-        /// <summary>
-        /// You play the home side. Control goes to whoever on your team gets the puck (so a pass hands
-        /// you the receiver), or on a switch press to your skater nearest the puck. When your man is called
-        /// off for a change, you move to the next one and the AI takes him to the bench.
-        /// </summary>
-        private void PickControlled(CoreMatch m, bool switchNow)
-        {
-            SetControlled(PlayerSwitch.Pick(m, Side.Home, Controlled, switchNow));
-        }
-
-        private void SetControlled(int index)
-        {
-            if (index == Controlled) return;
-            // The skater you leave stops: intents last until replaced, so he'd skate on otherwise.
-            _released = Controlled;
-            Controlled = index;
-            _pad = new PadControl();
         }
 
         private float ReplayUpdate(float dt)
@@ -404,7 +408,8 @@ namespace HockeyGM.Game
             var f = _curr;
             _big ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
             var phase = f.Phase == MatchPhase.Stoppage && f.Stoppage != StoppageReason.None ? $"  ({f.Stoppage})" : f.Phase == MatchPhase.Play ? "" : $"  ({f.Phase})";
-            GUILayout.Label($"{m.Setup.Away.Abbr} {f.AwayScore}  @  {m.Setup.Home.Abbr} {f.HomeScore}     {Hud.Period(f.Period, m.InShootout)}  {Hud.Clock(f.ClockLeft)}{phase}", _big);
+            GUILayout.Label($"{m.Setup.Away.Abbr} {f.AwayScore}  @  {m.Setup.Home.Abbr} {f.HomeScore}", _big);
+            GUILayout.Label($"{Hud.Period(f.Period, m.InShootout)}  {Hud.Clock(f.ClockLeft)}{phase}", _big);
             GUILayout.Label(Hud.Strength(m, Side.Home));
             if (Controlled < 0 || Current != Mode.Live) return;
             var me = m.Players[Controlled];
@@ -415,9 +420,10 @@ namespace HockeyGM.Game
                 var to = PassTarget;
                 line += to >= 0 ? $", pass to {MatchView.Label(m.Players[to].Setup)}" : _lastPad.AimAt != null ? ", pass into space" : "";
             }
+            if (_person.Receiving) line += _person.OneTimerCalled ? "  ONE-TIMER" : "  pass coming (shoot: one-timer)";
             if (_reader.StickMode) line += "  [skill stick]";
-            if (_pad.ShootHeld > 0 && m.Puck.Carrier == Controlled)
-                line += _pad.ShootHeld >= PadControl.SlapHoldTicks ? "  SLAP SHOT ready" : $"  drawing back {_pad.ShootHeld * 100 / PadControl.SlapHoldTicks}%";
+            if (_person.Pad.ShootHeld > 0 && m.Puck.Carrier == Controlled)
+                line += _person.Pad.ShootHeld >= PadControl.SlapHoldTicks ? "  SLAP SHOT ready" : $"  drawing back {_person.Pad.ShootHeld * 100 / PadControl.SlapHoldTicks}%";
             GUILayout.Label(line);
         }
 
@@ -442,7 +448,9 @@ namespace HockeyGM.Game
             var scale = Math.Max(1f, Screen.height / 900f);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             StickWidget(Screen.width / scale, Screen.height / scale);
-            GUILayout.BeginArea(new Rect(10, 10, 520, Screen.height / scale - 20));
+            // From above, the rink fills the middle of the screen: keep the words beside it.
+            var beside = Current != Mode.Menu && View != GameView.Broadcast;
+            GUILayout.BeginArea(new Rect(10, 10, beside ? Mathf.Clamp(Screen.width / scale / 2 - 530, 230, 520) : 520, Screen.height / scale - 20));
             if (Match != null) Scoreboard(Match);
             if (Status.Length > 0) GUILayout.Label(Status);
             switch (Current)
@@ -457,6 +465,10 @@ namespace HockeyGM.Game
                     GUILayout.BeginHorizontal();
                     GUILayout.Label("Periods:", GUILayout.Width(90));
                     PeriodMinutes = PeriodChoices[GUILayout.Toolbar(Math.Max(0, Array.IndexOf(PeriodChoices, PeriodMinutes)), PeriodChoices.Select(p => $"{p} min").ToArray())];
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Camera:", GUILayout.Width(90));
+                    View = (GameView)GUILayout.Toolbar((int)View, ViewNames);
                     GUILayout.EndHorizontal();
                     GUILayout.Label("Replay (your last live game, or a harness recording):");
                     RecordingPath = GUILayout.TextField(RecordingPath);
@@ -473,7 +485,7 @@ namespace HockeyGM.Game
                 case Mode.Live:
                     if (_help)
                     {
-                        GUILayout.Label("Mouse: aim with the cursor. Left pass (hold: saucer; no puck: poke). Right shoot (hold: draw back, long hold slap; no puck: one-timer).");
+                        GUILayout.Label("Mouse: aim with the cursor. Left pass (hold: saucer; no puck: poke). Right shoot (hold: draw back, long hold slap; pass coming: one-timer).");
                         GUILayout.Label("Middle held: skill stick. Move the mouse to move the blade: sweep to deke, pull back then flick forward to shoot; no puck, a flick pokes.");
                         GUILayout.Label("Keys: WASD skate, Space check, Shift protect, Ctrl backward, Q call for it, E/Tab switch, C lift, B block, R saucer, F poke. H hides this.");
                         GUILayout.Label("Pad: left stick skate, right stick skill stick, RT shoot, A pass, B check, X poke, Y call, LB lift, L3 protect, LT backward, RB switch.");
@@ -485,12 +497,12 @@ namespace HockeyGM.Game
                     foreach (var s in new[] { 0.25f, 1f, 4f, 16f })
                         if (GUILayout.Button($"{s}x", GUILayout.Width(50))) _speed = s;
                     GUILayout.EndHorizontal();
-                    var t = GUILayout.HorizontalSlider((float)_replayTick, 0, _cursor.TickCount, GUILayout.Width(500));
+                    var t = GUILayout.HorizontalSlider((float)_replayTick, 0, _cursor.TickCount, GUILayout.ExpandWidth(true));
                     if (Math.Abs(t - _replayTick) > 1) ScrubTo(t);
                     GUILayout.Label($"Tick {(int)_replayTick} / {_cursor.TickCount}");
                     break;
             }
-            GUILayout.Label("F1 overlay, F2 free camera (WASD, Q/E, right mouse), Esc menu");
+            GUILayout.Label("V camera, wheel zoom, F1 overlay, F2 free camera (WASD, Q/E, right mouse), Esc menu");
             GUILayout.EndArea();
         }
     }

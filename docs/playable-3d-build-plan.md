@@ -248,27 +248,50 @@ whose blend trees are keyed to the core's speeds and action timings) and before 
   If it isn't fun, tune controls, camera and physics before going on; the stages after this
   are the expensive ones.
 
-### Stage 9: Art and animation (runs alongside stages 10–12)
+### Stage 9: Art and animation
 
-This track is the long pole for 3D, so it starts as soon as the fun check passes (after stages
-10 and 12, by the order agreed at stage 8).
+Built in Blender (scripts in `match/art`, so every model can be rebuilt), one PR per part. The motions
+and their sources are in [hockey-motion-notes.md](hockey-motion-notes.md).
 
-- **Character:** one rigged skater model and one goalie model with equipment, scaled by
-  height and weight; team colours on jersey, socks, helmet and gloves; names and numbers
-  on the back (needs jersey numbers, see "Changes to HockeyManager").
-- **Locomotion:** a blend tree for skating forward, backward, crossovers, stops and glides,
-  driven by the core's velocity and acceleration, with foot planting.
-- **Upper body:** stick and hands by IK to the core's blade position, so the stick is always
-  where gameplay says it is. Action clips for each action from stage 3, timed to their phases.
-- **Goalie:** stance, shuffle, T-push, butterfly, recovery, and save poses with IK to the
-  puck (glove, blocker, pads, stick, paddle-down).
-- **Contact:** check, being checked, falls, getting up, board battles.
-- **Animation sources, in order of preference:** a hockey animation pack from the Unity Asset
-  Store if one fits; otherwise video-based motion capture (for example Move.ai or Rokoko Video)
-  of the actions you need; procedural IK covers the gaps. Generic packs (like Mixamo) cover
-  celebrations and the bench, not skating.
-- **Exit:** a replay with full animation has no visible stick-puck mismatch and no sliding feet
-  at normal speed.
+- **9a, the models:** one rigged skater and one goalie with equipment (helmet, visor or cage, gloves,
+  pants, socks, skates, stick; pads, blocker, trapper, mask), scaled by height and weight. Separate
+  material slots for every piece the customization stage colours, and UVs laid out for patterns, crests,
+  names and numbers.
+- **9b, movement and blending:** a skating blend space (glide, stride, crossover, tight turn, backward
+  C-cuts, stops, pivots) driven by the core's velocity and acceleration. One stride clock shared by all
+  the skating motions, so blends never slide or pop a foot; edges and lean come from the real force.
+- **9c, the upper body:** shots, passes, pokes, checks and dekes layered over the legs, each timed to its
+  windup, release and recovery in `ActionSpec`; hands and stick by IK to the core's blade, always.
+- **9d, the goalie and contact:** stance, shuffle, T-push, butterfly, slide, recovery and saves; checks,
+  falls and getting up.
+- **Exit:** a replay with full animation has no visible stick-puck mismatch and no sliding feet at
+  normal speed.
+
+### Stage 9.5: Menus and heads-up display
+
+A proper interface in place of the debug text: a score bug, the clock and penalties, who you control and
+who a pass goes to, shot power, line changes, stoppage and goal banners; main menu, team select,
+settings (camera, controls, difficulty, period length), pause, and the box score between periods.
+
+- **Exit:** a whole game from launch to the final box score without seeing debug text.
+
+### Stage 9.6: Team customization
+
+From the owner: unique logos and uniforms, taking after the NHL games' uniform editor and Call of Duty's
+emblem editor.
+
+- **Logo editor:** layers of shapes, letters and symbols that move, scale, rotate, flip, reorder, group
+  and mirror, each with a solid or gradient fill, outline and transparency.
+- **Uniform editor:** home, away and third. Jersey (base, yoke, sleeves, hem, collar, stripe and pattern
+  sets, crest and shoulder patches, number and name font), socks, pants, gloves, helmet, skates, tape
+  and stick; goalie pads, blocker, trapper and mask. Patterns take their own colours, gradients and
+  transparency, and team colour schemes apply to everything at once.
+- **Saved as data, not pictures:** a small JSON design (layers and choices) drawn the same way by the web
+  app and by Unity, so it fits the league document and Render's bandwidth. It extends the contract's
+  team `colors`.
+- **Failure checks:** the two teams can always be told apart on the ice; numbers stay readable; a design
+  has a size and layer limit.
+- **Exit:** a design made in the editor looks the same on the web and on the ice.
 
 ### Stage 10: Tactics, special teams, archetypes and the full goalie (done)
 

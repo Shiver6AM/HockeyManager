@@ -199,6 +199,10 @@ namespace HockeyGM.Match.Tests
     /// <summary>Stage 3: skating, bodies, sticks, puck control and actions inside a real match.</summary>
     public class SkaterPhysicsTests
     {
+        private readonly Xunit.Abstractions.ITestOutputHelper _out;
+
+        public SkaterPhysicsTests(Xunit.Abstractions.ITestOutputHelper output) => _out = output;
+
         private const double Mph = 0.44704;
 
         /// <summary>A match at the start of play with every skater parked out of the way along the far boards.</summary>
@@ -340,6 +344,52 @@ namespace HockeyGM.Match.Tests
             Run(mm, 120, _ => Intent(s, SkaterIntent.Skate(new Vec2(-1, 0), 1)));
             var stopped = mm.Players[s.Index];
             Assert.True(stopped.Position.X - x0 < s.Skating.StoppingDistance(v0, 100) + 1.5 || stopped.Velocity.X < 0);
+        }
+
+        /// <summary>
+        /// From the owner's playtest: the skater a person steers must go where he's told. At speed, a new
+        /// direction is taken up in half a second or so, and turning right round is stop-and-go rather than
+        /// a wide loop. The same request from the AI keeps real momentum.
+        /// </summary>
+        [Theory]
+        [InlineData(45, 0.3)]
+        [InlineData(90, 0.55)]
+        [InlineData(130, 0.75)]
+        [InlineData(180, 1.0)]
+        public void ASkaterAPersonSteersGoesWhereHeIsTold(int degrees, double within)
+        {
+            (double time, double drift, double faced) Turn(IntentButtons b)
+            {
+                var m = Ready();
+                var p = Skater(m, Side.Home);
+                Place(p, new Vec2(-15, -4));
+                void Clear() // nobody in his way
+                {
+                    foreach (var q in m.Players.Where(q => q.OnIce && q != p && !q.IsGoalie)) Place(q, new Vec2(-27 + q.Index % 10, 12));
+                    m.Puck.Position = new Vec3(-28, 0, 0);
+                    m.Puck.Velocity = Vec3.Zero;
+                }
+                for (var t = 0; t < 120; t++) { Clear(); m.Step(Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1, b))); }
+                Assert.True(p.Velocity.Length > 5, $"only {p.Velocity.Length:0.0} m/s");
+                var from = p.Position;
+                var want = Vec2.FromAngle(degrees * Math.PI / 180);
+                double time = -1, faced = -1, drift = 0;
+                for (var t = 1; t <= 180 && time < 0; t++)
+                {
+                    Clear();
+                    m.Step(Intent(p, SkaterIntent.Skate(want, 1, b)));
+                    drift = Math.Max(drift, p.Position.X - from.X);
+                    if (faced < 0 && Math.Abs(Skating.AngleBetween(Vec2.FromAngle(p.Facing), want)) < 0.35) faced = t / 60.0;
+                    if (p.Velocity.Length > 1.5 && Math.Abs(Skating.AngleBetween(p.Velocity, want)) < 0.35) time = t / 60.0;
+                }
+                return (time, drift, faced);
+            }
+            var person = Turn(IntentButtons.Direct);
+            var ai = Turn(IntentButtons.None);
+            _out.WriteLine($"{degrees} deg: person {person.time:0.00}s (faces it in {person.faced:0.00}s, {person.drift:0.0} m on), AI {ai.time:0.00}s ({ai.drift:0.0} m on)");
+            Assert.InRange(person.time, 0, within);
+            Assert.InRange(person.faced, 0, 0.5);
+            Assert.True(ai.time < 0 || person.time < ai.time);
         }
 
         [Fact]

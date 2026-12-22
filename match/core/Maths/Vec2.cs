@@ -34,8 +34,8 @@ namespace HockeyGM.Match.Maths
 
         public static double Dot(Vec2 a, Vec2 b) => a.X * b.X + a.Y * b.Y;
         public static double Distance(Vec2 a, Vec2 b) => (a - b).Length;
-        public static Vec2 FromAngle(double radians) => new Vec2(Math.Cos(radians), Math.Sin(radians));
-        public double Angle => Math.Atan2(Y, X);
+        public static Vec2 FromAngle(double radians) => new Vec2(DetMath.Cos(radians), DetMath.Sin(radians));
+        public double Angle => DetMath.Atan2(Y, X);
 
         public static Vec2 operator +(Vec2 a, Vec2 b) => new Vec2(a.X + b.X, a.Y + b.Y);
         public static Vec2 operator -(Vec2 a, Vec2 b) => new Vec2(a.X - b.X, a.Y - b.Y);
