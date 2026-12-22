@@ -448,6 +448,31 @@ and assists low: that's for stage 11.
   `HockeyGM.exe -smoke <folder>` clicks through it all with a pretend mouse, plays a game to its final box score,
   opens the replay, and writes pictures and result.txt.
 
+## Team designs (stage 9.6)
+
+- **A design is data** (`TeamDesign` in the schema): a palette of 2 to 8 colours, a logo and a second one, and home, away
+  and third uniforms down to the tape. A colour is `#rrggbb` or the palette's number ("0" to "7"), so changing a team
+  colour changes everything that uses it. Usually 2 to 6 KB; never over 32.
+- **The library** is `packages/sim-core/src/design-parts.json` and its twin in `unity/Assets/Match/Resources/Design`: 71
+  shapes, the 32 clubs' marks, 7 fonts, 18 patterns, yokes, pad styles, kits and colour schemes. `art/build_parts.py`
+  makes both, from `tools/logo-svgs.tsx`'s export of the web app's logos; never edit them by hand.
+- **Drawn twice, the same:** `core/Design` (`Artist`, `Kit`, and `Raster`, which paints it) and `sim-core/src/design.ts`
+  (the same steps, to SVG). `fixtures/design/everything.draw.txt` is what both must come to: change one side, change the
+  other. `npm run match -- design <design.json> --parts <parts.json> --out <png>` lays a uniform out flat.
+- **In the game:** `TeamKit` paints a uniform and each player's name and number for the models, whose texture layout is in
+  `art/build_models.py`. The home logo is at centre ice. Without a design a club gets its own colours, mark and one of
+  the kits.
+- **The editor** (main menu, Design a team; `Ui/Studio*.cs`, `LayerCanvas`, `KitStage`): layers of shapes, marks and
+  letters to move, stretch, turn, flip, mirror, group and reorder; solid, faded, glowing and see-through fills; every
+  piece of the uniform with a player wearing it beside you; undo; and a code to copy and paste designs with. Designs are
+  kept in the game's own folder (`persistentDataPath/designs`), one file a team. Its logic (`LayerBench`,
+  `DesignHistory`, `DesignCode`) is in the core.
+- **Fair play** (`KitCheck`): the visitors change if the two teams look alike, down to plain white or black; a number that
+  can't be read is painted in one that can; a broken or oversized design is refused and the club's default worn.
+- **Checks:** `DesignTests` (both renderers, any two teams told apart, numbers, the editor's logic) and
+  `design.test.ts`; `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
+  a logo and a jersey with the pretend mouse.
+
 ## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.

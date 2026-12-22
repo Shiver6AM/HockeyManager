@@ -42,6 +42,7 @@ namespace HockeyGM.Game
                     var team = home ? setup.Home : setup.Away;
                     if (t.All.Any(o => o.Abbr == team.Abbr)) continue;
                     t.All.Add(team);
+                    Designs.Wear(team);
                     t._where.Add((t._files.Count - 1, home));
                 }
             }
@@ -54,6 +55,24 @@ namespace HockeyGM.Game
             return t;
         }
 
+        /// <summary>A team as it comes with the game.</summary>
+        private TeamSetup Fresh(int i)
+        {
+            var s = ContractJson.ReadSetup(_files[_where[i].File]);
+            return _where[i].Home ? s.Home : s.Away;
+        }
+
+        /// <summary>What a team wore before anyone changed it.</summary>
+        public TeamDesign Original(int i) => Designs.For(Fresh(i));
+
+        /// <summary>Its saved design has changed.</summary>
+        public void Dress(int i)
+        {
+            var t = Fresh(i);
+            Designs.Wear(t);
+            (All[i].Design, All[i].Colors) = (t.Design, t.Colors);
+        }
+
         public int IndexOf(string abbr) => All.FindIndex(t => t.Abbr == abbr);
 
         /// <summary>An exhibition between two of the teams, by the regular-season rules. Fresh copies: a match owns its setup.</summary>
@@ -62,8 +81,8 @@ namespace HockeyGM.Game
             if (home == away) throw new ArgumentException("A team can't play itself");
             TeamSetup Copy(int i)
             {
-                var s = ContractJson.ReadSetup(_files[_where[i].File]);
-                var t = _where[i].Home ? s.Home : s.Away;
+                var t = Fresh(i);
+                Designs.Wear(t);
                 t.BackToBack = false;
                 return t;
             }

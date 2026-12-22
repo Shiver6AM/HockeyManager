@@ -79,6 +79,9 @@ namespace HockeyGM.Match.Contract
         public string Abbr { get; set; } = "";
         /// <summary>Primary and secondary colour, as #rrggbb.</summary>
         public List<string> Colors { get; set; } = new List<string>();
+        /// <summary>Its logo and uniforms, if it has made its own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TeamDesign? Design { get; set; }
         public Tactics Tactics { get; set; } = new Tactics();
         public LinesSetup Lines { get; set; } = new LinesSetup();
         public string StartingGoalie { get; set; } = "";

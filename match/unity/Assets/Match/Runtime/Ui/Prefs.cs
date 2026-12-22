@@ -30,6 +30,9 @@ namespace HockeyGM.Game
         public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
         public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
 
+        /// <summary>Your team wears its third jersey.</summary>
+        public static bool Third { get => Get("third", 0, 1) == 1; set => Set("third", value ? 1 : 0); }
+
         private static int Get(string key, int fallback, int most) => Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 0, most);
 
         private static void Set(string key, int value)

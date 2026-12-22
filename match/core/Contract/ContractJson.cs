@@ -78,7 +78,10 @@ namespace HockeyGM.Match.Contract
 
         public static string Write(MatchResult result) => JsonConvert.SerializeObject(result, Options);
 
-        private static T Read<T>(string json) where T : class =>
+        /// <summary>Any piece of the contract, on one line.</summary>
+        internal static string WriteAny(object piece) => JsonConvert.SerializeObject(piece, Formatting.None, Options);
+
+        internal static T Read<T>(string json) where T : class =>
             JsonConvert.DeserializeObject<T>(json, Options) ?? throw new FormatException($"Empty {typeof(T).Name}");
 #else
         public static readonly JsonSerializerOptions Options = new JsonSerializerOptions
@@ -92,7 +95,12 @@ namespace HockeyGM.Match.Contract
 
         public static string Write(MatchResult result) => JsonSerializer.Serialize(result, Options);
 
-        private static T Read<T>(string json) where T : class =>
+        private static readonly JsonSerializerOptions Tight = new JsonSerializerOptions(Options) { WriteIndented = false, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+        /// <summary>Any piece of the contract, on one line.</summary>
+        internal static string WriteAny(object piece) => JsonSerializer.Serialize(piece, piece.GetType(), Tight);
+
+        internal static T Read<T>(string json) where T : class =>
             JsonSerializer.Deserialize<T>(json, Options) ?? throw new FormatException($"Empty {typeof(T).Name}");
 #endif
 
@@ -109,6 +117,11 @@ namespace HockeyGM.Match.Contract
             CheckHeader(doc.Kind, doc.SchemaVersion, "MatchResult");
             return doc;
         }
+
+        /// <summary>A team's design on its own, for saving and sharing.</summary>
+        public static string Write(TeamDesign design) => WriteAny(design);
+
+        public static TeamDesign ReadDesign(string json) => Read<TeamDesign>(json);
 
         private static void CheckHeader(string kind, int version, string expected)
         {

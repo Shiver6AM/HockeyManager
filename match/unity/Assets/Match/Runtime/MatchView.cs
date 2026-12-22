@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Design;
 using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Sim;
@@ -28,9 +29,8 @@ namespace HockeyGM.Game
         /// <summary>The side of each goalie, -1 for skaters.</summary>
         private int[] _goalies = Array.Empty<int>();
         /// <summary>What the teams wear in this game.</summary>
-        public Color HomeColour { get; private set; }
-        public Color HomeTrim { get; private set; }
-        public Color AwayColour { get; private set; }
+        public TeamKit Home { get; private set; } = null!;
+        public TeamKit Away { get; private set; } = null!;
         private Side[] _sides = Array.Empty<Side>();
         /// <summary>Whose names show on the ice.</summary>
         public Names Named = Names.Everyone;
@@ -58,26 +58,14 @@ namespace HockeyGM.Game
             return view;
         }
 
-        /// <summary>The team's own second colour where it stands out from the jersey, or else plain white or black.</summary>
-        private static Color Trim(Color jersey, System.Collections.Generic.List<string> colours)
-        {
-            foreach (var c in colours)
-                if (Shapes.Parse(c, jersey) is var other && Distance(jersey, other) > 0.45f) return other;
-            return jersey.grayscale > 0.55f ? new Color(0.1f, 0.1f, 0.1f) : Color.white;
-        }
-
         private void Bind(CoreMatch match)
         {
-            var home = Shapes.Parse(match.Setup.Home.Colors.Count > 0 ? match.Setup.Home.Colors[0] : null, new Color(0.15f, 0.3f, 0.8f));
-            var away = Shapes.Parse(match.Setup.Away.Colors.Count > 0 ? match.Setup.Away.Colors[0] : null, new Color(0.8f, 0.15f, 0.15f));
-            // Two dark or two similar colours are hard to tell apart: the away side wears its second colour, or white.
-            if (Distance(home, away) < 0.35f)
-                away = Shapes.Parse(match.Setup.Away.Colors.Count > 1 ? match.Setup.Away.Colors[1] : null, Color.white);
-            if (Distance(home, away) < 0.35f) away = Color.white;
-
-            var homeTrim = Trim(home, match.Setup.Home.Colors);
-            (HomeColour, HomeTrim, AwayColour) = (home, homeTrim, away);
-            var awayTrim = Trim(away, match.Setup.Away.Colors);
+            // The visitors change if the two could be mixed up, and numbers that can't be read are swapped for ones that can.
+            var (hd, ad) = (Designs.For(match.Setup.Home), Designs.For(match.Setup.Away));
+            var (home, away) = KitCheck.Choose(Designs.Parts, hd, ad);
+            Home = new TeamKit(hd, KitCheck.WithReadableNumber(Designs.Parts, hd, home), match.Setup.Home.Name);
+            Away = new TeamKit(ad, KitCheck.WithReadableNumber(Designs.Parts, ad, away), match.Setup.Away.Name);
+            var numbers = new[] { KitCheck.Numbers(match.Setup.Home), KitCheck.Numbers(match.Setup.Away) };
             var font = Resources.Load<Font>("UI/Oswald-Medium") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _figures = new SkaterFigure[match.Players.Count];
             _heights = new float[match.Players.Count];
@@ -86,11 +74,10 @@ namespace HockeyGM.Game
             for (var i = 0; i < match.Players.Count; i++)
             {
                 var p = match.Players[i];
-                var colour = p.Side == Side.Home ? home : away;
-                var trim = p.Side == Side.Home ? homeTrim : awayTrim;
                 _heights[i] = (float)p.BodyHeight;
                 _goalies[i] = p.IsGoalie ? (int)p.Side : -1;
-                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), colour, trim, transform, font);
+                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), transform, font);
+                (p.Side == Side.Home ? Home : Away).Dress(_figures[i].Model, p.Setup.LastName, numbers[(int)p.Side][p.Id].ToString());
             }
 
             _puck = new GameObject("Puck").transform;
@@ -122,6 +109,18 @@ namespace HockeyGM.Game
             _snow.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Lines();
         }
 
+        private void Update()
+        {
+            Home.Step();
+            Away.Step();
+        }
+
+        private void OnDestroy()
+        {
+            Home?.Dispose();
+            Away?.Dispose();
+        }
+
         private void SizePuck(float across)
         {
             across = Mathf.Max(across, (float)(2 * PuckState.Radius));
@@ -134,8 +133,6 @@ namespace HockeyGM.Game
 
         /// <summary>His number if he has one (HockeyManager doesn't assign them yet), else his last name.</summary>
         public static string Label(PlayerSetup p) => p.Number?.ToString() ?? (string.IsNullOrEmpty(p.LastName) ? p.Pos : p.LastName);
-
-        private static float Distance(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
 
         /// <summary>Draw <paramref name="t"/> of the way from frame a to frame b (0..1).</summary>
         /// <param name="controlled">The skater you control (ringed in yellow), or -1.</param>

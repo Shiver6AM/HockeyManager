@@ -342,6 +342,33 @@ namespace HockeyGM.Game
             Hands(i);
         }
 
+        /// <summary>A skater standing for his picture: upright, arms clear of his sweater, the stick in one hand beside him.</summary>
+        public void Stand(float time)
+        {
+            var breath = Mathf.Sin(time * 1.6f);
+            var top = _hand > 0 ? 1 : 0; // shoots left: the stick is in his right hand
+            _m.MoveHips(_m.Rest(Bone.Hips) + new Vector3(0, SkateHeight - _m.Rest(Bone.FootL).y - 0.02f, 0));
+            var trunk = Quaternion.Euler(3 + 0.6f * breath, 0, 0);
+            foreach (var b in new[] { Bone.Hips, Bone.Spine, Bone.Chest, Bone.Neck, Bone.Head, Bone.ShoulderL, Bone.ShoulderR }) _m.Turn(b, b == Bone.Hips || b == Bone.Head ? Quaternion.identity : trunk);
+            for (var k = 0; k < 2; k++)
+            {
+                var side = k == 0 ? -1 : 1;
+                Plant(k, new Vector3(side * 0.17f, 0, 0.02f), Quaternion.Euler(0, side * 12, 0), new Vector3(side * 0.2f, 0.1f, 1), null);
+                var (arm, fore, hand) = k == 0 ? (Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
+                var shoulder = _m.At(arm);
+                if (k != top)
+                {
+                    _m.Reach(arm, fore, hand, shoulder + new Vector3(side * 0.23f, -0.47f, 0.05f), new Vector3(side * 0.6f, 0, -1));
+                    continue;
+                }
+                var grip = shoulder + new Vector3(side * 0.30f, -0.30f, 0.22f);
+                var heel = new Vector3(grip.x + side * 0.10f, 0.045f, grip.z + 0.10f);
+                var line = (grip - heel).normalized;
+                _m.LayStick(heel + line * StickLength, heel, _hand);
+                Grip(arm, fore, hand, grip, -line, side);
+            }
+        }
+
         /// <summary>Put a skate on (or over) the ice and bend the leg to it.</summary>
         private void Plant(int k, Vector3 contact, Quaternion foot, Vector3 knee, Vector3? front)
         {

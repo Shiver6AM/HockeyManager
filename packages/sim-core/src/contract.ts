@@ -13,6 +13,10 @@ export type Side = 'home' | 'away';
 export type Color = string;
 export type Unit = string[];
 export type Position = 'C' | 'LW' | 'RW' | 'D' | 'G';
+/**
+ * #rrggbb, or a place in the palette (0 to 7).
+ */
+export type DesignColor = string;
 export type Strength = 'EV' | 'PP' | 'SH' | 'EN';
 export type InjurySeverity = 'day-to-day' | 'short-term' | 'medium-term' | 'long-term' | 'season-ending';
 
@@ -96,6 +100,7 @@ export interface TeamSetup {
    */
   backToBack: boolean;
   players: PlayerSetup[];
+  design?: TeamDesign;
 }
 export interface Tactics {
   forecheck: 'aggressive' | 'balanced' | 'trap';
@@ -197,6 +202,265 @@ export interface GoalieRatings {
   positioning: number;
   rebounds: number;
   mental: number;
+}
+/**
+ * A team's logo and uniforms as data (docs in match/README.md). Drawn from match/art/build_parts.py's library by the web app and by Unity.
+ */
+export interface TeamDesign {
+  version: 1;
+  /**
+   * The team's colour scheme, 2 to 8 colours. Everything else can refer to these by position.
+   */
+  palette: Color[];
+  /**
+   * @maxItems 40
+   */
+  logo: DesignLayer[];
+  /**
+   * The second logo, for shoulders and so on.
+   *
+   * @maxItems 40
+   */
+  alt?: DesignLayer[];
+  home: Uniform;
+  away: Uniform;
+  third: Uniform;
+}
+/**
+ * One shape, mark or piece of text. A logo is 100 x 100 with y down; on cloth the units are centimetres.
+ */
+export interface DesignLayer {
+  /**
+   * A shape's id, mark.XXX for a team's mark, or text.
+   */
+  shape: string;
+  text?: string;
+  /**
+   * A font's id.
+   */
+  font?: string;
+  /**
+   * Text: how far round a circle it runs, degrees; up in the middle when positive.
+   */
+  bend?: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /**
+   * Turned clockwise, degrees.
+   */
+  r?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  /**
+   * Drawn again on the other side of the middle.
+   */
+  mirror?: boolean;
+  fill: DesignFill;
+  line?: DesignLine;
+  opacity?: number;
+  /**
+   * Layers with the same number move together in the editor.
+   */
+  group?: number;
+  /**
+   * Jersey art: where it is. x and y start from the middle of the front or back at the collar, or the outside of the sleeve at the shoulder.
+   */
+  on?: 'front' | 'back' | 'sleeves';
+}
+/**
+ * A colour or a gradient of two.
+ */
+export interface DesignFill {
+  kind: 'solid' | 'linear' | 'radial' | 'none';
+  a: DesignColor;
+  b?: DesignColor;
+  /**
+   * Linear: which way it runs, degrees clockwise from left to right.
+   */
+  angle?: number;
+  aOpacity?: number;
+  bOpacity?: number;
+}
+/**
+ * An outline.
+ */
+export interface DesignLine {
+  color: DesignColor;
+  width: number;
+}
+/**
+ * Everything a team wears for one game.
+ */
+export interface Uniform {
+  name: string;
+  jersey: JerseyDesign;
+  socks: SockDesign;
+  /**
+   * Side: a stripe down the outside of the leg.
+   */
+  pants: {
+    base: DesignFill;
+    side?: DesignFill;
+  };
+  /**
+   * Rolls: the padding across the fingers.
+   */
+  gloves: {
+    base: DesignColor;
+    cuff: DesignColor;
+    rolls: DesignColor;
+  };
+  helmet: DesignColor;
+  skates: DesignColor;
+  holders: DesignColor;
+  /**
+   * Shaft and blade tape.
+   */
+  stick: {
+    shaft: DesignColor;
+    tape: DesignColor;
+  };
+  goalie: GoalieDesign;
+}
+/**
+ * The jersey, in centimetres on the cloth.
+ */
+export interface JerseyDesign {
+  base: DesignFill;
+  sleeves?: DesignFill;
+  collar: DesignColor;
+  /**
+   * The shoulders in another colour.
+   */
+  yoke?: {
+    /**
+     * A yoke's id.
+     */
+    style: string;
+    fill: DesignFill;
+  };
+  /**
+   * At most 16.
+   */
+  stripes: DesignStripe[];
+  pattern?: DesignPattern;
+  /**
+   * On the chest.
+   */
+  crest: {
+    art: 'logo' | 'alt' | 'name' | 'none';
+    size: number;
+    y: number;
+    line?: DesignLine;
+  };
+  /**
+   * Patches.
+   */
+  shoulders: {
+    art: 'logo' | 'alt' | 'none';
+    size: number;
+  };
+  /**
+   * On the back, and the sleeves if asked.
+   */
+  number: {
+    /**
+     * A font's id.
+     */
+    font: string;
+    fill: DesignFill;
+    line?: DesignLine;
+    line2?: DesignLine;
+    /**
+     * Height on the back, cm.
+     */
+    size: number;
+    sleeves: boolean;
+  };
+  /**
+   * Across the shoulders.
+   */
+  name: {
+    /**
+     * A font's id.
+     */
+    font: string;
+    fill: DesignColor;
+    line?: DesignLine;
+    size: number;
+  };
+  /**
+   * @maxItems 24
+   */
+  art?: DesignLayer[];
+}
+/**
+ * A band round the cloth.
+ */
+export interface DesignStripe {
+  on: 'body' | 'sleeves';
+  /**
+   * Its middle, per cent of the way up from the hem or cuff.
+   */
+  at: number;
+  /**
+   * Centimetres.
+   */
+  size: number;
+  fill: DesignFill;
+}
+/**
+ * A repeated tile.
+ */
+export interface DesignPattern {
+  /**
+   * A pattern's id.
+   */
+  id: string;
+  on: 'body' | 'sleeves' | 'all';
+  size: number;
+  angle: number;
+  fill: DesignFill;
+  opacity?: number;
+}
+/**
+ * Socks.
+ */
+export interface SockDesign {
+  base: DesignFill;
+  /**
+   * At most 16.
+   */
+  stripes?: DesignStripe[];
+  pattern?: DesignPattern;
+}
+/**
+ * What only the goalie wears.
+ */
+export interface GoalieDesign {
+  /**
+   * A pad style's id.
+   */
+  style: string;
+  base: DesignColor;
+  one: DesignColor;
+  two: DesignColor;
+  cage: DesignColor;
+  /**
+   * Art: a logo on both sides. Layers: anything else, centimetres from the middle of the crown.
+   */
+  mask: {
+    base: DesignFill;
+    chin: DesignColor;
+    art: 'logo' | 'alt' | 'none';
+    pattern?: DesignPattern;
+    /**
+     * At most 16.
+     */
+    layers?: DesignLayer[];
+  };
 }
 export interface MatchResult {
   kind: 'MatchResult';

@@ -180,6 +180,7 @@ namespace HockeyGM.Game
             if (!Application.isPlaying) return;
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
+            Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Application.persistentDataPath, "designs");
             var ui = GameUi.Attach(this);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
         }
@@ -235,6 +236,8 @@ namespace HockeyGM.Game
         {
             Stop();
             var setup = LoadSetup();
+            Designs.Wear(setup.Home);
+            Designs.Wear(setup.Away);
             setup.Difficulty = "pro";
             setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             Match = new CoreMatch(setup);
@@ -331,7 +334,8 @@ namespace HockeyGM.Game
         private void Show(CoreMatch m)
         {
             _view = MatchView.Build(m, transform);
-            _arena?.Dress(_view.HomeColour, _view.HomeTrim, _view.AwayColour);
+            _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth);
+            _rink?.Dress(_view.Home.Design);
             _curr.Capture(m);
             _prev.CopyFrom(_curr);
             _accumulator = 0;

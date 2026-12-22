@@ -69,7 +69,9 @@ namespace HockeyGM.Game.Editor
         private static void Strip(string dir, string name, Camera cam, bool goalie, float every, Func<float, MotionInput> at, float settle = 1.2f, ActionKind action = ActionKind.None)
         {
             var sheet = new Texture2D(Wide * Frames, High * 2, TextureFormat.RGB24, false);
-            var fig = new SkaterFigure(name, goalie, 1, 1.85f, 0.4f, new Color(0.75f, 0.08f, 0.12f), new Color(0.95f, 0.95f, 0.95f), new GameObject("Men").transform, null);
+            var fig = new SkaterFigure(name, goalie, 1, 1.85f, 0.4f, new GameObject("Men").transform, null);
+            var design = Designs.Parts.Default("REG", new[] { "#c8102e", "#0033a0" });
+            new TeamKit(design, design.Home, "Pats").Dress(fig.Model, "Coleford", goalie ? "31" : "19", now: true);
             fig.Show(true);
             fig.Label.gameObject.SetActive(false);
             var spec = ActionSpec.Of(action);

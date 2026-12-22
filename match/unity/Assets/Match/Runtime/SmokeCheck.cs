@@ -19,6 +19,7 @@ namespace HockeyGM.Game
     public sealed class SmokeCheck : MonoBehaviour
     {
         private string _errors = "";
+        private float _slowest;
         private MatchApp _app = null!;
         private GameUi _ui = null!;
         private string _dir = "";
@@ -40,6 +41,10 @@ namespace HockeyGM.Game
             Application.logMessageReceived += (text, _, type) =>
             {
                 if (type == LogType.Error || type == LogType.Exception) _errors += text + "\n";
+                if (type != LogType.Exception) return;
+                // The check itself may have stopped: say so rather than wait for ever.
+                File.WriteAllText(Path.Combine(_dir, "result.txt"), $"stopped by an exception\n{_errors}");
+                Application.Quit(1);
             };
             StartCoroutine(Check());
         }
@@ -68,6 +73,12 @@ namespace HockeyGM.Game
                 _errors += $"no \"{button}\" button on {_ui.Screens.Open}\n";
                 yield break;
             }
+            if (b.GetFirstAncestorOfType<ScrollView>() is { } scroll)
+            {
+                scroll.ScrollTo(b);
+                yield return null;
+                yield return null;
+            }
             var c = b.worldBound.center;
             var panel = _ui.Root.panel.visualTree.worldBound;
             var at = new Vector2(c.x / panel.width * Screen.width, (1 - c.y / panel.height) * Screen.height);
@@ -85,6 +96,73 @@ namespace HockeyGM.Game
             if (!ok) _errors += $"expected {what}, but {_ui.Screens.Open} is open and the app is in {_app.Current}\n";
         }
 
+        /// <summary>Drag the pretend mouse over an element, from and to parts of its width and height.</summary>
+        private IEnumerator Drag(VisualElement e, Vector2 from, Vector2 to)
+        {
+            var (r, panel) = (e.worldBound, _ui.Root.panel.visualTree.worldBound);
+            Vector2 At(Vector2 p) => new Vector2((r.x + p.x * r.width) / panel.width * Screen.width, (1 - (r.y + p.y * r.height) / panel.height) * Screen.height);
+            var mouse = Mouse.current ?? InputSystem.AddDevice<Mouse>();
+            for (var i = -1; i <= 7; i++)
+            {
+                var at = At(Vector2.Lerp(from, to, Mathf.Clamp01(i / 5f)));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, i >= 0 && i < 7));
+                yield return null;
+                yield return null;
+            }
+        }
+
+        /// <summary>Make a logo and a jersey the way a person would, and see that the team wears them.</summary>
+        private IEnumerator Design()
+        {
+            yield return Click("Design a team");
+            var studio = _ui.Screens.Studio;
+            Expect(studio != null, "the team editor");
+            if (studio == null) yield break;
+            yield return Picture("design-kits");
+            yield return Click("Logo");
+            yield return Click("Clear all");
+            yield return Click("Shape");
+            yield return Picture("design-library");
+            yield return Click("Heater shield");
+            yield return Drag(_ui.Root.Q("canvas"), new Vector2(0.5f, 0.5f), new Vector2(0.505f, 0.62f));
+            var l = studio.Design.Logo[0];
+            Expect(l.X == 50 && Math.Abs(l.Y - 62) < 1.5, $"the shield to move down the middle (it's at {l.X}, {l.Y})");
+            yield return Click("Fade");
+            yield return Click("Shape");
+            yield return Click("Wolf head");
+            yield return Click("Letters");
+            yield return Picture("design-logo");
+            Expect(studio.Design.Logo.Count == 3, "three layers");
+            yield return Click("Undo");
+            Expect(studio.Design.Logo.Count == 2, "undo to take the letters away");
+            yield return Click("Redo");
+            yield return Click("Home");
+            foreach (var part in Studio.PartNames)
+            {
+                yield return Click(part);
+                if (part == "Jersey pattern") yield return Click("Diamonds");
+                if (part == "Jersey art")
+                {
+                    yield return Click("Shape");
+                    yield return Click("Lightning bolt");
+                }
+                yield return Picture("design-" + part.ToLowerInvariant().Replace(",", "").Replace(' ', '-'));
+            }
+            yield return Click("palette 0");
+            yield return Picture("design-mixer");
+            // Drag a slider and look for the longest frame: painting must not hold the editor up.
+            yield return Click("Jersey stripes");
+            yield return Drag(_ui.Root.Q<Slider>(), new Vector2(0.1f, 0.5f), new Vector2(0.6f, 0.5f));
+            for (var t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                _slowest = Mathf.Max(_slowest, Time.unscaledDeltaTime * 1000);
+            }
+            yield return Click("Done");
+            Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the team editor");
+            Expect(Designs.Saved("REG")?.Logo.Count == 3, "the design to be kept");
+        }
+
         private IEnumerator Check()
         {
             Directory.CreateDirectory(_dir);
@@ -99,6 +177,7 @@ namespace HockeyGM.Game
                 yield return Click("Back");
                 Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu");
             }
+            yield return Design();
             yield return Click("Play a game");
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup");
             yield return Picture("menu-matchup");
@@ -155,7 +234,7 @@ namespace HockeyGM.Game
             Expect(_app.Current == MatchApp.Mode.Menu && _ui.Screens.Open == Screens.Page.Main, "the main menu after the replay");
             yield return new WaitForSeconds(0.5f);
             File.WriteAllText(Path.Combine(_dir, "result.txt"),
-                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second\nerrors: {(_errors == "" ? "none" : _errors)}\n");
+                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_slowest:0} ms at most for a frame while a uniform is painted\nerrors: {(_errors == "" ? "none" : _errors)}\n");
             Application.Quit();
         }
     }
