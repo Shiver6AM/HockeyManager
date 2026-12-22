@@ -1,0 +1,316 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using HockeyGM.Match.Contract;
+using HockeyGM.Match.Design;
+using UnityEngine;
+
+namespace HockeyGM.Game
+{
+    /// <summary>The design library, the designs people have made on this computer, and pictures of logos.</summary>
+    public static class Designs
+    {
+        private static DesignParts? _parts;
+        private static readonly Dictionary<string, Texture2D> Logos = new Dictionary<string, Texture2D>();
+
+        public static DesignParts Parts => _parts ??= DesignParts.Read(Resources.Load<TextAsset>("Design/parts").text);
+
+        /// <summary>Where designs are kept, one file a team; null keeps nothing (tests).</summary>
+        public static string? Folder = null;
+
+        private static string? PathOf(string abbr) => Folder == null ? null : Path.Combine(Folder, abbr + ".json");
+
+        /// <summary>A sound design for this team: its own, or the one everybody starts with.</summary>
+        public static TeamDesign For(TeamSetup t)
+        {
+            if (t.Design != null)
+            {
+                var errors = KitCheck.Errors(t.Design, Parts);
+                if (errors.Count == 0) return t.Design;
+                Debug.LogWarning($"{t.Abbr}'s design can't be used: {string.Join("; ", errors)}");
+            }
+            return Parts.Default(t.Abbr, t.Colors);
+        }
+
+        /// <summary>The design made here for a team, or null.</summary>
+        public static TeamDesign? Saved(string abbr)
+        {
+            var path = PathOf(abbr);
+            if (path == null || !File.Exists(path)) return null;
+            try
+            {
+                return Read(File.ReadAllText(path), out _);
+            }
+            catch (IOException e)
+            {
+                Debug.LogWarning($"Can't read {path}: {e.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>A design from text, or null and what's wrong with it.</summary>
+        public static TeamDesign? Read(string json, out string problem)
+        {
+            problem = "";
+            try
+            {
+                if (json.Length > KitCheck.Bytes) throw new FormatException("it's too long");
+                var d = ContractJson.ReadDesign(json);
+                var errors = KitCheck.Errors(d, Parts);
+                if (errors.Count == 0) return d;
+                problem = errors[0];
+            }
+            catch (Exception e)
+            {
+                // Whatever is wrong with pasted text, it isn't a design.
+                problem = e is FormatException ? e.Message : "it isn't a team design";
+            }
+            return null;
+        }
+
+        public static void Save(string abbr, TeamDesign? d)
+        {
+            var path = PathOf(abbr);
+            if (path == null) return;
+            Directory.CreateDirectory(Folder!);
+            if (d == null) File.Delete(path);
+            else File.WriteAllText(path, ContractJson.Write(d));
+        }
+
+        /// <summary>Put a team in the design made for it here, if there is one. Its colours go with it.</summary>
+        public static void Wear(TeamSetup t)
+        {
+            t.Design = Saved(t.Abbr) ?? t.Design;
+            if (t.Design != null) t.Colors = new List<string> { t.Design.Palette[0], t.Design.Palette[1] };
+        }
+
+        public static TeamDesign Copy(TeamDesign d) => ContractJson.ReadDesign(ContractJson.Write(d));
+
+        /// <summary>A logo, with a thin light edge so a dark one shows on dark. Kept, so ask as often as you like.</summary>
+        public static Texture2D Logo(TeamDesign d, bool alt = false)
+        {
+            var key = (alt ? "alt" : "logo") + ContractJson.Write(new TeamDesign { Palette = d.Palette, Logo = alt && d.Alt != null ? d.Alt : d.Logo });
+            if (Logos.TryGetValue(key, out var t) && t != null) return t;
+            if (Logos.Count > 60) // someone has been designing for a while
+            {
+                foreach (var old in Logos.Values) UnityEngine.Object.Destroy(old);
+                Logos.Clear();
+            }
+            return Logos[key] = Picture(LogoSheet(d, alt && d.Alt != null ? d.Alt : d.Logo, 256, "#f4f6fa"), "Logo");
+        }
+
+        public static Raster LogoSheet(TeamDesign d, List<DesignLayer> layers, int size, string? edge)
+        {
+            var artist = new Artist(Parts, d.Palette);
+            var logo = artist.Logo(layers);
+            var sheet = new Drawing(100, 100);
+            if (edge != null) sheet.Items.AddRange(artist.Around(logo.Items, new DesignLine { Color = edge, Width = 1.5 }));
+            sheet.Items.AddRange(logo.Items);
+            var r = new Raster(size, size);
+            var margin = size * 0.035;
+            r.Draw(sheet, margin, margin, size - 2 * margin, size - 2 * margin, (int)Math.Ceiling(margin));
+            return r;
+        }
+
+        /// <summary>To the graphics card: rows bottom up, smaller copies for the distance.</summary>
+        public static Texture2D Picture(Raster r, string name, bool repeat = false)
+        {
+            var t = new Texture2D(r.W, r.H, TextureFormat.RGBA32, true) { name = name, wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            Fill(t, Flip(r));
+            return t;
+        }
+
+        internal static byte[] Flip(Raster r)
+        {
+            var o = new byte[r.Pixels.Length];
+            var row = r.W * 4;
+            for (var y = 0; y < r.H; y++) Buffer.BlockCopy(r.Pixels, y * row, o, (r.H - 1 - y) * row, row);
+            return o;
+        }
+
+        internal static void Fill(Texture2D t, byte[] pixels)
+        {
+            t.SetPixelData(pixels, 0);
+            t.Apply(true);
+        }
+    }
+
+    /// <summary>
+    /// One team's uniform for a game, painted: a picture for each patterned piece, a colour for the rest, and each player's own
+    /// jersey with his name and number. Jerseys are painted on other threads and put on as they're ready.
+    /// </summary>
+    public sealed class TeamKit
+    {
+        /// <summary>The jersey's picture: the body fills the lower part (hem at the bottom), the sleeves the top.</summary>
+        private const int Size = 1024;
+
+        public readonly TeamDesign Design;
+        public readonly Uniform Uniform;
+
+        private readonly Kit _kit;
+        private readonly Raster _cloth;
+        private readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
+        private readonly List<(Task<byte[]> Paint, Material Jersey)> _waiting = new List<(Task<byte[]>, Material)>();
+        private readonly List<Texture2D> _own = new List<Texture2D>();
+
+        /// <param name="cloth">The jersey if it's painted already (<see cref="Weave"/>).</param>
+        public TeamKit(TeamDesign design, Uniform uniform, string teamName, Raster? cloth = null)
+        {
+            (Design, Uniform) = (design, uniform);
+            _kit = new Kit(Designs.Parts, design, uniform, teamName);
+            _cloth = cloth ?? Weave(_kit)();
+            _pictures["Jersey"] = Picture(_cloth);
+        }
+
+        /// <summary>The work of painting a jersey without a name, which any thread can do.</summary>
+        public static Func<Raster> Weave(Kit kit)
+        {
+            var (body, sleeve) = (kit.Body(), kit.Sleeve());
+            return () =>
+            {
+                var r = new Raster(Size, Size);
+                r.Draw(body, 0, Size * 0.4, Size, Size * 0.6, 8);
+                r.Draw(sleeve, 0, 0, Size / 2, Size * 0.38, 0);
+                r.Draw(sleeve, Size / 2, 0, Size / 2, Size * 0.38, 0);
+                Bleed(r, (int)(Size * 0.38));
+                return r;
+            };
+        }
+
+        private static Texture2D Picture(Raster r) => Designs.Picture(r, "Kit", true);
+
+        /// <summary>Carry the cuffs' last row down into the gap, so the cuffs don't show the body's collar from afar.</summary>
+        private static void Bleed(Raster r, int from)
+        {
+            for (var y = from; y < from + 6; y++) Buffer.BlockCopy(r.Pixels, (from - 1) * r.W * 4, r.Pixels, y * r.W * 4, r.W * 4);
+        }
+
+        public Color Colour(string c)
+        {
+            var (r, g, b) = Tone.Parse(_kit.Colour(c));
+            return new Color((float)r, (float)g, (float)b);
+        }
+
+        /// <summary>The jersey as it looks from the stands.</summary>
+        public Color Cloth => Colour(Uniform.Jersey.Base.A);
+        /// <summary>The first colour of the team's that isn't the jersey's.</summary>
+        public Color Second
+        {
+            get
+            {
+                foreach (var c in Design.Palette)
+                    if (Tone.Apart(Tone.Parse(c), Tone.Parse(_kit.Colour(Uniform.Jersey.Base.A))) > 25) return Colour(c);
+                return Color.white;
+            }
+        }
+
+        private Texture2D Sheet(string piece, Func<Drawing> draw, int w, int h)
+        {
+            if (_pictures.TryGetValue(piece, out var t)) return t;
+            var r = new Raster(w, h);
+            r.Draw(draw(), 0, 0, w, h);
+            return _pictures[piece] = Picture(r);
+        }
+
+        /// <summary>Dress a player. <paramref name="now"/>: paint his name and number before returning (tests, pictures).</summary>
+        /// <param name="keep">He keeps the jersey he has on until the new one is ready.</param>
+        public void Dress(PlayerModel m, string name, string number, bool now = false, bool keep = false)
+        {
+            void Wear(string piece, Texture2D t)
+            {
+                if (m.Piece(piece) is not Material mat) return;
+                mat.SetTexture("_BaseMap", t);
+                mat.SetTextureScale("_BaseMap", Vector2.one);
+                Gear.Colour(mat, Color.white);
+            }
+            var u = Uniform;
+            if (!keep) Wear("Jersey", _pictures["Jersey"]);
+            Wear("Socks", Sheet("Socks", _kit.Socks, 256, 256));
+            // The legs fill the lower 70% of the pants' picture; the waist above them is plain.
+            Wear("Pants", Sheet("Pants", PantsSheet, 256, 128));
+            if (m.Goalie)
+            {
+                Wear("Pads", Sheet("Pads", _kit.Pad, 512, 512));
+                Wear("Blocker", Sheet("Blocker", _kit.Blocker, 256, 256));
+                Wear("Trapper", Sheet("Trapper", _kit.Glove, 256, 256));
+                Wear("Mask", Sheet("Mask", _kit.Mask, 1024, 384));
+                m.Paint("Cage", Colour(u.Goalie.Cage));
+                m.Paint("Trim", Colour(u.Goalie.One));
+            }
+            m.Paint("Helmet", Colour(u.Helmet));
+            m.Paint("Gloves", Colour(u.Gloves.Base));
+            m.Paint("Cuffs", Colour(m.Goalie ? u.Goalie.Two : u.Gloves.Cuff));
+            m.Paint("Rolls", Colour(u.Gloves.Rolls));
+            m.Paint("Skates", Colour(u.Skates));
+            m.Paint("Holders", Colour(u.Holders));
+            m.Paint("Stick", Colour(u.Stick.Shaft));
+            m.Paint("Tape", Colour(u.Stick.Tape));
+            if (m.Piece("Jersey") is not Material jersey || (name == "" && number == "")) return;
+            // Drawn here (the library isn't for sharing between threads), painted there.
+            var (letters, sleeve) = (_kit.Letters(name, number), _kit.SleeveNumber(number));
+            byte[] Paint()
+            {
+                var r = _cloth.Copy();
+                r.Draw(letters, 0, Size * 0.4, Size, Size * 0.6);
+                r.Draw(sleeve, 0, 0, Size / 2, Size * 0.38);
+                r.Draw(sleeve, Size / 2, 0, Size / 2, Size * 0.38);
+                return Designs.Flip(r);
+            }
+            if (now) PutOn(Paint(), jersey);
+            else _waiting.Add((Task.Run(Paint), jersey));
+        }
+
+        private Drawing PantsSheet()
+        {
+            var legs = _kit.Pants();
+            var d = new Drawing(Kit.PantsW, Kit.PantsH / 0.7);
+            d.Add(legs.Items.GetRange(0, 1), Affine.Scale(1, 2));
+            d.Add(legs.Items, Affine.Move(0, Kit.PantsH * 0.3 / 0.7));
+            return d;
+        }
+
+        private void PutOn(byte[] pixels, Material jersey)
+        {
+            var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true) { name = "Jersey", filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            Designs.Fill(t, pixels);
+            t.Compress(false);
+            t.Apply(false, true);
+            _own.Add(t);
+            jersey.SetTexture("_BaseMap", t);
+        }
+
+        /// <summary>How many jerseys are still being painted.</summary>
+        public int Waiting => _waiting.Count;
+
+        /// <summary>Put on one finished jersey, if there is one; call once a frame.</summary>
+        public void Step()
+        {
+            for (var i = 0; i < _waiting.Count; i++)
+            {
+                var (paint, jersey) = _waiting[i];
+                if (!paint.IsCompleted) continue;
+                _waiting.RemoveAt(i);
+                if (paint.IsFaulted) Debug.LogException(paint.Exception);
+                else if (jersey != null) PutOn(paint.Result, jersey);
+                return;
+            }
+        }
+
+        public void Dispose()
+        {
+            _waiting.Clear();
+            void Drop(Texture2D t)
+            {
+                if (t == null) return;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(t);
+                else UnityEngine.Object.DestroyImmediate(t);
+            }
+            foreach (var t in _pictures.Values) Drop(t);
+            foreach (var t in _own) Drop(t);
+            _pictures.Clear();
+            _own.Clear();
+        }
+    }
+}

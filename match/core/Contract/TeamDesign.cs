@@ -33,6 +33,7 @@ namespace HockeyGM.Match.Contract
         public double? BOpacity { get; set; }
 
         public static DesignFill Solid(string colour) => new DesignFill { A = colour };
+        public DesignFill Copy() => (DesignFill)MemberwiseClone();
     }
 
     public sealed class DesignLine

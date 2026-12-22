@@ -59,14 +59,11 @@ namespace HockeyGM.Game
             return v < 0.55f ? Color.HSVToRGB(h, s * 0.85f, 0.62f) : c;
         }
 
-        /// <summary>A team's badge: its colours and letters (its own logo, once a team has designed one).</summary>
+        /// <summary>A team's logo.</summary>
         public static VisualElement Badge(this VisualElement parent, TeamSetup t, string classes = "badge")
         {
-            Color a = Colour(t, 0, new Color(0.2f, 0.3f, 0.5f)), b = Colour(t, 1, Color.white);
             var e = parent.Box(classes);
-            e.style.backgroundColor = a;
-            e.style.borderTopColor = e.style.borderBottomColor = e.style.borderLeftColor = e.style.borderRightColor = b;
-            e.Text(t.Abbr, "badge-text").style.color = Ink(a);
+            e.style.backgroundImage = Background.FromTexture2D(Designs.Logo(Designs.For(t)));
             return e;
         }
     }

@@ -74,7 +74,7 @@ namespace HockeyGM.Game
                 else if (_app.PeriodOver && !_app.Match.IsOver) Screens.Go(Screens.Page.Intermission);
             }
             Hud.Update(_app, dt);
-            Screens.Update();
+            Screens.Update(dt);
         }
     }
 }

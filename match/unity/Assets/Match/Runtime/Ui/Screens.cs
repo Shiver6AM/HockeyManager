@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Design;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace HockeyGM.Game
             None,
             Main,
             Matchup,
+            Design,
             Replays,
             Settings,
             Controls,
@@ -34,6 +36,7 @@ namespace HockeyGM.Game
         private readonly MatchApp _app;
         private readonly VisualElement _root, _bar;
         private readonly Teams _teams;
+        private Studio? _studio;
         private readonly Stack<Page> _back = new Stack<Page>();
         private readonly List<(Button Button, float Speed)> _speeds = new List<(Button, float)>();
         private readonly Label _time;
@@ -59,8 +62,12 @@ namespace HockeyGM.Game
             _bar.Press("Exit", Leave, "segment");
         }
 
-        public void Update()
+        /// <summary>The team editor, while it's open.</summary>
+        public Studio? Studio => _studio;
+
+        public void Update(float dt)
         {
+            _studio?.Update(dt);
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             _bar.Show(replay);
             if (!replay) return;
@@ -127,15 +134,22 @@ namespace HockeyGM.Game
 
         private void Draw(Page page)
         {
+            if (_studio != null)
+            {
+                _studio.Close();
+                _studio = null;
+                if (_app.Current == MatchApp.Mode.Menu && page == Page.Main) _app.StartDemo(); // in the new jerseys
+            }
             Open = page;
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
-            _app.Paused = page != Page.None && _app.Current != MatchApp.Mode.Menu;
+            _app.Paused = page == Page.Design || (page != Page.None && _app.Current != MatchApp.Mode.Menu);
             switch (page)
             {
                 case Page.Main: Main(); break;
                 case Page.Matchup: Matchup(); break;
+                case Page.Design: DesignTeam(); break;
                 case Page.Replays: Replays(); break;
                 case Page.Settings: Settings(); break;
                 case Page.Controls: Controls(); break;
@@ -164,6 +178,7 @@ namespace HockeyGM.Game
             p.Text("Playable match", "logo-sub");
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button first");
             p.Press("Practice", () => Play(practice: true), "menu-button");
+            p.Press("Design a team", () => Go(Page.Design), "menu-button");
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
@@ -181,6 +196,14 @@ namespace HockeyGM.Game
             _app.PeriodMinutes = Prefs.Minutes;
             _app.You = home ? Side.Home : Side.Away;
             _app.NextSetup = _teams.Exhibition(home ? mine : theirs, home ? theirs : mine);
+            var you = home ? _app.NextSetup.Home : _app.NextSetup.Away;
+            if (Prefs.Third && !practice)
+            {
+                var d = Designs.Copy(Designs.For(you));
+                if (home) d.Home = d.Third;
+                else d.Away = d.Third;
+                you.Design = d;
+            }
             _app.StartLive(practice);
             Close();
         }
@@ -233,9 +256,20 @@ namespace HockeyGM.Game
             p.Pick("Difficulty", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, Prefs.Level)), i => Prefs.Level = MatchApp.Levels[i]);
             p.Pick("Periods", MatchApp.PeriodChoices.Select(n => $"{n} min").ToArray(), Math.Max(0, Array.IndexOf(MatchApp.PeriodChoices, Prefs.Minutes)), i => Prefs.Minutes = MatchApp.PeriodChoices[i]);
             p.Pick("You play", new[] { "At home", "Away" }, Prefs.AtHome ? 0 : 1, i => Prefs.AtHome = i == 0);
+            p.Pick("You wear", new[] { "Usual jersey", "Third jersey" }, Prefs.Third ? 1 : 0, i => Prefs.Third = i == 1);
             var foot = p.Box("foot");
             foot.Press("Back", Back);
+            foot.Press("Design your team", () => Go(Page.Design));
             foot.Press("Drop the puck", () => Play(practice: false), "button main first");
+        }
+
+        private void DesignTeam()
+        {
+            var t = _teams.All[Math.Max(0, _teams.IndexOf(Prefs.Mine))];
+            var numbers = KitCheck.Numbers(t);
+            (string, string) Who(PlayerSetup p) => (p.LastName, numbers[p.Id].ToString());
+            var stage = new KitStage(1000, 1000, Who(t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First()), Who(t.Players.First(o => o.IsGoalie)));
+            _studio = new Studio(_root, _teams, t.Abbr, stage, Back);
         }
 
         private void Replays()

@@ -36,7 +36,7 @@ namespace HockeyGM.Game
         private float _face, _spin;
         private bool _was;
 
-        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Color jersey, Color trim, Transform parent, Font? font)
+        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font)
         {
             _goalie = goalie;
             _size = height / PlayerModel.Height;
@@ -46,13 +46,6 @@ namespace HockeyGM.Game
             Model = new PlayerModel(goalie, Root);
             Model.Root.localScale = Vector3.one * _size;
             Motion = new SkaterMotion(Model, hand);
-            var dark = Color.Lerp(trim, Color.black, trim.grayscale > 0.5f ? 0.85f : 0.15f);
-            Model.Paint("Jersey", jersey);
-            Model.Paint("Socks", jersey);
-            Model.Paint("Helmet", dark);
-            Model.Paint("Pants", dark);
-            Model.Paint("Gloves", dark);
-            Model.Paint("Trim", trim);
 
             var text = new GameObject("Number").AddComponent<TextMesh>();
             text.text = label;

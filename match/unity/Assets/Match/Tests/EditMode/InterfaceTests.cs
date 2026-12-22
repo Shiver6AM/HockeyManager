@@ -112,13 +112,51 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
+        public void ADesignIsMadeKeptAndWorn()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs");
+            try
+            {
+                var teams = Teams.Load(MatchApp.FixturesDir());
+                var i = teams.IndexOf("REG");
+                var before = teams.All[i].Colors.ToList();
+                var studio = new Studio(new VisualElement(), teams, "REG", null, () => { });
+                foreach (Studio.Tab tab in System.Enum.GetValues(typeof(Studio.Tab)))
+                {
+                    studio.Show(tab);
+                    if (tab <= Studio.Tab.Alternate) continue;
+                    foreach (Studio.Part part in System.Enum.GetValues(typeof(Studio.Part))) studio.Show(part);
+                }
+                studio.Design.Palette[0] = "#123456";
+                studio.Show(Studio.Tab.Home);
+                typeof(Studio).GetMethod("Changed", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(studio, new object[] { "" });
+                studio.Close();
+                Assert.That(Designs.Saved("REG")?.Palette[0], Is.EqualTo("#123456"));
+                Assert.That(teams.All[i].Colors[0], Is.EqualTo("#123456"));
+                var s = teams.Exhibition(i, (i + 1) % 6);
+                Assert.That(s.Home.Design?.Palette[0], Is.EqualTo("#123456"));
+                Assert.That(teams.Original(i).Palette[0], Is.EqualTo(before[0].ToLowerInvariant()), "starting over goes back to the team's own");
+
+                // Text that isn't a design never gets in.
+                foreach (var bad in new[] { "", "{}", "{\"version\":1}", "[1,2]", "hello" }) Assert.That(Designs.Read(bad, out var why), Is.Null, why);
+                Designs.Save("REG", null);
+                teams.Dress(i);
+                Assert.That(teams.All[i].Colors, Is.EqualTo(before));
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
+        [Test]
         public void EscPausesAndEveryScreenLeadsBack()
         {
             _ui.Screens.Go(Screens.Page.Main);
-            foreach (var page in new[] { Screens.Page.Matchup, Screens.Page.Replays, Screens.Page.Settings, Screens.Page.Controls })
+            foreach (var page in new[] { Screens.Page.Matchup, Screens.Page.Design, Screens.Page.Replays, Screens.Page.Settings, Screens.Page.Controls })
             {
                 _ui.Screens.Go(page);
-                Assert.That(_ui.Root.Q<Label>(className: "title"), Is.Not.Null, page.ToString());
+                Assert.That(_ui.Root.Q<Label>(className: page == Screens.Page.Design ? "studio-name" : "title"), Is.Not.Null, page.ToString());
                 _ui.Screens.Escape();
                 Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Main), page.ToString());
             }

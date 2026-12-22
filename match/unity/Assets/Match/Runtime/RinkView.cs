@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
@@ -124,6 +125,24 @@ namespace HockeyGM.Game
             blue.Spawn("Blue lines", transform, Mats.Solid(Blue));
             crease.Spawn("Creases", transform, Mats.Solid(CreaseBlue));
             white.Spawn("Broken line", transform, Mats.Solid(IceColour));
+        }
+
+        private Material? _spot;
+
+        /// <summary>The home team's logo at centre ice, the right way up for the main camera.</summary>
+        public void Dress(TeamDesign home)
+        {
+            const float half = 2.9f, h = 0.0075f;
+            var picture = Designs.Logo(home);
+            if (_spot == null)
+            {
+                var mb = new MeshBuilder { Uv = (p, _) => new Vector2(p.x / (2 * half) + 0.5f, p.z / (2 * half) + 0.5f) };
+                mb.Face(new Vector3(-half, h, -half), new Vector3(half, h, -half), new Vector3(half, h, half), new Vector3(-half, h, half), Vector3.up);
+                _spot = Mats.Picture(picture, 2, new Color(0.86f, 0.88f, 0.9f, 0.92f));
+                mb.Spawn("Centre logo", transform, _spot);
+            }
+            if (_spot == null) return;
+            _spot.SetTexture("_BaseMap", picture);
         }
 
         private static void Patch(MeshBuilder mb, double x0, double x1, double y0, double y1, float h) =>

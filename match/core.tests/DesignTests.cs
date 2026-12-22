@@ -169,5 +169,137 @@ namespace HockeyGM.Match.Tests
             var json = ContractJson.Write(s);
             Assert.Equal(json, ContractJson.Write(ContractJson.ReadSetup(json)));
         }
+
+        private static DesignLayer Box(double x, double y, double w, double h, double r = 0) =>
+            new DesignLayer { Shape = "square", X = x, Y = y, W = w, H = h, R = r == 0 ? (double?)null : r, Fill = DesignFill.Solid("0") };
+
+        [Fact]
+        public void LayersArePickedAndDragged()
+        {
+            var (a, b, c) = (Box(50, 50, 80, 80), Box(50, 50, 20, 20), Box(20, 20, 10, 10));
+            var bench = new LayerBench(new List<DesignLayer> { a, b, c }, 50, 4);
+            Assert.True(bench.PickAt(52, 52, false));
+            Assert.Same(b, bench.One); // the top one
+            bench.PickAt(52, 52, false);
+            Assert.Same(a, bench.One); // again: the one under it
+            bench.PickAt(52, 52, false);
+            Assert.Same(b, bench.One);
+            bench.PickAt(20, 20, true);
+            Assert.Equal(2, bench.Picked.Count);
+            Assert.False(bench.PickAt(2, 2, false));
+            Assert.Empty(bench.Picked);
+
+            // A corner keeps the shape and the opposite corner stays, also when the layer is turned.
+            foreach (var r in new[] { 0.0, 30, -110 })
+            {
+                var l = Box(40, 40, 20, 10, r);
+                bench = new LayerBench(new List<DesignLayer> { l }, 50, 4);
+                bench.Pick(l, false);
+                var before = bench.Box!.Value;
+                var fixedCorner = before.At(-1, -1);
+                bench.Begin();
+                var (px, py) = before.At(3, 3);
+                bench.DragHandle(1, 1, px, py, false);
+                Assert.Equal((40, 20), (l.W, l.H));
+                var now = bench.Box!.Value.At(-1, -1);
+                Assert.InRange(Math.Abs(now.X - fixedCorner.X) + Math.Abs(now.Y - fixedCorner.Y), 0, 0.03);
+                bench.DragHandle(1, 0, px, py, false); // from the start again, not on top of the last step
+                Assert.Equal((40, 10), (l.W, l.H));
+                bench.DragTurn(100 - r, 15);
+                Assert.Equal(105, l.R);
+            }
+
+            // The middle line catches, and nothing leaves the sheet for good.
+            var m = Box(30, 30, 10, 10);
+            bench = new LayerBench(new List<DesignLayer> { m }, 50, 4);
+            bench.Pick(m, false);
+            bench.Begin();
+            bench.DragBy(19.4, 0, 1);
+            Assert.Equal(50, m.X);
+            bench.DragBy(9999, -9999, 1);
+            Assert.Equal((300, -200), (m.X, m.Y));
+        }
+
+        [Fact]
+        public void GroupsCopiesAndOrder()
+        {
+            var layers = new List<DesignLayer> { Box(10, 10, 10, 10), Box(30, 10, 10, 10, 20), Box(80, 80, 10, 10) };
+            var (a, b, c) = (layers[0], layers[1], layers[2]);
+            var bench = new LayerBench(layers, 50, 5);
+            bench.Pick(a, false);
+            bench.Pick(b, true);
+            bench.Group();
+            bench.Clear();
+            bench.PickAt(10, 10, false);
+            Assert.Equal(2, bench.Picked.Count);
+            bench.Flip(true);
+            Assert.True(a.X > b.X && a.FlipX == true && b.R == -20);
+            bench.Flip(true);
+            Assert.InRange(a.X, 9.9, 10.1);
+            Assert.True(bench.Duplicate(3));
+            Assert.Equal(5, layers.Count);
+            Assert.NotEqual(a.Group, layers[4].Group);
+            Assert.Equal(layers[3].Group, layers[4].Group);
+            Assert.False(bench.Duplicate(3)); // full
+            Assert.False(bench.Add(Box(1, 1, 1, 1)));
+            bench.Delete();
+            Assert.Equal(new[] { a, b, c }, layers);
+            bench.Pick(a, false);
+            bench.Raise(1);
+            Assert.Equal(new[] { c, a, b }, layers);
+            bench.Raise(1);
+            Assert.Equal(new[] { c, a, b }, layers);
+            bench.Raise(-1);
+            Assert.Equal(new[] { a, b, c }, layers);
+
+            // On a jersey, layers on other parts are left where they are.
+            layers = new List<DesignLayer> { Box(0, 1, 5, 5), Box(0, 2, 5, 5), Box(0, 3, 5, 5) };
+            layers[1].On = "back";
+            var (f, back, g) = (layers[0], layers[1], layers[2]);
+            bench = new LayerBench(layers, 0, 5, "front");
+            Assert.Equal(new[] { f, g }, bench.Shown);
+            bench.Pick(f, false);
+            bench.Raise(1);
+            Assert.Equal(new[] { g, back, f }, layers);
+        }
+
+        [Fact]
+        public void ChangesAreUndoneAndCodesCarryDesigns()
+        {
+            var d = Everything();
+            var history = new DesignHistory(d);
+            var x = d.Logo[0].X;
+            for (var i = 1; i <= 5; i++)
+            {
+                d.Logo[0].X = x + i;
+                history.Note(d, "move");
+            }
+            history.Pause();
+            d.Logo[0].X = x + 6;
+            history.Note(d, "move");
+            Assert.Equal(x + 5, history.Undo()!.Logo[0].X);
+            Assert.Equal(x, history.Undo()!.Logo[0].X);
+            Assert.False(history.Changed);
+            Assert.Null(history.Undo());
+            Assert.Equal(x + 5, history.Redo()!.Logo[0].X);
+            Assert.Equal(x + 6, history.Redo()!.Logo[0].X);
+
+            d = Everything();
+            var code = DesignCode.Write(d);
+            Assert.True(code.Length < 4000, $"{code.Length} letters");
+            Assert.Equal(ContractJson.Write(d), DesignCode.Json(" " + code + "\n"));
+            foreach (var bad in new[] { "hello", "HGM1-????", "HGM1-AAAA", "" }) Assert.ThrowsAny<FormatException>(() => DesignCode.Json(bad));
+            var bomb = new TeamDesign { Palette = Enumerable.Repeat("#ffffff", 200000).ToList() };
+            Assert.Throws<FormatException>(() => DesignCode.Json(DesignCode.Write(bomb)));
+
+            var last = d.Palette[^1];
+            d.Logo[0].Fill = DesignFill.Solid((d.Palette.Count - 1).ToString());
+            d.Logo.Add(new DesignLayer { Shape = "text", Text = (d.Palette.Count - 1).ToString(), W = 5, H = 5 });
+            var fewer = DesignCode.DropColour(d);
+            Assert.Equal(d.Palette.Count - 1, fewer.Palette.Count);
+            Assert.Equal(last, fewer.Logo[0].Fill.A);
+            Assert.Equal((d.Palette.Count - 1).ToString(), fewer.Logo[^1].Text);
+            Assert.Empty(KitCheck.Errors(fewer, Parts));
+        }
     }
 }

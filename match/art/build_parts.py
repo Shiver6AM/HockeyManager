@@ -705,7 +705,7 @@ YOKES = {
     "western": ("Scalloped yoke", parse("M0 0H138V18C126 18 112 22 103.5 30C95 22 81 18 69 18C57 18 43 22 34.5 30C26 22 12 18 0 18Z"), poly((0, 0), (60, 0), (60, 12), (0, 12))),
     "sleeves": ("Shoulders to cuffs", poly((0, 0), (138, 0), (138, 14), (0, 14)), poly((0, 0), (60, 0), (60, 62), (0, 62))),
     "sides": ("Side panels", poly((0, 20), (9, 20), (13, 80), (0, 80)) + poly((129, 20), (138, 20), (138, 80), (125, 80)) + poly((60, 20), (78, 20), (82, 80), (56, 80)), ""),
-    "split": ("Split down the middle", poly((34.5, 0), (103.5, 0), (103.5, 80), (34.5, 80)), ""),
+    "split": ("Split", poly((34.5, 0), (103.5, 0), (103.5, 80), (34.5, 80)), ""),
 }
 
 
@@ -746,7 +746,7 @@ def solid(c):
 def kit(base, one, two, name, *, yoke=None, body=(), sleeves=(), socks=None, pants=None, crest="logo", number=None, font="varsity", dark=True, pattern=None, sleeve_base=None):
     """base, one, two: palette slots of the cloth, the main accent and the second."""
     j = {
-        "base": solid(base), "collar": one, "stripes": stripes("body", *body) + stripes("sleeves", *sleeves), "crest": {"art": crest, "size": 29, "y": 36, **({"line": {"color": "2", "width": 0.8}} if dark else {})},
+        "base": solid(base), "collar": one, "stripes": stripes("body", *body) + stripes("sleeves", *sleeves), "crest": {"art": crest, "size": 29, "y": 34, **({"line": {"color": "2", "width": 0.8}} if dark else {})},
         "shoulders": {"art": "none", "size": 9}, "number": {"font": font, "fill": solid(number or two), "line": {"color": one if (number or two) != one else base, "width": 1.4}, "size": 27, "sleeves": True},
         "name": {"font": "oswald", "fill": number or two, "size": 6.5},
     }
