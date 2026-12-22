@@ -170,6 +170,39 @@ namespace HockeyGM.Match.Sim
         public double Overheld => Puck.Carrier < 0 || _players[Puck.Carrier].IsGoalie || Phase != MatchPhase.Play ? 0
             : Math.Max(0, Math.Min(1, (Puck.CarryTicks * CoreInfo.Dt - ReadAfter) / (ReadBy - ReadAfter)));
 
+        /// <summary>How often a stick that gets to the carrier's puck knocks it off him.</summary>
+        private double PokeChance(PlayerState p, PlayerState c)
+        {
+            var chance = PokeBase + 0.4 * (ActionSpec.Scale(p.Setup.Skater?.Checking ?? 50) - ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50));
+            chance = Math.Max(0.1, Math.Min(0.8, chance));
+            // A puck on the move is harder to poke; a protected one harder still.
+            if (c.Intent.Has(IntentButtons.Stick)) chance *= 1 - 0.45 * Math.Min(1, c.BladeVelocity.Length / FullStroke);
+            if (c.Intent.Has(IntentButtons.Protect)) chance *= 0.6;
+            return chance + (0.9 - chance) * Overheld;
+        }
+
+        /// <summary>Even checking against even hands, a poke that reaches the puck gets it this often.</summary>
+        public const double PokeBase = 0.35;
+        /// <summary>A stick held out has to come across the puck at least this fast (m/s, his hands only) to sweep it away.</summary>
+        public const double SweepSpeed = 3.5;
+        public const int SweepTicks = 30;
+
+        /// <summary>
+        /// A stick held out in one hand (<see cref="IntentButtons.Reach"/>) and swept across the carrier's puck: a poke without
+        /// the lunge, if it's quick enough. Miss the puck and catch the man, and it's the same foul.
+        /// </summary>
+        private void Sweep(PlayerState p)
+        {
+            if (p.SweepWait > 0) p.SweepWait--;
+            if (p.SweepWait > 0 || p.IsGoalie || p.Action != ActionKind.None || !p.Intent.Has(IntentButtons.Reach) || p.HandOff < Grip.HandTicks || p.LiftedTicks > 0) return;
+            if (Puck.Carrier < 0 || p.BladeVelocity.Length < SweepSpeed) return;
+            var c = _players[Puck.Carrier];
+            if (c.Side == p.Side || c.IsGoalie || Shielded(p) || Vec2.Distance(p.Blade, Puck.Position.XY) > 0.3) return;
+            p.SweepWait = SweepTicks;
+            if (_rng.Chance(PokeChance(p, c))) KnockLoose(c.Velocity + p.BladeVelocity.ClampLength(4), p.Index);
+            else if (Vec2.Distance(p.Blade, c.Position) < 0.55) StickFoul(p, c);
+        }
+
         /// <summary>A poke check or stick lift while it's live (body checks land in <see cref="Collide"/>).</summary>
         private void Defend(PlayerState p)
         {
@@ -195,13 +228,7 @@ namespace HockeyGM.Match.Sim
                     {
                         var c = _players[Puck.Carrier];
                         if (c.Side == p.Side) return;
-                        var chance = 0.35 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50));
-                        chance = Math.Max(0.1, Math.Min(0.8, chance));
-                        // A puck on the move is harder to poke; a protected one harder still.
-                        if (c.Intent.Has(IntentButtons.Stick)) chance *= 1 - 0.45 * Math.Min(1, c.BladeVelocity.Length / FullStroke);
-                        if (c.Intent.Has(IntentButtons.Protect)) chance *= 0.6;
-                        chance += (0.9 - chance) * Overheld;
-                        if (!_rng.Chance(chance)) return;
+                        if (!_rng.Chance(PokeChance(p, c))) return;
                         KnockLoose(c.Velocity + away * 4.0, p.Index);
                     }
                     else
@@ -398,7 +425,12 @@ namespace HockeyGM.Match.Sim
                 Skating.Step(p, 1.0, CoreInfo.Dt);
             }
             Collide();
-            foreach (var p in _players) if (p.OnIce) Stick.Step(p, CoreInfo.Dt);
+            foreach (var p in _players)
+            {
+                if (!p.OnIce) continue;
+                Grip.Step(this, p);
+                Stick.Step(p, CoreInfo.Dt);
+            }
             if (Puck.InNet)
             {
                 var pos = Puck.Position;
@@ -578,7 +610,20 @@ namespace HockeyGM.Match.Sim
                     best = p;
                 }
             }
-            if (best != null) TakePuck(best);
+            if (best == null) return;
+            var on = Puck.Velocity.XY - best.Velocity;
+            if (!best.IsGoalie && best.Intent.Has(IntentButtons.Reach) && best.HandOff > Grip.HandTicks / 2 && on.Length > Grip.OneHandCatch)
+            {
+                // One hand can stop a hard pass, not catch it: it drops off his blade.
+                var side = _rng.Range(-1, 1);
+                Puck.Velocity = new Vec3(best.Velocity + on * 0.18 + new Vec2(-on.Y, on.X) * (0.15 * side), 0);
+                Puck.LastTouch = best.Index;
+                Puck.ReleasedBy = best.Index;
+                Puck.ReleaseTicks = Grip.HandTicks;
+                Touched(best);
+                return;
+            }
+            TakePuck(best);
         }
 
         /// <summary>The closest the puck came to the blade over the last tick: a fast one moves a third of a metre in it.</summary>

@@ -245,10 +245,10 @@ and tested headless (`core.tests/ControlTests`).
 |---|---|---|
 | WASD | skate (up the screen is away from the camera) | skate |
 | Cursor on the ice | aims passes, shots and checks | aims checks |
-| Left button | pass to the teammate nearest the cursor, or into space if nobody is near it; hold for a saucer | poke check |
+| Left button | pass to the teammate nearest the cursor, or into space if nobody is near it; hold for a saucer | poke check; **held, the stick stays out in one hand** (stage 15.7) |
 | Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
 | **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
-| Space / Left Shift / Left Ctrl | body check / protect the puck / skate backward | |
+| Space / Left Shift / Left Ctrl | body check / protect the puck / skate backward (now X, stage 15) | |
 | Q / E or Tab | call for the puck / switch player | |
 | C / B / R / F | stick lift / block / saucer pass / poke | |
 
@@ -517,6 +517,28 @@ npm run ice -- publish   # push the files to the ice-builds branch and pin them 
 Players get a build when `build.json` reaches `main`, not before. The files are served from GitHub's `ice-builds` branch, so they
 cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## One hand on the stick (stage 15.7, core 0.16.0)
+
+Skaters used to keep both hands on the stick all game. Coaches teach the opposite: only the top hand most of the time (faster, better balanced), and the
+second hand back on when he's in the play. `core/Physics/Grip.cs` decides it each tick, the same way for the AI and for people:
+
+- **Two hands:** near a loose puck, within 15 m of a teammate who has it (a pass may come), body to body or battling in front of his own net, handling the
+  puck in traffic, and for every shot, pass, check, lift and faceoff.
+- **One hand:** poking; checking the carrier from a stick's length away or more, the blade held in the lane toward the puck; backchecking, covering and
+  chasing; well behind his own team's rush; changing; carrying the puck into open ice; and shielding it, the free arm out against the nearest man.
+- The hand takes 9 ticks to come off or go back. Over two minutes of AI play skaters had a hand free 36% of the time, 3% within 12 m of a teammate with the puck.
+
+**Defending with it.** Without the puck, left button or F (A or X on a gamepad) still pokes at once, now in one hand toward the cursor (up to 50 degrees
+to either side) instead of straight ahead. Held down, the stick stays out (`IntentButtons.Reach`): 35 cm longer, following the cursor through a wide arc in
+front of him. It's in the way of passes, and swung quickly across the carrier's puck it can knock it loose (`Match.Sweep`, the same odds as a poke, once every half
+second). The price: one hand only knocks a hard pass down, and catching the man instead of the puck is the same foul.
+
+**In the view**, the free arm swings with the stride, rides out for balance in a glide or a poke, and goes back to the shaft round the outside. The hand on
+the stick now lies obliquely across the shaft, in line with the forearm (`SkaterMotion.Grip`).
+
+**Calibration:** with sticks in lanes, defenders poked more and penalties went from 6.9 to 8.9 a game; they now poke from a little nearer and a missed one is
+called slightly less often. 400 soaked games: 7.0 penalties, 5.7 goals, 26.8 shots a team, none stuck (6.9, 5.6 and 27.1 before).
 
 ## The equipment (stage 15.6)
 

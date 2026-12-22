@@ -288,7 +288,7 @@ namespace HockeyGM.Match.Sim
         // ------------------------------------------------------------------ penalties
 
         /// <summary>Missed pokes are common, so each one is called less often.</summary>
-        private const double StickFoulScale = 0.3;
+        private const double StickFoulScale = 0.25;
 
         /// <summary>How likely this player is to take a penalty: <c>discipline</c>, and the commissioner's slider.</summary>
         private double FoulRate(PlayerState p) =>

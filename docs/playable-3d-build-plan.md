@@ -399,11 +399,11 @@ Asked for by the owner on 2026-12-22. Every piece a skater or goalie wears, remo
 many passes as it takes: helmet and visor, gloves, skates, stick, pants, shin pads and socks, jersey; the goalie's pads, blocker, trapper, skates and
 stick. The team designer's sheets have to keep fitting. Built that way, with a lighter model of each man for playing distance (match/README.md).
 
-### Stage 15.7: One hand on the stick
+### Stage 15.7: One hand on the stick (done)
 
 Asked for by the owner on 2026-12-22. Skaters hold the stick in both hands all the time and shouldn't. Work out from real play when a man
 takes a hand off (chasing, backchecking, reaching to poke, fending off) and when he keeps both on (in the play, ready for a pass or shot), animate it,
-and give the player a one-handed poke and one-handed defending of their own.
+and give the player a one-handed poke and one-handed defending of their own. Built as `core/Physics/Grip.cs` and a held poke button (match/README.md).
 
 ### After stage 15: the whole game in Unity
 

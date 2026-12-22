@@ -16,7 +16,7 @@ namespace HockeyGM.Game
     /// blade around the skater (up the screen is away from the camera). Sweep it side to side to
     /// deke, pull it back to wind up, flick it forward to shoot; without the puck a flick pokes.
     /// Space body check, Left Shift protect the puck, X or Left Ctrl skate backward, Q call for the puck,
-    /// E or Tab switch player, C stick lift, B block, R saucer pass, F poke.</para>
+    /// E or Tab switch player, C stick lift, B block, R saucer pass, F poke. Either poke button held down keeps the stick out in one hand.</para>
     /// <para>Gamepad: left stick skates, right stick is the skill stick, RT shoot, A pass (hold for a
     /// saucer), B body check, X poke, Y call for the puck, LB stick lift, L3 protect, LT skate backward,
     /// RB switch player, d-pad down block.</para>

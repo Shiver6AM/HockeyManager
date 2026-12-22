@@ -199,9 +199,10 @@ namespace HockeyGM.Game
             {
                 Velocity = velocity, Push = push, Driving = p.Move.Length > 0.2, Down = p.Down, Blade = blade, Action = p.Action,
                 Progress = (int)p.ActionPhase + Mathf.Clamp01((p.ActionTicks + t) / Mathf.Max(1, ticks)),
-                Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt,
+                Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt, HandOff = p.HandOff,
             };
             if (b.Scorer >= 0 && _sides[i] == _sides[b.Scorer] && !p.Down && _goalies[i] < 0) input.Joy = i == b.Scorer ? 1 : 0.45f + 0.12f * (i % 4);
+            if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);
             if (_goalies[i] < 0) return input;
             var x = pos.x > 0 ? RinkGeometry.GoalLineX : -RinkGeometry.GoalLineX;
             input.ShotAt = new Vector3((float)x, (float)b.ShotZ, (float)b.ShotY);
@@ -210,6 +211,23 @@ namespace HockeyGM.Game
             var puck = Coords.ToUnity(b.Puck);
             input.Scramble = !b.PuckInNet && b.Carrier != i && puck.y < 0.5f && (puck - pos).magnitude < 2.2f && Mathf.Abs(puck.x) < RinkGeometry.GoalLineX;
             return input;
+        }
+
+        /// <summary>The man a carrier with a hand free holds off: the nearest opponent within an arm and a stride, from where the carrier is.</summary>
+        private Vector3? Holding(MatchFrame b, int i, Vector3 pos)
+        {
+            Vector3? man = null;
+            var near = 1.9f;
+            for (var k = 0; k < b.Players.Length; k++)
+            {
+                if (_sides[k] == _sides[i] || _goalies[k] >= 0 || !b.Players[k].OnIce || b.Players[k].Down) continue;
+                var to = Coords.ToUnity(b.Players[k].Position) - pos;
+                to.y = 0;
+                if (to.magnitude >= near) continue;
+                near = to.magnitude;
+                man = to;
+            }
+            return man;
         }
 
         /// <summary>Snow thrown the way he was going, when his edges bite.</summary>
