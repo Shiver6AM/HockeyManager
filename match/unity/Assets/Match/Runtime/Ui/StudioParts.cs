@@ -22,7 +22,7 @@ namespace HockeyGM.Game
         private static Texture2D Thumb(string key, Func<Drawing> draw, double x = 0, double y = 0, double across = 100, int size = 76)
         {
             if (Thumbs.TryGetValue(key, out var t) && t != null) return t;
-            if (Thumbs.Count > 400)
+            if (Thumbs.Count > 1200)
             {
                 foreach (var old in Thumbs.Values) UnityEngine.Object.Destroy(old);
                 Thumbs.Clear();

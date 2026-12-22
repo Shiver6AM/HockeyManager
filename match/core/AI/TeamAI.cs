@@ -513,7 +513,7 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.55 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.50 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());

@@ -339,6 +339,8 @@ namespace HockeyGM.Game
         {
             ("Skate", "W A S D", "Left stick"),
             ("Aim", "Mouse cursor", "Left stick"),
+            ("Faceoff: how to take it", "W A S D, before the drop", "Left stick, before the drop"),
+            ("Faceoff: go for the puck", "Left or right button as it lands", "A or RT as it lands"),
             ("Pass (hold: saucer)", "Left button", "A"),
             ("Shoot (hold: slap shot)", "Right button", "RT"),
             ("One-timer", "Right button as the pass comes", "RT as the pass comes"),

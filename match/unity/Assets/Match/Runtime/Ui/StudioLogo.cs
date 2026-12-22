@@ -104,16 +104,34 @@ namespace HockeyGM.Game
             }
             var box = _centre.Box("library");
             (box.name, box.userData, box.pickingMode) = ("library", marks, PickingMode.Position);
-            var list = box.Add(new ScrollView(ScrollViewMode.Vertical), "scroll").contentContainer;
             var parts = Designs.Parts;
+            var kinds = marks ? null : box.Box("add-row");
+            var list = box.Add(new ScrollView(ScrollViewMode.Vertical), "scroll").contentContainer;
+            if (kinds != null)
+                foreach (var kind in parts.Shapes.Select(s => s.Value.Group).Distinct().Prepend("All"))
+                    kinds.Press(kind, () =>
+                    {
+                        _kind = kind;
+                        Kinds(list, kinds);
+                    }, "small-button");
             if (marks) Grid(list, parts.Marks.OrderBy(m => m.Value.Name, StringComparer.Ordinal).Select(m => ("mark." + m.Key, m.Value.Name, (Texture2D?)ShapeThumb("mark." + m.Key))), null, id => Put(id));
-            else
-                foreach (var g in parts.Shapes.GroupBy(s => s.Value.Group))
-                {
-                    Section(list, g.Key);
-                    Grid(list, g.Select(s => (s.Key, s.Value.Name, (Texture2D?)ShapeThumb(s.Key))), null, id => Put(id));
-                }
+            else Kinds(list, kinds!);
             box.Press("Close", box.RemoveFromHierarchy, "small-button");
+        }
+
+        /// <summary>Which shapes the library is showing: a group's name, or "All".</summary>
+        private string _kind = "All";
+
+        private void Kinds(VisualElement list, VisualElement buttons)
+        {
+            foreach (var b in buttons.Query<Button>().ToList()) b.EnableInClassList("on", b.text == _kind);
+            list.Clear();
+            foreach (var g in Designs.Parts.Shapes.GroupBy(s => s.Value.Group))
+            {
+                if (_kind != "All" && _kind != g.Key) continue;
+                Section(list, g.Key);
+                Grid(list, g.Select(s => (s.Key, s.Value.Name, (Texture2D?)ShapeThumb(s.Key))), null, id => Put(id));
+            }
         }
 
         private bool Put(string shape, string? text = null, string? font = null)

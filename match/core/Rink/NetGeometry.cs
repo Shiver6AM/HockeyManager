@@ -167,6 +167,13 @@ namespace HockeyGM.Match.Rink
         public Vec2 Way(Vec2 from, Vec2 to, double room)
         {
             if (!InTheWay(from, to, room)) return to;
+            // A spot right against the frame (a puck leaning on the netting) is got to from just outside it.
+            var close = KeepOut(to, room + 0.02, out var against);
+            if (against.LengthSquared > 0)
+            {
+                if (!InTheWay(from, close, room - 0.15)) return InTheWay(from, to, 0.05) ? close : to;
+                to = close;
+            }
             var n = Corners.Length;
             Span<double> left = stackalloc double[n]; // from each corner on to where he's going
             for (var k = 0; k < n; k++)
@@ -189,7 +196,9 @@ namespace HockeyGM.Match.Rink
                 var at = World(Corners[k]);
                 var d = Vec2.Distance(from, at);
                 if (d < 0.15) continue;
-                var cost = d + left[k] + (InTheWay(from, at, room) ? 1e3 : 0);
+                // A little less room will do from where he is: beside a corner, the next one is only just in sight, and he'd
+                // turn back for the last one, and round again.
+                var cost = d + left[k] + (InTheWay(from, at, room - 0.15) ? 1e3 : 0);
                 if (cost < least) (least, best) = (cost, at);
             }
             return best;

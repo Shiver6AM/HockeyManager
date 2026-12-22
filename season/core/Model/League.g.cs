@@ -632,7 +632,7 @@ namespace HockeyGM.Season
         public string? Text;
         /// <summary>A font's id.</summary>
         public string? Font;
-        /// <summary>Text: how far round a circle it runs, degrees; up in the middle when positive.</summary>
+        /// <summary>How far round a circle text, a shape or a mark is bent, degrees; up in the middle when positive.</summary>
         public double? Bend;
         public double X;
         public double Y;

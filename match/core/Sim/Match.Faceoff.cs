@@ -83,6 +83,8 @@ namespace HockeyGM.Match.Sim
         public Side? Winner { get; internal set; }
         public double Clean { get; internal set; }
         public int To { get; internal set; } = -1;
+        /// <summary>The match's tick when it was won.</summary>
+        public int WonTick { get; internal set; }
 
         public DrawSide Of(Side side) => side == Side.Home ? Home : Away;
 
@@ -124,6 +126,7 @@ namespace HockeyGM.Match.Sim
             w.Write(Winner.HasValue ? (byte)(1 + (int)Winner.Value) : (byte)0);
             w.Write(Clean);
             w.Write(To);
+            w.Write(WonTick);
         }
 
         internal void Read(BinaryReader r)
@@ -136,6 +139,7 @@ namespace HockeyGM.Match.Sim
             Winner = won == 0 ? (Side?)null : (Side)(won - 1);
             Clean = r.ReadDouble();
             To = r.ReadInt32();
+            WonTick = r.ReadInt32();
         }
     }
 
@@ -224,6 +228,7 @@ namespace HockeyGM.Match.Sim
             lose.FaceoffsLost++;
             Team(win.Side).FaceoffWins++;
             d.Winner = win.Side;
+            d.WonTick = Tick;
             d.Clean = Math.Max(0, Math.Min(1, (Math.Abs(by) - DrawState.Scramble) / 0.5));
             PlayDraw(win, lose, d.Of(win.Side).Pick, Math.Abs(by) < DrawState.Scramble);
             Phase = MatchPhase.Play;
@@ -242,6 +247,14 @@ namespace HockeyGM.Match.Sim
             Puck.LooseTicks = 0;
             Puck.LastTouch = win.Index;
             Touched(win);
+            if (Options.HomeWinsFaceoffs && pick == DrawMove.None)
+            {
+                // Practice: he just has it.
+                Puck.ReleasedBy = -1;
+                TakePuck(win);
+                d.To = win.Index;
+                return;
+            }
             if (scramble)
             {
                 Puck.Velocity = new Vec3(Vec2.FromAngle(_rng.Range(0, 2 * Math.PI)) * _rng.Range(1.5, 3.5), 0);

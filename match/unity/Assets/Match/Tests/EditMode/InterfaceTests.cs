@@ -202,6 +202,96 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>Your draw: the panel names what each key does in this view, the ring closes as the puck falls, and you're told why you won or lost.</summary>
+        [Test]
+        public void YourFaceoffIsTimedAndExplained()
+        {
+            _app.StartLive(practice: false);
+            var m = _app.Match;
+            var view = _root.GetComponentInChildren<MatchView>() ?? Object.FindAnyObjectByType<MatchView>();
+            PadState Pad() => new PadState { Move = m.DrawStick(Side.Home, DrawMove.TieUp), Shoot = m.Draw.Ticks + 1 == m.Draw.LandTick + 6 };
+            float wide = 0, small = 99;
+            var seen = new System.Collections.Generic.HashSet<string>();
+            _app.StepLive(m, new PadState());
+            _ui.Hud.Update(_app, 1 / 60f);
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("PICK YOUR DRAW"));
+            CollectionAssert.AreEquivalent(new[] { "PULL BACK", "TIE UP", "SWEEP", "SWEEP" }, Words("draw-name").Split('\n'));
+            // From above, you attack up the screen: W goes at him and S pulls it back.
+            Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("TIE UP"));
+            Assert.That(Words("draw-name").Split('\n')[2], Is.EqualTo("PULL BACK"));
+            while (m.Phase == MatchPhase.Faceoff)
+            {
+                _app.StepLive(m, Pad());
+                if (m.Phase != MatchPhase.Faceoff) break;
+                view.Apply(_app.Frame, _app.Frame, 1, _app.Controlled, null, -1, 1 / 60f);
+                _ui.Hud.Update(_app, 1 / 60f);
+                seen.Add(_ui.Hud.DrawTitle);
+                (wide, small) = (Mathf.Max(wide, view.RingAcross), Mathf.Min(small, view.RingAcross));
+                var to = view.Linesman.Figure.Root.position - Coords.ToUnity(m.FaceoffSpot);
+                Assert.That(to.magnitude, Is.LessThan(1.2f), "the linesman is at the dot");
+            }
+            CollectionAssert.IsSupersetOf(seen, new[] { "WAIT FOR IT", "GO AS IT LANDS" });
+            Assert.That(wide, Is.GreaterThan(3));
+            Assert.That(small, Is.LessThan(0.6f));
+            _ui.Hud.Update(_app, 1 / 60f);
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo(m.Draw.Winner == Side.Home ? "WON THE DRAW" : "LOST THE DRAW"));
+            StringAssert.StartsWith("0.10 s late", _ui.Hud.DrawNote);
+            StringAssert.Contains("tie-up", _ui.Hud.DrawNote);
+            for (var t = 0; t < 180 && m.Phase == MatchPhase.Play; t++)
+            {
+                _app.StepLive(m, new PadState());
+                view.Apply(_app.Frame, _app.Frame, 1, _app.Controlled, null, -1, 1 / 60f);
+                _ui.Hud.Update(_app, 1 / 60f);
+            }
+            Assert.That(_ui.Hud.DrawTitle, Is.Empty);
+            Assert.That(view.RingAcross, Is.Zero);
+            Assert.That((view.Linesman.Figure.Root.position - Coords.ToUnity(m.FaceoffSpot)).magnitude, Is.GreaterThan(3), "and gets out of the way");
+        }
+
+        /// <summary>Letters have a size slider that keeps their shape, and shapes bend as letters do.</summary>
+        [Test]
+        public void LettersAreSizedAndShapesAreBentWithSliders()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs with bends");
+            try
+            {
+                var root = new VisualElement();
+                var studio = new Studio(root, Teams.Load(), "REG", null, () => { });
+                studio.Show(Studio.Tab.Logo);
+                var bench = (HockeyGM.Match.Design.LayerBench)typeof(Studio).GetField("_bench", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(studio);
+                while (bench.Layers.Count > 2) bench.Layers.RemoveAt(0);
+                DesignLayer Make(string shape, double w, double h)
+                {
+                    bench.Clear();
+                    var l = new DesignLayer { Shape = shape, X = 50, Y = 50, W = w, H = h, Fill = DesignFill.Solid("1") };
+                    if (shape == "text") l.Text = "REGINA";
+                    Assert.That(bench.Add(l));
+                    typeof(Studio).GetMethod("DrawSide", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(studio, null);
+                    return bench.One;
+                }
+                Slider Find(string label) => root.Query<Label>(className: "slide-label").ToList().Where(x => x.text == label).Select(x => x.parent.Q<Slider>()).FirstOrDefault();
+                var text = Make("text", 60, 20);
+                Assert.That(Find("Size"), Is.Not.Null, "letters have a size");
+                Assert.That(Find("Bend"), Is.Not.Null);
+                foreach (var shape in new[] { "square", "wolf", "mark.REG" })
+                {
+                    Make(shape, 40, 40);
+                    Assert.That(Find("Size"), Is.Null, shape);
+                    Assert.That(Find("Bend"), Is.Not.Null, shape);
+                }
+                // What the sliders do.
+                object Call(string name, params object[] args) => typeof(Studio).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(studio, args);
+                var (ratio, size) = (text.W / text.H, (double)Call("LetterSize", text));
+                Call("Resize", text, size * 2);
+                Assert.That((double)Call("LetterSize", text), Is.EqualTo(size * 2).Within(0.1));
+                Assert.That(text.W / text.H, Is.EqualTo(ratio).Within(0.02), "the same shape, bigger");
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
         [Test]
         public void EscPausesAndEveryScreenLeadsBack()
         {
