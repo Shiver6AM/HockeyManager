@@ -2,7 +2,7 @@
 
 Written 2026-12-22, for the owner to agree before any of it is built. The playable match (stages 1 to 15.7 of
 [playable-3d-build-plan.md](playable-3d-build-plan.md)) is done. This is the next project: one program, installed on a computer, with every
-management screen and the match in it. The website and its browser match keep running throughout.
+management screen and the match in it. The website and its browser match keep running throughout, and in the end the website is only for friends' leagues.
 
 ## Summary
 
@@ -30,8 +30,8 @@ management screen and the match in it. The website and its browser match keep ru
 
 | Option | For | Against |
 |---|---|---|
-| **Port to C# (recommended)** | One language in the game, fast, works offline and on any platform Unity builds for. The match core is already C# with the same rules. | A second engine to keep in step while the website still runs the TypeScript one. |
-| Ship Node beside the game | Nothing to port. | A second program hidden inside the first: larger, slower to start, awkward on consoles and Macs. It's the two-program setup you didn't want. |
+| **Port to C# (recommended)** | One language in the game, fast, works offline. The match core is already C# with the same rules. | A second engine to keep in step while the website still runs the TypeScript one. |
+| Ship Node beside the game | Nothing to port. | A second program hidden inside the first: larger and slower to start. It's the two-program setup you didn't want. |
 | Always play through the server | Least work. | No offline play, and everyone's solo seasons land on the hosting bill. |
 
 **How the port is proved.** Every random choice already goes through one seeded 32-bit generator, so the same seed should give the same league in either
@@ -67,9 +67,9 @@ One pull request per stage, as with the match, each ending in something that run
 | S5 | The frame: title screen, league list, navigation, tables, player links, search, controller and mouse, text size | the design system is agreed on two real screens before the rest are built |
 | S6 | A playable season: Dashboard, Team and lines, Standings, Calendar, Scores, Box score, Player, Play the match | **first milestone: a whole season, played or simmed, in one program** |
 | S7 | Building a team: Trades, Free agents, Re-sign, Waivers, Draft, Scouting, Off-season, Play-offs | ten seasons can be played through without the website |
-| S8 | The rest: Stats, History, News, Teams, League settings, Fantasy draft, Simcast, the team designer | every page of the website has its place |
+| S8 | The rest: Stats, History, News, Teams, League settings, Fantasy draft, Simcast, the team designer | every page of the website has its place, and the site stops offering new solo leagues |
 | S9 | Friends' leagues: sign-in, `ServerLeague`, live refresh, offers and notifications | one league, one manager on the website and one in Unity |
-| S10 | Finish: installer, updates, crash reports kept on the player's machine, settings, difficulty sliders, first-run help, weak laptops | someone new installs it and plays a season without asking anything |
+| S10 | Finish: a Windows download for friends, a check for updates, crash reports kept on the player's machine, settings, difficulty sliders, first-run help, weak laptops | a friend installs it and plays a season without asking anything |
 
 Trades is the largest page (1,185 lines) and Simcast the most particular, since the 3D match can replace much of it: a game being simmed could be
 watched in 3D.
@@ -79,11 +79,18 @@ watched in 3D.
 - **The engines drift apart.** A change to the season engine means changing both until the server moves over. The comparison runs with the tests, so
   drift fails at once. New engine features are best held until S3 is done, or added to TypeScript first.
 - **Rebuilding 28 pages is most of the work**, more than the engine. S5 exists so that tables, filters and player cards are built once.
-- **Speed in a browser.** The website keeps its own pages. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
+- **Speed in a browser.** The website keeps its own pages for friends' leagues. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
 - **A solo save can be edited by its owner.** That's fine for solo play, and it's why solo leagues can't be moved into a friends' league.
 
-## Questions for the owner
+## Decided by the owner (2026-12-22)
 
-1. Windows only to begin with, or Mac as well? (Recommended: Windows first. Nothing in the plan prevents Mac later.)
-2. Should the website stay a full way to play for good, or eventually only serve friends' leagues? (Recommended: decide after S9.)
-3. Where will it be given out: a download from the website, or a store such as Steam? (Recommended: a download until S10.)
+1. **Windows only.** No Mac build, and no work spent on one.
+2. **The website ends up only for friends' leagues.** Solo play moves to the Unity game. Nothing is taken off the site until a solo league can be
+   brought across (S4) and played through in Unity without it (S7). Then the site stops offering new leagues for one person, and says where solo play went.
+   Today the site doesn't tell the two kinds apart, so existing one-person leagues stay open there until their manager has moved them.
+3. **Given to friends, for now.** A Windows download they unzip or install, with a check for a newer version. It won't be code-signed, so Windows warns the first
+   time it's opened; the first-run notes say so. Steam is a maybe for much later, so nothing is built for it now, and nothing should rule it out.
+
+**If it ever goes on Steam:** the league uses the names of real clubs (the Regina Pats, Milwaukee Admirals and Houston Aeros among them). A
+game sold or listed publicly would need made-up names and logos, or permission. The port keeps names and logos as data, apart from the
+code, so they can be replaced then.
