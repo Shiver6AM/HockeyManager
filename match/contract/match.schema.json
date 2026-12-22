@@ -280,6 +280,9 @@
           "items": {
             "$ref": "#/$defs/PlayerSetup"
           }
+        },
+        "design": {
+          "$ref": "#/$defs/TeamDesign"
         }
       }
     },
@@ -1231,6 +1234,660 @@
         },
         "pulled": {
           "$ref": "#/$defs/Side"
+        }
+      }
+    },
+    "TeamDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A team's logo and uniforms as data (docs in match/README.md). Drawn from match/art/build_parts.py's library by the web app and by Unity.",
+      "required": [
+        "version",
+        "palette",
+        "logo",
+        "home",
+        "away",
+        "third"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "description": "The team's colour scheme, 2 to 8 colours. Everything else can refer to these by position."
+        },
+        "logo": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignLayer"
+          },
+          "maxItems": 40
+        },
+        "alt": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignLayer"
+          },
+          "maxItems": 40,
+          "description": "The second logo, for shoulders and so on."
+        },
+        "home": {
+          "$ref": "#/$defs/Uniform"
+        },
+        "away": {
+          "$ref": "#/$defs/Uniform"
+        },
+        "third": {
+          "$ref": "#/$defs/Uniform"
+        }
+      }
+    },
+    "DesignColor": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{6}|[0-7])$",
+      "description": "#rrggbb, or a place in the palette (0 to 7)."
+    },
+    "DesignFill": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A colour or a gradient of two.",
+      "required": [
+        "kind",
+        "a"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "solid",
+            "linear",
+            "radial",
+            "none"
+          ]
+        },
+        "a": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "b": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Linear: which way it runs, degrees clockwise from left to right."
+        },
+        "aOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "bOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "DesignLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "An outline.",
+      "required": [
+        "color",
+        "width"
+      ],
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        }
+      }
+    },
+    "DesignLayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One shape, mark or piece of text. A logo is 100 x 100 with y down; on cloth the units are centimetres.",
+      "required": [
+        "shape",
+        "x",
+        "y",
+        "w",
+        "h",
+        "fill"
+      ],
+      "properties": {
+        "shape": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,32}$",
+          "description": "A shape's id, mark.XXX for a team's mark, or text."
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "font": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,32}$",
+          "description": "A font's id."
+        },
+        "bend": {
+          "type": "number",
+          "minimum": -300,
+          "maximum": 300,
+          "description": "Text: how far round a circle it runs, degrees; up in the middle when positive."
+        },
+        "x": {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 300
+        },
+        "y": {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 300
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 400
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 400
+        },
+        "r": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Turned clockwise, degrees."
+        },
+        "flipX": {
+          "type": "boolean"
+        },
+        "flipY": {
+          "type": "boolean"
+        },
+        "mirror": {
+          "type": "boolean",
+          "description": "Drawn again on the other side of the middle."
+        },
+        "fill": {
+          "$ref": "#/$defs/DesignFill"
+        },
+        "line": {
+          "$ref": "#/$defs/DesignLine"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Layers with the same number move together in the editor."
+        },
+        "on": {
+          "enum": [
+            "front",
+            "back",
+            "sleeves"
+          ],
+          "description": "Jersey art: where it is. x and y start from the middle of the front or back at the collar, or the outside of the sleeve at the shoulder."
+        }
+      }
+    },
+    "DesignStripe": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A band round the cloth.",
+      "required": [
+        "on",
+        "at",
+        "size",
+        "fill"
+      ],
+      "properties": {
+        "on": {
+          "enum": [
+            "body",
+            "sleeves"
+          ]
+        },
+        "at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Its middle, per cent of the way up from the hem or cuff."
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 60,
+          "description": "Centimetres."
+        },
+        "fill": {
+          "$ref": "#/$defs/DesignFill"
+        }
+      }
+    },
+    "DesignPattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A repeated tile.",
+      "required": [
+        "id",
+        "on",
+        "size",
+        "angle",
+        "fill"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,32}$",
+          "description": "A pattern's id."
+        },
+        "on": {
+          "enum": [
+            "body",
+            "sleeves",
+            "all"
+          ]
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 5
+        },
+        "angle": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "fill": {
+          "$ref": "#/$defs/DesignFill"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "JerseyDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The jersey, in centimetres on the cloth.",
+      "required": [
+        "base",
+        "collar",
+        "stripes",
+        "crest",
+        "shoulders",
+        "number",
+        "name"
+      ],
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/DesignFill"
+        },
+        "sleeves": {
+          "$ref": "#/$defs/DesignFill"
+        },
+        "collar": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "yoke": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The shoulders in another colour.",
+          "required": [
+            "style",
+            "fill"
+          ],
+          "properties": {
+            "style": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9.-]{1,32}$",
+              "description": "A yoke's id."
+            },
+            "fill": {
+              "$ref": "#/$defs/DesignFill"
+            }
+          }
+        },
+        "stripes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignStripe"
+          },
+          "description": "At most 16."
+        },
+        "pattern": {
+          "$ref": "#/$defs/DesignPattern"
+        },
+        "crest": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "On the chest.",
+          "required": [
+            "art",
+            "size",
+            "y"
+          ],
+          "properties": {
+            "art": {
+              "enum": [
+                "logo",
+                "alt",
+                "name",
+                "none"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 8,
+              "maximum": 48
+            },
+            "y": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 70
+            },
+            "line": {
+              "$ref": "#/$defs/DesignLine"
+            }
+          }
+        },
+        "shoulders": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Patches.",
+          "required": [
+            "art",
+            "size"
+          ],
+          "properties": {
+            "art": {
+              "enum": [
+                "logo",
+                "alt",
+                "none"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 16
+            }
+          }
+        },
+        "number": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "On the back, and the sleeves if asked.",
+          "required": [
+            "font",
+            "fill",
+            "size",
+            "sleeves"
+          ],
+          "properties": {
+            "font": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9.-]{1,32}$",
+              "description": "A font's id."
+            },
+            "fill": {
+              "$ref": "#/$defs/DesignFill"
+            },
+            "line": {
+              "$ref": "#/$defs/DesignLine"
+            },
+            "line2": {
+              "$ref": "#/$defs/DesignLine"
+            },
+            "size": {
+              "type": "number",
+              "minimum": 18,
+              "maximum": 36,
+              "description": "Height on the back, cm."
+            },
+            "sleeves": {
+              "type": "boolean"
+            }
+          }
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Across the shoulders.",
+          "required": [
+            "font",
+            "fill",
+            "size"
+          ],
+          "properties": {
+            "font": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9.-]{1,32}$",
+              "description": "A font's id."
+            },
+            "fill": {
+              "$ref": "#/$defs/DesignColor"
+            },
+            "line": {
+              "$ref": "#/$defs/DesignLine"
+            },
+            "size": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 9
+            }
+          }
+        },
+        "art": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignLayer"
+          },
+          "maxItems": 24
+        }
+      }
+    },
+    "Uniform": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Everything a team wears for one game.",
+      "required": [
+        "name",
+        "jersey",
+        "socks",
+        "pants",
+        "gloves",
+        "helmet",
+        "skates",
+        "holders",
+        "stick",
+        "goalie"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "jersey": {
+          "$ref": "#/$defs/JerseyDesign"
+        },
+        "socks": {
+          "$ref": "#/$defs/SockDesign"
+        },
+        "pants": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Side: a stripe down the outside of the leg.",
+          "required": [
+            "base"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/DesignFill"
+            },
+            "side": {
+              "$ref": "#/$defs/DesignFill"
+            }
+          }
+        },
+        "gloves": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Rolls: the padding across the fingers.",
+          "required": [
+            "base",
+            "cuff",
+            "rolls"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/DesignColor"
+            },
+            "cuff": {
+              "$ref": "#/$defs/DesignColor"
+            },
+            "rolls": {
+              "$ref": "#/$defs/DesignColor"
+            }
+          }
+        },
+        "helmet": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "skates": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "holders": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "stick": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Shaft and blade tape.",
+          "required": [
+            "shaft",
+            "tape"
+          ],
+          "properties": {
+            "shaft": {
+              "$ref": "#/$defs/DesignColor"
+            },
+            "tape": {
+              "$ref": "#/$defs/DesignColor"
+            }
+          }
+        },
+        "goalie": {
+          "$ref": "#/$defs/GoalieDesign"
+        }
+      }
+    },
+    "SockDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Socks.",
+      "required": [
+        "base"
+      ],
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/DesignFill"
+        },
+        "stripes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DesignStripe"
+          },
+          "description": "At most 16."
+        },
+        "pattern": {
+          "$ref": "#/$defs/DesignPattern"
+        }
+      }
+    },
+    "GoalieDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What only the goalie wears.",
+      "required": [
+        "style",
+        "base",
+        "one",
+        "two",
+        "cage",
+        "mask"
+      ],
+      "properties": {
+        "style": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.-]{1,32}$",
+          "description": "A pad style's id."
+        },
+        "base": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "one": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "two": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "cage": {
+          "$ref": "#/$defs/DesignColor"
+        },
+        "mask": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Art: a logo on both sides. Layers: anything else, centimetres from the middle of the crown.",
+          "required": [
+            "base",
+            "chin",
+            "art"
+          ],
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/DesignFill"
+            },
+            "chin": {
+              "$ref": "#/$defs/DesignColor"
+            },
+            "art": {
+              "enum": [
+                "logo",
+                "alt",
+                "none"
+              ]
+            },
+            "pattern": {
+              "$ref": "#/$defs/DesignPattern"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DesignLayer"
+              },
+              "description": "At most 16."
+            }
+          }
         }
       }
     }

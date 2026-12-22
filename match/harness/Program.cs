@@ -8,6 +8,7 @@
 //   pp     <dir of *.setup.json> [--games N]           N power plays (default 300) for each formation against each kill
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //   person <dir of *.setup.json> [--games N] [--level L]  a scripted person at each difficulty, against the same games without one
+//   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
 // play (stage 6). Every shot and goal comes from play.
@@ -26,7 +27,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N]");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png>");
     return 2;
 }
 
@@ -207,6 +208,11 @@ switch (args[0])
             if (level != "(no person)") line += $" {Sum(r => r.Open) / Sum(r => r.Looks),10:0.00} {Sum(r => r.Nobody) / Sum(r => r.Looks),7:P0}   {Sum(r => r.AiOpen) / Sum(r => r.AiLooks):0.00} {Sum(r => r.AiNobody) / Sum(r => r.AiLooks):P0}   called off {Sum(r => r.Called) / n:P0}, energy {Sum(r => r.Energy) / n:0.00}";
             Console.WriteLine(line);
         }
+        return 0;
+    }
+    case "design":
+    {
+        DesignSheet.Write(args[1], Opt(args, "--parts")!, Opt(args, "--wear") ?? "home", Opt(args, "--out")!);
         return 0;
     }
     case "verify":

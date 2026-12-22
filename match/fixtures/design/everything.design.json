@@ -1,0 +1,714 @@
+{
+ "version": 1,
+ "palette": [
+  "#0b4f3a",
+  "#C69214",
+  "#ffffff",
+  "#101820",
+  "#a5d8f0"
+ ],
+ "logo": [
+  {
+   "shape": "shield",
+   "x": 50,
+   "y": 52,
+   "w": 84,
+   "h": 90,
+   "fill": {
+    "kind": "linear",
+    "a": "0",
+    "b": "3",
+    "angle": 90
+   },
+   "line": {
+    "color": "1",
+    "width": 3
+   },
+   "group": 1
+  },
+  {
+   "shape": "rays",
+   "x": 50,
+   "y": 48,
+   "w": 60,
+   "h": 60,
+   "r": 7.5,
+   "fill": {
+    "kind": "radial",
+    "a": "4",
+    "b": "4",
+    "aOpacity": 0.7,
+    "bOpacity": 0
+   },
+   "group": 1
+  },
+  {
+   "shape": "wolf",
+   "x": 50,
+   "y": 50,
+   "w": 44,
+   "h": 46,
+   "fill": {
+    "kind": "solid",
+    "a": "2"
+   },
+   "line": {
+    "color": "3",
+    "width": 1.5
+   }
+  },
+  {
+   "shape": "stick",
+   "x": 22,
+   "y": 60,
+   "w": 22,
+   "h": 50,
+   "r": -14,
+   "flipX": true,
+   "fill": {
+    "kind": "solid",
+    "a": "1"
+   },
+   "mirror": true
+  },
+  {
+   "shape": "text",
+   "text": "Pines '26",
+   "font": "script",
+   "bend": 60,
+   "x": 50,
+   "y": 14,
+   "w": 80,
+   "h": 22,
+   "fill": {
+    "kind": "solid",
+    "a": "1"
+   },
+   "line": {
+    "color": "3",
+    "width": 1.2
+   }
+  },
+  {
+   "shape": "text",
+   "text": "É&!",
+   "font": "speed",
+   "bend": -40,
+   "x": 50,
+   "y": 90,
+   "w": 30,
+   "h": 10,
+   "fill": {
+    "kind": "none",
+    "a": "0"
+   },
+   "line": {
+    "color": "#FFFFFF",
+    "width": 0.6
+   },
+   "opacity": 0.9
+  }
+ ],
+ "alt": [
+  {
+   "shape": "mark.SAS",
+   "x": 50,
+   "y": 50,
+   "w": 90,
+   "h": 80,
+   "r": -10,
+   "flipY": false,
+   "fill": {
+    "kind": "solid",
+    "a": "1",
+    "b": "4"
+   },
+   "line": {
+    "color": "2",
+    "width": 2
+   }
+  }
+ ],
+ "home": {
+  "name": "Home",
+  "jersey": {
+   "base": {
+    "kind": "solid",
+    "a": "0"
+   },
+   "collar": "1",
+   "stripes": [
+    {
+     "on": "body",
+     "at": 6,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "body",
+     "at": 12,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "2"
+     }
+    },
+    {
+     "on": "body",
+     "at": 18,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 10,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 17,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "2"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 24,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ],
+   "crest": {
+    "art": "logo",
+    "size": 30,
+    "y": 37,
+    "line": {
+     "color": "2",
+     "width": 0.8
+    }
+   },
+   "shoulders": {
+    "art": "alt",
+    "size": 10
+   },
+   "number": {
+    "font": "block-speed",
+    "fill": {
+     "kind": "linear",
+     "a": "2",
+     "b": "#c0c8d0",
+     "angle": 90
+    },
+    "line": {
+     "color": "1",
+     "width": 1.4
+    },
+    "size": 27,
+    "sleeves": true,
+    "line2": {
+     "color": "1",
+     "width": 0.8
+    }
+   },
+   "name": {
+    "font": "oswald",
+    "fill": "2",
+    "size": 6.5,
+    "line": {
+     "color": "3",
+     "width": 0.4
+    }
+   },
+   "yoke": {
+    "style": "western",
+    "fill": {
+     "kind": "radial",
+     "a": "1",
+     "b": "0"
+    }
+   },
+   "sleeves": {
+    "kind": "linear",
+    "a": "0",
+    "b": "1",
+    "angle": 90
+   },
+   "pattern": {
+    "id": "argyle",
+    "on": "all",
+    "size": 4,
+    "angle": 15,
+    "fill": {
+     "kind": "linear",
+     "a": "1",
+     "b": "#ff8800",
+     "angle": 90,
+     "aOpacity": 0,
+     "bOpacity": 0.6
+    },
+    "opacity": 0.8
+   },
+   "art": [
+    {
+     "shape": "bolt",
+     "x": -18,
+     "y": 60,
+     "w": 10,
+     "h": 22,
+     "r": 12,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     },
+     "line": {
+      "color": "3",
+      "width": 0.5
+     },
+     "mirror": true,
+     "on": "front"
+    },
+    {
+     "shape": "wing",
+     "x": 14,
+     "y": 62,
+     "w": 16,
+     "h": 9,
+     "flipX": true,
+     "fill": {
+      "kind": "linear",
+      "a": "2",
+      "b": "2",
+      "angle": 0,
+      "bOpacity": 0
+     },
+     "on": "back"
+    },
+    {
+     "shape": "star",
+     "x": 0,
+     "y": 38,
+     "w": 7,
+     "h": 7,
+     "fill": {
+      "kind": "solid",
+      "a": "2"
+     },
+     "opacity": 0.7,
+     "on": "sleeves"
+    }
+   ]
+  },
+  "socks": {
+   "base": {
+    "kind": "solid",
+    "a": "0"
+   },
+   "stripes": [
+    {
+     "on": "body",
+     "at": 10,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "body",
+     "at": 17,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "2"
+     }
+    },
+    {
+     "on": "body",
+     "at": 24,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ],
+   "pattern": {
+    "id": "checks",
+    "on": "all",
+    "size": 2,
+    "angle": 0,
+    "fill": {
+     "kind": "solid",
+     "a": "1"
+    },
+    "opacity": 0.5
+   }
+  },
+  "pants": {
+   "base": {
+    "kind": "solid",
+    "a": "1"
+   },
+   "side": {
+    "kind": "linear",
+    "a": "1",
+    "b": "2",
+    "angle": 90
+   }
+  },
+  "gloves": {
+   "base": "1",
+   "cuff": "0",
+   "rolls": "1"
+  },
+  "helmet": "0",
+  "skates": "3",
+  "holders": "2",
+  "stick": {
+   "shaft": "3",
+   "tape": "2"
+  },
+  "goalie": {
+   "style": "split",
+   "base": "2",
+   "one": "0",
+   "two": "1",
+   "cage": "#c4c9cf",
+   "mask": {
+    "base": {
+     "kind": "solid",
+     "a": "0"
+    },
+    "chin": "1",
+    "art": "logo",
+    "pattern": {
+     "id": "waves",
+     "on": "all",
+     "size": 1.5,
+     "angle": -20,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     },
+     "opacity": 0.4
+    },
+    "layers": [
+     {
+      "shape": "text",
+      "text": "35",
+      "font": "slab",
+      "x": 0,
+      "y": 4,
+      "w": 9,
+      "h": 5,
+      "fill": {
+       "kind": "solid",
+       "a": "2"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "away": {
+  "name": "Away",
+  "jersey": {
+   "base": {
+    "kind": "solid",
+    "a": "2"
+   },
+   "collar": "0",
+   "stripes": [
+    {
+     "on": "body",
+     "at": 6,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "body",
+     "at": 12,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "0"
+     }
+    },
+    {
+     "on": "body",
+     "at": 18,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 10,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 17,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "0"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 24,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ],
+   "crest": {
+    "art": "logo",
+    "size": 29,
+    "y": 36
+   },
+   "shoulders": {
+    "art": "none",
+    "size": 9
+   },
+   "number": {
+    "font": "varsity",
+    "fill": {
+     "kind": "solid",
+     "a": "0"
+    },
+    "line": {
+     "color": "2",
+     "width": 1.4
+    },
+    "size": 27,
+    "sleeves": true
+   },
+   "name": {
+    "font": "oswald",
+    "fill": "0",
+    "size": 6.5
+   },
+   "yoke": {
+    "style": "shoulders",
+    "fill": {
+     "kind": "solid",
+     "a": "0"
+    }
+   }
+  },
+  "socks": {
+   "base": {
+    "kind": "solid",
+    "a": "2"
+   },
+   "stripes": [
+    {
+     "on": "body",
+     "at": 10,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "body",
+     "at": 17,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "0"
+     }
+    },
+    {
+     "on": "body",
+     "at": 24,
+     "size": 3,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ]
+  },
+  "pants": {
+   "base": {
+    "kind": "solid",
+    "a": "0"
+   }
+  },
+  "gloves": {
+   "base": "0",
+   "cuff": "0",
+   "rolls": "0"
+  },
+  "helmet": "2",
+  "skates": "3",
+  "holders": "2",
+  "stick": {
+   "shaft": "3",
+   "tape": "2"
+  },
+  "goalie": {
+   "style": "classic",
+   "base": "2",
+   "one": "0",
+   "two": "1",
+   "cage": "#c4c9cf",
+   "mask": {
+    "base": {
+     "kind": "solid",
+     "a": "0"
+    },
+    "chin": "1",
+    "art": "logo"
+   }
+  }
+ },
+ "third": {
+  "name": "Third",
+  "jersey": {
+   "base": {
+    "kind": "solid",
+    "a": "3"
+   },
+   "collar": "0",
+   "stripes": [
+    {
+     "on": "body",
+     "at": 8,
+     "size": 4,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    },
+    {
+     "on": "sleeves",
+     "at": 14,
+     "size": 5,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ],
+   "crest": {
+    "art": "logo",
+    "size": 29,
+    "y": 36,
+    "line": {
+     "color": "2",
+     "width": 0.8
+    }
+   },
+   "shoulders": {
+    "art": "none",
+    "size": 9
+   },
+   "number": {
+    "font": "varsity",
+    "fill": {
+     "kind": "solid",
+     "a": "2"
+    },
+    "line": {
+     "color": "0",
+     "width": 1.4
+    },
+    "size": 27,
+    "sleeves": true
+   },
+   "name": {
+    "font": "oswald",
+    "fill": "2",
+    "size": 6.5
+   },
+   "yoke": {
+    "style": "point",
+    "fill": {
+     "kind": "solid",
+     "a": "0"
+    }
+   }
+  },
+  "socks": {
+   "base": {
+    "kind": "solid",
+    "a": "3"
+   },
+   "stripes": [
+    {
+     "on": "body",
+     "at": 14,
+     "size": 5,
+     "fill": {
+      "kind": "solid",
+      "a": "1"
+     }
+    }
+   ]
+  },
+  "pants": {
+   "base": {
+    "kind": "solid",
+    "a": "0"
+   }
+  },
+  "gloves": {
+   "base": "0",
+   "cuff": "3",
+   "rolls": "0"
+  },
+  "helmet": "3",
+  "skates": "3",
+  "holders": "2",
+  "stick": {
+   "shaft": "3",
+   "tape": "2"
+  },
+  "goalie": {
+   "style": "classic",
+   "base": "2",
+   "one": "3",
+   "two": "0",
+   "cage": "#c4c9cf",
+   "mask": {
+    "base": {
+     "kind": "solid",
+     "a": "3"
+    },
+    "chin": "0",
+    "art": "logo"
+   }
+  }
+ }
+}
