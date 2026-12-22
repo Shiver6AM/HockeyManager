@@ -46,7 +46,7 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>Is the straight pass from <paramref name="from"/> to <paramref name="to"/> clear of opponents' sticks?</summary>
-        public bool LaneClear(Vec2 from, Vec2 to)
+        public bool LaneClear(Vec2 from, Vec2 to, double width = 1.3)
         {
             var d = to - from;
             var len2 = d.LengthSquared;
@@ -54,16 +54,16 @@ namespace HockeyGM.Match.AI
             foreach (var o in _opponents)
             {
                 var t = Math.Max(0, Math.Min(1, Vec2.Dot(o - from, d) / len2));
-                if (Vec2.Distance(from + d * t, o) < 1.3) return false;
+                if (Vec2.Distance(from + d * t, o) < width) return false;
             }
             return true;
         }
 
         /// <summary>The best spot within <paramref name="radius"/> of <paramref name="anchor"/>: open, near the anchor, with a clear lane from the puck.</summary>
-        public Vec2 Nudge(Vec2 anchor, Vec2 puck, double radius = 4.0)
+        public Vec2 Nudge(Vec2 anchor, Vec2 puck, double radius = 4.0, double lane = 0.35, double width = 1.3)
         {
             var best = anchor;
-            var bestScore = Score(anchor, anchor, puck);
+            var bestScore = Score(anchor, anchor, puck, lane, width);
             var cx = (int)Math.Floor((anchor.X + RinkGeometry.HalfLength) / Cell);
             var cy = (int)Math.Floor((anchor.Y + RinkGeometry.HalfWidth) / Cell);
             var r = (int)Math.Ceiling(radius / Cell);
@@ -72,7 +72,7 @@ namespace HockeyGM.Match.AI
             {
                 var c = Centre(ix, iy);
                 if (Vec2.Distance(c, anchor) > radius || Open[ix * Ny + iy] <= 0) continue;
-                var s = Score(c, anchor, puck);
+                var s = Score(c, anchor, puck, lane, width);
                 if (s > bestScore + 0.05)
                 {
                     bestScore = s;
@@ -82,11 +82,11 @@ namespace HockeyGM.Match.AI
             return best;
         }
 
-        private double Score(Vec2 at, Vec2 anchor, Vec2 puck)
+        private double Score(Vec2 at, Vec2 anchor, Vec2 puck, double lane, double width)
         {
             var near = OpenAt;
             foreach (var o in _opponents) near = Math.Min(near, Vec2.Distance(o, at));
-            return near / OpenAt - 0.08 * Vec2.Distance(at, anchor) - (LaneClear(puck, at) ? 0 : 0.35);
+            return near / OpenAt - 0.08 * Vec2.Distance(at, anchor) - (LaneClear(puck, at, width) ? 0 : lane);
         }
     }
 }

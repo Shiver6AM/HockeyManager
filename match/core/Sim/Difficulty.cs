@@ -1,0 +1,54 @@
+using System;
+using HockeyGM.Match.Contract;
+
+namespace HockeyGM.Match.Sim
+{
+    /// <summary>
+    /// How well a team thinks (stage 12): how soon it reacts, how often it rethinks, how noisy its
+    /// choices are, how fast it doubles a man who holds the puck, and how far its goalie reads a pass.
+    /// Never abilities: skating, shots, passes and saves are the players' ratings at every level.
+    ///
+    /// Pro is the level the calibration is done at. It's what both teams play at in a game with no
+    /// person in it, and what a person's own teammates play at in every game.
+    /// </summary>
+    public sealed class Difficulty
+    {
+        public string Name { get; private set; } = "pro";
+        /// <summary>Times the time before a stick goes after a pass, and before a defender answers a shot being wound up.</summary>
+        public double Reaction { get; private set; } = 1;
+        /// <summary>
+        /// Times the ticks between decisions: the team's and the carrier's. Not a defender's checks: trying
+        /// one more often only takes him out of the play, which made the top level easier.
+        /// </summary>
+        public double Rethink { get; private set; } = 1;
+        /// <summary>Times the randomness in the carrier's pick among his best options.</summary>
+        public double Noise { get; private set; } = 1;
+        /// <summary>A second man goes to a carrier who has held the puck this long (seconds).</summary>
+        public double DoubleAfter { get; private set; } = 4;
+        /// <summary>Times how far ahead of a pass the goalie plays.</summary>
+        public double GoalieRead { get; private set; } = 1;
+
+        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4 };
+        public static readonly Difficulty Pro = new Difficulty();
+        public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.65, Rethink = 0.85, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2 };
+        public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.25, Rethink = 0.75, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5 };
+        public static readonly Difficulty[] All = { Rookie, Pro, AllStar, Superstar };
+
+        public static Difficulty Named(string name)
+        {
+            foreach (var d in All) if (d.Name == name) return d;
+            throw new ArgumentException($"No such difficulty: {name}");
+        }
+
+        /// <summary>The level a side plays at: the setup's for the team against a person, pro for everyone else.</summary>
+        public static Difficulty For(MatchSetup setup, Side side)
+        {
+            if (setup.ControlledSide == null) return Pro;
+            var person = setup.ControlledSide == "home" ? Side.Home : Side.Away;
+            return side == person ? Pro : Named(setup.Difficulty);
+        }
+
+        /// <summary>A number of ticks at this level's rethink rate, at least one.</summary>
+        public int Ticks(double ticks) => Math.Max(1, (int)Math.Round(ticks * Rethink));
+    }
+}

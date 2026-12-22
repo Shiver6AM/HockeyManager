@@ -125,7 +125,7 @@ goal comes from play.
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
   dithering. A full game on each fixture runs in the tests: about 1-2% swarming, no double-chasing,
   7+ m between teammates, under 0.5 role flips a minute.
-- **Not yet:** reaction delays by difficulty (stage 12). Special-teams formations came with stage 10.
+- Special-teams formations came with stage 10, reaction delays by difficulty with stage 12.
 
 Where the positioning comes from: the roles and spots are standard hockey systems written from
 general coaching knowledge (strong-side winger on the half wall in a breakout, the 1-2-2
@@ -329,7 +329,51 @@ stuck games, no too-many-men, 5.3 goals a game and 29 shots a team (7 games had 
 The longest run without a whistle is 7.5 minutes, still longer than the NHL's.
 Those are for stage 11.
 
-## The core so far (stages 2 to 8, and 10)
+## Difficulty and teammate support (stage 12)
+
+- **Difficulty** (`Sim/Difficulty`): rookie, pro, allstar and superstar, from the setup's `difficulty`.
+  It changes how the team against a person thinks and never what its players can do: how soon sticks
+  react to a pass and defenders to a shot, how often the team and the carrier rethink, how noisy the
+  carrier's choices are, how soon a second man goes to a carrier who holds the puck, and how far
+  ahead of a pass the goalie plays. A person's teammates always play at pro, and so do both teams in a
+  game with no `controlledSide`, so the calibration doesn't depend on the level.
+- **Teammates:** with a person on the puck they rethink twice as often and go further from their spots
+  for a clear lane (`TeamBrain.SupportRadius`). When the bench calls his man off, control moves to the
+  next man (`View/PlayerSwitch`) and the AI skates the first one to the door.
+- **The scripted person** (`Scripted/ScriptedPerson`): one skater at a time through the same `PadControl`,
+  looking up about three times a second. `person <dir> [--games N] [--level L]` plays him at each level.
+
+| Level (600 games, 40 matchups) | Goals | Shots | Wins |
+| --- | --- | --- | --- |
+| rookie | 5.0-3.0 | 58-33 | 73% |
+| pro | 4.1-5.2 | 46-55 | 40% |
+| allstar | 3.7-5.4 | 44-58 | 34% |
+| superstar | 3.9-5.4 | 44-60 | 32% |
+
+- **Known gaps:** all-star and superstar are about the same for him; whether a real person feels the
+  difference is for the fun check. Games with him in them have more shots at both ends than AI games
+  (about 29 each), because he carries it into traffic and loses it. He has a teammate open on 92% of his looks
+  (AI carriers 96%); behind the net it's about 74%.
+- **Short periods:** nerves and the goalie pull scale with the period length, so 5-minute periods play
+  like a short game rather than the last minutes of a long one.
+
+**The Windows build.** With the editor closed:
+
+```bash
+Unity.exe -batchmode -quit -projectPath match/unity -executeMethod HockeyGM.Game.Editor.PlayerBuilder.Windows
+match/unity/Builds/Windows/HockeyGM.exe -smoke <dir>   # the build checks itself: pictures, a replay, result.txt
+```
+
+The menu has the level and the period length. Live games are recorded (inputs only) in
+`%USERPROFILE%\AppData\LocalLow\DefaultCompany\Hockey Manager\games`, and the last one opens in the
+replay viewer. Unity rewrites a few files in `ProjectSettings/` and `Assets/Settings/` when it builds;
+don't commit those.
+
+**Checks:** core 110 tests, compat 8, Unity 9. AI-only games stay where stage 10 left them: 40 exported games are
+all valid and 11/15 inside the 30% bars (power-play goals 11.8%, low), and a 1,000-game soak has no stuck
+games and no too-many-men, with 5.3 goals a game and 29 shots a team.
+
+## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core

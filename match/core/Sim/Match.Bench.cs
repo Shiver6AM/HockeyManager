@@ -353,7 +353,8 @@ namespace HockeyGM.Match.Sim
         {
             if (Options.EmptyNets || IsOvertime || Period != Setup.Rules.Periods || t.ShortBy > 0) return false;
             var deficit = Opponent(t.Side).Score - t.Score;
-            var left = (PeriodLengthTicks - PeriodTicks) / CoreInfo.TickRate;
+            // The same share of the period when periods are short.
+            var left = (PeriodLengthTicks - PeriodTicks) / CoreInfo.TickRate * (1200.0 / Setup.Rules.PeriodSeconds);
             return (deficit == 1 && left <= PullDownOneSeconds) || (deficit == 2 && left <= PullDownTwoSeconds);
         }
 

@@ -39,7 +39,10 @@ namespace HockeyGM.Game
         }
     }
 
-    /// <summary>Gray-box materials, made at runtime from the URP shaders.</summary>
+    /// <summary>
+    /// Gray-box materials, made at runtime from templates in Resources/Materials (which is what keeps
+    /// their URP shaders in a standalone build), or from the shaders themselves if those are missing.
+    /// </summary>
     public static class Mats
     {
         private static readonly Dictionary<(Color, int), Material> Cache = new Dictionary<(Color, int), Material>();
@@ -73,29 +76,43 @@ namespace HockeyGM.Game
         /// <summary>An unlit, see-through colour, for glass and netting.</summary>
         public static Material? Clear(Color c) => Make(c, 2);
 
+        /// <summary>The template materials by kind: lit, unlit, see-through.</summary>
+        public static readonly string[] Templates = { "Solid", "Flat", "Clear" };
+
         private static Material? Make(Color c, int kind)
         {
             if (Cache.TryGetValue((c, kind), out var m) && m != null) return m;
+            var template = Resources.Load<Material>("Materials/" + Templates[kind]);
+            if (template != null)
+            {
+                m = new Material(template) { color = c };
+                m.SetColor("_BaseColor", c);
+                Cache[(c, kind)] = m;
+                return m;
+            }
             var shader = kind == 0
                 ? Find("Universal Render Pipeline/Lit", "Standard")
                 : Find("Universal Render Pipeline/Unlit", "Unlit/Color", "Universal Render Pipeline/Lit");
             if (shader == null) return null;
             m = new Material(shader) { color = c };
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            if (kind == 2)
-            {
-                m.SetFloat("_Surface", 1);
-                m.SetFloat("_Blend", 0);
-                m.SetOverrideTag("RenderType", "Transparent");
-                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                m.SetFloat("_ZWrite", 0);
-                m.SetFloat("_Cull", 0);
-                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                m.renderQueue = (int)RenderQueue.Transparent;
-            }
+            if (kind == 2) MakeClear(m);
             Cache[(c, kind)] = m;
             return m;
+        }
+
+        /// <summary>Turn a URP unlit material see-through.</summary>
+        public static void MakeClear(Material m)
+        {
+            m.SetFloat("_Surface", 1);
+            m.SetFloat("_Blend", 0);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0);
+            m.SetFloat("_Cull", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
         }
     }
 

@@ -7,6 +7,7 @@
 //                                                     stuck games, too many men, rules and shift figures
 //   pp     <dir of *.setup.json> [--games N]           N power plays (default 300) for each formation against each kill
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
+//   person <dir of *.setup.json> [--games N] [--level L]  a scripted person at each difficulty, against the same games without one
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
 // play (stage 6). Every shot and goal comes from play.
@@ -25,7 +26,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N]");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N]");
     return 2;
 }
 
@@ -190,6 +191,24 @@ switch (args[0])
         }
         return 0;
     }
+    case "person":
+    {
+        // A scripted person on the home side at each difficulty, and the same games with no person in them.
+        var n = int.Parse(Opt(args, "--games") ?? "100");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        Console.WriteLine($"{"level",-10} {"goals for",9} {"against",8} {"shots for",9} {"against",8} {"wins",6} {"sh% for",8} {"against",8} {"open/look",10} {"nobody",7}   theirs");
+        foreach (var level in Opt(args, "--level") is string only ? new[] { only } : new[] { "(no person)" }.Concat(Difficulty.All.Select(d => d.Name)).ToArray())
+        {
+            var rs = new PersonGame[n];
+            System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = PersonGame.Play(setups[k % setups.Count], level == "(no person)" ? null : level, (uint)k));
+            double Sum(Func<PersonGame, double> f) => rs.Sum(f);
+            var line = $"{level,-10} {Sum(r => r.Gf) / n,9:0.00} {Sum(r => r.Ga) / n,8:0.00} {Sum(r => r.Sf) / n,9:0.0} {Sum(r => r.Sa) / n,8:0.0} {Sum(r => r.Gf > r.Ga ? 1 : 0) / n,6:P0} {Sum(r => r.Gf) / Sum(r => r.Sf),8:P1} {Sum(r => r.Ga) / Sum(r => r.Sa),8:P1}";
+            if (level != "(no person)") line += $" {Sum(r => r.Open) / Sum(r => r.Looks),10:0.00} {Sum(r => r.Nobody) / Sum(r => r.Looks),7:P0}   {Sum(r => r.AiOpen) / Sum(r => r.AiLooks):0.00} {Sum(r => r.AiNobody) / Sum(r => r.AiLooks):P0}   called off {Sum(r => r.Called) / n:P0}, energy {Sum(r => r.Energy) / n:0.00}";
+            Console.WriteLine(line);
+        }
+        return 0;
+    }
     case "verify":
     {
         using var f = File.OpenRead(args[1]);
@@ -296,5 +315,28 @@ sealed class Soak
             s.Error = e.Message;
         }
         return s;
+    }
+}
+
+/// <summary>One game with a scripted person on the home side (or nobody), from the home side's view.</summary>
+sealed class PersonGame
+{
+    public double Called, Energy, Gf, Ga, Sf, Sa, Looks, Open, Nobody, AiLooks, AiOpen, AiNobody;
+
+    public static PersonGame Play(string json, string? level, uint k)
+    {
+        var setup = ContractJson.ReadSetup(json);
+        setup.Seed = setup.Seed * 2654435761u + k * 40503u + 1;
+        setup.ControlledSide = level == null ? null : "home";
+        if (level != null) setup.Difficulty = level;
+        var ai = new TeamAI(setup);
+        var person = level == null ? null : new HockeyGM.Match.Scripted.ScriptedPerson(ai, Side.Home, setup.Seed);
+        var o = MatchRunner.Play(setup, new IInputSource[] { (IInputSource?)person ?? ai });
+        var g = new PersonGame { Gf = o.Match.Home.Score, Ga = o.Match.Away.Score, Sf = o.Match.Home.Shots, Sa = o.Match.Away.Shots };
+        if (person == null) return g;
+        (g.Looks, g.Open, g.Nobody) = (person.Looks, person.OpenMates, person.LooksWithNobody);
+        (g.Called, g.Energy) = (person.CalledOffTicks / (double)person.Ticks, person.EnergySum / person.Ticks);
+        (g.AiLooks, g.AiOpen, g.AiNobody) = (person.AiLooks, person.AiOpenMates, person.AiLooksWithNobody);
+        return g;
     }
 }
