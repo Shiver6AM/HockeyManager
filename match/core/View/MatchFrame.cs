@@ -15,6 +15,10 @@ namespace HockeyGM.Match.View
         public Vec2 Blade;
         public bool OnIce;
         public bool Down;
+        /// <summary>Ticks until he's up again, and until he has his balance back.</summary>
+        public int DownTicks, StumbleTicks;
+        /// <summary>The last knock he took.</summary>
+        public Knock Knock;
         public ActionKind Action;
         public ActionPhase ActionPhase;
         /// <summary>Ticks into that phase.</summary>
@@ -81,6 +85,9 @@ namespace HockeyGM.Match.View
                     Blade = p.Blade,
                     OnIce = p.OnIce,
                     Down = p.DownTicks > 0,
+                    DownTicks = p.DownTicks,
+                    StumbleTicks = p.StumbleTicks,
+                    Knock = p.Knock,
                     Action = p.Action,
                     ActionPhase = p.ActionPhase,
                     ActionTicks = p.ActionTicks,

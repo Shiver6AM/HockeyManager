@@ -103,8 +103,14 @@ namespace HockeyGM.Match.Sound
                     into.Add(new Cue(Sfx.Block, at, 0.7));
                     break;
                 case "hit":
-                    into.Add(new Cue(Sfx.Hit, at, NearBoards(at) ? 1 : 0.6));
-                    Buzz = Math.Min(1, Buzz + (home ? 0.18 : 0.06));
+                {
+                    // As loud as it was hard, and the building likes a big one.
+                    var hit = e.Other != null ? m.IndexOf(e.Other) : -1;
+                    var force = hit >= 0 && m.Players[hit].Knock.Ticks == 0 ? Math.Min(1, m.Players[hit].Knock.Force / BodyContact.RagdollAt) : 0.3;
+                    into.Add(new Cue(Sfx.Hit, at, Math.Min(1, 0.35 + 0.6 * force + (NearBoards(at) ? 0.25 : 0))));
+                    Buzz = Math.Min(1, Buzz + (home ? 0.08 + 0.25 * force : 0.06));
+                    if (home && force >= 1) Cheer = Math.Max(Cheer, 0.4);
+                }
                     break;
                 case "fight":
                     Cheer = Math.Max(Cheer, 0.7);

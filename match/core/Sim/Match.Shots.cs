@@ -94,7 +94,7 @@ namespace HockeyGM.Match.Sim
     public static class ShotQuality
     {
         /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
-        public const double Scale = 0.375;
+        public const double Scale = 0.32;
 
         /// <summary>What a goalie caught a full step off his spot adds to the chance: the pass across is hockey's best play.</summary>
         public const double Lateral = 2.5;
@@ -112,7 +112,7 @@ namespace HockeyGM.Match.Sim
             q *= 1 + Lateral * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
             q *= 0.8 + 0.4 * ActionSpec.Scale(shooting);
-            q *= 1.5 - 0.9 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
+            q *= 1.7 - 1.2 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
             return Math.Max(0.005, Math.Min(0.7, q));
         }
 

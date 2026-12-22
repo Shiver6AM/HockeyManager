@@ -520,6 +520,27 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Hits and ragdolls (stage 15.10, core 0.19.0)
+
+A hit used to be a roll of the dice that put a man down or didn't. Now it's the collision (`core/Physics/BodyContact.cs`), and `npm run match -- hits <setups>`
+reports how hard men meet and what it does to them.
+
+- **The shove.** Two men trade momentum by their weights and closing speed. A man throwing a check adds the drive of his legs (60 to 260 N s, by checking,
+  strength, how square he is and how tired), and it pushes back on him just as hard, so a small man can bounce off a big one and go down himself.
+- **The jolt** is what that does to each man's speed. It's set against what he can take: his strength, checking and skating, and energy. Someone who sees it coming takes more, someone
+  looking at the puck or hit from behind takes less, and so does a man side on, at full speed, shooting, or already stumbling. Shielding the puck helps, and so do the boards.
+- **What happens** follows from the two, with a little luck: he feels it, he *stumbles* (slow and no stick for a quarter to three quarters of a second), he *falls* (1.1 to 1.8 s), or he's
+  *flattened* (2.1 to 3.5 s). The harder he's rocked, the likelier the puck comes off his stick; good hands keep more of them.
+- **Strength** has no rating of its own: it's his size, how thick he is for his height, and his checking.
+- **Two men who just run into each other** ride off, so it's a stumble now and then. If one didn't see the other it's worse.
+- Per game, both teams, over 64 games: 49 checks, of which 19 are bumps, 17 stumbles, 10 falls and 1.4 flattenings. The men flattened were 23 lb lighter than the hitter on average.
+- **The ragdoll** (`Ragdoll.cs`): a man off his feet is fourteen weights joined by his bones, thrown by the shove, lift and spin the core worked out. He slides, folds, hits the boards
+  and holds on to his stick. A man who only lost his feet draws himself in; a flattened one doesn't. He's gathered into the kneeling pose for the last
+  0.85 s and gets up. It's drawing only: nothing in the match depends on it, and it runs on the frames alone, so replays show it too.
+- Rebalanced with it: 200 games give 3.05 goals and 29.7 shots a team and a .901 save percentage, all on the NHL's figures. A goalie's ratings count for more than they did. The power
+  play is still low (12 to 15%, against 21%).
+- Stumbles sway his trunk, step a foot out and take his bottom hand off the stick. Hits sound as loud as they were hard.
+
 ## The goalie's body and a heavier puck (stage 15.9, core 0.18.0)
 
 Asked for by the owner. The code is `core/Physics/GoalieGear.cs` (his gear and stances), `core/Sim/Match.Saves.cs` (moving, reaching, holding) and

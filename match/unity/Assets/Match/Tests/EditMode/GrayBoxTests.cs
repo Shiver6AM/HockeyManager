@@ -5,6 +5,7 @@ using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Scripted;
@@ -208,6 +209,56 @@ namespace HockeyGM.Game.Tests
             Assert.That(under, Is.LessThan(frames * 0.002), line);
             Assert.That(jumps, Is.LessThan(frames * 0.0005), line);
             Assert.That(Mathf.Min(seen[0], seen[1], seen[2], seen[3]), Is.GreaterThan(0.5f), line);
+        }
+
+        /// <summary>
+        /// Stage 15.10: flattened, he goes down the way he was hit, holds together, stays on the ice and off the boards, looks
+        /// the same at any frame rate, and is on his feet when the match says so.
+        /// </summary>
+        [Test]
+        public void AFlattenedManFallsTheWayHeWasHitAndGetsUp([Values(30, 60, 240)] int rate)
+        {
+            _root = new GameObject("Men");
+            foreach (var push in new[] { new Vector3(0, 0, -7), new Vector3(7, 0, 0), new Vector3(-6, 0, 3), new Vector3(1, 0, 7) })
+            {
+                var f = new SkaterFigure("19", false, 1, 1.85f, 0.4f, _root.transform, null);
+                f.Show(true);
+                const float hitAt = 0.5f, lasts = 2.4f, wall = 0.6f;
+                float stretch = 0, lowest = 1, through = 0;
+                var fell = Vector3.zero;
+                var down = 9f;
+                for (var k = 0; k < (hitAt + lasts + 1) * rate; k++)
+                {
+                    var t = k / (float)rate;
+                    var hit = t >= hitAt;
+                    var after = t - hitAt;
+                    f.Draw(Vector3.zero, System.Math.PI / 2, new MotionInput
+                    {
+                        Dt = 1f / rate, Blade = new Vector3(-0.42f, 0, 0.78f), Down = hit && after < lasts, DownLeft = lasts - after,
+                        Knock = hit ? new Knock { Kind = KnockKind.Ragdoll, Ticks = (int)(after * 60), Lift = 0.8, Spin = 2, Force = 1.8 } : default, KnockPush = push,
+                        Wall = Vector3.left, WallOff = wall,
+                    });
+                    if (!f.Motion.Doll.Live) continue;
+                    stretch = Mathf.Max(stretch, f.Motion.Doll.Stretch);
+                    if (f.Motion.Doll.HeadHeight < 0.45f && f.Motion.Doll.HipHeight < 0.45f) down = Mathf.Min(down, after);
+                    if (after < 0.35f) fell = f.Model.At(Bone.Head) - f.Model.At(Bone.Hips);
+                    if (f.Motion.Limp < 0.99f) continue;
+                    foreach (var j in new[] { Bone.Head, Bone.Hips, Bone.ShinL, Bone.ShinR, Bone.HandL, Bone.HandR, Bone.FootL, Bone.FootR })
+                    {
+                        lowest = Mathf.Min(lowest, f.Model.At(j).y);
+                        through = Mathf.Max(through, f.Model.At(j).x - wall);
+                    }
+                }
+                var line = $"{rate} fps, pushed {push}: down after {down:0.00} s, head went {fell}, bones out by {stretch * 100:0.0} cm, lowest {lowest:0.00} m, {through:0.00} m through the boards, hips {f.Model.At(Bone.Hips).y:0.00} m up at the end";
+                Debug.Log("RAGDOLL " + line);
+                Assert.That(down, Is.LessThan(1.2f), line);
+                if (push.x < 5) Assert.That(Vector3.Dot(new Vector3(fell.x, 0, fell.z), push.normalized), Is.GreaterThan(0.2f), line); // (the boards hold the other one up)
+                Assert.That(stretch, Is.LessThan(0.05f), line);
+                Assert.That(lowest, Is.GreaterThan(-0.02f), line);
+                Assert.That(through, Is.LessThan(0.08f), line);
+                Assert.That(f.Motion.Doll.Live, Is.False, line);
+                Assert.That(f.Model.At(Bone.Hips).y, Is.GreaterThan(0.8f), line);
+            }
         }
 
         /// <summary>The core's maths rounds the same here as in .NET (core.tests checks the same number), so recordings travel.</summary>

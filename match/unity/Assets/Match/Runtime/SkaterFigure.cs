@@ -120,6 +120,9 @@ namespace HockeyGM.Game
             var home = Quaternion.Inverse(Root.rotation);
             i.Velocity = home * i.Velocity;
             i.Push = home * i.Push;
+            i.KnockPush = home * i.KnockPush;
+            i.Wall = home * i.Wall;
+            i.WallOff /= _size;
             i.Blade = home * (i.Blade - pos) / _size;
             i.Watch = home * (i.Watch - pos) / _size;
             if (i.Fend is Vector3 man) i.Fend = home * man / _size;

@@ -30,7 +30,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | goalies <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png> | sounds <dir>");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | goalies <dir> [--games N] | hits <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png> | sounds <dir>");
     return 2;
 }
 
@@ -158,6 +158,18 @@ switch (args[0])
         var rs = new Habits[n];
         System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Habits.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
         Habits.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "hits":
+    {
+        // How hard men meet, and what it does to them.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Hits[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Hits.Play(setups[k % setups.Count], (uint)k));
+        Hits.Print(rs);
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }

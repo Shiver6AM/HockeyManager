@@ -478,6 +478,9 @@ namespace HockeyGM.Match.Sim
             if (_rng.Chance(0.25 * k))
             {
                 carrier.DownTicks = KnockdownTicks / 2;
+                carrier.StumbleTicks = 0;
+                // His feet are taken from under him: he goes the way he was going.
+                carrier.Knock = new Knock { Kind = KnockKind.Fall, Push = carrier.Velocity * 0.15, Force = 1 };
                 carrier.Action = ActionKind.None;
                 KnockLoose(carrier.Velocity * 0.5, p.Index);
                 CallFoul(p, Infraction.Tripping);

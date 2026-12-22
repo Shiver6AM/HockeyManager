@@ -58,6 +58,10 @@ namespace HockeyGM.Match.Sim
         public ActionKind LastRequest;
         /// <summary>Knocked down: no skating or stick until this runs out.</summary>
         public int DownTicks;
+        /// <summary>Knocked off balance: slow, and no use with his stick, until this runs out.</summary>
+        public int StumbleTicks;
+        /// <summary>The last knock he took.</summary>
+        public Knock Knock;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
         /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
@@ -126,6 +130,8 @@ namespace HockeyGM.Match.Sim
             w.Write(ActionLanded);
             w.Write((byte)LastRequest);
             w.Write(DownTicks);
+            w.Write(StumbleTicks);
+            Knock.Write(w);
             w.Write(LiftedTicks);
             w.Write(HandOff);
             w.Write(GripWait);
@@ -175,6 +181,8 @@ namespace HockeyGM.Match.Sim
             ActionLanded = r.ReadBoolean();
             LastRequest = (ActionKind)r.ReadByte();
             DownTicks = r.ReadInt32();
+            StumbleTicks = r.ReadInt32();
+            Knock = Knock.Read(r);
             LiftedTicks = r.ReadInt32();
             HandOff = r.ReadInt32();
             GripWait = r.ReadInt32();
