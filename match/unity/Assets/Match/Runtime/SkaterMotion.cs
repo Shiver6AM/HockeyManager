@@ -27,6 +27,8 @@ namespace HockeyGM.Game
         public Vector3 ShotAt;
         /// <summary>Goalies: the puck is close and low, so he's down for it.</summary>
         public bool Scramble;
+        /// <summary>0 to 1: his team has just scored, and how far up his arms go.</summary>
+        public float Joy;
         public float Dt;
     }
 
@@ -246,7 +248,7 @@ namespace HockeyGM.Game
             _leanTo = _leanTo.sqrMagnitude > 1e-4f ? _leanTo.normalized : Vector3.forward;
             var lean = Quaternion.AngleAxis(_lean, Vector3.Cross(Vector3.up, _leanTo));
 
-            _upper = Upper.Mix(_upper, Playing(i), i.Action == ActionKind.None ? 1 - Mathf.Exp(-14 * dt) : 1 - Mathf.Exp(-45 * dt));
+            _upper = Upper.Mix(_upper, Playing(i), i.Action == ActionKind.None ? 1 - Mathf.Exp((i.Joy > 0 ? -7 : -14) * dt) : 1 - Mathf.Exp(-45 * dt));
             if (_goalie) GoalieBody(i, dt, speed);
             else Body(i, lean, speed, dt);
         }
@@ -508,6 +510,8 @@ namespace HockeyGM.Game
                     return Run(U(26, 14, 0.12f, 0, 0.1f, 0.05f, 0.06f, 0), U(46, 8, 0.04f, 0.20f, 0.12f, 0.15f, 0.16f, 0.05f), U(24, 6, 0.04f, 0.10f, 0.1f, 0.05f, 0.05f, 0));
                 case ActionKind.ShotBlock: // down on a knee in the lane, stick along the ice
                     return Run(Down(U(0, 4, 0.28f, 0.04f, 0), 0.9f), Down(U(0, 0, 0.35f, 0.04f, 0), 1), Down(U(0, 8, 0.15f, 0.02f, 0), 0.3f));
+                case ActionKind.None when i.Joy > 0: // tall, stick in the air
+                    return Upper.Mix(ready, U(8, -28, -0.03f, 0, 0.04f, -0.32f, 1.6f, -0.25f), i.Joy);
                 case ActionKind.None when i.Drawback > 0:
                     return Upper.Mix(ready, U(40, 6, 0.06f, 0.02f, 0.16f), i.Drawback);
                 default:

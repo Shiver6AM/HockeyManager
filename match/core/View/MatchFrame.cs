@@ -45,6 +45,8 @@ namespace HockeyGM.Match.View
         public Side ShotSide;
         public SaveKind ShotSave;
         public double ShotY, ShotZ;
+        /// <summary>Just after a goal, who scored it; -1 otherwise.</summary>
+        public int Scorer = -1;
         public PlayerFrame[] Players = Array.Empty<PlayerFrame>();
 
         public void Capture(Sim.Match m)
@@ -60,6 +62,7 @@ namespace HockeyGM.Match.View
             Carrier = m.Puck.Carrier;
             PuckInNet = m.Puck.InNet;
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (m.Shot.Active && m.Shot.OnNet, m.Shot.Side, m.Shot.Save, m.Shot.TargetY, m.Shot.TargetZ);
+            Scorer = m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Faceoff && m.Phase != MatchPhase.Shootout && m.Puck.InNet && m.GoalEvents.Count > 0 ? m.IndexOf(m.GoalEvents[m.GoalEvents.Count - 1].Scorer) : -1;
             if (Players.Length != m.Players.Count) Players = new PlayerFrame[m.Players.Count];
             for (var i = 0; i < Players.Length; i++)
             {
@@ -94,6 +97,7 @@ namespace HockeyGM.Match.View
             Carrier = o.Carrier;
             PuckInNet = o.PuckInNet;
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (o.ShotOnNet, o.ShotSide, o.ShotSave, o.ShotY, o.ShotZ);
+            Scorer = o.Scorer;
             if (Players.Length != o.Players.Length) Players = new PlayerFrame[o.Players.Length];
             Array.Copy(o.Players, Players, Players.Length);
         }

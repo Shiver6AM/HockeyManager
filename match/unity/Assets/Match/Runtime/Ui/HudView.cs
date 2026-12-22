@@ -38,6 +38,8 @@ namespace HockeyGM.Game
         }
 
         public readonly VisualElement Root;
+        private readonly VisualElement _tag, _card, _cardAway, _cardHome;
+        private readonly Label _skip;
         private readonly VisualElement _bug, _strength, _player, _energy, _power, _powerFill, _stick, _dot, _banner, _bannerStrip, _toast;
         private readonly TeamRow _away, _home;
         private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText, _keys;
@@ -82,7 +84,33 @@ namespace HockeyGM.Game
             _bannerSub = words.Text("", "banner-sub");
             _toast = Root.Box("toast");
             _toastText = _toast.Text("", "toast-text");
+
+            _tag = Root.Box("replay-tag");
+            _tag.Box("replay-dot");
+            _tag.Text("REPLAY", "replay-word");
+            _card = Root.Box("card");
+            _cardAway = _card.Box("card-side");
+            _card.Text("AT", "card-at");
+            _cardHome = _card.Box("card-side");
+            _skip = Root.Text("Space  skip", "skip");
         }
+
+        /// <summary>One side of the matchup card.</summary>
+        private static void Card(VisualElement side, CoreMatch m, TeamState team)
+        {
+            side.Clear();
+            var t = team.Setup;
+            side.style.borderTopColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
+            side.Badge(t);
+            side.Text(t.City.ToUpperInvariant(), "team-city");
+            side.Text(t.Name.ToUpperInvariant(), "team-name");
+            var g = m.Players[team.Goalie].Setup;
+            side.Text($"In goal: {g.FirstName} {g.LastName}", "card-goalie");
+        }
+
+        /// <summary>What a replay or the opening puts on screen.</summary>
+        public bool ShowsReplay { get; private set; }
+        public bool ShowsCard { get; private set; }
 
         /// <summary>The words on the big banner, or "" when it's down (tests read this).</summary>
         public string Banner => _bannerLeft > 0 ? $"{_bannerTitle.text} | {_bannerMain.text} | {_bannerSub.text}" : "";
@@ -101,6 +129,11 @@ namespace HockeyGM.Game
             }
             var f = app.Frame;
             if (m != _match) Begin(m, f);
+            (ShowsReplay, ShowsCard) = (app.Replaying, app.Opening);
+            _tag.Show(ShowsReplay);
+            _card.EnableInClassList("up", ShowsCard);
+            _bug.Show(!ShowsCard);
+            _skip.Show(ShowsReplay || ShowsCard);
 
             _away.Score.text = f.AwayScore.ToString();
             _home.Score.text = f.HomeScore.ToString();
@@ -116,12 +149,14 @@ namespace HockeyGM.Game
             _toastLeft -= dt;
             _banner.EnableInClassList("up", _bannerLeft > 0);
             _toast.EnableInClassList("up", _toastLeft > 0 && _bannerLeft <= 0);
-            _keys.Show(app.Current == MatchApp.Mode.Live && Prefs.Hints);
+            _keys.Show(app.Current == MatchApp.Mode.Live && Prefs.Hints && !ShowsReplay && !ShowsCard);
         }
 
         private void Begin(CoreMatch m, MatchFrame f)
         {
             _match = m;
+            Card(_cardAway, m, m.Away);
+            Card(_cardHome, m, m.Home);
             _away.Set(m.Setup.Away);
             _home.Set(m.Setup.Home);
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
@@ -159,7 +194,7 @@ namespace HockeyGM.Game
 
         private void ShowPlayer(MatchApp app, CoreMatch m)
         {
-            var i = app.Controlled;
+            var i = app.Replaying || app.Opening ? -1 : app.Controlled;
             _player.Show(i >= 0);
             _stick.Show(i >= 0 && app.Reader.StickMode);
             if (i < 0) return;

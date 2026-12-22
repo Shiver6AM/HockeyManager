@@ -21,8 +21,15 @@ namespace HockeyGM.Game
 
         public static Label Text(this VisualElement parent, string text, string classes = "") => parent.Add(new Label(text) { pickingMode = PickingMode.Ignore, enableRichText = false }, classes);
 
+        /// <summary>Something was pressed (the sound of it).</summary>
+        public static Action? Pressed;
+
         public static Button Press(this VisualElement parent, string text, Action act, string classes = "button") =>
-            parent.Add(new Button(act) { text = text, name = text }, classes);
+            parent.Add(new Button(() =>
+            {
+                Pressed?.Invoke();
+                act();
+            }) { text = text, name = text }, classes);
 
         /// <summary>One choice out of a few, side by side.</summary>
         public static VisualElement Pick(this VisualElement parent, string label, IReadOnlyList<string> options, int now, Action<int> set)

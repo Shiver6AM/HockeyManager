@@ -1,4 +1,5 @@
 #nullable enable
+using HockeyGM.Match.Sound;
 using UnityEngine;
 
 namespace HockeyGM.Game
@@ -29,6 +30,18 @@ namespace HockeyGM.Game
         public static string Level { get => PlayerPrefs.GetString("level", "pro"); set => Text("level", value); }
         public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
         public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
+
+        public static readonly string[] VolumeNames = { "Off", "Low", "Medium", "High" };
+        private static readonly float[] Volumes = { 0, 0.3f, 0.65f, 1 };
+        private static readonly string[] VolumeKeys = { "volume.rink", "volume.crowd", "volume.music" };
+
+        /// <summary>How loud a kind of sound is, as one of <see cref="VolumeNames"/>.</summary>
+        public static int Loudness(SoundGroup g) => Get(VolumeKeys[(int)g], 2, 3);
+        public static void Loudness(SoundGroup g, int value) => Set(VolumeKeys[(int)g], value);
+        public static float Volume(SoundGroup g) => Volumes[Loudness(g)];
+
+        /// <summary>Goals are shown again, and games begin with the matchup card.</summary>
+        public static bool Broadcast { get => Get("broadcast", 1, 1) == 1; set => Set("broadcast", value ? 1 : 0); }
 
         /// <summary>Your team wears its third jersey.</summary>
         public static bool Third { get => Get("third", 0, 1) == 1; set => Set("third", value ? 1 : 0); }

@@ -492,6 +492,19 @@ players under 8 minutes a game fall outside the season assessment.
 
 Recordings made with 0.13.0 or earlier don't replay in this version.
 
+## Sound, replays and the building (stage 14)
+
+- **Every sound is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): no recordings and no borrowed tunes. The horn, whistle,
+  slap shot and post are takes H1, W1, S1 and P1 of the owner's Sound Board. `npm run match -- sounds <folder>` writes them all as .wav files.
+- **What to play** is worked out in the core (`core/Sound/Cues.cs`) from the match, one tick at a time: shots, saves, posts, boards, hits,
+  skates, whistles, and how the crowd feels (`Buzz`, `Cheer`). It only reads, so live games and recordings sound the same and a game
+  plays out the same with nobody listening. `SoundBooth` plays it; Settings has a volume each for effects, crowd and music.
+- **Goals are shown again** (`GoalReplay.cs`) about a second and a half later, slower and from close by, off a tape of the last ten
+  seconds (`core/View/FrameTape.cs`). The match waits and nothing in it changes. Space, Enter or a click skips. Games open with a card
+  of both teams while the camera comes down. Settings turns both off; tests and `Hurry` skip them.
+- **The building** (`RinkTrim.cs`, `ArenaView.cs`): the home team's boards among invented sponsors, both benches and penalty boxes with men in
+  them, goal lights, a scoreboard above each end, and a home crowd that jumps after its goals. Scorers put their arms up.
+
 ## Players: models and motion (stage 9)
 
 - **Models.** `art/build_models.py` builds the skater, the goalie and both sticks in Blender and writes the

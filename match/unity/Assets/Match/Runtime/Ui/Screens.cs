@@ -6,6 +6,7 @@ using System.Linq;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Design;
 using HockeyGM.Match.Sim;
+using HockeyGM.Match.Sound;
 using HockeyGM.Match.View;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -312,6 +313,10 @@ namespace HockeyGM.Game
             p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i => _app.View = (GameView)i);
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Skill stick speed", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
+            p.Pick("Effects", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Rink), i => Prefs.Loudness(SoundGroup.Rink, i));
+            p.Pick("Crowd", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Crowd), i => Prefs.Loudness(SoundGroup.Crowd, i));
+            p.Pick("Horn song and organ", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Music), i => Prefs.Loudness(SoundGroup.Music, i));
+            p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
             p.Pick("Key reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
             if (!Application.isEditor)
                 p.Pick("Window", new[] { "Full screen", "Window" }, Screen.fullScreen ? 0 : 1, i =>

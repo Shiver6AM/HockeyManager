@@ -26,7 +26,26 @@ namespace HockeyGM.Game
             new Color(0.75f, 0.75f, 0.78f), new Color(0.12f, 0.13f, 0.16f), new Color(0.35f, 0.38f, 0.45f), new Color(0.55f, 0.45f, 0.36f),
         };
 
+        /// <summary>The crowd is in this many lots, mixed through the seats, that jump at their own moments.</summary>
+        private const int Lots = 6;
+
         private readonly List<Material?> _shirts = new List<Material?>();
+        private readonly List<(Transform Who, int Lot)> _fans = new List<(Transform, int)>();
+        private float _time, _up;
+
+        /// <summary>The home crowd on its feet: 0 sits, 1 jumps.</summary>
+        public void Cheer(float cheer, float dt)
+        {
+            _time += dt;
+            var was = _up;
+            _up = Mathf.Lerp(_up, Mathf.InverseLerp(0.25f, 0.8f, cheer), 1 - Mathf.Exp(-6 * dt));
+            if (was < 0.002f && _up < 0.002f) return;
+            foreach (var (who, lot) in _fans)
+            {
+                var hop = Mathf.Abs(Mathf.Sin(_time * (6.4f + 0.45f * lot) + lot * 1.7f));
+                who.localPosition = new Vector3(0, _up < 0.002f ? 0 : _up * (0.10f + 0.24f * hop), 0);
+            }
+        }
 
         public static ArenaView Build(Transform parent)
         {
@@ -123,9 +142,17 @@ namespace HockeyGM.Game
 
             // People, sorted by what they wear. Seats left empty here and there, and stairs every so often.
             var rng = new System.Random(20260703);
-            var shirts = new MeshBuilder[4 + Neutral.Length];
-            for (var i = 0; i < shirts.Length; i++) shirts[i] = new MeshBuilder();
-            var skin = new MeshBuilder();
+            var colours = 4 + Neutral.Length;
+            var shirts = new MeshBuilder[Lots, colours];
+            var skin = new MeshBuilder[Lots];
+            for (var l = 0; l < Lots; l++)
+            {
+                skin[l] = new MeshBuilder();
+                for (var i = 0; i < colours; i++) shirts[l, i] = new MeshBuilder();
+            }
+            // The visitors' fans stay in their seats, faces and all.
+            var glum = new MeshBuilder();
+            const int visitor = 3;
             for (var row = 0; row < Rows; row++)
             {
                 var ring = Ring(FirstRow + row * RowDepth + 0.45f, corner);
@@ -145,20 +172,27 @@ namespace HockeyGM.Game
                         var stand = (float)rng.NextDouble() * 0.12f;
                         var pick = rng.NextDouble();
                         var k = pick < 0.24 ? 0 : pick < 0.44 ? 1 : pick < 0.56 ? 2 : pick < 0.62 ? 3 : 4 + rng.Next(Neutral.Length);
-                        Person(shirts[k], at, dir, 0.23f, 0.15f, 0.30f, 0.92f + stand);
-                        Person(skin, at, dir, 0.09f, 0.10f, 0.94f + stand, 1.17f + stand);
+                        var lot = rng.Next(Lots);
+                        Person(shirts[lot, k], at, dir, 0.23f, 0.15f, 0.30f, 0.92f + stand);
+                        Person(k == visitor ? glum : skin[lot], at, dir, 0.09f, 0.10f, 0.94f + stand, 1.17f + stand);
                     }
                     along += len;
                 }
             }
-            for (var i = 0; i < shirts.Length; i++)
+            for (var i = 0; i < colours; i++)
             {
                 var m = Dull(Color.white);
                 Tint(m, i < 4 ? Neutral[i % Neutral.Length] : Neutral[i - 4]);
                 _shirts.Add(m);
-                shirts[i].Spawn("Crowd " + i, transform, m);
+                for (var l = 0; l < Lots; l++)
+                {
+                    var fans = shirts[l, i].Spawn($"Crowd {i} {l}", transform, m);
+                    if (i != visitor) _fans.Add((fans.transform, l));
+                }
             }
-            skin.Spawn("Faces", transform, Dull(new Color(0.62f * Dim, 0.47f * Dim, 0.38f * Dim)));
+            var faces = Dull(new Color(0.62f * Dim, 0.47f * Dim, 0.38f * Dim));
+            for (var l = 0; l < Lots; l++) _fans.Add((skin[l].Spawn("Faces " + l, transform, faces).transform, l));
+            glum.Spawn("Visitors' faces", transform, faces);
         }
 
         /// <summary>A box from <paramref name="y0"/> to <paramref name="y1"/>, without the sides nobody sees.</summary>

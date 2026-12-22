@@ -239,6 +239,13 @@ namespace HockeyGM.Game
             _app.Hands = Hands;
             yield return Click("Drop the puck");
             Expect(_ui.Screens.Open == Screens.Page.None && _app.Current == MatchApp.Mode.Live, "a live game");
+            Expect(_app.Opening && _ui.Hud.ShowsCard, "the game to open with its card");
+            yield return new WaitForSeconds(1);
+            yield return Picture("opening-0");
+            yield return new WaitForSeconds(2.5f);
+            yield return Picture("opening-1");
+            for (var t = 0f; t < 5 && _app.Opening; t += Time.deltaTime) yield return null;
+            Expect(!_app.Opening, "the opening to end");
             var frames = Time.frameCount;
             yield return new WaitForSeconds(12);
             var fps = (Time.frameCount - frames) / 12f;
@@ -261,6 +268,40 @@ namespace HockeyGM.Game
             yield return Click("Resume");
             yield return new WaitForSeconds(0.5f);
             Expect(_app.Match?.Tick > tick, "play to go on after the pause");
+
+            // Play on to a goal, and see it again.
+            var seen = 0;
+            for (var n = 0; n < 1500 && seen < 2; n++)
+            {
+                var over = _app.Match is not { IsOver: false };
+                if (over && !_app.ReplayComing) break;
+                // An overtime winner is shown too, a moment after the game has stopped.
+                for (var t = 0f; over && t < 3 && !_app.Replaying; t += Time.deltaTime) yield return null;
+                if (over ? _app.Replaying : _app.Hurry(300, forGoals: true))
+                {
+                    for (var k = 0; k < 6 && _app.Replaying; k++)
+                    {
+                        yield return new WaitForSeconds(0.7f);
+                        yield return Picture($"goal-{seen}-{k}");
+                    }
+                    for (var t = 0f; t < 12 && _app.Replaying; t += Time.deltaTime) yield return null;
+                    Expect(!_app.Replaying, "the goal's replay to end");
+                    seen++;
+                }
+                if (_app.PeriodOver)
+                {
+                    _app.Continue();
+                    _ui.Screens.Close();
+                }
+                if (n % 4 == 0) yield return null;
+            }
+            Expect(seen > 0 || _app.Match?.GoalEvents.Count == 0, "a goal shown again");
+            Expect(_app.Booth is { Ready: > 20, Started: > 50 }, $"sounds ({_app.Booth?.Ready} ready, {_app.Booth?.Started} played)");
+            for (var t = 0f; t < 2; t += Time.deltaTime)
+            {
+                if (_ui.Screens.Open == Screens.Page.Intermission) _app.Continue();
+                yield return null;
+            }
 
             // Hurry to the end of the period, then the game's.
             Time.timeScale = 1;
@@ -289,7 +330,7 @@ namespace HockeyGM.Game
             Expect(_app.Current == MatchApp.Mode.Menu && _ui.Screens.Open == Screens.Page.Main, "the main menu after the replay");
             yield return new WaitForSeconds(0.5f);
             File.WriteAllText(Path.Combine(_dir, "result.txt"),
-                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_slowest:0} ms at most for a frame while a uniform is painted\nerrors: {(_errors == "" ? "none" : _errors)}\n");
+                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_app.Booth?.Started} sounds played, {_slowest:0} ms at most for a frame while a uniform is painted\nerrors: {(_errors == "" ? "none" : _errors)}\n");
             Application.Quit();
         }
     }
