@@ -612,7 +612,8 @@ namespace HockeyGM.Match.Tests
             Give(m, p);
             for (var t = 0; t < 120; t++)
             {
-                m.Step(Intent(p, SkaterIntent.Idle.WithAction(kind, new Vec2(1, 0), 0.2)));
+                // Lifted a little: a flat one can skim the ice in its first tick, and this is the speed off the stick.
+                m.Step(Intent(p, SkaterIntent.Idle.WithAction(kind, new Vec2(1, 0), 0.5)));
                 if (m.Puck.Carrier == -1) return m.Puck.Velocity.Length;
             }
             throw new Exception("the shot never left the stick");

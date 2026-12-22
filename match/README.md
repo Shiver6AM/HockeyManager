@@ -132,8 +132,8 @@ general coaching knowledge (strong-side winger on the half wall in a breakout, t
 forecheck, zone coverage in the defensive end, net front, high slot and points on offence, one
 puck player per team, stay onside), with ideas from the plan's sources (EA NHL's team AI talks,
 influence maps, steering behaviours). The distances and timings are estimates tuned until the
-failure checks pass. They are not fitted to NHL tracking data; NHL EDGE would be the source for
-that in stage 11.
+failure checks pass. They are not fitted to NHL tracking data. Stage 11 fits
+the league-wide results, not positions.
 
 ## Puck decisions, contact and the goalie (stage 6)
 
@@ -155,7 +155,7 @@ that in stage 11.
   `positioning`), so the goalie's skill decides saves, not a physics coin flip. A save picks the
   save type from the target spot (glove side from `shoots`), freezes the puck or gives a rebound
   whose direction comes from `rebounds`. Shots blocked by skaters, misses, saves and goals all
-  reach the box score, with assists from the last two touches by the scorer's team.
+  reach the box score, with assists from the last two teammates to play it (stage 11 has the rule).
 - **The goalie, basic** (`GoalieTick`): stays on the arc between the puck and the middle of the
   net, deeper when the shooter is far, hugs a post when the puck is behind the line, and follows
   the puck after a reaction delay from `reflexes` that grows with screens. Holding the puck
@@ -203,8 +203,8 @@ that in stage 11.
   and nobody changes with the puck in his own zone, with the other team carrying it in his half,
   during his own team's attack in the offensive zone, or with his own pass in flight in his
   half. A tired line also changes at a stoppage. Special-teams units rotate about every minute.
-- **The goalie pull:** down one with 170 s left in the third, or down two with 240 s (the stat
-  sim's numbers), once his team has the puck in its attacking half. He skates to the bench and
+- **The goalie pull:** down one with 85 s left in the third, or down two with 120 s (later than the
+  stat sim's, which gave twice the NHL's empty-net goals here), once his team has the puck in its attacking half. He skates to the bench and
   the extra attacker from `Lines.extraAttacker` comes on.
 - **Faceoffs:** at the dot the stoppage calls for: centre after a goal, the end-zone dot on the
   puck's side after a freeze, icing or penalty (in the offending team's end), the neutral-zone dot
@@ -220,7 +220,7 @@ that in stage 11.
   and offside and icing rates. `match-harness soak` plays 1,000 reseeded games in parallel and
   reports stuck games, too many men, the longest run of play without a whistle, offsides and
   icings by cause, penalties, power plays and shift lengths.
-- **Soak** (1,000 games, about 2.5 minutes on 24 cores): no stuck games, no too-many-men;
+- **Soak** at stage 7 (1,000 games, about 2.5 minutes on 24 cores; stage 11 has today's figures): no stuck games, no too-many-men;
   6.2 offsides and 5.7 icings a game, 2.8 power plays and 7.9 PIM a team, 2.9 goals and 28
   shots a team (no team over 71), shifts of 46 s (forwards) and 49 s (defence). The longest run
   of play without a whistle (12 minutes in one game, about 4.5 in a typical game's longest) is
@@ -327,7 +327,7 @@ and perimeter 17%. Crash is still a little strong and the trap weak.
 goals (14.6%), assists and overtime are low, hits and empty-net goals high. A 1,000-game soak has no
 stuck games, no too-many-men, 5.3 goals a game and 29 shots a team (7 games had a team over 60).
 The longest run without a whistle is 7.5 minutes, still longer than the NHL's.
-Those are for stage 11.
+Stage 11 settled those.
 
 ## Difficulty and teammate support (stage 12)
 
@@ -404,7 +404,62 @@ don't replay in this version.
 
 **Checks:** core 117 tests, compat 8, Unity 18. 40 AI games, all valid: 3.4 goals a team (NHL 3.05), 37.6 shots
 (28.8), 61 attempts (57), save % .918 (.901), 13.3 blocks (14). Shots and hits are high, power-play goals (11%)
-and assists low: that's for stage 11.
+and assists low: stage 11 settled those.
+
+## Calibration (stage 11, core 0.13.0)
+
+The AI against itself on league rosters, 1,200 exported games (seed 90210, none of them used for tuning):
+
+| A team a game | Match core | NHL | |
+|---|---|---|---|
+| Goals | 3.16 | 3.05 | in |
+| Shots on goal / attempts | 29.4 / 59.5 | 28.8 / 57 | in |
+| Save % | .897 | .901 | in |
+| Power plays / success | 3.26 / 19.2% | 3.00 / 21% | in |
+| Short-handed / empty-net goals (a game) | 0.10 / 0.30 | 0.07 / 0.24 | in |
+| Hits / blocks / PIM | 21.8 / 12.2 / 7.5 | 22 / 14 / 7.5 | in |
+| Shootouts / home wins | 8.6% / 52.3% | 7.5% / 54% | in |
+| **Assists a goal** | **1.56** | 1.70 | low (the bar is 1.62) |
+| **Games to overtime** | **16.0%** | 23% | low (the bar is 20%) |
+
+13 of 15 inside `check-match`'s own tolerances (it was 1 of 15 before this stage). A 400-game soak: no stuck games,
+no too-many-men, 9.6 icings, 8.0 offsides and 65 stoppages a game, 46 s and 48 s shifts. The longest run without a
+whistle was 9.6 minutes, still long. A man with the puck in the slot shoots about 11 times for each pass, after half a second.
+
+Overtime: about 17% is what two even teams scoring independently give. The NHL's extra comes from how teams play the
+score late; the forecheck and the shot choices were each tried on the score, moved it by a point or so, and were left out.
+
+```bash
+npm run export-match -- --seed 90210 --games 1200 --out <setups>
+npm run match -- batch <setups> --out <results>      # in parallel: about 5 minutes on 24 cores
+npm run check-match -- <results>
+npm run match -- soak <setups> --games 400           # the whistles: always read these beside the box score
+npm run match -- slot <setups>                       # what men in the slot do with the puck
+```
+
+**Read the whistles too.** The first set of values that hit the NHL's figures had 120 icings a game: the clear off the
+glass ran the length of the ice, and the faceoffs were holding the shots down. `check-match` can't see that.
+`core.tests/CalibrationTests.cs` plays 48 games and holds the box score, the whistles and the slot rule as one set, with
+loose bars, so a change that breaks one can't pass the suite. There's no hosted CI for the repo yet; the suite is run
+before each merge.
+
+What was wrong rather than untuned:
+
+- **Assists** were wiped out by any touch from the other side. Each side now keeps its own history of who played the
+  puck, and the other side's *control* ends it: holding it a second, completing a pass, or shooting.
+- **Power plays** weren't counted when one began because the other team's penalty ended first, so a team could have
+  more power-play goals than power plays.
+- **"Protect the puck"** ignored the risk of losing it, so power-play carriers stood still under pressure.
+- **Passes to the point** slipped over the blue line and came back in offside (8 of 16 offsides a game).
+- **3-on-3** kept a man at the point; all three attack now, and nearly half of overtimes end in a goal rather than a third.
+- **Home ice** (the commissioner's slider) reached the core and did nothing. It adds 4% to the home side's shot chances and
+  takes 4% off the visitors'.
+
+The knobs: `ShotQuality.Scale` and `Lateral`, `ShotError`, `HomeIce`, `QuickReach` (cutting off passes), `FoulScale`,
+`PullDownOneSeconds`, `WayInGap`, and in `Decisions` `SlotTraffic`, `PointShot`, `ShootNowCost`, `ClearPower` and `ClearLoft`.
+They are the hooks for difficulty sliders.
+
+Recordings made with 0.12.1 or earlier don't replay in this version.
 
 ## Players: models and motion (stage 9)
 

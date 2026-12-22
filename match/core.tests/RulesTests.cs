@@ -190,6 +190,53 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void APowerPlayStartsWhenOurManComesBackWhileTheyAreStillShort()
+        {
+            // Four on four, then our penalty runs out first: that's a power play too, and a goal on it needs one to belong to.
+            var m = Ready();
+            var (ours, theirs) = (Skater(m, Side.Home, 1), Skater(m, Side.Away, 1));
+            m.Home.Box.Add(new Penalty { Player = ours.Index, Minutes = 2, TicksLeft = 2, Counts = true });
+            m.Away.Box.Add(new Penalty { Player = theirs.Index, Minutes = 2, TicksLeft = 60 * CoreInfo.TickRate, Counts = true });
+            foreach (var p in new[] { ours, theirs }) p.OnIce = false;
+            Give(m, Skater(m, Side.Home, 0));
+            Assert.Equal("EV", m.StrengthFor(Side.Home));
+            for (var t = 0; t < 5; t++) Step(m);
+            Assert.Equal("PP", m.StrengthFor(Side.Home));
+            Assert.Equal(1, m.Home.PpOpps);
+            Assert.Equal(0, m.Away.PpOpps);
+        }
+
+        [Fact]
+        public void ATouchByTheOtherSideDoesNotEndTheAssistsButControlDoes()
+        {
+            var m = Ready();
+            var a = Skater(m, Side.Home, 0);
+            var b = Skater(m, Side.Home, 1);
+            var them = Skater(m, Side.Away, 0);
+            ClearIce(m, a, b, them);
+            void Has(PlayerState p, int ticks)
+            {
+                foreach (var q in new[] { a, b, them }) Place(q, new Vec2(20, 3.0 * q.Index % 9 - 10)); // the others out of reach
+                Place(p, new Vec2(0, 0));
+                m.Puck.Carrier = m.Puck.ReleasedBy = -1; // a loose puck on his blade
+                m.Puck.LastTouch = -1;
+                m.Puck.Position = new Vec3(p.Blade, 0);
+                m.Puck.Velocity = Vec3.Zero;
+                for (var t = 0; t < ticks; t++) Step(m);
+                Assert.Equal(p.Index, m.Puck.Carrier);
+            }
+            Has(a, 5);
+            Has(b, 5);
+            Has(a, 5); // a give-and-go: each man once, newest first
+            Assert.Equal(new[] { a.Index, b.Index, -1, -1 }, m.Touches(Side.Home));
+            Has(them, Sim.Match.ControlTicks / 2);
+            Assert.Equal(a.Index, m.Touches(Side.Home)[0]);
+            Has(them, Sim.Match.ControlTicks + 2);
+            Assert.Equal(-1, m.Touches(Side.Home)[0]);
+            Assert.Equal(them.Index, m.Touches(Side.Away)[0]);
+        }
+
+        [Fact]
         public void APowerPlayGoalEndsTheMinor()
         {
             var m = Ready(options: new MatchOptions { NoShiftChanges = true, EmptyNets = true });
@@ -241,7 +288,7 @@ namespace HockeyGM.Match.Tests
         {
             var m = Ready();
             m.Away.Score = 1;
-            m.SetClock(3, m.PeriodLengthTicks - 100 * CoreInfo.TickRate);
+            m.SetClock(3, m.PeriodLengthTicks - (Sim.Match.PullDownOneSeconds - 5) * CoreInfo.TickRate);
             var c = Skater(m, Side.Home, 0);
             Place(c, new Vec2(m.AttackSign(Side.Home) * 10, 0));
             Give(m, c);

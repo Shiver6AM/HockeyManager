@@ -220,6 +220,9 @@ namespace HockeyGM.Match.AI
                     break;
                 case Role.Retrieve:
                     target = _loose.AtFor(p.Index);
+                    // With the puck in the zone he meets it inside the line: let it slip out and everyone is offside.
+                    if (p.Index == brain.Receiver && f.U(m.Puck.Position.XY) > Sim.Match.ZoneEdge && f.U(target) < Sim.Match.ZoneEdge + Decisions.LineRoom)
+                        target = f.At(Sim.Match.ZoneEdge + Decisions.LineRoom, target.Y);
                     // A pass coming to him: get to where it'll be and wait for it rather than skate through it.
                     v = p.Index == brain.Receiver ? Steering.Receive(p, target, m.Puck.Position.XY, m.Puck.Velocity.XY) : Steering.Seek(p, target, 1.0);
                     chase = true;
@@ -406,7 +409,7 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + DefendCooldown;
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0)))
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.9 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
