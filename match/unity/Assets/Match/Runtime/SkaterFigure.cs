@@ -126,6 +126,8 @@ namespace HockeyGM.Game
             i.Blade = home * (i.Blade - pos) / _size;
             i.Watch = home * (i.Watch - pos) / _size;
             if (i.Fend is Vector3 man) i.Fend = home * man / _size;
+            if (i.Catch is Vector3 puck) i.Catch = home * puck / _size;
+            if (i.Offer is Vector3 offer) i.Offer = home * offer / _size;
             Motion.Step(i);
 
             SkatesAcross = 0;

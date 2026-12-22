@@ -66,6 +66,8 @@ namespace HockeyGM.Game
         public void Continue() => PeriodOver = false;
         /// <summary>The latest tick, as drawn.</summary>
         public MatchFrame Frame => _curr;
+        /// <summary>Where the game is seen from, which is what turns the stick into rink directions.</summary>
+        public Transform? ViewFrom => _camera != null ? _camera.transform : null;
         public PadReader Reader => _reader;
         public PersonControl Person => _person;
 

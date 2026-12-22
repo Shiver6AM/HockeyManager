@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -106,8 +107,10 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Skates back and forth and across, so the pictures show cuts and stops.</summary>
-        private static PadState Hands()
+        private PadState Hands()
         {
+            // At a faceoff he pulls it back, going for it as the puck lands.
+            if (_app.Match is { Phase: MatchPhase.Faceoff } m) return new PadState { Move = m.DrawStick(_app.You, DrawMove.Pull), Pass = m.Draw.Ticks + 1 >= m.Draw.LandTick };
             var way = new[] { new Vec2(1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(-1, 0) };
             return new PadState { Move = way[(int)(Time.time / 0.9f) % way.Length] };
         }
@@ -209,6 +212,7 @@ namespace HockeyGM.Game
             yield return Drag(_ui.Root.Q("canvas"), new Vector2(0.5f, 0.5f), new Vector2(0.505f, 0.62f));
             var l = studio.Design.Logo[0];
             Expect(l.X == 50 && Math.Abs(l.Y - 62) < 1.5, $"the shield to move down the middle (it's at {l.X}, {l.Y})");
+            l.Bend = 70;
             yield return Click("Fade");
             yield return Click("Shape");
             yield return Click("Wolf head");
@@ -293,6 +297,12 @@ namespace HockeyGM.Game
             yield return Picture("opening-1");
             for (var t = 0f; t < 5 && _app.Opening; t += Time.deltaTime) yield return null;
             Expect(!_app.Opening, "the opening to end");
+            for (var t = 0f; t < 4 && _app.Match is { } first && first.Draw.Ticks < first.Draw.DropTick - 5; t += Time.deltaTime) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "faceoff-0.png"));
+            for (var t = 0f; t < 4 && _app.Match is { } first && first.Draw.Ticks < first.Draw.DropTick + 16; t += Time.deltaTime) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "faceoff-1.png"));
+            yield return Picture("faceoff-2");
+            Expect(_app.Match?.Draw.Home.Timing > 0.8, "your draw to be on time");
             var frames = Time.frameCount;
             yield return new WaitForSeconds(12);
             var fps = (Time.frameCount - frames) / 12f;

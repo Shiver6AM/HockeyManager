@@ -105,6 +105,84 @@ namespace HockeyGM.Match.Design
             return (x0, y0, x1, y1);
         }
 
+        /// <summary>A piece of a bent line goes no further round than this (degrees): close enough that a curve through it is a circle.</summary>
+        private const double BendStep = 15;
+
+        /// <summary>
+        /// This outline, drawn in a box 100 tall and 100 * <paramref name="ratio"/> wide, bent that many degrees round a circle.
+        /// Lines across the bend become curves, in pieces.
+        /// </summary>
+        internal Outline Bent(double ratio, double bend)
+        {
+            var to = new Outline();
+            double width = 100 * ratio, radius = width / (Math.Abs(bend) * Math.PI / 180);
+            var down = bend < 0; // bent the other way up, and turned over
+            // A point, and the way a line leaving it goes.
+            (double X, double Y) At(double x, double y, double dx, double dy)
+            {
+                if (down) (y, dy) = (100 - y, -dy);
+                double t = (x * ratio - width / 2) / radius, far = radius + 100 - y, turn = dx * ratio / radius;
+                double sin = Math.Sin(t), cos = Math.Cos(t);
+                double px = width / 2 + far * sin + far * cos * turn - sin * dy, py = 100 + radius - far * cos + far * sin * turn + cos * dy;
+                return (px, down ? 100 - py : py);
+            }
+            void Put(double x, double y, double dx, double dy)
+            {
+                var (px, py) = At(x, y, dx, dy);
+                to.Points.Add(px);
+                to.Points.Add(py);
+            }
+            void Curve(double x0, double y0, double x1, double y1, double x2, double y2, double x3, double y3)
+            {
+                var across = Math.Max(Math.Max(x0, x1), Math.Max(x2, x3)) - Math.Min(Math.Min(x0, x1), Math.Min(x2, x3));
+                var n = Math.Max(1, (int)Math.Ceiling(across / 100 * Math.Abs(bend) / BendStep - 1e-9));
+                for (var k = 0; k < n; k++)
+                {
+                    // The piece from a to b: where it starts and ends, and a third of the way it's going at each.
+                    double a = (double)k / n, b = (double)(k + 1) / n, third = 1.0 / n;
+                    double P(double p0, double p1, double p2, double p3, double t) => (1 - t) * (1 - t) * (1 - t) * p0 + 3 * (1 - t) * (1 - t) * t * p1 + 3 * (1 - t) * t * t * p2 + t * t * t * p3;
+                    double D(double p0, double p1, double p2, double p3, double t) => ((1 - t) * (1 - t) * (p1 - p0) + 2 * (1 - t) * t * (p2 - p1) + t * t * (p3 - p2)) * third;
+                    to.Commands.Add('C');
+                    Put(P(x0, x1, x2, x3, a), P(y0, y1, y2, y3, a), D(x0, x1, x2, x3, a), D(y0, y1, y2, y3, a));
+                    Put(P(x0, x1, x2, x3, b), P(y0, y1, y2, y3, b), -D(x0, x1, x2, x3, b), -D(y0, y1, y2, y3, b));
+                    Put(P(x0, x1, x2, x3, b), P(y0, y1, y2, y3, b), 0, 0);
+                }
+            }
+            void Line(double x0, double y0, double x1, double y1)
+            {
+                if (Math.Abs(x1 - x0) < 1e-9)
+                {
+                    // Straight out from the middle: still straight.
+                    to.Commands.Add('L');
+                    Put(x1, y1, 0, 0);
+                }
+                else Curve(x0, y0, x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3, x1 - (x1 - x0) / 3, y1 - (y1 - y0) / 3, x1, y1);
+            }
+            double x = 0, y = 0, sx = 0, sy = 0;
+            var i = 0;
+            foreach (var c in Commands)
+            {
+                if (c == 'Z')
+                {
+                    if (Math.Abs(x - sx) > 1e-9) Line(x, y, sx, sy); // the side that closes it bends too
+                    to.Commands.Add('Z');
+                    (x, y) = (sx, sy);
+                    continue;
+                }
+                if (c == 'M')
+                {
+                    to.Commands.Add('M');
+                    Put(Points[i], Points[i + 1], 0, 0);
+                    (sx, sy) = (Points[i], Points[i + 1]);
+                }
+                else if (c == 'L') Line(x, y, Points[i], Points[i + 1]);
+                else Curve(x, y, Points[i], Points[i + 1], Points[i + 2], Points[i + 3], Points[i + 4], Points[i + 5]);
+                i += Count(c);
+                (x, y) = (Points[i - 2], Points[i - 1]);
+            }
+            return to;
+        }
+
         /// <summary>As SVG writes it, to two decimals.</summary>
         public override string ToString()
         {

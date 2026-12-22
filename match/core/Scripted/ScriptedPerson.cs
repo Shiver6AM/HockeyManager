@@ -66,6 +66,7 @@ namespace HockeyGM.Match.Scripted
             if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout)
             {
                 _state = default;
+                if (m.Phase == MatchPhase.Faceoff) Draw(m);
                 return;
             }
             Ticks++;
@@ -75,6 +76,21 @@ namespace HockeyGM.Match.Scripted
             if (_person.Receiving) OnTheWay(m, me);
             else if (m.Puck.Carrier == Controlled) WithPuck(m, me);
             else WithoutPuck(m, me);
+        }
+
+        private int _drawAt;
+        private Vec2 _drawWay;
+
+        /// <summary>He picks any draw, and goes for it about when the puck lands: within a few hundredths of a second, as a person does.</summary>
+        private void Draw(Sim.Match m)
+        {
+            if (m.Draw.Ticks == 0)
+            {
+                _drawAt = m.Draw.LandTick + (int)Math.Round((_rng.Range(-1, 1) + _rng.Range(-1, 1)) * 5);
+                _drawWay = m.DrawStick(Side, (DrawMove)_rng.Int(1, 4));
+            }
+            _state.Move = _drawWay;
+            _state.Pass = m.Draw.Ticks + 1 == _drawAt;
         }
 
         /// <summary>He switches when the other team has it and he's clearly not the man nearest it.</summary>

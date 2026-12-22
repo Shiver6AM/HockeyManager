@@ -22,7 +22,7 @@ namespace HockeyGM.Game
         private static Texture2D Thumb(string key, Func<Drawing> draw, double x = 0, double y = 0, double across = 100, int size = 76)
         {
             if (Thumbs.TryGetValue(key, out var t) && t != null) return t;
-            if (Thumbs.Count > 400)
+            if (Thumbs.Count > 1200)
             {
                 foreach (var old in Thumbs.Values) UnityEngine.Object.Destroy(old);
                 Thumbs.Clear();
@@ -79,20 +79,42 @@ namespace HockeyGM.Game
 
         private static void Section(VisualElement p, string text) => p.Text(text.ToUpperInvariant(), "section");
 
-        private void Slide(VisualElement p, string label, double lo, double hi, double now, Action<double> set, int digits = 0, string unit = "")
+        /// <summary>A slider whose number something else can change: with <see cref="Follow"/> it moves to show that.</summary>
+        private sealed class Slid
+        {
+            public Func<double>? Follow;
+            public Action<double> Show = null!;
+            public bool Held;
+        }
+
+        private readonly List<Slid> _slides = new List<Slid>();
+
+        private Slid Slide(VisualElement p, string label, double lo, double hi, double now, Action<double> set, int digits = 0, string unit = "")
         {
             var row = p.Box("slide");
             row.Text(label, "slide-label");
             var s = row.Add(new Slider((float)lo, (float)hi) { value = (float)now }, "slider");
             var format = "F" + digits;
             var number = row.Text(now.ToString(format, CultureInfo.InvariantCulture) + unit, "slide-number");
+            var slid = new Slid
+            {
+                Show = v =>
+                {
+                    s.SetValueWithoutNotify((float)v);
+                    number.text = v.ToString(format, CultureInfo.InvariantCulture) + unit;
+                },
+            };
+            _slides.Add(slid);
             s.RegisterValueChangedCallback(e =>
             {
+                slid.Held = true;
                 var v = Math.Max(lo, Math.Min(hi, Math.Round(e.newValue, digits)));
                 number.text = v.ToString(format, CultureInfo.InvariantCulture) + unit;
                 set(v);
                 Changed(label);
+                slid.Held = false;
             });
+            return slid;
         }
 
         private void Choice(VisualElement p, string label, string[] ids, string[] names, string now, Action<string> set)

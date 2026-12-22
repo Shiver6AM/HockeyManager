@@ -220,8 +220,9 @@ namespace HockeyGM.Match.Tests
                 p.Velocity = Vec2.Zero;
                 p.Facing = 0;
                 p.Blade = Stick.Target(p);
+                p.LiftedTicks = p.StumbleTicks = 0; // the draw is over
             }
-            m.Puck.Carrier = -1;
+            m.Puck.Carrier = m.Puck.LastTouch = m.Puck.ReleasedBy = -1;
             m.Puck.Position = new Vec3(0, 15, 0);
             m.Puck.Velocity = Vec3.Zero;
             return m;

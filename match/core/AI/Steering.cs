@@ -58,6 +58,9 @@ namespace HockeyGM.Match.AI
             return v.LengthSquared > 0 ? v : (carrier.Velocity * 0.9).ClampLength(p.Skating.TopSpeed);
         }
 
+        /// <summary>A puck higher than this (metres) is going over him: he meets it where it comes down to a stick or a glove, not under it.</summary>
+        public const double OverHead = 1.9;
+
         /// <summary>
         /// Where and when this skater can first reach a moving puck, from its predicted path (one
         /// point every <paramref name="every"/> ticks). Falls back to the path's end.
@@ -68,6 +71,7 @@ namespace HockeyGM.Match.AI
             var push = p.Skating.Acceleration * 0.5;
             for (var k = 0; k < path.Count; k++)
             {
+                if (path[k].Z > OverHead) continue; // it's still going over him there
                 var at = path[k].XY;
                 var reach = Vec2.Distance(p.Position, at) / top + 0.3;
                 var t = k * every * CoreInfo.Dt;

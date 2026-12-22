@@ -17,6 +17,10 @@ import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from icons import make  # noqa: E402
+from lettering import all_fonts  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = [os.path.join(ROOT, p) for p in ("match/unity/Assets/Match/Resources/Design/parts.json", "packages/sim-core/src/design-parts.json")]
 
@@ -222,9 +226,8 @@ def rays(n=12):
     return out
 
 
-def stick_(flip):
-    p = parse("M14 2L22 0L62 76C64 80 68 82 72 82H94C99 82 99 94 94 94H64C58 94 54 91 51 86Z")
-    return apply((-1, 0, 0, 1, 100, 0), p) if flip else p
+def stick_():
+    return parse("M14 2L22 0L62 76C64 80 68 82 72 82H94C99 82 99 94 94 94H64C58 94 54 91 51 86Z")
 
 
 def paw():
@@ -283,8 +286,7 @@ SHAPES = [  # id, name, group, outline
     ("banner", "Banner", "Shields", poly((0, 22), (18, 22), (18, 0), (82, 0), (82, 22), (100, 22), (90, 61), (100, 100), (72, 100), (72, 78), (28, 78), (28, 100), (0, 100), (10, 61))),
     ("ribbon", "Curved ribbon", "Shields", parse("M0 30C30 -4 70 -4 100 30L92 100C66 70 34 70 8 100Z")),
     ("pennant", "Pennant", "Shields", poly((0, 0), (100, 50), (0, 100))),
-    ("stick", "Hockey stick", "Hockey", stick_(False)),
-    ("sticks", "Crossed sticks", "Hockey", stick_(False) + stick_(True)),
+    ("stick", "Hockey stick", "Hockey", stick_()),
     ("puck", "Puck", "Hockey", parse("M0 26C0 11 22 0 50 0C78 0 100 11 100 26V74C100 89 78 100 50 100C22 100 0 89 0 74ZM8 26C8 36 26 43 50 43C74 43 92 36 92 26C92 16 74 9 50 9C26 9 8 16 8 26Z")),
     ("skate", "Skate", "Hockey", parse("M12 0L48 4L52 34C62 42 78 44 90 50C98 54 100 62 98 72H8C6 48 14 26 12 0ZM14 78H26V86H74V78H86V86H98C98 94 94 100 88 100H8C4 100 2 94 2 88L14 86Z")),
     ("mask", "Goalie mask", "Hockey", parse("M50 0C80 0 96 20 96 46C96 70 86 80 74 88C68 96 58 100 50 100C42 100 32 96 26 88C14 80 4 70 4 46C4 20 20 0 50 0Z"
@@ -327,7 +329,7 @@ ACCENTS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ"
 def font_file(name, path, lower=False):
     from fontTools.pens.basePen import BasePen
     from fontTools.ttLib import TTFont
-    f = TTFont(os.path.join(ROOT, "node_modules/@fontsource", path))
+    f = TTFont(font_at(path))
     glyphs, cmap = f.getGlyphSet(), f.getBestCmap()
 
     class Pen(BasePen):
@@ -389,13 +391,13 @@ def area(pts):
     return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1])) / 2
 
 
-def varsity():
-    """Block capitals with cut corners, drawn as thick lines on a grid: x 0 to 60, y 0 to 100, 20 thick."""
-    L, R, T, B, M, W, c = 10, 50, 10, 90, 50, 10, 10
+def strokes(c=10):
+    """The lines block capitals with cut corners are drawn along, on a grid: x 0 to 60, y 0 to 100."""
+    L, R, T, B, M = 10, 50, 10, 90, 50
 
     def oval(t, b, l=L, r=R):
         return ([(l + c, t), (r - c, t), (r, t + c), (r, b - c), (r - c, b), (l + c, b), (l, b - c), (l, t + c)], True)
-    g = {
+    return {
         "0": [oval(T, B)], "O": [oval(T, B)], "Q": [oval(T, B), [(32, 66), (56, 96)]],
         "1": [[(12, 26), (30, 12), (30, 100)], [(8, B), (52, B)]],
         "2": [[(L, 34), (L, T + c), (L + c, T), (R - c, T), (R, T + c), (R, 40), (L, 78), (L, B), (60, B)]],
@@ -431,8 +433,13 @@ def varsity():
         "-": [[(4, M), (36, M)]], ".": [[(12, 80), (12, 100)]], "'": [[(12, 0), (12, 30)]], "&": [[(12, 30), (48, 100)], [(48, 60), (12, 100)], oval(T, 44, 14, 40)],
         "!": [[(12, 0), (12, 64)], [(12, 80), (12, 100)]], "#": [[(20, 0), (14, 100)], [(46, 0), (40, 100)], [(0, 32), (60, 32)], [(0, 68), (60, 68)]], "/": [[(46, 0), (8, 100)]],
     }
+
+
+def varsity():
+    """Block capitals, 20 thick."""
+    W = 10
     out = {" ": "34|"}
-    for ch, lines in g.items():
+    for ch, lines in strokes().items():
         path = []
         for line in lines:
             pts, closed = line if isinstance(line, tuple) else (line, False)
@@ -621,7 +628,7 @@ def caps():
     """How tall a capital is in each font, as a share of its size."""
     from fontTools.ttLib import TTFont
     for key, path in FILES.items():
-        f = TTFont(os.path.join(ROOT, "node_modules/@fontsource", path))
+        f = TTFont(font_at(path))
         gs = f.getGlyphSet()
         from fontTools.pens.boundsPen import BoundsPen
         p = BoundsPen(gs)
@@ -630,7 +637,17 @@ def caps():
 
 
 FILES = {"oswald": "oswald/files/oswald-latin-700-normal.woff", "slab": "alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff",
-         "roman": "cinzel/files/cinzel-latin-700-normal.woff", "script": "yellowtail/files/yellowtail-latin-400-normal.woff"}
+         "roman": "cinzel/files/cinzel-latin-700-normal.woff", "script": "yellowtail/files/yellowtail-latin-400-normal.woff",
+         "light": "oswald/files/oswald-latin-400-normal.woff", "empire": "cinzel/files/cinzel-latin-900-normal.woff",
+         "sans": "DejaVuSans-Bold.ttf", "serif": "DejaVuSerif-Bold.ttf"}
+FONTS = os.path.join(ROOT, "match", "art", "fonts")
+
+
+def font_at(path):
+    """A font from the web app's packages, or one kept beside this script."""
+    own = os.path.join(FONTS, path)
+    return own if os.path.exists(own) else os.path.join(ROOT, "node_modules/@fontsource", path)
+
 
 # ---------------------------------------------------------------- patterns: one tile each, in centimetres
 
@@ -791,9 +808,15 @@ KITS = {
 def main():
     caps()
     fonts = {"varsity": varsity(), "oswald": font_file("Condensed", FILES["oswald"]), "speed": {"name": "Speed", "of": "oswald", "slant": 0.21}, "block-speed": {"name": "Varsity speed", "of": "varsity", "slant": 0.21}, "slab": font_file("Slab", FILES["slab"]),
-             "roman": font_file("Roman", FILES["roman"]), "script": font_file("Script", FILES["script"], lower=True)}
+             "roman": font_file("Roman", FILES["roman"]), "script": font_file("Script", FILES["script"], lower=True),
+             "slab-speed": {"name": "Slab speed", "of": "slab", "slant": 0.21}, "light": font_file("Condensed light", FILES["light"]), "empire": font_file("Empire", FILES["empire"]),
+             "sans": font_file("Sans", FILES["sans"]), "sans-speed": {"name": "Sans speed", "of": "sans", "slant": 0.21}, "serif": font_file("Serif", FILES["serif"]),
+             **all_fonts(strokes, offset, fmt, poly), "wide-speed": {"name": "Wide speed", "of": "wide", "slant": 0.21}, "tall-speed": {"name": "Tall speed", "of": "tall", "slant": 0.21}}
+    more = make(parse, circle, polar, poly, bar, compose, apply, flatten, stick_())
+    order = ["Basic", "Stars", "Marks", "Shields", "Hockey", "Symbols", "Animals"]
     shapes = {}
-    for key, name, group, path in SHAPES:
+    for key, name, group, path in sorted(SHAPES + more, key=lambda s: order.index(s[2])):
+        assert key not in shapes, key
         path, ratio = fit(path)
         shapes[key] = {"name": name, "group": group, "ratio": round(ratio, 3), "d": fmt(path)}
     parts = {

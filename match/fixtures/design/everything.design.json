@@ -127,6 +127,51 @@
     "color": "2",
     "width": 2
    }
+  },
+  {
+   "shape": "star",
+   "x": 30,
+   "y": 20,
+   "w": 60,
+   "h": 22,
+   "bend": 120,
+   "fill": {
+    "kind": "solid",
+    "a": "2"
+   },
+   "line": {
+    "color": "3",
+    "width": 1
+   }
+  },
+  {
+   "shape": "round-square",
+   "x": 60,
+   "y": 80,
+   "w": 50,
+   "h": 20,
+   "r": 12,
+   "bend": -75,
+   "fill": {
+    "kind": "linear",
+    "a": "0",
+    "b": "1",
+    "angle": 30
+   }
+  },
+  {
+   "shape": "mark.HAL",
+   "x": 50,
+   "y": 50,
+   "w": 40,
+   "h": 40,
+   "bend": 45,
+   "mirror": true,
+   "fill": {
+    "kind": "solid",
+    "a": "0",
+    "b": "4"
+   }
   }
  ],
  "home": {

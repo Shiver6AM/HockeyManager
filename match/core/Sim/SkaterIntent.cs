@@ -34,6 +34,11 @@ namespace HockeyGM.Match.Sim
         /// (<see cref="Physics.Grip"/>).
         /// </summary>
         Reach = 1 << 11,
+        /// <summary>
+        /// Taking a faceoff: go for the puck now. The way he's pushing (<see cref="SkaterIntent.Move"/>) is what he does with it
+        /// (<see cref="DrawMove"/>).
+        /// </summary>
+        Draw = 1 << 12,
     }
 
     /// <summary>

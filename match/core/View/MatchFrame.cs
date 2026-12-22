@@ -28,6 +28,8 @@ namespace HockeyGM.Match.View
         public Vec2 Move;
         /// <summary>How far his second hand is off the stick, 0 to 1.</summary>
         public float HandOff;
+        /// <summary>He has a hand up at a puck in the air.</summary>
+        public bool Glove;
         /// <summary>He's shielding the puck.</summary>
         public bool Protecting;
         /// <summary>Goalies: stance, hands and edges.</summary>
@@ -57,6 +59,12 @@ namespace HockeyGM.Match.View
         public double ShotY, ShotZ;
         /// <summary>Just after a goal, who scored it; -1 otherwise.</summary>
         public int Scorer = -1;
+        /// <summary>The faceoff spot, the men taking it (-1 when nobody is), how long they've been lined up, and when the puck falls.</summary>
+        public Vec2 Spot;
+        public int HomeTaker = -1, AwayTaker = -1;
+        public int DrawTicks, DropTick;
+        /// <summary>When each went for it (ticks since they lined up), or -1.</summary>
+        public int HomeSwung = -1, AwaySwung = -1;
         public PlayerFrame[] Players = Array.Empty<PlayerFrame>();
 
         public void Capture(Sim.Match m)
@@ -73,6 +81,10 @@ namespace HockeyGM.Match.View
             PuckInNet = m.Puck.InNet;
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (m.Shot.Active && m.Shot.OnNet, m.Shot.Side, m.Shot.Save, m.Shot.TargetY, m.Shot.TargetZ);
             Scorer = m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Faceoff && m.Phase != MatchPhase.Shootout && m.Puck.InNet && m.GoalEvents.Count > 0 ? m.IndexOf(m.GoalEvents[m.GoalEvents.Count - 1].Scorer) : -1;
+            var facing = m.Phase == MatchPhase.Faceoff;
+            Spot = m.FaceoffSpot;
+            (HomeTaker, AwayTaker) = facing ? (m.DrawMan(Side.Home).Index, m.DrawMan(Side.Away).Index) : (-1, -1);
+            (DrawTicks, DropTick, HomeSwung, AwaySwung) = (m.Draw.Ticks, m.Draw.DropTick, m.Draw.Home.SwungAt, m.Draw.Away.SwungAt);
             if (Players.Length != m.Players.Count) Players = new PlayerFrame[m.Players.Count];
             for (var i = 0; i < Players.Length; i++)
             {
@@ -94,6 +106,7 @@ namespace HockeyGM.Match.View
                     Drawback = p.Drawback,
                     Move = p.Intent.Move,
                     HandOff = p.HandOff / (float)Grip.HandTicks,
+                    Glove = p.GloveTicks > 0,
                     Protecting = m.Puck.Carrier == i && p.Intent.Has(IntentButtons.Protect),
                     Keeper = p.Keeper,
                 };
@@ -114,6 +127,8 @@ namespace HockeyGM.Match.View
             PuckInNet = o.PuckInNet;
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (o.ShotOnNet, o.ShotSide, o.ShotSave, o.ShotY, o.ShotZ);
             Scorer = o.Scorer;
+            (Spot, HomeTaker, AwayTaker) = (o.Spot, o.HomeTaker, o.AwayTaker);
+            (DrawTicks, DropTick, HomeSwung, AwaySwung) = (o.DrawTicks, o.DropTick, o.HomeSwung, o.AwaySwung);
             if (Players.Length != o.Players.Length) Players = new PlayerFrame[o.Players.Length];
             Array.Copy(o.Players, Players, Players.Length);
         }

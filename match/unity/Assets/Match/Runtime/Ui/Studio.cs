@@ -166,6 +166,7 @@ namespace HockeyGM.Game
         {
             var at = _right.scrollOffset;
             _right.contentContainer.Clear();
+            _slides.Clear();
             if (_canvas != null) LayerSide(_right.contentContainer);
             else KitSide(_right.contentContainer);
             _right.scrollOffset = at;
@@ -183,6 +184,7 @@ namespace HockeyGM.Game
             _history.Note(_design, what);
             _reset = false;
             _canvas?.Refresh();
+            foreach (var s in _slides) if (!s.Held && s.Follow != null) s.Show(s.Follow());
             Touch();
         }
 
