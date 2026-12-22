@@ -140,7 +140,9 @@ namespace HockeyGM.Match.Sim
             // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
             if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
-            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + HurryError * Hurried(p)) : 1);
+            var assisted = spec.IsShot && Assisted(p, dir);
+            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1);
+            if (assisted) err *= AssistCone;
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
@@ -156,6 +158,29 @@ namespace HockeyGM.Match.Sim
             if (spec.IsShot) Controls(p);
             Released(p);
             if (spec.IsShot) StartShot(p);
+        }
+
+        /// <summary>
+        /// Aim assist: how much of the usual spread a person's shot at the net keeps from inside the attacking zone, and
+        /// how much a man on him widens it (<see cref="HurryError"/> for anyone else). His rating still sets the spread; a
+        /// person has a fraction of a second to pick a spot from overhead, so most of the misses weren't his doing.
+        /// </summary>
+        public const double AssistCone = 0.45, AssistHurry = 1.5;
+        /// <summary>A shot aimed within this of the middle of the net (radians) is a shot at the net.</summary>
+        public const double AssistAngle = 0.5;
+
+        /// <summary>Does a person's aim get help with this shot: from inside the attacking zone, at the net?</summary>
+        public bool Assisted(PlayerState p, Vec2 dir)
+        {
+            if (!p.Intent.Has(IntentButtons.Direct) || !InAttackingZone(p)) return false;
+            return Math.Abs(Skating.AngleBetween(dir, NetAttackedBy(p.Side).GoalCentre - p.Blade)) < AssistAngle;
+        }
+
+        /// <summary>Over the other team's blue line, and not behind their net.</summary>
+        public bool InAttackingZone(PlayerState p)
+        {
+            var u = p.Position.X * AttackSign(p.Side);
+            return u > RinkGeometry.BlueLineX && u < RinkGeometry.GoalLineX;
         }
 
         /// <summary>One man can hold the puck this long (seconds) before the other side starts to read him.</summary>
@@ -342,6 +367,7 @@ namespace HockeyGM.Match.Sim
                 if (Puck.Carrier >= 0) return true;
             }
 
+            TryTips();
             if (_obstacles.Length < _players.Count) _obstacles = new PuckObstacle[_players.Count];
             _obstacleCount = 0;
             foreach (var p in _players)
@@ -351,7 +377,7 @@ namespace HockeyGM.Match.Sim
                 if (p.IsGoalie) { if (!(Shot.Active && Shot.OnNet)) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2)); }
                 else if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
                 else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.2));
-                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (Shot.Active && Shot.Side != p.Side ? ShotBodyWidth : 1), p.BodyHeight, p.Velocity, 0.25));
+                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (!Shot.Active ? 1 : Shot.Side != p.Side ? ShotBodyWidth : OwnShotWidth), p.BodyHeight, p.Velocity, 0.25));
             }
             var pos = Puck.Position;
             var vel = Puck.Velocity;
@@ -472,6 +498,9 @@ namespace HockeyGM.Match.Sim
         public const double ShotError = 1.5;
         /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
         public const double ShotBodyWidth = 1.8;
+
+        /// <summary>His own side's shot he gets out of the way of: he's there to be seen past, not to block it.</summary>
+        public const double OwnShotWidth = 0.45;
 
         /// <summary>How much a shooter is hurried, 0 to 1, by the nearest opponent.</summary>
         public double Hurried(PlayerState p)

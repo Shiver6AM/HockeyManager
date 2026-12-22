@@ -153,6 +153,7 @@ namespace HockeyGM.Game.Tests
             int frames = 0, off = 0, loose = 0, under = 0, jumps = 0;
             float worst = 0;
             var fastest = "";
+            var where = new Dictionary<string, int>();
             float[] seen = new float[4]; // stride, crossover, backward, stop
             for (var t = 0; t < 60 * 60; t++)
             {
@@ -189,13 +190,18 @@ namespace HockeyGM.Game.Tests
                         {
                             var v = (at - before).magnitude * 60;
                             if (v > worst) (worst, fastest) = (v, $"{j} of {p.Setup.Pos} doing {p.Action}, stop {f.Motion.StopWeight:0.0}, along {f.Motion.Along:0}");
-                            if (v > 12) jumps++;
+                            if (v > 12)
+                            {
+                                jumps++;
+                                var what = $"{j} {p.Action} {p.ActionPhase} {p.ActionTicks}";
+                                where[what] = where.TryGetValue(what, out var had) ? had + 1 : 1;
+                            }
                         }
                         last[(p.Index, j)] = at;
                     }
                 }
             }
-            var line = $"{frames} frames: blade off {off}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}";
+            var line = $"{frames} frames: blade off {off}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}; jumps in {string.Join(", ", where.OrderByDescending(w => w.Value).Take(12).Select(w => $"{w.Key} x{w.Value}"))}";
             Debug.Log("MOTION " + line);
             Assert.That(off, Is.LessThan(frames * 0.01), line);
             Assert.That(loose, Is.LessThan(frames * 0.02), line);

@@ -45,6 +45,7 @@ namespace HockeyGM.Game
             var ratio = 1.0;
             if (shape == "text") ratio = new Artist(Designs.Parts, Gray).Words(text ?? "", font ?? "oswald", 0).Ratio;
             else if (Designs.Parts.Shapes.TryGetValue(shape, out var s)) ratio = s.Ratio;
+            else if (Picture.Names(shape) && Pictures.Get(shape.Substring(Picture.Prefix.Length)) is { } picture) ratio = (double)picture.W / picture.H;
             return new DesignLayer
             {
                 Shape = shape, Text = text, Font = font, X = x, Y = y, W = Math.Round(ratio >= 1 ? size : size * ratio, 2), H = Math.Round(ratio >= 1 ? size / ratio : size, 2),

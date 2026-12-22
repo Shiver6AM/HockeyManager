@@ -433,6 +433,7 @@ score late; the forecheck and the shot choices were each tried on the score, mov
 npm run export-match -- --seed 90210 --games 1200 --out <setups>
 npm run match -- batch <setups> --out <results>      # in parallel: about 5 minutes on 24 cores
 npm run check-match -- <results>
+npm run match -- habits <setups>                     # what a person watching notices: loose pucks, the line, standing still, tips
 npm run match -- soak <setups> --games 400           # the whistles: always read these beside the box score
 npm run match -- slot <setups>                       # what men in the slot do with the puck
 ```
@@ -515,8 +516,46 @@ npm run ice -- publish   # push the files to the ice-builds branch and pin them 
 ```
 
 Players get a build when `build.json` reaches `main`, not before. The files are served from GitHub's `ice-builds` branch, so they
-cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
+cost Render nothing. The web build is parked at 0.16.0 while the Unity version is worked on (the owner, 2026-12-22), so it may be behind the core;
+`test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## The second playtest (stage 15.8, core 0.17.0)
+
+What the owner saw, and what changed. `npm run match -- habits <setups>` measures these the way a person watching sees them; the figures are from it,
+0.16.0 first.
+
+- **Pucks nobody went for.** Roles were held for three quarters of a second, so the nearest man could watch while another came from across the ice, and
+  a person near the puck had it left to him. Now whoever gets there first goes (`TeamBrain.SendOne`); a person only if he's going for it.
+- **Giving up the blue line.** Defencemen backed out as soon as the puck was loose. They hold the line until the other side has it and is coming out,
+  then stay ahead of it (`HoldTheLine`). Both of them out of the zone with the puck in it: 15% of the time to 11%.
+- **Defenders who watch.** The nearest man always goes at the carrier (`SendAtCarrier`, and `PressTheCarrier` on the kill), skates with him instead of
+  stopping where he was (`Steering.Pursue`), closes right up on one who has slowed down, and plays the stick more often. Hits 23 a team to about 24.
+- **Carriers who stand still.** Pressed, he turns away and keeps his feet moving (`TeamAI.Escape`); covered for half a second (a second on the power play)
+  he has to make a play. Standing on it for a second: 17 times a game to almost never. On the power play everybody works around his spot
+  (`Working`, `PowerPlayWalk`): standing still, 40% of the time to 12%.
+- **Shots from the point, traffic, tips.** With the puck up high a forward stands in the goalie's eyes, and a point shot is worth more with a lane and with
+  traffic in front (`Decisions.PointShot`, `TrafficShot`). Screens nearly double the chance of a shot going in. A shot passing a teammate's stick or
+  body within 7 m of the net may be tipped (`Match.TryTips`): 12% for the worst hands to about 50% for the best, from `handling` and `offIQ`, better for
+  men who live in front of the net and worse with a man on him. It changes direction, often on net, and the goalie was set for the first shot. It works for a
+  person's skater too: be in the lane.
+- **Aim assist** (`Match.Assisted`): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
+  puck, and has 45% of the usual spread; a man on him widens it less. A flick of the skill stick roughly at the net counts. The rating still sets the spread.
+- **Standing up.** From photographs: players coast nearly upright on soft knees and only get down to it to drive, turn, stop, shoot, hit or reach.
+  `SkaterMotion.Work` (0 to 1) sets the hips, knees and trunk: 9 degrees forward coasting, 38 driving; it was 27 all the time.
+
+**Balance:** defenders engage more, so fouls are called a little less often for each. The power play scores less than the NHL's (about 15%), and Pro is
+harder: the scripted person wins 58% of games there, where it was 76%.
+
+**The team editor:** the goalie on the mask art page has the big window (*Bigger sheet* swaps them), the wheel goes right in on the mask, and
+dragging up and down looks at it from above or below. The mask has no chin colour of its own any more: put a shape there. (`chin` stays in the contract, and the website's
+editor and its parked 3D match still paint it.)
+
+**Pictures on the mask:** *Picture* on the mask art page brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
+`core/Design/Svg.cs` reads the SVG itself (shapes, paths, groups, gradients, simple style sheets, reused parts; letters, effects and pictures inside it are left
+out, and the editor says so) and paints it once. See-through margins are trimmed and the picture is kept at up to 1024 pixels as
+`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file. Only masks take
+them, *Copy code* leaves them out, and the website's checks refuse them. The mask is painted 2048 across now.
 
 ## One hand on the stick (stage 15.7, core 0.16.0)
 

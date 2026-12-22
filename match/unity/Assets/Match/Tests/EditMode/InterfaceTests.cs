@@ -150,6 +150,59 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
+        public void APictureIsBroughtInToTheMaskAndKept()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs with pictures");
+            try
+            {
+                Directory.CreateDirectory(_dir);
+                string At(string name) => Path.Combine(_dir, name);
+                var half = new HockeyGM.Match.Design.Raster(400, 200); // the left half solid orange, a see-through margin round it
+                for (var y = 50; y < 150; y++)
+                    for (var x = 100; x < 300; x++)
+                        (half.Pixels[(y * 400 + x) * 4], half.Pixels[(y * 400 + x) * 4 + 1], half.Pixels[(y * 400 + x) * 4 + 3]) = (255, 128, 255);
+                File.WriteAllBytes(At("a very long name for a picture.png"), Pictures.Encode(half));
+                var studio = new Studio(new VisualElement(), Teams.Load(), "REG", null, () => { });
+                studio.Show(Studio.Tab.Home);
+                studio.Show(Studio.Part.MaskArt);
+                studio.Import(At("a very long name for a picture.png"));
+                studio.Close();
+                var layer = Designs.Saved("REG")!.Home.Goalie.Mask.Layers.Single();
+                Assert.That(layer.W / layer.H, Is.EqualTo(2).Within(0.01), "its own shape, without the margin");
+                Assert.That(layer.Text, Is.EqualTo("a very long name"));
+                var id = layer.Shape.Substring(6);
+                Assert.That(File.Exists(Path.Combine(Designs.Folder, "pictures", id + ".png")));
+                // Read back from its file, not from memory.
+                ((System.Collections.IDictionary)typeof(Pictures).GetField("Known", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)).Clear();
+                var p = Pictures.Get(id);
+                Assert.That((p.W, p.H), Is.EqualTo((200, 100)));
+                var (r, g, b, a) = p.At(50, 50, 0.1);
+                Assert.That((r, a), Is.EqualTo((1.0, 1.0)));
+                Assert.That(g, Is.EqualTo(0.5).Within(0.01));
+                Assert.That(b, Is.EqualTo(0));
+
+                void Refused(string name, byte[] file, string why)
+                {
+                    File.WriteAllBytes(At(name), file);
+                    StringAssert.Contains(why, Assert.Throws<System.FormatException>(() => Pictures.Import(At(name))).Message);
+                }
+                var png = Pictures.Encode(half);
+                Refused("photo.jpg", new byte[100], "isn't a PNG or SVG");
+                Refused("words.svg", new byte[100], "isn't an SVG");
+                Refused("cut.png", png.Take(20).ToArray(), "isn't a PNG");
+                Refused("empty.png", Pictures.Encode(new HockeyGM.Match.Design.Raster(8, 8)), "nothing to see");
+                Refused("heavy.png", new byte[Pictures.PngMegabytes * 1024 * 1024 + 1], "over 10 MB");
+                png[16] = 1; // says it's sixteen million pixels wide
+                Refused("wide.png", png, "the most is 4096");
+                StringAssert.Contains("can't be opened", Assert.Throws<System.FormatException>(() => Pictures.Import(At("nothing.png"))).Message);
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
+        [Test]
         public void EscPausesAndEveryScreenLeadsBack()
         {
             _ui.Screens.Go(Screens.Page.Main);

@@ -243,13 +243,16 @@ namespace HockeyGM.Match.View
 
         /// <summary>
         /// A flick toward the net goes where its line crosses the goal line (kept inside the posts);
-        /// one that isn't toward the net goes where it was flicked.
+        /// one that isn't toward the net goes where it was flicked. In the attacking zone any flick roughly at the
+        /// net is a shot on it, leaning to the side it was flicked.
         /// </summary>
         private static (Vec2 aim, double loft) FlickAim(Sim.Match m, PlayerState me, Vec2 dir, ActionKind kind)
         {
             var net = RinkGeometry.Net(m.AttackSign(me.Side));
             var from = AI.Decisions.ReleasePoint(me, kind);
             var toNet = net.GoalCentre - from;
+            if (m.InAttackingZone(me) && Math.Abs(Skating.AngleBetween(toNet, dir)) < FlickCatch)
+                return (At(net, Leaning(toNet, dir), from), ShotLoft);
             if (Math.Abs(Skating.AngleBetween(dir, toNet)) > 0.6 || Math.Abs(dir.X) < 1e-6) return (dir, ShotLoft);
             var t = (net.GoalCentre.X - from.X) / dir.X;
             if (t <= 0) return (dir, ShotLoft);
@@ -258,20 +261,38 @@ namespace HockeyGM.Match.View
         }
 
         /// <summary>
-        /// At the net he attacks: the spot nearest where he's aiming (inside the posts) if that's near
-        /// the net, otherwise the middle pushed toward the side he's aiming or skating at.
+        /// At the net he attacks, always: the spot nearest where he's aiming (inside the posts) if that's near
+        /// the net, otherwise leaning to whichever side of the net he's pointing, as seen from the puck.
         /// </summary>
         public static (Vec2 aim, double loft) ShotAim(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 move, ActionKind kind = ActionKind.WristShot)
         {
             var net = RinkGeometry.Net(m.AttackSign(me.Side));
-            double y;
-            if (aimAt is Vec2 at && Vec2.Distance(at, net.GoalCentre) < 6) y = at.Y;
-            else if (aimAt is Vec2 far) y = net.GoalCentre.Y + Math.Sign(far.Y - net.GoalCentre.Y) * 0.5;
-            else y = net.GoalCentre.Y + Math.Max(-1, Math.Min(1, move.Y)) * 0.6;
-            y = Math.Max(net.GoalCentre.Y - 0.75, Math.Min(net.GoalCentre.Y + 0.75, y));
             // He keeps skating through the windup, so aim from where it will leave his stick.
-            return ((new Vec2(net.GoalCentre.X, y) - AI.Decisions.ReleasePoint(me, kind)).Normalized(), ShotLoft);
+            var from = AI.Decisions.ReleasePoint(me, kind);
+            double lean;
+            if (aimAt is Vec2 at && Vec2.Distance(at, net.GoalCentre) < 4) lean = (at.Y - net.GoalCentre.Y) / FullLean;
+            else if (aimAt is Vec2 far && Vec2.Distance(far, from) > 0.5) lean = Leaning(net.GoalCentre - from, far - from);
+            else lean = move.Y;
+            return (At(net, lean, from), ShotLoft);
         }
+
+        /// <summary>Aimed all the way to one side, the shot goes this far off the middle of the net (metres): inside the post, with room for the spread.</summary>
+        public const double FullLean = 0.62;
+        /// <summary>Pointing this far off the middle of the net (radians) is all the way to one side.</summary>
+        public const double LeanAngle = 0.3;
+        /// <summary>In the attacking zone, a flick within this of the net (radians) is a shot at it.</summary>
+        public const double FlickCatch = 1.1;
+
+        /// <summary>How far to one side of the net he's pointing, -1 to 1 (toward +Y is positive), as seen from the puck.</summary>
+        private static double Leaning(Vec2 toNet, Vec2 pointing)
+        {
+            var off = Skating.AngleBetween(toNet, pointing);
+            // Turning left moves the spot toward +Y for a team attacking +X, and toward -Y the other way.
+            return Math.Max(-1, Math.Min(1, off / LeanAngle)) * (toNet.X >= 0 ? 1 : -1);
+        }
+
+        private static Vec2 At(NetGeometry net, double lean, Vec2 from) =>
+            (new Vec2(net.GoalCentre.X, net.GoalCentre.Y + Math.Max(-1, Math.Min(1, lean)) * FullLean) - from).Normalized();
 
         /// <summary>Toward where he's aiming, else where he's skating, else where he faces.</summary>
         private static Vec2 Toward(PlayerState me, Vec2? aimAt, Vec2 move)

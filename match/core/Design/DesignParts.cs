@@ -105,6 +105,9 @@ namespace HockeyGM.Match.Design
 
         public static DesignParts Read(string json) => ContractJson.Read<DesignParts>(json);
 
+        /// <summary>Finds a picture somebody brought in by its id, or null if it isn't on this computer.</summary>
+        public Func<string, Picture?>? Pictures;
+
         private readonly Dictionary<string, Outline> _outlines = new Dictionary<string, Outline>();
 
         /// <summary>An outline of the library's, parsed once.</summary>

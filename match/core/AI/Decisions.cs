@@ -45,7 +45,7 @@ namespace HockeyGM.Match.AI
         public const double HoldCost = 0.002;
 
         /// <summary>What a shot costs in possession given up (most shots end the possession).</summary>
-        public const double ShotGivesUp = 0.014;
+        public const double ShotGivesUp = 0.0155;
 
         /// <summary>
         /// What taking the shot now costs over and above that: he'd rather carry it closer than shoot
@@ -73,7 +73,31 @@ namespace HockeyGM.Match.AI
         /// <summary>A defenceman out past this (metres) puts it on net for the tip and the rebound...</summary>
         public const double PointDistance = 11;
         /// <summary>...which is worth this much over the shot itself.</summary>
-        public const double PointShot = 0.0175;
+        public const double PointShot = 0.016;
+        /// <summary>...and this much more for each teammate in front of the goalie, who can't see it and may have it tipped past him.</summary>
+        public const double TrafficShot = 0.010;
+        /// <summary>With less of a way through than this, the point shot only hits shin pads.</summary>
+        public const double PointLane = 0.3;
+        /// <summary>A man covered this long (seconds) moves it: skating nowhere with a stick in his ribs isn't a choice any more.</summary>
+        public const double CoveredFor = 0.45;
+        /// <summary>...and on the power play this long: there's an open man somewhere, and time to find him.</summary>
+        public const double CoveredPowerPlay = 1.0;
+
+        /// <summary>Teammates in front of the net he's shooting at, in or near the shot's way: screens, and sticks for a tip.</summary>
+        public static int Traffic(Sim.Match m, PlayerState p)
+        {
+            var net = RinkGeometry.Net(m.AttackSign(p.Side)).GoalCentre;
+            var d = net - p.Position;
+            var len2 = Math.Max(1, d.LengthSquared);
+            var n = 0;
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p || Vec2.Distance(q.Position, net) > 6) continue;
+                var t = Vec2.Dot(q.Position - p.Position, d) / len2;
+                if (t > 0.3 && t < 1 && Vec2.Distance(p.Position + d * t, q.Position) < 1.5) n++;
+            }
+            return n;
+        }
 
         // Getting it out of our end under pressure: a high chip off the glass that comes down in the neutral zone.
         // Lofted much more than this it goes over the glass, and that's a penalty; hit harder and flatter (a dump),
@@ -97,6 +121,8 @@ namespace HockeyGM.Match.AI
 
         /// <summary>What losing the puck costs a power play on top of that: the kill clears it and twenty seconds go with it.</summary>
         public const double PowerPlayLoss = 0.03;
+        /// <summary>On the power play a shot from outside the slot has to beat keeping the puck: a miss is thirty seconds getting set up again.</summary>
+        public const double PowerPlayShotCost = 0.008;
 
         /// <summary>What losing the puck costs, by where it's lost (attack frame u): most in our own end.</summary>
         public static double TurnoverCost(double u) => u < -RinkGeometry.BlueLineX ? 0.08 : u < RinkGeometry.BlueLineX ? 0.025 : 0.012;
@@ -387,8 +413,10 @@ namespace HockeyGM.Match.AI
                 if (p.Setup.Pos == "D") value *= Playbook.IsOffensiveD(p.Setup) ? 1.15 : Playbook.IsShutdown(p.Setup) ? 0.85 : 1;
                 if (arch.Contains("Playmaker")) value *= 0.9;
                 value += 0.5 * HoldCost * held;
-                if (p.Setup.Pos == "D" && dist > PointDistance) value += PointShot;
+                // From out there it's for the traffic: a way through the first bodies, and somebody in the goalie's eyes.
+                if (dist > PointDistance) value += ((p.Setup.Pos == "D" ? PointShot : 0) + TrafficShot * Math.Min(2, Traffic(m, p))) * Math.Max(0, Math.Min(1, (lane - PointLane) / (0.8 - PointLane)));
                 value -= slot * SlotShotCost;
+                if (powerPlay) value -= (1 - slot) * PowerPlayShotCost;
                 var (aim, loft) = ShotTarget(m, p, kind, rng);
                 scratch.Add(new PuckOption { Action = kind, Aim = aim, Loft = loft, To = -1, Value = value, Label = "shoot" });
             }
@@ -468,6 +496,9 @@ namespace HockeyGM.Match.AI
                 scratch.Add(new PuckOption { Action = ActionKind.Chip, Aim = (wall - p.Blade).Normalized() * ClearPower, Loft = ClearLoft, To = -1, Value = ClearWorth, Label = "chip out" });
             }
 
+            // Covered and going nowhere: he makes a play, any play, while it's still his.
+            if (pressure > 0.7 && holdSeconds > (powerPlay ? CoveredPowerPlay : CoveredFor) && p.Velocity.Length < 0.45 * p.Skating.TopSpeed && scratch.Any(o => o.Action != ActionKind.None && o.Value > -0.06))
+                scratch.RemoveAll(o => o.Action == ActionKind.None);
             // Pick among the best few: noisier for a low offIQ.
             scratch.Sort((a, b) => b.Value.CompareTo(a.Value));
             var top = Math.Min(3, scratch.Count);

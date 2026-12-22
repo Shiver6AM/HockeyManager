@@ -96,6 +96,11 @@ namespace HockeyGM.Match.Design
                     if (l.Line != null) items.InsertRange(0, Around(items, l.Line));
                 }
             }
+            else if (Picture.Names(l.Shape))
+            {
+                if (Parts.Pictures?.Invoke(l.Shape.Substring(Picture.Prefix.Length)) is Picture p)
+                    items.Add(new DrawItem { Path = Parts.Parsed("M0 0L100 0L100 100L0 100Z").Mapped(m), Fill = new Paint { Kind = "brush", Brush = p, To = m } });
+            }
             else
             {
                 var path = l.Shape == "text" ? Words(l.Text ?? "", l.Font ?? "oswald", l.Bend ?? 0).Path

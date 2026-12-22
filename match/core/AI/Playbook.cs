@@ -160,8 +160,8 @@ namespace HockeyGM.Match.AI
                     {
                         case Role.Contain: u = Math.Min(GL + 1, pu + 1); v = s * (HW - 2.5); break; // the second man in, on the wall
                         case Role.High: u = GL - 11; v = -s * 2; break;
-                        case Role.StrongD: u = BL; v = s * 7.5; break; // pinch
-                        case Role.WeakD: u = BL - 2; v = -s * 3; break;
+                        case Role.StrongD: u = BL + 2.5; v = s * 8.5; break; // pinch
+                        case Role.WeakD: u = BL + 1; v = -s * 3; break;
                         default: return null;
                     }
                     break;
@@ -180,8 +180,8 @@ namespace HockeyGM.Match.AI
                     {
                         case Role.Contain: u = BL + 4; v = s * 7; break;
                         case Role.High: u = BL + 4; v = -s * 6; break;
-                        case Role.StrongD: u = BL - 1.5; v = s * 6; break;
-                        case Role.WeakD: u = BL - 3; v = -s * 4; break;
+                        case Role.StrongD: u = BL + 1.2; v = s * 7.5; break; // on the line, to keep it in
+                        case Role.WeakD: u = BL + 0.8; v = -s * 4; break;
                         default: return null;
                     }
                     break;
@@ -228,7 +228,7 @@ namespace HockeyGM.Match.AI
                     else if (IsShutdown(who)) spot = f.At(Math.Max(BL + 0.6, u - 1.0), spot.Y);
                 }
             }
-            else if (s == Situation.Forecheck && r == Role.StrongD && IsShutdown(who) && u > BL - 1.5) spot = f.At(BL - 1.5, spot.Y);
+            else if (s == Situation.Forecheck && r == Role.StrongD && IsShutdown(who) && u > BL + 0.6) spot = f.At(BL + 0.6, spot.Y);
             else if ((s == Situation.Breakout || s == Situation.Regroup) && r == Role.Far && IsSpeedster(who)) spot = f.At(Math.Min(GL - 8, u + 4), spot.Y);
             return RinkGeometry.ClampInside(spot, 1.0);
         }
