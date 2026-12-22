@@ -1,3 +1,4 @@
+import type { TeamDesign } from './contract';
 import type { Role, Tactics } from './systems';
 import type { SkillsCoach } from './skills';
 import type { Scout, TeamScouting } from './scouting';
@@ -567,6 +568,10 @@ export interface League {
   /** One line per player per season they appeared in. */
   careerStats?: Record<PlayerId, CareerLine[]>;
   retired?: Record<PlayerId, RetiredPlayer>;
+  /** Logos and uniforms managers have designed (see design.ts), kept with the archive: they're big and seldom change. */
+  designs?: Record<TeamId, TeamDesign>;
+  /** Goes up whenever a design changes, so pages know to fetch the logos again. */
+  designsRev?: number;
 }
 
 export type OffseasonStage = 'fantasy-draft' | 'draft' | 're-sign' | 'free-agency' | 'training-camp';

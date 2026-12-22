@@ -41,3 +41,5 @@ export * from './positions';
 export * from './memo';
 export * from './match';
 export * as Contract from './contract';
+export * from './design';
+export { FRANCHISES } from './names';

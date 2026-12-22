@@ -13,6 +13,7 @@ import { subscribe } from './events';
 import { leagueMeta, readLeague, readLeagueJson } from './state';
 import { authRouter } from './routers/auth';
 import { dataRouter } from './routers/data';
+import { designRouter } from './routers/design';
 import { ImportError, IMPORT_MAX_BYTES, importLeague } from './leagueimport';
 import { inviteCode, leaguesRouter } from './routers/leagues';
 import { lifeRouter } from './routers/life';
@@ -31,6 +32,7 @@ export const appRouter = router({
   trades: tradesRouter,
   simcast: simcastRouter,
   life: lifeRouter,
+  design: designRouter,
 });
 export type AppRouter = typeof appRouter;
 

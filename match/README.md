@@ -467,10 +467,16 @@ and assists low: that's for stage 11.
   piece of the uniform with a player wearing it beside you; undo; and a code to copy and paste designs with. Designs are
   kept in the game's own folder (`persistentDataPath/designs`), one file a team. Its logic (`LayerBench`,
   `DesignHistory`, `DesignCode`) is in the core.
+- **In the web app** (`web/src/design`, `pages/Design.tsx`): each team's page shows its three uniforms (Jerseys tab), and
+  a manager designs their own team at *Design your team*: colours, both logos layer by layer, jerseys, gear, goalie, and
+  the same share codes as the game. `design.save` (`server/src/routers/design.ts`) takes only the manager's own team and
+  only what `designErrors` passes. Designs live in the league's archive (`league.designs`), so daily saves don't carry
+  them; the overview has only a revision number, and a browser asks for the logos once each time it moves. The drawing
+  code and library load when first needed. `buildMatchSetup` puts the design in the setup.
 - **Fair play** (`KitCheck`): the visitors change if the two teams look alike, down to plain white or black; a number that
   can't be read is painted in one that can; a broken or oversized design is refused and the club's default worn.
 - **Checks:** `DesignTests` (both renderers, any two teams told apart, numbers, the editor's logic) and
-  `design.test.ts`; `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
+  `design.test.ts`; `server/test/phase47.test.ts` (saving, who may, what's refused, imports); `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
   a logo and a jersey with the pretend mouse.
 
 ## The core so far (stages 2 to 8, 10 and 12)

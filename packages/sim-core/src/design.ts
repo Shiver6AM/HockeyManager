@@ -502,8 +502,62 @@ export function defaultDesign(parts: DesignParts, team: { abbr: string; colors: 
 
 export const DESIGN_LIMITS = { logo: 40, art: 24, mask: 16, stripes: 16, letters: 16, bytes: 32 * 1024 } as const;
 
+/**
+ * What a design is made of, as in match.schema.json: s a string, n a number, i a whole one, b yes or no, [] a list,
+ * ? may be left out. The game reads designs strictly, so nothing else may get into a league.
+ */
+const MADE_OF: Record<string, Record<string, string>> = {
+  design: { version: 'i', palette: 's[]', logo: 'layer[]', alt: 'layer[]?', home: 'uniform', away: 'uniform', third: 'uniform' },
+  fill: { kind: 's', a: 's', b: 's?', angle: 'n?', aOpacity: 'n?', bOpacity: 'n?' },
+  line: { color: 's', width: 'n' },
+  layer: {
+    shape: 's', text: 's?', font: 's?', bend: 'n?', x: 'n', y: 'n', w: 'n', h: 'n', r: 'n?', flipX: 'b?', flipY: 'b?', mirror: 'b?', fill: 'fill', line: 'line?', opacity: 'n?', group: 'i?', on: 's?',
+  },
+  stripe: { on: 's', at: 'n', size: 'n', fill: 'fill' },
+  pattern: { id: 's', on: 's', size: 'n', angle: 'n', fill: 'fill', opacity: 'n?' },
+  uniform: { name: 's', jersey: 'jersey', socks: 'socks', pants: 'pants', gloves: 'gloves', helmet: 's', skates: 's', holders: 's', stick: 'stick', goalie: 'goalie' },
+  jersey: {
+    base: 'fill', sleeves: 'fill?', collar: 's', yoke: 'yoke?', stripes: 'stripe[]', pattern: 'pattern?', crest: 'crest', shoulders: 'patch', number: 'number', name: 'name', art: 'layer[]?',
+  },
+  yoke: { style: 's', fill: 'fill' },
+  crest: { art: 's', size: 'n', y: 'n', line: 'line?' },
+  patch: { art: 's', size: 'n' },
+  number: { font: 's', fill: 'fill', line: 'line?', line2: 'line?', size: 'n', sleeves: 'b' },
+  name: { font: 's', fill: 's', line: 'line?', size: 'n' },
+  socks: { base: 'fill', stripes: 'stripe[]?', pattern: 'pattern?' },
+  pants: { base: 'fill', side: 'fill?' },
+  gloves: { base: 's', cuff: 's', rolls: 's' },
+  stick: { shaft: 's', tape: 's' },
+  goalie: { style: 's', base: 's', one: 's', two: 's', cage: 's', mask: 'mask' },
+  mask: { base: 'fill', chin: 's', art: 's', pattern: 'pattern?', layers: 'layer[]?' },
+};
+
+/** Where a value from outside isn't what it should be, or null. */
+function misshapen(v: unknown, kind: string, at: string): string | null {
+  if (kind.endsWith('?')) return v === undefined ? null : misshapen(v, kind.slice(0, -1), at);
+  if (kind.endsWith('[]')) {
+    if (!Array.isArray(v) || v.length > 100) return at;
+    for (const o of v) if (misshapen(o, kind.slice(0, -2), at)) return at;
+    return null;
+  }
+  if (kind === 's') return typeof v === 'string' ? null : at;
+  if (kind === 'n') return typeof v === 'number' && Number.isFinite(v) ? null : at;
+  if (kind === 'i') return Number.isInteger(v) ? null : at;
+  if (kind === 'b') return typeof v === 'boolean' ? null : at;
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return at;
+  const of = MADE_OF[kind];
+  for (const k of Object.keys(v)) if (!Object.prototype.hasOwnProperty.call(of, k)) return `${at}.${k.slice(0, 20)}`;
+  for (const [k, t] of Object.entries(of)) {
+    const bad = misshapen((v as Record<string, unknown>)[k], t, `${at}.${k}`);
+    if (bad) return bad;
+  }
+  return null;
+}
+
 /** What's wrong with a design from outside, or nothing. The twin of KitCheck.Errors; the server saves only what passes. */
 export function designErrors(d: TeamDesign, parts: DesignParts): string[] {
+  const shape = misshapen(d, 'design', 'design');
+  if (shape) return [`${shape} isn't what it should be`];
   const bad = new Set<string>();
   let where = 'design';
   const check = (ok: boolean, what: string) => void (ok || bad.add(`${where}: ${what}`));

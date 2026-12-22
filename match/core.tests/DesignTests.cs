@@ -288,6 +288,8 @@ namespace HockeyGM.Match.Tests
             var code = DesignCode.Write(d);
             Assert.True(code.Length < 4000, $"{code.Length} letters");
             Assert.Equal(ContractJson.Write(d), DesignCode.Json(" " + code + "\n"));
+            // One made outside .NET, as the web app does.
+            Assert.Equal(ContractJson.Write(d), ContractJson.Write(ContractJson.ReadDesign(DesignCode.Json(File.ReadAllText(Path.Combine(Fixtures.Dir, "design", "everything.code.txt"))))));
             foreach (var bad in new[] { "hello", "HGM1-????", "HGM1-AAAA", "" }) Assert.ThrowsAny<FormatException>(() => DesignCode.Json(bad));
             var bomb = new TeamDesign { Palette = Enumerable.Repeat("#ffffff", 200000).ToList() };
             Assert.Throws<FormatException>(() => DesignCode.Json(DesignCode.Write(bomb)));

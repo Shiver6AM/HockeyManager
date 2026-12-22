@@ -7,7 +7,8 @@
  */
 import { randomInt } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import type { League } from '@hockey-gm/sim-core';
+import { designErrors, type League } from '@hockey-gm/sim-core';
+import { DESIGN_PARTS } from '@hockey-gm/sim-core/src/design-library';
 import type { Db } from './db';
 import { packState } from './state';
 
@@ -42,6 +43,8 @@ export function parseExport(body: Buffer): League {
     typeof L.players === 'object' &&
     Object.values(L.teams).every((t) => t && typeof t === 'object' && Array.isArray(t.roster) && t.controller);
   if (!ok) throw new ImportError("That file isn't a league export (it's missing the teams, players or schedule).");
+  // Team designs are drawn in everyone's browser: only sound ones come in.
+  if (L.designs) L.designs = Object.fromEntries(Object.entries(L.designs).filter(([id, d]) => L.teams[id] && !designErrors(d, DESIGN_PARTS).length));
   return L;
 }
 

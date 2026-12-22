@@ -119,6 +119,7 @@ function teamSetup(league: League, team: Team, seed: number, side: MatchSide, pl
     name: team.name,
     abbr: team.abbr,
     colors: [team.colors[0], team.colors[1]],
+    ...(league.designs?.[team.id] ? { design: league.designs[team.id] } : {}),
     tactics: {
       forecheck: tactics.forecheck,
       offense: tactics.offense,

@@ -28,7 +28,7 @@ Key places:
 
 The live league is one JSON document, cached in memory and written with a version check.
 Box scores live in the `box_scores` table (`box_z`, compressed); the archive (career stats,
-retired players) is in `archive_z` and written only when it changes. Render bandwidth
+retired players, team designs) is in `archive_z` and written only when it changes. Render bandwidth
 matters: don't add per-request work that writes the league or sends large payloads.
 
 ## Commands
@@ -78,7 +78,7 @@ basic goalie), 7 (rules and game flow: offside, icing, penalties, line changes, 
 pull, the shootout), 8 (controls with a mouse skill stick, camera, heads-up display; the
 owner's first playtest led to 0.12.1), 9 (player models from
 `match/art/build_models.py` and computed motion in `SkaterMotion`), 9.5 (menus, HUD and arena: `match/unity/Assets/Match/Runtime/Ui`), 9.6 (team designs: `match/core/Design` and its twin
-`sim-core/src/design.ts`), 10 (tactics, special teams, archetypes, the
+`sim-core/src/design.ts`, the web editor in `web/src/design`), 10 (tactics, special teams, archetypes, the
 full goalie) and 12 (difficulty, teammate support, a Windows build for playtests) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

@@ -14,9 +14,11 @@
  *    for energy; heraldic shapes only where the name calls for tradition;
  *  - a simplified secondary mark (no small type) for tables and chips.
  * Names in the artwork come from the team, so a renamed team's logo follows.
- * Teams without a designed mark (added later) get a monogram roundel.
+ * Teams without a designed mark (added later) get a monogram roundel, and a
+ * team whose manager has made it a logo of its own wears that (designedLogos.tsx).
  */
 import { useId, type ReactNode } from 'react';
+import { useDesignedLogo } from './designedLogos';
 
 export interface LogoTeam {
   abbr: string;
@@ -970,6 +972,7 @@ function Monogram({ c }: { c: Ctx }) {
  */
 export function TeamLogo({ team, size = 28, className, wordmark }: { team: LogoTeam; size?: number; className?: string; wordmark?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const own = useDesignedLogo(team.abbr, uid);
   const [p, s = WHITE] = team.colors;
   const c: Ctx = { p, s, t: team, id: `tl${uid}` };
   const m = MARKS[team.abbr];
@@ -990,7 +993,7 @@ export function TeamLogo({ team, size = 28, className, wordmark }: { team: LogoT
           </feMerge>
         </filter>
       </defs>
-      <g filter={`url(#${c.id}-halo)`}>{draw ? draw(c) : <Monogram c={c} />}</g>
+      <g filter={`url(#${c.id}-halo)`}>{own ? <g dangerouslySetInnerHTML={{ __html: own }} /> : draw ? draw(c) : <Monogram c={c} />}</g>
     </svg>
   );
 }

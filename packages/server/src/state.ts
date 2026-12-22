@@ -14,13 +14,13 @@ import type { Queryable } from './db';
 
 /**
  * The document as two JSON texts: everything that changes day to day, and the
- * league's archive (career lines and retired players). The archive grows every
- * season and changes only in the summer, so it's stored apart (`archive_z`) and
+ * league's archive (career lines, retired players and team designs). The archive grows
+ * every season and seldom changes outside the summer, so it's stored apart (`archive_z`) and
  * written only when it has changed, instead of with every save.
  */
 function split(league: League): { hot: string; cold: string } {
-  const { careerStats, retired, ...rest } = league;
-  return { hot: JSON.stringify(rest), cold: JSON.stringify({ careerStats, retired }) };
+  const { careerStats, retired, designs, ...rest } = league;
+  return { hot: JSON.stringify(rest), cold: JSON.stringify({ careerStats, retired, designs }) };
 }
 
 /** Two JSON objects' texts as one ({…a} + {…b}: the second's keys win). */
