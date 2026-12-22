@@ -368,18 +368,29 @@ Built; see [match/README.md](../match/README.md#sound-replays-and-the-building-s
   recording), intros, three stars.
 - Menus and settings in Unity: controls, camera, difficulty, audio.
 
-### Stage 15: The match in the website
+### Stage 15: The match in the website (done)
 
 Changed on 2026-12-22: the owner wants one program, not a website and a desktop app. So the match becomes a Unity Web
 build that opens from the league's Play page, in place of installers.
 
 - A Web build of the same project: no threads and no local files, and the graphics turned down to suit a browser.
 - The Play page opens it already signed in, with no code to type, and the result goes straight back to the league.
-- The files are cached by the browser and kept off Render's bandwidth; the build version is stamped into every
+- The files (23 MB) are cached by the browser and kept off Render's bandwidth, on the repository's `ice-builds` branch; the build version is stamped into every
   MatchResult, and the server refuses results from versions that are too old (done in stage 13).
 - The Windows build stays for development and checking.
 - Playtesting with your league's managers: rate each game for fun, fairness and whether the
   AI felt smart.
+
+### Stage 15.5: Cleanups from the owner
+
+Asked for by the owner on 2026-12-22, to come straight after stage 15 and before anything else.
+
+- **Goalie masks** in the shape of modern ones (a close shell with a defined chin and brow, and the sides swept back),
+  with cat-eye cages. The mask's painted sheet and its artwork have to keep fitting (`Kit.Mask`, `sim-core/src/design.ts`).
+- **Nets** shaped like real ones, not boxes: rounded posts and crossbar, the frame's curved base and its shallower top
+  shelf, and the mesh hanging from it. The puck's idea of the net in the core has to agree with what's drawn.
+- **The puck** as in EA's NHL games: black, close to its real size, with a small soft shadow that shows where it is. The
+  orange disc, halo and trail go; after the first playtest it was too hard to see, and this went too far the other way.
 
 ### After stage 15: the whole game in Unity
 
@@ -417,7 +428,7 @@ own `phaseNN` test file, as usual.
   ─ 7 Rules ─ 8 Playable gray box + FUN CHECK
                   │
                   ├─ 9 Art and animation ───────────────────────────────┐
-                  └─ 10 Tactics + full goalie ─ 11 Calibration ─ 12 Difficulty ─ 13 Integration ─ 14 Presentation ─ 15 Distribution
+                  └─ 10 Tactics + full goalie ─ 11 Calibration ─ 12 Difficulty ─ 13 Integration ─ 14 Presentation ─ 15 In the website
 ```
 
 ## First steps

@@ -1,0 +1,14 @@
+<linker>
+  <!-- The contract is read and written by reflection (Newtonsoft.Json), so all of it stays in a build. -->
+  <assembly fullname="HockeyGM.Match" preserve="all" />
+  <assembly fullname="Newtonsoft.Json" preserve="all" />
+  <!-- Unity's own boxes, balls and capsules come with colliders, which are taken off at once (Gfx.cs). -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.Collider" preserve="all" />
+    <type fullname="UnityEngine.BoxCollider" preserve="all" />
+    <type fullname="UnityEngine.SphereCollider" preserve="all" />
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
+    <type fullname="UnityEngine.MeshCollider" preserve="all" />
+  </assembly>
+  <assembly fullname="System.Core"><type fullname="System.Linq.Expressions.Interpreter.LightLambda" preserve="all" /></assembly>
+</linker>

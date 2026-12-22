@@ -104,7 +104,7 @@ namespace HockeyGM.Game
             _stale = false;
             var d = _draw();
             var (w, h) = (PixelsX, PixelsY);
-            _job = Task.Run(() =>
+            _job = Work.Run(() =>
             {
                 var r = new Raster(w, h);
                 r.Draw(d, 0, 0, w, h);

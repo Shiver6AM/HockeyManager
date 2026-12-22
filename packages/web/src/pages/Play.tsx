@@ -11,6 +11,9 @@ import { LEVELS } from '../levels';
 import { useTRPC } from '../trpc';
 import { useLeague } from './LeagueLayout';
 
+/** The match is a page of its own (public/ice): it wants the whole window and all the memory it can get. */
+const onTheIce = (leagueId: string, practice = false) => `/ice/index.html?league=${encodeURIComponent(leagueId)}${practice ? '&menu=1' : ''}`;
+
 export function PlayPage() {
   const L = useLeague();
   const trpc = useTRPC();
@@ -82,6 +85,14 @@ export function PlayPage() {
                   {next.state === 'ready' ? <Badge tone="good">Ready to play</Badge> : next.state === 'playing' ? <Badge tone="info">In play</Badge> : null}
                 </span>
               </div>
+              {(next.state === 'ready' || next.state === 'playing') && (
+                <a
+                  href={onTheIce(L.id)}
+                  className="mt-4 inline-flex items-center justify-center rounded-lg bg-blueline px-5 py-2.5 text-base font-semibold text-white transition hover:bg-blue-500"
+                >
+                  {next.state === 'playing' ? 'Start it over' : 'Play this game'}
+                </a>
+              )}
               {next.why && <p className="mt-3 text-sm text-ice-300">{next.why}</p>}
               {next.state === 'played' && (
                 <Link to={`/league/${L.id}/simcast`} className="mt-2 inline-block text-sm font-semibold text-blueline hover:underline">
@@ -91,42 +102,55 @@ export function PlayPage() {
             </>
           )}
           <p className="mt-4 text-xs text-ice-400">
-            Once you start, nobody can sim the league until your result is in, or for {rules.hours} hour{rules.hours === 1 ? '' : 's'} at most. If the app
-            closes part way, start the game again before then. The result counts in the standings and stats when the league sims the day.
+            Once you start, nobody can sim the league until your result is in, or for {rules.hours} hour{rules.hours === 1 ? '' : 's'} at most. If you
+            leave part way, start the game again before then. The result counts in the standings and stats when the league sims the day.
           </p>
         </Card>
-        <SignIn />
+        <HowTo leagueId={L.id} />
       </div>
     </div>
   );
 }
 
-/** A one-time code for the desktop app. */
-function SignIn() {
-  const trpc = useTRPC();
-  const code = useMutation(trpc.play.code.mutationOptions());
-  const server = window.location.origin;
+const KEYS: [string, string, string][] = [
+  ['Skate', 'W A S D', 'Left stick'],
+  ['Pass, shoot', 'Left, right mouse button', 'A, RT'],
+  ['Handle the puck', 'Hold the middle button and move the mouse', 'Right stick'],
+  ['Check, poke', 'Space, F', 'B, X'],
+  ['Switch player', 'E', 'RB'],
+  ['All the controls', 'H, during a game', ''],
+];
+
+function HowTo({ leagueId }: { leagueId: string }) {
   return (
-    <Card title="Sign the desktop app in">
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-ice-300">
-        <li>Open Hockey GM on your computer and choose “League game”.</li>
-        <li>
-          Type this address: <span className="font-mono text-white select-all">{server}</span>
-        </li>
-        <li>Get a code here and type it in. You only do this once per computer.</li>
-      </ol>
-      {code.data && (
-        <div className="mt-4">
-          <p aria-label="Sign-in code" className="inline-block rounded-lg border border-dashed border-rink-500 bg-rink-850 px-4 py-2 font-mono text-3xl tracking-[0.2em] text-white select-all">
-            {code.data.code}
-          </p>
-          <p className="mt-1 text-xs text-warn">Good for {code.data.minutes} minutes, once. It signs in as you, so don't share it.</p>
-        </div>
-      )}
-      <Button className="mt-4" disabled={code.isPending} onClick={() => code.mutate()}>
-        {code.data ? 'Get another code' : 'Get a code'}
-      </Button>
-      <ErrorBox error={code.error} />
+    <Card title="Before you start">
+      <p className="text-sm text-ice-300">
+        It runs here in your browser, on a computer with a mouse and keyboard or a gamepad. The first time it downloads the rink, which takes a minute or so.
+      </p>
+      <table className="mt-3 w-full text-left text-sm">
+        <thead className="text-xs text-ice-400">
+          <tr>
+            <th className="py-1 font-semibold">Controls</th>
+            <th className="py-1 font-semibold">Mouse and keyboard</th>
+            <th className="py-1 font-semibold">Gamepad</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-rink-700/60 text-ice-200">
+          {KEYS.map(([what, keys, pad]) => (
+            <tr key={what}>
+              <td className="py-1.5 pr-3 font-semibold text-white">{what}</td>
+              <td className="py-1.5 pr-3">{keys}</td>
+              <td className="py-1.5">{pad}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-sm text-ice-300">
+        New to it?{' '}
+        <a href={onTheIce(leagueId, true)} className="font-semibold text-blueline hover:underline">
+          Practise, or play a game that doesn't count
+        </a>
+      </p>
     </Card>
   );
 }

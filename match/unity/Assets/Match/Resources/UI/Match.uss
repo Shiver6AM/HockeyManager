@@ -59,7 +59,7 @@
     background-color: rgba(11, 18, 32, 0.75); border-width: 2px; border-color: #3d5078;
 }
 .stick-dot { position: absolute; width: 34px; height: 34px; border-radius: 17px; margin-left: -17px; margin-top: -17px; background-color: #fbbf24; }
-.keys { position: absolute; right: 32px; top: 24px; font-size: 18px; color: #8a9bb4; }
+.keys { position: absolute; right: 24px; top: 20px; font-size: 18px; color: #b4c2d6; background-color: rgba(11, 18, 32, 0.8); border-radius: 6px; padding: 4px 12px; }
 
 /* ---------------------------------------------------------------- banners */
 
@@ -94,7 +94,7 @@
 }
 .replay-dot { width: 16px; height: 16px; border-radius: 8px; background-color: #e5484d; margin-right: 14px; }
 .replay-word { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 32px; letter-spacing: 4px; color: #f5f8fc; }
-.skip { position: absolute; right: 48px; bottom: 40px; font-size: 20px; color: #b4c2d6; }
+.skip { position: absolute; right: 48px; bottom: 36px; font-size: 20px; color: #e6edf6; background-color: rgba(11, 18, 32, 0.8); border-radius: 6px; padding: 4px 12px; }
 
 .card {
     position: absolute; left: 50%; bottom: 84px; width: 1080px; margin-left: -540px; height: 372px;
@@ -107,7 +107,7 @@
     width: 490px; height: 372px; align-items: center; justify-content: center;
     background-color: rgba(11, 18, 32, 0.95); border-radius: 12px; border-top-width: 8px; border-top-color: #3d5078;
 }
-.card-at { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 40px; color: #f5f8fc; width: 100px; -unity-text-align: middle-center; }
+.card-at { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 40px; color: #f5f8fc; width: 100px; -unity-text-align: middle-center; background-color: rgba(11, 18, 32, 0.8); border-radius: 6px; padding: 4px 12px; }
 .card-goalie { font-size: 22px; color: #b4c2d6; margin-top: 4px; }
 
 /* ---------------------------------------------------------------- screens */

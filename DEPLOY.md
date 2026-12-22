@@ -96,4 +96,6 @@ server keeps both small:
   league changes, once (not again right after your own change), and a tab you
   aren't looking at waits until you come back to it. The background checks that
   back up live updates run every two minutes instead of every 30 seconds.
+- **The playable match.** Its 23 MB build is downloaded from GitHub (the `ice-builds` branch), not from
+  Render, and browsers keep it until there's a new one. See `match/README.md`, stage 15.
 

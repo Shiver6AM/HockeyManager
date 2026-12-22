@@ -77,6 +77,7 @@ namespace HockeyGM.Game
             Directory.CreateDirectory(Folder!);
             if (d == null) File.Delete(path);
             else File.WriteAllText(path, ContractJson.Write(d));
+            Site.Save();
         }
 
         /// <summary>Put a team in the design made for it here, if there is one. Its colours go with it.</summary>
@@ -259,7 +260,7 @@ namespace HockeyGM.Game
                 return Designs.Flip(r);
             }
             if (now) PutOn(Paint(), jersey);
-            else _waiting.Add((Task.Run(Paint), jersey));
+            else _waiting.Add((Work.Run(Paint), jersey));
         }
 
         private Drawing PantsSheet()

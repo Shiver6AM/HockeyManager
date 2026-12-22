@@ -80,7 +80,8 @@ owner's first playtest led to 0.12.1), 9 (player models from
 `match/art/build_models.py` and computed motion in `SkaterMotion`), 9.5 (menus, HUD and arena: `match/unity/Assets/Match/Runtime/Ui`), 9.6 (team designs: `match/core/Design` and its twin
 `sim-core/src/design.ts`, the web editor in `web/src/design`), 10 (tactics, special teams, archetypes, the
 full goalie), 11 (calibration: `match/core.tests/CalibrationTests.cs`; read `match-harness soak`'s whistles beside `check-match`), 12 (difficulty, teammate support, a Windows build for playtests), 13 (league games:
-`server/src/play.ts`, `web/src/pages/Play.tsx`, `match/unity/Assets/Match/Runtime/League`) and 14 (sound made in `match/core/Sound`, goal replays, the arena) are built;
-15 puts the match inside the website as a Unity Web build (the owner wants one program, not a desktop app beside it); see `match/README.md`. Stage 1:
+`server/src/play.ts`, `web/src/pages/Play.tsx`, `match/unity/Assets/Match/Runtime/League`), 14 (sound made in `match/core/Sound`, goal replays, the arena) and 15 (the match
+inside the website as a Unity Web build: `packages/web/public/ice`, `Runtime/Web`, `npm run ice`) are built. Changing the core's version means
+publishing a new web build in the same PR. Next is 15.5 (goalie masks and nets, from the owner), then a plan for porting the whole game to Unity; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

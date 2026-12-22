@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='%230b1220'/><ellipse cx='32' cy='38' rx='16' ry='6' fill='%23e2e8f0'/></svg>" />
+    <title>On the ice · Hockey GM</title>
+    <link rel="stylesheet" href="ice.css" />
+  </head>
+  <body>
+    <canvas id="rink" tabindex="-1" aria-label="The match"></canvas>
+    <main id="cover">
+      <h1>Hockey GM</h1>
+      <p id="said" role="status">Getting the rink ready…</p>
+      <progress id="bar" max="1" value="0" aria-label="Loading"></progress>
+      <p id="small"></p>
+      <p id="ways"><a id="back" href="/">Back to the league</a></p>
+    </main>
+    <noscript>The match needs JavaScript.</noscript>
+    <script type="module" src="ice.js"></script>
+  </body>
+</html>

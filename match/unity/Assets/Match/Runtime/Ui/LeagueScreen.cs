@@ -68,7 +68,7 @@ namespace HockeyGM.Game
             _foot.Press("Back", _back);
             if (_account.SignedIn)
             {
-                _foot.Press("Sign out", () => Busy("Signing out...", async () =>
+                if (!_account.Website) _foot.Press("Sign out", () => Busy("Signing out...", async () =>
                 {
                     await _account.SignOut();
                     Draw();
@@ -110,10 +110,11 @@ namespace HockeyGM.Game
         private async Task List()
         {
             var rows = await _account.Games();
+            if (_account.Website && !string.IsNullOrEmpty(Site.Here?.LeagueId)) rows = rows.Where(r => r.LeagueId == Site.Here!.LeagueId).ToList();
             Draw();
-            _body.Text($"Signed in as {_account.Name}", "dim");
+            if (!_account.Website) _body.Text($"Signed in as {_account.Name}", "dim");
             var list = _body.Add(new ScrollView(ScrollViewMode.Vertical), "list").contentContainer;
-            if (rows.Count == 0) list.Text("You don't manage a team in any league yet. Claim one on the website.", "wrap");
+            if (rows.Count == 0) list.Text(_account.Website ? "You don't manage a team in this league yet." : "You don't manage a team in any league yet. Claim one on the website.", "wrap");
             foreach (var row in rows) Row(list, row);
             Say(_account.Note, _account.Trouble);
         }

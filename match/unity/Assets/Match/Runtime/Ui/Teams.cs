@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using HockeyGM.Match.Contract;
 using UnityEngine;
@@ -19,21 +18,19 @@ namespace HockeyGM.Game
 
         public List<TeamSetup> All { get; } = new List<TeamSetup>();
 
-        public static Teams Load(string dir)
+        public static Teams Load()
         {
             var t = new Teams();
-            foreach (var path in Directory.GetFiles(dir, "*.setup.json").OrderBy(f => f, StringComparer.Ordinal))
+            foreach (var (name, text) in Fixtures.All())
             {
-                string text;
                 MatchSetup setup;
                 try
                 {
-                    text = File.ReadAllText(path);
                     setup = ContractJson.ReadSetup(text);
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning($"Skipping {Path.GetFileName(path)}: {e.Message}");
+                    Debug.LogWarning($"Skipping {name}: {e.Message}");
                     continue;
                 }
                 t._files.Add(text);
