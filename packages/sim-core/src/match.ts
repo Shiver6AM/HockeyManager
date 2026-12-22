@@ -16,7 +16,7 @@ import { prepareTeamForGame } from './roster';
 import { slider } from './sliders';
 import { DEFAULT_TACTICS, roleSkills } from './systems';
 import { simulateGame, TUNING } from './game';
-import type { GameSummary, League, Player, PlayEvent, ScheduledGame, Team } from './types';
+import type { GameSummary, League, PlayableRules, Player, PlayEvent, ScheduledGame, Team } from './types';
 
 export const MATCH_SCHEMA_VERSION = 1 as const;
 
@@ -27,6 +27,50 @@ export interface MatchSetupOptions {
   difficulty?: Difficulty;
   /** The side a person plays; null (the default) for AI against AI. */
   controlledSide?: MatchSide | null;
+  /** Minutes in a period (a league game's 20 unless the player asks for a shorter one). */
+  periodMinutes?: number;
+}
+
+export const DIFFICULTIES: Difficulty[] = ['rookie', 'pro', 'allstar', 'superstar'];
+/** Period lengths the desktop app offers. */
+export const PERIOD_MINUTES = [3, 5, 10, 20];
+export const PLAYABLE_DEFAULTS: PlayableRules = { on: true, minDifficulty: 'rookie', minMinutes: 5, hours: 3, versusManagers: false };
+
+export function playableRules(league: League): PlayableRules {
+  return { ...PLAYABLE_DEFAULTS, ...(league.settings.playable ?? {}) };
+}
+
+export interface PlayableGame {
+  game: ScheduledGame;
+  side: MatchSide;
+  /** Game days until the league gets to it; 0 is the next day to be simmed, the only one that can be played now. */
+  inDays: number;
+  /** Why it can't be played now, or null. */
+  why: string | null;
+}
+
+/** This team's next game, and whether its manager can play it himself now. */
+export function nextPlayable(league: League, teamId: string): PlayableGame | null {
+  const mine = (g: ScheduledGame) => g.home === teamId || g.away === teamId;
+  let game = upcomingGames(league).find(mine) ?? null;
+  if (!game && league.phase === 'regular-season') {
+    for (const g of league.schedule) if (mine(g) && !g.result && g.day >= league.day && (!game || g.day < game.day)) game = g;
+  }
+  if (!game) return null;
+  const side: MatchSide = game.home === teamId ? 'home' : 'away';
+  const other = league.teams[side === 'home' ? game.away : game.home];
+  const rules = playableRules(league);
+  const inDays = game.day - league.day;
+  const why = !rules.on
+    ? 'The commissioner has turned played games off'
+    : inDays > 0
+      ? `The league gets to it in ${inDays} day${inDays === 1 ? '' : 's'}`
+      : other.controller.kind === 'human' && !rules.versusManagers
+        ? `${other.city} has a manager too, so the sim plays this one`
+        : league.presimmed?.some((x) => x.gameId === game.id && x.season === league.season && x.day === league.day)
+          ? 'This game has already been played'
+          : null;
+  return { game, side, inDays, why };
 }
 
 export function matchIdFor(league: League, gameId: number): string {
@@ -159,7 +203,7 @@ export function buildMatchSetup(league: League, gameId: number, opts: MatchSetup
     seed,
     league: { id: league.id, name: league.name, season: league.season, day: g.day },
     game: { id: g.id, playoff, ...(g.seriesId ? { seriesId: g.seriesId, gameNumber: g.gameNumber } : {}) },
-    rules: matchRules(league, playoff),
+    rules: { ...matchRules(league, playoff), ...(opts.periodMinutes ? { periodSeconds: opts.periodMinutes * 60 } : {}) },
     difficulty: opts.difficulty ?? 'pro',
     controlledSide: opts.controlledSide ?? null,
     home: teamSetup(league, home, seed, 'home', playoff, yesterday.has(g.home)),
@@ -200,6 +244,20 @@ export function statSimResult(league: League, setup: MatchSetup): MatchResult {
 /** A result in the shape a simmed game's result is stored in. */
 export function matchResultToSummary(r: MatchResult): GameSummary {
   return { homeScore: r.homeScore, awayScore: r.awayScore, overtime: r.overtime, shootout: r.shootout, box: r.box as GameSummary['box'] };
+}
+
+/** What the league books for a game a manager has played: the day's sim uses it instead of simming the game. */
+export function bookPlayedGame(league: League, gameId: number, r: MatchResult, by: string): void {
+  league.presimmed = [
+    ...(league.presimmed ?? []).filter((x) => x.season === league.season && x.day === league.day && x.gameId !== gameId),
+    {
+      season: league.season,
+      day: league.day,
+      gameId,
+      result: { ...matchResultToSummary(r), played: { by, side: r.controlledSide ?? 'home', difficulty: r.difficulty } },
+      events: r.events as PlayEvent[], // (so the league can watch it as a simcast)
+    },
+  ];
 }
 
 /** Longest a game under these rules can last, in seconds. */
@@ -259,6 +317,27 @@ export function validateMatchResult(setup: MatchSetup, r: MatchResult): string[]
     if (line.shots > line.attempts) bad(`${side}: more shots than attempts`);
     if (line.ppGoals > line.ppOpps) bad(`${side}: more power-play goals than power plays`);
     if (line.shots > 90) bad(`${side}: ${line.shots} shots is not believable`);
+  }
+
+  // Each skater's goals and assists are the ones in the goal list, and one goalie a side has the decision.
+  const tally = new Map<string, { g: number; a: number }>();
+  const credit = (id: string, k: 'g' | 'a') => {
+    const t = tally.get(id) ?? { g: 0, a: 0 };
+    t[k]++;
+    tally.set(id, t);
+  };
+  for (const g of b.goals) {
+    credit(g.scorer, 'g');
+    for (const a of g.assists) credit(a, 'a');
+  }
+  for (const [id, s] of Object.entries(b.skaters)) {
+    const t = tally.get(id) ?? { g: 0, a: 0 };
+    if (s.g !== t.g || s.a !== t.a) bad(`skater ${id} has ${s.g} goals and ${s.a} assists, the goal list ${t.g} and ${t.a}`);
+  }
+  for (const side of ['home', 'away'] as const) {
+    const won = side === 'home' ? r.homeScore > r.awayScore : r.awayScore > r.homeScore;
+    const decisions = Object.entries(b.goalies).flatMap(([id, g]) => (teamOf.get(id) === side && g.decision ? [g.decision] : []));
+    if (decisions.length !== 1 || (decisions[0] === 'W') !== won) bad(`${side}: goalie decisions are ${decisions.join(', ') || 'missing'}`);
   }
 
   // Everyone in the box score was dressed for the right team.

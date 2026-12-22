@@ -79,6 +79,7 @@ pull, the shootout), 8 (controls with a mouse skill stick, camera, heads-up disp
 owner's first playtest led to 0.12.1), 9 (player models from
 `match/art/build_models.py` and computed motion in `SkaterMotion`), 9.5 (menus, HUD and arena: `match/unity/Assets/Match/Runtime/Ui`), 9.6 (team designs: `match/core/Design` and its twin
 `sim-core/src/design.ts`, the web editor in `web/src/design`), 10 (tactics, special teams, archetypes, the
-full goalie), 11 (calibration: `match/core.tests/CalibrationTests.cs`; read `match-harness soak`'s whistles beside `check-match`) and 12 (difficulty, teammate support, a Windows build for playtests) are built; see `match/README.md`. Stage 1:
+full goalie), 11 (calibration: `match/core.tests/CalibrationTests.cs`; read `match-harness soak`'s whistles beside `check-match`), 12 (difficulty, teammate support, a Windows build for playtests) and 13 (league games:
+`server/src/play.ts`, `web/src/pages/Play.tsx`, `match/unity/Assets/Match/Runtime/League`) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

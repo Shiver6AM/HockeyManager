@@ -23,6 +23,7 @@ namespace HockeyGM.Game
             None,
             Main,
             Matchup,
+            League,
             Design,
             Replays,
             Settings,
@@ -36,6 +37,9 @@ namespace HockeyGM.Game
         private readonly MatchApp _app;
         private readonly VisualElement _root, _bar;
         private readonly Teams _teams;
+        private readonly LeagueAccount _account;
+        /// <summary>Where the final screen says how sending a league's result is going.</summary>
+        private Label? _sending;
         private Studio? _studio;
         private readonly Stack<Page> _back = new Stack<Page>();
         private readonly List<(Button Button, float Speed)> _speeds = new List<(Button, float)>();
@@ -45,8 +49,9 @@ namespace HockeyGM.Game
 
         public Page Open { get; private set; } = Page.None;
 
-        public Screens(VisualElement parent, MatchApp app, Teams teams)
+        public Screens(VisualElement parent, MatchApp app, Teams teams, LeagueAccount account)
         {
+            _account = account;
             _app = app;
             _teams = teams;
             _root = parent.Box("screen");
@@ -68,6 +73,11 @@ namespace HockeyGM.Game
         public void Update(float dt)
         {
             _studio?.Update(dt);
+            if (_sending != null)
+            {
+                _sending.text = _account.Note;
+                _sending.EnableInClassList("trouble", _account.Trouble);
+            }
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             _bar.Show(replay);
             if (!replay) return;
@@ -141,6 +151,7 @@ namespace HockeyGM.Game
                 if (_app.Current == MatchApp.Mode.Menu && page == Page.Main) _app.StartDemo(); // in the new jerseys
             }
             Open = page;
+            _sending = null;
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
@@ -149,6 +160,7 @@ namespace HockeyGM.Game
             {
                 case Page.Main: Main(); break;
                 case Page.Matchup: Matchup(); break;
+                case Page.League: _ = new LeagueScreen(Panel("LEAGUE GAME", "panel wide"), _app, _account, Back, Close); break;
                 case Page.Design: DesignTeam(); break;
                 case Page.Replays: Replays(); break;
                 case Page.Settings: Settings(); break;
@@ -177,6 +189,7 @@ namespace HockeyGM.Game
             p.Text("HOCKEY GM", "logo");
             p.Text("Playable match", "logo-sub");
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button first");
+            p.Press("League game", () => Go(Page.League), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
             p.Press("Design a team", () => Go(Page.Design), "menu-button");
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
@@ -184,6 +197,7 @@ namespace HockeyGM.Game
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
             if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
+            else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open League game to send it.", "menu-status");
         }
 
         /// <summary>Start the game the settings ask for.</summary>
@@ -357,6 +371,7 @@ namespace HockeyGM.Game
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
             p.Press(_app.Current == MatchApp.Mode.Replay ? "Leave the replay" : "Leave the game", Leave, "menu-button");
+            if (_app.League != null) p.Text("This is a league game. If you leave, it starts over from the opening faceoff when you come back.", "dim wrap note");
         }
 
         private void BoxPage()
@@ -380,6 +395,8 @@ namespace HockeyGM.Game
             var how = m.ShootoutWinner.HasValue ? "FINAL, SHOOTOUT" : m.Period > m.Setup.Rules.Periods ? "FINAL, OVERTIME" : "FINAL";
             var p = Panel(how, "panel wide");
             Report.Build(p, m);
+            var league = _app.League != null;
+            if (league) _sending = p.Text(_account.Note, "league-note");
             var foot = p.Box("foot");
             foot.Press("Main menu", Leave);
             foot.Press("Watch the replay", () =>
@@ -388,7 +405,13 @@ namespace HockeyGM.Game
                 if (_app.Current == MatchApp.Mode.Replay) Close();
                 else Leave();
             });
-            foot.Press("Play again", () => Play(practice: false), "button main first");
+            if (league)
+                foot.Press("League games", () =>
+                {
+                    Leave();
+                    Go(Page.League);
+                }, "button main first");
+            else foot.Press("Play again", () => Play(practice: false), "button main first");
         }
     }
 }

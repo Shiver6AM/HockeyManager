@@ -181,7 +181,7 @@ namespace HockeyGM.Game
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Application.persistentDataPath, "designs");
-            var ui = GameUi.Attach(this);
+            var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Application.persistentDataPath, "league")));
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
         }
 
@@ -218,6 +218,28 @@ namespace HockeyGM.Game
             setup.Rules.PeriodSeconds = PeriodMinutes * 60;
             if (NewSeeds) setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
+            Begin(setup, options, practice);
+        }
+
+        /// <summary>The league game being played, or null for any other game.</summary>
+        public LeagueGame? League { get; private set; }
+
+        /// <summary>
+        /// Play a league's game exactly as the league set it up: its seed, level, side and periods, and the
+        /// jerseys its teams wear there.
+        /// </summary>
+        public void StartLeague(MatchSetup setup, LeagueGame game)
+        {
+            Stop();
+            NextSetup = null;
+            League = game;
+            You = setup.ControlledSide == "away" ? Side.Away : Side.Home;
+            (Level, PeriodMinutes) = (setup.Difficulty, setup.Rules.PeriodSeconds / 60);
+            Begin(setup, MatchOptions.Default, false);
+        }
+
+        private void Begin(MatchSetup setup, MatchOptions options, bool practice)
+        {
             Match = new CoreMatch(setup, options);
             _ai = practice ? null : new TeamAI(Match);
             _person = new PersonControl(_ai, You);
@@ -326,6 +348,7 @@ namespace HockeyGM.Game
             _cursor = null;
             _ai = null;
             _overlay.Source = null;
+            League = null;
             PeriodOver = false;
             _held = false;
             Current = Mode.Menu;

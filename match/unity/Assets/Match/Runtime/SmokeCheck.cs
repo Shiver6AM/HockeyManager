@@ -32,6 +32,61 @@ namespace HockeyGM.Game
             return dir != "";
         }
 
+        private static string? Argument(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        /// <summary>
+        /// Play a league's game on a real website: -smoke dir -league address -code code. Signs in, plays the first
+        /// game it's offered to the end, and sees the result taken.
+        /// </summary>
+        private IEnumerator League(string website, string code)
+        {
+            Directory.CreateDirectory(_dir);
+            _app.RecordTo = _dir;
+            yield return new WaitForSeconds(2);
+            yield return Click("League game");
+            Expect(_ui.Screens.Open == Screens.Page.League, "the league screen");
+            yield return Picture("league-sign-in");
+            _ui.Root.Q<TextField>("website").value = website;
+            _ui.Root.Q<TextField>("code").value = code;
+            yield return Click("Sign in");
+            for (var t = 0f; t < 60 && _ui.Root.Q<Button>("Play it") == null && _ui.Root.Q<Button>("Start over") == null && !Trouble(); t += Time.unscaledDeltaTime) yield return null;
+            yield return Picture("league-games");
+            if (!Trouble())
+            {
+                yield return Click(_ui.Root.Q<Button>("Play it") != null ? "Play it" : "Start over");
+                for (var t = 0f; t < 60 && _app.League == null && !Trouble(); t += Time.unscaledDeltaTime) yield return null;
+            }
+            Expect(_app.League != null && _app.Current == MatchApp.Mode.Live, "the league's game");
+            if (_app.League != null)
+            {
+                _app.Hands = Hands;
+                yield return new WaitForSeconds(6);
+                yield return Picture("league-live");
+                for (var n = 0; n < 5000 && _app.Match is { IsOver: false }; n++)
+                {
+                    _app.Hurry(1500);
+                    _app.Continue();
+                    if (n % 4 == 0) yield return null;
+                }
+                yield return new WaitForSeconds(5);
+                Expect(_ui.Screens.Open == Screens.Page.Final, "the final box score");
+                for (var t = 0f; t < 30 && _ui.Account.Waiting().Count > 0 && !_ui.Account.Trouble; t += Time.unscaledDeltaTime) yield return null;
+                yield return Picture("league-final");
+            }
+            var m = _app.Match;
+            var note = _ui.Account.Note != "" ? _ui.Account.Note : _ui.Root.Q<Label>(className: "league-note")?.text;
+            File.WriteAllText(Path.Combine(_dir, "result.txt"),
+                $"{(m == null ? "" : $"{m.Setup.Away.Abbr} {m.Away.Score} at {m.Setup.Home.Abbr} {m.Home.Score}, on {m.Setup.Difficulty}")}\n{note}\nerrors: {(_errors == "" ? "none" : _errors)}\n");
+            Application.Quit();
+
+            bool Trouble() => _ui.Root.Q<Label>(className: "trouble") != null;
+        }
+
         public void Run(MatchApp app, GameUi ui, string dir)
         {
             (_app, _ui, _dir) = (app, ui, dir);
@@ -46,7 +101,7 @@ namespace HockeyGM.Game
                 File.WriteAllText(Path.Combine(_dir, "result.txt"), $"stopped by an exception\n{_errors}");
                 Application.Quit(1);
             };
-            StartCoroutine(Check());
+            StartCoroutine(Argument("-league") is { } website ? League(website, Argument("-code") ?? "") : Check());
         }
 
         /// <summary>Skates back and forth and across, so the pictures show cuts and stops.</summary>

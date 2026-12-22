@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, cx, Empty, ErrorBox, TeamChip } from '../components/ui';
 import { dayLabel, timeUntil } from '../format';
 import { useTRPC, type Outputs } from '../trpc';
+import { LEVELS } from '../levels';
 import { useLeague } from './LeagueLayout';
 
 type Advance = Outputs['leagues']['overview']['advance'];
@@ -22,6 +23,7 @@ export function LeagueSettings() {
       <div className="space-y-5">
         <AdvanceSettings />
         <TradeSettings />
+        <PlayableSettings />
         <SimSliders />
         <Card title="Invite managers">
           <p className="text-sm text-ice-300">Share this code. Friends create an account, choose “Join a league”, and pick a team.</p>
@@ -282,6 +284,72 @@ function TradeSettings() {
         Commissioner must approve trades involving a manager (anti-collusion)
       </label>
       <ErrorBox error={set.error} />
+    </Card>
+  );
+}
+
+/** Games managers play themselves in the desktop app: the commissioner's rules. */
+function PlayableSettings() {
+  const L = useLeague();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const status = useQuery(trpc.play.status.queryOptions({ leagueId: L.id }));
+  const set = useMutation(trpc.play.updateRules.mutationOptions({ onSuccess: () => qc.invalidateQueries() }));
+  if (!status.data) return null;
+  const { rules } = status.data;
+  const off = !L.isCommissioner || set.isPending;
+  const save = (change: Partial<typeof rules>) => set.mutate({ leagueId: L.id, rules: { ...rules, ...change } });
+  const heading = 'mb-1 block text-xs font-semibold tracking-wide text-ice-400 uppercase';
+  return (
+    <Card title="Playing games yourself">
+      <p className="text-sm text-ice-300">
+        Managers can play their team's next game in the desktop app, and the result counts. The league can't sim while one is being played.
+      </p>
+      <label className="mt-3 flex items-center gap-2 text-sm text-ice-200">
+        <input type="checkbox" disabled={off} checked={rules.on} onChange={(e) => save({ on: e.target.checked })} />
+        Managers may play their own games
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-sm text-ice-200">
+        <input type="checkbox" disabled={off || !rules.on} checked={rules.versusManagers} onChange={(e) => save({ versusManagers: e.target.checked })} />
+        Even against another manager's team (the computer plays it for them)
+      </label>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <label className="block">
+          <span className={heading}>Easiest level</span>
+          <select className="slot" disabled={off || !rules.on} value={rules.minDifficulty} onChange={(e) => save({ minDifficulty: e.target.value as typeof rules.minDifficulty })}>
+            {Object.entries(LEVELS).map(([k, name]) => (
+              <option key={k} value={k}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={heading}>Shortest periods</span>
+          <select className="slot" disabled={off || !rules.on} value={rules.minMinutes} onChange={(e) => save({ minMinutes: Number(e.target.value) })}>
+            {[3, 5, 10, 20].map((m) => (
+              <option key={m} value={m}>
+                {m} minutes
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={heading}>League waits</span>
+          <select className="slot" disabled={off || !rules.on} value={rules.hours} onChange={(e) => save({ hours: Number(e.target.value) })}>
+            {[...new Set([1, 2, 3, 6, 12, 24, rules.hours])]
+              .sort((a, b) => a - b)
+              .map((h) => (
+                <option key={h} value={h}>
+                  {h} hour{h === 1 ? '' : 's'}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <p className="mt-2 text-xs text-ice-400">Games with short periods have fewer goals and shots than simmed ones, and count that way in the stats.</p>
+      <ErrorBox error={set.error} />
+      {!L.isCommissioner && <p className="mt-3 text-xs text-ice-500">Only the commissioner can change these settings.</p>}
     </Card>
   );
 }

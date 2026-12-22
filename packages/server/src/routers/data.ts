@@ -253,6 +253,8 @@ function gameView(L: League, g: ScheduledGame) {
     shootout: g.result?.shootout ?? false,
     seriesId: g.seriesId ?? null,
     gameNumber: g.gameNumber ?? null,
+    /** Set when a manager played it himself: who, for which side, on what level. */
+    playedBy: g.result?.played ?? null,
   };
 }
 

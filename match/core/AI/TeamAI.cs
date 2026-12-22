@@ -231,14 +231,14 @@ namespace HockeyGM.Match.AI
                 {
                     var trap = brain.Situation == Situation.Forecheck && brain.Tactics?.Forecheck == "trap";
                     target = carrier.Position;
-                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : 0.9);
-                    if (trap && m.SkatersFor(p.Side) < m.SkatersFor(carrier.Side))
+                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : 0.9 * (1 - 0.7 * m.Overheld));
+                    if (trap && m.Overheld <= 0 && m.SkatersFor(p.Side) < m.SkatersFor(carrier.Side))
                     {
                         // Killing a penalty: hold the middle in front of him and back up with the play.
                         target = f.At(Math.Min(RinkGeometry.BlueLineX, f.U(carrier.Position) - 5), carrier.Position.Y * 0.5);
                         v = Steering.Arrive(p, target);
                     }
-                    else if (trap && f.U(carrier.Position) > Playbook.TrapDepth)
+                    else if (trap && m.Overheld <= 0 && f.U(carrier.Position) > Playbook.TrapDepth)
                     {
                         // The trap's first man waits up ice and turns the carrier into the three behind him.
                         target = f.At(Playbook.TrapDepth, carrier.Position.Y * 0.6);
@@ -276,6 +276,13 @@ namespace HockeyGM.Match.AI
                     target = doubles ? DoubleSpot(m, p, carrier!, f) : _eased[p.Index];
                     if (!doubles && brain.MarkOf(p.Index) is int man && man >= 0 && m.Players[man].OnIce) target = brain.MarkSpot(m, man);
                     v = Steering.Arrive(p, target);
+                    if (Helps(m, p, carrier))
+                    {
+                        // Nobody holds it this long without help coming, wherever he is: cut him off.
+                        target = carrier!.Position + carrier.Velocity * Math.Min(0.8, Vec2.Distance(p.Position, carrier.Position) / p.Skating.TopSpeed);
+                        v = Steering.Seek(p, target, 1.0);
+                        chase = true;
+                    }
                     break;
                 }
             }
@@ -340,6 +347,21 @@ namespace HockeyGM.Match.AI
             role == Role.Contain && carrier != null && carrier.Side != p.Side && !carrier.IsGoalie
             && brain.Situation == Situation.DefensiveZone && m.Puck.CarryTicks * CoreInfo.Dt >= m.Level(p.Side).DoubleAfter
             && Vec2.Distance(p.Position, carrier.Position) < 10;
+
+        /// <summary>The nearest man who isn't on the carrier already, once the carrier has overstayed (<see cref="Sim.Match.Overheld"/>).</summary>
+        private bool Helps(Sim.Match m, PlayerState p, PlayerState? carrier)
+        {
+            if (carrier == null || carrier.Side == p.Side || m.Overheld <= 0) return false;
+            var mine = Vec2.Distance(p.Position, carrier.Position);
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q.Index == p.Index || q.Changing || q.DownTicks > 0 || q.Index == _human[(int)p.Side]) continue;
+                if (_brains[(int)p.Side].RoleOf(q.Index) == Role.Pressure) continue;
+                var his = Vec2.Distance(q.Position, carrier.Position);
+                if (his < mine || (his == mine && q.Index < p.Index)) return false;
+            }
+            return true;
+        }
 
         /// <summary>He closes from up ice, so between him and the first man the carrier has nowhere to turn.</summary>
         private static Vec2 DoubleSpot(Sim.Match m, PlayerState p, PlayerState carrier, AttackFrame f)
@@ -407,7 +429,7 @@ namespace HockeyGM.Match.AI
                 }
             }
             if (dBody > 3.2) return intent;
-            _cooldown[p.Index] = m.Tick + DefendCooldown;
+            _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
             if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.9 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
