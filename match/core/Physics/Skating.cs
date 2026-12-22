@@ -177,6 +177,9 @@ namespace HockeyGM.Match.Physics
         /// <summary>Stick reach from the body centre, metres: a 6-foot skater reaches about 1.6 m.</summary>
         public static double Reach(PlayerSetup p) => 1.6 + ((p.HeightIn > 0 ? p.HeightIn : 73) - 73) * 0.02;
 
+        /// <summary>How far to the side of the way he faces he can jab, radians.</summary>
+        public const double PokeTurn = 0.9;
+
         /// <summary>Closest the blade comes to the middle of the body, metres.</summary>
         public const double BodyClearance = 0.35;
 
@@ -216,7 +219,7 @@ namespace HockeyGM.Match.Physics
         }
 
         /// <summary>Where the blade wants to be for what he's doing now.</summary>
-        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0)
+        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0, Vec2? lane = null)
         {
             var f = Vec2.FromAngle(p.Facing);
             var side = new Vec2(-f.Y, f.X) * p.Hand; // left of the body for a left shot
@@ -228,7 +231,8 @@ namespace HockeyGM.Match.Physics
                 switch (p.Action)
                 {
                     case ActionKind.PokeCheck when p.ActionPhase == ActionPhase.Release:
-                        return p.Position + f * (r + 0.6);
+                        // One hand, at full stretch, where he's jabbing (as far round as he can).
+                        return p.Position + Grip.Within(p, p.ActionAim, PokeTurn) * (r + 0.6);
                     case ActionKind.OneTimer when loosePuck is Vec2 coming && ComingBy(p, coming, puckVelocity, ahead) is Vec2 meet:
                         return meet;
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
@@ -243,6 +247,7 @@ namespace HockeyGM.Match.Physics
             }
             if (spec == null && carrying && p.Intent.Has(IntentButtons.Shoot))
                 return p.Position - f * 0.15 * r + side * 0.6 * r; // drawn back, winding up the shot
+            if (!carrying && spec == null && p.Intent.Has(IntentButtons.Reach)) return Grip.Spot(p, p.Intent.Aim);
             if (spec == null && p.Intent.Has(IntentButtons.Stick)) return StickSpot(p, p.Intent.Aim);
             var ready = p.Position + f * 0.55 * r + side * 0.3 * r;
             // A loose puck within reach: the blade goes for it (in front of him, not behind).
@@ -252,15 +257,17 @@ namespace HockeyGM.Match.Physics
                 if (ComingBy(p, puck, puckVelocity, ahead) is Vec2 meet) return meet;
                 if (to.Length < r + 0.2 && Vec2.Dot(to, f) > -0.3 * to.Length) return p.Position + to.ClampLength(r);
             }
+            if (spec == null && lane is Vec2 at) return p.Position + Grip.Within(p, at - p.Position, 1.3) * Math.Min(r * 0.95, Math.Max(BodyClearance, Vec2.Distance(at, p.Position) - 0.5));
             // Carrying or ready: ahead and to the shooting side.
             return ready;
         }
 
         /// <param name="loosePuck">A loose puck low enough to play, which a free blade reaches for.</param>
         /// <param name="ahead">How many seconds ahead he reads the puck's way.</param>
-        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0)
+        /// <param name="lane">The carried puck he's holding his stick out toward (<see cref="Grip.InTheLane"/>).</param>
+        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0, Vec2? lane = null)
         {
-            var target = Target(p, loosePuck, carrying, puckVelocity, ahead);
+            var target = Target(p, loosePuck, carrying, puckVelocity, ahead, lane);
             var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;

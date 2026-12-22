@@ -33,6 +33,7 @@ namespace HockeyGM.Match.View
         public bool Pass;
         public bool Saucer;
         public bool Check;
+        /// <summary>Pressed: a poke. Kept down: the stick stays out in one hand, at the cursor (or the stick).</summary>
         public bool Poke;
         public bool Lift;
         public bool Block;
@@ -54,6 +55,9 @@ namespace HockeyGM.Match.View
     /// is a poke.</item>
     /// <item>Shoot: hold to draw it back, release to shoot at the spot you're aiming at. The hold is the
     /// windup, so a long hold releases a slap shot at once. Without the puck it's a one-timer.</item>
+    /// <item>Poke (or pass, without the puck): a press jabs where you aim. Kept down, he holds his stick out in one hand and it follows
+    /// the aim: longer, in the way, and a quick sweep across the puck knocks it loose. Flick the skill stick, or press the
+    /// other of the two buttons, to jab again from there. Letting go never passes a puck he won that way. One hand can't catch a hard pass or shoot.</item>
     /// <item>Pass: to the teammate nearest where you aim (or into the space there); hold for a saucer.</item>
     /// </list>
     /// </summary>
@@ -75,6 +79,10 @@ namespace HockeyGM.Match.View
         public const double PassToSpaceDistance = 7.0;
 
         private PadState _prev;
+        /// <summary>The pass button held this long without the puck means "stick out", not a one-touch pass.</summary>
+        private const int OutTicks = 12;
+        /// <summary>His stick is held out by the pass button.</summary>
+        private bool _out;
         private int _shootHeld, _passHeld, _cooldown, _swing;
         /// <summary>A one-timer asked for this long before the puck gets there is still on.</summary>
         public const int SwingWait = 75;
@@ -112,6 +120,13 @@ namespace HockeyGM.Match.View
                 if (flick.kind != ActionKind.None) (action, aim, loft) = flick;
             }
             else _strokeCount = 0;
+            // The pass button is the poke button without the puck, so kept down it holds the stick out as well.
+            if (!hasPuck && pad.Pass && _prev.Pass && _passHeld >= OutTicks) _out = true;
+            if (!hasPuck && (pad.Poke || _out && pad.Pass))
+            {
+                buttons |= IntentButtons.Reach;
+                if (!pad.StickMode) stickAim = OutThere(me, pad.AimAt, pad.Move);
+            }
 
             // Shoot: the hold is the windup; it fires on release.
             if (pad.Shoot) _shootHeld++;
@@ -138,7 +153,7 @@ namespace HockeyGM.Match.View
             if (pad.Pass) _passHeld++;
             if (action == ActionKind.None)
             {
-                if (!pad.Pass && _prev.Pass && hasPuck)
+                if (!pad.Pass && _prev.Pass && hasPuck && !_out)
                     (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, _passHeld >= SaucerHoldTicks ? ActionKind.SaucerPass : ActionKind.ForehandPass);
                 else if (Pressed(pad.Saucer, _prev.Saucer) && hasPuck) (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, ActionKind.SaucerPass);
                 else if (Pressed(pad.Pass, _prev.Pass) && !hasPuck) (action, aim) = (ActionKind.PokeCheck, Toward(me, pad.AimAt, pad.Move));
@@ -147,13 +162,13 @@ namespace HockeyGM.Match.View
                 else if (Pressed(pad.Lift, _prev.Lift)) (action, aim) = (ActionKind.StickLift, Toward(me, pad.AimAt, pad.Move));
                 else if (Pressed(pad.Block, _prev.Block)) (action, aim) = (ActionKind.ShotBlock, Toward(me, pad.AimAt, pad.Move));
             }
-            if (!pad.Pass) _passHeld = 0;
+            if (!pad.Pass) (_passHeld, _out) = (0, false);
             _prev = pad;
 
             var intent = new SkaterIntent(SkaterIntent.Quantize(move.X), SkaterIntent.Quantize(move.Y), 0, 0, buttons);
             if (action != ActionKind.None) return intent.WithAction(action, aim, loft);
-            // No action: with the skill stick the aim axes carry the blade's spot.
-            return pad.StickMode ? intent.WithAction(ActionKind.None, stickAim) : intent;
+            // No action: with the skill stick, or his stick held out, the aim axes carry the blade's spot.
+            return pad.StickMode || (buttons & IntentButtons.Reach) != 0 ? intent.WithAction(ActionKind.None, stickAim) : intent;
         }
 
         /// <summary>The puck is on its way to him but not close enough to swing at yet: the swing waits for it.</summary>
@@ -182,6 +197,16 @@ namespace HockeyGM.Match.View
             var ready = new Vec2(0.55, 0.3);
             var dir = new Vec2(Vec2.Dot(s, f), Vec2.Dot(s, side));
             return ready * (1 - s.Length) + dir;
+        }
+
+        /// <summary>His stick held out toward where he aims, no further than that, in his own frame (1 is all the way out).</summary>
+        private static Vec2 OutThere(PlayerState me, Vec2? aimAt, Vec2 move)
+        {
+            var f = Vec2.FromAngle(me.Facing);
+            var side = new Vec2(-f.Y, f.X) * me.Hand;
+            var to = aimAt is Vec2 at ? at - me.Position : move.Length > 0.2 ? move.Normalized() * 9 : f * 9;
+            var out_ = to.Normalized() * Math.Min(1, to.Length / (me.Reach + Grip.ExtraReach));
+            return new Vec2(Vec2.Dot(out_, f), Vec2.Dot(out_, side));
         }
 
         private void Remember(Vec2 stick)

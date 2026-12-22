@@ -56,6 +56,13 @@ namespace HockeyGM.Game.Editor
             Strip(dir, "body-check", cam, false, 0, _ => default, 0.5f, ActionKind.BodyCheck);
             Strip(dir, "shot-block", cam, false, 0, _ => default, 0.5f, ActionKind.ShotBlock);
             Strip(dir, "poke", cam, false, 0, _ => default, 0.5f, ActionKind.PokeCheck);
+            MotionInput One(MotionInput i, Vector3? blade = null, Vector3? fend = null) { i.HandOff = 1; i.Fend = fend; if (blade is Vector3 b) i.Blade = b; return i; }
+            Strip(dir, "one-hand-glide", cam, false, 0.1f, _ => One(Skate(new Vector3(0, 0, 6), Vector3.zero, false)));
+            Strip(dir, "one-hand-stride", cam, false, 0.13f, _ => One(Skate(new Vector3(0, 0, 8.5f), new Vector3(0, 0, 0.5f))));
+            Strip(dir, "one-hand-backward", cam, false, 0.13f, _ => One(Skate(new Vector3(0, 0, -5), new Vector3(0, 0, -0.5f)), new Vector3(0.1f, 0, 1.5f)));
+            Strip(dir, "one-hand-reach", cam, false, 0.1f, t => One(Skate(new Vector3(0, 0, 3), Vector3.zero, false), Quaternion.Euler(0, -70 + 280 * t, 0) * new Vector3(0, 0, 1.9f)));
+            Strip(dir, "one-hand-fend", cam, false, 0.13f, _ => One(Skate(new Vector3(0, 0, 5), new Vector3(0, 0, 1)), null, new Vector3(-0.9f, 0, 0.2f)));
+            Strip(dir, "hand-off-and-on", cam, false, 0.05f, t => { var i = Skate(new Vector3(0, 0, 6), Vector3.zero, false); i.HandOff = Mathf.PingPong(t * 6.6f, 1); return i; }, 0.0f);
             Strip(dir, "fall", cam, false, 0.08f, t => { var i = Skate(new Vector3(0, 0, 4), Vector3.zero, false); i.Down = t > 0.02f; return i; }, 0.0f);
             Strip(dir, "goalie-stance", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f) });
             Strip(dir, "goalie-shuffle", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = new Vector3(1.4f, 0, 0) });
@@ -79,7 +86,7 @@ namespace HockeyGM.Game.Editor
             var tick = 0;
             void Run(float dt)
             {
-                var i = action == ActionKind.None ? at(clock) : new MotionInput { Velocity = new Vector3(0, 0, 4), Blade = Acting(action, tick, spec) };
+                var i = action == ActionKind.None ? at(clock) : new MotionInput { Velocity = new Vector3(0, 0, 4), Blade = Acting(action, tick, spec), HandOff = action == ActionKind.PokeCheck ? Mathf.Clamp01(tick / 9f) : 0 };
                 if (action != ActionKind.None && clock >= settle)
                 {
                     var n = spec.Windup + spec.Release + spec.Recovery;

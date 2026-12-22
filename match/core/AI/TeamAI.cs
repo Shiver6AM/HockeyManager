@@ -436,7 +436,7 @@ namespace HockeyGM.Match.AI
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
             }
-            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.3 && _rng.Chance(0.3 + 0.35 * defIq))
+            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.0 && _rng.Chance(0.3 + 0.35 * defIq))
             {
                 _decision[p.Index] = "poke check";
                 return intent.WithAction(ActionKind.PokeCheck, (m.Puck.Position.XY - p.Position).Normalized());

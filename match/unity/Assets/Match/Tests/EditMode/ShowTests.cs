@@ -137,6 +137,27 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
+        public void AHandComesOffTheStickAndGoesBack()
+        {
+            var view = _root.GetComponentInChildren<MatchView>();
+            var f = new MatchFrame();
+            f.Capture(_app.Match);
+            var who = System.Array.FindIndex(f.Players, p => p.OnIce);
+            while (_app.Match.Players[who].IsGoalie || !f.Players[who].OnIce) who++;
+            float Apart(float off)
+            {
+                f.Players[who].HandOff = off;
+                for (var i = 0; i < 90; i++) view.Apply(f, f, 1, dt: 1 / 60f);
+                Assert.That(view.Figure(who).Motion.HandGap, Is.LessThan(0.06f), "the other stays on it");
+                return Vector3.Distance(view.Figure(who).Model.At(Bone.HandL), view.Figure(who).Model.At(Bone.HandR));
+            }
+            var both = Apart(0);
+            Assert.That(both, Is.LessThan(0.5f));
+            Assert.That(Apart(1), Is.GreaterThan(0.45f).And.GreaterThan(both + 0.1f));
+            Assert.That(Apart(0), Is.EqualTo(both).Within(0.05f));
+        }
+
+        [Test]
         public void EverySoundReachesTheAudioSystem()
         {
             var booth = SoundBooth.Build(_root.transform);

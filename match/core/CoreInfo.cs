@@ -5,7 +5,7 @@ namespace HockeyGM.Match
     public static class CoreInfo
     {
         /// <summary>The match core's version, written into every MatchResult and recording. Bump it when gameplay changes.</summary>
-        public const string Version = "0.15.0";
+        public const string Version = "0.16.0";
 
         /// <summary>Simulation steps per second. Gameplay never depends on the frame rate.</summary>
         public const int TickRate = 60;

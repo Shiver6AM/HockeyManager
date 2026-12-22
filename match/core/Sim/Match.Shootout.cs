@@ -117,6 +117,7 @@ namespace HockeyGM.Match.Sim
             Skating.Step(s, SpeedScale(s), CoreInfo.Dt);
             GoalieTick(g);
             Collide();
+            Grip.Step(this, s);
             Stick.Step(s, CoreInfo.Dt, Puck.Carrier < 0 && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null, Puck.Carrier == s.Index);
             Stick.Step(g, CoreInfo.Dt);
             if (Shot.Active) _soShot = true;

@@ -22,6 +22,10 @@ namespace HockeyGM.Match.View
         /// <summary>Ticks the puck has been drawn back for a shot.</summary>
         public int Drawback;
         public Vec2 Move;
+        /// <summary>How far his second hand is off the stick, 0 to 1.</summary>
+        public float HandOff;
+        /// <summary>He's shielding the puck.</summary>
+        public bool Protecting;
     }
 
     /// <summary>
@@ -80,6 +84,8 @@ namespace HockeyGM.Match.View
                     ActionTicks = p.ActionTicks,
                     Drawback = p.Drawback,
                     Move = p.Intent.Move,
+                    HandOff = p.HandOff / (float)Grip.HandTicks,
+                    Protecting = m.Puck.Carrier == i && p.Intent.Has(IntentButtons.Protect),
                 };
             }
         }

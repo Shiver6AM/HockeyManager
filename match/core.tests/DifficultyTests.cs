@@ -203,7 +203,9 @@ namespace HockeyGM.Match.Tests
                 var theirs = games.Sum(g => g.P.AiOpenMates) / (double)games.Sum(g => g.P.AiLooks);
                 _out.WriteLine($"{level,-10} {gf:0.00}-{ga:0.00} goals, {sf:0.0}-{sa:0.0} shots, open mates {open:0.00} (AI carriers {theirs:0.00}), nobody {nobody:P0}");
                 Assert.InRange(gf / sf, 0.05, 0.13);
-                Assert.InRange(ga / sa, 0.05, 0.13);
+                // He gives up few but good chances: 10.7 to 12.9% over 200 games a level (0.15.0 and 0.16.0 alike).
+                // 60 games are about 1,300 shots, so one standard error is 0.9 points, and the limit is well over two above that.
+                Assert.InRange(ga / sa, 0.05, 0.15);
                 Assert.True(gf < 6.5, $"{level}: {gf:0.0} goals a game is stat inflation");
                 Assert.True(ga < 7.5, $"{level}: {ga:0.0} against");
                 Assert.True(open > 1.8 && open > 0.8 * theirs, $"{level}: {open:0.00} teammates open, AI carriers get {theirs:0.00}");

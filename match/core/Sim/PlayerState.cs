@@ -60,6 +60,10 @@ namespace HockeyGM.Match.Sim
         public int DownTicks;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
+        /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
+        public int HandOff, GripWait;
+        /// <summary>Ticks before he can sweep at the carrier's puck again.</summary>
+        public int SweepWait;
         /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
         public Vec2 Track;
         /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
@@ -120,6 +124,9 @@ namespace HockeyGM.Match.Sim
             w.Write((byte)LastRequest);
             w.Write(DownTicks);
             w.Write(LiftedTicks);
+            w.Write(HandOff);
+            w.Write(GripWait);
+            w.Write(SweepWait);
             w.Write(Track.X);
             w.Write(Track.Y);
             w.Write(GoalieOut);
@@ -165,6 +172,9 @@ namespace HockeyGM.Match.Sim
             LastRequest = (ActionKind)r.ReadByte();
             DownTicks = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
+            HandOff = r.ReadInt32();
+            GripWait = r.ReadInt32();
+            SweepWait = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             GoalieOut = r.ReadBoolean();
             Changing = r.ReadBoolean();

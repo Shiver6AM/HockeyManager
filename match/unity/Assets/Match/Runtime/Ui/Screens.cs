@@ -345,6 +345,8 @@ namespace HockeyGM.Game
             ("Skill stick", "Hold middle button, move mouse", "Right stick"),
             ("Shoot off the skill stick", "Pull back, flick forward", "Pull back, flick forward"),
             ("Poke check", "Left button or F", "A or X"),
+            ("Stick out in one hand", "Hold either, aim with the mouse", "Hold either, aim with the stick"),
+            ("Sweep the puck away", "Swing it across the puck", "Swing it across the puck"),
             ("Body check", "Space", "B"),
             ("Stick lift", "C", "LB"),
             ("Block a shot", "B", "D-pad down"),

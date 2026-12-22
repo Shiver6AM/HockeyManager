@@ -28,6 +28,12 @@ namespace HockeyGM.Match.Sim
         /// (<see cref="Physics.Skating"/>). His top speed is the same as anyone's. The AI doesn't use it.
         /// </summary>
         Direct = 1 << 10,
+        /// <summary>
+        /// Without the puck, the stick held out in one hand: longer, in the carrier's way, ready to poke or sweep.
+        /// With no action under way <see cref="SkaterIntent.Aim"/> is where, as with <see cref="Stick"/>
+        /// (<see cref="Physics.Grip"/>).
+        /// </summary>
+        Reach = 1 << 11,
     }
 
     /// <summary>
