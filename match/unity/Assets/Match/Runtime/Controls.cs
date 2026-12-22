@@ -37,6 +37,17 @@ namespace HockeyGM.Game
         public Vector2 ScreenStick { get; private set; }
         public bool StickMode { get; private set; }
 
+        /// <summary>Let go of everything: a menu is up, so the mouse is its own again and no press carries over.</summary>
+        public void Release()
+        {
+            _latched = default;
+            SwitchPressed = false;
+            StickMode = false;
+            ScreenStick = _mouseStick = Vector2.zero;
+            if (_mouseStickHeld) Cursor.lockState = CursorLockMode.None;
+            _mouseStickHeld = false;
+        }
+
         /// <summary>Call every frame.</summary>
         public void Sample(Camera? camera)
         {

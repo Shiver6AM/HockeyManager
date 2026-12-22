@@ -1,0 +1,85 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HockeyGM.Match.Contract;
+using UnityEngine;
+
+namespace HockeyGM.Game
+{
+    /// <summary>
+    /// The teams you can pick for an exhibition game: everyone in the setup files that come with the game.
+    /// A league game brings its own setup and needs none of this.
+    /// </summary>
+    public sealed class Teams
+    {
+        private readonly List<string> _files = new List<string>();
+        private readonly List<(int File, bool Home)> _where = new List<(int, bool)>();
+
+        public List<TeamSetup> All { get; } = new List<TeamSetup>();
+
+        public static Teams Load(string dir)
+        {
+            var t = new Teams();
+            foreach (var path in Directory.GetFiles(dir, "*.setup.json").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                string text;
+                MatchSetup setup;
+                try
+                {
+                    text = File.ReadAllText(path);
+                    setup = ContractJson.ReadSetup(text);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"Skipping {Path.GetFileName(path)}: {e.Message}");
+                    continue;
+                }
+                t._files.Add(text);
+                foreach (var home in new[] { true, false })
+                {
+                    var team = home ? setup.Home : setup.Away;
+                    if (t.All.Any(o => o.Abbr == team.Abbr)) continue;
+                    t.All.Add(team);
+                    t._where.Add((t._files.Count - 1, home));
+                }
+            }
+            var order = Enumerable.Range(0, t.All.Count).OrderBy(i => t.All[i].City, StringComparer.Ordinal).ToList();
+            var (teams, where) = (order.Select(i => t.All[i]).ToList(), order.Select(i => t._where[i]).ToList());
+            t.All.Clear();
+            t.All.AddRange(teams);
+            t._where.Clear();
+            t._where.AddRange(where);
+            return t;
+        }
+
+        public int IndexOf(string abbr) => All.FindIndex(t => t.Abbr == abbr);
+
+        /// <summary>An exhibition between two of the teams, by the regular-season rules. Fresh copies: a match owns its setup.</summary>
+        public MatchSetup Exhibition(int home, int away)
+        {
+            if (home == away) throw new ArgumentException("A team can't play itself");
+            TeamSetup Copy(int i)
+            {
+                var s = ContractJson.ReadSetup(_files[_where[i].File]);
+                var t = _where[i].Home ? s.Home : s.Away;
+                t.BackToBack = false;
+                return t;
+            }
+            var setup = _files.Select(ContractJson.ReadSetup).OrderBy(s => s.Game.Playoff ? 1 : 0).First();
+            setup.MatchId = $"exhibition-{All[away].Abbr}-{All[home].Abbr}";
+            setup.Home = Copy(home);
+            setup.Away = Copy(away);
+            return setup;
+        }
+
+        /// <summary>A team's strength in one number: its lineup's average overall, goalie counted three times.</summary>
+        public static int Overall(TeamSetup t)
+        {
+            var skaters = t.Players.Where(p => !p.IsGoalie).OrderByDescending(p => p.Overall).Take(18).Select(p => p.Overall);
+            var goalie = t.Players.FirstOrDefault(p => p.Id == t.StartingGoalie)?.Overall ?? 50;
+            return (int)Math.Round(skaters.Concat(new[] { goalie, goalie, goalie }).Average());
+        }
+    }
+}

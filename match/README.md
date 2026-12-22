@@ -430,6 +430,24 @@ and assists low: that's for stage 11.
   core's by 12 cm, a hand off the shaft in under 2% of frames (0.8%), no skate through the ice, and joints faster
   than 12 m/s in under 0.05%.
 
+## Interface and arena (stage 9.5)
+
+- **Where it is.** `unity/Assets/Match/Runtime/Ui`: `GameUi` puts it on screen, `HudView` is what shows during play,
+  `Screens` every menu, `Report` the box score, `Teams` the clubs you can pick, `Prefs` the remembered settings. It is
+  UI Toolkit, laid out for 1920 x 1080 and scaled; all of its looks are in `Resources/UI/Match.uss`, in the web app's
+  colours and Oswald (open licence, beside the font). `MatchApp` runs the same without any of it.
+- **During play:** the score bug (shots, clock, power play and its time left, delayed penalties, pulled goalie), your
+  player (energy, who a pass goes to, shot power, one-timer), the skill stick, and banners for goals, penalties and
+  whistles. The bug and player card sit beside the ice in the overhead view.
+- **Around it:** main menu with an AI game behind it, team picker (the six clubs in the fixtures, home or away,
+  difficulty, period length), practice, replays, controls, settings. Esc or Start pauses; periods end with a report and
+  wait for you; the final has the three stars.
+- **The arena** (`ArenaView`, `RinkView`): ice with skate marks, full NHL markings, boards, rail and glass posts, string
+  nets, and a bowl of about 4,000 people, mostly in the home team's colours.
+- **Checks:** `InterfaceTests` (every pairing of teams, the HUD through a whole game, every screen and back, periods).
+  `HockeyGM.exe -smoke <folder>` clicks through it all with a pretend mouse, plays a game to its final box score,
+  opens the replay, and writes pictures and result.txt.
+
 ## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.

@@ -76,6 +76,17 @@ namespace HockeyGM.Game
         /// <summary>An unlit, see-through colour, for glass and netting.</summary>
         public static Material? Clear(Color c) => Make(c, 2);
 
+        /// <summary>A material of its own with a picture on it, from the same templates (0 lit, 1 unlit, 2 see-through).</summary>
+        public static Material? Picture(Texture picture, int kind, Color tint)
+        {
+            var basis = Make(new Color(1, 1, 1, kind == 2 ? 0.99f : 1), kind);
+            if (basis == null) return null;
+            var m = new Material(basis) { mainTexture = picture };
+            m.SetTexture("_BaseMap", picture);
+            m.SetColor("_BaseColor", tint);
+            return m;
+        }
+
         /// <summary>The template materials by kind: lit, unlit, see-through.</summary>
         public static readonly string[] Templates = { "Solid", "Flat", "Clear" };
 
@@ -136,6 +147,17 @@ namespace HockeyGM.Game
             Tri(a, c, d);
         }
 
+        /// <summary>A quad seen from one side only: the one <paramref name="normal"/> points to.</summary>
+        public void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal)
+        {
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0) (b, d) = (d, b);
+            Add(a, b, c);
+            Add(a, c, d);
+        }
+
+        /// <summary>Texture coordinates from a point and the way its face looks; none by default.</summary>
+        public System.Func<Vector3, Vector3, Vector2>? Uv;
+
         private void Add(Vector3 a, Vector3 b, Vector3 c)
         {
             var i = _v.Count;
@@ -153,6 +175,13 @@ namespace HockeyGM.Game
             mesh.SetVertices(_v);
             mesh.SetTriangles(_t, 0);
             mesh.RecalculateNormals();
+            if (Uv != null)
+            {
+                var normals = mesh.normals;
+                var uv = new Vector2[_v.Count];
+                for (var i = 0; i < uv.Length; i++) uv[i] = Uv(_v[i], normals[i]);
+                mesh.SetUVs(0, uv);
+            }
             mesh.RecalculateBounds();
             return mesh;
         }
