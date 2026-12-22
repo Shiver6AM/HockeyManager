@@ -219,8 +219,9 @@ namespace HockeyGM.Game
 
         private void CopyCode()
         {
-            GUIUtility.systemCopyBuffer = DesignCode.Write(_design);
-            Say("Copied. Send it to a friend, or paste it into the web app.");
+            var (design, pictures) = DesignCode.WithoutPictures(_design);
+            GUIUtility.systemCopyBuffer = DesignCode.Write(design);
+            Say(pictures == 0 ? "Copied. Send it to a friend, or paste it into the web app." : "Copied, without the pictures you brought in: those stay on this computer.");
         }
 
         private void PasteCode()

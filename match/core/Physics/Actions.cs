@@ -84,11 +84,11 @@ namespace HockeyGM.Match.Sim
         {
             new ActionSpec(ActionKind.None, 0, 0, 0),
             // Shots: NHL speeds, wrist about 70-85 mph, slap 85-105.
-            new ActionSpec(ActionKind.WristShot, 12, 2, 12, needsPuck: true, minSpeed: 70 * Mph, maxSpeed: 85 * Mph, maxLift: 0.45, spread: 0.16, shot: true),
-            new ActionSpec(ActionKind.SnapShot, 8, 2, 14, needsPuck: true, minSpeed: 75 * Mph, maxSpeed: 92 * Mph, maxLift: 0.40, spread: 0.19, shot: true),
-            new ActionSpec(ActionKind.SlapShot, 30, 2, 24, needsPuck: true, minSpeed: 85 * Mph, maxSpeed: 105 * Mph, maxLift: 0.35, spread: 0.24, shot: true),
-            new ActionSpec(ActionKind.OneTimer, 6, 8, 18, needsPuck: false, minSpeed: 80 * Mph, maxSpeed: 100 * Mph, maxLift: 0.35, spread: 0.29, shot: true),
-            new ActionSpec(ActionKind.Backhand, 14, 2, 14, needsPuck: true, minSpeed: 50 * Mph, maxSpeed: 65 * Mph, maxLift: 0.50, spread: 0.22, shot: true),
+            new ActionSpec(ActionKind.WristShot, 12, 2, 12, needsPuck: true, minSpeed: 70 * Mph, maxSpeed: 85 * Mph, maxLift: 0.45, spread: 0.13, shot: true),
+            new ActionSpec(ActionKind.SnapShot, 8, 2, 14, needsPuck: true, minSpeed: 75 * Mph, maxSpeed: 92 * Mph, maxLift: 0.40, spread: 0.15, shot: true),
+            new ActionSpec(ActionKind.SlapShot, 30, 2, 24, needsPuck: true, minSpeed: 85 * Mph, maxSpeed: 105 * Mph, maxLift: 0.35, spread: 0.19, shot: true),
+            new ActionSpec(ActionKind.OneTimer, 6, 8, 18, needsPuck: false, minSpeed: 80 * Mph, maxSpeed: 100 * Mph, maxLift: 0.35, spread: 0.23, shot: true),
+            new ActionSpec(ActionKind.Backhand, 14, 2, 14, needsPuck: true, minSpeed: 50 * Mph, maxSpeed: 65 * Mph, maxLift: 0.50, spread: 0.18, shot: true),
             // Passes: speed from the aim's length, capped by passing.
             new ActionSpec(ActionKind.ForehandPass, 8, 2, 10, needsPuck: true, minSpeed: 6, maxSpeed: 28, maxLift: 0.10, spread: 0.08, pass: true),
             new ActionSpec(ActionKind.BackhandPass, 12, 2, 12, needsPuck: true, minSpeed: 5, maxSpeed: 20, maxLift: 0.10, spread: 0.12, pass: true),

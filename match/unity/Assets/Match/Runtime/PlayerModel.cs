@@ -35,6 +35,12 @@ namespace HockeyGM.Game
         private readonly Quaternion[] _restTurn;
         private readonly Vector3[] _rest;
         private readonly Quaternion _stickRest;
+        // A goalie's pads: left and right, each one stiff piece that turns round his leg.
+        private readonly Transform?[] _pads = new Transform?[2];
+        private readonly Quaternion[] _padTurn = new Quaternion[2];
+        private readonly Vector3[] _padRest = new Vector3[2];
+        /// <summary>The middle of a pad as he stands upright (x is out from the middle of him).</summary>
+        public static readonly Vector3 PadMiddle = new Vector3(0.125f, 0.43f, 0.15f);
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
 
         public PlayerModel(bool goalie, Transform parent)
@@ -53,6 +59,13 @@ namespace HockeyGM.Game
                 _restTurn[i] = Quaternion.Inverse(Root.rotation) * _bones[i].rotation;
                 _rest[i] = Root.InverseTransformPoint(_bones[i].position);
             }
+            foreach (var t in body.GetComponentsInChildren<Transform>())
+            {
+                var k = t.name.Replace(".", "").Replace("_", "") switch { "PadL" => 0, "PadR" => 1, _ => -1 };
+                if (k < 0) continue;
+                (_pads[k], _padTurn[k], _padRest[k]) = (t, Quaternion.Inverse(Root.rotation) * t.rotation, Root.InverseTransformPoint(t.position));
+            }
+            if (goalie && (_pads[0] == null || _pads[1] == null)) throw new InvalidOperationException("The goalie model has no pad bones: run match/art/build_models.py");
             SkinnedMeshRenderer? far = null;
             foreach (var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
@@ -122,6 +135,24 @@ namespace HockeyGM.Game
 
         /// <summary>Turn a bone (and all it carries) to <paramref name="turn"/> away from the rest pose. Set parents first.</summary>
         public void Turn(Bone b, Quaternion turn) => _bones[(int)b].rotation = Root.rotation * turn * _restTurn[(int)b];
+
+        /// <summary>Put a pad (0 left, 1 right) with its middle here, turned this way from upright and facing front.</summary>
+        public void LayPad(int k, Vector3 middle, Quaternion turn)
+        {
+            if (!(_pads[k] is Transform t)) return;
+            t.rotation = Root.rotation * turn * _padTurn[k];
+            t.position = Root.TransformPoint(middle + turn * (_padRest[k] - PadRest(k)));
+        }
+
+        public static Vector3 PadRest(int k) => new Vector3(k == 0 ? -PadMiddle.x : PadMiddle.x, PadMiddle.y, PadMiddle.z);
+
+        /// <summary>Where a pad sits strapped to the front of the shin, as he has it now.</summary>
+        public (Vector3 Middle, Quaternion Turn) PadOnShin(int k)
+        {
+            var shin = k == 0 ? Bone.ShinL : Bone.ShinR;
+            var turn = Quaternion.Inverse(Root.rotation) * Facing(shin);
+            return (At(shin) + turn * (PadRest(k) - Rest(shin)), turn);
+        }
 
         public void MoveHips(Vector3 at) => _bones[(int)Bone.Hips].position = Root.TransformPoint(at);
 

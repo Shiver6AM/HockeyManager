@@ -29,6 +29,12 @@ namespace HockeyGM.Match.Design
         /// <summary>Swaps left and right about x = <paramref name="axis"/>.</summary>
         public static Affine Mirror(double axis) => new Affine(-1, 0, 0, 1, 2 * axis, 0);
 
+        public Affine Inverse()
+        {
+            var d = A * D - B * C;
+            return new Affine(D / d, -B / d, -C / d, A / d, (C * F - D * E) / d, (B * E - A * F) / d);
+        }
+
         /// <summary>How much bigger things get, on average.</summary>
         public double Size => Math.Sqrt(Math.Abs(A * D - B * C));
     }
@@ -126,12 +132,15 @@ namespace HockeyGM.Match.Design
     /// <summary>What an outline is filled with: a colour or a gradient, placed on the drawing.</summary>
     public sealed class Paint
     {
-        /// <summary>solid | linear | radial</summary>
+        /// <summary>solid | linear | radial | brush</summary>
         public string Kind = "solid";
         public string A = "#000000", B = "#000000";
         public double AOpacity = 1, BOpacity = 1;
         /// <summary>Linear: from (X0, Y0) to (X1, Y1). Radial: round (X0, Y0), out to R.</summary>
         public double X0, Y0, X1, Y1, R;
+        /// <summary>A picture, or an imported gradient, and where its space lies on the drawing.</summary>
+        public Brush? Brush;
+        public Affine To;
 
         public static Paint Plain(string colour) => new Paint { A = colour, B = colour };
 
@@ -141,6 +150,7 @@ namespace HockeyGM.Match.Design
             (p.X0, p.Y0) = m.Map(X0, Y0);
             (p.X1, p.Y1) = m.Map(X1, Y1);
             p.R = R * m.Size;
+            p.To = m.After(To);
             return p;
         }
 
@@ -148,6 +158,7 @@ namespace HockeyGM.Match.Design
         {
             "linear" => $"linear {Outline.Num(X0)} {Outline.Num(Y0)} {Outline.Num(X1)} {Outline.Num(Y1)} {A} {Outline.Num(AOpacity)} {B} {Outline.Num(BOpacity)}",
             "radial" => $"radial {Outline.Num(X0)} {Outline.Num(Y0)} {Outline.Num(R)} {A} {Outline.Num(AOpacity)} {B} {Outline.Num(BOpacity)}",
+            "brush" => $"brush {Outline.Num(To.A)} {Outline.Num(To.B)} {Outline.Num(To.C)} {Outline.Num(To.D)} {Outline.Num(To.E)} {Outline.Num(To.F)}",
             _ => $"solid {A} {Outline.Num(AOpacity)}",
         };
     }
@@ -162,9 +173,13 @@ namespace HockeyGM.Match.Design
         /// <summary>Open lines end square instead of round.</summary>
         public bool Butt;
         public double Opacity = 1;
+        /// <summary>Where the outline crosses itself is a hole, whichever way round it runs.</summary>
+        public bool EvenOdd;
+        /// <summary>Corners of the line come to a point, up to this many times its width; 0 rounds them.</summary>
+        public double Miter;
 
         public DrawItem Mapped(in Affine m) =>
-            new DrawItem { Path = Path.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity };
+            new DrawItem { Path = Path.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity, EvenOdd = EvenOdd, Miter = Miter };
 
         /// <summary>One line of text; the web app's renderer must come to the same (design.test.ts).</summary>
         public override string ToString() =>

@@ -70,6 +70,15 @@ namespace HockeyGM.Match.Design
             return Mark + Convert.ToBase64String(o.ToArray());
         }
 
+        /// <summary>The design without the pictures brought in to it, which are files on this computer; and how many there were.</summary>
+        public static (TeamDesign Design, int Pictures) WithoutPictures(TeamDesign d)
+        {
+            var o = ContractJson.ReadDesign(ContractJson.Write(d));
+            var n = 0;
+            foreach (var u in new[] { o.Home, o.Away, o.Third }) n += u.Goalie.Mask.Layers?.RemoveAll(l => Picture.Names(l.Shape)) ?? 0;
+            return (o, n);
+        }
+
         /// <summary>The JSON in a code, or the text itself when it's JSON already. Never more than a design may be.</summary>
         public static string Json(string text)
         {

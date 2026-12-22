@@ -57,7 +57,10 @@ namespace HockeyGM.Game.Editor
         {
             // The contract is read by reflection: nothing may be stripped.
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone, ManagedStrippingLevel.Disabled);
-            Build(BuildTarget.StandaloneWindows64, Output);
+            // -to <exe> builds somewhere else, so a copy someone is playing isn't written over.
+            var args = Environment.GetCommandLineArgs();
+            var to = Array.IndexOf(args, "-to");
+            Build(BuildTarget.StandaloneWindows64, to >= 0 && to + 1 < args.Length ? args[to + 1] : Output);
         }
 
         /// <summary>

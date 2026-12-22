@@ -405,6 +405,22 @@ Asked for by the owner on 2026-12-22. Skaters hold the stick in both hands all t
 takes a hand off (chasing, backchecking, reaching to poke, fending off) and when he keeps both on (in the play, ready for a pass or shot), animate it,
 and give the player a one-handed poke and one-handed defending of their own. Built as `core/Physics/Grip.cs` and a held poke button (match/README.md).
 
+### Stage 15.8: The second playtest (done)
+
+The owner's notes of 2026-12-22: players leave easy pucks and give up the blue line, stand on the puck and pass it round on the power play, never shoot from
+the point, and defend from a distance; shots are too easy to miss; everybody is hunched over. Built as `core/AI` changes, screens and tips in
+`Match.Shots.cs`, aim assist, and an upright stance (match/README.md). Also a bigger mask preview, and PNG and SVG pictures on the mask. From here on the web build is parked: only the Unity version gets changes.
+
+### Stage 15.9: The goalie's body, a heavier puck (done)
+
+Also the owner's: pads bent at the knee in the butterfly, no RVH or edge work, and every save died and was frozen; boards like rubber; dump-ins on a clear
+break. The goalie now has physical gear, stances and edges, and the puck bounces by what it hits (match/README.md).
+
+### Stage 15.10: Hits worked out from the collision (done)
+
+A hit is the collision itself: both men's weight, speed and angle, the hitter's checking, strength and balance, and whether he saw it coming. It ends in a bump, a
+stumble, a fall, or for the hardest a ragdoll.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

@@ -58,6 +58,10 @@ namespace HockeyGM.Match.Sim
         public ActionKind LastRequest;
         /// <summary>Knocked down: no skating or stick until this runs out.</summary>
         public int DownTicks;
+        /// <summary>Knocked off balance: slow, and no use with his stick, until this runs out.</summary>
+        public int StumbleTicks;
+        /// <summary>The last knock he took.</summary>
+        public Knock Knock;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
         /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
@@ -68,6 +72,8 @@ namespace HockeyGM.Match.Sim
         public Vec2 Track;
         /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
         public bool GoalieOut;
+        /// <summary>Goalies: his stance, hands and edges.</summary>
+        public GoalieBody Keeper;
         /// <summary>Heading to the bench for a change on the fly (stage 7). The AI skates him there; the bench swaps him at the door.</summary>
         public bool Changing;
         public int ChangeTicks;
@@ -93,6 +99,7 @@ namespace HockeyGM.Match.Sim
             BodyHeight = (setup.HeightIn > 0 ? setup.HeightIn : 73) * 0.0254 + 0.08;
             Skating = new SkatingLimits(setup);
             Energy = backToBack ? 90 : 100;
+            Keeper.Reset();
         }
 
         public string Id => Setup.Id;
@@ -123,6 +130,8 @@ namespace HockeyGM.Match.Sim
             w.Write(ActionLanded);
             w.Write((byte)LastRequest);
             w.Write(DownTicks);
+            w.Write(StumbleTicks);
+            Knock.Write(w);
             w.Write(LiftedTicks);
             w.Write(HandOff);
             w.Write(GripWait);
@@ -130,6 +139,7 @@ namespace HockeyGM.Match.Sim
             w.Write(Track.X);
             w.Write(Track.Y);
             w.Write(GoalieOut);
+            if (IsGoalie) Keeper.Write(w);
             w.Write(Changing);
             w.Write(ChangeTicks);
             w.Write(Shifts);
@@ -171,12 +181,15 @@ namespace HockeyGM.Match.Sim
             ActionLanded = r.ReadBoolean();
             LastRequest = (ActionKind)r.ReadByte();
             DownTicks = r.ReadInt32();
+            StumbleTicks = r.ReadInt32();
+            Knock = Knock.Read(r);
             LiftedTicks = r.ReadInt32();
             HandOff = r.ReadInt32();
             GripWait = r.ReadInt32();
             SweepWait = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             GoalieOut = r.ReadBoolean();
+            if (IsGoalie) Keeper = GoalieBody.Read(r);
             Changing = r.ReadBoolean();
             ChangeTicks = r.ReadInt32();
             Shifts = r.ReadInt32();

@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.View;
@@ -119,6 +120,19 @@ namespace HockeyGM.Game
             yield return null;
         }
 
+        private Mouse? _mouse;
+        private int _away;
+
+        /// <summary>A mouse of its own, with the real ones off and focus ignored: whoever is at the computer can carry on using it.</summary>
+        private static Mouse PretendMouse()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            foreach (var d in InputSystem.devices.ToArray()) if (d is Mouse) InputSystem.DisableDevice(d);
+            var mouse = InputSystem.AddDevice<Mouse>("Pretend mouse");
+            mouse.MakeCurrent();
+            return mouse;
+        }
+
         /// <summary>Move the pretend mouse onto a button and click it, the way a person would.</summary>
         private IEnumerator Click(string button)
         {
@@ -134,14 +148,27 @@ namespace HockeyGM.Game
                 yield return null;
                 yield return null;
             }
+            if (!Application.isFocused)
+            {
+                // Somebody is using another window, and the interface doesn't look at the mouse then: press it directly.
+                _away++;
+                using (var e = NavigationSubmitEvent.GetPooled())
+                {
+                    e.target = b;
+                    b.SendEvent(e);
+                }
+                yield return new WaitForSecondsRealtime(0.15f);
+                yield break;
+            }
             var c = b.worldBound.center;
             var panel = _ui.Root.panel.visualTree.worldBound;
             var at = new Vector2(c.x / panel.width * Screen.width, (1 - c.y / panel.height) * Screen.height);
-            var mouse = Mouse.current ?? InputSystem.AddDevice<Mouse>();
+            var mouse = _mouse ??= PretendMouse();
             foreach (var down in new[] { false, true, false })
             {
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, down));
-                yield return null;
+                // As long as a finger takes, not two frames: at 900 a second those can be over before the interface looks.
+                yield return new WaitForSecondsRealtime(0.03f);
                 yield return null;
             }
         }
@@ -156,7 +183,7 @@ namespace HockeyGM.Game
         {
             var (r, panel) = (e.worldBound, _ui.Root.panel.visualTree.worldBound);
             Vector2 At(Vector2 p) => new Vector2((r.x + p.x * r.width) / panel.width * Screen.width, (1 - (r.y + p.y * r.height) / panel.height) * Screen.height);
-            var mouse = Mouse.current ?? InputSystem.AddDevice<Mouse>();
+            var mouse = _mouse ??= PretendMouse();
             for (var i = -1; i <= 7; i++)
             {
                 var at = At(Vector2.Lerp(from, to, Mathf.Clamp01(i / 5f)));
@@ -200,6 +227,26 @@ namespace HockeyGM.Game
                 {
                     yield return Click("Shape");
                     yield return Click("Lightning bolt");
+                }
+                if (part == "Mask art")
+                {
+                    Expect(_ui.Root.Q<Button>("Picture") != null, "a button to bring in a picture");
+                    var svg = Path.Combine(_dir, "flames.svg");
+                    File.WriteAllText(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 80\"><linearGradient id=\"g\" x2=\"0\" y2=\"1\"><stop stop-color=\"#ffe14d\"/><stop offset=\".5\" stop-color=\"#ff7a00\"/><stop offset=\"1\" stop-color=\"#c81e00\"/></linearGradient>"
+                        + "<path fill=\"url(#g)\" stroke=\"#101820\" stroke-width=\"3\" d=\"M5 78C0 45 20 45 18 15 32 25 34 40 34 50 44 40 44 20 40 4 62 14 66 34 62 52 74 46 78 30 76 18 92 30 94 44 88 56 98 54 102 46 104 38 116 52 118 66 112 78Z\"/></svg>");
+                    studio.Import(svg);
+                    var png = Path.Combine(_dir, "ring.png");
+                    var ring = new HockeyGM.Match.Design.Raster(300, 300);
+                    ring.Draw(new HockeyGM.Match.Design.Artist(Designs.Parts, new[] { "#ffffff" }).Logo(new[] { new HockeyGM.Match.Contract.DesignLayer { Shape = "ring", X = 50, Y = 50, W = 90, H = 90, Fill = HockeyGM.Match.Contract.DesignFill.Solid("0") } }), 0, 0, 300, 300);
+                    File.WriteAllBytes(png, Pictures.Encode(ring));
+                    studio.Import(png);
+                    var two = studio.Design.Home.Goalie.Mask.Layers!;
+                    Expect(two.Count == 2 && two[0].W > two[0].H && two[1].W == two[1].H, "two pictures on the mask");
+                    two[0].Mirror = true;
+                    (two[0].X, two[0].Y, two[1].Y) = (22, 20, 14);
+                    studio.Import(Path.Combine(_dir, "result.txt")); // not a picture: it says so, and nothing changes
+                    Expect(two.Count == 2, "still two pictures");
+                    yield return new WaitForSeconds(0.5f);
                 }
                 yield return Picture("design-" + part.ToLowerInvariant().Replace(",", "").Replace(' ', '-'));
             }
@@ -330,7 +377,7 @@ namespace HockeyGM.Game
             Expect(_app.Current == MatchApp.Mode.Menu && _ui.Screens.Open == Screens.Page.Main, "the main menu after the replay");
             yield return new WaitForSeconds(0.5f);
             File.WriteAllText(Path.Combine(_dir, "result.txt"),
-                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_app.Booth?.Started} sounds played, {_slowest:0} ms at most for a frame while a uniform is painted\nerrors: {(_errors == "" ? "none" : _errors)}\n");
+                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_app.Booth?.Started} sounds played, {_slowest:0} ms at most for a frame while a uniform is painted, {_away} buttons pressed with the window in the background\nerrors: {(_errors == "" ? "none" : _errors)}\n");
             Application.Quit();
         }
     }

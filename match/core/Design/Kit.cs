@@ -122,7 +122,6 @@ namespace HockeyGM.Match.Design
             var k = _u.Goalie.Mask;
             Cover(d, k.Base);
             Tiles(d, k.Pattern, "");
-            d.Items.AddRange(_artist.Layer(new DesignLayer { Shape = "circle", X = MaskW / 2, Y = MaskH, W = 26, H = 22, Fill = DesignFill.Solid(k.Chin) }, MaskW / 2));
             foreach (var side in new[] { -1, 1 }) Place(d, k.Art, MaskW / 2 + side * 23.5, 19, 12, null);
             if (k.Layers != null)
                 foreach (var l in k.Layers)

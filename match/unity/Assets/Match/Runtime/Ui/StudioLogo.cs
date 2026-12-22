@@ -71,6 +71,26 @@ namespace HockeyGM.Game
             row.Press("Shape", () => Library(false), "small-button");
             row.Press("Team logo", () => Library(true), "small-button");
             row.Press("Letters", () => Put("text", Team.Abbr, "varsity"), "small-button");
+            if (_part == Part.MaskArt && !OnLogo && Pictures.CanChoose)
+                row.Press("Picture", () =>
+                {
+                    if (Pictures.Choose() is string path) Import(path);
+                }, "small-button").tooltip = $"A PNG (up to {Pictures.PngMegabytes} MB and {Pictures.PngSide} pixels a side) or an SVG (up to {Pictures.SvgMegabytes} MB)";
+        }
+
+        /// <summary>Bring in a PNG or SVG file and put it on the mask.</summary>
+        public void Import(string path)
+        {
+            try
+            {
+                var (id, note) = Pictures.Import(path);
+                var name = System.IO.Path.GetFileNameWithoutExtension(path);
+                if (Put(Picture.Prefix + id, name.Length > KitCheck.Letters ? name.Substring(0, KitCheck.Letters) : name)) Say(note == "" ? $"{name} is on the mask." : note);
+            }
+            catch (FormatException e)
+            {
+                Say($"That picture can't be used: {e.Message}.");
+            }
         }
 
         /// <summary>Everything there is to add, over the canvas.</summary>
@@ -96,25 +116,27 @@ namespace HockeyGM.Game
             box.Press("Close", box.RemoveFromHierarchy, "small-button");
         }
 
-        private void Put(string shape, string? text = null, string? font = null)
+        private bool Put(string shape, string? text = null, string? font = null)
         {
             // In the middle of what you're looking at, and a sensible size for it.
-            var (y, size) = OnLogo ? (50.0, 60.0) : _part == Part.MaskArt ? (12.0, 10.0) : _on == "sleeves" ? (32.0, 18.0) : (45.0, 26.0);
+            var (y, size) = OnLogo ? (50.0, 60.0) : _part == Part.MaskArt ? (12.0, Picture.Names(shape) ? 14.0 : 10.0) : _on == "sleeves" ? (32.0, 18.0) : (45.0, 26.0);
             var l = Fitted(shape, OnLogo ? 50 : 0, y, size, text, font);
             if (shape == "text") l.Fill = DesignFill.Solid("2");
             if (!_bench!.Add(l))
             {
                 Say($"That's {_bench.Max} layers, which is all there's room for.");
-                return;
+                return false;
             }
             _centre.Q("library")?.RemoveFromHierarchy();
             LayersChanged("");
             DrawSide();
             _canvas!.Focus();
+            return true;
         }
 
         private static string NameOf(DesignLayer l) =>
             l.Shape == "text" ? $"\"{l.Text}\""
+            : Picture.Names(l.Shape) ? (Pictures.Get(l.Shape.Substring(Picture.Prefix.Length)) == null ? "Missing picture" : string.IsNullOrEmpty(l.Text) ? "Picture" : l.Text!)
             : l.Shape.StartsWith("mark.", StringComparison.Ordinal) ? Designs.Parts.Marks[l.Shape.Substring(5)].Name : Designs.Parts.Shapes[l.Shape].Name;
 
         /// <summary>The list of layers, top one first, and what to do with them.</summary>
@@ -143,7 +165,9 @@ namespace HockeyGM.Game
                 var b = list.Add(new Button { text = "" }, "layer");
                 b.name = "layer";
                 b.EnableInClassList("on", bench.Has(l));
-                b.Box("layer-chip").style.backgroundColor = Real(l.Fill.A);
+                var chip = b.Box("layer-chip");
+                if (Picture.Names(l.Shape)) chip.style.backgroundImage = Background.FromTexture2D(ShapeThumb(l.Shape));
+                else chip.style.backgroundColor = Real(l.Fill.A);
                 b.Text(NameOf(l), "layer-name");
                 if (l.Group is int g) b.Text($"group {g}", "layer-group");
                 b.RegisterCallback<ClickEvent>(e =>
@@ -201,15 +225,16 @@ namespace HockeyGM.Game
                 Slide(p, "Bend", -180, 180, l.Bend ?? 0, v => Reword(l, () => l.Bend = Math.Abs(v) < 1 ? (double?)null : v), 0, "°");
                 Fonts(p, l.Font ?? "oswald", "Ab", f => Reword(l, () => l.Font = f));
             }
-            Section(p, "Colour");
+            var picture = Picture.Names(l.Shape); // it has its own colours
+            Section(p, picture ? "Picture" : "Colour");
             if (l.Shape.StartsWith("mark.", StringComparison.Ordinal))
             {
                 Colour(p, "First", () => l.Fill.A, c => l.Fill.A = c);
                 Colour(p, "Second", () => l.Fill.B ?? "1", c => l.Fill.B = c);
             }
-            else Fill(p, "Fill", () => l.Fill, f => l.Fill = f, none: true);
+            else if (!picture) Fill(p, "Fill", () => l.Fill, f => l.Fill = f, none: true);
             Slide(p, "Layer opacity", 0, 100, (l.Opacity ?? 1) * 100, v => l.Opacity = v >= 100 ? (double?)null : v / 100, 0, "%");
-            Outline(p, "Outline", () => l.Line, v => l.Line = v, OnLogo ? 12 : 4, OnLogo ? 2 : 0.6);
+            if (!picture) Outline(p, "Outline", () => l.Line, v => l.Line = v, OnLogo ? 12 : 4, OnLogo ? 2 : 0.6);
             Section(p, "Place");
             Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°");
             Slide(p, "Width", 1, OnLogo ? 150 : 80, l.W, v => l.W = v, 1);

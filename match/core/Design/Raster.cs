@@ -110,6 +110,9 @@ namespace HockeyGM.Match.Design
                 (dx, dy) = (p.X1 - p.X0, p.Y1 - p.Y0);
                 dd = Math.Max(1e-9, dx * dx + dy * dy);
             }
+            var brush = p?.Brush;
+            var back = brush == null ? default : p!.To.Inverse();
+            var step = Math.Max(Math.Sqrt(back.A * back.A + back.B * back.B) / sx, Math.Sqrt(back.C * back.C + back.D * back.D) / sy);
             int li = 0, fi = 0;
             var la = new List<Edge>();
             var fa = new List<Edge>();
@@ -117,8 +120,8 @@ namespace HockeyGM.Match.Design
             for (var row = Math.Max(y0, (int)Math.Floor(Math.Max(top, 0))); row < end; row++)
             {
                 var (from, to) = (W, 0);
-                if (line != null) Cover(line, ref li, la, row, _line, x0, x1, ref from, ref to);
-                if (fill != null) Cover(fill, ref fi, fa, row, _fill, x0, x1, ref from, ref to);
+                if (line != null) Cover(line, ref li, la, row, false, _line, x0, x1, ref from, ref to);
+                if (fill != null) Cover(fill, ref fi, fa, row, item.EvenOdd, _fill, x0, x1, ref from, ref to);
                 for (var col = from; col < to; col++)
                 {
                     double cl = Math.Min(1f, _line[col]), cf = Math.Min(1f, _fill[col]);
@@ -136,7 +139,15 @@ namespace HockeyGM.Match.Design
                         }
                         t = Math.Max(0, Math.Min(1, t));
                         var af = cf * (p.AOpacity + (p.BOpacity - p.AOpacity) * t);
-                        double fr = a.R + (b.R - a.R) * t, fg = a.G + (b.G - a.G) * t, fb = a.B + (b.B - a.B) * t, under = cl * (1 - af);
+                        double fr = a.R + (b.R - a.R) * t, fg = a.G + (b.G - a.G) * t, fb = a.B + (b.B - a.B) * t;
+                        if (brush != null)
+                        {
+                            var (bx, by) = back.Map((col + 0.5 - ox) / sx, (row + 0.5 - oy) / sy);
+                            double solid;
+                            (fr, fg, fb, solid) = brush.At(bx, by, step);
+                            af = cf * solid;
+                        }
+                        var under = cl * (1 - af);
                         alpha = af + under;
                         if (alpha <= 0) continue;
                         (r, g, bl) = ((fr * af + r * under) / alpha, (fg * af + g * under) / alpha, (fb * af + bl * under) / alpha);
@@ -160,7 +171,7 @@ namespace HockeyGM.Match.Design
         }
 
         /// <summary>How much of each pixel in a row the outline covers.</summary>
-        private void Cover(List<Edge> edges, ref int next, List<Edge> active, int row, float[] cover, int x0, int x1, ref int from, ref int to)
+        private void Cover(List<Edge> edges, ref int next, List<Edge> active, int row, bool evenOdd, float[] cover, int x0, int x1, ref int from, ref int to)
         {
             while (next < edges.Count && edges[next].Y0 < row + 1) active.Add(edges[next++]);
             active.RemoveAll(e => e.Y1 <= row);
@@ -176,7 +187,7 @@ namespace HockeyGM.Match.Design
                 for (var i = 0; i + 1 < _hits.Count; i++)
                 {
                     wind += _hits[i].Dir;
-                    if (wind == 0) continue;
+                    if (evenOdd ? (wind & 1) == 0 : wind == 0) continue;
                     double a = Math.Max(x0, _hits[i].X), b = Math.Min(x1, _hits[i + 1].X);
                     if (b <= a) continue;
                     int ia = (int)a, ib = (int)b;
@@ -209,7 +220,7 @@ namespace HockeyGM.Match.Design
             {
                 if (_pts.Count > 1)
                 {
-                    if (line) Thicken(closed, item.Width / 2, item.Butt, scale, Edge);
+                    if (line) Thicken(closed, item.Width / 2, item.Butt, item.Miter, scale, Edge);
                     else
                         for (var i = 0; i < _pts.Count; i++)
                         {
@@ -255,14 +266,15 @@ namespace HockeyGM.Match.Design
         }
 
         /// <summary>A line as a row of boxes with a disc at every corner, all wound the same way so they add up.</summary>
-        private void Thicken(bool closed, double half, bool butt, double scale, Action<double, double, double, double> edge)
+        private void Thicken(bool closed, double half, bool butt, double miter, double scale, Action<double, double, double, double> edge)
         {
+            if (miter > 0) Points(closed, half, miter, edge);
             var n = _pts.Count;
             var round = Math.Max(6, Math.Min(24, 4 + (int)(half * scale)));
             for (var i = 0; i < n; i++)
             {
                 var p = _pts[i];
-                if (closed || !butt || (i > 0 && i < n - 1))
+                if (miter > 0 ? !closed && !butt && (i == 0 || i == n - 1) : closed || !butt || (i > 0 && i < n - 1))
                     for (var k = 0; k < round; k++)
                     {
                         double a = 2 * Math.PI * k / round, b = 2 * Math.PI * (k + 1) / round;
@@ -277,6 +289,35 @@ namespace HockeyGM.Match.Design
                 edge(q.X - nx, q.Y - ny, q.X + nx, q.Y + ny);
                 edge(q.X + nx, q.Y + ny, p.X + nx, p.Y + ny);
                 edge(p.X + nx, p.Y + ny, p.X - nx, p.Y - ny);
+            }
+        }
+
+        /// <summary>The corners of a line that come to a point: what the boxes leave open on the outside of each.</summary>
+        private void Points(bool closed, double half, double miter, Action<double, double, double, double> edge)
+        {
+            var way = new List<(double X, double Y, double Dx, double Dy)>(); // each corner and the way on from it
+            var n = _pts.Count;
+            for (var i = 0; i < n; i++)
+            {
+                var (p, q) = (_pts[i], _pts[(i + 1) % n]);
+                double dx = q.X - p.X, dy = q.Y - p.Y, len = Math.Sqrt(dx * dx + dy * dy);
+                if (len > 1e-9 && (closed || i < n - 1)) way.Add((p.X, p.Y, dx / len, dy / len));
+            }
+            for (var i = closed ? 0 : 1; i < way.Count; i++)
+            {
+                var (a, b) = (way[(i + way.Count - 1) % way.Count], way[i]);
+                double cross = a.Dx * b.Dy - a.Dy * b.Dx, dot = a.Dx * b.Dx + a.Dy * b.Dy;
+                if (Math.Abs(cross) < 1e-9) continue;
+                var o = cross > 0 ? -half : half;
+                double x1 = b.X - a.Dy * o, y1 = b.Y + a.Dx * o, x2 = b.X - b.Dy * o, y2 = b.Y + b.Dx * o;
+                double tx = (x1 + x2) / 2, ty = (y1 + y2) / 2;
+                if (miter * miter * (1 + dot) >= 2) (tx, ty) = (b.X - (a.Dy + b.Dy) * o / (1 + dot), b.Y + (a.Dx + b.Dx) * o / (1 + dot));
+                // Wound the way the boxes are, so they add up.
+                if (cross < 0) (x1, y1, x2, y2) = (x2, y2, x1, y1);
+                edge(b.X, b.Y, x1, y1);
+                edge(x1, y1, tx, ty);
+                edge(tx, ty, x2, y2);
+                edge(x2, y2, b.X, b.Y);
             }
         }
 

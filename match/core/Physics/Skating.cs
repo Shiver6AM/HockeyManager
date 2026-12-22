@@ -147,6 +147,8 @@ namespace HockeyGM.Match.Physics
             else if (p.DownTicks == 0 && watch is Vec2 at && want0 < 0.1 && Vec2.Distance(at, p.Position) > 0.5)
                 p.Facing = Normalize(TurnToward(p.Facing, (at - p.Position).Angle, lim.Pivot * 0.6 * dt)); // standing still, he turns to watch the puck
             if (p.DownTicks > 0) p.DownTicks--;
+            if (p.StumbleTicks > 0) p.StumbleTicks--;
+            if (p.Knock.Kind != KnockKind.None && p.Knock.Ticks < 600) p.Knock.Ticks++;
         }
 
         public static double AngleBetween(Vec2 a, Vec2 b) => DetMath.Atan2(a.X * b.Y - a.Y * b.X, Vec2.Dot(a, b));
@@ -293,51 +295,5 @@ namespace HockeyGM.Match.Physics
         public const int MaxDrawback = 60;
         /// <summary>A stroke forward has this long to turn the drawback into the shot.</summary>
         public const int DrawbackGraceTicks = 12;
-    }
-
-    /// <summary>Body contact: skaters as capsules (circles on the ice) that push each other apart by mass.</summary>
-    public static class Bodies
-    {
-        /// <summary>How much of the closing speed bounces back when two bodies meet (bodies are soft).</summary>
-        public const double Restitution = 0.15;
-
-        /// <summary>
-        /// Separate two overlapping bodies and exchange momentum along the line between them.
-        /// Returns the closing speed at contact (0 if they weren't touching or were moving apart).
-        /// </summary>
-        public static double Resolve(PlayerState a, PlayerState b)
-        {
-            var off = b.Position - a.Position;
-            var dist = off.Length;
-            var reach = a.Radius + b.Radius;
-            if (dist >= reach) return 0;
-            var n = dist > 1e-9 ? off / dist : Vec2.FromAngle(a.Index * 0.7);
-            var ima = 1 / a.Mass;
-            var imb = 1 / b.Mass;
-            var push = (reach - dist) / (ima + imb);
-            a.Position -= n * (push * ima);
-            b.Position += n * (push * imb);
-            var closing = Vec2.Dot(a.Velocity - b.Velocity, n);
-            if (closing <= 0) return 0;
-            var j = (1 + Restitution) * closing / (ima + imb);
-            a.Velocity -= n * (j * ima);
-            b.Velocity += n * (j * imb);
-            return closing;
-        }
-
-        /// <summary>
-        /// A body check landing: extra impulse from the hitter's checking, and the target goes down
-        /// if the hit beats his balance (his weight and his own checking). Returns true if he went down.
-        /// </summary>
-        public static bool Hit(PlayerState hitter, PlayerState target, double closing, double chance)
-        {
-            var n = (target.Position - hitter.Position).Normalized();
-            var power = hitter.Mass * closing * (0.6 + 0.8 * ActionSpec.Scale(hitter.Setup.Skater?.Checking ?? 50));
-            target.Velocity += n * (power * 0.5 / target.Mass);
-            var balance = target.Mass * (4.0 + 3.0 * ActionSpec.Scale(target.Setup.Skater?.Checking ?? 50));
-            // The bigger the hit is next to his balance, the likelier he falls.
-            var p = Math.Max(0, Math.Min(0.95, (power / balance - 0.5) * 1.2));
-            return chance < p;
-        }
     }
 }

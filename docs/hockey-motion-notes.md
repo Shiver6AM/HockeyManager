@@ -40,6 +40,15 @@ motions join. Where a line has no source it's marked as our own choice.
   five-hole. **Recovery:** look, lead leg under the body, up on the back leg and push
   ([Hockey Alberta](https://www.hockeyalberta.ca/uploads/source/Intro_To_Hockey/HockeyAlbertaGoaltenderGuide.pdf)).
 
+- **Pads in the butterfly.** The pad is a stiff board hung loosely on the leg: strapped at the calf and knee, tied by a toe lace, never fastened
+  to the thigh. When he drops, the leg turns inside it, the pad rolls onto its inner edge and lies flat with its face to the shooter
+  ([Goalie Monkey on strapping](https://www.goaliemonkey.com/learn/goalie-strapping-guide)).
+- **RVH.** The post-side pad lies along the ice with the skate or shin on the post, the other leg is up on its edge to push, and he leans into the
+  post with the short side sealed. It's for pucks below the goal line and tight to the net
+  ([Goalie Monkey](https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal), [InGoal](https://ingoalmag.com/2018/06/29/how-sweden-invented-the-rvh/)).
+- **VH.** The post-side pad stands up against the post and the other lies flat. It covers the top corner better at a dead angle, and he moves worse out of it
+  ([InGoal](https://ingoalmag.com/2024/07/09/joseph-woll-explains-time-and-place-when-vh-might-save-rvh-fail/)).
+
 ## How the motions blend (our design)
 
 - **Two layers.** The legs and hips play skating; the trunk, arms and stick play the action on top. Both

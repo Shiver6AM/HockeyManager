@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.IO;
+using HockeyGM.Match.Maths;
 using HockeyGM.Match.Physics;
 using HockeyGM.Match.Sim;
 using UnityEditor;
@@ -64,11 +65,47 @@ namespace HockeyGM.Game.Editor
             Strip(dir, "one-hand-fend", cam, false, 0.13f, _ => One(Skate(new Vector3(0, 0, 5), new Vector3(0, 0, 1)), null, new Vector3(-0.9f, 0, 0.2f)));
             Strip(dir, "hand-off-and-on", cam, false, 0.05f, t => { var i = Skate(new Vector3(0, 0, 6), Vector3.zero, false); i.HandOff = Mathf.PingPong(t * 6.6f, 1); return i; }, 0.0f);
             Strip(dir, "fall", cam, false, 0.08f, t => { var i = Skate(new Vector3(0, 0, 4), Vector3.zero, false); i.Down = t > 0.02f; return i; }, 0.0f);
-            Strip(dir, "goalie-stance", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f) });
-            Strip(dir, "goalie-shuffle", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = new Vector3(1.4f, 0, 0) });
-            Strip(dir, "goalie-tpush", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = new Vector3(-3.6f, 0, 0) });
-            Strip(dir, "goalie-butterfly", cam, true, 0.05f, t => new MotionInput { Blade = new Vector3(0, 0, 0.6f), ShotComing = t > 0.02f, Save = SaveKind.Butterfly, ShotAt = new Vector3(0.2f, 0.2f, 1) }, 0.0f);
-            Strip(dir, "goalie-glove", cam, true, 0.05f, t => new MotionInput { Blade = new Vector3(0, 0, 0.6f), ShotComing = t > 0.02f, Save = SaveKind.Glove, ShotAt = new Vector3(-0.75f, 1.0f, 1) }, 0.0f);
+            // Knocks: swayed, off his feet, and flattened, from each side, then getting up.
+            MotionInput Knock(float t, KnockKind kind, Vector3 push, float after, float lasts, Vector3 v, float lift = 0, float spin = 0, float wall = 20)
+            {
+                var hit = t > 0.05f;
+                var slow = Mathf.Max(0, 1 - 0.35f * (t - 0.05f));
+                return new MotionInput
+                {
+                    Velocity = hit ? (v + push) * slow : v, Blade = ready, Down = hit && kind >= KnockKind.Fall && t < lasts, DownLeft = lasts - t, Stumbling = hit && t < 0.4f,
+                    Knock = hit ? new Knock { Kind = kind, Ticks = (int)((t - 0.05f) * 60), Lift = lift, Spin = spin } : default, KnockPush = push, Wall = Vector3.left, WallOff = wall,
+                };
+            }
+            Strip(dir, "knock-bump", cam, false, 0.10f, t => Knock(t, KnockKind.Bump, new Vector3(-2.2f, 0, 0), 0, 0, new Vector3(0, 0, 5)), 0.0f);
+            Strip(dir, "knock-stumble", cam, false, 0.10f, t => Knock(t, KnockKind.Stumble, new Vector3(3.7f, 0, 0), 0, 0, new Vector3(0, 0, 5)), 0.0f);
+            Strip(dir, "knock-fall", cam, false, 0.12f, t => Knock(t, KnockKind.Fall, new Vector3(4.6f, 0, -2), 0, 9, new Vector3(0, 0, 4), 0.3f, 2), 0.0f);
+            Strip(dir, "knock-flat-front", cam, false, 0.12f, t => Knock(t, KnockKind.Ragdoll, new Vector3(0, 0, -7.5f), 0, 9, new Vector3(0, 0, 6), 1.4f, 1), 0.0f);
+            Strip(dir, "knock-flat-side", cam, false, 0.12f, t => Knock(t, KnockKind.Ragdoll, new Vector3(-7, 0, 1), 0, 9, new Vector3(0, 0, 4), 1.4f, 4), 0.0f);
+            Strip(dir, "knock-flat-back", cam, false, 0.12f, t => Knock(t, KnockKind.Ragdoll, new Vector3(1, 0, 7), 0, 9, new Vector3(0, 0, 2), 1.2f), 0.0f);
+            Strip(dir, "knock-boards", cam, false, 0.12f, t => { var i = Knock(t, KnockKind.Ragdoll, new Vector3(7, 0, 1), 0, 9, new Vector3(0, 0, 3), 1.2f, 0, 0.55f); if (t > 0.1f) i.Velocity.x = 0; return i; }, 0.0f);
+            Strip(dir, "knock-get-up", cam, false, 0.20f, t => Knock(t, KnockKind.Fall, new Vector3(4.6f, 0, -2), 0, 1.5f, new Vector3(0, 0, 4), 0.3f, 2), 0.75f);
+            // Goalies: the stances the match can put him in, the moves between them, and the ways he holds a puck.
+            MotionInput Goalie(GoalieStance stance, float down, int side = 0, Vector3 v = default, GoalieMove move = GoalieMove.Set, Vec3? glove = null, HoldKind hold = HoldKind.None, float kick = 0)
+            {
+                var (stood, stoodB) = GoalieGear.Hands(GoalieStance.Stand, 0);
+                var (set, setB) = GoalieGear.Hands(stance, side);
+                var k = new GoalieBody { Stance = stance, Side = side, Down = down, Move = move, Kick = kick, Hold = hold };
+                (k.Glove, k.Blocker) = (glove ?? stood + (set - stood) * down, stoodB + (setB - stoodB) * down);
+                return new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = v, Keeper = k, Watch = new Vector3(side * -4, 0, side == 0 ? 6 : 0.5f) };
+            }
+            Strip(dir, "goalie-stance", cam, true, 0.12f, _ => Goalie(GoalieStance.Stand, 0));
+            Strip(dir, "goalie-shuffle", cam, true, 0.12f, _ => Goalie(GoalieStance.Stand, 0, 0, new Vector3(1.4f, 0, 0), GoalieMove.Shuffle));
+            Strip(dir, "goalie-tpush", cam, true, 0.12f, _ => Goalie(GoalieStance.Stand, 0, 0, new Vector3(-3.6f, 0, 0), GoalieMove.Push));
+            Strip(dir, "goalie-butterfly", cam, true, 0.05f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(t / 0.2f)), 0.0f);
+            Strip(dir, "goalie-slide", cam, true, 0.08f, _ => Goalie(GoalieStance.Butterfly, 1, 0, new Vector3(2.8f, 0, 0), GoalieMove.Slide));
+            Strip(dir, "goalie-pad", cam, true, 0.05f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(t / 0.2f), kick: -0.35f * Mathf.Clamp01(t / 0.2f)), 0.0f);
+            Strip(dir, "goalie-recover", cam, true, 0.1f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(1 - t / 0.55f), move: GoalieMove.Recover), 0.0f);
+            Strip(dir, "goalie-rvh-left", cam, true, 0.06f, t => Goalie(GoalieStance.Rvh, Mathf.Clamp01(t / 0.2f), 1), 0.0f);
+            Strip(dir, "goalie-rvh-right", cam, true, 0.06f, t => Goalie(GoalieStance.Rvh, Mathf.Clamp01(t / 0.2f), -1), 0.0f);
+            Strip(dir, "goalie-vh", cam, true, 0.06f, t => Goalie(GoalieStance.Vh, Mathf.Clamp01(t / 0.2f), 1), 0.0f);
+            Strip(dir, "goalie-glove", cam, true, 0.05f, t => Goalie(GoalieStance.Stand, 0, glove: new Vec3(0.34, 0.46 + 0.3 * Mathf.Clamp01(t / 0.15f), 0.8 + 0.25 * Mathf.Clamp01(t / 0.15f))), 0.0f);
+            Strip(dir, "goalie-swallow", cam, true, 0.05f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(t / 0.2f), glove: new Vec3(0.34, 0.12, 0.42), hold: HoldKind.Body), 0.0f);
+            Strip(dir, "goalie-cover", cam, true, 0.05f, t => Goalie(GoalieStance.Butterfly, 1, glove: new Vec3(0.34, 0.52, 0.56) + (new Vec3(0.75, 0.20, 0.07) - new Vec3(0.34, 0.52, 0.56)) * Mathf.Clamp01(t / 0.2f), hold: t > 0.1f ? HoldKind.Cover : HoldKind.None), 0.0f);
             Debug.Log("GALLERY done");
         }
 

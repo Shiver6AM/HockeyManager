@@ -433,6 +433,7 @@ score late; the forecheck and the shot choices were each tried on the score, mov
 npm run export-match -- --seed 90210 --games 1200 --out <setups>
 npm run match -- batch <setups> --out <results>      # in parallel: about 5 minutes on 24 cores
 npm run check-match -- <results>
+npm run match -- habits <setups>                     # what a person watching notices: loose pucks, the line, standing still, tips
 npm run match -- soak <setups> --games 400           # the whistles: always read these beside the box score
 npm run match -- slot <setups>                       # what men in the slot do with the puck
 ```
@@ -515,8 +516,92 @@ npm run ice -- publish   # push the files to the ice-builds branch and pin them 
 ```
 
 Players get a build when `build.json` reaches `main`, not before. The files are served from GitHub's `ice-builds` branch, so they
-cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
+cost Render nothing. The web build is parked at 0.16.0 while the Unity version is worked on (the owner, 2026-12-22), so it may be behind the core;
+`test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## Hits and ragdolls (stage 15.10, core 0.19.0)
+
+A hit used to be a roll of the dice that put a man down or didn't. Now it's the collision (`core/Physics/BodyContact.cs`), and `npm run match -- hits <setups>`
+reports how hard men meet and what it does to them.
+
+- **The shove.** Two men trade momentum by their weights and closing speed. A man throwing a check adds the drive of his legs (60 to 260 N s, by checking,
+  strength, how square he is and how tired), and it pushes back on him just as hard, so a small man can bounce off a big one and go down himself.
+- **The jolt** is what that does to each man's speed. It's set against what he can take: his strength, checking and skating, and energy. Someone who sees it coming takes more, someone
+  looking at the puck or hit from behind takes less, and so does a man side on, at full speed, shooting, or already stumbling. Shielding the puck helps, and so do the boards.
+- **What happens** follows from the two, with a little luck: he feels it, he *stumbles* (slow and no stick for a quarter to three quarters of a second), he *falls* (1.1 to 1.8 s), or he's
+  *flattened* (2.1 to 3.5 s). The harder he's rocked, the likelier the puck comes off his stick; good hands keep more of them.
+- **Strength** has no rating of its own: it's his size, how thick he is for his height, and his checking.
+- **Two men who just run into each other** ride off, so it's a stumble now and then. If one didn't see the other it's worse.
+- Per game, both teams, over 64 games: 49 checks, of which 19 are bumps, 17 stumbles, 10 falls and 1.4 flattenings. The men flattened were 23 lb lighter than the hitter on average.
+- **The ragdoll** (`Ragdoll.cs`): a man off his feet is fourteen weights joined by his bones, thrown by the shove, lift and spin the core worked out. He slides, folds, hits the boards
+  and holds on to his stick. A man who only lost his feet draws himself in; a flattened one doesn't. He's gathered into the kneeling pose for the last
+  0.85 s and gets up. It's drawing only: nothing in the match depends on it, and it runs on the frames alone, so replays show it too.
+- Rebalanced with it: 200 games give 3.05 goals and 29.7 shots a team and a .901 save percentage, all on the NHL's figures. A goalie's ratings count for more than they did. The power
+  play is still low (12 to 15%, against 21%).
+- Stumbles sway his trunk, step a foot out and take his bottom hand off the stick. Hits sound as loud as they were hard.
+
+## The goalie's body and a heavier puck (stage 15.9, core 0.18.0)
+
+Asked for by the owner. The code is `core/Physics/GoalieGear.cs` (his gear and stances), `core/Sim/Match.Saves.cs` (moving, reaching, holding) and
+`PuckPhysics.cs`; `npm run match -- goalies <setups>` reports which gear stops shots, what comes off it and how he moves (`--trace` shows goals that went in off him).
+
+- **Ratings decide whether he gets there, physics decides the rest.** A shot's chance is `ShotQuality`'s, times where it's going (`Opening`: a third for one
+  straight into him, up to 1.8 times for a corner he has to stretch for). If he stops it, a piece of gear gets to it; if it beats him he's late and short,
+  and the puck goes by. A stopped puck then bounces off that gear like any other surface, and can still end up in the net.
+- **Gear** is ten plates, placed by his stance: pads, blocker, glove, chest, mask, arms, stick. Pads and blocker are stiff foam (a shot comes
+  back at about 12 m/s), the chest and arms are soft (under 5), and between his knees it dies. Good rebound control turns the pads out toward the corners.
+- **Holding it:** the glove nearly always keeps what it catches; a puck square in the chest he folds over; a slow one at his feet with somebody coming he
+  covers with the glove, if it's still there when it lands. Otherwise it's loose. With nobody near he plays it.
+- **Stances:** standing; butterfly; RVH (the post-side pad along the ice, sealed on the post) for pucks beside and behind the net; VH (post leg upright) for a
+  shooter at a dead angle. Dropping takes 0.2 s, getting up 0.45 to 0.75 s.
+- **Edges:** shuffles for short moves, T-pushes over 0.55 m, slides when he's down, each with a push, a top speed and a stop.
+- Every goalie catches with his left hand on the ice, as the model does, whatever his setup says.
+- **The model:** each pad is a stiff piece on its own bone. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **The puck** is frozen rubber: what gives is the other thing. Each `Surface` has a hardness, falling with the speed of the hit, and a grip: steel posts ring,
+  boards give back about a fifth of a hard shot, glass less, netting almost nothing, ice next to nothing. It rubs along a wall by how hard it's pressed on it, so a rim still
+  goes round the corner. The starting points were a puck patent's 27 to 35% loss of bounce when frozen and WSU's finding that speed and temperature
+  both matter; no measurement of pucks on boards or pads turned up, so those are set by eye.
+- **Dump-ins** need a defender in the way (`Decisions.Challenged`): up ice within 4.5 m and near his path. A man chasing doesn't count.
+- 200 games: 3.4 goals and 28 shots a team, save percentage .887, 25 hits. In 64 games, 30 dump-ins a team, none with the way clear; a save comes loose off the
+  pads and blocker nearly every time, off the chest about half the time, and off the glove about a quarter.
+
+## The second playtest (stage 15.8, core 0.17.0)
+
+What the owner saw, and what changed. `npm run match -- habits <setups>` measures these the way a person watching sees them; the figures are from it,
+0.16.0 first.
+
+- **Pucks nobody went for.** Roles were held for three quarters of a second, so the nearest man could watch while another came from across the ice, and
+  a person near the puck had it left to him. Now whoever gets there first goes (`TeamBrain.SendOne`); a person only if he's going for it.
+- **Giving up the blue line.** Defencemen backed out as soon as the puck was loose. They hold the line until the other side has it and is coming out,
+  then stay ahead of it (`HoldTheLine`). Both of them out of the zone with the puck in it: 15% of the time to 11%.
+- **Defenders who watch.** The nearest man always goes at the carrier (`SendAtCarrier`, and `PressTheCarrier` on the kill), skates with him instead of
+  stopping where he was (`Steering.Pursue`), closes right up on one who has slowed down, and plays the stick more often. Hits 23 a team to about 24.
+- **Carriers who stand still.** Pressed, he turns away and keeps his feet moving (`TeamAI.Escape`); covered for half a second (a second on the power play)
+  he has to make a play. Standing on it for a second: 17 times a game to almost never. On the power play everybody works around his spot
+  (`Working`, `PowerPlayWalk`): standing still, 40% of the time to 12%.
+- **Shots from the point, traffic, tips.** With the puck up high a forward stands in the goalie's eyes, and a point shot is worth more with a lane and with
+  traffic in front (`Decisions.PointShot`, `TrafficShot`). Screens nearly double the chance of a shot going in. A shot passing a teammate's stick or
+  body within 7 m of the net may be tipped (`Match.TryTips`): 12% for the worst hands to about 50% for the best, from `handling` and `offIQ`, better for
+  men who live in front of the net and worse with a man on him. It changes direction, often on net, and the goalie was set for the first shot. It works for a
+  person's skater too: be in the lane.
+- **Aim assist** (`Match.Assisted`): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
+  puck, and has 45% of the usual spread; a man on him widens it less. A flick of the skill stick roughly at the net counts. The rating still sets the spread.
+- **Standing up.** From photographs: players coast nearly upright on soft knees and only get down to it to drive, turn, stop, shoot, hit or reach.
+  `SkaterMotion.Work` (0 to 1) sets the hips, knees and trunk: 9 degrees forward coasting, 38 driving; it was 27 all the time.
+
+**Balance:** defenders engage more, so fouls are called a little less often for each. The power play scores less than the NHL's (about 15%), and Pro is
+harder: the scripted person wins 58% of games there, where it was 76%.
+
+**The team editor:** the goalie on the mask art page has the big window (*Bigger sheet* swaps them), the wheel goes right in on the mask, and
+dragging up and down looks at it from above or below. The mask has no chin colour of its own any more: put a shape there. (`chin` stays in the contract, and the website's
+editor and its parked 3D match still paint it.)
+
+**Pictures on the mask:** *Picture* on the mask art page brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
+`core/Design/Svg.cs` reads the SVG itself (shapes, paths, groups, gradients, simple style sheets, reused parts; letters, effects and pictures inside it are left
+out, and the editor says so) and paints it once. See-through margins are trimmed and the picture is kept at up to 1024 pixels as
+`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file. Only masks take
+them, *Copy code* leaves them out, and the website's checks refuse them. The mask is painted 2048 across now.
 
 ## One hand on the stick (stage 15.7, core 0.16.0)
 

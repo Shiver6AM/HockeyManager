@@ -177,10 +177,15 @@ namespace HockeyGM.Match.AI
                 if (to != human) fixedRole[to] = Role.Retrieve;
                 else fixedRole[to] = CarrierSlot;
             }
+            if (carrier < 0 && Receiver < 0 && !fixedRole.ContainsValue(Role.Retrieve)) SendOne(m, human, loose, skaters, roles, fixedRole);
+            else if (special == SpecialPlay.PenaltyKill && carrier >= 0 && !ours) PressTheCarrier(m, m.Players[carrier], human, skaters, roles, fixedRole);
+            else if (carrier >= 0 && !ours && roles.Contains(Role.Pressure)) SendAtCarrier(m, m.Players[carrier], human, skaters, roles, fixedRole);
             if (human >= 0 && m.Players[human].OnIce && !fixedRole.ContainsKey(human) && roles.Count > 0)
             {
                 var h = m.Players[human];
-                var best = roles.OrderBy(r => Vec2.Distance(h.Position, Anchor(m, r, loose))).First();
+                // The puck is only his to chase if he's the man on it: otherwise a teammate goes and he keeps the spot he's near.
+                var open = roles.Where(r => !Roles.Chases(r) || OnTheCarrier(m, h, skaters)).DefaultIfEmpty(roles[0]);
+                var best = open.OrderBy(r => Vec2.Distance(h.Position, Anchor(m, r, loose))).First();
                 fixedRole[human] = best;
                 roles.Remove(best);
             }
@@ -216,6 +221,112 @@ namespace HockeyGM.Match.AI
             PickUpMen(m, human);
         }
 
+        /// <summary>A teammate leaves a loose puck to a person who is this much (seconds) nearer to it and going for it.</summary>
+        public const double LeaveIt = 0.15;
+        /// <summary>The man already going for it keeps going unless another gets there this much (seconds) sooner.</summary>
+        public const double KeepGoing = 0.2;
+
+        /// <summary>
+        /// A loose puck: the man who can get there first goes, whatever he was doing. (Holding men to their roles for
+        /// three quarters of a second left the nearest one watching while another skated over from across the ice, and a
+        /// person near the puck had it left to him whether he wanted it or not: the owner's second playtest.)
+        /// </summary>
+        private void SendOne(Sim.Match m, int human, LooseRead loose, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        {
+            var job = roles.Contains(Role.Retrieve) ? Role.Retrieve : Role.Pressure;
+            PlayerState? first = null;
+            var soonest = double.MaxValue;
+            foreach (var p in skaters)
+            {
+                if (p.Index == human || given.ContainsKey(p.Index)) continue;
+                var s = loose.SecondsFor(p.Index) - (Roles.Chases(_role[p.Index]) ? KeepGoing : 0) + (p.DownTicks > 0 ? 1 : 0);
+                if (s >= soonest) continue;
+                soonest = s;
+                first = p;
+            }
+            if (human >= 0 && !given.ContainsKey(human) && m.Players[human].OnIce && skaters.Contains(m.Players[human]))
+            {
+                var h = m.Players[human];
+                var to = loose.AtFor(human) - h.Position;
+                var going = to.Length < 1.5 || Vec2.Dot(h.Velocity, to.Normalized()) > 0.35 * h.Skating.TopSpeed;
+                if (first == null || (going && loose.SecondsFor(human) < soonest - LeaveIt)) first = h;
+            }
+            if (first == null) return;
+            // The kill's shapes have nobody to chase: he leaves the spot nearest him.
+            if (!roles.Remove(job) && roles.Count > 0)
+                roles.Remove(roles.Contains(_role[first.Index]) ? _role[first.Index] : roles.OrderBy(r => Vec2.Distance(first.Position, Anchor(m, r, loose))).First());
+            given[first.Index] = job;
+        }
+
+        /// <summary>Being up ice of the carrier counts as this much farther away (metres): the man between him and the net goes first.</summary>
+        public const double WrongSide = 3;
+        /// <summary>The man already on him stays on him unless another is this much nearer (metres).</summary>
+        public const double StayOn = 2;
+
+        /// <summary>Somebody always goes at the man with the puck: the nearest, for choice from the goal side of him.</summary>
+        private void SendAtCarrier(Sim.Match m, PlayerState c, int human, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        {
+            if (c.IsGoalie) return;
+            var f = Frame(m);
+            var at = c.Position + c.Velocity * 0.5;
+            double Away(PlayerState p) => Vec2.Distance(p.Position + p.Velocity * 0.3, at) + (f.U(p.Position) > f.U(c.Position) + 1 ? WrongSide : 0)
+                - (_role[p.Index] == Role.Pressure ? StayOn : 0) + (p.DownTicks > 0 ? 6 : 0);
+            PlayerState? first = null;
+            foreach (var p in skaters)
+            {
+                // Nobody leaves the front of the net to chase up high.
+                if (p.Index == human || given.ContainsKey(p.Index) || Situation == Situation.DefensiveZone && _role[p.Index] == Role.WeakD && Vec2.Distance(at, f.OwnNet) > 9) continue;
+                if (first == null || Away(p) < Away(first)) first = p;
+            }
+            // A person already on him does the job himself.
+            if (first == null || (human >= 0 && !given.ContainsKey(human) && skaters.Contains(m.Players[human]) && Vec2.Distance(m.Players[human].Position, at) < 2.5)) return;
+            roles.Remove(Role.Pressure);
+            given[first.Index] = Role.Pressure;
+        }
+
+        /// <summary>A penalty killer within this of the man with the puck goes at him (metres), and stays on him out to the second.</summary>
+        public const double PressWithin = 3.5, PressUntil = 5;
+        /// <summary>With the puck held this long (seconds) somebody goes from further away: standing still with it is over.</summary>
+        public const double PressAfter = 1.4;
+        private int _presser = -1;
+
+        /// <summary>Killing a penalty: the nearest man pressures the puck and the other three hold the middle behind him.</summary>
+        private void PressTheCarrier(Sim.Match m, PlayerState c, int human, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        {
+            if (roles.Contains(Role.Pressure) || c.IsGoalie) return; // the aggressive kill always does
+            PlayerState? first = null;
+            var least = double.MaxValue;
+            foreach (var p in skaters)
+            {
+                if (p.Index == human || given.ContainsKey(p.Index) || p.DownTicks > 0) continue;
+                var d = Vec2.Distance(p.Position + p.Velocity * 0.2, c.Position) - (p.Index == _presser ? 1.5 : 0);
+                if (d >= least) continue;
+                least = d;
+                first = p;
+            }
+            var reach = first != null && first.Index == _presser ? PressUntil : PressWithin + 5 * Math.Max(0, m.Puck.CarryTicks * CoreInfo.Dt - PressAfter);
+            if (first == null || least > reach || (human >= 0 && Vec2.Distance(m.Players[human].Position, c.Position) < 2.5))
+            {
+                _presser = -1;
+                return;
+            }
+            _presser = first.Index;
+            // The lowest spot is covered to the end: he gives up his own, or the one farthest from the net of those left.
+            var own = Frame(m).OwnNet;
+            if (roles.Count > 0)
+                roles.Remove(roles.Contains(_role[first.Index]) ? _role[first.Index]
+                    : roles.OrderByDescending(r => Vec2.Distance(Playbook.PenaltyKillSpot(r, Tactics!.Pk, Frame(m), PuckSpot, StrongSide), own)).First());
+            given[first.Index] = Role.Pressure;
+        }
+
+        /// <summary>He's the nearest of his team to the man (or puck) they're after, or on him already.</summary>
+        private static bool OnTheCarrier(Sim.Match m, PlayerState h, List<PlayerState> skaters)
+        {
+            var puck = m.Puck.Position.XY;
+            var mine = Vec2.Distance(h.Position, puck);
+            return mine < 2.5 || skaters.All(p => p == h || Vec2.Distance(p.Position, puck) > mine);
+        }
+
         /// <summary>
         /// Where a carrier takes it in the attacking zone: at the net if the middle is open; otherwise
         /// round the wall and the circle on his side, always moving, until it opens or a pass does.
@@ -227,6 +338,9 @@ namespace HockeyGM.Match.AI
             var y = c.Position.Y;
             var net = f.At(gl - 3.5, y * 0.25);
             if (u < gl - 1 && WayIn(m, c, net)) return net;
+            // A defenceman at the line walks it to the middle, where the lane to the net is, instead of taking it down low.
+            if (c.Setup.Pos == "D" && u < gl - PointLine)
+                return f.At(RinkGeometry.BlueLineX + 3, System.Math.Abs(y) > 1 ? y - System.Math.Sign(y) * 7 : (c.Velocity.Y >= 0 ? 5 : -5));
             double side = System.Math.Abs(y) > 1.5 ? System.Math.Sign(y) : System.Math.Abs(c.Velocity.Y) > 1 ? System.Math.Sign(c.Velocity.Y) : StrongSide;
             if (u > gl - 1.5) return f.At(gl - 5, side * 10); // from below the goal line, up the wall
             // Round and round: down the wall and up the circle, or the other way, as he's already going.
@@ -234,6 +348,73 @@ namespace HockeyGM.Match.AI
             if (down && u > gl - 5.5) down = false;
             if (!down && u < gl - 12) down = true;
             return down ? f.At(gl - 4, side * 9.5) : f.At(gl - 14, side * 6.5);
+        }
+
+        /// <summary>Farther from the goal line than this (metres), a defenceman with the puck is at the point.</summary>
+        public const double PointLine = 11.5;
+
+        /// <summary>
+        /// Set up with the puck: nobody stands still. Each man works a short way up and down (or along) from his spot, out
+        /// of step with the others, so there's always somebody arriving in space and the kill has to keep moving.
+        /// </summary>
+        private Vec2 Working(Sim.Match m, Role r, AttackFrame f, PlayerState who)
+        {
+            double du, dv, period;
+            switch (r)
+            {
+                case Role.PpPoint: case Role.PpWeakPoint: (du, dv, period) = (0.3, 2.2, 4.5); break; // along the line
+                case Role.PpHalfWall: (du, dv, period) = (1.8, 0.9, 4.0); break; // up and down the wall
+                case Role.PpFlank: (du, dv, period) = (1.6, 0.8, 3.6); break;
+                case Role.PpBumper: (du, dv, period) = (1.4, 1.8, 3.2); break;
+                case Role.PpLowPost: (du, dv, period) = (0.5, 1.6, 3.4); break;
+                case Role.Point: case Role.Cover: (du, dv, period) = (0.3, 2.0, 5.0); break;
+                case Role.Support: (du, dv, period) = (1.6, 1.8, 4.2); break;
+                case Role.Wide: (du, dv, period) = (1.6, 0.8, 4.2); break;
+                default: return Vec2.Zero;
+            }
+            var t = 2 * System.Math.PI * (m.Tick * CoreInfo.Dt / period + who.Index * 0.37);
+            return f.At(du * DetMath.Sin(t), dv * DetMath.Cos(t));
+        }
+
+        private Vec2 _walk;
+        private int _walkTick = int.MinValue / 2, _walkFor = -1;
+
+        /// <summary>
+        /// Where a man on the power play takes the puck: the best place a stride or two away. A step to open a lane to the
+        /// net or draw a killer beats standing on his spot, which is where every power play used to die.
+        /// </summary>
+        private Vec2 PowerPlayWalk(Sim.Match m, PlayerState c, AttackFrame f, Vec2 spot)
+        {
+            if (_walkFor == c.Index && m.Tick - _walkTick < 20) return _walk;
+            var net = f.TheirNet;
+            var best = double.MinValue;
+            var pick = spot;
+            for (var k = 0; k < 16; k++)
+            {
+                var at = c.Position + Vec2.FromAngle(k * System.Math.PI / 8) * 3.5;
+                if (RinkGeometry.BoardDistance(at) > -1 || f.U(at) < RinkGeometry.BlueLineX + 2 || f.U(at) > RinkGeometry.GoalLineX - 1) continue;
+                var room = 30.0;
+                foreach (var q in m.Players)
+                    if (q.OnIce && !q.IsGoalie && q.Side != Side) room = System.Math.Min(room, Vec2.Distance(q.Position + q.Velocity * 0.4, at));
+                var v = 0.35 * System.Math.Min(5, room) + (Map.LaneClear(at, net, 0.9) ? 0.8 : 0) - 0.05 * Vec2.Distance(at, net) - 0.18 * System.Math.Max(0, Vec2.Distance(at, spot) - 1.5)
+                    + 0.35 * Vec2.Dot((at - c.Position).Normalized(), c.Velocity.Normalized()); // he keeps going the way he's going
+                if (v <= best) continue;
+                best = v;
+                pick = at;
+            }
+            (_walk, _walkTick, _walkFor) = (pick, m.Tick, c.Index);
+            return pick;
+        }
+
+        /// <summary>
+        /// The other side is on its way out of its zone with the puck: the men at the line give ground, always ahead of it.
+        /// Until then they hold the line, and keep the puck in.
+        /// </summary>
+        private Vec2 HoldTheLine(Vec2 spot, Role r, AttackFrame f, Vec2 puck)
+        {
+            var ahead = r == Role.StrongD ? 4.5 : 6.5;
+            var u = System.Math.Min(f.U(spot), f.U(puck) - ahead);
+            return f.At(System.Math.Max(-2, u), spot.Y);
         }
 
         /// <summary>Is the way to a spot in front of the net open, with nobody to skate through?</summary>
@@ -369,7 +550,10 @@ namespace HockeyGM.Match.AI
             if (r == Role.Retrieve) return loose.AtFor(Side);
             if (r == Role.Carrier && Special != SpecialPlay.PowerPlay && Situation == Situation.OffensiveZone && m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side) return WorkTheZone(m, m.Players[m.Puck.Carrier], f);
             if (Special == SpecialPlay.PowerPlay && r == Role.Carrier)
-                return Playbook.PowerPlaySpot(CarrierSlot, Tactics!.Pp, _skaters, f, PuckSpot, PowerPlaySide);
+            {
+                var own = Playbook.PowerPlaySpot(CarrierSlot, Tactics!.Pp, _skaters, f, PuckSpot, PowerPlaySide);
+                return m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side ? PowerPlayWalk(m, m.Players[m.Puck.Carrier], f, own) : own;
+            }
             // Defending, read where the carrier is going, not where he is: gaps open before he arrives.
             var from = PuckSpot;
             if (!Roles.Attacking(Situation) && m.Puck.Carrier >= 0) from += m.Players[m.Puck.Carrier].Velocity * Lead;
@@ -379,6 +563,12 @@ namespace HockeyGM.Match.AI
                 : Anchors.Spot(r, Situation, f, from, tactics, StrongSide);
             if (_nudge.TryGetValue(r, out var n)) spot += n;
             if (Roles.Chases(r)) return spot;
+            if (Situation == Situation.Forecheck && (r == Role.StrongD || r == Role.WeakD) && m.Puck.Carrier >= 0) spot = HoldTheLine(spot, r, f, from);
+            if (Situation == Situation.OffensiveZone && who != null && m.Puck.Carrier >= 0)
+            {
+                spot += Working(m, r, f, who);
+                if (f.U(spot) < RinkGeometry.BlueLineX + 1.2) spot = f.At(RinkGeometry.BlueLineX + 1.2, spot.Y);
+            }
             if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
             spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
             return Anchors.Onside(spot, f, m.Puck.Position.XY);

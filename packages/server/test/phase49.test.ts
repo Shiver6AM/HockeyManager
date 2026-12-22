@@ -33,9 +33,13 @@ describe('phase 49: the build the website runs', () => {
     expect(build.from).toMatch(/^https:\/\/raw\.githubusercontent\.com\/[\w-]+\/[\w-]+\/[0-9a-f]{40}\/$/);
   });
 
-  it('is the match core in this repository', () => {
+  // The web build is parked while the Unity version is worked on (the owner, 2026-12-22): it may be behind, never ahead.
+  it('is no newer than the match core in this repository', () => {
     const core = readFileSync(join(__dirname, '../../../match/core/CoreInfo.cs'), 'utf8');
-    expect(core).toContain(`Version = "${build.version}"`);
+    const parts = (v: string) => v.split('.').map(Number);
+    const [mine, theirs] = [parts(/Version = "([\d.]+)"/.exec(core)![1]!), parts(build.version)];
+    const first = mine.findIndex((n, i) => n !== theirs[i]);
+    expect(first < 0 || mine[first]! > theirs[first]!).toBe(true);
   });
 });
 
