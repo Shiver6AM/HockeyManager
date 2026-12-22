@@ -251,8 +251,7 @@ whose blend trees are keyed to the core's speeds and action timings) and before 
 ### Stage 9: Art and animation (players done)
 
 The players (9a to 9d) are built; see
-[match/README.md](../match/README.md#players-models-and-motion-stage-9). The rink itself is still the gray
-box and gets its look with stage 9.5.
+[match/README.md](../match/README.md#players-models-and-motion-stage-9).
 
 Built in Blender (scripts in `match/art`, so every model can be rebuilt), one PR per part. The motions
 and their sources are in [hockey-motion-notes.md](hockey-motion-notes.md).
@@ -271,7 +270,9 @@ and their sources are in [hockey-motion-notes.md](hockey-motion-notes.md).
 - **Exit:** a replay with full animation has no visible stick-puck mismatch and no sliding feet at
   normal speed.
 
-### Stage 9.5: Menus and heads-up display
+### Stage 9.5: Menus and heads-up display (done)
+
+Built, with the arena's look; see [match/README.md](../match/README.md#interface-and-arena-stage-95).
 
 A proper interface in place of the debug text: a score bug, the clock and penalties, who you control and
 who a pass goes to, shot power, line changes, stoppage and goal banners; main menu, team select,

@@ -193,7 +193,7 @@ namespace HockeyGM.Game
 
         public void Step(in MotionInput i)
         {
-            var dt = _started ? i.Dt : 1f;
+            var dt = _started ? Mathf.Max(1e-5f, i.Dt) : 1f; // paused is a very short step, not none
             _started = true;
             var speed = new Vector2(i.Velocity.x, i.Velocity.z).magnitude;
             var way = speed > 0.05f ? i.Velocity / speed : Vector3.forward;

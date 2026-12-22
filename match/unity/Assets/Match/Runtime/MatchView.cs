@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Physics;
@@ -26,6 +27,14 @@ namespace HockeyGM.Game
         private float[] _heights = Array.Empty<float>();
         /// <summary>The side of each goalie, -1 for skaters.</summary>
         private int[] _goalies = Array.Empty<int>();
+        /// <summary>What the teams wear in this game.</summary>
+        public Color HomeColour { get; private set; }
+        public Color HomeTrim { get; private set; }
+        public Color AwayColour { get; private set; }
+        private Side[] _sides = Array.Empty<Side>();
+        /// <summary>Whose names show on the ice.</summary>
+        public Names Named = Names.Everyone;
+        public Side You = Side.Home;
         private Transform _puck = null!;
         private Transform _disc = null!;
         private Transform _glow = null!;
@@ -67,11 +76,13 @@ namespace HockeyGM.Game
             if (Distance(home, away) < 0.35f) away = Color.white;
 
             var homeTrim = Trim(home, match.Setup.Home.Colors);
+            (HomeColour, HomeTrim, AwayColour) = (home, homeTrim, away);
             var awayTrim = Trim(away, match.Setup.Away.Colors);
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var font = Resources.Load<Font>("UI/Oswald-Medium") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _figures = new SkaterFigure[match.Players.Count];
             _heights = new float[match.Players.Count];
             _goalies = new int[match.Players.Count];
+            _sides = match.Players.Select(p => p.Side).ToArray();
             for (var i = 0; i < match.Players.Count; i++)
             {
                 var p = match.Players[i];
@@ -150,7 +161,9 @@ namespace HockeyGM.Game
                 f.Draw(pos, facing, Motion(b, pb, i, t, velocity, push, blade, pos, dt));
                 f.Marker.gameObject.SetActive(i == controlled);
                 f.PassRing.gameObject.SetActive(i == passTarget);
-                if (camera != null) f.FaceCamera(camera.transform, _heights[i]);
+                var named = Named == Names.Everyone || (Named == Names.YourTeam && _sides[i] == You);
+                f.Label.gameObject.SetActive(named);
+                if (camera != null && named) f.FaceCamera(camera.transform, _heights[i]);
                 Spray(f, pos, velocity, dt);
             }
 

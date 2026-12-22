@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace HockeyGM.Game.Editor
 {
@@ -33,10 +34,27 @@ namespace HockeyGM.Game.Editor
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>The interface's panel: laid out for 1920 x 1080 and scaled to the window's height. As an asset, a build keeps its shaders.</summary>
+        [MenuItem("HockeyGM/Make interface panel")]
+        public static void MakePanel()
+        {
+            const string path = "Assets/Match/Resources/UI/Panel.asset";
+            if (AssetDatabase.LoadAssetAtPath<PanelSettings>(path) != null) return;
+            var p = ScriptableObject.CreateInstance<PanelSettings>();
+            p.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Match/Resources/UI/Theme.tss");
+            p.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            p.referenceResolution = new Vector2Int(1920, 1080);
+            p.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            p.match = 1;
+            AssetDatabase.CreateAsset(p, path);
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("HockeyGM/Build for Windows")]
         public static void Windows()
         {
             MakeMaterials();
+            MakePanel();
             var had = Directory.Exists(Streaming);
             var fixtures = Path.Combine(Streaming, "fixtures");
             try

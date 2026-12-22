@@ -1,0 +1,45 @@
+#nullable enable
+using UnityEngine;
+
+namespace HockeyGM.Game
+{
+    public enum Names
+    {
+        Everyone,
+        YourTeam,
+        Off,
+    }
+
+    /// <summary>The settings, remembered between runs.</summary>
+    public static class Prefs
+    {
+        public static readonly string[] StickNames = { "Low", "Medium", "High" };
+        private static readonly float[] StickPixels = { 220, 150, 100 };
+
+        /// <summary>A build checking itself, or a test, never changes the owner's settings.</summary>
+        public static bool ReadOnly;
+
+        public static Names Names { get => (Names)Get("names", 0, 2); set => Set("names", (int)value); }
+        public static int Stick { get => Get("stick", 1, 2); set => Set("stick", value); }
+        /// <summary>How far the mouse goes for a full push of the skill stick.</summary>
+        public static float StickTravel => StickPixels[Stick];
+        public static bool Hints { get => Get("hints", 1, 1) == 1; set => Set("hints", value ? 1 : 0); }
+        public static string Mine { get => PlayerPrefs.GetString("mine", "REG"); set => Text("mine", value); }
+        public static string Theirs { get => PlayerPrefs.GetString("theirs", "MIL"); set => Text("theirs", value); }
+        public static string Level { get => PlayerPrefs.GetString("level", "pro"); set => Text("level", value); }
+        public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
+        public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
+
+        private static int Get(string key, int fallback, int most) => Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 0, most);
+
+        private static void Set(string key, int value)
+        {
+            if (!ReadOnly) PlayerPrefs.SetInt(key, value);
+        }
+
+        private static void Text(string key, string value)
+        {
+            if (!ReadOnly) PlayerPrefs.SetString(key, value);
+        }
+    }
+}

@@ -58,9 +58,9 @@ namespace HockeyGM.Game
             text.text = label;
             text.font = font;
             text.fontSize = 48;
-            text.characterSize = 0.06f;
+            text.characterSize = 0.07f;
             text.anchor = TextAnchor.MiddleCenter;
-            text.color = new Color(0.1f, 0.12f, 0.16f);
+            text.color = new Color(0.05f, 0.09f, 0.18f);
             if (font != null) text.GetComponent<MeshRenderer>().sharedMaterial = font.material;
             Label = text.transform;
             Label.SetParent(Root, false);

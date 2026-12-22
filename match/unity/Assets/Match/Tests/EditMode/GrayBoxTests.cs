@@ -217,7 +217,8 @@ namespace HockeyGM.Game.Tests
             Assert.That(ice.size.z, Is.EqualTo((float)RinkGeometry.Width).Within(0.01f));
             foreach (var part in new[] { "Boards", "Glass", "Red lines", "Blue lines", "Creases", "Net +x", "Net -x" })
                 Assert.That(rink.transform.Find(part), Is.Not.Null, part);
-            Assert.That(rink.transform.Find("Net +x").childCount, Is.EqualTo(4)); // two posts, crossbar, netting
+            var net = rink.transform.Find("Net +x").Cast<Transform>().Select(p => p.name).ToList();
+            Assert.That((net.Count(n => n == "Post"), net.Count(n => n == "Crossbar"), net.Count(n => n == "Netting")), Is.EqualTo((2, 1, 1)));
         }
 
         [Test]
