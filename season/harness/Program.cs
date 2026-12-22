@@ -5,6 +5,7 @@ using HockeyGM.Season;
 //
 //   season-harness reference <reference.txt>     check the arithmetic
 //   season-harness roundtrip <league.json...>    read each document and write it back beside it as <name>.out
+//   season-harness games <league.json...>        play each one's schedule and write what happened beside it as <name>.games
 switch (args.FirstOrDefault())
 {
     case "reference" when args.Length == 2:
@@ -29,7 +30,19 @@ switch (args.FirstOrDefault())
         }
         return ok ? 0 : 1;
     }
+    case "games" when args.Length > 1:
+    {
+        Parallel.ForEach(args.Skip(1), path =>
+        {
+            var league = LeagueFile.Load(File.ReadAllBytes(path));
+            var clock = Stopwatch.StartNew();
+            using var file = new StreamWriter(path + ".games");
+            foreach (var (name, text) in ReferenceSeason.Play(league)) file.Write($"{name}\t{text}\n");
+            Console.WriteLine($"{Path.GetFileName(path)}: {league.Schedule.Count} games in {clock.Elapsed.TotalSeconds:0.0} s");
+        });
+        return 0;
+    }
     default:
-        Console.Error.WriteLine("season-harness reference <reference.txt> | roundtrip <league.json...>");
+        Console.Error.WriteLine("season-harness reference <reference.txt> | roundtrip <league.json...> | games <league.json...>");
         return 2;
 }

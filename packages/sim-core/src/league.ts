@@ -106,7 +106,7 @@ export const advanceToEnd = advanceToPlayoffs;
 // ---------------------------------------------------------------------------
 
 /** Heal a day; returns who's back. */
-function healInjuries(league: League): Player[] {
+export function healInjuries(league: League): Player[] {
   const back: Player[] = [];
   for (const p of Object.values(league.players)) {
     if (!p.injury) continue;
@@ -146,7 +146,8 @@ export function teamTotals(t: TeamGameLine): TeamGameTotals {
   return { sog: t.shots, ppg: t.ppGoals, ppo: t.ppOpps, pim: t.pim, fow: t.fow };
 }
 
-function playGame(league: League, g: ScheduledGame, playoff: boolean, playedYesterday: Set<TeamId>) {
+/** Lineups, the game itself and everything it does to the players: chemistry, stats, injuries. Returns what each skater had before it. */
+export function playAndRecord(league: League, g: ScheduledGame, playoff: boolean, playedYesterday: Set<TeamId>) {
   const home = league.teams[g.home];
   const away = league.teams[g.away];
   prepareTeamForGame(league, home);
@@ -173,6 +174,13 @@ function playGame(league: League, g: ScheduledGame, playoff: boolean, playedYest
   if (playoff) recordStats(league, res, league.playoffSkaterStats, league.playoffGoalieStats);
   else recordStats(league, res, league.skaterStats, league.goalieStats);
   applyInjuries(league, res);
+  return { res, before };
+}
+
+function playGame(league: League, g: ScheduledGame, playoff: boolean, playedYesterday: Set<TeamId>) {
+  const home = league.teams[g.home];
+  const away = league.teams[g.away];
+  const { res, before } = playAndRecord(league, g, playoff, playedYesterday);
   const homeWon = res.homeScore > res.awayScore;
   bookGame(league, home, away, homeWon ? 2 : res.overtime ? 1 : 0, homeWon ? (res.overtime ? 1 : 0) : 2, playoff);
   gameNews(league, g, res.box, playoff, before);

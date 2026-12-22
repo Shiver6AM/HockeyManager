@@ -1,10 +1,13 @@
 /** What the C# season engine (season/) shares with this one: the maths, the random draws and the shape of a league. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { cos, exp, log, pow, sin } from '../src/detmath';
+import { roleSkills } from '../src/index';
+import { seasonHashes, startingLeague } from '../../../tools/season-games';
 import { reference } from '../../../tools/season-fixtures';
-import { canonical, generate, OUT, sample } from '../../../tools/season-types';
+import { canonical, generate, generateNames, NAMES_OUT, OUT, sample } from '../../../tools/season-types';
 
 const fixture = (name: string) => readFileSync(new URL(`../../../season/fixtures/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -37,11 +40,31 @@ describe('shared maths', () => {
 describe('the C# engine', () => {
   it('has up-to-date types (npm run season:types)', () => {
     expect(readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') === generate()).toBe(true);
+    expect(readFileSync(NAMES_OUT, 'utf8').replace(/\r\n/g, '\n') === generateNames()).toBe(true);
   });
 
   it('is tested against up-to-date answers and documents (npm run season:fixtures)', () => {
     expect(fixture('reference.txt') === reference()).toBe(true);
     expect(fixture('everything.json') === `${JSON.stringify(canonical(sample('full')))}\n`).toBe(true);
     expect(fixture('bare.json') === `${JSON.stringify(canonical(sample('bare')))}\n`).toBe(true);
+  });
+
+  it('is tested against a season as it plays out now (npm run season:fixtures)', () => {
+    const L = startingLeague(77);
+    expect(gunzipSync(readFileSync(new URL('../../../season/fixtures/start.json.gz', import.meta.url))).toString('utf8') === JSON.stringify(L)).toBe(true);
+    const [now, then] = [seasonHashes(L).split('\n'), fixture('season.txt').split('\n')];
+    expect(now.find((x, i) => x !== then[i])).toBeUndefined();
+    expect(now.length).toBe(then.length);
+  }, 60_000);
+
+  it('works role skills out again when any rating changes', () => {
+    const p = Object.values(startingLeague(5).players).find((x) => x.pos === 'C')!;
+    p.skater!.skating = 60;
+    p.skater!.shooting = 60;
+    const before = roleSkills(p).transition;
+    // (Three up and one down used to look like no change at all.)
+    p.skater!.skating += 6;
+    p.skater!.shooting -= 2;
+    expect(roleSkills(p).transition).toBeGreaterThan(before);
   });
 });

@@ -5,11 +5,13 @@
  *   npm run season:check -- my-league.json    a league of your own (League settings → Download league data)
  *
  * Stage S1: a document has to survive being read and written back by the C# engine without a character changing.
+ * Stage S2: both play the games of whole seasons (tools/season-games.ts), and every box score, play-by-play, lineup and
+ * injury has to be the same.
  * The documents are compared in canonical form (see season-types.ts), so fields may be in another order, but the keys
  * of maps may not.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +19,7 @@ import { gunzipSync } from 'node:zlib';
 import { advanceDays, advanceToEndOfSeason, advanceToPlayoffs, generateLeague, offseasonStep, presimGame, type League } from '../packages/sim-core/src/index';
 import { defaultDesign } from '../packages/sim-core/src/design';
 import { DESIGN_PARTS } from '../packages/sim-core/src/design-library';
+import { seasonSteps, startingLeague } from './season-games';
 import { canonical } from './season-types';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -96,6 +99,28 @@ function main(): void {
       else console.log(`${basename(path)}: ${firstDifference(JSON.parse(text), JSON.parse(got)) ?? 'the same data, written differently'}`);
     }
     console.log(`${same} of ${wanted.size} documents came back unchanged`);
+
+    if (!files.length) {
+      const seasons = [startingLeague(77), startingLeague(78, { injuryRate: 2.5, injuryLength: 0.75, scoring: 1.2, penalties: 1.6, fights: 3, homeIce: 0.4, randomness: 1.5 })].map((L, i) => ({ L, path: join(dir, `season-${i + 1}.json`) }));
+      for (const { L, path } of seasons) writeFileSync(path, JSON.stringify(canonical(L)));
+      harness('games', ...seasons.map((s) => s.path));
+      for (const { L, path } of seasons) {
+        const theirs = existsSync(`${path}.games`) ? readFileSync(`${path}.games`, 'utf8').split('\n') : [];
+        const clock = Date.now();
+        let steps = 0;
+        let wrong: string | null = null;
+        for (const [name, text] of seasonSteps(L)) {
+          const line = theirs[steps++] ?? '';
+          const got = line.slice(line.indexOf('\t') + 1);
+          if (line !== `${name}\t${text}`) {
+            wrong = got ? `${name}, ${firstDifference(JSON.parse(text), JSON.parse(got)) ?? 'the same, written differently'}` : `${name}: nothing came back`;
+            break;
+          }
+        }
+        console.log(`${basename(path)}: ${wrong ? `the first difference is at ${wrong}` : `${L.schedule.length} games, all the same (${((Date.now() - clock) / 1000).toFixed(1)} s here)`}`);
+        failed ||= !!wrong;
+      }
+    }
     if (failed || same < wanted.size) process.exitCode = 1;
   } finally {
     rmSync(dir, { recursive: true, force: true });

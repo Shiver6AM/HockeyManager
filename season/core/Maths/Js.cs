@@ -26,6 +26,9 @@ namespace HockeyGM.Season
 
         public static double Clamp(double x, double lo, double hi) => Math.Min(hi, Math.Max(lo, x));
 
+        /// <summary>A number as it reads in a JavaScript string.</summary>
+        public static string Text(double x) => JsNumber.ToString(x);
+
         /// <summary>Text in the order <c>&lt;</c> puts it in. Ids sort the same way with localeCompare: they're plain letters and digits in one case.</summary>
         public static int Compare(string a, string b) => string.CompareOrdinal(a, b);
 
