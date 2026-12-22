@@ -84,7 +84,7 @@ namespace HockeyGM.Match.Sim
     public static class ShotQuality
     {
         /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
-        public const double Scale = 0.36;
+        public const double Scale = 0.20;
 
         public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
             double shooting, double goalieReflexes, double goaliePositioning)
@@ -130,6 +130,7 @@ namespace HockeyGM.Match.Sim
         {
             Shot.Write(w);
             w.Write(_lastSave);
+            w.Write(_froze);
             foreach (var t in _touches) w.Write(t);
         }
 
@@ -137,6 +138,7 @@ namespace HockeyGM.Match.Sim
         {
             Shot.Read(r);
             _lastSave = r.ReadInt32();
+            _froze = r.ReadBoolean();
             for (var i = 0; i < _touches.Length; i++) _touches[i] = r.ReadInt32();
         }
 
@@ -162,8 +164,11 @@ namespace HockeyGM.Match.Sim
         {
             EndShot(); // a shot still live (a quick rebound) is over
             var team = Team(p.Side);
-            team.ShotAttempts++;
-            p.Attempts++;
+            if (!InShootout)
+            {
+                team.ShotAttempts++;
+                p.Attempts++;
+            }
             var net = NetAttackedBy(p.Side);
             Shot.Active = true;
             Shot.Shooter = p.Index;
@@ -213,8 +218,9 @@ namespace HockeyGM.Match.Sim
         /// <summary>The goalie in the net this side attacks, or null if it's empty.</summary>
         private PlayerState? GoalieFacing(Side shooterSide)
         {
-            var g = _players[Opponent(shooterSide).Goalie];
-            return g.OnIce ? g : null;
+            var t = Opponent(shooterSide);
+            var g = _players[t.Goalie];
+            return g.OnIce && !t.GoaliePulled ? g : null;
         }
 
         /// <summary>The chance a shot from <paramref name="p"/> beats <paramref name="goalie"/>, as things stand.</summary>
@@ -227,9 +233,15 @@ namespace HockeyGM.Match.Sim
             var off = Vec2.Distance(goalie.Position, GoalieSpot(goalie, at));
             var g = goalie.Setup.Goalie;
             var v = speed ?? ActionSpec.Of(ActionKind.WristShot).ShotSpeed(p.Setup.Skater, p.Energy);
-            return ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
+            var chance = ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
                 p.Setup.Skater?.Shooting ?? 50, g?.Reflexes ?? 60, g?.Positioning ?? 60);
+            // Alone in a shootout he picks his moment and his move (the dekes and fakes the physics doesn't play):
+            // about a 30% attempt for an average shooter, as in the NHL, still ordered by the shot's quality
+            // (measured against the overall level, so a scoring slider doesn't change shootouts).
+            return InShootout ? Math.Min(0.6, ShootoutBase + ShootoutScale * chance / ShotQuality.Scale) : chance;
         }
+
+        public const double ShootoutBase = 0.14, ShootoutScale = 1.6;
 
         /// <summary>Bodies (either team) between the shot and the net, near enough to the net to block the goalie's view.</summary>
         private int Screens(Vec2 from, NetGeometry net, PlayerState shooter)
@@ -300,7 +312,7 @@ namespace HockeyGM.Match.Sim
                 var b = _players[bodyHit];
                 if (b.Side != Shot.Side && !b.IsGoalie)
                 {
-                    b.Blocks++;
+                    if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
                     Shot.Active = false;
                     return;
@@ -330,9 +342,12 @@ namespace HockeyGM.Match.Sim
         private void MakeSave(PlayerState g)
         {
             var shooter = _players[Shot.Shooter];
-            Team(Shot.Side).Shots++;
-            shooter.ShotsOnGoal++;
-            g.ShotsAgainst++;
+            if (!InShootout)
+            {
+                Team(Shot.Side).Shots++;
+                shooter.ShotsOnGoal++;
+                g.ShotsAgainst++;
+            }
             Shot.Active = false;
             _lastSave = Tick;
             Emit("shot", Shot.Side, shooter.Id, g.Id, rebound: Shot.Rebound, at: Shot.From);
@@ -350,6 +365,7 @@ namespace HockeyGM.Match.Sim
                 Puck.Position = new Vec3(front, 0);
                 Puck.Velocity = Vec3.Zero;
                 TakePuck(g);
+                _froze = true;
                 return;
             }
             // A rebound: good rebound control kicks it wide to the corners, poor control leaves it in the slot.
@@ -364,6 +380,31 @@ namespace HockeyGM.Match.Sim
             Puck.Velocity = new Vec3(dir * speed, z);
             Puck.ReleasedBy = g.Index;
             Puck.ReleaseTicks = 15;
+        }
+
+        /// <summary>The goalie caught or smothered a shot (he holds that for a whistle) rather than picking up a loose puck.</summary>
+        private bool _froze;
+
+        /// <summary>A goalie with the puck and nobody on him moves it to the nearest teammate. False if he should hold it.</summary>
+        private bool PlayItOut(PlayerState g)
+        {
+            var nearestOpp = double.MaxValue;
+            PlayerState? mate = null;
+            foreach (var q in _players)
+            {
+                if (!q.OnIce || q.IsGoalie) continue;
+                var d = Vec2.Distance(q.Position, g.Position);
+                if (q.Side != g.Side) nearestOpp = Math.Min(nearestOpp, d);
+                else if (!q.Changing && d < 25 && (mate == null || d < Vec2.Distance(mate.Position, g.Position))) mate = q;
+            }
+            if (mate == null || nearestOpp < 6) return false;
+            var to = mate.Blade + mate.Velocity * 0.3 - Puck.Position.XY;
+            Puck.Carrier = -1;
+            Puck.Velocity = new Vec3(to.Normalized() * Math.Min(14, 4 + to.Length * 0.6), 0);
+            Puck.LastTouch = g.Index;
+            Puck.ReleasedBy = g.Index;
+            Puck.ReleaseTicks = ReleaseGraceTicks;
+            return true;
         }
 
         private static Vec2 Rotate(Vec2 v, double a) => new Vec2(v.X * Math.Cos(a) - v.Y * Math.Sin(a), v.X * Math.Sin(a) + v.Y * Math.Cos(a));
@@ -381,6 +422,7 @@ namespace HockeyGM.Match.Sim
                 if (t < 0) continue;
                 var p = _players[t];
                 if (p.Side != side) break;
+                if (p.IsGoalie) continue; // his clearance that runs into an empty net: the skater before him gets it
                 if (scorer == null) scorer = p;
                 else if (helpers.Count < 2) helpers.Add(p);
             }
@@ -400,15 +442,15 @@ namespace HockeyGM.Match.Sim
             }
             var rebound = wasShot && Shot.Rebound;
             Shot.Active = false;
-            var goalie = _players[opp.Goalie];
+            var goalie = GoalieFacing(side);
             Team(side).Shots++;
             scorer.ShotsOnGoal++;
-            if (goalie.OnIce)
+            if (goalie != null)
             {
                 goalie.ShotsAgainst++;
                 goalie.GoalsAgainst++;
             }
-            BookGoal(side, scorer, helpers, wasShot ? Shot.From : Puck.Position.XY, goalie.OnIce ? goalie.Id : null, rebound);
+            BookGoal(side, scorer, helpers, wasShot ? Shot.From : Puck.Position.XY, goalie?.Id, rebound);
             ClearTouches();
         }
 
@@ -417,6 +459,7 @@ namespace HockeyGM.Match.Sim
         {
             var team = Team(side);
             var opp = Opponent(side);
+            var strength = StrengthFor(side);
             team.Score++;
             scorer.Goals++;
             var assists = new List<string>();
@@ -424,8 +467,18 @@ namespace HockeyGM.Match.Sim
             {
                 if (a == scorer || assists.Contains(a.Id) || a.Side != side) continue;
                 a.Assists++;
+                if (strength == "PP") a.Ppa++;
                 assists.Add(a.Id);
             }
+            if (strength == "PP")
+            {
+                team.PpGoals++;
+                scorer.Ppg++;
+                EndMinorOnGoal(opp);
+            }
+            else if (strength == "SH") scorer.Shg++;
+            // A goal against a team with a delayed penalty coming wipes out a minor.
+            if (_pendingSide == (int)opp.Side) AssessPending(waiveMinor: true);
             foreach (var p in OnIce(side)) if (!p.IsGoalie) p.PlusMinus++;
             foreach (var p in OnIce(opp.Side)) if (!p.IsGoalie) p.PlusMinus--;
             if (!IsOvertime) team.PeriodGoals[Period - 1]++;
@@ -436,9 +489,9 @@ namespace HockeyGM.Match.Sim
                 TeamId = team.Setup.Id,
                 Scorer = scorer.Id,
                 Assists = assists,
-                Strength = "EV",
+                Strength = strength,
             });
-            Emit("goal", side, scorer.Id, goalieId, assists: assists, strength: "EV", rebound: rebound, at: at);
+            Emit("goal", side, scorer.Id, goalieId, assists: assists, strength: strength, rebound: rebound, at: at);
         }
 
         /// <summary>The basic goalie: tracks the puck after a reaction delay, holds the angle, freezes what he holds.</summary>
@@ -464,15 +517,13 @@ namespace HockeyGM.Match.Sim
             g.Position += g.Velocity * CoreInfo.Dt;
             var look = g.Track - g.Position;
             g.Facing = look.LengthSquared > 0.01 ? look.Angle : (net.Facing.X > 0 ? 0 : Math.PI);
-            g.OnIce = true;
 
-            if (Puck.Carrier == g.Index && Puck.CarryTicks >= FreezeTicks)
+            // With time, he plays a loose puck he's picked up to a teammate rather than freeze it.
+            if (Puck.Carrier == g.Index && Puck.CarryTicks == FreezeTicks / 2 && !InShootout && !_froze && PlayItOut(g)) return;
+            if (Puck.Carrier == g.Index && Puck.CarryTicks >= FreezeTicks && !InShootout)
             {
-                Phase = MatchPhase.Stoppage;
-                Stoppage = StoppageReason.Frozen;
-                _phaseTicks = 0;
-                Puck.Carrier = -1;
                 Puck.Velocity = Vec3.Zero;
+                Stop(StoppageReason.Frozen, EndDot(g.Side, Puck.Position.Y));
             }
         }
     }

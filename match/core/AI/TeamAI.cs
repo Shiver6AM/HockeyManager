@@ -40,6 +40,8 @@ namespace HockeyGM.Match.AI
         private readonly List<PuckOption> _scratch = new List<PuckOption>();
         /// <summary>How often each carrier option was picked, for tuning and the failure checks.</summary>
         public readonly Dictionary<string, int> Picks = new Dictionary<string, int>();
+        /// <summary>Each skater's last carrier decision, for tuning.</summary>
+        public readonly string?[] LastPick;
         private int _passFrom = -1, _passTo = -1, _passTick = int.MinValue / 2;
         /// <summary>The last pass the AI chose: from, to, and the tick it was chosen.</summary>
         public (int From, int To, int Tick) LastPass => (_passFrom, _passTo, _passTick);
@@ -57,6 +59,7 @@ namespace HockeyGM.Match.AI
             _nextDecide = new int[players];
             _cooldown = new int[players];
             _decision = new string?[players];
+            LastPick = new string?[players];
             _brains = new[] { new TeamBrain(Side.Home, players), new TeamBrain(Side.Away, players) };
             _controls = new[] { sides.Length == 0 || sides.Contains(Side.Home), sides.Length == 0 || sides.Contains(Side.Away) };
             _loose = new LooseRead(players);
@@ -90,7 +93,7 @@ namespace HockeyGM.Match.AI
 
         public void Produce(Sim.Match m, TickInput into)
         {
-            if (m.Phase != MatchPhase.Play)
+            if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout)
             {
                 // Coast to a stop through stoppages and faceoffs.
                 if (!_idle)
@@ -136,10 +139,25 @@ namespace HockeyGM.Match.AI
             var carrier = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
             Vec2 target, v;
             var chase = false;
+            if (p.Changing && m.Puck.Carrier != p.Index)
+            {
+                // Off for a change: straight to the bench door.
+                target = Sim.Match.BenchDoor(p.Side);
+                _target[p.Index] = target;
+                _chasing[p.Index] = false;
+                _decision[p.Index] = "line change";
+                v = Steering.Seek(p, target, 1.0);
+                return SkaterIntent.Skate(v, Math.Min(1, v.Length / top));
+            }
             switch (role)
             {
                 case Role.Carrier:
                     target = brain.Anchor(m, role, _loose);
+                    // Don't carry it in with a teammate offside: hold up at the line for him.
+                    // He slows from well back: at full speed he can't stop at the line.
+                    if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(p.Position) > Sim.Match.ZoneEdge - 16 && f.U(target) > Sim.Match.ZoneEdge - 3
+                        && m.Players.Any(q => q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > Sim.Match.ZoneEdge - 1.0))
+                        target = f.At(Sim.Match.ZoneEdge - 3, target.Y);
                     v = Steering.Arrive(p, target).ClampLength(top * 0.85);
                     chase = true;
                     break;
@@ -180,6 +198,13 @@ namespace HockeyGM.Match.AI
                     break;
                 }
             }
+            // A delayed offside: everyone out of the zone to tag up, and leave the puck alone.
+            if (m.DelayedOffside == p.Side && (f.U(p.Position) > Sim.Match.ZoneEdge - 1.0 || f.U(target) > Sim.Match.ZoneEdge - 2.0))
+            {
+                target = f.At(Sim.Match.ZoneEdge - 2.0, p.Position.Y);
+                v = Steering.Seek(p, target, 1.0);
+                chase = false;
+            }
             _target[p.Index] = target;
             _chasing[p.Index] = chase;
             _decision[p.Index] = null;
@@ -188,7 +213,8 @@ namespace HockeyGM.Match.AI
             v += Steering.Separation(p, mates) * (top * (chase ? 0.2 : 0.5));
             if (!chase) v += Steering.AvoidBoards(p, v);
             var effort = Math.Min(1, v.Length / top);
-            if (effort < 0.05) return SkaterIntent.Idle;
+            // At his spot he stands still, but still decides: a carrier at his spot passes or shoots, a defender on the carrier pokes.
+            var still = effort < 0.05;
 
             // Defencemen without the puck skate backward when they're retreating while facing play.
             var buttons = IntentButtons.None;
@@ -197,7 +223,7 @@ namespace HockeyGM.Match.AI
                 var toPuck = (m.Puck.Position.XY - p.Position).Normalized();
                 if (Vec2.Dot(v.Normalized(), toPuck) < -0.3) buttons |= IntentButtons.Backskate;
             }
-            var intent = SkaterIntent.Skate(v, effort, buttons);
+            var intent = still ? SkaterIntent.Idle : SkaterIntent.Skate(v, effort, buttons);
             if (p.Action != ActionKind.None || p.DownTicks > 0) return intent; // committed: an action finishes
             if (role == Role.Carrier && m.Puck.Carrier == p.Index) return PuckDecisions ? Carry(m, p, brain, intent, v, top) : intent;
             if (carrier != null && carrier.Side != p.Side) return DefensivePlays ? Defend(m, p, role, carrier, f, intent) : intent;
@@ -214,6 +240,7 @@ namespace HockeyGM.Match.AI
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
             var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
+            LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;
             if (pick.Label == "protect")
                 return SkaterIntent.Skate(v.ClampLength(top * 0.4), Math.Min(0.4, v.Length / top), IntentButtons.Protect);

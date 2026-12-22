@@ -135,7 +135,7 @@ namespace HockeyGM.Match.Tests
             var sign = m.AttackSign(Side.Home);
             var carrier = m.Players[m.Puck.Carrier];
             var mate = m.Players.First(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != carrier && p.Setup.Pos != "D");
-            SkaterPhysicsTests.Place(mate, new Vec2(sign * 14, 6), sign > 0 ? Math.PI : 0);
+            SkaterPhysicsTests.Place(mate, new Vec2(sign * 6, 6), sign > 0 ? Math.PI : 0);
 
             var pad = new PadControl();
             void Drive(PlayerState who, PadState state)

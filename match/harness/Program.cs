@@ -3,6 +3,8 @@
 //   play   <setup.json> [--out <dir>] [--no-record]   play one game: writes <name>.result.json and <name>.hgmr
 //   batch  <dir of *.setup.json> --out <dir>          play every setup; copies each setup beside its result for check-match
 //   verify <recording.hgmr>                           replay a recording and check every tick's state hash
+//   soak   <dir of *.setup.json> [--games N]           play N games (default 1000) in parallel on reseeded setups:
+//                                                     stuck games, too many men, rules and shift figures
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
 // play (stage 6). Every shot and goal comes from play.
@@ -14,13 +16,14 @@ using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Maths;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr>");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N]");
     return 2;
 }
 
@@ -79,6 +82,35 @@ switch (args[0])
         Console.WriteLine($"Played {files.Count} games ({ticks} ticks) in {sw.Elapsed.TotalSeconds:0.0}s");
         return 0;
     }
+    case "soak":
+    {
+        var games = int.Parse(Opt(args, "--games") ?? "1000");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var results = new Soak[games];
+        System.Threading.Tasks.Parallel.For(0, games, k =>
+        {
+            var setup = ContractJson.ReadSetup(setups[k % setups.Count]);
+            setup.Seed = (uint)(setup.Seed * 2654435761u + (uint)k * 40503u + 1);
+            results[k] = Soak.Play(setup);
+        });
+        var ok = results.Where(r => r.Error == null).ToList();
+        double Mean(Func<Soak, double> f) => ok.Count == 0 ? 0 : ok.Average(f);
+        Console.WriteLine($"Soaked {games} games in {sw.Elapsed.TotalSeconds:0.0}s");
+        Console.WriteLine($"  stuck or failed      {results.Count(r => r.Error != null)}");
+        foreach (var r in results.Where(r => r.Error != null).Take(5)) Console.WriteLine($"    seed {r.Seed}: {r.Error}");
+        Console.WriteLine($"  too many men (½ s+) {ok.Sum(r => r.TooManyTicks)} in {ok.Count(r => r.TooManyTicks > 0)} games");
+        foreach (var r in ok.Where(r => r.TooManyNote != null).Take(4)) Console.WriteLine($"    seed {r.Seed}: {r.TooManyNote}");
+        Console.WriteLine($"  longest play without a whistle {ok.Max(r => r.LongestPlay):0}s (mean of game maxima {Mean(r => r.LongestPlay):0}s)");
+        Console.WriteLine($"  stoppages/game       {Mean(r => r.Stoppages):0.0}");
+        Console.WriteLine($"  offsides/game        {Mean(r => r.Offsides):0.00}   icings/game {Mean(r => r.Icings):0.00}");
+        Console.WriteLine($"  penalties/game       {Mean(r => r.Penalties):0.00}   PP/team {Mean(r => r.PpOpps) / 2:0.00}   PIM/team {Mean(r => r.Pim) / 2:0.00}");
+        Console.WriteLine($"  goals/game           {Mean(r => r.Goals):0.00}   shots/team {Mean(r => r.Shots) / 2:0.0}   OT {ok.Count(r => r.Overtime) / (double)Math.Max(1, ok.Count):P1}   SO {ok.Count(r => r.Shootout) / (double)Math.Max(1, ok.Count):P1}");
+        foreach (var g in ok.SelectMany(r => r.Why).GroupBy(w => w).OrderBy(g => g.Key)) Console.WriteLine($"    {g.Key,-44} {g.Count() / (double)ok.Count:0.00}/game");
+        Console.WriteLine($"  most shots by a team {ok.Max(r => r.MaxShots)} (games over 60: {ok.Count(r => r.MaxShots > 60)})");
+        Console.WriteLine($"  shift F {Mean(r => r.ForwardShift):0.0}s   D {Mean(r => r.DefenceShift):0.0}s");
+        return results.Any(r => r.Error != null) || ok.Any(r => r.TooManyTicks > 0) || ok.Any(r => r.MaxShots > 90) ? 1 : 0;
+    }
     case "verify":
     {
         using var f = File.OpenRead(args[1]);
@@ -96,4 +128,87 @@ switch (args[0])
     }
     default:
         return Usage();
+}
+
+/// <summary>One soak game's figures: anything stuck or illegal, and the rules counts.</summary>
+sealed class Soak
+{
+    public uint Seed;
+    public string? Error, TooManyNote;
+    public readonly List<string> Why = new List<string>();
+    public int MaxShots, TooManyTicks, Stoppages, Offsides, Icings, Penalties, PpOpps, Pim, Goals, Shots;
+    public double LongestPlay, ForwardShift, DefenceShift;
+    public bool Overtime, Shootout;
+
+    public static Soak Play(MatchSetup setup)
+    {
+        var s = new Soak { Seed = setup.Seed };
+        try
+        {
+            var m = new HockeyGM.Match.Sim.Match(setup);
+            var ai = new TeamAI(setup);
+            var input = new TickInput();
+            var playRun = 0;
+            var tooMany = new int[2];
+            var prevDelayed = (Side?)null;
+            while (!m.IsOver)
+            {
+                if (m.Tick >= MatchRunner.MaxTicks) throw new InvalidOperationException($"stuck at tick {m.Tick}, phase {m.Phase}");
+                input.Clear();
+                ai.Produce(m, input);
+                var wasPlay = m.Phase == MatchPhase.Play;
+                var prevCarrier = m.Puck.Carrier;
+                m.Step(input);
+                if (m.Phase == MatchPhase.Play) playRun++;
+                else
+                {
+                    if (wasPlay)
+                    {
+                        s.Stoppages++;
+                        if (m.Stoppage == StoppageReason.Icing) s.Why.Add("icing after " + (ai.LastPick[m.Puck.LastTouch] ?? "no pick"));
+                        if (m.Stoppage == StoppageReason.Offside) s.Why.Add(prevDelayed != null ? "offside: delayed, then touched" : prevCarrier >= 0 ? "offside: carried in" : "offside: passed in");
+                    }
+                    playRun = 0;
+                }
+                s.LongestPlay = Math.Max(s.LongestPlay, playRun / (double)CoreInfo.TickRate);
+                if (m.Phase != MatchPhase.Play) continue;
+                if (prevDelayed == null && m.DelayedOffside != null) s.Why.Add("delayed offside starts after " + (ai.LastPick[m.Puck.LastTouch] ?? "no pick"));
+                prevDelayed = m.DelayedOffside;
+                foreach (var side in new[] { Side.Home, Side.Away })
+                {
+                    var n = m.OnIce(side).Count(p => !p.IsGoalie && !p.Changing); // a man skating off is legal while he stays out of the play
+                    // A tick's lag as a penalty runs out is the bench reacting; half a second is too many men.
+                    tooMany[(int)side] = n > m.SkatersAllowed(side) ? tooMany[(int)side] + 1 : 0;
+                    if (tooMany[(int)side] == CoreInfo.TickRate / 2 && s.TooManyTicks++ == 0)
+                    {
+                        var t = m.Team(side);
+                        s.TooManyNote = $"tick {m.Tick} {side} {n}>{m.SkatersAllowed(side)} pulled {t.GoaliePulled} goalieOn {m.Players[t.Goalie].OnIce} box {t.Box.Count} shortBy {t.ShortBy} period {m.Period} " +
+                            string.Join(" ", m.OnIce(side).Where(p => !p.IsGoalie).Select(p => $"#{p.Index}{p.Setup.Pos}{(p.Changing ? "c" : "")}@{p.Position}"));
+                    }
+                }
+            }
+            s.Offsides = m.Home.Offsides + m.Away.Offsides;
+            s.Icings = m.Home.Icings + m.Away.Icings;
+            s.Penalties = m.PenaltyEvents.Count;
+            s.PpOpps = m.Home.PpOpps + m.Away.PpOpps;
+            s.Pim = m.Home.Pim + m.Away.Pim;
+            s.Goals = m.GoalEvents.Count;
+            s.Shots = m.Home.Shots + m.Away.Shots;
+            s.MaxShots = Math.Max(m.Home.Shots, m.Away.Shots);
+            s.Overtime = m.Period > setup.Rules.Periods;
+            s.Shootout = m.ShootoutScore.HomeTaken > 0;
+            double Mean(bool d)
+            {
+                var ps = m.Players.Where(p => !p.IsGoalie && (p.Setup.Pos == "D") == d && p.Shifts > 0).ToList();
+                return ps.Count == 0 ? 0 : ps.Sum(p => p.IceTicks) / (double)ps.Sum(p => p.Shifts) / CoreInfo.TickRate;
+            }
+            s.ForwardShift = Mean(false);
+            s.DefenceShift = Mean(true);
+        }
+        catch (Exception e)
+        {
+            s.Error = e.Message;
+        }
+        return s;
+    }
 }

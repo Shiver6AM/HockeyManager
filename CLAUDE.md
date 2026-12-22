@@ -73,7 +73,8 @@ rendered by Unity, talking to this server through a JSON MatchSetup / MatchResul
 The statistical sim keeps playing every unplayed game. Stages 1 (the contract), 2 (the core
 skeleton: tick loop, rink, state, recordings), 3 (physics: skating, puck, bodies, sticks,
 actions), 4 (Unity gray box, live mode, replay viewer; Unity project in `match/unity`), 5 (team AI:
-situations, roles, positioning, steering) and 6 (puck decisions, defensive plays, shots and the
-basic goalie) are built; see `match/README.md`. Stage 1:
+situations, roles, positioning, steering), 6 (puck decisions, defensive plays, shots and the
+basic goalie) and 7 (rules and game flow: offside, icing, penalties, line changes, the goalie
+pull, the shootout) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

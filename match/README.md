@@ -167,10 +167,72 @@ that in stage 11.
   on goal (28.8), 61.9 attempts (57), save % .908 (.901), 11.1 blocks (14). Assists (0.9 a goal
   against 1.7) and hits (12 against 22) are still low; power plays, penalties and empty nets wait
   for stage 7.
-- **Not yet:** defenders taking passing lanes, line changes as a carrier option (stage 7), the
-  full goalie (stage 10).
+- **Not yet:** defenders taking passing lanes, and the full goalie (stage 10). Line changes came
+  with stage 7 as a bench rule rather than a carrier option.
 
-## The core so far (stages 2 to 6)
+## Rules and game flow (stage 7)
+
+- **Offside** (`Sim/Match.Rules`): the puck is in the zone once it's fully over the blue line
+  and out once it's fully back over it. Carried in with a teammate already over the line: the
+  whistle goes at once. Passed or shot in: a delayed offside. The attackers keep their sticks
+  off the puck and skate out (the AI tags up just outside the line); it clears when the last one
+  is out, and an attacker who plays it first is offside. The faceoff goes to the neutral-zone
+  dot outside the line. The AI doesn't pass into the zone to a man who's already in it, and a
+  carrier holds up at the line until his teammates are back on side.
+- **Hybrid icing:** a puck shot, passed or dumped from behind centre by a team that isn't short,
+  that crosses the goal line untouched, is a race to the end-zone dots. A defender first (or a
+  tie) and it's icing, with a faceoff in the icing team's end and no change for them; an
+  attacker first and it's waved off. The AI counts that cost when passing up ice from its own half.
+- **Penalties:** contact and `discipline` (with the commissioner's penalty slider) decide
+  tripping (a poke that hits the man and trips him), hooking and holding (a defender riding a
+  carrier from behind), slashing and high-sticking (pokes and lifts), interference, boarding,
+  charging, roughing and cross-checking (body checks by how and when they land), delay of game
+  (straight over the glass from your own zone), and fighting majors after big hits (with the
+  fights slider). The whistle goes when the offending team touches the puck; until then it's a
+  delayed penalty and the other team pulls its goalie for an extra attacker. Minors run in the
+  box (only two at a time make a team short), a power-play goal ends the first minor (or the
+  first half of a double), and a goal against a delayed penalty wipes out its minor.
+- **Strength and units:** 5-on-5, power play and penalty kill units (5-on-4, 5-on-3 and 4-on-3
+  from `Lines`), 4-on-4 when both are short, 3-on-3 overtime (a penalty there adds a skater to the
+  other side). Goals carry EV, PP, SH or EN, and the box score has PIM, PP goals and
+  opportunities, and PP and SH points.
+- **The bench** (`Sim/Match.Bench`): each line has a shift length (forwards about 44 s, defence 50 s,
+  from the stat sim's figures) and ice time shares from `Tactics` usage (`pickEsLine`'s deficit
+  rule). Changes on the fly happen through the bench door: the man coming on steps out only as
+  the man going off steps in, forwards and defence change separately, somebody always stays back,
+  and nobody changes with the puck in his own zone, with the other team carrying it in his half,
+  during his own team's attack in the offensive zone, or with his own pass in flight in his
+  half. A tired line also changes at a stoppage. Special-teams units rotate about every minute.
+- **The goalie pull:** down one with 170 s left in the third, or down two with 240 s (the stat
+  sim's numbers), once his team has the puck in its attacking half. He skates to the bench and
+  the extra attacker from `Lines.extraAttacker` comes on.
+- **Faceoffs:** at the dot the stoppage calls for: centre after a goal, the end-zone dot on the
+  puck's side after a freeze, icing or penalty (in the offending team's end), the neutral-zone dot
+  after an offside, the nearest dot after a scrum. Centres take them (the best faceoff man if
+  not); wingers line up on the hash marks, defencemen behind.
+- **Whistles for a dead puck:** a puck pinned in a scrum along the boards, or one nobody goes for.
+  A goalie who picks up a loose puck with nobody near plays it to a teammate rather than freeze it.
+- **Shootout** (`Sim/Match.Shootout`): played out with physics, the shooters in `Lines.shootout`
+  order against the goalie, three rounds then sudden death. One on one, a shooter scores about
+  30% of the time, as in the NHL. The winner gets one goal; attempts are in the event log.
+- **Failure checks:** too many men (never more than the strength allows on the ice for half a
+  second, not counting a man on his way off), changes started when it isn't safe, shift lengths,
+  and offside and icing rates. `match-harness soak` plays 1,000 reseeded games in parallel and
+  reports stuck games, too many men, the longest run of play without a whistle, offsides and
+  icings by cause, penalties, power plays and shift lengths.
+- **Soak** (1,000 games, about 2.5 minutes on 24 cores): no stuck games, no too-many-men;
+  6.2 offsides and 5.7 icings a game, 2.8 power plays and 7.9 PIM a team, 2.9 goals and 28
+  shots a team (no team over 71), shifts of 46 s (forwards) and 49 s (defence). The longest run
+  of play without a whistle (12 minutes in one game, about 4.5 in a typical game's longest) is
+  longer than the NHL's.
+- **Tactics:** the `crash` offence used to send the carrier to the crease every time, and those
+  teams took 90 to 100 shots; now the carrier attacks the slot and the far man takes the net.
+- **Tuning knobs:** these rates are tuned, not fitted. `ShotQuality.Scale` sets how often shots
+  go in without changing how keen the AI is to shoot (`Decisions.JudgedScale`); `FoulScale`, the
+  penalty and fight sliders, `IcingCost` and `ShootNowCost` are the others. They're the natural
+  hooks for difficulty sliders later.
+
+## The core so far (stages 2 to 7)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core
@@ -182,9 +244,10 @@ that in stage 11.
 - **Determinism:** every random draw comes from the match seed; `Match.StateHash()` hashes a full
   snapshot. A recording stores the inputs and each tick's hash, so a replay on the same build
   checks itself tick by tick and points at the first tick that differs.
-- **Real so far:** periods, overtime by the setup's rules (3-on-3 or sudden death), the shootout's
-  place in the game, units from the lines and shift changes through the bench door, faceoffs
-  from the faceoff rating, and the full box score, events, game-winner, decisions and stars.
+- **Real so far:** periods, overtime by the setup's rules (3-on-3 or sudden death), the shootout
+  played out, units from the lines with shift timers and changes on the fly through the bench door,
+  faceoffs from the faceoff rating at the right dot, the rules of stage 7, and the full box score,
+  events, game-winner, decisions and stars.
 - **Physics (stage 3):**
   - *Skating:* top speed, acceleration, braking, lean (turn radius = v² / lean, so turns widen with
     speed) and pivot rate from `skating`; backward skating (`Backskate`) at 65% speed; energy, drained
@@ -204,5 +267,3 @@ that in stage 11.
 - **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
-- **Placeholders:** shift timers (stage 7), the shootout's attempts (stage 7), and where faceoffs
-  happen after a stoppage (always centre ice until stage 7).

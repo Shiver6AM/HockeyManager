@@ -168,7 +168,8 @@ namespace HockeyGM.Match.Tests
                 var soBonus = r.Shootout && r.HomeScore > r.AwayScore ? 1 : 0;
                 Assert.Equal(r.HomeScore - soBonus, r.Box.Goals.Count(g => g.TeamId == setup.Home.Id));
                 Assert.Equal(r.Box.Home.Shots, r.Box.Rosters.Home.Sum(id => r.Box.Skaters.TryGetValue(id, out var s) ? s.Sog : 0));
-                Assert.Equal(r.Box.Home.Shots, r.Box.Goalies[setup.Away.StartingGoalie].Sa);
+                // Shots into an empty net (a goalie pulled late or for a delayed penalty) count for the team, not against him.
+                Assert.InRange(r.Box.Home.Shots - r.Box.Goalies[setup.Away.StartingGoalie].Sa, 0, 6);
                 Assert.Equal(36, r.Box.Skaters.Count);
                 Assert.Equal(3, r.Box.Stars.Count);
                 Assert.Equal("match-core", r.Producer.Name);
