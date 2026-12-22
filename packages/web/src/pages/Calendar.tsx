@@ -211,7 +211,7 @@ function DayPanel({ c, day }: { c: Cal; day: number }) {
   const games = c.days[day] ?? [];
   const inSeason = c.phase !== 'offseason';
   const ahead = inSeason ? day - c.today : -1;
-  const busy = sim.running || sim.starting || !!L.simcast?.live;
+  const busy = sim.running || sim.starting || !!L.simcast?.live || L.playing.length > 0;
   const sorted = [...games].sort((a, b) => Number(b[1] === c.myTeamId || b[2] === c.myTeamId) - Number(a[1] === c.myTeamId || a[2] === c.myTeamId));
   const ms = c.milestones.filter((m) => m.day === day);
   return (

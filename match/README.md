@@ -461,6 +461,37 @@ They are the hooks for difficulty sliders.
 
 Recordings made with 0.12.1 or earlier don't replay in this version.
 
+## League games (stage 13, core 0.14.0)
+
+A manager plays his team's next scheduled game in the desktop app, and it counts. On the website: **Play** at the top
+of the league gives a one-time code. In the app: **League game**, the website's address, the code.
+
+- **Opening a game holds the league.** Nobody can sim until the result is in or the time is up (3 hours unless the
+  commissioner changes it); then the game is simmed as usual. Scheduled and all-ready advances wait and run afterwards,
+  through a server restart too. Opening it again gives the same setup, so quitting doesn't buy a new game, only the same one again.
+- **The result** is checked against the setup that was handed out (rosters, seed, difficulty, period length, version, goals
+  against scorers, one goalie decision a side) and booked when the day is simmed, by the same path as a simcast. It shows in the
+  standings, stats and box score, which says who played it. `server/src/play.ts`, `routers/play.ts`, `test/phase48.test.ts`.
+- **In the app** (`Runtime/League/LeagueAccount.cs`), a result is written to disk before it's sent, sent again at the next start if the
+  website is down, and set aside, not deleted, if the league refuses it. It uses `UnityWebRequest`: .NET's `HttpClient` can't
+  check certificates inside Unity, so every https address failed.
+- **The commissioner** sets who may play, the easiest level and shortest periods, and how long the league waits.
+
+Check the whole loop with a real server: `HockeyGM.exe -smoke <folder> -league <address> -code <code>` signs in, plays the
+first game offered and sends it.
+
+**A man who won't give up the puck** (`Match.Overheld`). Playing a league game by script showed that a person who only skated about
+with the puck kept it for 1,050 of 1,200 seconds. From 6 seconds, and fully by 14, the other side reads him: the first man closes
+right up, the nearest other man comes too wherever the puck is, a penalty kill stops sitting back, and sticks reach farther
+and win it more often. He now has it about two thirds of the time against pro (77% against superstar, still a lot), and a minute at the very longest. The AI rarely holds it that long:
+the 1,200 calibration games moved within noise (goals 3.08, shots 29.4), though the power play is now a hair under its bar (18.9%).
+
+What it doesn't do: injuries in played games, two people on opposite sides (the other team is always the AI), a web link that opens
+the app, or any weighting of played games in player development. Short periods mean fewer goals and shots in the stats, and
+players under 8 minutes a game fall outside the season assessment.
+
+Recordings made with 0.13.0 or earlier don't replay in this version.
+
 ## Players: models and motion (stage 9)
 
 - **Models.** `art/build_models.py` builds the skater, the goalie and both sticks in Blender and writes the

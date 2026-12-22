@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { advanceLeague, allHumansReady, cancelSim, jobView, simJob, startAdvance, summaryOf, type AdvanceSummary } from '../advance';
+import { advanceLeague, allHumansReady, cancelSim, jobView, simJob, startAdvance, summaryOf, type AdvanceSummary, type Scheduler } from '../advance';
+import type { Db } from '../db';
 import { publish } from '../events';
+import { heldGames } from '../play';
 import { simcastBlocking } from '../simcast';
 import { advancerProcedure, badRequest, commissionerProcedure, memberProcedure, router } from '../trpc';
 
@@ -9,6 +11,21 @@ const target = z.union([
   z.object({ days: z.number().int().min(1).max(400) }),
   z.object({ to: z.enum(['playoffs', 'end-of-season', 'next-season', 'trade-deadline', 'free-agency', 'training-camp']) }),
 ]);
+
+/** In a league that allows it, advance as soon as every manager is ready. */
+export async function advanceIfAllReady(ctx: { db: Db; scheduler: Scheduler }, leagueId: string): Promise<AdvanceSummary | null> {
+  const rows = await ctx.db.query<{ advance: { mode: string; daysPerTick?: number; advanceEarlyWhenAllReady?: boolean } }>(
+    'select advance from leagues where id = $1',
+    [leagueId],
+  );
+  const adv = rows[0]?.advance;
+  if (adv?.mode !== 'scheduled' || !adv.advanceEarlyWhenAllReady || !(await allHumansReady(ctx.db, leagueId))) return null;
+  // (Not while a game is being simcast or played: the league waits for it.)
+  if (simcastBlocking(leagueId) || (await heldGames(ctx.db, leagueId)).length) return null;
+  const advanced = await advanceLeague(ctx.db, leagueId, { days: adv.daysPerTick ?? 1 }, 'all-ready');
+  await ctx.scheduler.sync(leagueId);
+  return advanced;
+}
 
 export const simRouter = router({
   /** Commissioner-driven advance. Works in both modes (a manual override for scheduled leagues). */
@@ -57,19 +74,7 @@ export const simRouter = router({
       ctx.user.id,
     ]);
     publish(input.leagueId, { type: 'changed' });
-    let advanced: AdvanceSummary | null = null;
-    if (input.ready) {
-      const rows = await ctx.db.query<{ advance: { mode: string; daysPerTick?: number; advanceEarlyWhenAllReady?: boolean } }>(
-        'select advance from leagues where id = $1',
-        [input.leagueId],
-      );
-      const adv = rows[0].advance;
-      // (Not while a game is being simcast: the league waits for it.)
-      if (adv.mode === 'scheduled' && adv.advanceEarlyWhenAllReady && !simcastBlocking(input.leagueId) && (await allHumansReady(ctx.db, input.leagueId))) {
-        advanced = await advanceLeague(ctx.db, input.leagueId, { days: adv.daysPerTick ?? 1 }, 'all-ready');
-        await ctx.scheduler.sync(input.leagueId);
-      }
-    }
+    const advanced = input.ready ? await advanceIfAllReady(ctx, input.leagueId) : null;
     return { ready: input.ready, advanced };
   }),
 

@@ -153,6 +153,18 @@
 .list-button { font-size: 24px; height: 52px; -unity-text-align: middle-left; padding-left: 18px; margin-bottom: 4px; border-radius: 6px; background-color: #131e33; }
 .list-button:hover, .list-button:focus { background-color: #2a3b5c; color: white; }
 
+/* ---------------------------------------------------------------- league games */
+
+.league { flex-shrink: 1; }
+.league-note { font-size: 20px; color: #7ee2a8; white-space: normal; min-height: 30px; margin-top: 12px; flex-shrink: 0; }
+.league-note.trouble { color: #fbbf24; }
+.league-field { max-width: 620px; }
+.league-card { flex-direction: row; align-items: center; padding: 18px 22px; margin-bottom: 10px; background-color: #131e33; border-radius: 10px; }
+.league-words { flex-grow: 1; flex-shrink: 1; }
+.league-game { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 30px; color: #f5f8fc; margin-bottom: 4px; }
+.league-card .setting { height: 54px; }
+.league-card .setting-label { width: 150px; }
+
 /* ---------------------------------------------------------------- the box score */
 
 .report { flex-shrink: 1; }

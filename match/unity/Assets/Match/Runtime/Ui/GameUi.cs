@@ -1,7 +1,9 @@
 #nullable enable
+using HockeyGM.Match.Sim;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using CoreMatch = HockeyGM.Match.Sim.Match;
 
 namespace HockeyGM.Game
 {
@@ -19,10 +21,12 @@ namespace HockeyGM.Game
 
         public HudView Hud { get; private set; } = null!;
         public Screens Screens { get; private set; } = null!;
+        public LeagueAccount Account { get; private set; } = null!;
+        private CoreMatch? _kept;
         public VisualElement Root { get; private set; } = null!;
 
         /// <summary>The interface on screen, opened at the main menu.</summary>
-        public static GameUi Attach(MatchApp app)
+        public static GameUi Attach(MatchApp app, LeagueAccount? account = null)
         {
             var go = new GameObject("Interface");
             go.SetActive(false);
@@ -31,22 +35,24 @@ namespace HockeyGM.Game
             doc.panelSettings = Resources.Load<PanelSettings>("UI/Panel");
             var ui = go.AddComponent<GameUi>();
             go.SetActive(true);
-            ui.Build(app, doc.rootVisualElement);
+            ui.Build(app, doc.rootVisualElement, account);
             app.StartDemo();
             ui.Screens.Go(Screens.Page.Main);
+            _ = ui.Account.Send(); // a result that couldn't be sent last time
             return ui;
         }
 
         /// <summary>Make everything under <paramref name="root"/> (a test gives its own, without a panel).</summary>
-        public void Build(MatchApp app, VisualElement root)
+        public void Build(MatchApp app, VisualElement root, LeagueAccount? account = null)
         {
+            Account = account ?? new LeagueAccount(null);
             _app = app;
             Root = root;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Match"));
             root.AddToClassList("root");
             root.pickingMode = PickingMode.Ignore;
             Hud = new HudView(root);
-            Screens = new Screens(root, app, Teams.Load(MatchApp.FixturesDir()));
+            Screens = new Screens(root, app, Teams.Load(MatchApp.FixturesDir()), Account);
         }
 
         private void Update()
@@ -67,6 +73,14 @@ namespace HockeyGM.Game
         /// <summary>One frame: what the game is doing decides what shows.</summary>
         public void Tick(float dt)
         {
+            Account.Tick();
+            if (_app.League != null && _app.Match is { IsOver: true } done && !ReferenceEquals(done, _kept))
+            {
+                // A league's game is over: its result goes to disk at once, and then to the league.
+                _kept = done;
+                Account.Keep(_app.League, ResultBuilder.Build(done));
+                _ = Account.Send();
+            }
             if (_app.Current == MatchApp.Mode.Live && Screens.Open == Screens.Page.None && _app.Match != null)
             {
                 _over = _app.Match.IsOver ? _over + dt : 0;

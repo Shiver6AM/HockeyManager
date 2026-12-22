@@ -2,6 +2,7 @@
 import { upcomingGames } from '@hockey-gm/sim-core';
 import { z } from 'zod';
 import { isSimming, mutateLeague } from '../advance';
+import { heldGames } from '../play';
 import { controlSimcast, simcastSummary, simcastView, startSimcast } from '../simcast';
 import { readLeague } from '../state';
 import { badRequest, memberProcedure, router } from '../trpc';
@@ -31,7 +32,9 @@ export const simcastRouter = router({
 
   start: memberProcedure.input(z.object({ gameId: z.number().int() })).mutation(async ({ ctx, input }) => {
     if (isSimming(input.leagueId)) throw badRequest('The league is simming right now');
-    return mutateLeague(ctx.db, input.leagueId, (L) => {
+    return mutateLeague(ctx.db, input.leagueId, async (L, q) => {
+      const playing = (await heldGames(q, input.leagueId)).find((g) => g.gameId === input.gameId);
+      if (playing) throw badRequest(`${playing.by} is playing this game. You can watch it here once it's in.`);
       try {
         return startSimcast(L, input.leagueId, input.gameId, { id: ctx.user.id, name: ctx.user.displayName });
       } catch (e) {

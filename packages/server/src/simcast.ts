@@ -183,6 +183,7 @@ function describe(L: League, e: PlayEvent, playoff: boolean, cities: { home: str
   }
 }
 
+/** (The caller checks that nobody is playing this game himself.) */
 export function startSimcast(L: League, leagueId: string, gameId: number, host: { id: string; name: string }) {
   if (simcastBlocking(leagueId)) throw new Error('A game is already being simcast. Join it from the top of the screen.');
   const { game, result, events } = presimGame(L, gameId);

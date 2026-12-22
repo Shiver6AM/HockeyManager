@@ -142,4 +142,39 @@ alter table box_scores alter column box drop not null;
 alter table leagues add column archive_z bytea;
 `,
   ],
+  [
+    // Games managers play in the desktop app: the codes that sign the app in (hashed), and
+    // each game someone has opened, with the setup it was given (Brotli) until it's over.
+    '008_played_games',
+    `
+create table link_codes (
+  code_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+create table played_games (
+  league_id text not null references leagues(id) on delete cascade,
+  season integer not null,
+  game_id integer not null,
+  day integer not null,
+  user_id text not null references users(id) on delete cascade,
+  team_id text not null,
+  side text not null,
+  difficulty text not null,
+  status text not null,
+  deadline timestamptz not null,
+  starts integer not null default 1,
+  setup bytea,
+  created_at timestamptz not null default now(),
+  finished_at timestamptz,
+  primary key (league_id, season, game_id)
+);
+
+create index played_games_open on played_games (league_id) where status = 'open';
+
+alter table link_codes enable row level security;
+alter table played_games enable row level security;
+`,
+  ],
 ];

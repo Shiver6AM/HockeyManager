@@ -343,7 +343,7 @@ Built; see [match/README.md](../match/README.md#difficulty-and-teammate-support-
   the sim's), teammates ignoring you.
 - **Exit:** at each difficulty, a scripted player gets results in the expected range.
 
-### Stage 13: HockeyManager integration
+### Stage 13: HockeyManager integration (done)
 
 See "Changes to HockeyManager" below for the server and web side.
 
@@ -351,6 +351,8 @@ See "Changes to HockeyManager" below for the server and web side.
   upload the MatchResult. If the upload fails, keep the result and retry.
 - **Exit:** a manager picks a scheduled game in the web app, plays it in the desktop app, and
   it shows up in standings, stats and box scores like a simmed game.
+- Left out: injuries in played games, how much played games count toward development, and a web link that
+  opens the app (it needs an installer: stage 15).
 
 ### Stage 14: Presentation
 

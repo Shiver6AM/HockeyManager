@@ -5,6 +5,7 @@ import { dayLabel, gaa, signed, svPct, toi } from '../format';
 import { useSort } from '../sort';
 import { useTRPC, type Outputs } from '../trpc';
 import { useLeague } from './LeagueLayout';
+import { LEVELS } from '../levels';
 import { TeamTag } from '../components/TeamTag';
 
 type Box = Outputs['data']['boxScore'];
@@ -34,6 +35,11 @@ export function BoxScorePage() {
             <p className="text-xs font-semibold tracking-widest text-ice-400 uppercase">{tag}</p>
             <p className="text-sm text-ice-300">{dayLabel(L.season, g.day, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             {g.seriesId && <Badge tone="bad">Playoffs · Game {g.gameNumber}</Badge>}
+            {g.playedBy && (
+              <p className="mt-1 text-xs text-ice-300">
+                Played by {g.playedBy.by} for {g[g.playedBy.side].city} on {LEVELS[g.playedBy.difficulty] ?? g.playedBy.difficulty}
+              </p>
+            )}
           </div>
           <ScoreSide team={g.home} score={g.homeScore} label="Home" right />
         </div>

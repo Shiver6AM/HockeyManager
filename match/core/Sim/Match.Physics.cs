@@ -158,6 +158,18 @@ namespace HockeyGM.Match.Sim
             if (spec.IsShot) StartShot(p);
         }
 
+        /// <summary>One man can hold the puck this long (seconds) before the other side starts to read him.</summary>
+        public const double ReadAfter = 6;
+        /// <summary>By this long (seconds) they have him read, and every stick goes for where the puck will be.</summary>
+        public const double ReadBy = 14;
+
+        /// <summary>
+        /// How well the defending side has read a man who won't give the puck up, 0 to 1. The AI moves it long before
+        /// this matters; without it a person could skate in circles with the puck all night.
+        /// </summary>
+        public double Overheld => Puck.Carrier < 0 || _players[Puck.Carrier].IsGoalie || Phase != MatchPhase.Play ? 0
+            : Math.Max(0, Math.Min(1, (Puck.CarryTicks * CoreInfo.Dt - ReadAfter) / (ReadBy - ReadAfter)));
+
         /// <summary>A poke check or stick lift while it's live (body checks land in <see cref="Collide"/>).</summary>
         private void Defend(PlayerState p)
         {
@@ -167,7 +179,7 @@ namespace HockeyGM.Match.Sim
             {
                 case ActionKind.PokeCheck:
                 {
-                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet || Shielded(p))
+                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 + 0.35 * Overheld || Puck.Position.Z > StickHeight || Puck.InNet || Shielded(p))
                     {
                         // Missed the puck and caught the man.
                         if (Puck.Carrier >= 0 && _players[Puck.Carrier] is PlayerState man && man.Side != p.Side && !man.IsGoalie && Vec2.Distance(p.Blade, man.Position) < 0.55)
@@ -188,6 +200,7 @@ namespace HockeyGM.Match.Sim
                         // A puck on the move is harder to poke; a protected one harder still.
                         if (c.Intent.Has(IntentButtons.Stick)) chance *= 1 - 0.45 * Math.Min(1, c.BladeVelocity.Length / FullStroke);
                         if (c.Intent.Has(IntentButtons.Protect)) chance *= 0.6;
+                        chance += (0.9 - chance) * Overheld;
                         if (!_rng.Chance(chance)) return;
                         KnockLoose(c.Velocity + away * 4.0, p.Index);
                     }
@@ -219,7 +232,8 @@ namespace HockeyGM.Match.Sim
                     if (Puck.Carrier == target.Index)
                     {
                         var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Setup.Skater?.Handling ?? 50));
-                        if (_rng.Chance(Math.Max(0.15, Math.Min(0.85, chance)))) KnockLoose(target.Velocity * 0.6, p.Index);
+                        chance = Math.Max(0.15, Math.Min(0.85, chance));
+                        if (_rng.Chance(chance + (0.9 - chance) * Overheld)) KnockLoose(target.Velocity * 0.6, p.Index);
                     }
                     return;
                 }

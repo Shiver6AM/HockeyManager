@@ -139,11 +139,33 @@ export function HeaderActions() {
       📺 Simcast
     </Link>
   ) : null;
-  const castBlocks = !!cast?.live;
+  const game = L.playing[0];
+  const playButton = game ? (
+    <Link
+      to={`/league/${L.id}/play`}
+      title={`${L.playing.map((p) => `${p.by} is playing ${p.team.city}'s game`).join(', ')}. The league waits until ${new Date(game.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} at the latest.`}
+      className="inline-flex items-center gap-1.5 rounded-lg bg-goal px-3 py-1.5 text-sm font-bold whitespace-nowrap text-white shadow transition hover:brightness-110"
+    >
+      <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+      {game.mine ? 'Your game is on' : `${game.by} is playing`}
+      <span className="rounded bg-black/20 px-1 text-[11px] font-semibold">{game.team.abbr}</span>
+    </Link>
+  ) : inSeason && L.myTeamId ? (
+    <Link
+      to={`/league/${L.id}/play`}
+      title="Play your team's next game yourself in the desktop app"
+      className="inline-flex items-center gap-1.5 rounded-lg bg-rink-800 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-ice-100 ring-1 ring-rink-600 transition hover:bg-rink-700"
+    >
+      🎮 Play
+    </Link>
+  ) : null;
+  const castBlocks = !!cast?.live || !!game;
+  const blockedBy = game ? `${game.by} is playing a game from this day: the league can sim once it's in` : 'A game is being simcast: the league can sim once it ends';
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {deadlineChip}
       {simcastButton}
+      {playButton}
       {L.myTeamId && (
         <button
           onClick={() => ready.mutate({ leagueId: L.id, ready: !L.myReady })}
@@ -168,7 +190,7 @@ export function HeaderActions() {
             onClick={() => go(primary.target)}
             disabled={busy || castBlocks}
             className="rounded-l-lg bg-blueline px-3 py-1.5 text-sm font-bold whitespace-nowrap text-white shadow hover:bg-blue-500 disabled:opacity-60"
-            title={castBlocks ? 'A game is being simcast: the league can sim once it ends' : sim.running ? 'The league is simming' : L.isCoCommissioner ? 'Co-commissioner: advance the league' : 'Advance the league'}
+            title={castBlocks ? blockedBy : sim.running ? 'The league is simming' : L.isCoCommissioner ? 'Co-commissioner: advance the league' : 'Advance the league'}
           >
             {sim.running ? 'Simming…' : `▶ ${primary.label}`}
           </button>

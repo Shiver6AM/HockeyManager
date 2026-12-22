@@ -38,6 +38,7 @@ import { assetList, deliver, deliverAll, humanTeams, tradePlayers, type Notice }
 import { extractBoxScores, forgetLeague, loadForUpdate, saveLeague } from './state';
 import { endSimcast } from './simcast';
 import { simcastBlocking } from './simcast';
+import { GameHeldError, heldGames, throwIfHeld } from './play';
 import { publish } from './events';
 
 export type AdvanceTarget = { days: number } | { to: 'playoffs' | 'end-of-season' | 'next-season' | 'trade-deadline' | 'free-agency' | 'training-camp' };
@@ -215,7 +216,11 @@ export async function startAdvance(
 ): Promise<{ job: SimJob; finished: Promise<SimJob> }> {
   if (isSimming(leagueId)) throw new Error('The league is already simming');
   if (simcastBlocking(leagueId)) throw new Error('A game is being simcast. The league can sim once it ends (or its host ends it).');
-  const first = await db.tx(async (q) => loadForUpdate(q, leagueId));
+  const first = await db.tx(async (q) => {
+    const loaded = await loadForUpdate(q, leagueId);
+    await throwIfHeld(q, leagueId); // (someone is playing one of the day's games: the league waits for it)
+    return loaded;
+  });
   const L = first.league;
   ensureLeagueLife(L);
   checkTarget(L, target);
@@ -642,6 +647,8 @@ export async function allHumansReady(db: Db, leagueId: string): Promise<boolean>
  */
 export class Scheduler {
   private jobs = new Map<string, Cron>();
+  /** Advances put off while a game is being played, each with a timer for its deadline. */
+  private owed = new Map<string, ReturnType<typeof setTimeout>>();
   constructor(
     private db: Db,
     private log: (msg: string) => void = () => {},
@@ -662,22 +669,59 @@ export class Scheduler {
             this.log(`[schedule] ${r.id}: caught up a missed advance, day ${res.fromDay} -> ${res.toDay}`);
           }
         } catch (e) {
+          if (e instanceof GameHeldError) this.waitFor(r.id, e.until);
           this.log(`[schedule] ${r.id}: catch-up failed: ${(e as Error).message}`);
         }
       }
+      else if (r.next_advance_at) {
+        // An advance was waiting for a game when the server stopped: it still is.
+        const until = (await heldGames(this.db, r.id)).at(-1)?.deadline;
+        if (until && Math.abs(until.getTime() - new Date(r.next_advance_at).getTime()) < 1000) this.waitFor(r.id, until);
+      }
       await this.sync(r.id);
+    }
+  }
+
+  /** Do this advance once the games being played are in, or at their deadline. */
+  private waitFor(leagueId: string, until: Date) {
+    clearTimeout(this.owed.get(leagueId));
+    // (setTimeout can't count past 24 days; a hold is hours.)
+    const t = setTimeout(() => void this.settled(leagueId), Math.max(0, until.getTime() - Date.now()) + 1000);
+    t.unref();
+    this.owed.set(leagueId, t);
+  }
+
+  /** A game being played has come in or been given up: run the advance that was waiting for it. */
+  async settled(leagueId: string) {
+    if (!this.owed.has(leagueId)) return;
+    clearTimeout(this.owed.get(leagueId));
+    this.owed.delete(leagueId);
+    try {
+      const adv = (await this.db.query<{ advance: AdvanceMode }>('select advance from leagues where id = $1', [leagueId]))[0]?.advance;
+      if (adv?.mode !== 'scheduled') return;
+      const r = await advanceLeague(this.db, leagueId, { days: adv.daysPerTick }, 'schedule');
+      this.log(`[schedule] ${leagueId}: day ${r.fromDay} -> ${r.toDay}, after a played game`);
+    } catch (e) {
+      if (e instanceof GameHeldError) this.waitFor(leagueId, e.until);
+      this.log(`[schedule] ${leagueId}: ${(e as Error).message}`);
+    } finally {
+      await this.recordNext(leagueId).catch(() => {});
     }
   }
 
   stop() {
     for (const j of this.jobs.values()) j.stop();
     this.jobs.clear();
+    for (const t of this.owed.values()) clearTimeout(t);
+    this.owed.clear();
   }
 
   /** Stop a league's schedule without touching the database (the league is being deleted). */
   forget(leagueId: string) {
     this.jobs.get(leagueId)?.stop();
     this.jobs.delete(leagueId);
+    clearTimeout(this.owed.get(leagueId));
+    this.owed.delete(leagueId);
   }
 
   async sync(leagueId: string) {
@@ -694,6 +738,7 @@ export class Scheduler {
         const r = await advanceLeague(this.db, leagueId, { days: adv.daysPerTick }, 'schedule');
         this.log(`[schedule] ${leagueId}: day ${r.fromDay} -> ${r.toDay} (${r.games} games)`);
       } catch (e) {
+        if (e instanceof GameHeldError) this.waitFor(leagueId, e.until);
         this.log(`[schedule] ${leagueId}: ${(e as Error).message}`);
       } finally {
         // (The server may be shutting down by the time a slow tick ends.)
@@ -709,7 +754,9 @@ export class Scheduler {
   }
 
   private async recordNext(leagueId: string) {
-    await this.db.query('update leagues set next_advance_at = $1 where id = $2', [this.nextRun(leagueId), leagueId]);
+    // While an advance waits for a game being played, the next one is due at that game's deadline (or sooner).
+    const until = this.owed.has(leagueId) ? (await heldGames(this.db, leagueId)).at(-1)?.deadline : undefined;
+    await this.db.query('update leagues set next_advance_at = $1 where id = $2', [until ?? this.nextRun(leagueId), leagueId]);
   }
 }
 

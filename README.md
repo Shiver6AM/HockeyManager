@@ -167,6 +167,11 @@ day to see them all), your team's games and results at a glance, and the key dat
 playoffs, each round as it starts), followed by the offseason stages in order. Advancers can
 **sim to any date**: it stops the morning of that day, before its games.
 
+**Play it yourself.** Any manager can play his team's next game in the 3D desktop app (🎮 *Play*
+at the top): get a code, sign the app in, play. The league waits for the result, which counts in
+the standings and stats when the day is simmed. The commissioner sets the easiest level, the
+shortest periods and how long the league waits, or turns it off. See `match/README.md`.
+
 **Simcast.** Any manager can watch one of the next game day's games live (📺 *Simcast* in
 the top bar): a rink with every shot where it was taken (goals, saves, misses and blocks
 in each team's color), the home team's logo at center ice, a scoreboard and a running

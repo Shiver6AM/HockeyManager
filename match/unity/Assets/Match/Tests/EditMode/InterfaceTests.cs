@@ -153,7 +153,7 @@ namespace HockeyGM.Game.Tests
         public void EscPausesAndEveryScreenLeadsBack()
         {
             _ui.Screens.Go(Screens.Page.Main);
-            foreach (var page in new[] { Screens.Page.Matchup, Screens.Page.Design, Screens.Page.Replays, Screens.Page.Settings, Screens.Page.Controls })
+            foreach (var page in new[] { Screens.Page.Matchup, Screens.Page.League, Screens.Page.Design, Screens.Page.Replays, Screens.Page.Settings, Screens.Page.Controls })
             {
                 _ui.Screens.Go(page);
                 Assert.That(_ui.Root.Q<Label>(className: page == Screens.Page.Design ? "studio-name" : "title"), Is.Not.Null, page.ToString());

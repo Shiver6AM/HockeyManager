@@ -1,4 +1,5 @@
 import { cleanSliders, createLeague, describeAsset, offerDaysLeft, FA_DAYS, faDayOf, fantasyOnClock, lotteryShowLength, RESIGN_DAYS, SIM_SLIDERS, slider, tradeDeadline, type AdvanceMode, type League, type SimSlider } from '@hockey-gm/sim-core';
+import { heldGames } from '../play';
 import { simcastSummary } from '../simcast';
 import { publish } from '../events';
 import { TRPCError } from '@trpc/server';
@@ -136,6 +137,14 @@ export const leaguesRouter = router({
       stageLabel: stageLabel(L),
       /** A game being simcast right now (the league can't sim until it ends). */
       simcast: simcastSummary(input.leagueId),
+      /** Games being played in the desktop app right now (the league waits for them). */
+      playing: (await heldGames(ctx.db, input.leagueId)).map((g) => ({
+        gameId: g.gameId,
+        by: g.by,
+        mine: g.userId === ctx.user.id,
+        team: teamInfo(L.teams[g.teamId]),
+        until: g.deadline,
+      })),
       /** Offseason stage and, during the re-signing week, which day it is. */
       offseasonStage: L.offseason?.stage ?? null,
       resignDay: L.offseason?.stage === 're-sign' ? (L.offseason.resignDay ?? RESIGN_DAYS) : null,

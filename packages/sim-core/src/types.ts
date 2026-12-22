@@ -279,6 +279,21 @@ export interface LeagueSettings {
   tradeReview?: 'none' | 'commissioner';
   /** Last regular-season day on which trades are allowed (default: ~78% of the season). */
   tradeDeadlineDay?: number;
+  /** Rules for games managers play themselves in the desktop app (see playableRules in match.ts). */
+  playable?: Partial<PlayableRules>;
+}
+
+/** The commissioner's rules for games managers play themselves. */
+export interface PlayableRules {
+  on: boolean;
+  /** The easiest level a league game may be played on. */
+  minDifficulty: 'rookie' | 'pro' | 'allstar' | 'superstar';
+  /** The shortest periods, in minutes. A short game has fewer goals and shots than a simmed one. */
+  minMinutes: number;
+  /** How long the league waits for a game being played before it can sim it instead. */
+  hours: number;
+  /** May a manager play against another manager's team (which the AI then plays)? */
+  versusManagers: boolean;
 }
 
 export type Strength = 'EV' | 'PP' | 'SH' | 'EN';
@@ -481,6 +496,8 @@ export interface GameSummary {
    * its own table once the game is saved): for team stats and trends.
    */
   teams?: { home: TeamGameTotals; away: TeamGameTotals };
+  /** Set when a manager played this game himself: who, for which side, and on what level. */
+  played?: { by: string; side: 'home' | 'away'; difficulty: string };
 }
 
 /** One team's totals for one game. */

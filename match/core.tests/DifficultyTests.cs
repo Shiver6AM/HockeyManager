@@ -30,6 +30,50 @@ namespace HockeyGM.Match.Tests
             return s;
         }
 
+        /// <summary>
+        /// A person who only skates about with the puck, never passing or shooting: he once had it for 1,050 of
+        /// a game's 1,200 seconds, and the other team had no shots. A league's game mustn't be won like that.
+        /// </summary>
+        [Theory]
+        [InlineData("pro", 54)] // round in a small square
+        [InlineData("pro", 1500)] // up and down the rink and into the corners
+        [InlineData("superstar", 1500)]
+        public void NobodyKeepsThePuckAllNight(string level, int turnEvery)
+        {
+            var ways = new[] { new Vec2(1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(-1, 0) };
+            double his = 0, longest = 0, all = 0;
+            var against = 0;
+            for (uint k = 0; k < 3; k++)
+            {
+                var setup = Setup(level, k);
+                setup.Rules.PeriodSeconds = 300;
+                var m = new Sim.Match(setup);
+                var ai = new TeamAI(m);
+                var person = new PersonControl(ai, Side.Home);
+                var run = 0.0;
+                while (!m.IsOver)
+                {
+                    person.Choose(m, false);
+                    var input = new TickInput();
+                    person.Produce(m, person.Controlled >= 0 ? new PadState { Move = ways[m.Tick / turnEvery % 4] } : default, input);
+                    m.Step(input);
+                    if (m.Phase != MatchPhase.Play) { run = 0; continue; }
+                    all += CoreInfo.Dt;
+                    var c = m.Puck.Carrier;
+                    if (c < 0) continue;
+                    if (m.Players[c].Side == Side.Away) { run = 0; continue; }
+                    his += CoreInfo.Dt;
+                    run += CoreInfo.Dt;
+                    longest = Math.Max(longest, run);
+                }
+                against += m.Away.Shots;
+            }
+            _out.WriteLine($"{level} {turnEvery}: he has it {his / all:P0} of the time, {longest:0} s at the longest, {against} shots against in 3 games");
+            Assert.True(his / all < 0.78, $"{his / all:P0}");
+            Assert.True(longest < 75, $"{longest:0} s");
+            Assert.True(against >= 9, $"{against} shots");
+        }
+
         [Fact]
         public void OnlyTheTeamAgainstAPersonPlaysAtTheLevel()
         {
