@@ -339,11 +339,16 @@ namespace HockeyGM.Season
                         if (t.Controller.Kind == "human") new Manager(L, t, rng, now, log).Turn();
                 }
                 var games = "[]";
+                var before = new Notices(L);
+                var played = new List<ScheduledGame>();
+                var phases = new List<string>();
                 var summer = L.Phase == "offseason";
                 var d = L.Offseason?.Stage == "draft" ? L.Offseason.Draft : null;
                 if (!summer)
                 {
-                    var played = LeagueYear.Days(L, 1).Games;
+                    var day = LeagueYear.Days(L, 1);
+                    played = day.Games;
+                    phases = day.PhaseChanges;
                     games = List(played);
                     foreach (var g in played) g.Result!.Box = null;
                 }
@@ -353,7 +358,12 @@ namespace HockeyGM.Season
                 {
                     var r = Offseason.Step(L, !Has("managed") || L.Season % 2 == 0, now);
                     log.Add($"{r.From} to {r.To}: {r.Note}");
+                    phases.Add(r.To);
                 }
+                var (team, all) = before.Since(played, phases);
+                foreach (var n in team) log.Add($"{n.TeamId} is told ({n.Kind}, {n.Link}{string.Concat(n.Players.Select(p => $", {p.Id} {p.Name}"))}): {n.Text}");
+                log.AddRange(all.Select(x => $"All are told: {x}"));
+                log.Add(Calendar.Label(L, now));
                 var said = Json(w => w.List(log, (x, s) => x.Value(s)));
                 yield return (name, $"[{said},{games},{List(Last(L.Transactions, 60))},{List(Last(L.News, 30))},{List(Last(L.Trades, 8))}]");
                 // (During the draft there's a step for each pick: a look at everything now and then will do.)

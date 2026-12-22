@@ -4336,6 +4336,8 @@ namespace HockeyGM.Season
         public List<SkillsCoach>? SkillsCoaches;
         /// <summary>The goalie coach.</summary>
         public SkillsCoach? GoalieCoach;
+        /// <summary>This week's practice plan, so a league plays on the same after a restart: who and what (coach, player and skill), and a hash of what it was made for.</summary>
+        public TeamPractice? Practice;
         /// <summary>Games each forward line / defense pair (sorted ids joined by "|") has played together recently.</summary>
         public JsMap<double>? Chemistry;
 
@@ -4375,6 +4377,7 @@ namespace HockeyGM.Season
                     case "scouts": if (r.Null()) r.Note("null"); else o.Scouts = r.List(static r => Scout.Read(r)); break;
                     case "skillsCoaches": if (r.Null()) r.Note("null"); else o.SkillsCoaches = r.List(static r => SkillsCoach.Read(r)); break;
                     case "goalieCoach": if (r.Null()) r.Note("null"); else o.GoalieCoach = SkillsCoach.Read(r); break;
+                    case "practice": if (r.Null()) r.Note("null"); else o.Practice = TeamPractice.Read(r); break;
                     case "chemistry": if (r.Null()) r.Note("null"); else o.Chemistry = r.Map(static r => r.Number()); break;
                     default: o.Keep(key, r); break;
                 }
@@ -4406,6 +4409,7 @@ namespace HockeyGM.Season
             if (Market != null) { w.Key("market"); w.Value(Market.Value); }
             w.Key("name"); w.Value(Name);
             if (Owner != null) { w.Key("owner"); Owner.Write(w); }
+            if (Practice != null) { w.Key("practice"); Practice.Write(w); }
             if (Prospects != null) { w.Key("prospects"); w.List(Prospects, static (w, x) => { w.Value(x); }); }
             w.Key("roster"); w.List(Roster, static (w, x) => { w.Value(x); });
             if (Scouts != null) { w.Key("scouts"); w.List(Scouts, static (w, x) => { x.Write(w); }); }
@@ -4689,6 +4693,37 @@ namespace HockeyGM.Season
             w.Key("ppg"); w.Value(Ppg);
             w.Key("ppo"); w.Value(Ppo);
             w.Key("sog"); w.Value(Sog);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    public sealed partial class TeamPractice : JsObject
+    {
+        public double Key;
+        public List<string> Work = new();
+
+        public static TeamPractice Read(JsReader r)
+        {
+            var o = new TeamPractice();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "key": o.Key = r.Number(); seen |= 1UL << 0; break;
+                    case "work": o.Work = r.List(static r => r.String()); seen |= 1UL << 1; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 2) - 1) r.Missing(seen, "key", "work");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("key"); w.Value(Key);
+            w.Key("work"); w.List(Work, static (w, x) => { w.Value(x); });
             WriteKept(w);
             w.EndObject();
         }

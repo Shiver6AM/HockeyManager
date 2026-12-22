@@ -57,5 +57,47 @@ namespace HockeyGM.Game.Tests
             Assert.That(i, Is.EqualTo(wanted.Length));
             Debug.Log($"A year of a league in {clock.Elapsed.TotalSeconds:0.0} s");
         }
+
+        /// <summary>
+        /// A solo league here: made, moved on, closed and opened again, with the box scores and the lock on its folder, which lean
+        /// on the runtime's files, compression and threads. The rest of what saves do is tested in season/core.tests.
+        /// </summary>
+        [Test]
+        public void ASoloLeagueIsKeptAndPlaysOn()
+        {
+            var path = Path.Combine(Path.GetTempPath(), "hockeygm-unity-" + System.Guid.NewGuid().ToString("N"));
+            // (Waiting here for work that ends on this thread would wait for ever, so it's all done on another.)
+            T Wait<T>(System.Func<System.Threading.Tasks.Task<T>> f) => System.Threading.Tasks.Task.Run(f).GetAwaiter().GetResult();
+            try
+            {
+                var saves = new SaveFolder(path);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                string id;
+                double game;
+                using (var league = saves.Create(new NewLeague { Seed = 9, Name = "My league", Start = "season" }, "HAL"))
+                {
+                    Debug.Log($"A new league in {clock.Elapsed.TotalSeconds:0.0} s");
+                    id = league.Id;
+                    var end = Wait(() => league.Advance(AdvanceTarget.For(5)));
+                    Assert.That((end.Status, end.Day), Is.EqualTo(("done", 5d)));
+                    Assert.That(() => saves.Open(id), Throws.TypeOf<SaveException>().With.Message.Contains("open already"));
+                }
+                clock.Restart();
+                using (var league = saves.Open(id))
+                {
+                    Debug.Log($"Opened in {clock.Elapsed.TotalSeconds:0.0} s");
+                    var o = Wait(league.Overview);
+                    Assert.That((o.Name, o.Day, o.MyTeam.Id), Is.EqualTo(("My league", 5d, "HAL")));
+                    game = Wait(() => league.Read(L => L.Schedule.First(g => g.Result != null).Id));
+                    Assert.That(Wait(() => league.BoxScore(2026, game)), Is.Not.Null);
+                    Assert.That(Wait(() => league.Advance(AdvanceTarget.For(5))).Status, Is.EqualTo("done"));
+                }
+                Assert.That(saves.List().Single().About.TeamId, Is.EqualTo("HAL"));
+            }
+            finally
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+            }
+        }
     }
 }
