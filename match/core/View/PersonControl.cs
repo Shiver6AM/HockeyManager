@@ -21,7 +21,7 @@ namespace HockeyGM.Match.View
         private PadControl _pad = new PadControl();
         private int _released = -1;
         private int _passer = -1, _passTo = -1, _passTick;
-        private bool _away, _called, _shootBefore;
+        private bool _away, _called, _shootBefore, _drawing;
 
         public PersonControl(TeamAI? ai, Side side)
         {
@@ -40,7 +40,7 @@ namespace HockeyGM.Match.View
         public bool Choose(Sim.Match m, bool switchNow)
         {
             FollowThePass(m, switchNow);
-            var pick = _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
+            var pick = m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
             if (pick == Controlled) return false;
             // The skater he leaves stops: intents last until replaced, so he'd skate on otherwise.
             _released = Controlled;
@@ -52,6 +52,13 @@ namespace HockeyGM.Match.View
         /// <summary>Everyone's input for this tick: the AI's players, and his from the pad.</summary>
         public void Produce(Sim.Match m, PadState pad, TickInput into, bool othersPlay = true)
         {
+            if (m.Phase == MatchPhase.Faceoff) _drawing = true;
+            else if (_drawing)
+            {
+                // The press that took the draw is spent: nothing he's still holding shoots or passes.
+                if (pad.Shoot || pad.Pass || pad.Saucer || pad.Check || pad.Poke) pad.Shoot = pad.Pass = pad.Saucer = pad.Check = pad.Poke = false;
+                else _drawing = false;
+            }
             if (_away)
             {
                 _called |= pad.Shoot;

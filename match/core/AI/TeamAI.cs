@@ -133,10 +133,13 @@ namespace HockeyGM.Match.AI
                     foreach (var p in m.Players)
                         if (Plays(p) && !p.Intent.Equals(SkaterIntent.Idle)) into.SetIntent(p.Index, SkaterIntent.Idle);
                 _idle = true;
+                if (m.Phase == MatchPhase.Faceoff) Faceoff(m, into);
                 return;
             }
             var restart = _idle;
             _idle = false;
+            // A draw won clean is a pass: the man it's for knows it.
+            if (restart && m.Phase == MatchPhase.Play && m.Draw.Winner is Side won && m.Draw.To >= 0 && m.Draw.To != m.Puck.LastTouch && m.Draw.Clean > 0.25) (_passFrom, _passTo, _passTick, _personsPass) = (m.Puck.LastTouch, m.Draw.To, m.Tick, false);
             var carrierChanged = m.Puck.Carrier != _lastCarrier;
             if (carrierChanged && m.Puck.Carrier < 0 && _lastCarrier >= 0 && _lastCarrier == _human[(int)m.Players[_lastCarrier].Side]) ReadPersonsPass(m, _lastCarrier);
             _lastCarrier = m.Puck.Carrier;
@@ -156,6 +159,47 @@ namespace HockeyGM.Match.AI
                 var intent = Steering.RoundNet(p, Steer(m, p), _target[p.Index]);
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
+        }
+
+        private readonly (int Tick, DrawMove Move)[] _draw = new (int, DrawMove)[2];
+
+        /// <summary>
+        /// Its centres take the draw as a person has to: a pick made before the puck falls, and a swing as near to the moment it
+        /// lands as a man that good gets.
+        /// </summary>
+        private void Faceoff(Sim.Match m, TickInput into)
+        {
+            var draw = m.Draw;
+            foreach (var side in new[] { Side.Home, Side.Away })
+            {
+                var p = m.DrawMan(side);
+                if (!Plays(p) || p.Index == _human[(int)side]) continue;
+                var level = m.Level(side);
+                if (draw.Ticks == 0)
+                {
+                    var good = ActionSpec.Scale(p.Setup.Skater?.Faceoffs ?? 50);
+                    var off = (_rng.Range(-1, 1) + _rng.Range(-1, 1)) * (7.5 - 3.5 * good) * level.DrawTiming;
+                    _draw[(int)side] = (draw.LandTick + (int)Math.Round(Math.Max(-DrawState.FallTicks + 1, off)), PickDraw(m, p, level));
+                }
+                var (at, move) = _draw[(int)side];
+                if (draw.Ticks + 1 == at) into.SetIntent(p.Index, SkaterIntent.Skate(m.DrawStick(side, move), 1, IntentButtons.Draw));
+                else if (draw.Ticks + 1 == at + 1) into.SetIntent(p.Index, SkaterIntent.Idle);
+            }
+        }
+
+        /// <summary>His favourite as often as his level lets him be read, and otherwise one of the others. In his own end he won't push it at his own net's front.</summary>
+        private DrawMove PickDraw(Sim.Match m, PlayerState p, Difficulty level)
+        {
+            var favourite = DrawState.Favourite(p);
+            var rest = (1 - level.DrawHabit) / 2;
+            double Weight(DrawMove k) => k == favourite ? level.DrawHabit : rest;
+            var kind = _rng.Weighted(new[] { Weight(DrawMove.Pull), Weight(DrawMove.TieUp), Weight(DrawMove.SweepLeft) });
+            if (kind == 0) return DrawMove.Pull;
+            if (kind == 1) return DrawMove.TieUp;
+            // Across: to the boards in his own end, to either side elsewhere.
+            var own = m.FaceoffSpot.X * m.AttackSign(p.Side) < -RinkGeometry.BlueLineX;
+            var left = own ? m.FaceoffSpot.Y > 0 : _rng.Chance(0.5);
+            return left ? DrawMove.SweepLeft : DrawMove.SweepRight;
         }
 
         /// <summary>A person's pass just left his stick: the teammate it's heading for goes to meet it.</summary>

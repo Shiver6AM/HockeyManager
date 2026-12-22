@@ -149,6 +149,7 @@ namespace HockeyGM.Match.Sim
             w.Write(_lastSave);
             w.Write(_froze);
             w.Write(Tips);
+            w.Write(KnockDowns);
             foreach (var side in _touches) foreach (var t in side) w.Write(t);
         }
 
@@ -158,6 +159,7 @@ namespace HockeyGM.Match.Sim
             _lastSave = r.ReadInt32();
             _froze = r.ReadBoolean();
             Tips = r.ReadInt32();
+            KnockDowns = r.ReadInt32();
             foreach (var side in _touches) for (var i = 0; i < side.Length; i++) side[i] = r.ReadInt32();
         }
 

@@ -104,8 +104,15 @@ namespace HockeyGM.Match.AI
         // it runs the length of the ice, and that was 120 icings a game.
         /// <summary>How far past our blue line the clear is aimed (metres, on the boards), its power and its loft (0..1 of the chip's).</summary>
         public const double ClearPast = 6, ClearPower = 1, ClearLoft = 0.5;
-        /// <summary>What it's worth: a little, since it gives the puck away, but in the neutral zone.</summary>
-        public const double ClearWorth = 0.003;
+        /// <summary>
+        /// What it's worth: less than nothing. The other team gets two of every three, coming back at us, so it's for a man with
+        /// nothing better (it was worth a little until the owner's third playtest, and there were 370 a game).
+        /// </summary>
+        public const double ClearWorth = -0.020;
+
+        /// <summary>With this much pressure (0 to 1) he may fire it all the way down instead, and that's worth less still: often an icing.</summary>
+        public const double FirePressure = 0.8;
+        public const double FireWorth = -0.0205;
 
         /// <summary>How much he's in the slot: 1 in it, fading to 0 outside.</summary>
         public static double InSlot(double dist, double angle) =>
@@ -516,6 +523,12 @@ namespace HockeyGM.Match.AI
             {
                 var wall = f.At(-RinkGeometry.BlueLineX + ClearPast, (p.Position.Y >= 0 ? 1 : -1) * RinkGeometry.HalfWidth);
                 scratch.Add(new PuckOption { Action = ActionKind.Chip, Aim = (wall - p.Blade).Normalized() * ClearPower, Loft = ClearLoft, To = -1, Value = ClearWorth, Label = "chip out" });
+                // Or, with a man right on him, hard and down the ice. It's gone, and often it's an icing.
+                if (pressure > FirePressure && !shortHanded)
+                {
+                    var deep = f.At(RinkGeometry.GoalLineX + 2, (p.Position.Y >= 0 ? -1 : 1) * 9);
+                    scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (deep - p.Blade).Normalized() * 0.7, Loft = 0.35, To = -1, Value = FireWorth, Label = "fire out" });
+                }
             }
 
             // Covered and going nowhere: he makes a play, any play, while it's still his.

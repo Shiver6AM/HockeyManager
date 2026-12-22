@@ -104,6 +104,14 @@ namespace HockeyGM.Match.View
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
             if (pad.Shoot && hasPuck) buttons |= IntentButtons.Shoot;
             var move = pad.Move.ClampLength(1);
+            if (m.Phase == MatchPhase.Faceoff)
+            {
+                // Taking the draw: the way he pushes is what he'll do with it, and any of the stick or body buttons goes for it.
+                var go = Pressed(pad.Shoot, _prev.Shoot) || Pressed(pad.Pass, _prev.Pass) || Pressed(pad.Check, _prev.Check) || Pressed(pad.Poke, _prev.Poke) || Pressed(pad.Saucer, _prev.Saucer);
+                _prev = pad;
+                (_shootHeld, _passHeld, _swing, _out) = (0, 0, 0, false);
+                return SkaterIntent.Skate(move, move.Length, go ? IntentButtons.Draw : IntentButtons.None);
+            }
             var action = ActionKind.None;
             var aim = Vec2.Zero;
             var loft = 0.0;

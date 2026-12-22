@@ -161,6 +161,18 @@ switch (args[0])
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
+    case "draws":
+    {
+        // Who wins faceoffs, and what a team does with the ones it wins in its own end.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Draws[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Draws.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
+        Draws.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
     case "hits":
     {
         // How hard men meet, and what it does to them.
