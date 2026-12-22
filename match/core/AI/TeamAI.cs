@@ -153,7 +153,7 @@ namespace HockeyGM.Match.AI
             {
                 if (!Plays(p) || p.Index == _human[(int)p.Side]) continue;
                 if (!restart && !carrierChanged && (m.Tick + p.Index) % SteerTicks != 0) continue;
-                var intent = Steer(m, p);
+                var intent = Steering.RoundNet(p, Steer(m, p), _target[p.Index]);
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
         }

@@ -272,7 +272,7 @@ export class Artist {
 // ---------------------------------------------------------------- uniforms
 
 /** The sheets, in centimetres (see Kit.cs). */
-export const SHEET = { body: [138, 80], sleeve: [60, 62], sock: [48, 48], pants: [80, 35], pad: [78, 72], blocker: [49, 38], trapper: [40, 40], mask: [78, 29], back: 34.5, front: 103.5 } as const;
+export const SHEET = { body: [138, 80], sleeve: [60, 62], sock: [48, 48], pants: [80, 35], pad: [78, 72], blocker: [49, 38], trapper: [40, 40], mask: [78, 40], back: 34.5, front: 103.5 } as const;
 
 const solid = (a: string): DesignFill => ({ kind: 'solid', a });
 
@@ -368,8 +368,8 @@ export class Kit {
     const k = this.u.goalie.mask;
     this.cover(d, k.base);
     this.tiles(d, k.pattern, '');
-    d.items.push(...this.artist.layer({ shape: 'circle', x: d.w / 2, y: d.h, w: 26, h: 13, fill: solid(k.chin) }, d.w / 2));
-    for (const side of [-1, 1]) this.place(d, k.art, d.w / 2 + side * 19, 11, 15);
+    d.items.push(...this.artist.layer({ shape: 'circle', x: d.w / 2, y: d.h, w: 26, h: 22, fill: solid(k.chin) }, d.w / 2));
+    for (const side of [-1, 1]) this.place(d, k.art, d.w / 2 + side * 23.5, 19, 12);
     for (const l of k.layers ?? []) this.add(d, this.artist.layer(l, 0), move(d.w / 2, 0));
     return d;
   }

@@ -381,8 +381,8 @@ The owner played the Windows build. What he said, and what changed:
   he digs in harder and cuts his speed to make a turn. A right-angle turn takes 0.37 s (was 1.3), a
   reversal 0.93 s (1.4). The AI keeps the old steering up to pro; at all-star the man on the puck gets
   yours, at superstar everyone defending does (`Difficulty.Sharp`).
-- **"The puck is so small."** It's drawn at least 1.8% of the screen's height, with a glow, a trail and a
-  post when it's in the air. Only the picture: the core's puck is its real size.
+- **"The puck is so small."** It's drawn a little over its real size when it's far off (stage 15.5 has the figure;
+  the first answer, a glowing disc with a trail, was too much). Only the picture: the core's puck is its real size.
 - **"Overhead with my team on the bottom."** `GameCamera` has overhead (the default), straight down and
   broadcast; V changes it, the wheel zooms, and it's remembered. From above your team always attacks up.
 - **"Hard to visualize with the pills."** `SkaterFigure` has shoulders, legs, skates and a stick. He
@@ -517,6 +517,23 @@ npm run ice -- publish   # push the files to the ice-builds branch and pin them 
 Players get a build when `build.json` reaches `main`, not before. The files are served from GitHub's `ice-builds` branch, so they
 cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## Nets, masks and the puck (stage 15.5, core 0.15.0)
+
+- **One net shape for everything** (`core/Rink/NetGeometry.cs`): the base pipe swells 8 in past each post and curves round the back, the shelf
+  at the top is 20 in deep to the base's 40, and the netting hangs straight between. `Outline(k, z)` is what `RinkView` draws and what the puck
+  hits; netting leans in, so a puck in the air glances up off it.
+- **Nets are solid to skaters.** Until now they skated through them. `KeepOut` turns a man along the frame, a stick can't reach through the
+  netting, and `Steering.RoundNet` takes the AI round by the shortest way. The goalie keeps his own routes. 600 games against
+  the core before it: goals 6.3 and 6.4 a game, shots 31.0 and 30.5 a team, no stuck games in either.
+- **The puck** is black, never under 0.85% of the screen's height (about 8 pixels at 900 lines), with a soft shadow straight below it that widens and
+  fades as it rises. No halo, no trail.
+- **The goalie's mask** (`mask` in `art/build_models.py`) is a net of control points measured off photographs of a modern mask with a cat-eye
+  cage, from the side, the front and below, then subdivided. From the side the chin drops nearly straight; from below it's a round U with the jaw
+  running straight out to the ears. The cage (`CAGE_TOP`, `CAGE_SIDE`, `CAGE_LOW`, `CAGE_BARS`) has its own measurements: a level top bar in line
+  with the top of the ear panels, straight sides well behind the opening, a soft point under the mouth, and eye bars standing out in front of the nose.
+  The paint sheet grew from 78 x 29 to 78 x 40 (`Kit.MaskH`, `SHEET.mask`); layers people have placed stay at the same distance from the top.
+- Men have faces now: eyes, brows and a nose show through the bigger opening.
 
 ## Sound, replays and the building (stage 14)
 

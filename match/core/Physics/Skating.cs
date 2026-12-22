@@ -265,8 +265,9 @@ namespace HockeyGM.Match.Physics
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
             p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);
-            // It can't go through the boards.
+            // It can't go through the boards or the netting.
             p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
+            if (!p.IsGoalie) p.Blade = RinkGeometry.Net(p.Blade.X > 0 ? 1 : -1).KeepStickOut(p.Blade, PuckState.Radius);
             p.BladeVelocity = (p.Blade - before) / dt - p.Velocity;
 
             // The drawback: the puck pulled back beside the skates is a shot's windup already done.

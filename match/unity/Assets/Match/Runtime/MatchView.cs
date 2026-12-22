@@ -20,9 +20,8 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class MatchView : MonoBehaviour
     {
-        /// <summary>The puck is drawn about this share of the screen's height across: the real one, 7.6 cm, is a few pixels.</summary>
-        public const float PuckOnScreen = 0.018f;
-        private static readonly Color PuckGlow = new Color(1f, 0.42f, 0f);
+        /// <summary>The puck is never drawn smaller than this share of the screen's height across: the real one, 7.6 cm, is two or three pixels from high up.</summary>
+        public const float PuckOnScreen = 0.0085f;
 
         private SkaterFigure[] _figures = Array.Empty<SkaterFigure>();
         private float[] _heights = Array.Empty<float>();
@@ -37,9 +36,9 @@ namespace HockeyGM.Game
         public Side You = Side.Home;
         private Transform _puck = null!;
         private Transform _disc = null!;
-        private Transform _glow = null!;
-        private Transform _post = null!;
-        private TrailRenderer _trail = null!;
+        private Transform _shadow = null!;
+        private Renderer _shade = null!;
+        private MaterialPropertyBlock _dim = null!;
         private ParticleSystem _snow = null!;
 
         public Transform Puck => _puck;
@@ -83,15 +82,13 @@ namespace HockeyGM.Game
             _puck = new GameObject("Puck").transform;
             _puck.SetParent(transform, false);
             _disc = Shapes.Primitive(PrimitiveType.Cylinder, "Disc", _puck, Mats.Flat(new Color(0.02f, 0.02f, 0.02f))).transform;
-            _glow = Shapes.Primitive(PrimitiveType.Cylinder, "Glow", transform, Mats.Flat(PuckGlow)).transform;
-            _post = Shapes.Primitive(PrimitiveType.Cube, "Height", transform, Mats.Flat(PuckGlow)).transform;
-            _trail = new GameObject("Trail").AddComponent<TrailRenderer>();
-            _trail.transform.SetParent(transform, false);
-            _trail.sharedMaterial = Mats.Lines();
-            _trail.time = 0.35f;
-            _trail.minVertexDistance = 0.1f;
-            _trail.startColor = new Color(PuckGlow.r, PuckGlow.g, PuckGlow.b, 0.75f);
-            _trail.endColor = new Color(PuckGlow.r, PuckGlow.g, PuckGlow.b, 0);
+            _disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Its shadow is painted straight below it, so it shows where the puck is over the ice.
+            _shadow = Shapes.Primitive(PrimitiveType.Quad, "Shadow", transform, Mats.Picture(SoftSpot(), 2, Color.black)).transform;
+            _shadow.localRotation = Quaternion.Euler(90, 0, 0);
+            _shade = _shadow.GetComponent<Renderer>();
+            _shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _dim = new MaterialPropertyBlock();
             SizePuck(0.25f);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
@@ -126,9 +123,23 @@ namespace HockeyGM.Game
             across = Mathf.Max(across, (float)(2 * PuckState.Radius));
             _disc.localScale = new Vector3(across, Mathf.Max((float)(PuckState.Thickness / 2), across * 0.12f), across);
             _disc.localPosition = Vector3.up * (_disc.localScale.y + 0.02f);
-            _glow.localScale = new Vector3(across * 2.1f, 0.003f, across * 2.1f);
-            _trail.startWidth = across * 0.9f;
-            _trail.endWidth = across * 0.2f;
+        }
+
+        /// <summary>A round spot, dark in the middle and gone at the edge.</summary>
+        private static Texture2D SoftSpot()
+        {
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Puck shadow", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (var y = 0; y < n; y++)
+                for (var x = 0; x < n; x++)
+                {
+                    var r = new Vector2(x - (n - 1) / 2f, y - (n - 1) / 2f).magnitude / (n / 2f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.25f, 1, r))));
+                }
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            return t;
         }
 
         /// <summary>His number if he has one (HockeyManager doesn't assign them yet), else his last name.</summary>
@@ -165,20 +176,18 @@ namespace HockeyGM.Game
             }
 
             var puck = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
-            var jumped = (puck - _puck.position).sqrMagnitude > 9;
             _puck.position = puck;
             if (camera != null)
             {
                 var far = Vector3.Distance(camera.transform.position, puck);
                 SizePuck(PuckOnScreen * 2 * far * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
             }
-            _glow.position = new Vector3(puck.x, 0.018f, puck.z);
-            // Off the ice, a post down to its spot shows how high it is.
-            _post.gameObject.SetActive(puck.y > 0.15f);
-            _post.position = new Vector3(puck.x, puck.y / 2, puck.z);
-            _post.localScale = new Vector3(0.05f, puck.y, 0.05f);
-            _trail.transform.position = puck + Vector3.up * 0.03f;
-            if (jumped) _trail.Clear();
+            // The higher it is, the wider and fainter its shadow.
+            var high = Mathf.Clamp01(puck.y / 3);
+            _shadow.position = new Vector3(puck.x, 0.018f, puck.z);
+            _shadow.localScale = Vector3.one * (_disc.localScale.x * (2.1f + 1.2f * high));
+            _dim.SetColor("_BaseColor", new Color(0.02f, 0.05f, 0.1f, 0.6f - 0.3f * high));
+            _shade.SetPropertyBlock(_dim);
         }
 
         /// <summary>What a player is doing, for his animation.</summary>

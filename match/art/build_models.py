@@ -33,6 +33,7 @@ COLOURS = {
     "Steel": (0.7, 0.72, 0.75), "Trim": (0.85, 0.85, 0.85), "Pads": (0.85, 0.85, 0.85), "Blocker": (0.85, 0.85, 0.85),
     "Trapper": (0.85, 0.85, 0.85), "Mask": (0.85, 0.85, 0.85), "Cage": (0.6, 0.62, 0.65), "Stick": (0.05, 0.05, 0.05),
     "Tape": (0.8, 0.8, 0.78), "Holders": (0.85, 0.85, 0.85), "Cuffs": (0.62, 0.03, 0.05), "Rolls": (0.03, 0.05, 0.16), "Palm": (0.05, 0.05, 0.055),
+    "Eyes": (0.85, 0.85, 0.84), "Straps": (0.80, 0.75, 0.62),
 }
 
 
@@ -348,7 +349,18 @@ def head(b, goalie=False):
     b.loft([((0, 0.0, z), X, F, r, r, 0, k) for z, r, k in ((1.56, 0.066, {"Neck": 1}), (1.62, 0.060, {"Neck": 1}), (1.70, 0.058, w))], "Skin", n=16, cap=(False, False))
     prof = [(1.655, 0.030, 0.036, 0.040), (1.665, 0.044, 0.056, 0.034), (1.69, 0.060, 0.080, 0.018), (1.73, 0.071, 0.092, 0.008), (1.78, 0.076, 0.096, 0.004), (1.83, 0.075, 0.094, 0.0), (1.88, 0.060, 0.075, -0.004), (1.905, 0.030, 0.038, -0.004)]
     b.loft([((0, -0.012 - y, z), X, F, rx, ry, 0.08, w) for z, rx, ry, y in prof], "Skin", n=20)
-    b.tube([(0, -0.103, 1.755), (0, -0.122, 1.735), (0, -0.112, 1.722)], [0.007, 0.012, 0.009], "Skin", w)
+    b.loft([((0, y, z), X, F, rx, ry, 0.0, w) for z, y, rx, ry in ((1.7135, -0.100, 0.004, 0.004), (1.7165, -0.103, 0.013, 0.012), (1.7225, -0.106, 0.0155, 0.0165), (1.732, -0.106, 0.012, 0.0165), (1.750, -0.103, 0.008, 0.010), (1.772, -0.100, 0.0065, 0.004))], "Skin", n=12)
+    for m in (1, -1):
+        e = Vector((m * 0.031, -0.1015, 1.768))
+        out = Vector((m * 0.16, -1, 0)).normalized()
+        across = Vector((0, 0, 1)).cross(out).normalized()
+        for size, off, mat in ((0.0135, 0.0, "Eyes"), (0.0062, 0.0042, "Palm")):  # the white, then the iris
+            c = e + out * off
+            tall = size * (0.55 if mat == "Eyes" else 0.95)
+            b.loft([(c + Z * (tall * v), across, out, size * k, 0.0065 * k, 0.0, w) for v, k in ((-1, 0.05), (-0.7, 0.7), (0, 1), (0.7, 0.7), (1, 0.05))], mat, n=10)
+        b.tube([(m * 0.013, -0.1125, 1.7830), (m * 0.028, -0.1090, 1.7880), (m * 0.047, -0.0965, 1.7835)], [0.0022, 0.0034, 0.0018], "Palm", w, n=6)
+        b.tube([(m * 0.014, -0.1090, 1.7755), (m * 0.031, -0.1040, 1.7775), (m * 0.047, -0.0930, 1.7730)], [0.003, 0.0050, 0.002], "Skin", w, n=6)
+    b.tube([(-0.021, -0.1010, 1.6985), (0, -0.1060, 1.6975), (0.021, -0.1010, 1.6985)], [0.0022, 0.0042, 0.0022], "Skin", w, n=6)
     if goalie:
         return
     # a two-piece helmet: low at the back and ears, open at the brow
@@ -488,39 +500,319 @@ def goalie_gear(b):
     mask(b)
 
 
-def mask(b):
-    w = {"Head": 1}
-    # a shell round the whole head, coming to a chin, with the face cut out behind a cage
-    prof = [(1.640, 0.050, 0.070, 0.030), (1.655, 0.074, 0.100, 0.028), (1.69, 0.094, 0.124, 0.020), (1.74, 0.106, 0.138, 0.010), (1.79, 0.110, 0.142, 0.004), (1.84, 0.108, 0.136, 0.000), (1.885, 0.092, 0.114, -0.002), (1.915, 0.062, 0.076, -0.004), (1.927, 0.024, 0.030, -0.004)]
-    n = 32
+# The goalie's mask: a fibreglass shell open at the back, a back plate held on by straps, and a wire cage bolted on outside.
+# The shell is a net of control points measured off photographs of modern masks (side and front on), smoothed by subdivision.
+# Each row is one line over the left half of the shell, from the edge of the face opening out to the back or bottom edge;
+# the rows go round from the middle of the forehead (first), past the temple and the ear, to the middle of the chin (last).
+SHELL = [
+    # the middle: brow, forehead, the ridge over the crown, the back edge
+    [(0, -.1455, 1.811), (0, -.1490, 1.822), (0, -.1475, 1.834), (0, -.1360, 1.868), (0, -.1080, 1.917), (0, -.0600, 1.9400), (0, .008, 1.9465), (0, .074, 1.9430)],
+    # the valley beside it
+    [(.022, -.1445, 1.811), (.022, -.1480, 1.822), (.022, -.1465, 1.834), (.022, -.1300, 1.8645), (.0205, -.0975, 1.9045), (.0215, -.0520, 1.9255), (.0255, .010, 1.934), (.030, .075, 1.934)],
+    [(.044, -.1380, 1.8105), (.046, -.1415, 1.822), (.0465, -.1405, 1.834), (.0445, -.1215, 1.8595), (.0420, -.0890, 1.8945), (.0455, -.0450, 1.9150), (.052, .014, 1.920), (.056, .077, 1.917)],
+    # the side ridge, from over the eye to the back
+    [(.065, -.1235, 1.809), (.069, -.1275, 1.8215), (.070, -.1270, 1.834), (.0695, -.1110, 1.863), (.0685, -.0810, 1.8975), (.072, -.0350, 1.9115), (.078, .021, 1.9065), (.082, .079, 1.895)],
+    [(.080, -.0950, 1.8065), (.088, -.0985, 1.820), (.0915, -.0990, 1.834), (.089, -.0820, 1.853), (.089, -.0500, 1.870), (.094, -.0100, 1.877), (.099, .034, 1.874), (.103, .081, 1.863)],
+    # above the step over the ear, and below it
+    [(.088, -.0705, 1.802), (.0975, -.0690, 1.819), (.103, -.0670, 1.834), (.1035, -.0500, 1.8415), (.105, -.0190, 1.847), (.1075, .016, 1.8485), (.110, .049, 1.848), (.1115, .084, 1.846)],
+    [(.0915, -.0575, 1.789), (.102, -.0480, 1.806), (.1085, -.0380, 1.824), (.1105, -.0180, 1.834), (.1145, .010, 1.838), (.119, .040, 1.839), (.1235, .070, 1.8385), (.127, .102, 1.836)],
+    # the ear
+    [(.0915, -.0550, 1.767), (.101, -.0450, 1.772), (.108, -.0320, 1.777), (.1115, -.0120, 1.780), (.1155, .014, 1.781), (.1195, .043, 1.781), (.1235, .072, 1.780), (.1265, .101, 1.778)],
+    [(.086, -.0625, 1.741), (.0945, -.0550, 1.738), (.101, -.0430, 1.735), (.1055, -.0230, 1.731), (.110, .004, 1.726), (.114, .033, 1.723), (.118, .063, 1.722), (.121, .095, 1.722)],
+    # its lower edge, then the jaw: from below it runs straight in to the chin
+    [(.075, -.0800, 1.719), (.083, -.0780, 1.713), (.089, -.0720, 1.706), (.0890, -.0520, 1.697), (.0945, -.0240, 1.689), (.1000, .004, 1.688), (.1060, .031, 1.693), (.1110, .058, 1.700)],
+    [(.061, -.0975, 1.7085), (.0685, -.0980, 1.701), (.0720, -.0945, 1.692), (.0675, -.0790, 1.680), (.0675, -.0550, 1.671), (.0705, -.0320, 1.666), (.0755, -.0100, 1.667), (.0810, .012, 1.673)],
+    [(.046, -.1115, 1.7025), (.052, -.1130, 1.694), (.0545, -.1125, 1.684), (.0535, -.1040, 1.670), (.0535, -.0880, 1.658), (.0550, -.0690, 1.650), (.0580, -.0490, 1.645), (.0615, -.0300, 1.643)],
+    # the chin: it drops nearly straight down, and from below it's a round U
+    [(.032, -.1205, 1.6985), (.0365, -.1225, 1.690), (.0395, -.1235, 1.679), (.0400, -.1210, 1.662), (.0405, -.1140, 1.645), (.0415, -.1030, 1.631), (.0430, -.0900, 1.622), (.0450, -.0740, 1.617)],
+    [(.020, -.1260, 1.6965), (.0235, -.1285, 1.688), (.0265, -.1300, 1.676), (.0280, -.1305, 1.658), (.0290, -.1285, 1.638), (.0300, -.1240, 1.620), (.0305, -.1165, 1.607), (.0305, -.1060, 1.600)],
+    [(.010, -.1285, 1.6955), (.012, -.1310, 1.687), (.0135, -.1325, 1.675), (.015, -.1330, 1.656), (.016, -.1325, 1.636), (.017, -.1300, 1.616), (.017, -.1250, 1.600), (.016, -.1160, 1.594)],
+    [(0, -.1290, 1.6950), (0, -.1315, 1.6865), (0, -.1330, 1.6745), (0, -.1338, 1.655), (0, -.1335, 1.635), (0, -.1315, 1.614), (0, -.1270, 1.598), (0, -.1180, 1.592)],
+]
+# Lines kept crisp when it's smoothed: (row, from point, to point, how crisp).
+CREASES_ALONG = [(0, 3, 6, 0.35), (3, 3, 6, 0.32), (5, 3, 7, 0.75), (6, 3, 7, 0.75), (9, 2, 5, 0.45)]
+CREASES_ACROSS = [(2, 0, 5, 0.70), (2, 9, 15, 0.45)]  # (point, from row, to row, how crisp): the brow and the lip of the chin
+MASK_TOP, MASK_BOTTOM = 1.945, 1.592
+
+
+def smoothed(verts, faces, creases, levels):
+    """Subdivide a net of control points. Returns points, their normals and faces."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in verts]
+    for f in faces:
+        bm.faces.new([vs[k] for k in f])
+    layer = bm.edges.layers.float.new("crease_edge")
+    for (a, c), sharp in creases.items():
+        e = bm.edges.get((vs[a], vs[c]))
+        if e:
+            e[layer] = sharp
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("net")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("net", me)
+    bpy.context.collection.objects.link(ob)
+    mod = ob.modifiers.new("Smooth", "SUBSURF")
+    mod.levels = mod.render_levels = levels
+    done = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    out = [v.co.copy() for v in done.vertices], [v.normal.copy() for v in done.vertices], [tuple(q.vertices) for q in done.polygons]
+    bpy.data.objects.remove(ob)
+    # normals out from the middle of the head
+    mid = Vector((0, 0, 1.77))
+    if sum(1 for p, n in zip(out[0], out[1]) if (p - mid).dot(n) > 0) < len(out[0]) / 2:
+        out = out[0], [-n for n in out[1]], [tuple(reversed(f)) for f in out[2]]
+    return out
+
+
+def mirrored(rows):
+    """The whole net from its left half; rows whose x is 0 are the seam."""
+    index, verts = {}, []
+    for m in (1, -1):
+        for r, row in enumerate(rows):
+            for k, (x, y, z) in enumerate(row):
+                if m < 0 and x == 0:
+                    index[m, r, k] = index[1, r, k]
+                    continue
+                index[m, r, k] = len(verts)
+                verts.append((m * x, y, z))
+    faces = []
+    for m in (1, -1):
+        for r in range(len(rows) - 1):
+            for k in range(len(rows[0]) - 1):
+                f = [index[m, r, k], index[m, r, k + 1], index[m, r + 1, k + 1], index[m, r + 1, k]]
+                faces.append(f if m > 0 else f[::-1])
+    return verts, faces, index
+
+
+def mask_uv(p):
+    """The mask's sheet: u round it with the front in the middle, v up it."""
+    return 0.5 + math.atan2(p.x, -(p.y + 0.012)) / (2 * math.pi), (p.z - MASK_BOTTOM) / (MASK_TOP - MASK_BOTTOM)
+
+
+def painted(b, points, faces, w):
+    vs = [b.vert(p, w) for p in points]
+    for f in faces:
+        uvs = [mask_uv(points[k]) for k in f]
+        if max(u for u, _ in uvs) - min(u for u, _ in uvs) > 0.5:  # across the seam at the back
+            uvs = [(u + 1 if u < 0.5 else u, v) for u, v in uvs]
+        b.face([vs[k] for k in f], uvs, "Mask")
+    return vs
+
+
+def edges_of(faces):
+    """The edges only one face has: the rims."""
+    seen = {}
+    for f in faces:
+        for a, c in zip(f, f[1:] + f[:1]):
+            seen[frozenset((a, c))] = None if frozenset((a, c)) in seen else (a, c)
+    return [e for e in seen.values() if e]
+
+
+def shell(b, w):
+    from mathutils.bvhtree import BVHTree
+    verts, faces, index = mirrored(SHELL)
+    creases = {}
+    for m in (1, -1):
+        for r, a, c, sharp in CREASES_ALONG:
+            for k in range(a, c):
+                creases[index[m, r, k], index[m, r, k + 1]] = sharp
+        for k, a, c, sharp in CREASES_ACROSS:
+            for r in range(a, c):
+                creases[index[m, r, k], index[m, r + 1, k]] = sharp
+    points, normals, quads = smoothed(verts, faces, creases, 2)
+    outer = painted(b, points, quads, w)
+    # it's 5 mm thick at its rims, and lined with dark foam
+    rim = {}
+    for a, c in edges_of(quads):
+        for k in (a, c):
+            if k not in rim:
+                rim[k] = b.vert(points[k] - normals[k] * 0.005, w)
+        ua, uc = mask_uv(points[a]), mask_uv(points[c])
+        b.face([outer[a], outer[c], rim[c], rim[a]], [ua, uc, uc, ua], "Mask", smooth=False)
+    ip, inormals, iq = smoothed(verts, faces, {}, 1)
+    lining = [b.vert(p - n * 0.0065, w) for p, n in zip(ip, inormals)]
+    for f in iq:
+        b.face([lining[k] for k in reversed(f)], [(0, 0)] * len(f), "Palm")
+    return BVHTree.FromPolygons([tuple(p) for p in points], quads)
+
+
+def on_shell(tree, m, y, z, off):
+    """The spot on the side of the shell at this depth and height, and the way out from there."""
+    hit, n, _, _ = tree.ray_cast(Vector((m * 0.4, y, z)), Vector((-m, 0, 0)))
+    if hit is None:
+        hit, n, _, _ = tree.find_nearest(Vector((m * 0.12, y, z)))
+    if n.dot(Vector((m, 0, 0))) < 0:
+        n = -n
+    return hit + n * off, n
+
+
+def vent(b, tree, at, w, size, turn=0.0):
+    """A hole through the shell: a dark oval with a shallow bevel, laid on its surface."""
+    hit, n, _, _ = tree.find_nearest(Vector(at))
+    if n.dot(hit - Vector((0, 0, 1.77))) < 0:
+        n = -n
+    side = Vector((0, 0, 1)).cross(n).normalized()
+    up = n.cross(side)
+    side, up = side * math.cos(turn) + up * math.sin(turn), up * math.cos(turn) - side * math.sin(turn)
+    ring = []
+    for k in range(14):
+        a = 2 * math.pi * k / 14
+        p = hit + side * (size[0] * math.cos(a)) + up * (size[1] * math.sin(a))
+        q, qn, _, _ = tree.find_nearest(p)
+        ring.append(b.vert(q + n * 0.0006, w))
+    mid = b.vert(hit + n * 0.0006, w)
+    for k in range(14):
+        b.face([mid, ring[k], ring[(k + 1) % 14]], [(0, 0)] * 3, "Palm")
+
+
+def band(b, points, normals, wide, thick, mat, w, up=None):
+    """A flat strap through these points, lying on a surface with these normals."""
     rows = []
-    for z, rx, ry, y in prof:
-        rows.append([b.vert((rx * math.cos(2 * math.pi * k / n), -0.012 - y - ry * math.sin(2 * math.pi * k / n), z), w) for k in range(n)])
+    for i, (p, n) in enumerate(zip(points, normals)):
+        way = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
+        n = (n - way * n.dot(way)).normalized()
+        side = way.cross(n).normalized() * (wide / 2)
+        rows.append([b.vert(p + side, w), b.vert(p + side + n * thick, w), b.vert(p - side + n * thick, w), b.vert(p - side, w)])
+    for a, c in zip(rows, rows[1:]):
+        for k in range(4):
+            b.face([a[k], a[(k + 1) % 4], c[(k + 1) % 4], c[k]], [(0, 0)] * 4, mat, smooth=False)
+    for r in (rows[0], rows[-1]):
+        b.face(r, [(0, 0)] * 4, mat, smooth=False)
 
-    def hole(i, k):
-        t = 2 * math.pi * (k + 0.5) / n
-        return i in (2, 3, 4) and math.sin(t) > (0.62 if i == 4 else 0.55)
-    for i in range(len(rows) - 1):
-        for k in range(n):
-            if hole(i, k):
-                continue
-            ua, ub = 0.75 - k / n, 0.75 - (k + 1) / n
-            if ub < -1e-6:
-                ua, ub = ua + 1, ub + 1
-            va, vb = ((prof[j][0] - prof[0][0]) / (prof[-1][0] - prof[0][0]) for j in (i, i + 1))
-            b.face([rows[i][k], rows[i][(k + 1) % n], rows[i + 1][(k + 1) % n], rows[i + 1][k]], [(ua, va), (ub, va), (ub, vb), (ua, vb)], "Mask")
-    b.face(list(reversed(rows[-1])), [(0.5, 1)] * n, "Mask")
 
-    def on(t, z, out=0.012):
-        for (za, rxa, rya, ya), (zb, rxb, ryb, yb) in zip(prof, prof[1:]):
-            if za <= z <= zb:
-                f = (z - za) / (zb - za)
-                rx, ry, y = rxa + (rxb - rxa) * f, rya + (ryb - rya) * f, ya + (yb - ya) * f
-                return ((rx + out * 0.4) * math.cos(t), -0.012 - y - (ry + out) * math.sin(t), z)
-    for z in (1.705, 1.735, 1.765, 1.795, 1.825):
-        b.tube([on(math.radians(28 + 124 * k / 12), z) for k in range(13)], 0.0035, "Cage", w, n=6)
-    for t in (50, 72, 90, 108, 130):
-        b.tube([on(math.radians(t), 1.685 + 0.155 * k / 6) for k in range(7)], 0.0035, "Cage", w, n=6)
+def back_plate(b, w):
+    """The cap over the back of the head: a net like the shell's, wide in the middle and rounded off top and bottom."""
+    rows = []
+    for x, front, back, top, bottom in ((0, .048, .1275, 1.912, 1.668), (.030, .049, .124, 1.909, 1.669), (.060, .052, .113, 1.893, 1.673), (.084, .056, .092, 1.866, 1.688), (.096, .060, .070, 1.828, 1.715)):
+        row = []
+        for k in range(7):
+            f = k / 6
+            z = top + (bottom - top) * f
+            bulge = math.sin(math.pi * (0.12 + 0.80 * f)) ** 0.6
+            row.append((x * (1 if k not in (0, 6) else 0.92), front + (back - front) * bulge, z))
+        rows.append(row)
+    verts, faces, _ = mirrored(rows)
+    points, normals, quads = smoothed(verts, faces, {}, 1)
+    outer = painted(b, points, quads, w)
+    rim = {}
+    for a, c in edges_of(quads):
+        for k in (a, c):
+            if k not in rim:
+                rim[k] = b.vert(points[k] - normals[k] * 0.005, w)
+        ua, uc = mask_uv(points[a]), mask_uv(points[c])
+        b.face([outer[a], outer[c], rim[c], rim[a]], [ua, uc, uc, ua], "Mask", smooth=False)
+    from mathutils.bvhtree import BVHTree
+    return BVHTree.FromPolygons([tuple(p) for p in points], quads)
+
+
+# ---- the cage ----
+
+# Measured off a cat-eye cage photographed from the side and from the front. Seen from the side every wire is a straight line;
+# seen from the front the frame is flat along the top, straight down the sides and drawn in to a soft point under the mouth.
+CAGE_TOP = [(0, -.150, 1.8335), (.025, -.149, 1.8335), (.048, -.1435, 1.8335), (.067, -.1345, 1.8335), (.088, -.112, 1.8335), (.101, -.086, 1.833), (.109, -.050, 1.832), (.1125, -.020, 1.8305)]
+CAGE_SIDE = [(.1125, -.020, 1.8305), (.110, -.0245, 1.800), (.107, -.030, 1.770), (.1025, -.0375, 1.726)]
+CAGE_LOW = [(.1025, -.0375, 1.726), (.090, -.062, 1.7125), (.0765, -.0855, 1.7025), (.060, -.105, 1.695), (.040, -.1205, 1.690), (.020, -.1285, 1.688), (0, -.1325, 1.6875)]
+CAGE_BARS = [
+    # over the eyes, then straight back and down to the lower corner
+    [(0, -.1515, 1.8052), (.032, -.1500, 1.8045), (.050, -.1460, 1.802), (.072, -.1350, 1.794), (.089, -.1180, 1.782), (.099, -.0960, 1.7665), (.1035, -.0690, 1.7475), (.1025, -.0375, 1.726)],
+    # under them, standing out in front of the nose, and up to the top bar
+    [(0, -.1565, 1.7465), (.025, -.1525, 1.749), (.049, -.1430, 1.757), (.0735, -.1285, 1.774), (.0865, -.1165, 1.791), (.0945, -.1040, 1.810), (.1005, -.0880, 1.8330)],
+    # over the mouth
+    [(0, -.1460, 1.7350), (.025, -.1425, 1.732), (.044, -.1310, 1.722), (.055, -.1170, 1.7100), (.0595, -.1050, 1.6960)],
+    # under it, and up behind the eye to the top bar
+    [(0, -.1375, 1.7070), (.030, -.1300, 1.711), (.050, -.1180, 1.7205), (.076, -.0985, 1.7415), (.093, -.0825, 1.761), (.1035, -.0650, 1.789), (.1100, -.0450, 1.8318)],
+    # the bracket under the brow
+    [(0, -.1525, 1.8130), (.042, -.1490, 1.8130), (.0505, -.1455, 1.8145), (.057, -.1420, 1.8210), (.0665, -.1350, 1.8335)],
+]
+CAGE_NOSE = [(.0138, -.1530, 1.8345), (.0088, -.1545, 1.8215), (.0050, -.1555, 1.8100), (.0036, -.1550, 1.8000), (.0036, -.1530, 1.7700), (.0036, -.1500, 1.7370), (.0036, -.1425, 1.7130), (.0036, -.1335, 1.6860)]
+
+
+def curved(points, steps=8):
+    """A smooth line through these points."""
+    q = [Vector(p) for p in points]
+    q = [q[0] * 2 - q[1]] + q + [q[-1] * 2 - q[-2]]
+    out = []
+    for p0, p1, p2, p3 in zip(q, q[1:], q[2:], q[3:]):
+        for i in range(steps):
+            f = i / steps
+            out.append(0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3))
+    return out + [q[-2]]
+
+
+def cage(b, tree, w):
+    thin, thick = 0.0020, 0.0024
+
+    def flip(p, m):
+        return Vector((m * p[0], p[1], p[2]))
+
+    def both(points):
+        """A line from the middle out, as one wire across both halves."""
+        line = curved([flip(p, -1) for p in reversed(points[1:])] + [Vector(p) for p in points])
+        return line
+
+    def lying(line, off=0.0046):
+        """The same line, kept just off the shell."""
+        out = []
+        for p in line:
+            hit, n, _, _ = tree.find_nearest(p)
+            n = n if n.dot(hit - Vector((0, 0.02, 1.77))) > 0 else -n
+            out.append(hit + n * off)
+        for _ in range(12):  # wire doesn't follow every dip
+            out = out[:1] + [(a + c * 2 + d) / 4 for a, c, d in zip(out, out[1:], out[2:])] + out[-1:]
+        return out
+    b.tube(lying(both(CAGE_TOP), 0.0052), thick, "Cage", w, n=6)
+    b.tube(lying(both(CAGE_LOW[::-1])), thick, "Cage", w, n=6)
+    for bar in CAGE_BARS:
+        line = both(bar)
+        for p in line:  # never through the shell
+            hit, n, _, _ = tree.find_nearest(p)
+            n = n if n.dot(hit - Vector((0, 0.02, 1.77))) > 0 else -n
+            short = 0.0040 - (p - hit).dot(n)
+            if (p - hit).length < 0.012 and short > 0:
+                p += n * short
+        b.tube(line, thin, "Cage", w, n=6)
+    for m in (1, -1):
+        b.tube(lying(curved([flip(p, m) for p in CAGE_SIDE], 4)), thick, "Cage", w, n=6)
+        b.tube(curved([flip(p, m) for p in CAGE_NOSE], 4), thick, "Cage", w, n=6)
+        # what holds it on: a clip and a screw over the brow and under the lip, and one at each side behind the frame
+        for x, y, z, up in ((.026, -.150, 1.8335, 1), (.026, -.127, 1.6885, -1)):
+            at = lying([Vector((m * x, y, z))])[0]
+            tip = lying([at + Vector((0, 0, up * 0.0125))], 0.0010)[0]
+            hit, n, _, _ = tree.find_nearest(tip)
+            n = n if n.y < 0 else -n
+            b.tube([at + n * 0.001, tip + n * 0.0015], 0.0058, "Steel", w, n=8, squash=0.4)
+            b.tube([tip, tip + n * 0.0040], [0.0062, 0.0050], "Steel", w, n=10)
+        p, out = on_shell(tree, m, -.0105, 1.8125, 0.0)
+        b.tube([p, p + out * 0.0042], [0.0062, 0.0050], "Steel", w, n=10)
+        b.tube([p + out * 0.0012, lying([flip((.111, -.0225, 1.8125), m)])[0]], 0.0045, "Steel", w, n=6, squash=0.4)
+
+
+def mask(b):
+    """A modern mask with a cat-eye cage, painted on one sheet (see Kit.Mask in match/core/Design)."""
+    w = {"Head": 1}
+    tree = shell(b, w)
+    plate = back_plate(b, w)
+    cage(b, tree, w)
+    for m in (1, -1):
+        for at, size, turn in (((m * .045, -.068, 1.915), (.0105, .0060), 0), ((m * .080, .0065, 1.912), (.0105, .0075), 0), ((m * .098, -.0405, 1.868), (.0105, .0085), 0),
+                               ((m * .13, .034, 1.812), (.0105, .0105), 0), ((m * .13, .0215, 1.762), (.0105, .0105), 0), ((m * .075, -.065, 1.664), (.0100, .0100), 0),
+                               ((m * .035, .125, 1.848), (.0085, .0095), 0)):
+            vent(b, tree if at[1] < 0.1 else plate, at, w, size, turn)
+        # straps: from the temple and from the jaw back to the plate, each through a buckle
+        for spots, off in ((((-.020, 1.862), (.000, 1.865), (.022, 1.867), (.046, 1.868)), 0.0012), (((-.058, 1.690), (-.038, 1.689), (-.014, 1.690), (.014, 1.693)), 0.0045)):
+            pts, ns = zip(*[on_shell(tree, m, y, z, off) for y, z in spots])
+            band(b, list(pts), list(ns), 0.028, 0.003, "Straps", w)
+            q, qn = on_shell(tree, m, (spots[1][0] + spots[2][0]) / 2, (spots[1][1] + spots[2][1]) / 2, off + 0.0028)
+            band(b, [q + Vector((0, -0.011, 0)), q + Vector((0, -0.0085, 0))], [qn, qn], 0.035, 0.0022, "Eyes", w)
+            band(b, [q + Vector((0, 0.0085, 0)), q + Vector((0, 0.011, 0))], [qn, qn], 0.035, 0.0022, "Eyes", w)
+        band(b, [Vector((m * .090, .066, 1.858)), Vector((m * .088, .088, 1.850)), Vector((m * .060, .122, 1.822)), Vector((0, .1310, 1.798))], [Vector((m, .3, 0)), Vector((m, 1, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.028, 0.003, "Straps", w)
+        band(b, [Vector((m * .092, .040, 1.694)), Vector((m * .088, .064, 1.698)), Vector((m * .062, .106, 1.708)), Vector((0, .1270, 1.716))], [Vector((m, 0, 0)), Vector((m, .5, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.026, 0.003, "Straps", w)
+    # the strap over the top, down the middle of the plate
+    top = [Vector(p) for p in ((0, .016, 1.9470), (0, .046, 1.9465), (0, .076, 1.9440), (0, .096, 1.9150), (0, .125, 1.860), (0, .1315, 1.798), (0, .1275, 1.716))]
+    band(b, top, [Vector((0, .1, 1)), Vector((0, .1, 1)), Vector((0, .6, 1)), Vector((0, 1, .8)), Vector((0, 1, .3)), Vector((0, 1, 0)), Vector((0, 1, -.1))], 0.030, 0.003, "Straps", w)
+    b.box((0, .028, 1.9515), (0.038, 0.013, 0.006), "Eyes", w)
+    # a chin strap
+    b.tube([(-.062, -.055, 1.668), (-.050, -.058, 1.636), (0, -.062, 1.618), (.050, -.058, 1.636), (.062, -.055, 1.668)], 0.006, "Palm", w, n=6, squash=0.4)
 
 
 # ---------------------------------------------------------------- putting them together
@@ -586,12 +878,12 @@ def ready(rig, goalie_=False):
         bend(rig, "Forearm." + s, (1, 0, 0), -40)
 
 
-def render(path, target, at, size=(900, 1000)):
+def render(path, target, at, size=(900, 1000), lens=55):
     sc = bpy.context.scene
     cam = bpy.data.objects.get("Cam") or bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     if cam.name not in sc.collection.objects:
         sc.collection.objects.link(cam)
-    cam.data.lens = 55
+    cam.data.lens = lens
     cam.location = at
     cam.rotation_euler = (Vector(target) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
     sc.camera = cam
@@ -625,6 +917,8 @@ def previews(men):
     for (rig, _), x in zip(men, (-0.75, 0.75)):
         rig.location.x = x
     render(os.path.join(PREVIEW, "rest-front.png"), (0, 0, 0.95), (0, -5.2, 1.5), (1300, 950))
+    for name, at in (("quarter", (1.70, -1.85, 1.98)), ("side", (2.95, -0.03, 1.77)), ("front", (0.75, -2.2, 1.80)), ("back", (0.75, 2.2, 1.85))):
+        render(os.path.join(PREVIEW, f"mask-{name}.png"), (0.75, -0.03, 1.765), at, (800, 800), 200)
     for (rig, _), g in zip(men, (False, True)):
         ready(rig, g)
         rig.location.z = -0.0
@@ -654,4 +948,5 @@ def main():
         previews(men)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -268,7 +268,7 @@ namespace HockeyGM.Match.Tests
         {
             var m = Ready(s => OnIce(s, Side.Home, "C").Skater!.Skating = skating);
             var p = m.Players.First(q => q.OnIce && q.Side == Side.Home && q.Setup.Pos == "C");
-            Place(p, new Vec2(-25, 0));
+            Place(p, new Vec2(-25, 8)); // clear of the nets
             p.Energy = energy;
             var best = 0.0;
             Run(m, 300, t =>
@@ -277,7 +277,7 @@ namespace HockeyGM.Match.Tests
                 return Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1));
             });
             // Speed after a long straight sprint.
-            Place(p, new Vec2(-28, 0));
+            Place(p, new Vec2(-28, 8));
             p.Energy = energy;
             for (var t = 0; t < 240; t++)
             {
@@ -286,6 +286,33 @@ namespace HockeyGM.Match.Tests
                 best = Math.Max(best, p.Velocity.Length);
             }
             return best;
+        }
+
+        /// <summary>Stage 15.5: a goal frame stops a man skating straight at it, from any side, and the AI goes round it.</summary>
+        [Fact]
+        public void SkatersGoRoundTheNetNotThroughIt()
+        {
+            var net = RinkGeometry.Net(1);
+            Vec2 At(double behind, double y) => new Vec2(RinkGeometry.GoalLineX + behind, y);
+            foreach (var (from, to) in new[] { (At(2.2, 0.1), At(-4, 0)), (At(0.5, 3), At(0.5, -3)), (At(-4, 0.2), At(2.2, 0)), (At(2.0, 1.4), At(-1.2, -0.6)) })
+            {
+                foreach (var ai in new[] { false, true })
+                {
+                    var m = Ready();
+                    var p = Skater(m, Side.Home);
+                    Place(p, from);
+                    var there = -1;
+                    for (var t = 0; t < 300 && there < 0; t++)
+                    {
+                        var go = SkaterIntent.Skate(to - p.Position, 0.8);
+                        m.Step(Intent(p, ai ? AI.Steering.RoundNet(p, go, to) : go));
+                        var room = net.Outside(p.Position, 0, true, out _, out _, out _);
+                        Assert.True(room > Sim.Match.NetRoom - 1e-6, $"{from} to {to}: {room:0.00} m from the frame at tick {t}");
+                        if (Vec2.Distance(p.Position, to) < 0.8) there = t;
+                    }
+                    if (ai) Assert.True(there is >= 0 and < 240, $"{from} to {to}: {there}, he got to {p.Position}");
+                }
+            }
         }
 
         [Fact]
