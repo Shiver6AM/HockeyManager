@@ -51,9 +51,11 @@ namespace HockeyGM.Match.Sim
         public int DownTicks;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
+        /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
+        public Vec2 Track;
 
         // ---- Game stats ----
-        public int Goals, Assists, PlusMinus, ShotsOnGoal, Attempts, FaceoffsWon, FaceoffsLost;
+        public int Goals, Assists, PlusMinus, ShotsOnGoal, Attempts, FaceoffsWon, FaceoffsLost, Hits, Blocks;
         public int IceTicks;
         public int ShotsAgainst, GoalsAgainst;
 
@@ -98,6 +100,8 @@ namespace HockeyGM.Match.Sim
             w.Write((byte)LastRequest);
             w.Write(DownTicks);
             w.Write(LiftedTicks);
+            w.Write(Track.X);
+            w.Write(Track.Y);
             w.Write(Goals);
             w.Write(Assists);
             w.Write(PlusMinus);
@@ -105,6 +109,8 @@ namespace HockeyGM.Match.Sim
             w.Write(Attempts);
             w.Write(FaceoffsWon);
             w.Write(FaceoffsLost);
+            w.Write(Hits);
+            w.Write(Blocks);
             w.Write(IceTicks);
             w.Write(ShotsAgainst);
             w.Write(GoalsAgainst);
@@ -128,6 +134,7 @@ namespace HockeyGM.Match.Sim
             LastRequest = (ActionKind)r.ReadByte();
             DownTicks = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
+            Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             Goals = r.ReadInt32();
             Assists = r.ReadInt32();
             PlusMinus = r.ReadInt32();
@@ -135,6 +142,8 @@ namespace HockeyGM.Match.Sim
             Attempts = r.ReadInt32();
             FaceoffsWon = r.ReadInt32();
             FaceoffsLost = r.ReadInt32();
+            Hits = r.ReadInt32();
+            Blocks = r.ReadInt32();
             IceTicks = r.ReadInt32();
             ShotsAgainst = r.ReadInt32();
             GoalsAgainst = r.ReadInt32();

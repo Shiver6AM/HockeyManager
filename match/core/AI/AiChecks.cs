@@ -22,6 +22,12 @@ namespace HockeyGM.Match.AI
         public double NearestMateSum;
         public long NearestMateSamples;
         public int RoleChanges, RoleFlips, Reversals, Dithers;
+        // Stage 6: puck play.
+        public int Passes, PassesCompleted, Possessions, CornerTicks;
+        public long PossessionTicks;
+        /// <summary>The last tick the puck changed hands (or came loose): changes of role or direction since then are reactions, not jitter.</summary>
+        private int _puckMoved = int.MinValue / 2, _seenCarrier = -2, _seenExpect = -2;
+        private int _lastCarrier = -1, _passBy = -1, _passSeen = int.MinValue, _possSide = -1, _possStart;
 
         private Role[] _role = Array.Empty<Role>();
         private Role[] _prevRole = Array.Empty<Role>();
@@ -40,9 +46,22 @@ namespace HockeyGM.Match.AI
                 _dir = new Vec2[n];
                 _reversedAt = Enumerable.Repeat(int.MinValue / 2, n).ToArray();
             }
-            if (m.Phase != MatchPhase.Play) return;
+            if (m.Phase != MatchPhase.Play)
+            {
+                EndPossession(m);
+                _passBy = -1;
+                _lastCarrier = -1;
+                return;
+            }
             PlayTicks++;
+            if (m.Puck.Carrier != _seenCarrier || (m.Puck.Carrier < 0 && ai.Loose.ExpectSide != _seenExpect))
+            {
+                _seenCarrier = m.Puck.Carrier;
+                _seenExpect = ai.Loose.ExpectSide;
+                _puckMoved = m.Tick;
+            }
             var puck = m.Puck.Position.XY;
+            PuckPlay(m, ai);
             foreach (var side in new[] { Side.Home, Side.Away })
             {
                 TeamTicks++;
@@ -62,7 +81,7 @@ namespace HockeyGM.Match.AI
                         if (_role[p.Index] != Role.None)
                         {
                             RoleChanges++;
-                            if (r == _prevRole[p.Index] && m.Tick - _roleAt[p.Index] < FlipTicks) RoleFlips++;
+                            if (r == _prevRole[p.Index] && m.Tick - _roleAt[p.Index] < FlipTicks && _puckMoved < _roleAt[p.Index]) RoleFlips++;
                         }
                         _prevRole[p.Index] = _role[p.Index];
                         _role[p.Index] = r;
@@ -75,13 +94,53 @@ namespace HockeyGM.Match.AI
                     if (_dir[p.Index].LengthSquared > 0 && Vec2.Dot(d, _dir[p.Index]) < -0.5)
                     {
                         Reversals++;
-                        if (m.Tick - _reversedAt[p.Index] < DitherTicks) Dithers++;
+                        if (m.Tick - _reversedAt[p.Index] < DitherTicks && _puckMoved < _reversedAt[p.Index]) Dithers++;
                         _reversedAt[p.Index] = m.Tick;
                     }
                     _dir[p.Index] = d;
                 }
             }
         }
+
+        private void PuckPlay(Sim.Match m, TeamAI ai)
+        {
+            var c = m.Puck.Carrier;
+            // A pass: the carrier the AI chose to pass from lets it go.
+            var lp = ai.LastPass;
+            if (c < 0 && _lastCarrier >= 0 && lp.From == _lastCarrier && lp.Tick != _passSeen && m.Tick - lp.Tick < 40)
+            {
+                _passSeen = lp.Tick;
+                _passBy = _lastCarrier;
+                Passes++;
+            }
+            if (c >= 0 && c != _lastCarrier)
+            {
+                var p = m.Players[c];
+                if (_passBy >= 0 && c != _passBy && !p.IsGoalie && p.Side == m.Players[_passBy].Side) PassesCompleted++;
+                _passBy = -1;
+                if ((int)p.Side != _possSide && !p.IsGoalie)
+                {
+                    EndPossession(m);
+                    _possSide = (int)p.Side;
+                    _possStart = m.Tick;
+                }
+            }
+            if (c >= 0) _lastCarrier = c;
+            var x = Math.Abs(m.Puck.Position.X);
+            if (x > Rink.RinkGeometry.GoalLineX - 3 && Math.Abs(m.Puck.Position.Y) > 4.5) CornerTicks++;
+        }
+
+        private void EndPossession(Sim.Match m)
+        {
+            if (_possSide < 0) return;
+            Possessions++;
+            PossessionTicks += m.Tick - _possStart;
+            _possSide = -1;
+        }
+
+        public double PassCompletion => Passes == 0 ? 0 : (double)PassesCompleted / Passes;
+        public double SecondsPerPossession => Possessions == 0 ? 0 : PossessionTicks * CoreInfo.Dt / Possessions;
+        public double CornerShare => PlayTicks == 0 ? 0 : (double)CornerTicks / PlayTicks;
 
         /// <summary>Share of team-ticks with three or more of one team within 4 m of the puck.</summary>
         public double SwarmShare => TeamTicks == 0 ? 0 : (double)SwarmTicks / TeamTicks;
@@ -96,6 +155,7 @@ namespace HockeyGM.Match.AI
 
         public override string ToString() =>
             $"swarm {SwarmShare:P1}, double-chase {DoubleChaseShare:P1}, nearest mate {MeanNearestMate:0.0} m, " +
-            $"role changes {RoleChangesPerMinute:0.0}/min (flips {RoleFlipsPerMinute:0.00}), reversals {ReversalsPerSecond:0.000}/s (dithers {DithersPerMinute:0.00}/min)";
+            $"role changes {RoleChangesPerMinute:0.0}/min (flips {RoleFlipsPerMinute:0.00}), reversals {ReversalsPerSecond:0.000}/s (dithers {DithersPerMinute:0.00}/min), " +
+            $"passes {Passes} ({PassCompletion:P0} completed), {SecondsPerPossession:0.0} s a possession, corners {CornerShare:P0}";
     }
 }

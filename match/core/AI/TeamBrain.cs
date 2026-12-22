@@ -38,6 +38,7 @@ namespace HockeyGM.Match.AI
         private int _lastCarrier = -2;
         private int _expectSide = -1;
         private int _onIceKey;
+        private int _lastReceiver = -1;
 
         public TeamBrain(Side side, int players)
         {
@@ -66,13 +67,17 @@ namespace HockeyGM.Match.AI
         /// person controls on this team (or -1): he keeps whatever role suits where he is, and the
         /// AI fills the others around him.
         /// </summary>
+        /// <summary>A teammate a pass is on its way to: he's the one who goes to get it.</summary>
+        public int Receiver = -1;
+
         public void Think(Sim.Match m, int human, LooseRead loose)
         {
             var carrier = m.Puck.Carrier;
             var key = 0;
             foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie) key = key * 31 + p.Index + 1;
             var due = m.Tick - _lastThink >= ThinkTicks || carrier != _lastCarrier || key != _onIceKey
-                || (carrier < 0 && loose.ExpectSide != _expectSide);
+                || (carrier < 0 && loose.ExpectSide != _expectSide) || Receiver != _lastReceiver;
+            _lastReceiver = Receiver;
             if (!due) return;
             _lastThink = m.Tick;
             _lastCarrier = carrier;
@@ -81,7 +86,7 @@ namespace HockeyGM.Match.AI
 
             var f = Frame(m);
             var skaters = m.Players.Where(p => p.OnIce && p.Side == Side && !p.IsGoalie).ToList();
-            var ours = carrier >= 0 ? m.Players[carrier].Side == Side : loose.ExpectSide == (int)Side;
+            var ours = carrier >= 0 ? m.Players[carrier].Side == Side : Receiver >= 0 || loose.ExpectSide == (int)Side;
             Loose = carrier < 0 && ours;
             PuckSpot = carrier >= 0 ? m.Puck.Position.XY : loose.AtFor(Side);
             if (PuckSpot.Y * StrongSide < -SideBand) StrongSide = -StrongSide;
@@ -156,7 +161,7 @@ namespace HockeyGM.Match.AI
         private double Cost(Sim.Match m, PlayerState p, Role r, LooseRead loose)
         {
             double t;
-            if (r == Role.Retrieve) t = loose.SecondsFor(p.Index) * 1.5;
+            if (r == Role.Retrieve) t = p.Index == Receiver ? -5 : loose.SecondsFor(p.Index) * 1.5;
             else if (r == Role.Pressure && m.Puck.Carrier >= 0)
                 t = Vec2.Distance(p.Position, m.Players[m.Puck.Carrier].Position) / p.Skating.TopSpeed * 1.5;
             else

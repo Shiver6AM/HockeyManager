@@ -4,8 +4,8 @@
 //   batch  <dir of *.setup.json> --out <dir>          play every setup; copies each setup beside its result for check-match
 //   verify <recording.hgmr>                           replay a recording and check every tick's state hash
 //
-// Inputs: the team AI skates both teams (stage 5); PlaceholderDirector still supplies the shots
-// and goals until puck decisions exist (stage 6).
+// Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
+// play (stage 6). Every shot and goal comes from play.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,7 +30,7 @@ static string? Opt(string[] a, string name)
     return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
 }
 
-static IReadOnlyList<IInputSource> Sources(MatchSetup s) => new IInputSource[] { new TeamAI(s), new PlaceholderDirector(s.Seed) };
+static IReadOnlyList<IInputSource> Sources(MatchSetup s) => new IInputSource[] { new TeamAI(s) };
 
 static string BaseName(string setupPath) => Path.GetFileName(setupPath).Replace(".setup.json", "").Replace(".json", "");
 

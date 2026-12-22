@@ -129,6 +129,8 @@ namespace HockeyGM.Match.Sim
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
+            Touched(p);
+            if (spec.IsShot) StartShot(p);
         }
 
         /// <summary>A poke check or stick lift while it's live (body checks land in <see cref="Collide"/>).</summary>
@@ -219,6 +221,8 @@ namespace HockeyGM.Match.Sim
         {
             hitter.ActionLanded = true;
             if (target.IsGoalie) return;
+            hitter.Hits++;
+            Emit("hit", hitter.Side, hitter.Id, target.Id, at: target.Position);
             var down = Bodies.Hit(hitter, target, closing, _rng.Next());
             if (down)
             {
@@ -246,7 +250,8 @@ namespace HockeyGM.Match.Sim
             foreach (var p in _players)
             {
                 if (!p.OnIce || p.Index == Puck.ReleasedBy) continue;
-                if (p.IsGoalie) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2));
+                // The goalie isn't in the way of a shot on net: whether he saves it is decided by ratings (ShotTick).
+                if (p.IsGoalie) { if (!(Shot.Active && Shot.OnNet)) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2)); }
                 else if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
                 else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.2));
                 else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius, p.BodyHeight, p.Velocity, 0.25));
@@ -259,10 +264,35 @@ namespace HockeyGM.Match.Sim
             Puck.Position = pos;
             Puck.Velocity = vel;
             Puck.InNet = inNet;
-            if (hit >= 0) Puck.LastTouch = hit;
+            if (hit >= 0)
+            {
+                Puck.LastTouch = hit;
+                if (_touches[0] < 0 || _players[hit].Side == _players[_touches[0]].Side) Touched(_players[hit]);
+            }
+            // A shot the goalie was going to save that got to the line in one tick: he saves it there.
+            if (Puck.InNet && Shot.Active && Shot.OnNet && !Shot.Beats && GoalieFacing(Shot.Side) is PlayerState saver)
+            {
+                Puck.InNet = false;
+                MakeSave(saver);
+            }
+            if (Puck.InNet)
+            {
+                PuckInNet();
+                if (IsOvertime && Phase == MatchPhase.Play)
+                {
+                    // Sudden death.
+                    Emit("period-end", null);
+                    Finish();
+                    return false;
+                }
+            }
+            else
+            {
+                ShotTick(hit);
+                if ((LastPuckContact & PuckContact.OutOfPlay) != 0) EndShot();
+            }
 
             // Placeholder stoppages until stage 7's rules: a short pause, then a faceoff at centre ice.
-            // Goals still come from scripted events until stage 6.
             if ((LastPuckContact & PuckContact.OutOfPlay) != 0 || Puck.InNet)
             {
                 Phase = MatchPhase.Stoppage;
@@ -384,6 +414,7 @@ namespace HockeyGM.Match.Sim
                 double d;
                 if (p.IsGoalie)
                 {
+                    if (Shot.Active && Shot.OnNet) continue; // ShotTick decides that one
                     d = Vec2.Distance(p.Position, pxy);
                     if (d > 0.75 || Puck.Position.Z > 1.0 || (Puck.Velocity.XY - p.Velocity).Length > 8) continue;
                 }
@@ -394,7 +425,7 @@ namespace HockeyGM.Match.Sim
                     var handling = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
                     d = Vec2.Distance(p.Blade, pxy);
                     if (d > 0.3 + 0.15 * handling) continue;
-                    if ((Puck.Velocity.XY - p.Velocity).Length > 10 + 14 * handling) continue;
+                    if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
                 }
                 if (d < bestDist)
                 {
@@ -416,6 +447,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleaseTicks = 0;
             Puck.Position = new Vec3(p.IsGoalie ? p.Position + Vec2.FromAngle(p.Facing) * 0.5 : p.Blade, 0);
             Puck.Velocity = new Vec3(p.Velocity, 0);
+            Touched(p);
         }
 
         private void ResetPuck(Vec3 at)

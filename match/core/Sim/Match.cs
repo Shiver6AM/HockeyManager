@@ -27,6 +27,8 @@ namespace HockeyGM.Match.Sim
         None = 0,
         OutOfPlay = 1,
         InNet = 2,
+        /// <summary>A goalie froze the puck.</summary>
+        Frozen = 3,
     }
 
     /// <summary>
@@ -187,29 +189,20 @@ namespace HockeyGM.Match.Sim
             }
             if (!Options.EmptyNets)
             {
-                HoldCrease(_players[Home.Goalie]);
-                HoldCrease(_players[Away.Goalie]);
+                GoalieTick(_players[Home.Goalie]);
+                GoalieTick(_players[Away.Goalie]);
+                if (Phase != MatchPhase.Play) return; // he froze it
                 _players[Home.Goalie].IceTicks++;
                 _players[Away.Goalie].IceTicks++;
             }
             Collide();
-            foreach (var p in _players) if (p.OnIce) Stick.Step(p, CoreInfo.Dt);
+            Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
+            foreach (var p in _players)
+                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy ? null : loose);
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
 
             PeriodTicks++;
             if (PeriodTicks >= PeriodLengthTicks) EndPeriod();
-        }
-
-        /// <summary>Placeholder goalie: stays in the crease, sliding across with the puck.</summary>
-        private void HoldCrease(PlayerState g)
-        {
-            var sign = -AttackSign(g.Side);
-            var target = new Vec2(sign * (RinkGeometry.GoalLineX - 1.0), Math.Max(-0.6, Math.Min(0.6, Puck.Position.Y * 0.1)));
-            g.Velocity = (target - g.Position) / CoreInfo.Dt;
-            g.Velocity = g.Velocity.ClampLength(3.0);
-            g.Position += g.Velocity * CoreInfo.Dt;
-            g.Facing = sign > 0 ? Math.PI : 0;
-            g.OnIce = true;
         }
 
         // ------------------------------------------------------------------ units and shifts
@@ -287,7 +280,13 @@ namespace HockeyGM.Match.Sim
             Phase = MatchPhase.Faceoff;
             _phaseTicks = 0;
             ResetPuck(new Vec3(RinkGeometry.CentreDot, 0));
-            foreach (var p in _players) ResetBody(p);
+            Shot.Active = false;
+            ClearTouches();
+            foreach (var p in _players)
+            {
+                ResetBody(p);
+                p.Track = RinkGeometry.CentreDot;
+            }
             foreach (var t in new[] { Home, Away })
             {
                 var unit = CurrentUnit(t);
@@ -483,31 +482,15 @@ namespace HockeyGM.Match.Sim
             }
 
             // A goal.
-            team.Score++;
             goalie.GoalsAgainst++;
-            shooter.Goals++;
-            var assists = new List<string>();
+            var helpers = new List<PlayerState>();
             foreach (var a in new[] { e.Assist1, e.Assist2 })
             {
                 if (a < 0 || a >= _players.Count || a == e.Shooter) continue;
                 var ap = _players[a];
-                if (ap.Side != e.Side || !ap.OnIce || assists.Contains(ap.Id)) continue;
-                ap.Assists++;
-                assists.Add(ap.Id);
+                if (ap.Side == e.Side && ap.OnIce) helpers.Add(ap);
             }
-            foreach (var p in OnIce(e.Side)) if (!p.IsGoalie) p.PlusMinus++;
-            foreach (var p in OnIce(opp.Side)) if (!p.IsGoalie) p.PlusMinus--;
-            if (!IsOvertime) team.PeriodGoals[Period - 1]++;
-            _goals.Add(new GoalEvent
-            {
-                Period = Period,
-                Time = PeriodTicks / CoreInfo.TickRate,
-                TeamId = team.Setup.Id,
-                Scorer = shooter.Id,
-                Assists = assists,
-                Strength = "EV",
-            });
-            Emit("goal", e.Side, shooter.Id, goalie.Id, assists: assists, strength: "EV", at: spot);
+            BookGoal(e.Side, shooter, helpers, spot, goalie.Id, rebound: false);
             if (IsOvertime)
             {
                 // Sudden death.
@@ -553,6 +536,7 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         public void WriteSnapshot(BinaryWriter w)
         {
+            WriteShots(w);
             w.Write(Tick);
             w.Write((byte)Phase);
             w.Write((byte)Stoppage);
@@ -574,6 +558,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Restore what <see cref="WriteSnapshot"/> wrote, onto a match built from the same setup.</summary>
         public void ReadSnapshot(BinaryReader r)
         {
+            ReadShots(r);
             Tick = r.ReadInt32();
             Phase = (MatchPhase)r.ReadByte();
             Stoppage = (StoppageReason)r.ReadByte();

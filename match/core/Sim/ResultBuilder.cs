@@ -16,8 +16,8 @@ namespace HockeyGM.Match.Sim
             var shootout = m.ShootoutWinner.HasValue;
             var box = new BoxScore
             {
-                Home = TeamLine(m.Home),
-                Away = TeamLine(m.Away),
+                Home = TeamLine(m, m.Home),
+                Away = TeamLine(m, m.Away),
                 Overtime = overtime,
                 Shootout = shootout,
                 Goals = m.GoalEvents.ToList(),
@@ -38,6 +38,8 @@ namespace HockeyGM.Match.Sim
                     Att = p.Attempts,
                     Fow = p.FaceoffsWon,
                     Fol = p.FaceoffsLost,
+                    Hits = p.Hits,
+                    Blk = p.Blocks,
                     Toi = p.IceTicks / CoreInfo.TickRate,
                 };
             }
@@ -72,11 +74,13 @@ namespace HockeyGM.Match.Sim
             };
         }
 
-        private static TeamGameLine TeamLine(TeamState t) => new TeamGameLine
+        private static TeamGameLine TeamLine(Match m, TeamState t) => new TeamGameLine
         {
             Goals = t.Score,
             Shots = t.Shots,
             Attempts = t.ShotAttempts,
+            Hits = m.Players.Where(p => p.Side == t.Side).Sum(p => p.Hits),
+            Blocks = m.Players.Where(p => p.Side == t.Side).Sum(p => p.Blocks),
             Fow = t.FaceoffWins,
             PeriodGoals = t.PeriodGoals.ToList(),
         };

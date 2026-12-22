@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Sim;
@@ -31,12 +33,30 @@ namespace HockeyGM.Match.AI
         private readonly Role[] _easedFor;
         public const double Ease = 0.3;
         private int _lastCarrier = -2;
+        private readonly Rng _rng;
+        private readonly int[] _nextDecide;
+        private readonly int[] _cooldown;
+        private readonly string?[] _decision;
+        private readonly List<PuckOption> _scratch = new List<PuckOption>();
+        /// <summary>How often each carrier option was picked, for tuning and the failure checks.</summary>
+        public readonly Dictionary<string, int> Picks = new Dictionary<string, int>();
+        private int _passFrom = -1, _passTo = -1, _passTick = int.MinValue / 2;
+        /// <summary>The last pass the AI chose: from, to, and the tick it was chosen.</summary>
+        public (int From, int To, int Tick) LastPass => (_passFrom, _passTo, _passTick);
+        /// <summary>Ticks between a defender's stick or body plays.</summary>
+        public const int DefendCooldown = 40;
         private bool _idle;
 
         /// <param name="players">How many players the match has.</param>
         /// <param name="sides">The sides it plays; both if none are given.</param>
-        public TeamAI(int players, params Side[] sides)
+        public TeamAI(int players, params Side[] sides) : this(players, 0u, sides) { }
+
+        public TeamAI(int players, uint seed, params Side[] sides)
         {
+            _rng = new Rng(Rng.DeriveSeed(seed, "team-ai"));
+            _nextDecide = new int[players];
+            _cooldown = new int[players];
+            _decision = new string?[players];
             _brains = new[] { new TeamBrain(Side.Home, players), new TeamBrain(Side.Away, players) };
             _controls = new[] { sides.Length == 0 || sides.Contains(Side.Home), sides.Length == 0 || sides.Contains(Side.Away) };
             _loose = new LooseRead(players);
@@ -46,13 +66,18 @@ namespace HockeyGM.Match.AI
             _easedFor = new Role[players];
         }
 
-        public TeamAI(Sim.Match m, params Side[] sides) : this(m.Players.Count, sides) { }
+        public TeamAI(Sim.Match m, params Side[] sides) : this(m.Players.Count, m.Setup.Seed, sides) { }
 
         /// <summary>For <see cref="Recording.MatchRunner"/>, which builds the match itself.</summary>
-        public TeamAI(Contract.MatchSetup setup, params Side[] sides) : this(setup.Home.Players.Count + setup.Away.Players.Count, sides) { }
+        public TeamAI(Contract.MatchSetup setup, params Side[] sides) : this(setup.Home.Players.Count + setup.Away.Players.Count, setup.Seed, sides) { }
 
         public TeamBrain Brain(Side side) => _brains[(int)side];
         public LooseRead Loose => _loose;
+
+        /// <summary>Carriers choose shots and passes (stage 6). Off, they only carry: for testing positioning alone.</summary>
+        public bool PuckDecisions { get; set; } = true;
+        /// <summary>Defenders poke, lift, hit and block (stage 6).</summary>
+        public bool DefensivePlays { get; set; } = true;
 
         /// <summary>The skater a person controls on this side (-1 for none). The AI plays around him.</summary>
         public void SetHuman(Side side, int player) => _human[(int)side] = player;
@@ -79,7 +104,13 @@ namespace HockeyGM.Match.AI
             var carrierChanged = m.Puck.Carrier != _lastCarrier;
             _lastCarrier = m.Puck.Carrier;
             if (restart || carrierChanged || m.Tick % 6 == 0) _loose.Read(m);
-            foreach (var b in _brains) b.Think(m, _human[(int)b.Side], _loose);
+            // A pass in flight belongs to its receiver until someone has it or it's had time to arrive.
+            var passLive = m.Puck.Carrier < 0 && _passTo >= 0 && m.Tick - _passTick < 100 && m.Puck.LastTouch == _passFrom;
+            foreach (var b in _brains)
+            {
+                b.Receiver = passLive && m.Players[_passTo].Side == b.Side ? _passTo : -1;
+                b.Think(m, _human[(int)b.Side], _loose);
+            }
 
             foreach (var p in m.Players)
             {
@@ -93,7 +124,7 @@ namespace HockeyGM.Match.AI
         private bool Plays(PlayerState p) => p.OnIce && !p.IsGoalie && _controls[(int)p.Side];
 
         private static bool Differs(SkaterIntent a, SkaterIntent b) =>
-            Math.Abs(a.MoveX - b.MoveX) > DeadZone || Math.Abs(a.MoveY - b.MoveY) > DeadZone || a.Buttons != b.Buttons
+            a.Action != b.Action || Math.Abs(a.MoveX - b.MoveX) > DeadZone || Math.Abs(a.MoveY - b.MoveY) > DeadZone || a.Buttons != b.Buttons
             || ((a.MoveX == 0 && a.MoveY == 0) != (b.MoveX == 0 && b.MoveY == 0)) || b.Action != ActionKind.None;
 
         private SkaterIntent Steer(Sim.Match m, PlayerState p)
@@ -114,7 +145,8 @@ namespace HockeyGM.Match.AI
                     break;
                 case Role.Retrieve:
                     target = _loose.AtFor(p.Index);
-                    v = Steering.Seek(p, target, 1.0);
+                    // A pass coming to him: get to where it'll be and wait for it rather than skate through it.
+                    v = p.Index == brain.Receiver ? Steering.Arrive(p, target) : Steering.Seek(p, target, 1.0);
                     chase = true;
                     break;
                 case Role.Pressure when carrier != null && carrier.Side != p.Side:
@@ -150,6 +182,7 @@ namespace HockeyGM.Match.AI
             }
             _target[p.Index] = target;
             _chasing[p.Index] = chase;
+            _decision[p.Index] = null;
 
             var mates = m.Players.Where(q => q.OnIce && q.Side == p.Side && !q.IsGoalie);
             v += Steering.Separation(p, mates) * (top * (chase ? 0.2 : 0.5));
@@ -164,7 +197,93 @@ namespace HockeyGM.Match.AI
                 var toPuck = (m.Puck.Position.XY - p.Position).Normalized();
                 if (Vec2.Dot(v.Normalized(), toPuck) < -0.3) buttons |= IntentButtons.Backskate;
             }
-            return SkaterIntent.Skate(v, effort, buttons);
+            var intent = SkaterIntent.Skate(v, effort, buttons);
+            if (p.Action != ActionKind.None || p.DownTicks > 0) return intent; // committed: an action finishes
+            if (role == Role.Carrier && m.Puck.Carrier == p.Index) return PuckDecisions ? Carry(m, p, brain, intent, v, top) : intent;
+            if (carrier != null && carrier.Side != p.Side) return DefensivePlays ? Defend(m, p, role, carrier, f, intent) : intent;
+            if (role == Role.Retrieve && PuckDecisions) return OneTimer(m, p, intent);
+            return intent;
+        }
+
+        /// <summary>The carrier's choice, rethought 4-10 times a second by offIQ.</summary>
+        private SkaterIntent Carry(Sim.Match m, PlayerState p, TeamBrain brain, SkaterIntent intent, Vec2 v, double top)
+        {
+            if (m.Tick < _nextDecide[p.Index]) return intent;
+            var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
+            _nextDecide[p.Index] = m.Tick + (int)Math.Round(15 - 9 * offIq);
+            var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
+            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch);
+            _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
+            Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;
+            if (pick.Label == "protect")
+                return SkaterIntent.Skate(v.ClampLength(top * 0.4), Math.Min(0.4, v.Length / top), IntentButtons.Protect);
+            if (pick.Action == ActionKind.None) return intent;
+            if (pick.To >= 0)
+            {
+                _passFrom = p.Index;
+                _passTo = pick.To;
+                _passTick = m.Tick;
+            }
+            return intent.WithAction(pick.Action, pick.Aim, pick.Loft);
+        }
+
+        /// <summary>A defender near the carrier: poke, lift or hit; anyone in the lane of a shot being wound up drops to block it.</summary>
+        private SkaterIntent Defend(Sim.Match m, PlayerState p, Role role, PlayerState carrier, AttackFrame f, SkaterIntent intent)
+        {
+            if (m.Tick < _cooldown[p.Index]) return intent;
+            var r = p.Setup.Skater;
+            var defIq = ActionSpec.Scale(r?.DefIQ ?? 50);
+            var checking = ActionSpec.Scale(r?.Checking ?? 50);
+            var toCarrier = carrier.Position - p.Position;
+            var dBody = toCarrier.Length;
+
+            // Shot block: between a winding-up shooter and our net, close to the line.
+            if (carrier.Action != ActionKind.None && ActionSpec.Of(carrier.Action).IsShot && carrier.ActionPhase == ActionPhase.Windup)
+            {
+                var net = f.OwnNet;
+                var d = net - carrier.Position;
+                var t = Vec2.Dot(p.Position - carrier.Position, d) / d.LengthSquared;
+                var off = Vec2.Distance(carrier.Position + d * t, p.Position);
+                if (t > 0.05 && t < 0.6 && off < 1.5 && dBody < 9 && _rng.Chance(0.4 + 0.5 * defIq))
+                {
+                    _cooldown[p.Index] = m.Tick + DefendCooldown * 2;
+                    _decision[p.Index] = "block";
+                    return intent.WithAction(ActionKind.ShotBlock, toCarrier.Normalized());
+                }
+            }
+            if (dBody > 3.2) return intent;
+            _cooldown[p.Index] = m.Tick + DefendCooldown;
+            var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.25 + 0.5 * checking))
+            {
+                _decision[p.Index] = "body check";
+                return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
+            }
+            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.3 && _rng.Chance(0.3 + 0.35 * defIq))
+            {
+                _decision[p.Index] = "poke check";
+                return intent.WithAction(ActionKind.PokeCheck, (m.Puck.Position.XY - p.Position).Normalized());
+            }
+            if (dBody < 1.6 && _rng.Chance(0.2 + 0.2 * checking))
+            {
+                _decision[p.Index] = "stick lift";
+                return intent.WithAction(ActionKind.StickLift, toCarrier.Normalized());
+            }
+            return intent;
+        }
+
+        /// <summary>A pass coming to a skater in a scoring spot: one-time it rather than settle it.</summary>
+        private SkaterIntent OneTimer(Sim.Match m, PlayerState p, SkaterIntent intent)
+        {
+            if (m.Puck.Carrier >= 0 || m.Puck.LastTouch < 0 || m.Players[m.Puck.LastTouch].Side != p.Side) return intent;
+            var puck = m.Puck.Position.XY;
+            var vel = m.Puck.Velocity.XY;
+            var toMe = p.Blade - puck;
+            if (toMe.Length > 2.2 || vel.Length < 6 || Vec2.Dot(vel, toMe) <= 0) return intent;
+            if (Decisions.SpotValue(m, p, p.Position) < 0.07) return intent;
+            var (aim, loft) = Decisions.ShotTarget(m, p, ActionKind.OneTimer, _rng);
+            _decision[p.Index] = "one-timer";
+            return intent.WithAction(ActionKind.OneTimer, aim, loft);
         }
 
         public bool Describe(Sim.Match m, int player, out DebugNote note)
@@ -175,7 +294,8 @@ namespace HockeyGM.Match.AI
             var brain = _brains[(int)p.Side];
             note.Role = brain.RoleOf(player).ToString();
             note.Target = _target[player];
-            note.Decision = brain.Situation + (brain.Loose ? " (loose)" : "") + (player == _human[(int)p.Side] ? " [you]" : "");
+            note.Decision = brain.Situation + (brain.Loose ? " (loose)" : "") + (player == _human[(int)p.Side] ? " [you]" : "")
+                + (_decision[player] != null ? ": " + _decision[player] : "");
             return true;
         }
     }
