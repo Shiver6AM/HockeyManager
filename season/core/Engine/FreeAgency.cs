@@ -11,7 +11,7 @@ namespace HockeyGM.Season
     public static class FreeAgency
     {
         public const double Days = 10;
-        private const double ListenMin = 3, ListenMax = 5;
+        internal const double ListenMin = 3, ListenMax = 5;
 
         private static readonly char[] Groups = { 'G', 'D', 'F' };
         private static int Target(char g) => g == 'F' ? 14 : g == 'D' ? 8 : 2;

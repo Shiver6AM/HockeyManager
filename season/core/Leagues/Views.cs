@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace HockeyGM.Season
+{
+    // What screens are given to show. The fields are the website's API's, so that a league on the server can fill them in too.
+    // Hidden things (potential, personality and so on) never go in one: they're for scouting to find out.
+
+    public sealed class TeamInfo
+    {
+        public readonly string Id, City, Name, Abbr, Conference, Division;
+        public readonly (string, string) Colors;
+        /// <summary>"human" or "ai".</summary>
+        public readonly string Controller;
+
+        public TeamInfo(Team t) =>
+            (Id, City, Name, Abbr, Colors, Conference, Division, Controller) = (t.Id, t.City, t.Name, t.Abbr, t.Colors, t.Conference, t.Division, t.Controller.Kind);
+    }
+
+    public sealed class TeamListing
+    {
+        public TeamInfo Team = null!;
+        /// <summary>The average overall of its lineup.</summary>
+        public double Rating;
+        public bool Mine;
+
+        /// <summary>How strong a team is at a glance: its skaters in the lineup and its starter.</summary>
+        internal static double Rate(League league, Team t)
+        {
+            // (In the summer, lines can still name players who have left.)
+            var lineup = t.Lines.Forwards.SelectMany(x => x).Concat(t.Lines.Defense.SelectMany(x => x)).Concat(t.Lines.Goalies.Take(1))
+                .Where(id => league.Players.TryGet(id, out var p) && p.TeamId == t.Id).ToList();
+            if (lineup.Count == 0) return 0;
+            double sum = 0;
+            foreach (var id in lineup) sum += Ratings.Overall(league.Players[id]);
+            return Js.Round(sum / lineup.Count * 10) / 10;
+        }
+    }
+
+    /// <summary>A trade offer waiting for the player's answer.</summary>
+    public sealed class OfferSummary
+    {
+        public string Id = "";
+        public TeamInfo From = null!;
+        public bool FromAi;
+        public List<string> YouGet = new List<string>(), YouGive = new List<string>();
+        /// <summary>1: today is the last day. Null: it stands until it's answered.</summary>
+        public double? DaysLeft;
+    }
+
+    /// <summary>Where a league is: what every screen's frame shows.</summary>
+    public sealed class LeagueOverview
+    {
+        public string Name = "";
+        /// <summary>Goes up with every change to the league.</summary>
+        public int Version;
+        public double Season, Day, LastRegularDay, GamesToday;
+        /// <summary>"regular-season", "playoffs" or "offseason".</summary>
+        public string Phase = "";
+        /// <summary>The same in words: "Free agency · day 4 of 10".</summary>
+        public string StageLabel = "";
+        public string? OffseasonStage;
+        /// <summary>The day of the re-signing week and of free agency, while they're on.</summary>
+        public double? ResignDay, FreeAgencyDay;
+        /// <summary>A new league that hasn't played a season yet.</summary>
+        public bool FreshStart;
+        /// <summary>The team picking in the fantasy draft, while it's on.</summary>
+        public string? FantasyOnClock;
+        /// <summary>In the regular season: the last day for trades, and how many days off it is.</summary>
+        public double? TradeDeadline, DaysToDeadline;
+        public List<OfferSummary> TradeOffers = new List<OfferSummary>();
+        public TeamInfo? Champion, MyTeam;
+        public List<TeamInfo> Teams = new List<TeamInfo>();
+        /// <summary>Goes up when a team's logo or uniforms change.</summary>
+        public double Designs;
+        public int UnreadNotices;
+        /// <summary>The player may move the league on. (In a friends' league that's up to the commissioner.)</summary>
+        public bool CanAdvance;
+    }
+
+    /// <summary>One of the league's sliders and where it's set.</summary>
+    public sealed class SliderSetting
+    {
+        public Sliders.Def Slider;
+        public double Value;
+    }
+
+    /// <summary>How moving the league on is going, or how it ended.</summary>
+    public sealed class AdvanceProgress
+    {
+        /// <summary>"running", "done", "cancelled" or "failed".</summary>
+        public string Status = "running";
+        /// <summary>What it's heading for: "the trade deadline".</summary>
+        public string Label = "";
+        /// <summary>Why it failed.</summary>
+        public string? Error;
+        public double Season, FromDay, Day;
+        public string Phase = "";
+        public string? Stage;
+        /// <summary>Days or steps done, and roughly how many there are in all.</summary>
+        public double Done, Total = 1;
+        public int Games;
+        /// <summary>Phases and off-season stages begun on the way.</summary>
+        public List<string> Phases = new List<string>();
+
+        public bool Running => Status == "running";
+        /// <summary>0 to 1. It only gets to 1 at the end.</summary>
+        public double Fraction => Running ? System.Math.Min(0.99, Done / System.Math.Max(1, Total)) : 1;
+    }
+}

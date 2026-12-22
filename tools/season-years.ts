@@ -5,7 +5,8 @@
  *   <seed> <seasons> [draft|re-sign|season] [fantasy] [managed] [review] [sliders] [clock]
  *
  * With `managed`, three teams have managers who do a bit of everything, mostly at random: what they try is often refused, and
- * the refusals are compared too.
+ * the refusals are compared too. What they'd be told about each step, and what the league calls the stage it's at, are the
+ * server's (advance.ts, routers/leagues.ts).
  */
 import {
   acceptCounter, advanceDays, aiAsk, askFromTeam, askingContract, assignScout, assignScoutTargets, assignToFarm, availableProspects, callUp, canExtend, claimOnWaivers,
@@ -14,8 +15,10 @@ import {
   onTheClock, pauseDraftClock, placeBid, presimGame, priceByTerm, priorities, promoteProspect, proposeTrade, releasePlayer, releaseScout, releaseSkillsCoach, respondToTrade,
   reviewTrade, Rng, setCoachPlan, setScoutPlan, setTradeBlock, signProspectToFarm, skillsFor, submitResignOffer, teamInterest, teamPicks, tenderOfferSheet, termProfile, upcomingGames,
   walkAwayFromAward, withdrawBid, withdrawClaim, withdrawOfferSheet, withdrawResignOffer, withdrawTrade,
-  type ContractOffer, type League, type Player, type Region, type SkillsCoach, type StartPoint, type Team, type TradeAsset,
+  type ContractOffer, type League, type Player, type Region, type ScheduledGame, type SkillsCoach, type StartPoint, type Team, type TradeAsset,
 } from '../packages/sim-core/src/index';
+import { advanceNotices, snapshotForNotices } from '../packages/server/src/advance';
+import { stageLabel } from '../packages/server/src/routers/leagues';
 import { hashString } from '../packages/sim-core/src/rng';
 import { canonical, type Shape } from './season-types';
 
@@ -221,11 +224,16 @@ export function* yearSteps(spec: string): Generator<[string, string]> {
       for (const t of Object.values(L.teams)) if (t.controller.kind === 'human') manage(L, t, rng, now, log);
     }
     let games = '[]';
+    const before = snapshotForNotices(L);
+    let played: ScheduledGame[] = [];
+    const phases: string[] = [];
     const summer = L.phase === 'offseason';
     const d = L.offseason?.stage === 'draft' ? L.offseason.draft : undefined;
     if (!summer) {
       const r = advanceDays(L, 1);
       games = list(r.games, 'ScheduledGame');
+      played = r.games;
+      phases.push(...r.phaseChanges);
       // (Left out from here on, as the site leaves them out of a league's document.)
       for (const g of r.games) (g.result as { box: unknown }).box = null;
     } else if (has('clock') && d?.lotteryHeld === false) holdLottery(L, { live: true, now });
@@ -233,7 +241,11 @@ export function* yearSteps(spec: string): Generator<[string, string]> {
     else {
       const r = offseasonStep(L, { force: !has('managed') || L.season % 2 === 0, now });
       log.push(`${r.from} to ${r.to}: ${r.note}`);
+      phases.push(r.to);
     }
+    const told = advanceNotices(L, before, { fromDay: 0, toDay: 0, games: played, phaseChanges: phases as never });
+    for (const n of told.team) log.push(`${n.teamId} is told (${n.kind}, ${n.link}${(n.players ?? []).map((p) => `, ${p.id} ${p.name}`).join('')}): ${n.text}`);
+    log.push(...told.all.map((x) => `All are told: ${x}`), stageLabel(L, now));
     yield [name, `[${JSON.stringify(log)},${games},${list(L.transactions.slice(-60), 'Transaction')},${list((L.news ?? []).slice(-30), 'NewsItem')},${list((L.trades ?? []).slice(-8), 'TradeProposal')}]`];
     // (During the draft there's a step for each pick: a look at everything now and then will do.)
     if (step % 25 === 0 || (summer && !d && L.offseason?.stage !== 'fantasy-draft')) yield [`${name} league`, whole()];

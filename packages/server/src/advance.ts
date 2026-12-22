@@ -395,7 +395,8 @@ export function offerNotice(L: League, t: TradeProposal): Notice {
   };
 }
 
-function snapshotForNotices(L: League): Before {
+/** How things are now, to tell managers afterwards what changed (see advanceNotices). */
+export function snapshotForNotices(L: League): Before {
   const pick = onTheClock(L);
   const bids: Record<string, string[]> = {};
   for (const [teamId, b] of Object.entries(L.offseason?.bids ?? {})) {

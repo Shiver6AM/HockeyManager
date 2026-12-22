@@ -317,7 +317,7 @@ export const leaguesRouter = router({
 });
 
 /** A granular description of where the league is in its year. */
-export function stageLabel(L: League): string {
+export function stageLabel(L: League, now = Date.now()): string {
   if (L.fantasy && !L.fantasy.done) return L.fantasy.started ? `Fantasy draft · pick ${L.fantasy.current + 1} of ${L.fantasy.picks.length}` : 'Pre-draft (fantasy)';
   if (L.phase === 'regular-season') {
     if (L.day === 0) return 'Opening night';
@@ -337,7 +337,7 @@ export function stageLabel(L: League): string {
     case 'fantasy-draft':
       return 'Fantasy draft';
     case 'draft':
-      if (os.draft.lotteryHeld === false || (os.draft.lotteryShow && Date.now() < os.draft.lotteryShow + lotteryShowLength(L))) return 'Draft lottery';
+      if (os.draft.lotteryHeld === false || (os.draft.lotteryShow && now < os.draft.lotteryShow + lotteryShowLength(L))) return 'Draft lottery';
       return os.draft.current === 0 && !os.draft.clock ? 'Pre-draft' : `Entry draft · pick ${Math.min(os.draft.current + 1, os.draft.picks.length)} of ${os.draft.picks.length}`;
     case 're-sign':
       return `Re-signing window · day ${os.resignDay ?? RESIGN_DAYS} of ${RESIGN_DAYS}`;
