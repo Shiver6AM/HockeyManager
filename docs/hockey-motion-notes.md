@@ -1,0 +1,59 @@
+# Hockey motion notes
+
+What real hockey movement looks like, for the stage 9 animations: what the sources say, then how the
+motions join. Where a line has no source it's marked as our own choice.
+
+## Skating
+
+- **Forward stride.** Three phases a leg: glide on one skate, push on one skate, push with both down
+  ([PLOS ONE 2015](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4431820/)). At weight acceptance the hip is near 85 degrees and
+  the knee near 96 ([Konstanz](https://ojs.ub.uni-konstanz.de/cpa/article/view/6664/6022)): they sit low. The first two or
+  three strides are more like running; by the third it turns to a glide with deeper knee bend.
+- **Backward.** C-cuts: both skates stay on the ice, one pushes round in a half circle off its inside
+  edge and comes back under the body while the other glides straight
+  ([Konstanz](https://ojs.ub.uni-konstanz.de/cpa/article/view/1699)). Hips stay square
+  ([Ice Hockey Systems](https://icehockeysystems.com/node/154936)).
+- **Crossovers and tight turns.** Knees near 90 degrees, shoulders level; the lower body tilts into the
+  turn and the upper body away from it
+  ([HockeyShot](https://hockeyshot.com/blogs/training-academy/tight-turns-tips)). In a tight turn the skates are close together,
+  inside skate leading, weight toward the back of the blades; he crosses over out of it.
+- **Stops.** Hips turn about 90 degrees and both skates go across: outside skate on its inside edge,
+  inside skate on its outside edge. The deeper the knees, the quicker the stop
+  ([Wikipedia](https://en.wikipedia.org/wiki/Hockey_stop), [How To Hockey](https://howtohockey.com/how-to-hockey-stop/)).
+
+## Shots
+
+- **Slap shot.** Six phases: backswing, downswing, preload, load, release, follow-through. The stick hits
+  the ice before the puck and bends, then gives that energy to the puck
+  ([The Sport Journal](https://thesportjournal.org/article/biomechanics-of-ice-hockey-slap-shots-which-stick-is-best/)).
+- **Wrist shot.** The more the trunk first turns away from the net, the faster the shot
+  ([Robbins et al.](https://informahealthcare.com/doi/abs/10.1080/02640414.2020.1853336)). So the shoulders wind and
+  unwind; it isn't only the arms.
+- We found no phase times in milliseconds. Ours are `ActionSpec`'s windup, release and recovery.
+
+## The goalie
+
+- **T-push.** Head and eyes go first. The lead heel comes back toward the drive leg and the lead skate
+  turns to the target; the drive leg pushes off its inside edge and lifts; the lead leg stops him, on its
+  inside edge ([CEP goaltending](https://cdn2.sportngin.com/attachments/document/0138/6318/CEP_Technical_Goaltending_I.pdf)).
+- **Butterfly slide.** The lead knee is down first, the drive leg pushes, the stick stays over the
+  five-hole. **Recovery:** look, lead leg under the body, up on the back leg and push
+  ([Hockey Alberta](https://www.hockeyalberta.ca/uploads/source/Intro_To_Hockey/HockeyAlbertaGoaltenderGuide.pdf)).
+
+## How the motions blend (our design)
+
+- **Two layers.** The legs and hips play skating; the trunk, arms and stick play the action on top. Both
+  always run, so a shot in full stride keeps striding. A slap shot and a body check borrow the legs too
+  (a planted front foot), eased in over the windup and out over the recovery.
+- **One stride clock.** Glide, stride, crossover and C-cut share a phase from 0 to 1, left push then right
+  push, moved on by the push the core gives. Every blend matches phase, so a foot that's down in one
+  motion is down in the other.
+- **Weights from the core, not from states.** Stride by forward acceleration, crossover by sideways
+  acceleration, stop by braking, backward by facing against velocity. They change smoothly because the
+  physics does, so most joins need no transition of their own.
+- **Set joins** where the weight has to move to the other foot: stop then push-off (he leaves on the
+  skate that braked), forward to backward and back (hips open, one foot turns, then the other), tight turn
+  into crossovers, butterfly to standing.
+- **Interrupts.** A hit, a lost puck or a cancelled shot can come at any moment: keep the joint speeds and
+  let the difference die away over about 0.15 s (inertial blending), rather than cross-fading two poses.
+- **Last, always:** the hands and blade go to the core's stick position, and planted skates stay planted.

@@ -132,12 +132,13 @@ namespace HockeyGM.Match.AI
                     if (s == Situation.Breakout) { u = pu + 10; v = side * 7; }
                     else if (s == Situation.Regroup) { u = pu + 10; v = pv * (rush ? 0.4 : 0.7); }
                     else if (pu > GL - (crash ? 3 : 4)) { u = GL - 10; v = side * 9; } // low: cycle up the wall
+                    else if (pu > GL - 10 && Math.Abs(pv) < 5) { u = GL - 3.5; v = pv * 0.8; } // in the slot: he keeps going at the net, he doesn't park
                     else { u = crash ? GL - 6.9 : perimeter ? GL - 7.2 : GL - 7; v = pv * (perimeter ? 0.45 : 0.4); } // crash: the carrier attacks the slot, the far man takes the net
                     break;
                 case Role.Support:
                     if (s == Situation.Breakout) { u = pu + 7; v = side * 1; }
                     else if (s == Situation.Regroup) { u = pu + 6; v = side * 7; } // the strong-side lane
-                    else { u = GL - 10; v = -side * 1; } // high slot
+                    else { u = GL - 13; v = -side * 3; } // high slot
                     break;
                 case Role.Far:
                     if (s == Situation.Breakout) { u = Math.Max(pu + 12, 0); v = -side * 8; }
@@ -184,12 +185,12 @@ namespace HockeyGM.Match.AI
                     else { u = aggression >= 0.65 ? BL - 3 : 0; v = -side * 4; }
                     break;
                 case Role.High:
-                    if (s == Situation.DefensiveZone) { u = -BL - 3; v = -side * 6; } // weak point and high slot
+                    if (s == Situation.DefensiveZone) { u = -GL + 10.5; v = -side * 2; } // the high slot, and out to the weak point if it goes there
                     else if (s == Situation.NeutralDefence) { u = pu - (trap ? 7 : 9); v = -side * (trap ? 3 : 5); }
                     else { u = Math.Max(BL - 2, pu - 12 + 4 * aggression); v = -side * 2; }
                     break;
                 case Role.Contain:
-                    if (s == Situation.DefensiveZone) { u = -BL - 2; v = side * 8; } // strong point
+                    if (s == Situation.DefensiveZone) { u = -GL + 14; v = side * 5.5; } // between the strong point and the middle
                     else if (s == Situation.NeutralDefence) { u = pu - (trap ? 4 : 5); v = side * (trap ? 5 : 7); }
                     else { u = pu - 8 + 3 * aggression; v = side * 9; } // up the strong-side wall
                     break;

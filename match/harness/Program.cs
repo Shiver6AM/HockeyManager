@@ -218,6 +218,11 @@ switch (args[0])
             Console.WriteLine($"OK: {o.Match.Tick} ticks replay exactly. {Describe(o.Match.Setup, o.Result)}");
             return 0;
         }
+        catch (UnfinishedGameException e)
+        {
+            Console.WriteLine($"OK: {e.Message}");
+            return 0;
+        }
         catch (ReplayMismatchException e)
         {
             Console.Error.WriteLine(e.Message);

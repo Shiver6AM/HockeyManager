@@ -101,7 +101,8 @@ namespace HockeyGM.Match.Tests
             _out.WriteLine($"shots {shots}, goals {goals}, shooting {shPct:P1}");
             Assert.True(c.PassCompletion > 0.5 && c.PassCompletion < 0.92, $"pass completion: {c}");
             Assert.True(shots > 25 && shots < 110, $"shots: {shots}");
-            Assert.True(shPct > 0.03 && shPct < 0.2, $"shooting: {shPct:P1}");
+            Assert.True(shPct > 0.005 && shPct < 0.2, // one game can finish 1-0; the averages are held in DifficultyTests
+                $"shooting: {shPct:P1}");
             Assert.True(c.SecondsPerPossession > 3 && c.SecondsPerPossession < 30, $"ping-pong or never giving it up: {c}");
             Assert.True(c.CornerShare < 0.25, $"stuck in the corners: {c}");
         }
@@ -493,6 +494,54 @@ namespace HockeyGM.Match.Tests
             // Behind the net he hugs the post on the puck's side.
             var behind = m.GoalieSpot(g, new Vec2(GL + 2, 3));
             Assert.True(behind.Y > 0.3 && behind.X < GL, $"{behind}");
+        }
+
+        /// <summary>
+        /// From the owner's playtest: men skated into the slot, stopped, and passed it off. Over whole games
+        /// a man with the puck there mostly shoots, and soon; and the defence keeps it from being a parade.
+        /// </summary>
+        [Fact]
+        public void MenInTheSlotShootSoonAndTheDefenceLimitsTheLooks()
+        {
+            const int N = 6;
+            int shot = 0, passed = 0, visits = 0, parked = 0, shots = 0, wait = 0;
+            var gate = new object();
+            System.Threading.Tasks.Parallel.For(0, N, k =>
+            {
+                var setup = Fixtures.Setup(Fixtures.Regular);
+                setup.Seed += (uint)k * 7919;
+                var ai = new TeamAI(setup);
+                var m = new Sim.Match(setup);
+                var input = new TickInput();
+                int who = -1, since = 0, done = -1;
+                while (!m.IsOver)
+                {
+                    input.Clear();
+                    ai.Produce(m, input);
+                    m.Step(input);
+                    var c = m.Phase == MatchPhase.Play ? m.Puck.Carrier : -1;
+                    var inSlot = c >= 0 && !m.Players[c].IsGoalie && Decisions.InSlot(m, m.Players[c]);
+                    if (!inSlot || c != who) (who, since) = (inSlot ? c : -1, m.Tick);
+                    if (!inSlot) { done = -1; continue; }
+                    if (done == c) continue;
+                    lock (gate)
+                    {
+                        if (since == m.Tick) visits++;
+                        if (m.Tick - since == CoreInfo.TickRate) parked++;
+                        var act = m.Players[c].Action;
+                        if (act == ActionKind.None) continue;
+                        done = c;
+                        if (ActionSpec.Of(act).IsShot) { shot++; wait += m.Tick - since; }
+                        else if (ActionSpec.Of(act).IsPass) passed++;
+                    }
+                }
+                lock (gate) shots += m.Home.Shots + m.Away.Shots;
+            });
+            var line = $"{visits / N} looks a game, {shot / N} shot after {wait / (double)shot / CoreInfo.TickRate:0.00} s, {passed / N} passed, {parked / N} still there after a second; {shots / N} shots a game";
+            Assert.True(shot > 3 * passed, line);
+            Assert.True(wait / (double)shot < 0.8 * CoreInfo.TickRate, line);
+            Assert.True(parked < visits * 0.18, line);
+            Assert.InRange(shots / N, 45, 95);
         }
     }
 }

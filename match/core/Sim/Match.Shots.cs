@@ -89,9 +89,9 @@ namespace HockeyGM.Match.Sim
         public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
             double shooting, double goalieReflexes, double goaliePositioning)
         {
-            var q = Scale * (0.03 + 0.42 * Math.Exp(-distance / 4.5));
-            q *= Math.Pow(Math.Max(0.25, Math.Cos(angle)), 0.7);
-            q *= Math.Pow(Math.Max(10, speed) / 36.0, 1.2);
+            var q = Scale * (0.03 + 0.42 * DetMath.Exp(-distance / 4.5));
+            q *= DetMath.Pow(Math.Max(0.25, DetMath.Cos(angle)), 0.7);
+            q *= DetMath.Pow(Math.Max(10, speed) / 36.0, 1.2);
             q *= 1 + 0.6 * Math.Min(2, screens);
             q *= 1 + 1.2 * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
@@ -105,7 +105,7 @@ namespace HockeyGM.Match.Sim
         {
             var d = from - net.GoalCentre;
             var u = Vec2.Dot(d, net.Facing);
-            return (d.Length, Math.Atan2(Math.Abs(d.Y), Math.Max(0.01, u)));
+            return (d.Length, DetMath.Atan2(Math.Abs(d.Y), Math.Max(0.01, u)));
         }
     }
 
@@ -410,7 +410,7 @@ namespace HockeyGM.Match.Sim
             return true;
         }
 
-        private static Vec2 Rotate(Vec2 v, double a) => new Vec2(v.X * Math.Cos(a) - v.Y * Math.Sin(a), v.X * Math.Sin(a) + v.Y * Math.Cos(a));
+        private static Vec2 Rotate(Vec2 v, double a) => new Vec2(v.X * DetMath.Cos(a) - v.Y * DetMath.Sin(a), v.X * DetMath.Sin(a) + v.Y * DetMath.Cos(a));
 
         /// <summary>The puck has gone in: whose goal, who scored it, who assisted.</summary>
         private void PuckInNet()

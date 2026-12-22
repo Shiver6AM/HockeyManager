@@ -3,6 +3,16 @@ using HockeyGM.Match.Contract;
 
 namespace HockeyGM.Match.Sim
 {
+    /// <summary>Which of a team's skaters get a person's sharp steering.</summary>
+    public enum SharpMen
+    {
+        Nobody,
+        /// <summary>The man going at the puck carrier.</summary>
+        OnThePuck,
+        /// <summary>Everyone, while the other team has the puck.</summary>
+        Defending,
+    }
+
     /// <summary>
     /// How well a team thinks (stage 12): how soon it reacts, how often it rethinks, how noisy its
     /// choices are, how fast it doubles a man who holds the puck, and how far its goalie reads a pass.
@@ -27,11 +37,16 @@ namespace HockeyGM.Match.Sim
         public double DoubleAfter { get; private set; } = 4;
         /// <summary>Times how far ahead of a pass the goalie plays.</summary>
         public double GoalieRead { get; private set; } = 1;
+        /// <summary>
+        /// Who cuts and stops as sharply as a person's skater does (<see cref="IntentButtons.Direct"/>): it's
+        /// his steering they get, no better. The rest leave him the edge.
+        /// </summary>
+        public SharpMen Sharp { get; private set; }
 
         public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4 };
         public static readonly Difficulty Pro = new Difficulty();
-        public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.65, Rethink = 0.85, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2 };
-        public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.25, Rethink = 0.75, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5 };
+        public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.65, Rethink = 0.85, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2, Sharp = SharpMen.OnThePuck };
+        public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.25, Rethink = 0.75, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5, Sharp = SharpMen.Defending };
         public static readonly Difficulty[] All = { Rookie, Pro, AllStar, Superstar };
 
         public static Difficulty Named(string name)

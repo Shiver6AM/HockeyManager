@@ -51,6 +51,19 @@ namespace HockeyGM.Match.Physics
         /// <summary>Above this angle between where he's going and where he wants to go, he stops first.</summary>
         public const double StopAngle = 1.75;
 
+        // A person's skater (IntentButtons.Direct) answers the stick: from the owner's playtest, where real
+        // momentum meant he went more than 30 degrees off the key held for a third of the time.
+        /// <summary>Above this angle he stops and comes back rather than carving round.</summary>
+        public const double DirectStopAngle = 2.3;
+        /// <summary>Turn rate at any speed, as a share of his standing pivot (so better skaters still cut harder).</summary>
+        public const double DirectTurn = 0.38;
+        /// <summary>How much harder he digs in to stop.</summary>
+        public const double DirectBrake = 1.6;
+        /// <summary>The first strides: quicker off the mark up to half his top speed.</summary>
+        public const double DirectStart = 1.25;
+        /// <summary>A hard cut costs speed, but never below this (m/s).</summary>
+        public const double DirectCutSpeed = 4.0;
+
         /// <summary>
         /// One tick of skating from the skater's intent. <paramref name="speedScale"/> is 1 normally,
         /// less while carrying the puck or winding up, 0 when down or blocking a shot.
@@ -64,6 +77,7 @@ namespace HockeyGM.Match.Physics
             var v = p.Velocity;
             var speed = v.Length;
             var want0 = p.Intent.Move.Length;
+            var direct = p.Intent.Has(IntentButtons.Direct);
 
             if (p.DownTicks > 0 || speedScale <= 0)
             {
@@ -73,6 +87,7 @@ namespace HockeyGM.Match.Physics
             {
                 var top = (backward ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
                 var accel = (backward ? lim.BackwardAcceleration : lim.Acceleration) * f;
+                if (direct && speed < top * 0.5) accel *= DirectStart;
                 var desired = p.Intent.Move * top;
                 var want = desired.Length;
                 if (speed < 0.3)
@@ -84,19 +99,24 @@ namespace HockeyGM.Match.Physics
                 {
                     var dir = v / speed;
                     var angle = want > 1e-6 ? Math.Abs(AngleBetween(dir, desired / want)) : 0;
-                    if (want < 1e-6 || angle > StopAngle)
+                    if (want < 1e-6 || angle > (direct ? DirectStopAngle : StopAngle))
                     {
                         // Stop (or just glide to a stop with no input, more gently).
-                        var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f;
+                        var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f * (direct ? DirectBrake : 1);
                         var s = Math.Max(0, speed - b * dt);
                         p.Velocity = dir * s;
                     }
                     else
                     {
                         // Turn toward the wanted direction no faster than the lean allows at this speed.
-                        var maxTurn = Math.Min(lim.Pivot, lim.Lean * f / speed) * dt;
+                        var rate = Math.Min(lim.Pivot, lim.Lean * f / speed);
+                        if (direct) rate = Math.Max(rate, lim.Pivot * f * DirectTurn);
+                        var maxTurn = rate * dt;
                         var heading = TurnToward(v.Angle, desired.Angle, maxTurn);
                         var s = want > speed ? Math.Min(want, speed + accel * dt) : Math.Max(want, speed - lim.Braking * f * 0.5 * dt);
+                        // Cutting hard scrubs speed off instead of building it.
+                        if (direct && angle > 0.35 && speed > DirectCutSpeed)
+                            s = Math.Min(s, Math.Max(DirectCutSpeed, speed - lim.Braking * f * Math.Min(1, angle / (Math.PI / 2)) * dt));
                         p.Velocity = Vec2.FromAngle(heading) * s;
                     }
                 }
@@ -113,7 +133,13 @@ namespace HockeyGM.Match.Physics
             p.Position = next;
 
             // The body faces the way he's going, or away from it skating backward.
-            if (p.DownTicks == 0 && p.Velocity.Length > 0.5)
+            if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
+            {
+                // Steered by a person, he turns to where he's told to go, before his feet get there.
+                var to = backward ? (-p.Intent.Move).Angle : p.Intent.Move.Angle;
+                p.Facing = Normalize(TurnToward(p.Facing, to, lim.Pivot * dt));
+            }
+            else if (p.DownTicks == 0 && p.Velocity.Length > 0.5)
             {
                 var face = backward ? (-p.Velocity).Angle : p.Velocity.Angle;
                 p.Facing = Normalize(TurnToward(p.Facing, face, lim.Pivot * dt));
@@ -123,7 +149,7 @@ namespace HockeyGM.Match.Physics
             if (p.DownTicks > 0) p.DownTicks--;
         }
 
-        public static double AngleBetween(Vec2 a, Vec2 b) => Math.Atan2(a.X * b.Y - a.Y * b.X, Vec2.Dot(a, b));
+        public static double AngleBetween(Vec2 a, Vec2 b) => DetMath.Atan2(a.X * b.Y - a.Y * b.X, Vec2.Dot(a, b));
 
         public static double TurnToward(double from, double to, double maxStep)
         {

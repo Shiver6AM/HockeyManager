@@ -281,7 +281,7 @@ so the aim spot stays put and a deke never drags the camera's view of the aim. F
 measured over 4 ticks, fast enough to feel instant and slow enough that a slow, careful drag is
 never mistaken for a shot.
 
-**Camera and heads-up display.** The broadcast camera follows a point 30% of the way from the
+**Camera and heads-up display.** (The default is now overhead: see the playtest section.) The camera follows a point 30% of the way from the
 puck toward the skater you control, so he stays in the picture. The heads-up display shows the
 score, period and clock, the strength from your side (`View/Hud`: "Power play 5 on 4", "empty
 net", "delayed penalty"), who you are, the pass target (also ringed in cyan on the ice), the shot
@@ -343,17 +343,15 @@ Those are for stage 11.
 - **The scripted person** (`Scripted/ScriptedPerson`): one skater at a time through the same `PadControl`,
   looking up about three times a second. `person <dir> [--games N] [--level L]` plays him at each level.
 
-| Level (600 games, 40 matchups) | Goals | Shots | Wins |
+| Level (120 games, after the first playtest) | Goals | Shots | Wins |
 | --- | --- | --- | --- |
-| rookie | 5.0-3.0 | 58-33 | 73% |
-| pro | 4.1-5.2 | 46-55 | 40% |
-| allstar | 3.7-5.4 | 44-58 | 34% |
-| superstar | 3.9-5.4 | 44-60 | 32% |
+| rookie | 5.2-2.0 | 62-17 | 84% |
+| pro | 4.5-2.5 | 56-26 | 78% |
+| allstar | 3.3-3.3 | 38-33 | 52% |
+| superstar | 3.0-2.6 | 33-33 | 57% |
 
 - **Known gaps:** all-star and superstar are about the same for him; whether a real person feels the
-  difference is for the fun check. Games with him in them have more shots at both ends than AI games
-  (about 29 each), because he carries it into traffic and loses it. He has a teammate open on 92% of his looks
-  (AI carriers 96%); behind the net it's about 74%.
+  difference is for the next playtest. He has a teammate open on 92% of his looks (AI carriers 94%).
 - **Short periods:** nerves and the goalie pull scale with the period length, so 5-minute periods play
   like a short game rather than the last minutes of a long one.
 
@@ -372,6 +370,41 @@ don't commit those.
 **Checks:** core 110 tests, compat 8, Unity 9. AI-only games stay where stage 10 left them: 40 exported games are
 all valid and 11/15 inside the 30% bars (power-play goals 11.8%, low), and a 1,000-game soak has no stuck
 games and no too-many-men, with 5.3 goals a game and 29 shots a team.
+
+## After the first playtest (0.12.1)
+
+The owner played the Windows build. What he said, and what changed:
+
+- **"Player doesn't turn the way I'd expect."** In his recording he was going more than 30 degrees off
+  the key held 31% of the time. A person's skater now steers directly (`IntentButtons.Direct`, set by
+  `PadControl`; the `Direct...` constants in `Physics/Skating`): his body faces the way you push at once,
+  he digs in harder and cuts his speed to make a turn. A right-angle turn takes 0.37 s (was 1.3), a
+  reversal 0.93 s (1.4). The AI keeps the old steering up to pro; at all-star the man on the puck gets
+  yours, at superstar everyone defending does (`Difficulty.Sharp`).
+- **"The puck is so small."** It's drawn at least 1.8% of the screen's height, with a glow, a trail and a
+  post when it's in the air. Only the picture: the core's puck is its real size.
+- **"Overhead with my team on the bottom."** `GameCamera` has overhead (the default), straight down and
+  broadcast; V changes it, the wheel zooms, and it's remembered. From above your team always attacks up.
+- **"Hard to visualize with the pills."** `SkaterFigure` has shoulders, legs, skates and a stick. He
+  leans into turns, his skates go across to stop, and hard edges throw snow and leave a track. Stand-ins
+  until stage 9's models.
+- **"Skating into the slot, pausing, and passing it off."** A carrier in the slot with a lane shoots
+  (`Decisions.InSlot`), about 0.4 s after getting there. To keep that from being a shooting gallery the
+  carrier works the wall and circles and drives the middle only when it's open (`TeamBrain.WayIn`), the
+  defence picks up men in front (`PickUpMen`) and doesn't leave them for a loose puck that isn't safely
+  its own, and a man close to the shooter makes him miss more (`Match.Hurried`, for people too).
+- **"If I pass and shoot while he's receiving it, it should be a one-timer."** `View/PersonControl`: you
+  have the receiver from the moment your pass leaves, the AI skates him onto it, and shoot pressed or
+  held on the way is a one-timer, timed for you and aimed where you aim. Without it he takes the pass.
+  AI teams one-time more passes too.
+
+**Recordings** now replay anywhere: the core has its own sine, logarithm and so on (`Maths/DetMath`),
+because Unity's and .NET's differ in the last digit and drifted apart within seconds. Older recordings
+don't replay in this version.
+
+**Checks:** core 117 tests, compat 8, Unity 18. 40 AI games, all valid: 3.4 goals a team (NHL 3.05), 37.6 shots
+(28.8), 61 attempts (57), save % .918 (.901), 13.3 blocks (14). Shots and hits are high, power-play goals (11%)
+and assists low: that's for stage 11.
 
 ## The core so far (stages 2 to 8, 10 and 12)
 

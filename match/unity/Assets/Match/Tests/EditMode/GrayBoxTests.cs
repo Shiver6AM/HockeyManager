@@ -59,6 +59,84 @@ namespace HockeyGM.Game.Tests
             Assert.That(right.X, Is.GreaterThan(0.99));
         }
 
+        /// <summary>From above your team attacks up the screen whichever way that is, and W skates that way.</summary>
+        [Test]
+        public void FromAboveYourTeamAttacksUpTheScreen([Values(GameView.Overhead, GameView.TopDown)] GameView view, [Values(1, -1)] int attack)
+        {
+            _root = new GameObject("cam");
+            var cam = _root.AddComponent<Camera>();
+            cam.aspect = 16f / 9;
+            var game = _root.AddComponent<GameCamera>();
+            game.View = view;
+            game.Snap(Vector3.zero, attack);
+            var theirs = cam.WorldToViewportPoint(new Vector3(attack * 8, 0, 0));
+            var ours = cam.WorldToViewportPoint(new Vector3(-attack * 8, 0, 0));
+            Assert.That(theirs.y, Is.GreaterThan(ours.y + 0.3f));
+            Assert.That(theirs.x, Is.EqualTo(0.5f).Within(0.01f));
+            var up = Coords.StickToRink(Vector2.up, cam.transform);
+            var right = Coords.StickToRink(Vector2.right, cam.transform);
+            Assert.That(up.X * attack, Is.GreaterThan(0.99));
+            Assert.That(right.Y * attack, Is.LessThan(-0.99));
+            // The whole width of the rink is in the picture.
+            foreach (var z in new[] { -1f, 1f })
+                Assert.That(cam.WorldToViewportPoint(new Vector3(0, 0, z * (float)RinkGeometry.HalfWidth)).x, Is.InRange(0f, 1f));
+        }
+
+        /// <summary>The owner couldn't see the puck: it's drawn at least 14 pixels across on a 900-line screen, from every camera.</summary>
+        [Test]
+        public void ThePuckIsBigEnoughToSee([Values] GameView view)
+        {
+            var m = new CoreMatch(Setup());
+            _root = new GameObject("cam");
+            var cam = _root.AddComponent<Camera>();
+            cam.aspect = 16f / 9;
+            var game = _root.AddComponent<GameCamera>();
+            game.View = view;
+            game.Snap(Vector3.zero);
+            var drawn = MatchView.Build(m, _root.transform);
+            var f = new MatchFrame();
+            f.Capture(m);
+            drawn.Apply(f, f, 1, camera: cam);
+            var side = cam.transform.right * drawn.PuckDrawn / 2;
+            var px = (cam.WorldToViewportPoint(drawn.Puck.position + side).x - cam.WorldToViewportPoint(drawn.Puck.position - side).x) * 1600;
+            Assert.That(px, Is.InRange(14f, 30f));
+        }
+
+        /// <summary>Edges read: a skater told to turn back turns his skates across, leans back against the stop, and throws snow.</summary>
+        [Test]
+        public void AHardStopShowsInTheSkaterYouSee()
+        {
+            var m = new CoreMatch(Setup());
+            while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
+            var p = m.Players.First(q => q.OnIce && !q.IsGoalie && q.Side == Side.Home);
+            var view = MatchView.Build(m);
+            var a = new MatchFrame();
+            var b = new MatchFrame();
+            p.Position = new Vec2(-10, 9);
+            p.Velocity = new Vec2(8, 0);
+            p.Facing = 0;
+            b.Capture(m);
+            float lean = 0, across = 0, dig = 0;
+            for (var t = 0; t < 40 && m.Phase == MatchPhase.Play; t++)
+            {
+                var input = new TickInput();
+                input.SetIntent(p.Index, SkaterIntent.Skate(new Vec2(-1, 0), 1, IntentButtons.Direct));
+                a.CopyFrom(b);
+                m.Step(input);
+                b.Capture(m);
+                view.Apply(a, b, 1, dt: 1 / 60f);
+                var f = view.Figure(p.Index);
+                (lean, across, dig) = (Mathf.Max(lean, f.LeanAngle), Mathf.Max(across, f.SkatesAcross), Mathf.Max(dig, f.Dig));
+            }
+            Assert.That(lean, Is.GreaterThan(20f));
+            Assert.That(across, Is.GreaterThan(60f));
+            Assert.That(dig, Is.GreaterThan(0.3f));
+        }
+
+        /// <summary>The core's maths rounds the same here as in .NET (core.tests checks the same number), so recordings travel.</summary>
+        [Test]
+        public void TheCoresMathsMatchesDotNet() => Assert.That(DetMath.Fingerprint().ToString("x"), Is.EqualTo("ca4814ac0bac205c"));
+
         [Test]
         public void TheRinkIsBuiltToNhlSize()
         {
@@ -213,6 +291,8 @@ namespace HockeyGM.Game.Tests
             app.StepLive(m, new PadState { Move = (mate.Position - me.Position).Normalized(), Pass = true });
             for (var t = 0; t < 150 && app.Controlled != mate.Index; t++) app.StepLive(m, new PadState());
             Assert.That(app.Controlled, Is.EqualTo(mate.Index), "control follows the pass");
+            for (var t = 0; t < 150 && m.Puck.Carrier != mate.Index; t++) app.StepLive(m, new PadState());
+            Assert.That(m.Puck.Carrier, Is.EqualTo(mate.Index), "and he takes it");
 
             var goal = RinkGeometry.Net(sign).GoalCentre;
             for (var t = 0; t < 300 && System.Math.Abs(goal.X - mate.Position.X) > 9; t++) app.StepLive(m, new PadState { Move = (goal - mate.Position).Normalized() });

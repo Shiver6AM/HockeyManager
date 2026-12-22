@@ -20,7 +20,7 @@ namespace HockeyGM.Match.Scripted
 
         public TeamAI Ai { get; }
         public Side Side { get; }
-        public int Controlled { get; private set; } = -1;
+        public int Controlled => _person.Controlled;
 
         // What he was offered: for the "teammates ignore you" check.
         public int Looks, OpenMates, LooksWithNobody;
@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Scripted
         public double EnergySum;
 
         private readonly Rng _rng;
-        private PadControl _pad = new PadControl();
+        private readonly PersonControl _person;
         private PadState _state;
         private int _nextLook, _shoot, _pass, _nextPoke, _hadSince;
         private Vec2 _aim;
@@ -41,38 +41,40 @@ namespace HockeyGM.Match.Scripted
         {
             Ai = ai;
             Side = side;
+            _person = new PersonControl(ai, side);
             _rng = new Rng(Rng.DeriveSeed(seed, "scripted-person"));
         }
 
         public void Produce(Sim.Match m, TickInput into)
         {
-            var was = Controlled;
-            Controlled = PlayerSwitch.Pick(m, Side, Controlled, WantsSwitch(m));
-            Ai.SetHuman(Side, Controlled);
-            Ai.Produce(m, into);
-            if (Controlled != was)
+            if (_person.Choose(m, WantsSwitch(m)))
             {
-                if (was >= 0) into.SetIntent(was, SkaterIntent.Idle);
-                _pad = new PadControl();
                 _state = default;
                 _shoot = _pass = 0;
                 _nextLook = m.Tick + LookTicks / 2;
                 _hadSince = m.Tick;
             }
+            Think(m);
+            _person.Produce(m, _state, into);
+        }
+
+        /// <summary>What he does with the controller this tick.</summary>
+        private void Think(Sim.Match m)
+        {
             if (Controlled < 0) return;
             var me = m.Players[Controlled];
             if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout)
             {
-                into.SetIntent(Controlled, SkaterIntent.Idle);
+                _state = default;
                 return;
             }
             Ticks++;
             EnergySum += me.Energy;
             if (me.Changing) CalledOffTicks++;
             Watch(m);
-            if (m.Puck.Carrier == Controlled) WithPuck(m, me);
+            if (_person.Receiving) OnTheWay(m, me);
+            else if (m.Puck.Carrier == Controlled) WithPuck(m, me);
             else WithoutPuck(m, me);
-            into.SetIntent(Controlled, _pad.Produce(m, Controlled, _state));
         }
 
         /// <summary>He switches when the other team has it and he's clearly not the man nearest it.</summary>
@@ -128,7 +130,7 @@ namespace HockeyGM.Match.Scripted
 
             var toNet = net - me.Position;
             var dist = toNet.Length;
-            var angle = Math.Abs(Math.Atan2(toNet.Y, toNet.X * f.Sign));
+            var angle = Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * f.Sign));
             var space = Decisions.Space(m, Side, me.Position);
             var held = (m.Tick - _hadSince) * CoreInfo.Dt;
             if (dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
@@ -173,6 +175,17 @@ namespace HockeyGM.Match.Scripted
             }
             _state.Move = way;
             _state.Protect = space < 1.8;
+        }
+
+        /// <summary>His pass is on its way: from a good spot he wants it one-timed.</summary>
+        private void OnTheWay(Sim.Match m, PlayerState me)
+        {
+            var net = new AttackFrame(m.AttackSign(Side)).TheirNet;
+            var toNet = net - me.Position;
+            _state = default;
+            if (toNet.Length > 12 || Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * m.AttackSign(Side))) > 1.0) return;
+            _state.Shoot = true;
+            _state.AimAt = net + new Vec2(0, me.Position.Y > 0 ? -0.6 : 0.6);
         }
 
         private void WithoutPuck(Sim.Match m, PlayerState me)

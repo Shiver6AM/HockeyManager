@@ -23,6 +23,11 @@ namespace HockeyGM.Match.Sim
         /// wants the blade, in his own frame (x ahead, y toward his forehand side), in units of his reach.
         /// </summary>
         Stick = 1 << 9,
+        /// <summary>
+        /// A person is steering: he cuts hard toward the direction held and his body turns to it at once
+        /// (<see cref="Physics.Skating"/>). His top speed is the same as anyone's. The AI doesn't use it.
+        /// </summary>
+        Direct = 1 << 10,
     }
 
     /// <summary>

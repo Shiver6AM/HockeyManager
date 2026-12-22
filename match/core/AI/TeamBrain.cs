@@ -58,6 +58,8 @@ namespace HockeyGM.Match.AI
             Side = side;
             _role = new Role[players];
             _since = new int[players];
+            _mark = new int[players];
+            for (var i = 0; i < players; i++) _mark[i] = -1;
         }
 
         public Role RoleOf(int player) => _role[player];
@@ -101,6 +103,9 @@ namespace HockeyGM.Match.AI
             // Men heading off for a change have no role: the rest cover for them.
             var skaters = m.Players.Where(p => p.OnIce && p.Side == Side && !p.IsGoalie && (!p.Changing || p.Index == carrier)).ToList();
             var ours = carrier >= 0 ? m.Players[carrier].Side == Side : Receiver >= 0 || loose.ExpectSide == (int)Side;
+            // A loose puck in front of our net isn't a breakout until it's safely ours: nobody leaves his man for it.
+            if (ours && carrier < 0 && Receiver < 0 && f.U(loose.AtFor(Side)) < -RinkGeometry.BlueLineX && m.Puck.LastTouch >= 0
+                && m.Players[m.Puck.LastTouch].Side != Side && loose.Lead(Side) < SafeLead) ours = false;
             Loose = carrier < 0 && ours;
             PuckSpot = carrier >= 0 ? m.Puck.Position.XY : loose.AtFor(Side);
             if (PuckSpot.Y * StrongSide < -SideBand) StrongSide = -StrongSide;
@@ -208,6 +213,99 @@ namespace HockeyGM.Match.AI
                     _since[i] = m.Tick;
                 }
             }
+            PickUpMen(m, human);
+        }
+
+        /// <summary>
+        /// Where a carrier takes it in the attacking zone: at the net if the middle is open; otherwise
+        /// round the wall and the circle on his side, always moving, until it opens or a pass does.
+        /// </summary>
+        private Vec2 WorkTheZone(Sim.Match m, PlayerState c, AttackFrame f)
+        {
+            const double gl = RinkGeometry.GoalLineX;
+            var u = f.U(c.Position);
+            var y = c.Position.Y;
+            var net = f.At(gl - 3.5, y * 0.25);
+            if (u < gl - 1 && WayIn(m, c, net)) return net;
+            double side = System.Math.Abs(y) > 1.5 ? System.Math.Sign(y) : System.Math.Abs(c.Velocity.Y) > 1 ? System.Math.Sign(c.Velocity.Y) : StrongSide;
+            if (u > gl - 1.5) return f.At(gl - 5, side * 10); // from below the goal line, up the wall
+            // Round and round: down the wall and up the circle, or the other way, as he's already going.
+            var down = f.U(c.Velocity) >= 0;
+            if (down && u > gl - 5.5) down = false;
+            if (!down && u < gl - 12) down = true;
+            return down ? f.At(gl - 4, side * 9.5) : f.At(gl - 14, side * 6.5);
+        }
+
+        /// <summary>Is the way to a spot in front of the net open, with nobody to skate through?</summary>
+        private bool WayIn(Sim.Match m, PlayerState c, Vec2 to)
+        {
+            var d = to - c.Position;
+            var len2 = System.Math.Max(1e-6, d.LengthSquared);
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side == Side || q.DownTicks > 0) continue;
+                var at = q.Position + q.Velocity * 0.3 - c.Position;
+                var t = Vec2.Dot(at, d) / len2;
+                if (t < 0.05 || t > 1) continue;
+                if ((at - d * t).Length < WayInGap) return false;
+            }
+            return true;
+        }
+
+        // Marking, in our own end: men in front of our net each get a defender, goal side with a stick in
+        // the lane. Playing spots alone left the high slot open all night.
+        /// <summary>An opponent this close to our net (metres), in front of it, is somebody's man.</summary>
+        public const double MarkWithin = 14;
+        /// <summary>A defender goes no farther than this to pick up a man; beyond it he holds his spot.</summary>
+        public const double MarkReach = 9;
+        /// <summary>How far to the net side of his man he plays (metres).</summary>
+        public const double MarkGap = 1.1;
+        /// <summary>How far toward the puck he shades, against 1 toward the net: his stick is in the lane.</summary>
+        public const double MarkShade = 1.6;
+        /// <summary>A loose puck in our end is ours only when we're this much (seconds) quicker to it.</summary>
+        public const double SafeLead = 0.6;
+        /// <summary>The carrier drives the net only with this much room (metres) either side of his way in.</summary>
+        public const double WayInGap = 3.2;
+        private readonly int[] _mark;
+
+        /// <summary>The opponent this defender has, or -1.</summary>
+        public int MarkOf(int player) => _mark[player];
+
+        private static bool Marks(Role r) => r == Role.StrongD || r == Role.WeakD || r == Role.Slot || r == Role.High || r == Role.Contain;
+
+        private void PickUpMen(Sim.Match m, int human)
+        {
+            var before = (int[])_mark.Clone();
+            for (var i = 0; i < _mark.Length; i++) _mark[i] = -1;
+            if (Situation != Situation.DefensiveZone) return;
+            var net = Frame(m).OwnNet;
+            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
+                .OrderBy(q => Vec2.Distance(q.Position, net) + 0.5 * System.Math.Abs(q.Position.Y)).ThenBy(q => q.Index).ToList();
+            foreach (var q in threats)
+            {
+                var best = -1;
+                var least = MarkReach;
+                foreach (var p in m.Players)
+                {
+                    if (!p.OnIce || p.IsGoalie || p.Side != Side || p.Index == human || p.Changing || _mark[p.Index] >= 0 || !Marks(_role[p.Index])) continue;
+                    var d = Vec2.Distance(p.Position + p.Velocity * 0.3, q.Position) - (before[p.Index] == q.Index ? 2.5 : 0); // he stays with his man
+                    if (d >= least) continue;
+                    least = d;
+                    best = p.Index;
+                }
+                if (best >= 0) _mark[best] = q.Index;
+            }
+        }
+
+        /// <summary>Where to stand to cover a man: goal side of him, shaded toward the puck so his stick is in the lane.</summary>
+        public Vec2 MarkSpot(Sim.Match m, int man)
+        {
+            var q = m.Players[man];
+            var at = q.Position + q.Velocity * 0.35;
+            var net = Frame(m).OwnNet;
+            var goalSide = (net - at).Normalized();
+            var puckSide = (m.Puck.Position.XY - at).Normalized();
+            return RinkGeometry.ClampInside(at + (goalSide + puckSide * MarkShade).Normalized() * MarkGap, 1.0);
         }
 
         private Contract.Tactics ShortHanded(Contract.Tactics t)
@@ -269,6 +367,7 @@ namespace HockeyGM.Match.AI
         {
             var f = Frame(m);
             if (r == Role.Retrieve) return loose.AtFor(Side);
+            if (r == Role.Carrier && Special != SpecialPlay.PowerPlay && Situation == Situation.OffensiveZone && m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side) return WorkTheZone(m, m.Players[m.Puck.Carrier], f);
             if (Special == SpecialPlay.PowerPlay && r == Role.Carrier)
                 return Playbook.PowerPlaySpot(CarrierSlot, Tactics!.Pp, _skaters, f, PuckSpot, PowerPlaySide);
             // Defending, read where the carrier is going, not where he is: gaps open before he arrives.
@@ -327,6 +426,9 @@ namespace HockeyGM.Match.AI
         private readonly Vec2[] _sideAt = new Vec2[2];
 
         public double SecondsFor(int player) => _seconds[player];
+        private readonly double[] _sideIn = new double[2];
+        /// <summary>How many seconds sooner this team gets to the loose puck than the other.</summary>
+        public double Lead(Side side) => _sideIn[1 - (int)side] - _sideIn[(int)side];
         /// <summary>Where this team's quickest skater can get to the puck.</summary>
         public Vec2 AtFor(Side side) => _sideAt[(int)side];
         public Vec2 AtFor(int player) => _at[player];
@@ -366,6 +468,7 @@ namespace HockeyGM.Match.AI
                     _sideAt[1] = at;
                 }
             }
+            (_sideIn[0], _sideIn[1]) = (bestHome, bestAway);
             // Sticky: the other team must be clearly quicker to take over.
             if (ExpectSide == (int)Side.Home && bestAway < bestHome - 0.25) ExpectSide = (int)Side.Away;
             else if (ExpectSide == (int)Side.Away && bestHome < bestAway - 0.25) ExpectSide = (int)Side.Home;

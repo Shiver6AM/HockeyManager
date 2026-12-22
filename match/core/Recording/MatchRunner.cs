@@ -76,7 +76,7 @@ namespace HockeyGM.Match.Recording
                 if (actual != expected)
                     throw new ReplayMismatchException(match.Tick - 1, reader.CoreVersion);
             }
-            if (!match.IsOver) throw new InvalidOperationException("The recording ends before the game does");
+            if (!match.IsOver) throw new UnfinishedGameException(match.Tick);
             return new Outcome(match, ResultBuilder.Build(match, inputHash.ToString("x16")), match.StateHash());
         }
 
@@ -93,6 +93,12 @@ namespace HockeyGM.Match.Recording
             w.Flush();
             return Fnv64.Hash(buffer.GetBuffer(), (int)buffer.Length, h);
         }
+    }
+
+    /// <summary>Every tick replayed exactly, but whoever played it quit before the end.</summary>
+    public sealed class UnfinishedGameException : InvalidOperationException
+    {
+        public UnfinishedGameException(int ticks) : base($"The recording ends before the game does; its {ticks} ticks replay exactly") { }
     }
 
     public sealed class ReplayMismatchException : Exception
