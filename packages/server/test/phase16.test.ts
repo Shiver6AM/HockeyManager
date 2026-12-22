@@ -40,7 +40,7 @@ describe('phase 16: records, past seasons, prospect and undrafted scorers', () =
       expect(r.orgId).toBeTruthy();
       expect(r.league).toBeTruthy();
     }
-    expect(pr.skaters[0].p).toBeGreaterThanOrEqual(pr.skaters[99].p);
+    expect(pr.skaters[0].p).toBeGreaterThanOrEqual(pr.skaters[pr.skaters.length - 1].p);
     const un = await comm.data.minorLeaders({ leagueId, scope: 'undrafted' });
     expect(un.skaters.length).toBe(100);
     for (const r of un.skaters) {

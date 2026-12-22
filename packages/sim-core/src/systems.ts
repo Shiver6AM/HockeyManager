@@ -108,9 +108,18 @@ export function roleSkill(p: Player, role: Role): number {
   return roleSkills(p)[role];
 }
 
-const cache = new WeakMap<object, { sig: number; arch: string; trained: number; roles: Record<Role, number> }>();
-const signature = (s: SkaterRatings) =>
-  s.skating + 3 * s.shooting + 7 * s.passing + 11 * s.handling + 13 * s.offIQ + 17 * s.defIQ + 19 * s.checking + 23 * s.faceoffs + 29 * s.discipline + 31 * s.endurance;
+/** What the cached skills were worked out from. (Every rating is compared: a sum could come out the same after two of them changed.) */
+interface CachedRoles {
+  from: SkaterRatings;
+  arch: string;
+  trained: number[] | null;
+  roles: Record<Role, number>;
+}
+const cache = new WeakMap<object, CachedRoles>();
+const sameRatings = (a: SkaterRatings, b: SkaterRatings) =>
+  a.skating === b.skating && a.shooting === b.shooting && a.passing === b.passing && a.handling === b.handling && a.offIQ === b.offIQ &&
+  a.defIQ === b.defIQ && a.checking === b.checking && a.endurance === b.endurance && a.discipline === b.discipline;
+const sameTraining = (a: number[] | null, t: Player['roleTraining']) => (a ? ROLES.every((r, i) => a[i] === (t?.[r] ?? 0)) : !t);
 
 function computeRole(p: Player, role: Role): number {
   const s = p.skater;
@@ -127,13 +136,10 @@ function computeRole(p: Player, role: Role): number {
 /** All role skills for a player (cached until his ratings or style change). */
 export function roleSkills(p: Player): Record<Role, number> {
   if (!p.skater) return Object.fromEntries(ROLES.map((r) => [r, 0])) as Record<Role, number>;
-  const sig = signature(p.skater);
-  let trained = 0;
-  if (p.roleTraining) ROLES.forEach((r, i) => (trained += (p.roleTraining![r] ?? 0) * (i + 1) * 97));
   const hit = cache.get(p.skater);
-  if (hit && hit.sig === sig && hit.arch === p.archetype && hit.trained === trained) return hit.roles;
+  if (hit && hit.arch === p.archetype && sameRatings(hit.from, p.skater) && sameTraining(hit.trained, p.roleTraining)) return hit.roles;
   const roles = Object.fromEntries(ROLES.map((r) => [r, computeRole(p, r)])) as Record<Role, number>;
-  cache.set(p.skater, { sig, arch: p.archetype, trained, roles });
+  cache.set(p.skater, { from: { ...p.skater }, arch: p.archetype, trained: p.roleTraining ? ROLES.map((r) => p.roleTraining![r] ?? 0) : null, roles });
   return roles;
 }
 

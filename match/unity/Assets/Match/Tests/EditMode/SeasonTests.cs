@@ -33,5 +33,17 @@ namespace HockeyGM.Game.Tests
             Assert.That(LeagueFile.ToJson(league) == json, Is.True);
             Assert.That(LeagueFile.ToJson(LeagueFile.Load(LeagueFile.Save(league))) == json, Is.True);
         }
+
+        [Test]
+        public void ASeasonPlaysOutAsOnTheWebsite()
+        {
+            var wanted = File.ReadAllText(Fixture("season.txt")).Replace("\r", "").TrimEnd('\n').Split('\n');
+            var i = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var (name, text) in ReferenceSeason.Play(LeagueFile.Load(File.ReadAllBytes(Fixture("start.json.gz")))))
+                Assert.That($"{name}\t{Rng.HashString(text)}", Is.EqualTo(wanted[i++]));
+            Assert.That(i, Is.EqualTo(wanted.Length));
+            Debug.Log($"A season's games in {clock.Elapsed.TotalSeconds:0.0} s");
+        }
     }
 }

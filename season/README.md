@@ -41,3 +41,19 @@ npm run season:fixtures                  # then this, for the documents the test
 
 `Reference.Check` compares some 9,700 answers with the TypeScript engine's. It runs under dotnet and in Unity's editor
 tests (`SeasonTests`), and it's part of the engine so that a finished build can run it too.
+
+**S2, playing games.** All of `core/Engine`: ratings, traits, positions, systems and role skills, chemistry, lines, the
+schedule, the game engine with its play-by-play, standings, and what keeps a team able to dress a lineup (call-ups, the
+farm, waivers, cap room). Each file names its TypeScript twin.
+
+- **The proof** is `ReferenceSeason` and its twin `tools/season-games.ts`: 1,312 games with injuries, waivers and call-ups
+  between them, then 60 more with a play-by-play. Every box score, lineup and transaction has to be the same text.
+  `season:check` does it for two leagues (the second with every slider moved and no free agents) and says where the first
+  difference is. The tests compare hashes of the same steps with `fixtures/season.txt`, under dotnet and in Unity.
+- **After changing the sim** in `sim-core`, a sim-core test fails until the C# twin has the change too and the fixtures
+  are written again (`npm run season:fixtures`).
+- **Sums stay in the TypeScript order.** `a + b + c` and `a + (b + c)` can differ in the last digit, and so can
+  `x * 0.1` and `x / 10`. When a draw is skipped or moved, everything after it changes.
+- **Caches** compare what they were worked out from. Role skills used to be remembered by a sum of the ratings in
+  TypeScript, which can stay the same when two of them change; that made a result depend on when the server last
+  started. Both engines now compare the ratings themselves.

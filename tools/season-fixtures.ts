@@ -7,6 +7,8 @@
  *   everything.json  a made-up document with every field there is
  *   bare.json        and one with only the fields that must be there
  *   league.json.gz   a real league in its offseason, after a full season (its box scores left out, as the site stores it)
+ *   start.json.gz    a league about to start, and
+ *   season.txt       a hash of everything that happens when its games are played (tools/season-games.ts)
  *
  * All the documents are in canonical form: see season-types.ts.
  */
@@ -15,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { advanceToEndOfSeason, deriveSeed, generateLeague, hashString, offseasonStep, Rng, type League } from '../packages/sim-core/src/index';
 import { cos, exp, log, pow, sin } from '../packages/sim-core/src/detmath';
+import { seasonHashes, startingLeague } from './season-games';
 import { canonical, sample } from './season-types';
 
 const dir = fileURLToPath(new URL('../season/fixtures/', import.meta.url));
@@ -125,6 +128,8 @@ if (process.argv[1]?.endsWith('season-fixtures.ts')) {
     'everything.json': `${JSON.stringify(canonical(sample('full')))}\n`,
     'bare.json': `${JSON.stringify(canonical(sample('bare')))}\n`,
     'league.json.gz': gzipSync(JSON.stringify(canonical(withoutBoxes(L))), { level: 9 }),
+    'start.json.gz': gzipSync(JSON.stringify(startingLeague(77)), { level: 9 }),
+    'season.txt': seasonHashes(startingLeague(77)),
   };
   for (const [name, data] of Object.entries(files)) {
     writeFileSync(dir + name, data);

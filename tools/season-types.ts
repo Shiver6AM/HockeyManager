@@ -1,7 +1,7 @@
 /**
  * The C# types for a league document, generated from sim-core's TypeScript ones.
  *
- *   npm run season:types              write season/core/Model/League.g.cs
+ *   npm run season:types              write season/core/Model/League.g.cs, and the names players and teams get (Names.g.cs)
  *   npm run season:types -- --check   fail if the file is out of date
  *
  * Everything reachable from `League` in types.ts becomes a class that reads and writes itself:
@@ -14,9 +14,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { FRANCHISES, NAME_POOLS } from '../packages/sim-core/src/names';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const OUT = `${root}season/core/Model/League.g.cs`;
+export const NAMES_OUT = `${root}season/core/Model/Names.g.cs`;
 
 export type Shape =
   | { kind: 'number' | 'string' | 'boolean' }
@@ -324,6 +326,67 @@ export function generate(): string {
   ].join('\n');
 }
 
+/** The names in names.ts (put together there from their parts) as C#. */
+export function generateNames(): string {
+  const text = (s: string) => JSON.stringify(s);
+  const wrap = (words: string[]) => {
+    const lines: string[] = [''];
+    for (const w of words) {
+      if (lines[lines.length - 1].length + w.length > 140) lines.push('');
+      lines[lines.length - 1] += `${w}|`;
+    }
+    return lines.map((x, i) => text(i === lines.length - 1 ? x.slice(0, -1) : x)).join('\n                + ');
+  };
+  return [
+    '// Generated from packages/sim-core/src/names.ts by `npm run season:types`. Do not edit by hand.',
+    '#nullable enable',
+    'using System.Collections.Generic;',
+    '',
+    'namespace HockeyGM.Season',
+    '{',
+    '    /// <summary>The names new players and teams get. (Orders matter: they are picked at random by place.)</summary>',
+    '    public static class Names',
+    '    {',
+    '        public sealed class Pool',
+    '        {',
+    '            public readonly string Nationality;',
+    '            public readonly double Weight;',
+    '            public readonly IReadOnlyList<string> First, Last;',
+    '',
+    '            internal Pool(string nationality, double weight, string first, string last)',
+    '            {',
+    '                Nationality = nationality;',
+    '                Weight = weight;',
+    "                First = first.Split('|');",
+    "                Last = last.Split('|');",
+    '            }',
+    '        }',
+    '',
+    '        public sealed class Franchise',
+    '        {',
+    '            public readonly string City, Name, Abbr, Color1, Color2, Conference, Division;',
+    '',
+    '            internal Franchise(string city, string name, string abbr, string color1, string color2, string conference, string division)',
+    '            {',
+    '                (City, Name, Abbr, Color1, Color2, Conference, Division) = (city, name, abbr, color1, color2, conference, division);',
+    '            }',
+    '        }',
+    '',
+    '        public static readonly IReadOnlyList<Franchise> Franchises = new[]',
+    '        {',
+    ...FRANCHISES.map((f) => `            new Franchise(${[f.city, f.name, f.abbr, ...f.colors, f.conference, f.division].map(text).join(', ')}),`),
+    '        };',
+    '',
+    '        public static readonly IReadOnlyList<Pool> Pools = new[]',
+    '        {',
+    ...NAME_POOLS.flatMap((p) => [`            new Pool(${text(p.nationality)}, ${p.weight},`, `                ${wrap(p.first)},`, `                ${wrap(p.last)}),`]),
+    '        };',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
 /* ---------- documents ---------- */
 
 /**
@@ -373,15 +436,15 @@ export function sample(which: 'full' | 'bare'): unknown {
 
 const isMain = process.argv[1]?.endsWith('season-types.ts');
 if (isMain) {
-  const cs = generate();
+  const files = [[OUT, generate()], [NAMES_OUT, generateNames()]] as const;
   if (process.argv.includes('--check')) {
-    if (readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') !== cs) {
-      console.error('season/core/Model/League.g.cs is out of date: run npm run season:types');
+    if (files.some(([path, cs]) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n') !== cs)) {
+      console.error('The generated files in season/core/Model are out of date: run npm run season:types');
       process.exit(1);
     }
-    console.log('League.g.cs is up to date');
+    console.log('The generated files are up to date');
   } else {
-    writeFileSync(OUT, cs);
+    for (const [path, cs] of files) writeFileSync(path, cs);
     console.log(`Wrote ${OUT}: ${readModel().objects.size} types`);
   }
 }

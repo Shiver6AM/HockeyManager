@@ -46,7 +46,8 @@ npm run contract:types               # after editing match/contract/match.schema
 cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
 cd season && dotnet test HockeyGM.Season.sln   # C# season engine
 npm run season:types && npm run season:fixtures   # after changing a type a league document uses
-npm run season:check                 # both season engines on the same leagues
+npm run season:check                 # both season engines on the same leagues, and two seasons of games
+npm run season:fixtures              # after any change to the sim, once its C# twin in season/core/Engine has it too
 # Unity tests (editor closed): Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <xml>
 npm run match -- batch match/fixtures --out <dir>   # play setups headless with the C# core
 ```
@@ -65,7 +66,8 @@ fixed that way.
 - Open a pull request when the work is done, with a short summary and how it was tested.
 - Merge only when the owner says "merge". Exception, by the owner's standing instruction: the playable-match
   stages in `docs/playable-3d-build-plan.md` run on their own, one PR per stage, and Claude merges each
-  stage's PR itself once every test passes. (Merging `main` redeploys the live game on Render.)
+  stage's PR itself once every test passes. The same goes for the stages of the standalone port in
+  `docs/unity-standalone-plan.md` (S1, S2...), up to S5, where the owner approves the first screens. (Merging `main` redeploys the live game on Render.)
 - Keep tests passing and add a test file per feature (`packages/server/test/phaseNN.test.ts`).
 
 ## Never commit
