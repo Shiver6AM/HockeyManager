@@ -125,7 +125,7 @@ goal comes from play.
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
   dithering. A full game on each fixture runs in the tests: about 1-2% swarming, no double-chasing,
   7+ m between teammates, under 0.5 role flips a minute.
-- **Not yet:** reaction delays and difficulty (stage 12); special-teams formations (stage 10).
+- **Not yet:** reaction delays by difficulty (stage 12). Special-teams formations came with stage 10.
 
 Where the positioning comes from: the roles and spots are standard hockey systems written from
 general coaching knowledge (strong-side winger on the half wall in a breakout, the 1-2-2
@@ -167,7 +167,7 @@ that in stage 11.
   on goal (28.8), 61.9 attempts (57), save % .908 (.901), 11.1 blocks (14). Assists (0.9 a goal
   against 1.7) and hits (12 against 22) are still low; power plays, penalties and empty nets wait
   for stage 7.
-- **Not yet:** defenders taking passing lanes, and the full goalie (stage 10). Line changes came
+- The full goalie came with stage 10. Line changes came
   with stage 7 as a bench rule rather than a carrier option.
 
 ## Rules and game flow (stage 7)
@@ -292,7 +292,44 @@ too-many-men, 6.1 goals and 29 shots a team a game), and 40 exported games are 1
 bars with the same outliers (PP% and assists low, SH and EN goals high, overtime a little low).
 The fun check (a full game with one controlled skater) is the owner's, before stage 9.
 
-## The core so far (stages 2 to 8)
+## Tactics, special teams, archetypes and the full goalie (stage 10)
+
+- **Playbooks** (`AI/Playbook`): the `Tactics` from the web game as spots on the ice. Power plays
+  (umbrella, 1-3-1, overload) use the stat sim's slots, with slot k going to the k-th man of the
+  `Lines.pp` unit; kills are a box, a diamond or an aggressive box with one man on the puck. The
+  forechecks are a 2-1-2 (aggressive), a 1-2-2 (balanced) and a 1-3-1 (trap).
+- **Archetypes and traits:** a Sniper drifts to the circles, a Power Forward or Net-front man to the
+  crease, an Offensive D up from the point, a Shutdown D stays home and never pinches, a Speedster
+  stretches the ice. `Playbook.Fit` hands special-teams roles to the men built for them.
+- **Passing:** passes and shots are aimed from where the blade will be when the puck leaves
+  (`Decisions.ReleasePoint`), for the AI and for a person. Lanes are read by time (can he get a stick
+  there before the puck?), the receiver goes to meet the puck, and defenders need up to 0.3 s to react.
+  An undefended pass connects at least 90% of the time in the tests; in games about 78% do. A
+  teammate also reads a person's pass and goes to meet it.
+- **The goalie** (`Sim/Match.Goalie`): he starts across on a cross-crease pass (`Anticipation`, from
+  `positioning`), goals against and close finishes rattle a weak `mental` (`Nerves`), and he plays
+  dump-ins behind the net, inside the trapezoid, when no forechecker is near.
+- **Harness:** `pp <dir> [--games N] [--picks]` plays two-minute power plays for each formation
+  against each kill. `tactics <dir> [--games N]` plays each tactic against the default on identical
+  rosters.
+- **Exploit bots** (`NoOneTrickBeatsTheAi`): seven one-trick rushes, 300 each. The best, a wide drive
+  cut to the net, scores on 18%; the rest on 10% or less (the test allows 22%). The back-door pass and
+  the wraparound bots almost never get a shot away, so they say little about how the AI defends those.
+
+**Power plays against a box** (400 each): umbrella 23.5%, 1-3-1 19.8%, overload 28.7% (NHL about
+21%). The aggressive kill holds all three to 10-12%.
+
+**Tactics on equal rosters** (120 games each, so give or take 4-5 points): crash wins 62%, cycle 53%,
+rush 48%, perimeter 41%; the aggressive forecheck 45%, the trap 35%. Before balancing, crash won 79%
+and perimeter 17%. Crash is still a little strong and the trap weak.
+
+**Checks:** core 104 tests, compat 8, Unity 8. 40 exported games are all valid and 10/15 inside the 30% bars: power-play
+goals (14.6%), assists and overtime are low, hits and empty-net goals high. A 1,000-game soak has no
+stuck games, no too-many-men, 5.3 goals a game and 29 shots a team (7 games had a team over 60).
+The longest run without a whistle is 7.5 minutes, still longer than the NHL's.
+Those are for stage 11.
+
+## The core so far (stages 2 to 8, and 10)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core

@@ -84,7 +84,7 @@ namespace HockeyGM.Match.Sim
     public static class ShotQuality
     {
         /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
-        public const double Scale = 0.20;
+        public const double Scale = 0.34;
 
         public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
             double shooting, double goalieReflexes, double goaliePositioning)
@@ -96,7 +96,7 @@ namespace HockeyGM.Match.Sim
             q *= 1 + 1.2 * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
             q *= 0.8 + 0.4 * ActionSpec.Scale(shooting);
-            q *= 1.3 - 0.6 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
+            q *= 1.5 - 0.9 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
             return Math.Max(0.005, Math.Min(0.7, q));
         }
 
@@ -233,8 +233,11 @@ namespace HockeyGM.Match.Sim
             var off = Vec2.Distance(goalie.Position, GoalieSpot(goalie, at));
             var g = goalie.Setup.Goalie;
             var v = speed ?? ActionSpec.Of(ActionKind.WristShot).ShotSpeed(p.Setup.Skater, p.Energy);
+            var nerves = Nerves(goalie);
             var chance = ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
-                p.Setup.Skater?.Shooting ?? 50, g?.Reflexes ?? 60, g?.Positioning ?? 60);
+                p.Setup.Skater?.Shooting ?? 50, (g?.Reflexes ?? 60) - nerves, (g?.Positioning ?? 60) - nerves);
+            // Caught out of his net, he isn't stopping it.
+            if (off > 2) chance = Math.Max(chance, Math.Min(0.95, (off - 2) * 0.6));
             // Alone in a shootout he picks his moment and his move (the dekes and fakes the physics doesn't play):
             // about a 30% attempt for an average shooter, as in the NHL, still ordered by the shot's quality
             // (measured against the overall level, so a scoring slider doesn't change shootouts).
@@ -395,12 +398,12 @@ namespace HockeyGM.Match.Sim
                 if (!q.OnIce || q.IsGoalie) continue;
                 var d = Vec2.Distance(q.Position, g.Position);
                 if (q.Side != g.Side) nearestOpp = Math.Min(nearestOpp, d);
-                else if (!q.Changing && d < 25 && (mate == null || d < Vec2.Distance(mate.Position, g.Position))) mate = q;
+                else if (!q.Changing && d > 4 && d < 25 && !ThroughNet(RinkGeometry.Net(-AttackSign(g.Side)), Puck.Position.XY, q.Blade) && (mate == null || d < Vec2.Distance(mate.Position, g.Position))) mate = q;
             }
             if (mate == null || nearestOpp < 6) return false;
             var to = mate.Blade + mate.Velocity * 0.3 - Puck.Position.XY;
             Puck.Carrier = -1;
-            Puck.Velocity = new Vec3(to.Normalized() * Math.Min(14, 4 + to.Length * 0.6), 0);
+            Puck.Velocity = new Vec3(to.Normalized() * Math.Min(18, 7 + to.Length * 0.6), 0);
             Puck.LastTouch = g.Index;
             Puck.ReleasedBy = g.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
@@ -438,6 +441,12 @@ namespace HockeyGM.Match.Sim
             {
                 // A deflection or a puck that went in off someone: still a shot on goal for the scorer.
                 Team(side).ShotAttempts++;
+                scorer.Attempts++;
+            }
+            else if (Shot.Shooter != scorer.Index && Shot.Shooter >= 0)
+            {
+                // Tipped in: the shot is the scorer's, not the man's who took it.
+                _players[Shot.Shooter].Attempts--;
                 scorer.Attempts++;
             }
             var rebound = wasShot && Shot.Rebound;
@@ -494,23 +503,37 @@ namespace HockeyGM.Match.Sim
             Emit("goal", side, scorer.Id, goalieId, assists: assists, strength: strength, rebound: rebound, at: at);
         }
 
-        /// <summary>The basic goalie: tracks the puck after a reaction delay, holds the angle, freezes what he holds.</summary>
+        /// <summary>The goalie: tracks the puck (or reads the pass) after a reaction delay, holds the angle, freezes what he holds, plays the puck behind his net.</summary>
         private void GoalieTick(PlayerState g)
         {
             var gr = g.Setup.Goalie;
-            var reflex = ActionSpec.Scale(gr?.Reflexes ?? 60);
+            var reflex = ActionSpec.Scale((gr?.Reflexes ?? 60) - Nerves(g));
             // What he's reacting to lags the puck: 0.25 s for a weak goalie, 0.1 s for the best.
             var delay = 0.25 - 0.15 * reflex;
-            var seen = Puck.Position.XY;
+            var seen = GoalieRead(g);
             // Screens slow him further.
             var net = RinkGeometry.Net(-AttackSign(g.Side));
             var carrier = Puck.Carrier >= 0 ? _players[Puck.Carrier] : null;
-            var screened = Screens(seen, net, carrier ?? g);
+            var screened = Screens(Puck.Position.XY, net, carrier ?? g);
             delay *= 1 + 0.5 * Math.Min(2, screened);
             g.Track += (seen - g.Track) * Math.Min(1, CoreInfo.Dt / delay);
 
             var target = GoalieSpot(g, g.Track);
             var top = 2.5 + 2.0 * reflex;
+            var behind = Vec2.Dot(g.Position - net.GoalCentre, net.Facing) < 0;
+            var play = GoaliePuckSpot(g);
+            g.GoalieOut = play != null || (Puck.Carrier == g.Index && behind);
+            if (Puck.Carrier == g.Index && behind) target = g.Position; // he sets it up and moves it
+            else if (play is Vec2 spot)
+            {
+                target = GoalieWay(net, g.Position, spot);
+                top = GoalieSkate;
+            }
+            else if (behind || Vec2.Distance(g.Position, target) > 2)
+            {
+                target = GoalieWay(net, g.Position, target); // back to his net, round it
+                top = GoalieSkate;
+            }
             var step = target - g.Position;
             var v = step / CoreInfo.Dt;
             g.Velocity = v.ClampLength(top);
@@ -520,6 +543,11 @@ namespace HockeyGM.Match.Sim
 
             // With time, he plays a loose puck he's picked up to a teammate rather than freeze it.
             if (Puck.Carrier == g.Index && Puck.CarryTicks == FreezeTicks / 2 && !InShootout && !_froze && PlayItOut(g)) return;
+            if (Puck.Carrier == g.Index && behind && !InShootout)
+            {
+                if (Puck.CarryTicks >= FreezeTicks / 2) PlayFromBehind(g);
+                return;
+            }
             if (Puck.Carrier == g.Index && Puck.CarryTicks >= FreezeTicks && !InShootout)
             {
                 Puck.Velocity = Vec3.Zero;

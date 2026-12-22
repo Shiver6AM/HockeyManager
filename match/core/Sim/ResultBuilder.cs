@@ -14,6 +14,9 @@ namespace HockeyGM.Match.Sim
             var s = m.Setup;
             var overtime = m.Period > s.Rules.Periods || m.ShootoutWinner.HasValue;
             var shootout = m.ShootoutWinner.HasValue;
+            // Ice time counts the tick each whistle blew on, which the clock doesn't: nobody played longer than the game.
+            var over = Math.Max(0, m.Period - 1 - s.Rules.Periods);
+            var played = Math.Min(m.Period - 1, s.Rules.Periods) * s.Rules.PeriodSeconds + over * s.Rules.Overtime.PeriodSeconds + m.PeriodTicks / CoreInfo.TickRate;
             var box = new BoxScore
             {
                 Home = TeamLine(m, m.Home),
@@ -45,7 +48,7 @@ namespace HockeyGM.Match.Sim
                     Fol = p.FaceoffsLost,
                     Hits = p.Hits,
                     Blk = p.Blocks,
-                    Toi = p.IceTicks / CoreInfo.TickRate,
+                    Toi = Math.Min(played, p.IceTicks / CoreInfo.TickRate),
                 };
             }
             var homeWon = m.Home.Score > m.Away.Score;
@@ -57,7 +60,7 @@ namespace HockeyGM.Match.Sim
                 {
                     Sa = g.ShotsAgainst,
                     Ga = g.GoalsAgainst,
-                    Toi = g.IceTicks / CoreInfo.TickRate,
+                    Toi = Math.Min(played, g.IceTicks / CoreInfo.TickRate),
                     Decision = won ? "W" : overtime && !s.Game.Playoff ? "OTL" : "L",
                 };
             }

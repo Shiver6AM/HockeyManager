@@ -84,6 +84,7 @@ namespace HockeyGM.Match.Tests
             var ai = new TeamAI(m);
             var checks = Run(m, ai, 3 * 20 * 60 * CoreInfo.TickRate + 20 * 60 * 2);
             _out.WriteLine(checks.ToString());
+            _out.WriteLine("swarms: " + string.Join("; ", checks.Swarms.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{kv.Key} {(double)kv.Value / checks.TeamTicks:P2}")));
             AssertHealthy(checks);
             AssertHumanLike(m, checks);
         }

@@ -62,6 +62,8 @@ namespace HockeyGM.Match.Sim
         public int LiftedTicks;
         /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
         public Vec2 Track;
+        /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
+        public bool GoalieOut;
         /// <summary>Heading to the bench for a change on the fly (stage 7). The AI skates him there; the bench swaps him at the door.</summary>
         public bool Changing;
         public int ChangeTicks;
@@ -120,6 +122,7 @@ namespace HockeyGM.Match.Sim
             w.Write(LiftedTicks);
             w.Write(Track.X);
             w.Write(Track.Y);
+            w.Write(GoalieOut);
             w.Write(Changing);
             w.Write(ChangeTicks);
             w.Write(Shifts);
@@ -163,6 +166,7 @@ namespace HockeyGM.Match.Sim
             DownTicks = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
+            GoalieOut = r.ReadBoolean();
             Changing = r.ReadBoolean();
             ChangeTicks = r.ReadInt32();
             Shifts = r.ReadInt32();
@@ -205,6 +209,8 @@ namespace HockeyGM.Match.Sim
         /// <summary>Ticks the current carrier has had it, and the phase of his wobble.</summary>
         public int CarryTicks;
         public double WobblePhase;
+        /// <summary>Ticks since anyone had it: the other team's sticks take a moment to react to a pass.</summary>
+        public int LooseTicks;
 
         public void Write(BinaryWriter w)
         {
@@ -221,6 +227,7 @@ namespace HockeyGM.Match.Sim
             w.Write(ReleaseTicks);
             w.Write(CarryTicks);
             w.Write(WobblePhase);
+            w.Write(LooseTicks);
         }
 
         public void Read(BinaryReader r)
@@ -234,6 +241,7 @@ namespace HockeyGM.Match.Sim
             ReleaseTicks = r.ReadInt32();
             CarryTicks = r.ReadInt32();
             WobblePhase = r.ReadDouble();
+            LooseTicks = r.ReadInt32();
         }
     }
 }

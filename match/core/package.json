@@ -1,6 +1,6 @@
 {
   "name": "com.hockeygm.match",
-  "version": "0.8.0",
+  "version": "0.10.0",
   "displayName": "HockeyGM Match Core",
   "description": "The playable match's core: plain C# with no Unity code, shared with the dotnet build in match/core.",
   "unity": "6000.3",

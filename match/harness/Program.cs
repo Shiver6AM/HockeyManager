@@ -5,6 +5,8 @@
 //   verify <recording.hgmr>                           replay a recording and check every tick's state hash
 //   soak   <dir of *.setup.json> [--games N]           play N games (default 1000) in parallel on reseeded setups:
 //                                                     stuck games, too many men, rules and shift figures
+//   pp     <dir of *.setup.json> [--games N]           N power plays (default 300) for each formation against each kill
+//   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
 // play (stage 6). Every shot and goal comes from play.
@@ -23,7 +25,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N]");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N]");
     return 2;
 }
 
@@ -111,6 +113,83 @@ switch (args[0])
         Console.WriteLine($"  shift F {Mean(r => r.ForwardShift):0.0}s   D {Mean(r => r.DefenceShift):0.0}s");
         return results.Any(r => r.Error != null) || ok.Any(r => r.TooManyTicks > 0) || ok.Any(r => r.MaxShots > 90) ? 1 : 0;
     }
+    case "pp":
+    {
+        var n = int.Parse(Opt(args, "--games") ?? "300");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        if (Opt(args, "--trace") is string seed)
+        {
+            var one = ContractJson.ReadSetup(setups[0]);
+            one.Seed = uint.Parse(seed);
+            PowerPlayScenario.Play(one, Opt(args, "--formation") ?? "1-3-1", Opt(args, "--kill") ?? "box", Console.WriteLine);
+            return 0;
+        }
+        Console.WriteLine($"{"formation",-10} {"kill",-11} {"PP%",6} {"shots",6} {"att",6} {"sh%",6} {"set up",7} {"SHG",6} {"1T hit",11}  shots from");
+        foreach (var formation in new[] { "umbrella", "1-3-1", "overload" })
+        foreach (var kill in new[] { "box", "diamond", "aggressive" })
+        {
+            var rs = new PowerPlayScenario[n];
+            System.Threading.Tasks.Parallel.For(0, n, k =>
+            {
+                var setup = ContractJson.ReadSetup(setups[k % setups.Count]);
+                setup.Seed = (uint)(setup.Seed * 2654435761u + (uint)k * 40503u + 1);
+                rs[k] = PowerPlayScenario.Play(setup, formation, kill);
+            });
+            var spots = rs.SelectMany(r => r.ShotsBySpot).GroupBy(x => x.Key).OrderByDescending(g => g.Sum(x => x.Value));
+            Console.WriteLine($"{formation,-10} {kill,-11} {rs.Average(r => r.Goals),6:P1} {rs.Average(r => r.Shots),6:0.00} {rs.Average(r => r.Attempts),6:0.00} {rs.Sum(r => r.Goals) / (double)Math.Max(1, rs.Sum(r => r.Shots)),6:P1} {rs.Sum(r => r.SetUp) / rs.Sum(r => r.Seconds),7:P0} {rs.Average(r => r.ShortHandedGoals),6:P1} {rs.Average(r => r.OneTimed),5:0.00}/{rs.Average(r => r.OneTimers),-5:0.00}  "
+                + string.Join(" ", spots.Select(g => $"{g.Key.ToString().Replace("Pp", "")} {g.Sum(x => x.Value) / (double)n:0.00}")));
+            Console.WriteLine("    " + string.Join("  ", rs.SelectMany(r => r.Time).GroupBy(x => x.Key).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Sum(x => x.Value) / rs.Sum(r => r.Seconds):P0}")));
+            if (args.Contains("--picks"))
+            {
+                Console.WriteLine("    spells: " + string.Join("  ", rs.SelectMany(r => r.Spells).GroupBy(x => x.Key).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Sum(x => x.Value) / (double)n:0.0}")));
+                Console.WriteLine("    passer's odds -> made: " + string.Join("  ", Enumerable.Range(0, 5).Select(b => $"{b * 20}-{b * 20 + 20}%: {rs.Sum(r => r.Reads[b].Made) / (double)Math.Max(1, rs.Sum(r => r.Reads[b].Tried)):P0} of {rs.Sum(r => r.Reads[b].Tried)}")));
+                Console.WriteLine("    passes: " + string.Join("  ", rs.SelectMany(r => r.Passes).GroupBy(x => x.Key).OrderByDescending(g => g.Sum(x => x.Value)).Take(24).Select(g => $"[{g.Key}] {g.Sum(x => x.Value) / (double)n:0.00}")));
+                Console.WriteLine("    zone lost: " + string.Join("  ", rs.SelectMany(r => r.Ends).GroupBy(x => x.Key).OrderByDescending(g => g.Sum(x => x.Value)).Take(14).Select(g => $"[{g.Key}] {g.Sum(x => x.Value) / (double)n:0.00}")));
+            }
+            if (args.Contains("--picks"))
+                Console.WriteLine("    " + string.Join("  ", rs.SelectMany(r => r.Picks).GroupBy(x => x.Key).OrderByDescending(g => g.Sum(x => x.Value)).Select(g => $"{g.Key} {g.Sum(x => x.Value) / (double)n:0.0}")));
+        }
+        return 0;
+    }
+    case "tactics":
+    {
+        // Each tactic against the default, the same roster on both sides, half the games at each end.
+        var n = int.Parse(Opt(args, "--games") ?? "100");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        Console.WriteLine($"{"tactic",-22} {"goals for",9} {"against",8} {"shots for",9} {"against",8}  points %");
+        foreach (var (kind, value) in new[] { ("offense", "cycle"), ("offense", "crash"), ("offense", "perimeter"), ("offense", "rush"), ("forecheck", "aggressive"), ("forecheck", "trap") })
+        {
+            var rs = new (double Gf, double Ga, double Sf, double Sa, double Pts)[n];
+            System.Threading.Tasks.Parallel.For(0, n, k =>
+            {
+                var setup = ContractJson.ReadSetup(setups[k % setups.Count]);
+                setup.Seed = (uint)(setup.Seed * 2654435761u + (uint)k * 40503u + 1);
+                var twin = ContractJson.ReadSetup(setups[k % setups.Count]);
+                var (from, to) = k / setups.Count % 2 == 0 ? (twin.Home, setup.Away) : (twin.Away, setup.Home);
+                for (var i = 0; i < Math.Min(from.Players.Count, to.Players.Count); i++)
+                {
+                    // Same men, same order: only the tactics differ.
+                    var a = from.Players.Where(p => (p.Goalie != null) == (to.Players[i].Goalie != null) && (p.Pos == "D") == (to.Players[i].Pos == "D")).ToList();
+                    var b = to.Players.Where(p => (p.Goalie != null) == (to.Players[i].Goalie != null) && (p.Pos == "D") == (to.Players[i].Pos == "D")).ToList();
+                    var j = b.IndexOf(to.Players[i]);
+                    if (j >= a.Count) continue;
+                    to.Players[i].Skater = a[j].Skater;
+                    to.Players[i].Goalie = a[j].Goalie;
+                }
+                foreach (var t in new[] { setup.Home.Tactics, setup.Away.Tactics }) { t.Offense = "cycle"; t.Forecheck = "balanced"; t.Pp = "umbrella"; t.Pk = "box"; }
+                var mine = k % 2 == 0 ? Side.Home : Side.Away;
+                var tactics = (mine == Side.Home ? setup.Home : setup.Away).Tactics;
+                if (kind == "offense") tactics.Offense = value; else tactics.Forecheck = value;
+                var o = MatchRunner.Play(setup, Sources(setup), null);
+                var (me, them) = mine == Side.Home ? (o.Match.Home, o.Match.Away) : (o.Match.Away, o.Match.Home);
+                rs[k] = (me.Score, them.Score, me.Shots, them.Shots, me.Score > them.Score ? 1 : 0);
+            });
+            Console.WriteLine($"{kind + " " + value,-22} {rs.Average(r => r.Gf),9:0.00} {rs.Average(r => r.Ga),8:0.00} {rs.Average(r => r.Sf),9:0.0} {rs.Average(r => r.Sa),8:0.0}  {rs.Average(r => r.Pts):P0} wins");
+        }
+        return 0;
+    }
     case "verify":
     {
         using var f = File.OpenRead(args[1]);
@@ -149,6 +228,7 @@ sealed class Soak
             var ai = new TeamAI(setup);
             var input = new TickInput();
             var playRun = 0;
+            var prevPos = new HockeyGM.Match.Maths.Vec2[m.Players.Count];
             var tooMany = new int[2];
             var prevDelayed = (Side?)null;
             while (!m.IsOver)
@@ -158,6 +238,7 @@ sealed class Soak
                 ai.Produce(m, input);
                 var wasPlay = m.Phase == MatchPhase.Play;
                 var prevCarrier = m.Puck.Carrier;
+                for (var i = 0; i < prevPos.Length; i++) prevPos[i] = m.Players[i].Position;
                 m.Step(input);
                 if (m.Phase == MatchPhase.Play) playRun++;
                 else
@@ -166,6 +247,11 @@ sealed class Soak
                     {
                         s.Stoppages++;
                         if (m.Stoppage == StoppageReason.Icing) s.Why.Add("icing after " + (ai.LastPick[m.Puck.LastTouch] ?? "no pick"));
+                        if (m.Stoppage == StoppageReason.Offside) {
+                            var fr = new AttackFrame(m.AttackSign(m.Players[m.Puck.LastTouch].Side));
+                            var off = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side == m.Players[m.Puck.LastTouch].Side && fr.U(prevPos[q.Index]) > HockeyGM.Match.Sim.Match.ZoneEdge && q.Index != prevCarrier).OrderByDescending(q => fr.U(prevPos[q.Index])).FirstOrDefault();
+                            if (off != null) s.Why.Add($"  offside man {ai.Brain(off.Side).RoleOf(off.Index)}{(off.Changing ? " changing" : "")} {(fr.U(prevPos[off.Index]) - HockeyGM.Match.Sim.Match.ZoneEdge < 3 ? "just over" : "deep")}");
+                        }
                         if (m.Stoppage == StoppageReason.Offside) s.Why.Add(prevDelayed != null ? "offside: delayed, then touched" : prevCarrier >= 0 ? "offside: carried in" : "offside: passed in");
                     }
                     playRun = 0;

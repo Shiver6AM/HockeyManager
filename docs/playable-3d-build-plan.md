@@ -270,7 +270,10 @@ This track is the long pole for 3D, so it starts as soon as the fun check passes
 - **Exit:** a replay with full animation has no visible stick-puck mismatch and no sliding feet
   at normal speed.
 
-### Stage 10: Tactics, special teams, archetypes and the full goalie
+### Stage 10: Tactics, special teams, archetypes and the full goalie (done)
+
+Built; see [match/README.md](../match/README.md#tactics-special-teams-archetypes-and-the-full-goalie-stage-10).
+Tests are in `match/core.tests/TacticsTests.cs`.
 
 - Turn the existing `Tactics` into playbooks: forecheck (aggressive, balanced, trap), offence
   style (cycle, crash, perimeter, rush), PP formation and PK strategy. The PP and PK `Slot`

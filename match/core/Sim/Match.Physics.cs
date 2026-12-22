@@ -75,6 +75,8 @@ namespace HockeyGM.Match.Sim
             p.ActionTicks++;
             var length = p.ActionPhase == ActionPhase.Windup ? spec.Windup : p.ActionPhase == ActionPhase.Release ? spec.Release : spec.Recovery;
             if (p.ActionPhase == ActionPhase.Release) Defend(p);
+            // A one-timer's swing meets the puck when it gets there.
+            if (p.Action == ActionKind.OneTimer && p.ActionPhase == ActionPhase.Release && !p.ActionLanded) Launch(p, spec);
             if (p.ActionTicks < length) return;
             p.ActionTicks = 0;
             switch (p.ActionPhase)
@@ -128,8 +130,9 @@ namespace HockeyGM.Match.Sim
             {
                 // A one-timer swings at whatever has arrived on the blade.
                 if (p.Action != ActionKind.OneTimer || Puck.Carrier >= 0 || Puck.InNet) return;
-                if (Vec2.Distance(Puck.Position.XY, p.Blade) > 0.6 || Puck.Position.Z > StickHeight) return;
+                if (Passed(Puck.Position.XY - p.Blade, Puck.Velocity.XY - p.Velocity) > 0.5 || Puck.Position.Z > StickHeight) return;
             }
+            p.ActionLanded = true;
             var r = p.Setup.Skater;
             var dir = p.ActionAim.Normalized();
             var power = Math.Min(1, p.ActionAim.Length);
@@ -274,6 +277,7 @@ namespace HockeyGM.Match.Sim
         private bool MovePuck()
         {
             if (Puck.ReleaseTicks > 0 && --Puck.ReleaseTicks == 0) Puck.ReleasedBy = -1;
+            Puck.LooseTicks++;
             LastPuckContact = PuckContact.None;
             if (Puck.Carrier >= 0)
             {
@@ -475,6 +479,17 @@ namespace HockeyGM.Match.Sim
             Puck.ReleaseTicks = loser >= 0 ? FumbleTicks : 0;
         }
 
+        /// <summary>Seconds before a stick on the other team goes after a pass or shot: from this down to half of it with defIQ.</summary>
+        public const double StickReaction = 0.3;
+
+        /// <summary>Has he read the pass yet? His blade stays where it was until he has (a pass straight at it is still his).</summary>
+        private bool Reacted(PlayerState p) =>
+            Puck.LastTouch < 0 || _players[Puck.LastTouch].Side == p.Side
+            || Puck.LooseTicks >= StickReaction * (1 - 0.5 * ActionSpec.Scale(p.Setup.Skater?.DefIQ ?? 50)) * CoreInfo.TickRate;
+
+        /// <summary>How far ahead (seconds) he reads a loose puck's way: a teammate's pass from the moment it leaves, anything else late.</summary>
+        private double ReadsAhead(PlayerState p) => Puck.LastTouch >= 0 && Puck.LastTouch != p.Index && _players[Puck.LastTouch].Side == p.Side ? 0.6 : 0.12;
+
         /// <summary>A loose puck low enough to play goes to the nearest blade (or goalie) that can take it at its speed.</summary>
         private void PickUp()
         {
@@ -499,8 +514,10 @@ namespace HockeyGM.Match.Sim
                     if (StaysOff(p)) continue;
                     if (p.Action == ActionKind.OneTimer || (p.Action != ActionKind.None && p.ActionPhase == ActionPhase.Release && ActionSpec.Of(p.Action).NeedsPuck)) continue;
                     var handling = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
-                    d = Vec2.Distance(p.Blade, pxy);
-                    if (d > 0.3 + 0.15 * handling) continue;
+                    d = Passed(pxy - p.Blade, Puck.Velocity.XY - p.Velocity);
+                    // The other team's pass, moving: he has to be right on it, where a receiver only has to cushion it.
+                    var quick = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side != p.Side && (Puck.Velocity.XY - p.Velocity).Length > 9;
+                    if (d > (0.3 + 0.15 * handling) * (quick ? 0.6 : 1)) continue;
                     if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
                 }
                 if (d < bestDist)
@@ -512,12 +529,23 @@ namespace HockeyGM.Match.Sim
             if (best != null) TakePuck(best);
         }
 
+        /// <summary>The closest the puck came to the blade over the last tick: a fast one moves a third of a metre in it.</summary>
+        private static double Passed(Vec2 now, Vec2 relative)
+        {
+            var step = relative * CoreInfo.Dt;
+            var len2 = step.LengthSquared;
+            if (len2 < 1e-9) return now.Length;
+            var back = Math.Max(0, Math.Min(1, Vec2.Dot(now, step) / len2));
+            return (now - step * back).Length;
+        }
+
         private void TakePuck(PlayerState p)
         {
             _froze = false;
             Puck.Carrier = p.Index;
             Puck.InNet = false;
             Puck.CarryTicks = 0;
+            Puck.LooseTicks = 0;
             Puck.WobblePhase = _rng.Range(0, 2 * Math.PI);
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = -1;
@@ -537,6 +565,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleasedBy = -1;
             Puck.ReleaseTicks = 0;
             Puck.CarryTicks = 0;
+            Puck.LooseTicks = 0;
         }
 
         private static void ResetBody(PlayerState p)

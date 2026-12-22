@@ -55,15 +55,41 @@ namespace HockeyGM.Match.AI
         public static (Vec2 At, double Seconds) Intercept(PlayerState p, IReadOnlyList<Vec3> path, int every)
         {
             var top = p.Skating.TopSpeed * 0.9;
+            var push = p.Skating.Acceleration * 0.5;
             for (var k = 0; k < path.Count; k++)
             {
                 var at = path[k].XY;
                 var reach = Vec2.Distance(p.Position, at) / top + 0.3;
                 var t = k * every * CoreInfo.Dt;
                 if (reach <= t) return (at, t);
+                // Near its way already: he only has to bend his path a little and put his stick on it.
+                if (t > 0.1 && t < 1.2 && Vec2.Distance(p.Position + p.Velocity * t, at) < 1.0 + push * t * t * 0.7) return (at, t);
             }
             var end = path.Count > 0 ? path[path.Count - 1].XY : p.Position;
             return (end, Vec2.Distance(p.Position, end) / top + 0.3);
+        }
+
+        /// <summary>
+        /// Take a pass: if it will come within his stick's reach the way he's going, he keeps going and lets
+        /// it come; if not, he heads for where he can meet it.
+        /// </summary>
+        public static Vec2 Receive(PlayerState p, Vec2 meet, Vec2 puck, Vec2 velocity)
+        {
+            var to = puck - p.Position;
+            var rel = velocity - p.Velocity;
+            if (rel.LengthSquared > 9)
+            {
+                var t = -Vec2.Dot(to, rel) / rel.LengthSquared;
+                var by = to + rel * t;
+                if (t > 0 && t < 1.5)
+                {
+                    if (by.Length < p.Reach * 0.75) return p.Velocity;
+                    // Lean toward its way: enough to bring it onto his stick by the time it's here.
+                    var fix = by * ((by.Length - p.Reach * 0.5) / by.Length) / Math.Max(0.15, t);
+                    if (fix.Length < 4) return (p.Velocity + fix * 1.5).ClampLength(p.Skating.TopSpeed);
+                }
+            }
+            return Arrive(p, meet);
         }
 
         /// <summary>A push away from teammates closer than <paramref name="within"/>.</summary>

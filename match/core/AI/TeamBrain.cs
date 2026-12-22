@@ -40,6 +40,17 @@ namespace HockeyGM.Match.AI
         private int _onIceKey;
         private int _lastReceiver = -1;
 
+        /// <summary>Special teams set up (stage 10): the formation's spots or the kill's shape replace the ordinary roles.</summary>
+        public SpecialPlay Special { get; private set; }
+        /// <summary>The side a power play set up on (+1 or -1 in y), kept while it has the zone.</summary>
+        public int PowerPlaySide { get; private set; } = 1;
+        /// <summary>The power-play spot of the man with the puck: he keeps it while he has it.</summary>
+        public Role CarrierSlot { get; private set; }
+        /// <summary>The tactics in force: a short-handed team doesn't forecheck hard, whatever its system.</summary>
+        public Contract.Tactics? Tactics { get; private set; }
+        private Contract.Tactics? _shortTactics;
+        private int _skaters = 5;
+
         public TeamBrain(Side side, int players)
         {
             Side = side;
@@ -100,11 +111,23 @@ namespace HockeyGM.Match.AI
                 : zone == Zone.Offensive ? Situation.Forecheck : zone == Zone.Neutral ? Situation.NeutralDefence : Situation.DefensiveZone;
             Situation = situation;
 
-            var roles = Roles.For(situation, skaters.Count, Loose).ToList();
+            var mine = m.SkatersFor(Side);
+            var theirs = m.SkatersFor(Side == Side.Home ? Side.Away : Side.Home);
+            var special = mine > theirs && situation == Situation.OffensiveZone ? SpecialPlay.PowerPlay
+                : mine < theirs && situation == Situation.DefensiveZone ? SpecialPlay.PenaltyKill
+                : SpecialPlay.None;
+            if (special == SpecialPlay.PowerPlay && Special != SpecialPlay.PowerPlay) PowerPlaySide = StrongSide;
+            Special = special;
+            _skaters = skaters.Count;
+            Tactics = mine < theirs ? ShortHanded(m.Team(Side).Setup.Tactics) : m.Team(Side).Setup.Tactics;
+
+            var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
+                : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
+                : Roles.For(situation, skaters.Count, Loose)).ToList();
             Map.Build(m, Side);
-            var tactics = m.Team(Side).Setup.Tactics;
+            var tactics = Tactics;
             _nudge.Clear();
-            if (Roles.Attacking(situation))
+            if (Roles.Attacking(situation) && special == SpecialPlay.None)
                 foreach (var r in roles)
                 {
                     if (Roles.Chases(r) || r == Role.Cover) continue;
@@ -119,6 +142,31 @@ namespace HockeyGM.Match.AI
             {
                 fixedRole[carrier] = Role.Carrier;
                 roles.Remove(Role.Carrier);
+            }
+            else if (Loose && Receiver >= 0 && Receiver != human && roles.Contains(Role.Retrieve) && skaters.Any(p => p.Index == Receiver))
+            {
+                // A pass is his: he goes for it whatever he was doing.
+                fixedRole[Receiver] = Role.Retrieve;
+                roles.Remove(Role.Retrieve);
+            }
+            if (special == SpecialPlay.PowerPlay && carrier >= 0 && ours)
+            {
+                // The man with the puck plays his own spot in the formation; the others fill the rest.
+                var c = m.Players[carrier];
+                CarrierSlot = roles.OrderBy(r => Cost(m, c, r, loose) + Inside(m, c, r, loose) - (_role[carrier] == Role.Carrier && r == CarrierSlot ? 0.5 : 0)).First();
+                roles.Remove(CarrierSlot);
+                fixedRole[carrier] = Role.Carrier;
+            }
+            else if (special == SpecialPlay.PowerPlay && Loose && skaters.Count > 0)
+            {
+                // A pass on its way or a loose puck: one man goes for it, the rest keep the formation.
+                var to = Receiver >= 0 && skaters.Any(p => p.Index == Receiver) ? Receiver
+                    : skaters.OrderBy(p => loose.SecondsFor(p.Index) - (_role[p.Index] == Role.Retrieve ? 0.2 : 0)).First().Index;
+                if (_role[to] != Role.Retrieve)
+                    CarrierSlot = roles.Contains(_role[to]) ? _role[to] : roles.OrderBy(r => Cost(m, m.Players[to], r, loose) + Inside(m, m.Players[to], r, loose)).First();
+                roles.Remove(CarrierSlot);
+                if (to != human) fixedRole[to] = Role.Retrieve;
+                else fixedRole[to] = CarrierSlot;
             }
             if (human >= 0 && m.Players[human].OnIce && !fixedRole.ContainsKey(human) && roles.Count > 0)
             {
@@ -158,6 +206,35 @@ namespace HockeyGM.Match.AI
             }
         }
 
+        private Contract.Tactics ShortHanded(Contract.Tactics t)
+        {
+            if (_shortTactics == null)
+                _shortTactics = new Contract.Tactics { Forecheck = "trap", Offense = t.Offense, Pp = t.Pp, Pk = t.Pk, FUsage = t.FUsage, DUsage = t.DUsage };
+            return _shortTactics;
+        }
+
+        /// <summary>
+        /// The man bringing the puck in sets up outside (the wall, the point): he doesn't skate it through
+        /// the kill to the net-front spot unless he's already there.
+        /// </summary>
+        private double Inside(Sim.Match m, PlayerState p, Role r, LooseRead loose) =>
+            (r == Role.PpNetFront || r == Role.PpBumper || r == Role.PpLowPost) && Vec2.Distance(p.Position, Anchor(m, r, loose, p)) > 4 ? 5 : 0;
+
+        /// <summary>Is this the spot the man's place in his unit gives him? (Units are listed in the formation's slot order.)</summary>
+        private bool UnitSpot(Sim.Match m, PlayerState p, Role r)
+        {
+            var team = m.Team(Side);
+            if (Playbook.IsPowerPlay(r))
+            {
+                var roles = Playbook.PowerPlayRoles(Tactics!.Pp, _skaters);
+                if (_skaters <= 4) return System.Array.IndexOf(team.PowerPlay4, p.Index) is int k && k >= 0 && k < roles.Length && roles[k] == r;
+                foreach (var unit in team.PowerPlay)
+                    if (System.Array.IndexOf(unit, p.Index) is int i && i >= 0) return i < roles.Length && roles[i] == r;
+                return false;
+            }
+            return false;
+        }
+
         /// <summary>Seconds for this skater to take up a role, plus fit and hysteresis.</summary>
         private double Cost(Sim.Match m, PlayerState p, Role r, LooseRead loose)
         {
@@ -167,7 +244,7 @@ namespace HockeyGM.Match.AI
                 t = Vec2.Distance(p.Position, m.Players[m.Puck.Carrier].Position) / p.Skating.TopSpeed * 1.5;
             else
             {
-                var at = Anchor(m, r, loose);
+                var at = Anchor(m, r, loose, p);
                 var d = at - p.Position;
                 t = d.Length / p.Skating.TopSpeed;
                 if (d.Length > 1)
@@ -178,21 +255,29 @@ namespace HockeyGM.Match.AI
             }
             if (!Roles.Chases(r) && Roles.ForDefence(r) != (p.Setup.Pos == "D")) t += OffPositionCost;
             if (r == _role[p.Index]) t = t * Hysteresis - 0.1;
-            return t;
+            if (UnitSpot(m, p, r)) t -= 0.6;
+            return t - Playbook.Fit(r, Situation, p.Setup);
         }
 
         /// <summary>The spot for a role right now: the table's spot, nudged to open ice, kept onside.</summary>
-        public Vec2 Anchor(Sim.Match m, Role r, LooseRead loose)
+        /// <param name="who">The man playing it: his archetype and traits move the spot a little.</param>
+        public Vec2 Anchor(Sim.Match m, Role r, LooseRead loose, PlayerState? who = null)
         {
             var f = Frame(m);
             if (r == Role.Retrieve) return loose.AtFor(Side);
+            if (Special == SpecialPlay.PowerPlay && r == Role.Carrier)
+                return Playbook.PowerPlaySpot(CarrierSlot, Tactics!.Pp, _skaters, f, PuckSpot, PowerPlaySide);
             // Defending, read where the carrier is going, not where he is: gaps open before he arrives.
             var from = PuckSpot;
             if (!Roles.Attacking(Situation) && m.Puck.Carrier >= 0) from += m.Players[m.Puck.Carrier].Velocity * Lead;
-            var spot = Anchors.Spot(r, Situation, f, from, m.Team(Side).Setup.Tactics, StrongSide);
+            var tactics = Tactics ?? m.Team(Side).Setup.Tactics;
+            var spot = Playbook.IsPowerPlay(r) ? Playbook.PowerPlaySpot(r, tactics.Pp, _skaters, f, PuckSpot, PowerPlaySide)
+                : Playbook.IsPenaltyKill(r) ? Playbook.PenaltyKillSpot(r, tactics.Pk, f, from, StrongSide)
+                : Anchors.Spot(r, Situation, f, from, tactics, StrongSide);
             if (_nudge.TryGetValue(r, out var n)) spot += n;
             if (Roles.Chases(r)) return spot;
-            spot = KeepOff(spot, m.Puck.Position.XY);
+            if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
+            spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
             return Anchors.Onside(spot, f, m.Puck.Position.XY);
         }
 
@@ -202,15 +287,15 @@ namespace HockeyGM.Match.AI
         /// <summary>Only the puck role goes to the puck: every other spot stays at least this far from it.</summary>
         public const double PuckBerth = 4.6;
 
-        private static Vec2 KeepOff(Vec2 spot, Vec2 puck)
+        private static Vec2 KeepOff(Vec2 spot, Vec2 puck, double berth = PuckBerth)
         {
             var d = spot - puck;
             var len = d.Length;
-            if (len >= PuckBerth) return spot;
+            if (len >= berth) return spot;
             var dir = len > 0.1 ? d / len : RinkGeometry.InwardNormal(puck);
-            var pushed = RinkGeometry.ClampInside(puck + dir * PuckBerth, 1.0);
+            var pushed = RinkGeometry.ClampInside(puck + dir * berth, 1.0);
             // Against the boards the push can slide back in: go round the puck the other way.
-            return Vec2.Distance(pushed, puck) >= PuckBerth - 0.5 ? pushed : RinkGeometry.ClampInside(puck - dir * PuckBerth, 1.0);
+            return Vec2.Distance(pushed, puck) >= berth - 0.5 ? pushed : RinkGeometry.ClampInside(puck - dir * berth, 1.0);
         }
     }
 
