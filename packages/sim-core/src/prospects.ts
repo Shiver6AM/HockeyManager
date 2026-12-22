@@ -6,6 +6,7 @@
  * prospect has a game, his line is drawn from his ratings against that
  * level's typical player, so a dominant junior scorer looks like one.
  */
+import { exp as detExp } from './detmath';
 import { age, goalieQuality, overall } from './ratings';
 import { clamp, deriveSeed, Rng } from './rng';
 import { affiliateLabel } from './farm';
@@ -29,7 +30,7 @@ export function minorLeagueFor(p: Player, season: number): 'Junior' | 'AHL' {
 }
 
 function poisson(rng: Rng, lambda: number): number {
-  const L = Math.exp(-lambda);
+  const L = detExp(-lambda);
   let k = 0;
   let prod = rng.next();
   while (prod > L && k < 12) {
@@ -87,7 +88,7 @@ export function prospectGameDay(league: League) {
     line.gp++;
     const s = p.skater!;
     // Elite juniors put up ~1.5–1.9 points a game; depth players a fraction of that.
-    const ppg = clamp(MINORS.basePpg * Math.exp(rel / 11) * (p.pos === 'D' ? 0.5 : 1), 0.04, p.pos === 'D' ? 1.1 : 1.9);
+    const ppg = clamp(MINORS.basePpg * detExp(rel / 11) * (p.pos === 'D' ? 0.5 : 1), 0.04, p.pos === 'D' ? 1.1 : 1.9);
     const goalShare = clamp(0.4 + (s.shooting - s.passing) / 150 + (p.pos === 'D' ? -0.12 : 0), 0.22, 0.6);
     line.g += poisson(rng, ppg * goalShare);
     line.a += poisson(rng, ppg * (1 - goalShare));

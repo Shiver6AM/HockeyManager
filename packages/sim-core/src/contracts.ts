@@ -2,6 +2,7 @@
  * Contract money: market value, asking prices, payroll and cap room.
  * Phase 4 replaces fixed asking prices with real negotiation.
  */
+import { pow as detPow } from './detmath';
 import { capHit } from './farm';
 import { clamp, deriveSeed, Rng } from './rng';
 import { age, overall } from './ratings';
@@ -17,7 +18,7 @@ export const BASE_CAP = 104_000_000;
 export function salaryScale(eff: number, cap = BASE_CAP): number {
   const t = Math.max(0, (eff - 58) / 34);
   const scale = cap / BASE_CAP;
-  return clamp((LEAGUE_MIN_SALARY + 14_500_000 * Math.pow(t, 1.6)) * scale, LEAGUE_MIN_SALARY, MAX_SALARY * scale);
+  return clamp((LEAGUE_MIN_SALARY + 14_500_000 * detPow(t, 1.6)) * scale, LEAGUE_MIN_SALARY, MAX_SALARY * scale);
 }
 export const ROSTER_MAX = 23;
 export const PROSPECT_MAX = 20;

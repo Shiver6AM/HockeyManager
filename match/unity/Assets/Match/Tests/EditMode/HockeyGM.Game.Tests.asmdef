@@ -3,6 +3,7 @@
     "rootNamespace": "HockeyGM.Game.Tests",
     "references": [
         "HockeyGM.Match",
+        "HockeyGM.Season",
         "HockeyGM.Game",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

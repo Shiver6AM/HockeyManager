@@ -236,7 +236,16 @@ describe('multiplayer league flow', () => {
     });
     const before = (await comm.leagues.overview({ leagueId })).day;
     await new Promise((r) => setTimeout(r, 2500));
-    await comm.leagues.updateAdvance({ leagueId, advance: { mode: 'commissioner' } });
+    // On a busy computer a tick can still be playing, and settings don't change under it: ask again once it's done.
+    for (let i = 0; ; i++) {
+      try {
+        await comm.leagues.updateAdvance({ leagueId, advance: { mode: 'commissioner' } });
+        break;
+      } catch (e) {
+        if (i >= 200 || !/simming right now/.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }
     // A tick that started just before the switch is allowed to finish.
     for (let i = 0; i < 200 && (await comm.sim.status({ leagueId }))?.status === 'running'; i++) await new Promise((r) => setTimeout(r, 50));
     const after = await comm.leagues.overview({ leagueId });

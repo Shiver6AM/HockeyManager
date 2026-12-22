@@ -7,6 +7,7 @@
  * games were simulated before it. That is what makes "advance 1 day x 7" and
  * "advance 7 days" produce identical leagues.
  */
+import { cos as detCos, log as detLog } from './detmath';
 
 /** 32-bit FNV-1a hash of a string. */
 export function hashString(s: string): number {
@@ -56,7 +57,7 @@ export class Rng {
     let u = 0;
     while (u === 0) u = this.next();
     const v = this.next();
-    return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    return mean + sd * Math.sqrt(-2 * detLog(u)) * detCos(2 * Math.PI * v);
   }
 
   /** Pick an index with probability proportional to weights. */
@@ -73,7 +74,7 @@ export class Rng {
 
   /** Exponential waiting time for an event with the given rate. */
   exponential(rate: number): number {
-    return -Math.log(1 - this.next()) / rate;
+    return -detLog(1 - this.next()) / rate;
   }
 
   shuffle<T>(arr: T[]): T[] {

@@ -10,6 +10,7 @@ packages/sim-core/   pure TypeScript sim, no I/O. Deterministic: seeds come from
 packages/server/     Fastify + tRPC 11, PGlite locally, Postgres (Supabase) in production
 packages/web/        React + Vite + TanStack Query + Tailwind v4
 match/               playable 3D match: contract schema, fixtures, C# core (see match/README.md)
+season/              the season engine in C#, for the standalone version (see season/README.md)
 tools/               calibrate.ts, dynasty.ts, demo.ts, export-match.ts, check-match.ts, contract-types.ts
 docs/                screenshots, playable-games-plan.md (in-game AI plan), playable-3d-build-plan.md (3D build order)
 ```
@@ -43,9 +44,15 @@ npm run calibrate                    # 10 seasons vs NHL figures; `npm run calib
 npx tsx tools/dynasty.ts 10 7        # long-run stability
 npm run contract:types               # after editing match/contract/match.schema.json
 cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
+cd season && dotnet test HockeyGM.Season.sln   # C# season engine
+npm run season:types && npm run season:fixtures   # after changing a type a league document uses
+npm run season:check                 # both season engines on the same leagues
 # Unity tests (editor closed): Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <xml>
 npm run match -- batch match/fixtures --out <dir>   # play setups headless with the C# core
 ```
+
+In the sim, use `detmath.ts` for exp, log, pow, sin and cos, never `Math`'s: the C# engine has the same routines, and
+results have to match to the last digit.
 
 Before finishing a change to the sim, run calibrate and keep every stat inside tolerance.
 Tests that depend on random rosters must pick players deliberately (e.g. the skater with the

@@ -60,7 +60,7 @@ One pull request per stage, as with the match, each ending in something that run
 
 | Stage | What | Finished when |
 |---|---|---|
-| S1 | Numbers and data: shared maths, generator, league types, reading and writing a league document, the comparison tool | a real league document survives a round trip unchanged |
+| S1 (built, see `season/README.md`) | Numbers and data: shared maths, generator, league types, reading and writing a league document, the comparison tool | a real league document survives a round trip unchanged |
 | S2 | Playing games: ratings, lines, chemistry, systems, the game engine, schedule, standings | an 82-game season matches the TypeScript one exactly |
 | S3 | The year round: play-offs, awards, development, performance, draft, contracts, free agents, waivers, trades, AI managers | ten seasons match exactly, and `calibrate`'s figures with them |
 | S4 | Solo leagues: `ILeague`, `LocalLeague`, saves (several slots, autosave, versions that upgrade old saves), import of a league from the website | a solo league can be created, advanced, closed and reopened |

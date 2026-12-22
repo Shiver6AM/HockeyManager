@@ -9,6 +9,7 @@
  *
  * All tuning constants live in TUNING so the calibration harness can adjust them.
  */
+import { cos as detCos, exp as detExp, pow as detPow, sin as detSin } from './detmath';
 import { clamp, deriveSeed, Rng } from './rng';
 import { CHEMISTRY, SLOT_BASIS, slotBonusOf, unitChemistry } from './chemistry';
 import { completeLines } from './lines';
@@ -457,12 +458,12 @@ export function simulateGame(
       dist = 42 + r.next() * 20;
       spread = 0.75;
     } else {
-      dist = 8 + Math.pow(r.next(), 1.4) * (kind === 'goal' ? 30 : 45);
+      dist = 8 + detPow(r.next(), 1.4) * (kind === 'goal' ? 30 : 45);
       spread = 1.05;
     }
     const a = (r.next() * 2 - 1) * spread;
-    let x = 89 - dist * Math.cos(a);
-    let y = dist * Math.sin(a);
+    let x = 89 - dist * detCos(a);
+    let y = dist * detSin(a);
     y = clamp(y, -38, 38);
     x = clamp(x, -95, 86);
     // Teams change ends every period: home attacks the right-hand net in periods 1, 3 and 5.
@@ -752,7 +753,7 @@ export function simulateGame(
     const o = other(s);
     const key = strengthKey(s);
     const base = T.attemptsPer60[key] ?? T.attemptsPer60['5v5'];
-    let r = (base / 3600) * Math.exp((T.driveEffect * (s.off - o.def)) / 10) * s.sys.att * o.sys.oppAtt;
+    let r = (base / 3600) * detExp((T.driveEffect * (s.off - o.def)) / 10) * s.sys.att * o.sys.oppAtt;
     if (s === home) r *= homeIce;
     if (period >= 2 && period <= 3) {
       const diff = s.line.goals - o.line.goals;
@@ -772,7 +773,7 @@ export function simulateGame(
     const nA = rng.weighted([0.05, 0.2, 0.75]);
     let pool = [...mates];
     for (let i = 0; i < nA && pool.length; i++) {
-      const a = weightedPick(rng, pool, (p) => Math.exp((0.6 * p.pass + 0.4 * p.off - 70) / 12) * (p.pos === 'D' ? 0.8 : 1) * (rebound && i === 0 ? 1.3 : 1) * (p.tb?.assist ?? 1));
+      const a = weightedPick(rng, pool, (p) => detExp((0.6 * p.pass + 0.4 * p.off - 70) / 12) * (p.pos === 'D' ? 0.8 : 1) * (rebound && i === 0 ? 1.3 : 1) * (p.tb?.assist ?? 1));
       assists.push(a.id);
       pool = pool.filter((p) => p !== a);
     }
@@ -815,11 +816,11 @@ export function simulateGame(
     const sit = situation(s);
     // Rebounds go to whoever is at the net; special-teams slots decide who shoots.
     const shooter = rebound
-      ? weightedPick(rng, s.onIce.some((p) => p.pos !== 'D') ? s.onIce.filter((p) => p.pos !== 'D') : s.onIce, (p) => Math.exp((p.shoot - 70) / 30) * Math.exp((p.roles.netFront - 70) / 45) * (1 + 0.3 * (p.tb?.reb ?? 0)))
+      ? weightedPick(rng, s.onIce.some((p) => p.pos !== 'D') ? s.onIce.filter((p) => p.pos !== 'D') : s.onIce, (p) => detExp((p.shoot - 70) / 30) * detExp((p.roles.netFront - 70) / 45) * (1 + 0.3 * (p.tb?.reb ?? 0)))
       : weightedPick(
           rng,
           s.onIce,
-          (p) => Math.exp((0.6 * p.shoot + 0.4 * p.off - 70) / 36) * (p.pos === 'D' ? 0.62 * s.sys.dShare : 1) * (s.slotOf.get(p.id)?.shoot ?? 1),
+          (p) => detExp((0.6 * p.shoot + 0.4 * p.off - 70) / 36) * (p.pos === 'D' ? 0.62 * s.sys.dShare : 1) * (s.slotOf.get(p.id)?.shoot ?? 1),
         );
     skaters[shooter.id].att++;
     s.line.attempts++;
@@ -827,9 +828,9 @@ export function simulateGame(
 
     // Blocked?
     if (!rebound && !emptyNet) {
-      const pBlock = clamp(T.blockBase * Math.exp((0.2 * (o.block - 70)) / 10) * (sit === 'PP' ? 0.9 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.4);
+      const pBlock = clamp(T.blockBase * detExp((0.2 * (o.block - 70)) / 10) * (sit === 'PP' ? 0.9 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.4);
       if (rng.chance(pBlock)) {
-        const blocker = weightedPick(rng, o.onIce, (p) => (p.pos === 'D' ? 1.8 : 1) * Math.exp((p.block - 70) / 15));
+        const blocker = weightedPick(rng, o.onIce, (p) => (p.pos === 'D' ? 1.8 : 1) * detExp((p.block - 70) / 15));
         skaters[blocker.id].blk++;
         o.line.blocks++;
         if (rec) ev({ type: 'block', side: s.key, player: shooter.id, other: blocker.id, ...shotSpot(s, shooter, 'shot') });
@@ -837,7 +838,7 @@ export function simulateGame(
       }
     }
     // Missed the net?
-    const pMiss = clamp(T.missBase * Math.exp((-0.2 * (shooter.shoot - 70)) / 10) * (emptyNet ? 1.3 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.5);
+    const pMiss = clamp(T.missBase * detExp((-0.2 * (shooter.shoot - 70)) / 10) * (emptyNet ? 1.3 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.5);
     if (rng.chance(pMiss)) {
       if (rec) ev({ type: 'miss', side: s.key, player: shooter.id, rebound, ...shotSpot(s, shooter, emptyNet ? 'empty' : rebound ? 'rebound' : 'shot') });
       return rng.chance(T.missStoppage) ? 'stoppage' : 'play';
@@ -867,9 +868,9 @@ export function simulateGame(
     const gBonus = g.tb && playoff && close ? g.tb.big : 0;
     let pGoal =
       T.shPct[baseKey] *
-      Math.exp((T.shooterEffect * (shooter.shoot + shooter.oB + shotBonus - fat(shooter) - 72)) / 10) *
-      Math.exp((T.supportEffect * (support - o.def)) / 10) *
-      Math.exp((-T.goalieEffect * (g.gq + gBonus - 76)) / 10);
+      detExp((T.shooterEffect * (shooter.shoot + shooter.oB + shotBonus - fat(shooter) - 72)) / 10) *
+      detExp((T.supportEffect * (support - o.def)) / 10) *
+      detExp((-T.goalieEffect * (g.gq + gBonus - 76)) / 10);
     if (shooter.pos === 'D') pGoal *= T.defenseShotFactor;
     if (rebound) pGoal *= T.reboundBoost * (1 + 0.06 * (tb?.reb ?? 0));
     pGoal *= s.sys.shq * o.sys.oppShq;
@@ -891,7 +892,7 @@ export function simulateGame(
   };
 
   const takePenalty = (s: Side) => {
-    const offender = weightedPick(rng, s.onIce, (p) => Math.exp(-(p.disc - 72) / 12) * (0.8 + p.check / 250));
+    const offender = weightedPick(rng, s.onIce, (p) => detExp(-(p.disc - 72) / 12) * (0.8 + p.check / 250));
     const inf = INFRACTIONS[rng.weighted(INFRACTIONS.map((x) => x[1]))][0];
     const double = inf === 'High-sticking' && rng.chance(0.25);
     const minutes = double ? 4 : 2;
@@ -909,7 +910,7 @@ export function simulateGame(
 
   /** Fighting majors: offsetting 5-minute penalties, no power play. */
   const fight = () => {
-    const pick = (s: Side) => weightedPick(rng, s.onIce, (p) => Math.exp((p.check - 70) / 6) * Math.exp(-(p.disc - 72) / 15) * (p.tb?.fight ?? 1));
+    const pick = (s: Side) => weightedPick(rng, s.onIce, (p) => detExp((p.check - 70) / 6) * detExp(-(p.disc - 72) / 15) * (p.tb?.fight ?? 1));
     const h = pick(home);
     const a = pick(away);
     for (const [s, p] of [[home, h], [away, a]] as const) {
@@ -921,7 +922,7 @@ export function simulateGame(
   };
 
   const hit = (s: Side) => {
-    const h = weightedPick(rng, s.onIce, (p) => Math.exp((p.check - 70) / 10) * (p.tb?.hit ?? 1));
+    const h = weightedPick(rng, s.onIce, (p) => detExp((p.check - 70) / 10) * (p.tb?.hit ?? 1));
     skaters[h.id].hits++;
     s.line.hits++;
     if (rec) ev({ type: 'hit', side: s.key, player: h.id, other: locRng!.pick(other(s).onIce).id });
