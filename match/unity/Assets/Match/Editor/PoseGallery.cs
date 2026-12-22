@@ -1,0 +1,137 @@
+#nullable enable
+using System;
+using System.IO;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Sim;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace HockeyGM.Game.Editor
+{
+    /// <summary>
+    /// Photographs every motion as a strip of moments, to look at the animation without playing: one picture
+    /// per motion in the folder after -gallery (or Builds/gallery).
+    /// </summary>
+    public static class PoseGallery
+    {
+        private const int Frames = 6, Wide = 300, High = 340;
+
+        [MenuItem("HockeyGM/Pose gallery")]
+        public static void Shoot()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var at = Array.IndexOf(args, "-gallery");
+            var dir = at >= 0 ? args[at + 1] : "Builds/gallery";
+            Directory.CreateDirectory(dir);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.55f, 0.6f, 0.66f);
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.1f;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(50, 160, 0);
+            Shapes.Primitive(PrimitiveType.Cube, "Ice", new GameObject("Rink").transform, Mats.Solid(new Color(0.86f, 0.91f, 0.95f))).transform.SetLocalPositionAndRotation(new Vector3(0, -0.5f, 0), Quaternion.identity);
+            GameObject.Find("Ice").transform.localScale = new Vector3(60, 1, 60);
+            var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.6f, 0.65f, 0.7f);
+            cam.fieldOfView = 30;
+
+            var ready = new Vector3(-0.42f, 0, 0.78f);
+            MotionInput Skate(Vector3 v, Vector3 push, bool drive = true) => new MotionInput { Velocity = v, Push = push, Driving = drive, Blade = ready };
+            Strip(dir, "glide", cam, false, 0.1f, _ => Skate(new Vector3(0, 0, 6), Vector3.zero, false));
+            Strip(dir, "stride-start", cam, false, 0.1f, _ => Skate(new Vector3(0, 0, 3), new Vector3(0, 0, 6)));
+            Strip(dir, "stride-speed", cam, false, 0.13f, _ => Skate(new Vector3(0, 0, 8.5f), new Vector3(0, 0, 0.5f)));
+            Strip(dir, "crossover-left", cam, false, 0.12f, _ => Skate(new Vector3(0, 0, 7), new Vector3(-8, 0, 0.5f)));
+            Strip(dir, "tight-turn", cam, false, 0.1f, _ => Skate(new Vector3(0, 0, 6), new Vector3(10, 0, 0), false));
+            Strip(dir, "stop", cam, false, 0.06f, t => t < 0.06f ? Skate(new Vector3(0, 0, 7), Vector3.zero) : Skate(new Vector3(0, 0, 7 - 10 * t), new Vector3(0, 0, -14)), 0.0f);
+            Strip(dir, "backward", cam, false, 0.13f, _ => Skate(new Vector3(0, 0, -5), new Vector3(0, 0, -0.5f)));
+            Strip(dir, "slap-shot", cam, false, 0, _ => default, 0.5f, ActionKind.SlapShot);
+            Strip(dir, "wrist-shot", cam, false, 0, _ => default, 0.5f, ActionKind.WristShot);
+            Strip(dir, "one-timer", cam, false, 0, _ => default, 0.5f, ActionKind.OneTimer);
+            Strip(dir, "pass", cam, false, 0, _ => default, 0.5f, ActionKind.ForehandPass);
+            Strip(dir, "body-check", cam, false, 0, _ => default, 0.5f, ActionKind.BodyCheck);
+            Strip(dir, "shot-block", cam, false, 0, _ => default, 0.5f, ActionKind.ShotBlock);
+            Strip(dir, "poke", cam, false, 0, _ => default, 0.5f, ActionKind.PokeCheck);
+            Strip(dir, "fall", cam, false, 0.08f, t => { var i = Skate(new Vector3(0, 0, 4), Vector3.zero, false); i.Down = t > 0.02f; return i; }, 0.0f);
+            Strip(dir, "goalie-stance", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f) });
+            Strip(dir, "goalie-shuffle", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = new Vector3(1.4f, 0, 0) });
+            Strip(dir, "goalie-tpush", cam, true, 0.12f, _ => new MotionInput { Blade = new Vector3(0, 0, 0.6f), Velocity = new Vector3(-3.6f, 0, 0) });
+            Strip(dir, "goalie-butterfly", cam, true, 0.05f, t => new MotionInput { Blade = new Vector3(0, 0, 0.6f), ShotComing = t > 0.02f, Save = SaveKind.Butterfly, ShotAt = new Vector3(0.2f, 0.2f, 1) }, 0.0f);
+            Strip(dir, "goalie-glove", cam, true, 0.05f, t => new MotionInput { Blade = new Vector3(0, 0, 0.6f), ShotComing = t > 0.02f, Save = SaveKind.Glove, ShotAt = new Vector3(-0.75f, 1.0f, 1) }, 0.0f);
+            Debug.Log("GALLERY done");
+        }
+
+        /// <param name="settle">Seconds of the motion before the first picture.</param>
+        private static void Strip(string dir, string name, Camera cam, bool goalie, float every, Func<float, MotionInput> at, float settle = 1.2f, ActionKind action = ActionKind.None)
+        {
+            var sheet = new Texture2D(Wide * Frames, High * 2, TextureFormat.RGB24, false);
+            var fig = new SkaterFigure(name, goalie, 1, 1.85f, 0.4f, new Color(0.75f, 0.08f, 0.12f), new Color(0.95f, 0.95f, 0.95f), new GameObject("Men").transform, null);
+            fig.Show(true);
+            fig.Label.gameObject.SetActive(false);
+            var spec = ActionSpec.Of(action);
+            float clock = 0;
+            var tick = 0;
+            void Run(float dt)
+            {
+                var i = action == ActionKind.None ? at(clock) : new MotionInput { Velocity = new Vector3(0, 0, 4), Blade = Acting(action, tick, spec) };
+                if (action != ActionKind.None && clock >= settle)
+                {
+                    var n = spec.Windup + spec.Release + spec.Recovery;
+                    if (tick < n)
+                    {
+                        i.Action = action;
+                        i.Progress = tick < spec.Windup ? tick / (float)spec.Windup : tick < spec.Windup + spec.Release ? 1 + (tick - spec.Windup) / (float)spec.Release : 2 + (tick - spec.Windup - spec.Release) / (float)spec.Recovery;
+                    }
+                    tick++;
+                }
+                i.Dt = dt;
+                fig.Draw(Vector3.zero, Math.PI / 2, i);
+                clock += dt;
+            }
+            while (clock < settle) Run(1 / 60f);
+            Run(1 / 60f);
+            var total = spec.Windup + spec.Release + spec.Recovery;
+            // Unity skins a mesh once a frame, and these are all one frame: bake each pose instead.
+            var skin = fig.Model.Skin!;
+            var baked = new GameObject("Baked");
+            baked.transform.SetParent(skin.transform.parent, false);
+            baked.AddComponent<MeshRenderer>().sharedMaterials = skin.sharedMaterials;
+            var filter = baked.AddComponent<MeshFilter>();
+            skin.enabled = false;
+            for (var f = 0; f < Frames; f++)
+            {
+                var mesh = new Mesh();
+                skin.BakeMesh(mesh, true);
+                filter.sharedMesh = mesh;
+                baked.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
+                baked.transform.localScale = skin.transform.localScale;
+                for (var v = 0; v < 2; v++)
+                {
+                    cam.transform.position = v == 0 ? new Vector3(-3.0f, 1.7f, 3.4f) : new Vector3(0.6f, 6.0f, -3.6f);
+                    cam.transform.LookAt(new Vector3(0, v == 0 ? 0.85f : 0.6f, 0.15f));
+                    var rt = RenderTexture.GetTemporary(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 4);
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    sheet.ReadPixels(new Rect(0, 0, Wide, High), f * Wide, v == 0 ? High : 0);
+                    RenderTexture.active = null;
+                    cam.targetTexture = null;
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+                if (action == ActionKind.None) for (float s = 0; s < every - 1e-4f; s += 1 / 60f) Run(1 / 60f);
+                else for (var k = 0; k < Mathf.Max(1, total / Frames); k++) Run(1 / 60f);
+            }
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), sheet.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(fig.Root.parent.gameObject);
+        }
+
+        /// <summary>About where the core puts the blade during an action.</summary>
+        private static Vector3 Acting(ActionKind a, int tick, ActionSpec spec) =>
+            a == ActionKind.PokeCheck && tick >= spec.Windup && tick < spec.Windup + spec.Release ? new Vector3(0, 0, 2.0f)
+            : a == ActionKind.ShotBlock ? new Vector3(0, 0, 0.7f) : new Vector3(-0.6f, 0, 0.65f);
+    }
+}

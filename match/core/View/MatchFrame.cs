@@ -17,6 +17,10 @@ namespace HockeyGM.Match.View
         public bool Down;
         public ActionKind Action;
         public ActionPhase ActionPhase;
+        /// <summary>Ticks into that phase.</summary>
+        public int ActionTicks;
+        /// <summary>Ticks the puck has been drawn back for a shot.</summary>
+        public int Drawback;
         public Vec2 Move;
     }
 
@@ -36,6 +40,11 @@ namespace HockeyGM.Match.View
         public Vec3 Puck;
         public int Carrier = -1;
         public bool PuckInNet;
+        /// <summary>A shot on net in the air, for the goalie it's going at: how he'll stop it (or try to), and where it crosses the line.</summary>
+        public bool ShotOnNet;
+        public Side ShotSide;
+        public SaveKind ShotSave;
+        public double ShotY, ShotZ;
         public PlayerFrame[] Players = Array.Empty<PlayerFrame>();
 
         public void Capture(Sim.Match m)
@@ -50,6 +59,7 @@ namespace HockeyGM.Match.View
             Puck = m.Puck.Position;
             Carrier = m.Puck.Carrier;
             PuckInNet = m.Puck.InNet;
+            (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (m.Shot.Active && m.Shot.OnNet, m.Shot.Side, m.Shot.Save, m.Shot.TargetY, m.Shot.TargetZ);
             if (Players.Length != m.Players.Count) Players = new PlayerFrame[m.Players.Count];
             for (var i = 0; i < Players.Length; i++)
             {
@@ -64,6 +74,8 @@ namespace HockeyGM.Match.View
                     Down = p.DownTicks > 0,
                     Action = p.Action,
                     ActionPhase = p.ActionPhase,
+                    ActionTicks = p.ActionTicks,
+                    Drawback = p.Drawback,
                     Move = p.Intent.Move,
                 };
             }
@@ -81,6 +93,7 @@ namespace HockeyGM.Match.View
             Puck = o.Puck;
             Carrier = o.Carrier;
             PuckInNet = o.PuckInNet;
+            (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (o.ShotOnNet, o.ShotSide, o.ShotSave, o.ShotY, o.ShotZ);
             if (Players.Length != o.Players.Length) Players = new PlayerFrame[o.Players.Length];
             Array.Copy(o.Players, Players, Players.Length);
         }
