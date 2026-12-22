@@ -75,6 +75,37 @@ namespace HockeyGM.Match.Design
             return (path.Mapped(new Affine(100 / w, 0, 0, 100 / h, -x0 * 100 / w, -y0 * 100 / h)), w / h);
         }
 
+        /// <summary>
+        /// Outlines from the 100 x 100 box bent together that many degrees round a circle, as text is: up in the middle when
+        /// positive, down when negative. The inside edge keeps its length and the outside one stretches, and the result
+        /// takes up the same room in the box. <paramref name="ratio"/> is how wide they want to be for their height.
+        /// </summary>
+        public static (List<Outline> Paths, double Ratio) Bend(IReadOnlyList<Outline> paths, double ratio, double bend)
+        {
+            if (Math.Abs(bend) < 1 || paths.All(p => p.IsEmpty)) return (paths.ToList(), ratio);
+            var before = Around(paths);
+            var bent = paths.Select(p => p.Bent(ratio, bend)).ToList();
+            var after = Around(bent);
+            double kx = (before.X1 - before.X0) / Math.Max(1, after.X1 - after.X0), ky = (before.Y1 - before.Y0) / Math.Max(1, after.Y1 - after.Y0);
+            var fit = new Affine(kx, 0, 0, ky, before.X0 - after.X0 * kx, before.Y0 - after.Y0 * ky);
+            return (bent.Select(p => p.Mapped(fit)).ToList(), ky / kx);
+        }
+
+        private static (double X0, double Y0, double X1, double Y1) Around(IEnumerable<Outline> paths)
+        {
+            var all = paths.Where(p => !p.IsEmpty).Select(p => p.Bounds()).ToList();
+            return (all.Min(b => b.X0), all.Min(b => b.Y0), all.Max(b => b.X1), all.Max(b => b.Y1));
+        }
+
+        /// <summary>How wide a layer wants to be for its height, bent as it is.</summary>
+        public double Ratio(DesignLayer l)
+        {
+            if (l.Shape == "text") return Words(l.Text ?? "", l.Font ?? "oswald", l.Bend ?? 0).Ratio;
+            if (l.Shape.StartsWith("mark.", StringComparison.Ordinal))
+                return Parts.Marks.TryGetValue(l.Shape.Substring(5), out var mark) ? Bend(mark.Parts.Select(p => Parts.Parsed(p.D)).ToList(), 1, l.Bend ?? 0).Ratio : 1;
+            return Parts.Shapes.TryGetValue(l.Shape, out var s) ? Bend(new[] { Parts.Parsed(s.D) }, s.Ratio, l.Bend ?? 0).Ratio : 1;
+        }
+
         /// <param name="axis">The middle, for a layer that's mirrored.</param>
         public List<DrawItem> Layer(DesignLayer l, double axis)
         {
@@ -87,10 +118,11 @@ namespace HockeyGM.Match.Design
                 if (Parts.Marks.TryGetValue(l.Shape.Substring(5), out var mark))
                 {
                     string P(string c) => c == "p" ? Colour(l.Fill.A) : c == "s" ? Colour(l.Fill.B ?? "1") : c;
-                    foreach (var part in mark.Parts)
+                    var paths = Bend(mark.Parts.Select(part => Parts.Parsed(part.D)).ToList(), 1, l.Bend ?? 0).Paths;
+                    foreach (var (part, path) in mark.Parts.Zip(paths, (a, b) => (a, b)))
                         items.Add(new DrawItem
                         {
-                            Path = Parts.Parsed(part.D).Mapped(m), Fill = part.F == null ? null : Paint.Plain(P(part.F)), Line = part.L == null ? null : P(part.L),
+                            Path = path.Mapped(m), Fill = part.F == null ? null : Paint.Plain(P(part.F)), Line = part.L == null ? null : P(part.L),
                             Width = (part.W ?? 0) * m.Size, Butt = part.Cap == 1, Opacity = part.O ?? 1,
                         });
                     if (l.Line != null) items.InsertRange(0, Around(items, l.Line));
@@ -104,7 +136,7 @@ namespace HockeyGM.Match.Design
             else
             {
                 var path = l.Shape == "text" ? Words(l.Text ?? "", l.Font ?? "oswald", l.Bend ?? 0).Path
-                    : Parts.Shapes.TryGetValue(l.Shape, out var s) ? Parts.Parsed(s.D) : Outline.Empty;
+                    : Parts.Shapes.TryGetValue(l.Shape, out var s) ? Bend(new[] { Parts.Parsed(s.D) }, s.Ratio, l.Bend ?? 0).Paths[0] : Outline.Empty;
                 var line = l.Line != null && l.Line.Width > 0 ? l.Line : null;
                 if (!path.IsEmpty)
                     items.Add(new DrawItem { Path = path.Mapped(m), Fill = Fill(l.Fill, l.X, l.Y, l.W, l.H, r), Line = line == null ? null : Colour(line.Color), Width = line == null ? 0 : line.Width * 2 });

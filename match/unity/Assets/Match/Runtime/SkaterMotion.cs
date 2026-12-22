@@ -38,6 +38,13 @@ namespace HockeyGM.Game
         public float HandOff;
         /// <summary>With a hand free: a man he's holding off with it (in his own space), if there is one.</summary>
         public Vector3? Fend;
+        /// <summary>A puck in the air he's putting that hand up to (in his own space).</summary>
+        public Vector3? Catch;
+        /// <summary>He's down over the dot for a faceoff.</summary>
+        public bool Taking;
+        /// <summary>A linesman: no stick, and the puck he's holding out over the dot, if he is.</summary>
+        public bool Official;
+        public Vector3? Offer;
         /// <summary>0 to 1: his team has just scored, and how far up his arms go.</summary>
         public float Joy;
         public float Dt;
@@ -248,6 +255,7 @@ namespace HockeyGM.Game
             work = Mathf.Max(work, Mathf.Max(0.65f * Mathf.Abs(_cross), Mathf.Max(0.8f * _stop, 0.7f * turning * (1 - _fall))));
             work = Mathf.Max(work, Mathf.Max(0.35f * _back * Smooth(1.5f, 4, speed), 0.12f * _stride));
             work = Mathf.Max(work, i.Action != ActionKind.None ? 0.6f : 0.55f * i.Drawback);
+            work = Mathf.Max(work, i.Taking ? 1 : i.Offer != null ? 0.7f : 0);
             // Standing tall, the stick only comes so far: he gets down to a blade that's well out from him, or in at his feet.
             var out_ = new Vector2(i.Blade.x, i.Blade.z).magnitude;
             work = Mathf.Max(work, 0.75f * Mathf.Max(Smooth(0.95f, 1.35f, out_), Smooth(0.75f, 0.45f, out_)));
@@ -388,7 +396,27 @@ namespace HockeyGM.Game
 
             _m.Turn(Bone.ShoulderL, chestTurn);
             _m.Turn(Bone.ShoulderR, chestTurn);
-            Hands(i);
+            if (i.Official) Bare(i, chestTurn);
+            else Hands(i);
+        }
+
+        private readonly Vector3[] _bare = new Vector3[2];
+
+        /// <summary>A linesman's arms: easy at his sides, swinging as he skates, the right one out over the dot with the puck.</summary>
+        private void Bare(in MotionInput i, Quaternion chest)
+        {
+            for (var k = 0; k < 2; k++)
+            {
+                var side = k == 0 ? -1 : 1;
+                var (arm, fore, hand) = k == 0 ? (Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
+                var shoulder = _m.At(arm);
+                var swing = Mathf.Sin((_clock + (side < 0 ? 0 : 0.5f)) * 2 * Mathf.PI) * _stride * (1 - _back);
+                var at = shoulder + Quaternion.Slerp(Quaternion.identity, chest, 0.5f) * new Vector3(side * 0.15f, -0.47f, 0.10f + 0.20f * swing);
+                if (k == 1 && i.Offer is Vector3 puck) at = shoulder + Vector3.ClampMagnitude(puck - shoulder, 0.56f);
+                _bare[k] = _bare[k] == Vector3.zero ? at : Vector3.Lerp(_bare[k], at, 1 - Mathf.Exp(-12 * i.Dt));
+                _m.Reach(arm, fore, hand, _bare[k], new Vector3(side * 0.6f, -0.3f, -1));
+                _m.Turn(hand, Quaternion.Inverse(_m.Root.rotation) * _m.Facing(fore));
+            }
         }
 
         /// <summary>Hips when he stands easy on his skates, knees just off straight.</summary>
@@ -467,7 +495,7 @@ namespace HockeyGM.Game
             }
             var line = (easy - heel).normalized;
             // He holds the butt end if the blade is far out (always, in one hand), and chokes up when it's in close.
-            _free = Mathf.MoveTowards(_free, i.Down || i.Joy > 0 ? 0 : i.Stumbling ? 1 : i.HandOff, 7 * i.Dt);
+            _free = Mathf.MoveTowards(_free, i.Down || i.Joy > 0 ? 0 : i.Stumbling || i.Catch != null ? 1 : i.HandOff, (i.Catch != null ? 10 : 7) * i.Dt);
             var hold = Mathf.Clamp((easy - heel).magnitude, Mathf.Lerp(StickLength - 0.30f, StickLength - 0.07f, _free), StickLength - 0.04f);
             for (var tries = 0; tries < 8 && (heel + line * hold - shoulder).magnitude > reach; tries++)
             {
@@ -521,8 +549,15 @@ namespace HockeyGM.Game
             var swing = Mathf.Sin((_clock + (side < 0 ? 0 : 0.5f)) * 2 * Mathf.PI) * _stride * (1 - _back) * (1 - 0.6f * Mathf.Abs(_cross));
             var stretched = i.Action == ActionKind.PokeCheck ? 1 : 0;
             var easy = turn * new Vector3(side * (0.20f + 0.10f * (1 - _stride) + 0.12f * stretched), -0.36f + 0.05f * Mathf.Abs(swing) + 0.12f * stretched, 0.20f + 0.20f * swing - 0.22f * stretched);
-            _fend = Ease(_fend, i.Fend != null ? 1 : 0, 9, i.Dt);
-            if (i.Fend is Vector3 man)
+            _fend = Ease(_fend, i.Fend != null || i.Catch != null ? 1 : 0, i.Catch != null ? 13 : 9, i.Dt);
+            if (i.Catch is Vector3 puck)
+            {
+                var up = puck - shoulder;
+                if (up.x * side < -0.15f) up.x = side * -0.15f; // across himself, an arm only goes so far
+                if (up.z < 0) up.z = 0;
+                _against = Vector3.ClampMagnitude(up, 0.58f);
+            }
+            else if (i.Fend is Vector3 man)
             {
                 var to = man - shoulder;
                 to.y = 0;

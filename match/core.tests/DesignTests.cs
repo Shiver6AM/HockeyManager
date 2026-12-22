@@ -49,6 +49,48 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void ShapesBendAsLettersDo()
+        {
+            var artist = new Artist(Parts, new List<string> { "#ff0000", "#00ff00" });
+            DesignLayer Bar(double? bend) => new DesignLayer { Shape = "square", X = 50, Y = 50, W = 80, H = 40, Bend = bend, Fill = DesignFill.Solid("0") };
+            (double X0, double Y0, double X1, double Y1) Box(DesignLayer l) => artist.Layer(l, 50)[0].Path.Bounds();
+            bool Painted(DesignLayer l, double x, double y)
+            {
+                var r = new Raster(200, 200);
+                var d = new Drawing(100, 100);
+                d.Items.AddRange(artist.Layer(l, 50));
+                r.Draw(d, 0, 0, 200, 200, 200);
+                return r.Pixels[((int)(y * 2) * 200 + (int)(x * 2)) * 4 + 3] > 128;
+            }
+            Assert.Equal(artist.Layer(Bar(null), 50)[0].Path.ToString(), artist.Layer(Bar(0.5), 50)[0].Path.ToString());
+            foreach (var bend in new[] { 60.0, 180.0, -60.0, -180.0 })
+            {
+                // It fills the same box, and it's an arch: hollow at the middle of one edge, solid at the other.
+                var (x0, y0, x1, y1) = Box(Bar(bend));
+                Assert.Equal((10.0, 30.0, 90.0, 70.0), (Math.Round(x0, 6), Math.Round(y0, 6), Math.Round(x1, 6), Math.Round(y1, 6)));
+                Assert.Equal(bend > 0, Painted(Bar(bend), 50, 32));
+                Assert.Equal(bend < 0, Painted(Bar(bend), 50, 68));
+                if (Math.Abs(bend) == 180) Assert.Equal(bend < 0, Painted(Bar(bend), 20, 32)); // the ends
+            }
+            // Half round, a square's inside edge is a half circle as long as the square was wide.
+            Assert.Equal(1, artist.Ratio(Bar(null)), 6);
+            Assert.True(artist.Ratio(Bar(180)) > 1.9 && artist.Ratio(Bar(180)) < 2.1, $"{artist.Ratio(Bar(180))}");
+            Assert.Equal(artist.Ratio(Bar(75)), artist.Ratio(Bar(-75)), 6);
+            // Every shape and mark bends without coming apart.
+            foreach (var shape in Parts.Shapes.Keys.Concat(Parts.Marks.Keys.Select(k => "mark." + k)))
+                foreach (var bend in new[] { -180.0, 5.0, 300.0 })
+                {
+                    var l = new DesignLayer { Shape = shape, X = 50, Y = 50, W = 50, H = 50, Bend = bend, Fill = DesignFill.Solid("0") };
+                    Assert.InRange(artist.Ratio(l), 0.02, 50);
+                    foreach (var i in artist.Layer(l, 50))
+                    {
+                        var (x0, y0, x1, y1) = i.Path.Bounds();
+                        Assert.True(x0 > 15 && y0 > 15 && x1 < 85 && y1 < 85, $"{shape} {bend}: {x0} {y0} {x1} {y1}");
+                    }
+                }
+        }
+
+        [Fact]
         public void EveryTeamStartsWithTheSameDesignAsOnTheWeb()
         {
             var teams = Teams();

@@ -256,7 +256,7 @@ and tested headless (`core.tests/ControlTests`).
 stick: moving it moves the blade around the skater, up the screen being away from the camera,
 150 pixels (of a 1080-line screen) for full reach. It stays where you leave it, so you can hold
 the puck out wide; letting go of the button returns the blade to the ready spot. On a gamepad the
-right stick does the same.
+right stick does the same (stage 15.12 has what else it does, and the gamepad's buttons).
 
 - *Where the blade can go* (`Stick.StickSpot`): anywhere within his reach in front and to the
   forehand, only 75% of it across to the backhand, a little behind the skates, and never through
@@ -520,6 +520,43 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Built for a controller (stage 15.12, core 0.21.0)
+
+Matches are meant for a gamepad; the mouse and keyboard still work, and are what the manager's side of the game (and the team editor) is made for.
+
+- **Two layouts** (`core/View/PadLayout.cs`), chosen in Settings or on the Controls page. *Skill stick*, the default, is laid out as hockey games are: the right stick handles the puck,
+  shoots (back, then forward) and, without the puck, hits; RT passes, or picks another man; RB is a saucer pass, or a poke (hold it to keep the stick out); LB protects the puck, or
+  lifts a stick; A shoots, X hits, B blocks, Y calls for the puck, LT skates backward. *Buttons* is the first layout, with a button for everything.
+- **What a button means is settled when it's pressed.** A trigger held for a pass that's broken up doesn't jump to another man, and one that picked a man doesn't pass away the puck he gets.
+- **The right stick** also takes a faceoff (flick it the way you want the draw to go as the puck lands) and, pushed while a pass is coming, is the one-timer. The left stick aims a flicked shot.
+- **The device in use** (`Device.cs` in Unity) is the one touched last. Only that one plays, and every prompt is for it, with PlayStation names on a PlayStation pad. Before this, a
+  mouse lying beside the gamepad aimed its passes and shots. If the gamepad is unplugged the game pauses.
+- **Menus:** every match screen works from the d-pad or left stick, with A and B; the right stick scrolls, going back lands where you were, and left and right change a setting. The end
+  of a period or a game waits a moment before it listens, so a press meant for the game doesn't skip it.
+- **D-pad in a game:** up changes the camera, left and right zoom. In a replay: A pauses, LB and RB change the speed, left and right go back and forward.
+- **Vibration** (`Rumble`) for hits by how hard they were, shots, blocks, the iron and goals; there's a setting for it.
+- The build's self-check plays from the menu into a game, through a draw and out again with a pretend gamepad.
+
+## Faceoffs, clears and pucks in the air (stage 15.11, core 0.20.0)
+
+From the owner's third playtest: draws felt random, and the computer chipped every draw it won in its own end out past a defender who let it float by him.
+`npm run match -- draws <setups>` reports who wins them and what happens next.
+
+- **A draw is timed** (`core/Sim/Match.Faceoff.cs`). The linesman holds the puck out, shows it, and drops it after a wait nobody knows (`EarliestDrop` to `LatestDrop`).
+  Swing as it lands: early or late counts against you, and a swing before he lets go is wasted.
+- **And picked.** Before it falls each man picks with the stick: *pull* it back, *tie up* the other man, or *sweep* it to a side. Tie-up beats pull, pull beats
+  sweep, sweep beats tie-up. The pick also says where the puck goes. Every centre has a favourite, which the panel shows, and the easier the level the more he sticks to it.
+- **Then the ratings.** Timing, pick and the two faceoff ratings are added up with a little luck. Between two computer men the better one wins 57% when he's 5 to 15 better and
+  about two in three beyond that.
+- **Chip-outs** are for when there's nothing better, and less than that just after a won draw. Clean wins in his own end chipped out went from 70% to about 10%. With a man right on
+  him he may also fire it the length of the ice, which is often an icing.
+- **Gloves** (`core/Sim/Match.Glove.cs`): a puck off the ice and moving slowly within the other team's reach can be knocked down to a man's feet. The chance falls with its
+  speed, and if it's behind him or over his head, and grows with his hands and his reading of the game. He won't skate to where a puck will be while it's still over his head.
+- **Round the net:** a puck leaning on the back of the goal could be left there for half a minute, since a spot that close to the frame never counted as reachable.
+  `NetGeometry.Way` now goes to just outside it first (`RoundTheNetTests`).
+- **Drawn:** the linesman (`Linesman.cs`), a ring that closes on the dot as the puck falls, the picks and what beat what (`HudView`), and the glove hand going up.
+- **Calibration** plays 96 games rather than 48: the same teams' power play came out anywhere from 9% to 14% over 48.
+
 ## Hits and ragdolls (stage 15.10, core 0.19.0)
 
 A hit used to be a roll of the dice that put a man down or didn't. Now it's the collision (`core/Physics/BodyContact.cs`), and `npm run match -- hits <setups>`
@@ -717,9 +754,11 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **A design is data** (`TeamDesign` in the schema): a palette of 2 to 8 colours, a logo and a second one, and home, away
   and third uniforms down to the tape. A colour is `#rrggbb` or the palette's number ("0" to "7"), so changing a team
   colour changes everything that uses it. Usually 2 to 6 KB; never over 32.
-- **The library** is `packages/sim-core/src/design-parts.json` and its twin in `unity/Assets/Match/Resources/Design`: 71
-  shapes, the 32 clubs' marks, 7 fonts, 18 patterns, yokes, pad styles, kits and colour schemes. `art/build_parts.py`
-  makes both, from `tools/logo-svgs.tsx`'s export of the web app's logos; never edit them by hand.
+- **The library** is `packages/sim-core/src/design-parts.json` and its twin in `unity/Assets/Match/Resources/Design`: 214
+  shapes, the 32 clubs' marks, 26 fonts, 18 patterns, yokes, pad styles, kits and colour schemes. `art/build_parts.py`
+  makes both, from `tools/logo-svgs.tsx`'s export of the web app's logos; never edit them by hand. Shapes and icons are drawn in `art/icons.py`, letters in `art/lettering.py`,
+  and a few fonts come from the DejaVu faces in `art/fonts` (free to pass on; the licence is beside them).
+- **Bends and sizes:** a slider bends text, shapes and marks alike, and another sets the size of letters. Imported pictures don't bend.
 - **Drawn twice, the same:** `core/Design` (`Artist`, `Kit`, and `Raster`, which paints it) and `sim-core/src/design.ts`
   (the same steps, to SVG). `fixtures/design/everything.draw.txt` is what both must come to: change one side, change the
   other. `npm run match -- design <design.json> --parts <parts.json> --out <png>` lays a uniform out flat.

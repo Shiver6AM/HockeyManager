@@ -152,7 +152,7 @@ namespace HockeyGM.Match.Tests
             int Knocked(Func<PlayerState, PadState> carrier)
             {
                 var knocked = 0;
-                for (uint seed = 0; seed < 60; seed++)
+                for (uint seed = 0; seed < 240; seed++)
                 {
                     var (m, c, _) = Carrier(new Vec2(0, 0), seed);
                     c.Facing = 0;
@@ -179,8 +179,8 @@ namespace HockeyGM.Match.Tests
             // Side to side across his front, a full sweep every third of a second.
             var handling = Knocked(c => new PadState { StickMode = true, Stick = new Vec2(0.5, Math.Sin(++tick * 2 * Math.PI / 20)) });
             var shielded = Knocked(_ => new PadState { Protect = true });
-            Assert.True(still >= 8, $"a still puck gets poked ({still}/60)");
-            Assert.True(handling < still, $"a moving puck is harder to poke ({handling} vs {still})");
+            Assert.True(still >= 32, $"a still puck gets poked ({still}/240)");
+            Assert.True(handling < still, $"a moving puck is harder to poke ({handling} vs {still} of 240)");
             Assert.True(shielded < still, $"a protected puck is harder to poke ({shielded} vs {still})");
         }
 
@@ -337,7 +337,8 @@ namespace HockeyGM.Match.Tests
                     var m = new Sim.Match(setup, new MatchOptions { NoShiftChanges = true, HomeWinsFaceoffs = true });
                     var ai = new TeamAI(m);
                     while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
-                    var carrier = m.Players[m.Puck.Carrier];
+                    var carrier = Skater(m, Side.Home);
+                    Give(m, carrier);
                     var me = m.Players.First(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != carrier && p.Setup.Pos != "D");
                     ai.SetHuman(Side.Home, me.Index);
                     var pad = new PadControl();

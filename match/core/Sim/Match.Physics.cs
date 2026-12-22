@@ -384,6 +384,7 @@ namespace HockeyGM.Match.Sim
             if (Puck.ReleaseTicks > 0 && --Puck.ReleaseTicks == 0) Puck.ReleasedBy = -1;
             Puck.LooseTicks++;
             LastPuckContact = PuckContact.None;
+            KnockDown();
             if (Puck.Carrier >= 0)
             {
                 Carry(_players[Puck.Carrier]);
@@ -739,6 +740,8 @@ namespace HockeyGM.Match.Sim
             p.StumbleTicks = 0;
             p.Knock = default;
             p.LiftedTicks = 0;
+            p.GloveTicks = 0;
+            p.GloveWait = 0;
             p.Keeper.Reset();
         }
     }

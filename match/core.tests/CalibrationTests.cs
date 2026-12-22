@@ -79,7 +79,7 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void TheAiAgainstItselfPlaysNhlHockey()
         {
-            const int N = 48;
+            const int N = 96; // power plays are rare: 48 games said anything from 9% to 14% of the same teams
             var fixtures = new[] { "game-243", "game-244", Fixtures.Playoff };
             var games = new Line[N];
             System.Threading.Tasks.Parallel.For(0, N, k => games[k] = Play(fixtures[k % fixtures.Length], (uint)k));

@@ -40,6 +40,11 @@ namespace HockeyGM.Game
         private Renderer _shade = null!;
         private MaterialPropertyBlock _dim = null!;
         private ParticleSystem _snow = null!;
+        private DrawRing _ring = null!;
+        /// <summary>The man who drops the puck.</summary>
+        public Linesman Linesman { get; private set; } = null!;
+        /// <summary>How wide the ring that times your faceoff is now, metres across; 0 when it isn't there.</summary>
+        public float RingAcross => _ring.Across;
 
         public Transform Puck => _puck;
         /// <summary>How wide the puck is drawn, metres.</summary>
@@ -90,6 +95,8 @@ namespace HockeyGM.Game
             _shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _dim = new MaterialPropertyBlock();
             SizePuck(0.25f);
+            Linesman = new Linesman(transform, font);
+            _ring = new DrawRing(transform);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
             _snow.transform.SetParent(transform, false);
@@ -175,6 +182,9 @@ namespace HockeyGM.Game
                 Spray(f, pos, velocity, dt);
             }
 
+            Linesman.Follow(b, dt);
+            _ring.Show(b, t, controlled);
+
             var puck = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
             _puck.position = puck;
             if (camera != null)
@@ -203,6 +213,8 @@ namespace HockeyGM.Game
             };
             if (b.Scorer >= 0 && _sides[i] == _sides[b.Scorer] && !p.Down && _goalies[i] < 0) input.Joy = i == b.Scorer ? 1 : 0.45f + 0.12f * (i % 4);
             if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);
+            if (p.Glove && b.Puck.Z > 0.35) input.Catch = Coords.ToUnity(b.Puck) - pos;
+            input.Taking = i == b.HomeTaker || i == b.AwayTaker;
             input.DownLeft = Mathf.Max(0, p.DownTicks - t) / CoreInfo.TickRate;
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);

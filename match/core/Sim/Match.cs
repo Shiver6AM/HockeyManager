@@ -66,8 +66,6 @@ namespace HockeyGM.Match.Sim
     /// </summary>
     public sealed partial class Match
     {
-        /// <summary>The clock stays stopped this long while teams line up for a faceoff.</summary>
-        public const int FaceoffPauseTicks = CoreInfo.TickRate;
         /// <summary>Sudden-death overtime periods allowed before the game is declared stuck.</summary>
         public const int MaxSuddenDeathPeriods = 10;
 
@@ -155,8 +153,7 @@ namespace HockeyGM.Match.Sim
             switch (Phase)
             {
                 case MatchPhase.Faceoff:
-                    HoldFaceoffPositions();
-                    if (++_phaseTicks >= FaceoffPauseTicks) DropPuck();
+                    FaceoffTick();
                     break;
                 case MatchPhase.Play:
                     foreach (var e in input.Events)
@@ -249,7 +246,8 @@ namespace HockeyGM.Match.Sim
         {
             Phase = MatchPhase.Faceoff;
             _phaseTicks = 0;
-            ResetPuck(new Vec3(_faceoffSpot, 0));
+            Draw.Begin(_rng.Int(DrawState.EarliestDrop, DrawState.LatestDrop));
+            ResetPuck(new Vec3(_faceoffSpot, DrawState.Hand));
             Shot.Active = false;
             ClearTouches();
             _icingSide = -1;
@@ -263,23 +261,6 @@ namespace HockeyGM.Match.Sim
             foreach (var t in new[] { Home, Away }) LineUp(t);
             foreach (var t in new[] { Home, Away }) _puckInZone[(int)t.Side] = _faceoffSpot.X * AttackSign(t.Side) > ZoneEdge;
             HoldFaceoffPositions();
-        }
-
-        private void DropPuck()
-        {
-            var h = FaceoffTaker(Home);
-            var a = FaceoffTaker(Away);
-            var p = Math.Max(0.2, Math.Min(0.8, 0.5 + ((h.Setup.Skater?.Faceoffs ?? 50) - (a.Setup.Skater?.Faceoffs ?? 50)) / 200.0));
-            var homeWins = _rng.Chance(p) || Options.HomeWinsFaceoffs;
-            var (win, lose) = homeWins ? (h, a) : (a, h);
-            win.FaceoffsWon++;
-            lose.FaceoffsLost++;
-            Team(win.Side).FaceoffWins++;
-            TakePuck(win);
-            Phase = MatchPhase.Play;
-            _phaseTicks = 0;
-            Stoppage = StoppageReason.None;
-            Emit("faceoff", win.Side, win.Id, lose.Id);
         }
 
         // ------------------------------------------------------------------ periods
@@ -446,6 +427,7 @@ namespace HockeyGM.Match.Sim
             w.Write(ShootoutWinner.HasValue ? (byte)(1 + (int)ShootoutWinner.Value) : (byte)0);
             w.Write(_events.Count);
             w.Write(_goals.Count);
+            Draw.Write(w);
             Puck.Write(w);
             Home.Write(w);
             Away.Write(w);
@@ -475,6 +457,7 @@ namespace HockeyGM.Match.Sim
                 throw new InvalidOperationException("A snapshot can only be restored onto a match that has reached it (the event log isn't in snapshots)");
             _events.RemoveRange(events, _events.Count - events);
             _goals.RemoveRange(goals, _goals.Count - goals);
+            Draw.Read(r);
             Puck.Read(r);
             Home.Read(r);
             Away.Read(r);

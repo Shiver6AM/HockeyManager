@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -106,8 +107,10 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Skates back and forth and across, so the pictures show cuts and stops.</summary>
-        private static PadState Hands()
+        private PadState Hands()
         {
+            // At a faceoff he pulls it back, going for it as the puck lands.
+            if (_app.Match is { Phase: MatchPhase.Faceoff } m) return new PadState { Move = m.DrawStick(_app.You, DrawMove.Pull), Pass = m.Draw.Ticks + 1 >= m.Draw.LandTick };
             var way = new[] { new Vec2(1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(-1, 0) };
             return new PadState { Move = way[(int)(Time.time / 0.9f) % way.Length] };
         }
@@ -173,6 +176,106 @@ namespace HockeyGM.Game
             }
         }
 
+        private Gamepad? _pad;
+        private string Focused => (_ui.Root.focusController?.focusedElement as VisualElement)?.name ?? "";
+
+        /// <summary>Push the pretend gamepad's sticks and buttons this way for a while, and let go.</summary>
+        private IEnumerator Push(GamepadState state, float seconds = 0.08f)
+        {
+            InputSystem.QueueStateEvent(_pad!, state);
+            yield return new WaitForSecondsRealtime(seconds);
+            yield return null;
+            InputSystem.QueueStateEvent(_pad!, new GamepadState());
+            yield return new WaitForSecondsRealtime(0.08f);
+            yield return null;
+        }
+
+        private IEnumerator Tap(GamepadButton button)
+        {
+            yield return Push(new GamepadState().WithButton(button));
+            if (Application.isFocused) yield break;
+            // Somebody is using another window: the interface doesn't look at the gamepad then, so tell it.
+            var at = _ui.Root.focusController?.focusedElement as VisualElement;
+            var way = button switch
+            {
+                GamepadButton.DpadUp => NavigationMoveEvent.Direction.Up,
+                GamepadButton.DpadDown => NavigationMoveEvent.Direction.Down,
+                GamepadButton.DpadLeft => NavigationMoveEvent.Direction.Left,
+                GamepadButton.DpadRight => NavigationMoveEvent.Direction.Right,
+                _ => NavigationMoveEvent.Direction.None,
+            };
+            if (at == null || (way == NavigationMoveEvent.Direction.None && button != GamepadButton.South)) yield break;
+            _away++;
+            using (EventBase e = way == NavigationMoveEvent.Direction.None ? NavigationSubmitEvent.GetPooled() : NavigationMoveEvent.GetPooled(way))
+            {
+                e.target = at;
+                at.SendEvent(e);
+            }
+            yield return new WaitForSecondsRealtime(0.1f);
+        }
+
+        /// <summary>Step to a button with the d-pad, and press it with A.</summary>
+        private IEnumerator Choose(string button, GamepadButton way = GamepadButton.DpadDown)
+        {
+            for (var n = 0; n < 16 && Focused != button; n++) yield return Tap(way);
+            if (Focused == button) yield return Tap(GamepadButton.South);
+            else _errors += $"the gamepad never got to \"{button}\" on {_ui.Screens.Open}: it's on \"{Focused}\"\n";
+        }
+
+        /// <summary>Into a game, through a faceoff and a few shifts, and out again without touching the mouse.</summary>
+        private IEnumerator ByGamepad()
+        {
+            foreach (var d in InputSystem.devices.ToArray()) if (d is Gamepad) InputSystem.DisableDevice(d);
+            _pad = InputSystem.AddDevice<Gamepad>("Pretend gamepad");
+            _pad.MakeCurrent();
+            yield return Tap(GamepadButton.DpadDown);
+            Expect(Device.Pad, "the gamepad to be noticed");
+            yield return Picture("pad-menu");
+            yield return Choose("Controls");
+            Expect(_ui.Screens.Open == Screens.Page.Controls, "the controls, by gamepad");
+            yield return Picture("pad-controls");
+            yield return Tap(GamepadButton.East);
+            Expect(_ui.Screens.Open == Screens.Page.Main && Focused == "Controls", $"B to go back to where it was (it's on {Focused})");
+            yield return Choose("Play a game", GamepadButton.DpadUp);
+            Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup, by gamepad");
+            for (var n = 0; n < 8 && !Focused.EndsWith(" min"); n++) yield return Tap(GamepadButton.DpadUp);
+            var was = Focused;
+            yield return Tap(GamepadButton.DpadRight);
+            Expect(Focused != was && Focused.EndsWith(" min"), $"right to change the periods (from {was} to {Focused})");
+            yield return Picture("pad-matchup");
+            yield return Choose("Drop the puck");
+            Expect(_app.Current == MatchApp.Mode.Live, "a live game, by gamepad");
+            yield return new WaitForSeconds(0.6f);
+            yield return Tap(GamepadButton.South);
+            Expect(!_app.Opening, "A to skip the opening");
+            yield return new WaitForSeconds(0.2f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "pad-faceoff.png"));
+            // The right stick, away from the net he attacks, as the puck lands: that's a pull back.
+            for (var t = 0f; t < 5 && _app.Match is { } m && m.Phase == MatchPhase.Faceoff && m.Draw.Ticks < m.Draw.LandTick - 1; t += Time.deltaTime) yield return null;
+            yield return Push(new GamepadState { rightStick = new Vector2(0, -1) }, 0.2f);
+            Expect(_app.Match?.Draw.Home.Timing > 0.5 && _app.Match.Draw.Home.Pick == DrawMove.Pull, $"the right stick to take the draw (it was {_app.Match?.Draw.Home.Timing:0.00}, {_app.Match?.Draw.Home.Pick})");
+            // Up the ice, a hit, a pass, a switch and a shot.
+            for (var k = 0; k < 8 && _app.Match is { IsOver: false }; k++)
+            {
+                yield return Push(new GamepadState { leftStick = new Vector2(k % 3 - 1, 1) }, 0.6f);
+                yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightTrigger = 1 }, 0.15f);
+                yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightStick = new Vector2(0, -1) }, 0.35f);
+                yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightStick = new Vector2(0, 1) }, 0.1f);
+            }
+            yield return Picture("pad-live");
+            yield return Tap(GamepadButton.Start);
+            Expect(_ui.Screens.Open == Screens.Page.Pause, "the pause menu, by gamepad");
+            yield return Picture("pad-pause");
+            yield return Tap(GamepadButton.East);
+            Expect(_ui.Screens.Open == Screens.Page.None && !_app.Paused, "B to go back to the game");
+            InputSystem.RemoveDevice(_pad);
+            yield return null;
+            yield return null;
+            Expect(_ui.Screens.Open == Screens.Page.Pause && !Device.Pad, "the game to stop when the gamepad is unplugged");
+            yield return Click("Leave the game");
+            Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the gamepad's game");
+        }
+
         private void Expect(bool ok, string what)
         {
             if (!ok) _errors += $"expected {what}, but {_ui.Screens.Open} is open and the app is in {_app.Current}\n";
@@ -209,6 +312,7 @@ namespace HockeyGM.Game
             yield return Drag(_ui.Root.Q("canvas"), new Vector2(0.5f, 0.5f), new Vector2(0.505f, 0.62f));
             var l = studio.Design.Logo[0];
             Expect(l.X == 50 && Math.Abs(l.Y - 62) < 1.5, $"the shield to move down the middle (it's at {l.X}, {l.Y})");
+            l.Bend = 70;
             yield return Click("Fade");
             yield return Click("Shape");
             yield return Click("Wolf head");
@@ -279,6 +383,7 @@ namespace HockeyGM.Game
                 yield return Click("Back");
                 Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu");
             }
+            yield return ByGamepad();
             yield return Design();
             yield return Click("Play a game");
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup");
@@ -293,6 +398,12 @@ namespace HockeyGM.Game
             yield return Picture("opening-1");
             for (var t = 0f; t < 5 && _app.Opening; t += Time.deltaTime) yield return null;
             Expect(!_app.Opening, "the opening to end");
+            for (var t = 0f; t < 4 && _app.Match is { } first && first.Draw.Ticks < first.Draw.DropTick - 5; t += Time.deltaTime) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "faceoff-0.png"));
+            for (var t = 0f; t < 4 && _app.Match is { } first && first.Draw.Ticks < first.Draw.DropTick + 16; t += Time.deltaTime) yield return null;
+            ScreenCapture.CaptureScreenshot(Path.Combine(_dir, "faceoff-1.png"));
+            yield return Picture("faceoff-2");
+            Expect(_app.Match?.Draw.Home.Timing > 0.8, "your draw to be on time");
             var frames = Time.frameCount;
             yield return new WaitForSeconds(12);
             var fps = (Time.frameCount - frames) / 12f;

@@ -6,6 +6,7 @@ using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Maths;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
@@ -58,7 +59,8 @@ namespace HockeyGM.Game
             set
             {
                 _held = value;
-                if (value) _reader.Release();
+                if (value) Rumble.Stop();
+                _reader.Release(); // and what's held as a menu closes isn't a press
             }
         }
         /// <summary>A period has ended and the next one waits for <see cref="Continue"/>.</summary>
@@ -66,6 +68,8 @@ namespace HockeyGM.Game
         public void Continue() => PeriodOver = false;
         /// <summary>The latest tick, as drawn.</summary>
         public MatchFrame Frame => _curr;
+        /// <summary>Where the game is seen from, which is what turns the stick into rink directions.</summary>
+        public Transform? ViewFrom => _camera != null ? _camera.transform : null;
         public PadReader Reader => _reader;
         public PersonControl Person => _person;
 
@@ -405,6 +409,9 @@ namespace HockeyGM.Game
                 if (kb.f2Key.wasPressedThisFrame) _free.enabled = !_free.enabled;
                 if (kb.vKey.wasPressedThisFrame && Current != Mode.Menu && !Paused) View = (GameView)(((int)View + 1) % ViewNames.Length);
             }
+            Device.Tick();
+            Rumble.Tick(Time.unscaledDeltaTime);
+            if (Device.Pad && Gamepad.current is { } held && Current != Mode.Menu && !Paused) FromThePad(held);
             var wheel = Mouse.current?.scroll.ReadValue().y ?? 0;
             if (wheel != 0 && Current != Mode.Menu && !Paused)
             {
@@ -412,7 +419,12 @@ namespace HockeyGM.Game
                 PlayerPrefs.SetFloat("zoom", _broadcast.Zoom);
             }
             _reader.StickPixels = Prefs.StickTravel;
-            if (Current == Mode.Live && !Paused) _reader.Sample(_camera);
+            if (Current == Mode.Live && !Paused)
+            {
+                _reader.Puck = Match != null && (Match.Phase == MatchPhase.Faceoff || (Controlled >= 0 && Match.Puck.Carrier == Controlled));
+                _reader.Receiving = _person.Receiving;
+                _reader.Sample(_camera);
+            }
             var alpha = 1f;
             var moving = Current == Mode.Replay ? !_paused : !PeriodOver;
             if ((Opening || Replaying) && !Paused && (Opening ? Game.Opening.Seconds - _opening : _replay.Age) > 0.35f && SkipPressed()) EndShow();
@@ -468,6 +480,57 @@ namespace HockeyGM.Game
             Sounds(Time.deltaTime);
         }
 
+        /// <summary>The camera, and a replay's bar, from a gamepad: up on the d-pad changes the view, left and right zoom, or jump about in a replay.</summary>
+        private void FromThePad(Gamepad pad)
+        {
+            if (pad.dpad.up.wasPressedThisFrame) View = (GameView)(((int)View + 1) % ViewNames.Length);
+            var across = (pad.dpad.right.isPressed ? 1 : 0) - (pad.dpad.left.isPressed ? 1 : 0);
+            if (Current == Mode.Live)
+            {
+                if (across == 0) return;
+                _broadcast.Zoom = Mathf.Clamp(_broadcast.Zoom * Mathf.Exp(-across * Time.unscaledDeltaTime), GameCamera.MinZoom, GameCamera.MaxZoom);
+                PlayerPrefs.SetFloat("zoom", _broadcast.Zoom);
+                return;
+            }
+            if (pad.buttonSouth.wasPressedThisFrame) ReplayPaused = !ReplayPaused;
+            if (across != 0) ScrubTo(ReplayTick + across * Time.unscaledDeltaTime * 20 * CoreInfo.TickRate);
+            var faster = (pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
+            if (faster == 0) return;
+            var at = Array.FindIndex(ReplaySpeeds, s => Mathf.Approximately(s, ReplaySpeed));
+            ReplaySpeed = ReplaySpeeds[Mathf.Clamp((at < 0 ? 2 : at) + faster, 0, ReplaySpeeds.Length - 1)];
+        }
+
+        public static readonly float[] ReplaySpeeds = { 0.25f, 0.5f, 1, 2, 8 };
+
+        /// <summary>What just happened to your man, in the hands: hits by how hard they were, shots, the puck arriving, the iron, a goal.</summary>
+        private void Feel(CoreMatch m)
+        {
+            if (Current != Mode.Live || Controlled < 0 || !Device.Pad) return;
+            var me = m.Players[Controlled];
+            foreach (var c in _heard)
+            {
+                var near = Vec2.Distance(c.At, me.Position) < 1.8;
+                var hard = (float)c.Level;
+                switch (c.Sound)
+                {
+                    case Sfx.Hit when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
+                    case Sfx.Block when near: Rumble.Kick(0.4f, 0.3f, 0.14f); break;
+                    case Sfx.SlapShot when near: Rumble.Kick(0.25f, 0.6f, 0.12f); break;
+                    case Sfx.WristShot when near: Rumble.Kick(0, 0.4f, 0.08f); break;
+                    case Sfx.Receive when near && m.Puck.Carrier == Controlled: Rumble.Kick(0, 0.25f, 0.05f); break;
+                    case Sfx.Post or Sfx.Crossbar: Rumble.Kick(0.2f, 0.7f, 0.18f); break;
+                    case Sfx.Horn: Rumble.Kick(0.6f, 0.6f, 0.8f); break;
+                }
+            }
+        }
+
+        private void OnApplicationFocus(bool focus)
+        {
+            if (!focus) Rumble.Stop();
+        }
+
+        private void OnDisable() => Rumble.Stop();
+
         /// <summary>Any of the buttons a person would try.</summary>
         private static bool SkipPressed()
         {
@@ -501,6 +564,7 @@ namespace HockeyGM.Game
             _cues.Read(m, _heard);
             var was = _phaseHeard;
             _phaseHeard = m.Phase;
+            if (!_hurrying) Feel(m);
             if (Booth == null || _hurrying) return;
             Booth.Hear(_heard, _camera.transform);
             if (m.Phase == was) return;

@@ -36,7 +36,10 @@ namespace HockeyGM.Game
         }
 
         private readonly MatchApp _app;
-        private readonly VisualElement _root, _bar;
+        private readonly VisualElement _root, _bar, _prompts;
+        private readonly Dictionary<Page, string> _left = new Dictionary<Page, string>();
+        private string _prompted = "";
+        private float _settle;
         private readonly Teams _teams;
         private readonly LeagueAccount _account;
         /// <summary>Where the final screen says how sending a league's result is going.</summary>
@@ -66,6 +69,104 @@ namespace HockeyGM.Game
             _scrub.RegisterValueChangedCallback(e => _app.ScrubTo(e.newValue));
             _time = _bar.Text("", "bar-text");
             _bar.Press("Exit", Leave, "segment");
+            _prompts = parent.Box("prompts");
+            _prompts.Show(false);
+            // A list follows whoever goes down it with a pad.
+            _root.RegisterCallback<FocusInEvent>(e =>
+            {
+                if (Device.Pad && e.target is VisualElement at && at.GetFirstAncestorOfType<ScrollView>() is { } list) list.ScrollTo(at);
+            });
+            _root.RegisterCallback<NavigationMoveEvent>(Step, TrickleDown.TrickleDown);
+        }
+
+        /// <summary>
+        /// From button to button. Up and down go to the next row of them, whatever its buttons are under, and land on its main
+        /// button if it has one; left and right stay in the row. (Left to itself the interface goes to whatever is nearest at an
+        /// angle, which on a page of settings skips rows and goes round in circles.)
+        /// </summary>
+        private void Step(NavigationMoveEvent e)
+        {
+            if (_studio != null || e.target is not Button from) return;
+            var by = e.direction switch
+            {
+                NavigationMoveEvent.Direction.Up => new Vector2(0, -1),
+                NavigationMoveEvent.Direction.Down => new Vector2(0, 1),
+                NavigationMoveEvent.Direction.Left => new Vector2(-1, 0),
+                NavigationMoveEvent.Direction.Right => new Vector2(1, 0),
+                _ => Vector2.zero,
+            };
+            if (by == Vector2.zero || by.y == 0 && from.parent.ClassListContains("segments")) return; // (a setting changes its own)
+            e.StopPropagation();
+            _root.focusController?.IgnoreEvent(e);
+            Next(from.worldBound, _root.Query<Button>().Where(b => b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
+                .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList(), by)?.Focus();
+        }
+
+        /// <summary>The button a step from here lands on, if there's one that way. Up and down go round from the last row to the first.</summary>
+        public static T? Next<T>(Rect from, IReadOnlyList<(T Button, Rect At, bool Main)> others, Vector2 by) where T : class
+        {
+            bool Beside(Rect a, Rect b) => Mathf.Abs(a.center.y - b.center.y) < Mathf.Max(a.height, b.height) * 0.5f;
+            if (by.y == 0)
+                return others.Where(o => Beside(o.At, from) && (o.At.center.x - from.center.x) * by.x > 1).OrderBy(o => Mathf.Abs(o.At.center.x - from.center.x)).FirstOrDefault().Button;
+            var beyond = others.Where(o => !Beside(o.At, from) && (o.At.center.y - from.center.y) * by.y > 0).OrderBy(o => Mathf.Abs(o.At.center.y - from.center.y)).ToList();
+            // Past the last row is the first again.
+            if (beyond.Count == 0) beyond = others.Where(o => !Beside(o.At, from)).OrderByDescending(o => Mathf.Abs(o.At.center.y - from.center.y)).ToList();
+            if (beyond.Count == 0) return null;
+            var row = beyond.Where(o => Beside(o.At, beyond[0].At)).ToList();
+            return row.OrderBy(o => o.Main ? -1 : Mathf.Abs(o.At.center.x - from.center.x)).First().Button;
+        }
+
+        /// <summary>Which device the prompts are for has changed.</summary>
+        public void Redevice()
+        {
+            _prompted = "";
+            if (Open == Page.Controls || Open == Page.Settings) Draw(Open); // they say what the buttons do
+        }
+
+        /// <summary>
+        /// A gamepad in a menu, once a frame: the right stick scrolls, and there's always something to press. Returns false just
+        /// after a report has come up by itself, when a press was most likely meant for the game.
+        /// </summary>
+        public bool PadIn(float scroll, float dt)
+        {
+            if (Open == Page.None) return false;
+            if (Mathf.Abs(scroll) > 0.2f && _root.Q<ScrollView>() is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
+            if (Time.unscaledTime < _settle) return false;
+            if (_studio == null && _root.focusController is { } focus && !(focus.focusedElement is VisualElement on && _root.Contains(on))) FocusFirst();
+            return true;
+        }
+
+        private void FocusFirst(string? name = null) => ((name == null ? null : _root.Q<Button>(name)) ?? _root.Q<Button>(className: "first") ?? _root.Q<Button>())?.Focus();
+
+        /// <summary>The row of buttons along the bottom, for whoever has a gamepad.</summary>
+        private void Prompts()
+        {
+            var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
+            var what = Device.Pad && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony}" : "none";
+            if (what == _prompted) return;
+            _prompted = what;
+            _prompts.Clear();
+            _prompts.Show(what != "none");
+            _prompts.EnableInClassList("high", replay);
+            if (what == "none") return;
+            if (replay)
+            {
+                _prompts.Hint(PadKeys.A, "Play or pause");
+                _prompts.Hint(PadKeys.LB | PadKeys.RB, "Speed");
+                _prompts.Hint(PadKeys.Left | PadKeys.Right, "Back and forward");
+                _prompts.Hint(PadKeys.Up, "Camera");
+                _prompts.Hint(PadKeys.Start, "Menu");
+                return;
+            }
+            if (Open == Page.Design) _prompts.Text("The team editor is made for a mouse", "hint-words");
+            else _prompts.Hint(PadKeys.A, "Select");
+            if (Open is Page.Settings or Page.Matchup or Page.Controls) _prompts.Hint(PadKeys.Left | PadKeys.Right, "Change");
+            if (Open is Page.Controls or Page.Box or Page.Replays or Page.Intermission or Page.Final)
+            {
+                _prompts.Text(Device.Sony ? "R" : "RS", "cap");
+                _prompts.Text("Scroll", "hint-words");
+            }
+            if (Open != Page.Main) _prompts.Hint(PadKeys.B, Open switch { Page.Pause => "Resume", Page.Intermission => "Play on", Page.Final => "Main menu", _ => "Back" });
         }
 
         /// <summary>The team editor, while it's open.</summary>
@@ -74,6 +175,7 @@ namespace HockeyGM.Game
         public void Update(float dt)
         {
             _studio?.Update(dt);
+            Prompts();
             if (_sending != null)
             {
                 _sending.text = _account.Note;
@@ -116,12 +218,23 @@ namespace HockeyGM.Game
 
         public void Go(Page page)
         {
+            Leaving();
             if (Open != Page.None) _back.Push(Open);
             Draw(page);
         }
 
         /// <summary>The screen before this one; opened straight from play, back to play.</summary>
-        public void Back() => Draw(_back.Count > 0 ? _back.Pop() : _app.Current == MatchApp.Mode.Menu ? Page.Main : Page.None);
+        public void Back()
+        {
+            var to = _back.Count > 0 ? _back.Pop() : _app.Current == MatchApp.Mode.Menu ? Page.Main : Page.None;
+            Draw(to, _left.TryGetValue(to, out var name) ? name : null);
+        }
+
+        /// <summary>Remember what was pressed here, so coming back lands on it again.</summary>
+        private void Leaving()
+        {
+            if (Open != Page.None && _root.focusController?.focusedElement is Button b && _root.Contains(b)) _left[Open] = b.name;
+        }
 
         public void Close()
         {
@@ -143,7 +256,7 @@ namespace HockeyGM.Game
             Close();
         }
 
-        private void Draw(Page page)
+        private void Draw(Page page, string? at = null)
         {
             if (_studio != null)
             {
@@ -172,7 +285,9 @@ namespace HockeyGM.Game
                 case Page.Final: GameOver(); break;
             }
             // So the keyboard and a pad can work it at once.
-            _root.schedule.Execute(() => _root.Q<Button>(className: "first")?.Focus());
+            var waits = Device.Pad && page is Page.Intermission or Page.Final;
+            _settle = waits ? Time.unscaledTime + 0.8f : 0;
+            _root.schedule.Execute(() => FocusFirst(at)).ExecuteLater(waits ? 800 : 0);
         }
 
         private VisualElement Panel(string title, string classes = "panel")
@@ -243,6 +358,7 @@ namespace HockeyGM.Game
                 while (i == Index(1 - k)); // nobody plays himself
                 Choose(k, i);
                 Fill(k);
+                cards[k].Q<Button>(by < 0 ? "<" : ">").Focus(); // (the card was made again)
             }
             void Fill(int k)
             {
@@ -313,12 +429,18 @@ namespace HockeyGM.Game
             var p = Panel("SETTINGS");
             p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i => _app.View = (GameView)i);
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
-            p.Pick("Skill stick speed", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
+            p.Pick("Mouse skill stick", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
             p.Pick("Effects", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Rink), i => Prefs.Loudness(SoundGroup.Rink, i));
             p.Pick("Crowd", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Crowd), i => Prefs.Loudness(SoundGroup.Crowd, i));
             p.Pick("Horn song and organ", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Music), i => Prefs.Loudness(SoundGroup.Music, i));
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
-            p.Pick("Key reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
+            p.Pick("Controller", SchemeNames, (int)Prefs.Scheme, i => Prefs.Scheme = (PadScheme)i);
+            p.Pick("Vibration", new[] { "On", "Off" }, Prefs.Vibration ? 0 : 1, i =>
+            {
+                Prefs.Vibration = i == 0;
+                Rumble.Kick(0.5f, 0.5f, 0.25f); // so he feels what he's turned on
+            });
+            p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
             if (!Application.isEditor)
                 p.Pick("Window", new[] { "Full screen", "Window" }, Screen.fullScreen ? 0 : 1, i =>
                 {
@@ -331,47 +453,78 @@ namespace HockeyGM.Game
                     if (i == 0) Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
                 });
-            p.Text("In a game, V changes the camera and the mouse wheel zooms.", "dim note");
+            p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
             p.Box("foot").Press("Back", Back, "button first");
         }
 
-        private static readonly (string What, string Mouse, string Pad)[] Keys =
+        public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };
+
+        /// <summary>What there is to do, how on a mouse and keyboard, and on a gamepad: in words, or whichever button it is in the layout chosen.</summary>
+        private static readonly (string What, string Mouse, string Pad, PadActs Act)[] Keys =
         {
-            ("Skate", "W A S D", "Left stick"),
-            ("Aim", "Mouse cursor", "Left stick"),
-            ("Pass (hold: saucer)", "Left button", "A"),
-            ("Shoot (hold: slap shot)", "Right button", "RT"),
-            ("One-timer", "Right button as the pass comes", "RT as the pass comes"),
-            ("Skill stick", "Hold middle button, move mouse", "Right stick"),
-            ("Shoot off the skill stick", "Pull back, flick forward", "Pull back, flick forward"),
-            ("Poke check", "Left button or F", "A or X"),
-            ("Stick out in one hand", "Hold either, aim with the mouse", "Hold either, aim with the stick"),
-            ("Sweep the puck away", "Swing it across the puck", "Swing it across the puck"),
-            ("Body check", "Space", "B"),
-            ("Stick lift", "C", "LB"),
-            ("Block a shot", "B", "D-pad down"),
-            ("Protect the puck", "Left Shift", "Click left stick"),
-            ("Skate backward", "X", "LT"),
-            ("Call for the puck", "Q", "Y"),
-            ("Switch player", "E or Tab", "RB"),
-            ("Camera and zoom", "V, mouse wheel", ""),
-            ("Pause", "Esc", "Start"),
+            ("Skate and aim", "W A S D, and the cursor aims", "Left stick", PadActs.None),
+            ("Skill stick: handle the puck", "Hold middle button, move mouse", "Right stick", PadActs.None),
+            ("Shoot off the skill stick", "Pull back, flick forward", "Right stick back, then forward", PadActs.None),
+            ("Shoot (hold: slap shot)", "Right button", "", PadActs.Shoot),
+            ("One-timer", "Right button as the pass comes", "Push the right stick as the pass comes", PadActs.None),
+            ("Pass (hold: saucer)", "Left button", "", PadActs.Pass),
+            ("Saucer pass", "R", "", PadActs.Saucer),
+            ("Protect the puck", "Left Shift", "", PadActs.Protect),
+            ("Switch player", "E or Tab", "", PadActs.Switch),
+            ("Body check", "Space", "", PadActs.Check),
+            ("Poke check", "Left button or F", "", PadActs.Poke),
+            ("Stick out in one hand", "Hold either, aim with the mouse", "Hold it, right stick moves it", PadActs.Poke),
+            ("Stick lift", "C", "", PadActs.Lift),
+            ("Block a shot", "B", "", PadActs.Block),
+            ("Skate backward", "X", "", PadActs.Backskate),
+            ("Call for the puck", "Q", "", PadActs.Call),
+            ("Faceoff: pick and go", "W A S D, then left button", "Flick the right stick as it lands", PadActs.None),
+            ("Faceoff: pick first", "W A S D before the drop", "Hold the left stick, then A", PadActs.None),
+            ("Camera and zoom", "V, mouse wheel", "D-pad", PadActs.None),
+            ("Pause", "Esc", Start, PadActs.None),
         };
+        private const string Start = "Menu or Options";
 
         private void Controls()
         {
             var p = Panel("CONTROLS", "panel wide");
-            var table = p.Add(new ScrollView(ScrollViewMode.Vertical), "list tall").contentContainer.Box("table");
-            void Row(string what, string mouse, string pad, string classes)
+            var list = p.Add(new ScrollView(ScrollViewMode.Vertical), "list tall");
+            p.Insert(1, p.Pick("Controller", SchemeNames, (int)Prefs.Scheme, i =>
             {
-                var row = table.Box(classes);
-                row.Text(what, "cell wide");
-                row.Text(mouse, "cell key");
-                row.Text(pad, "cell key");
-            }
-            Row("", "Mouse and keyboard", "Gamepad", "row head");
-            foreach (var (what, mouse, pad) in Keys) Row(what, mouse, pad, "row");
+                Prefs.Scheme = (PadScheme)i;
+                Fill();
+            }));
+            Fill();
             p.Box("foot").Press("Back", Back, "button first");
+
+            void Fill()
+            {
+                var at = list.scrollOffset;
+                list.contentContainer.Clear();
+                var table = list.contentContainer.Box("table");
+                var head = table.Box("row head");
+                head.Text("", "cell wide");
+                head.Text("Controller", "cell key");
+                head.Text("Mouse and keyboard", "cell key");
+                foreach (var (what, mouse, words, act) in Keys)
+                {
+                    var row = table.Box("row");
+                    row.Text(what, "cell wide");
+                    var pad = row.Box("cell-pad");
+                    var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
+                    if (act != PadActs.None && (with != PadKeys.None || without != PadKeys.None))
+                    {
+                        pad.Cap(with != PadKeys.None ? with : without);
+                        // The same button does something else for a man with the puck, or for one without.
+                        if (words == "" && with != without) pad.Text(with != PadKeys.None ? "with the puck" : "without the puck", "cell-note");
+                        if (act == PadActs.Check && Prefs.Scheme == PadScheme.SkillStick) pad.Text("or flick the right stick", "cell-note");
+                    }
+                    else if (act == PadActs.Saucer) pad.Text("Hold the pass button", "cell-note");
+                    if (words != "") pad.Text(words == Start ? Device.Name(PadKeys.Start) : words, "cell-words");
+                    row.Text(mouse, "cell key");
+                }
+                list.scrollOffset = at;
+            }
         }
 
         // ------------------------------------------------------------------ during and after

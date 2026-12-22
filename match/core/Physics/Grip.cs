@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Physics
         {
             now = true;
             if (p.IsGoalie || p.DownTicks > 0) return false;
-            if (p.Action == ActionKind.PokeCheck) return true;
+            if (p.Action == ActionKind.PokeCheck || p.GloveTicks > 0) return true;
             if (p.Action != ActionKind.None) return false;
             if (m.Phase == MatchPhase.Stoppage) { now = false; return true; }
             if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout) return false;

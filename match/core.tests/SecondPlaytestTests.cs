@@ -154,6 +154,7 @@ namespace HockeyGM.Match.Tests
                 for (var t = 0; t < 20; t++) Step();
                 // The puck turns up beside another man.
                 m.Puck.Carrier = -1;
+                m.Puck.LastTouch = -1;
                 m.Puck.Velocity = Vec3.Zero;
                 m.Puck.Position = new Vec3(near.Position + new Vec2(0, near.Position.Y > 0 ? 3 : -3), 0);
                 near.Velocity = Vec2.Zero;

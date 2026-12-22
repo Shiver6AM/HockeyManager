@@ -240,7 +240,7 @@ export interface DesignLayer {
    */
   font?: string;
   /**
-   * Text: how far round a circle it runs, degrees; up in the middle when positive.
+   * How far round a circle text, a shape or a mark is bent, degrees; up in the middle when positive.
    */
   bend?: number;
   x: number;

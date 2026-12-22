@@ -39,16 +39,24 @@ namespace HockeyGM.Game
 
         public readonly VisualElement Root;
         private readonly VisualElement _tag, _card, _cardAway, _cardHome;
-        private readonly Label _skip;
+        private readonly VisualElement _skip, _keys;
+        private readonly Label _drawHow;
+        private readonly VisualElement[] _drawKeys = new VisualElement[4];
         private readonly VisualElement _bug, _strength, _player, _energy, _power, _powerFill, _stick, _dot, _banner, _bannerStrip, _toast;
         private readonly TeamRow _away, _home;
-        private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText, _keys;
+        private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText;
 
         private CoreMatch? _match;
         private int _goals, _penalties;
         private MatchPhase _phase;
         private int _periodSeen;
-        private float _bannerLeft, _toastLeft;
+        private float _bannerLeft, _toastLeft, _drawLeft;
+        private readonly VisualElement _draw;
+        private readonly Label _drawTitle, _drawNote;
+        private readonly (VisualElement Box, Label Name, Label Beats)[] _picks = new (VisualElement, Label, Label)[4];
+        /// <summary>What the faceoff panel says, or "" when it's down (tests read this).</summary>
+        public string DrawTitle => _drawLeft > 0 ? _drawTitle.text : "";
+        public string DrawNote => _drawLeft > 0 ? _drawNote.text : "";
 
         public HudView(VisualElement parent)
         {
@@ -74,7 +82,7 @@ namespace HockeyGM.Game
 
             _stick = Root.Box("stick");
             _dot = _stick.Box("stick-dot");
-            _keys = Root.Text("H  controls     Esc  pause", "keys");
+            _keys = Root.Box("keys");
 
             _banner = Root.Box("banner");
             _bannerStrip = _banner.Box("banner-strip");
@@ -85,6 +93,19 @@ namespace HockeyGM.Game
             _toast = Root.Box("toast");
             _toastText = _toast.Text("", "toast-text");
 
+            _draw = Root.Box("draw");
+            _drawTitle = _draw.Text("", "draw-title");
+            var pad = _draw.Box("draw-pad");
+            foreach (var (k, key) in new[] { (0, "W"), (1, "A"), (2, "S"), (3, "D") })
+            {
+                var box = pad.Box("draw-pick pick-" + key.ToLowerInvariant());
+                _drawKeys[k] = box.Box("draw-key");
+                var words_ = box.Box("draw-words");
+                _picks[k] = (box, words_.Text("", "draw-name"), words_.Text("", "draw-beats"));
+            }
+            _drawNote = _draw.Text("", "draw-note");
+            _drawHow = _draw.Text("", "draw-how");
+
             _tag = Root.Box("replay-tag");
             _tag.Box("replay-dot");
             _tag.Text("REPLAY", "replay-word");
@@ -92,7 +113,40 @@ namespace HockeyGM.Game
             _cardAway = _card.Box("card-side");
             _card.Text("AT", "card-at");
             _cardHome = _card.Box("card-side");
-            _skip = Root.Text("Space  skip", "skip");
+            _skip = Root.Box("skip");
+            Redevice();
+        }
+
+        /// <summary>The prompts, for the device in use.</summary>
+        public void Redevice()
+        {
+            _keys.Clear();
+            _skip.Clear();
+            void Key(VisualElement at, string key, string words)
+            {
+                at.Text(key, "cap");
+                at.Text(words, "hint-words");
+            }
+            if (Device.Pad)
+            {
+                _keys.Hint(PadKeys.Select, "Controls");
+                _keys.Hint(PadKeys.Start, "Pause");
+                _skip.Hint(PadKeys.A, "Skip");
+            }
+            else
+            {
+                Key(_keys, "H", "Controls");
+                Key(_keys, "Esc", "Pause");
+                Key(_skip, "Space", "Skip");
+            }
+            for (var k = 0; k < 4; k++)
+            {
+                _drawKeys[k].Clear();
+                // A stick pushed the way it has to go, or the key.
+                if (Device.Pad) _drawKeys[k].Box("stick-cap").Box("stick-nub nub-" + "wasd"[k]);
+                else _drawKeys[k].Text("WASD"[k].ToString(), "draw-letter");
+            }
+            _drawHow.text = Device.Pad ? $"Flick the right stick as the puck lands, or hold the left one and press {Device.Name(PadKeys.A)}" : "Hold a key, and click as the puck lands";
         }
 
         /// <summary>One side of the matchup card.</summary>
@@ -144,6 +198,7 @@ namespace HockeyGM.Game
             ShowStrength(m);
             ShowPlayer(app, m);
             News(m, f);
+            ShowDraw(app, m, dt);
 
             _bannerLeft -= dt;
             _toastLeft -= dt;
@@ -160,7 +215,7 @@ namespace HockeyGM.Game
             _away.Set(m.Setup.Away);
             _home.Set(m.Setup.Home);
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
-            _bannerLeft = _toastLeft = 0;
+            _bannerLeft = _toastLeft = _drawLeft = 0;
         }
 
         private void ShowStrength(CoreMatch m)
@@ -209,7 +264,7 @@ namespace HockeyGM.Game
             var held = app.Person.Pad.ShootHeld;
             var hint = "";
             if (app.Person.OneTimerCalled) hint = "ONE-TIMER READY";
-            else if (app.Person.Receiving) hint = "Pass coming: shoot for a one-timer";
+            else if (app.Person.Receiving) hint = Device.Pad ? "Pass coming: push the right stick for a one-timer" : "Pass coming: shoot for a one-timer";
             else if (mine)
             {
                 var to = app.PassTarget;
@@ -226,6 +281,61 @@ namespace HockeyGM.Game
             var s = app.Reader.ScreenStick;
             _dot.style.left = Length.Percent(50 + s.x * 42);
             _dot.style.top = Length.Percent(50 - s.y * 42);
+        }
+
+        /// <summary>
+        /// Your faceoff: the four ways to take it, laid out as they are on the keys in this view, what each beats, what the other
+        /// man likes to do, and afterwards why you won or lost it.
+        /// </summary>
+        private void ShowDraw(MatchApp app, CoreMatch m, float dt)
+        {
+            var side = app.You;
+            var d = m.Draw;
+            var on = app.Current == MatchApp.Mode.Live && !app.Replaying && !app.Opening;
+            var taking = on && m.Phase == MatchPhase.Faceoff && app.Controlled == m.DrawMan(side).Index;
+            if (taking) _drawLeft = 2.4f;
+            else _drawLeft -= dt;
+            if (!on || d.Winner == null && !taking) _drawLeft = 0;
+            _draw.EnableInClassList("up", _drawLeft > 0);
+            if (_drawLeft <= 0) return;
+            var (mine, theirs) = (d.Of(side), d.Of(side == Side.Home ? Side.Away : Side.Home));
+            if (taking && app.ViewFrom != null)
+                for (var k = 0; k < 4; k++)
+                {
+                    var push = k == 0 ? Vector2.up : k == 1 ? Vector2.left : k == 2 ? Vector2.down : Vector2.right;
+                    var move = m.DrawFrom(side, Coords.StickToRink(push, app.ViewFrom));
+                    var (box, name, beats) = _picks[k];
+                    name.text = Title(move);
+                    beats.text = move switch { DrawMove.Pull => "beats a sweep", DrawMove.TieUp => "beats a pull back", _ => "beats a tie-up" };
+                    box.EnableInClassList("on", mine.Pick == move);
+                }
+            _draw.EnableInClassList("won", !taking && d.Winner == side);
+            _draw.EnableInClassList("lost", !taking && d.Winner != side);
+            _drawHow.Show(taking);
+            if (taking)
+            {
+                var him = m.DrawMan(side == Side.Home ? Side.Away : Side.Home);
+                _drawTitle.text = mine.SwungAt >= 0 ? d.Timed(mine.SwungAt) > 0 || mine.SwungAt >= d.DropTick ? "..." : "TOO SOON" : mine.Pick == DrawMove.None ? "PICK YOUR DRAW" : d.Dropped ? "GO AS IT LANDS" : "WAIT FOR IT";
+                _drawNote.text = $"{him.Setup.LastName} likes to {DrawState.Favourite(him) switch { DrawMove.Pull => "pull it back", DrawMove.TieUp => "tie up", _ => "sweep it" }}";
+                return;
+            }
+            _drawTitle.text = d.Winner == side ? "WON THE DRAW" : "LOST THE DRAW";
+            var met = DrawState.Beats(mine.Pick, theirs.Pick);
+            var read = mine.Pick == DrawMove.None ? "you didn't pick a draw"
+                : met > 0 ? $"your {Word(mine.Pick)} beat a {Word(theirs.Pick)}" : met < 0 ? $"your {Word(mine.Pick)} lost to a {Word(theirs.Pick)}" : $"both went for a {Word(mine.Pick)}";
+            _drawNote.text = $"{When(mine, d)}; {read}";
+        }
+
+        private static string Title(DrawMove m) => m switch { DrawMove.Pull => "PULL BACK", DrawMove.TieUp => "TIE UP", _ => "SWEEP" };
+        private static string Word(DrawMove m) => m switch { DrawMove.Pull => "pull back", DrawMove.TieUp => "tie-up", _ => "sweep" };
+
+        /// <summary>How he timed it, in words.</summary>
+        public static string When(DrawSide s, DrawState d)
+        {
+            if (s.SwungAt < 0) return "You never went for it";
+            if (s.SwungAt < d.DropTick) return "You went before the drop";
+            var off = s.SwungAt - d.LandTick;
+            return System.Math.Abs(off) <= 1 ? "Right on time" : $"{System.Math.Abs(off) / (float)CoreInfo.TickRate:0.00} s {(off < 0 ? "early" : "late")}";
         }
 
         /// <summary>Goals, penalties and whistles, as they happen. A replay that jumps shows nothing for what it skipped.</summary>
