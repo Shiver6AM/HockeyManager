@@ -61,6 +61,18 @@ namespace HockeyGM.Game
             root.pickingMode = PickingMode.Ignore;
             Hud = new HudView(root);
             Screens = new Screens(root, app, Teams.Load(), Account);
+            Device.Changed += Redevice;
+            Redevice();
+        }
+
+        private void OnDestroy() => Device.Changed -= Redevice;
+
+        /// <summary>A gamepad was picked up, or put down for the mouse: everything on screen says so.</summary>
+        private void Redevice()
+        {
+            Root.EnableInClassList("with-pad", Device.Pad);
+            Hud.Redevice();
+            Screens.Redevice();
         }
 
         private void Update()
@@ -68,8 +80,20 @@ namespace HockeyGM.Game
             if (_app == null) return;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
+            Device.Tick();
+            if (Device.Lost)
+            {
+                Device.Lost = false;
+                if (_app.Current == MatchApp.Mode.Live && Screens.Open == Screens.Page.None && _app.Match is { IsOver: false }) Screens.Go(Screens.Page.Pause);
+            }
+            var live = pad != null && Screens.PadIn(pad.rightStick.y.ReadValue(), Time.unscaledDeltaTime);
             if (kb?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true) Screens.Escape();
-            else if (Screens.Open != Screens.Page.None && pad?.buttonEast.wasPressedThisFrame == true) Screens.Escape();
+            else if (live && pad!.buttonEast.wasPressedThisFrame) Screens.Escape();
+            else if (pad?.selectButton.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && Screens.Open is Screens.Page.None or Screens.Page.Controls)
+            {
+                if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
+                else Screens.Back();
+            }
             else if (kb?.hKey.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live)
             {
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
