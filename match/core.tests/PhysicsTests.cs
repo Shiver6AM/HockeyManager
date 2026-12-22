@@ -127,7 +127,8 @@ namespace HockeyGM.Match.Tests
                 var z = NetGeometry.Height + k * 0.004;
                 var (all, inNet, vel, after) = ShootAt(from, new Vec3(net.GoalCentre.X, 0.2, z), 38, PuckContact.Crossbar);
                 if ((all & PuckContact.Crossbar) == 0) continue;
-                if (after >= 0) Assert.InRange(after, 0.25 * 38, 0.99 * 38);
+                if ((all & PuckContact.Glass) != 0 && after < 5) continue; // over the bar, and dropped on it coming back off the glass
+                if (after >= 0 && !inNet) Assert.True(after > 0.25 * 38 && after < 0.99 * 38, $"k {k}: {after}, {all}, {vel}"); // (the mesh stops one that goes in)
                 if (inNet) down++;
                 else over++;
             }
@@ -310,7 +311,8 @@ namespace HockeyGM.Match.Tests
                         Assert.True(room > Sim.Match.NetRoom - 1e-6, $"{from} to {to}: {room:0.00} m from the frame at tick {t}");
                         if (Vec2.Distance(p.Position, to) < 0.8) there = t;
                     }
-                    if (ai) Assert.True(there is >= 0 and < 240, $"{from} to {to}: {there}, he got to {p.Position}");
+                    if (ai) Assert.True(there is >= 0 and < 300, // (the goalie on his post is in the short way across)
+                         $"{from} to {to}: {there}, he got to {p.Position}");
                 }
             }
         }

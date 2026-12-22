@@ -373,17 +373,17 @@ namespace HockeyGM.Match.Sim
             foreach (var p in _players)
             {
                 if (!p.OnIce || p.Index == Puck.ReleasedBy) continue;
-                // The goalie isn't in the way of a shot on net: whether he saves it is decided by ratings (ShotTick).
-                if (p.IsGoalie) { if (!(Shot.Active && Shot.OnNet)) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.5, 1.2, p.Velocity, 0.2)); }
-                else if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
-                else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.2));
-                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (!Shot.Active ? 1 : Shot.Side != p.Side ? ShotBodyWidth : OwnShotWidth), p.BodyHeight, p.Velocity, 0.25));
+                if (p.IsGoalie) continue; // his gear is its own shape (SetGear)
+                if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
+                else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.10));
+                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (!Shot.Active ? 1 : Shot.Side != p.Side ? ShotBodyWidth : OwnShotWidth), p.BodyHeight, p.Velocity, 0.14));
             }
             var pos = Puck.Position;
             var vel = Puck.Velocity;
             var inNet = Puck.InNet;
             var span = new ReadOnlySpan<PuckObstacle>(_obstacles, 0, _obstacleCount);
-            LastPuckContact = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, span, out var hit);
+            var gear = new ReadOnlySpan<GearPlate>(_gear, 0, SetGear());
+            LastPuckContact = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, span, gear, out var hit, out var struck, out var into);
             Puck.Position = pos;
             Puck.Velocity = vel;
             Puck.InNet = inNet;
@@ -392,6 +392,12 @@ namespace HockeyGM.Match.Sim
                 Puck.LastTouch = hit;
                 Touched(_players[hit]);
             }
+            if (struck >= 0)
+            {
+                var stopped = Shot.Active && Shot.OnNet && !Shot.Beats && Puck.InNet && Shot.Side != _players[gear[struck].Player].Side;
+                if (stopped) MakeSave(_players[gear[struck].Player]); // off the edge of his gear and over the line in the one tick: he got enough of it
+                else OffTheGoalie(gear[struck], into);
+            }
             // A shot the goalie was going to save that got to the line in one tick: he saves it there.
             if (Puck.InNet && Shot.Active && Shot.OnNet && !Shot.Beats && GoalieFacing(Shot.Side) is PlayerState saver)
             {
@@ -399,7 +405,7 @@ namespace HockeyGM.Match.Sim
                 MakeSave(saver);
             }
             var outOfPlay = (LastPuckContact & PuckContact.OutOfPlay) != 0;
-            var deflected = hit >= 0 || (LastPuckContact & (PuckContact.Boards | PuckContact.Glass | PuckContact.Post | PuckContact.Crossbar | PuckContact.NetOutside | PuckContact.Body)) != 0;
+            var deflected = hit >= 0 || (LastPuckContact & (PuckContact.Boards | PuckContact.Glass | PuckContact.Post | PuckContact.Crossbar | PuckContact.NetOutside | PuckContact.Body | PuckContact.Gear)) != 0;
             if (InShootout)
             {
                 if (Puck.InNet || outOfPlay)
@@ -521,9 +527,11 @@ namespace HockeyGM.Match.Sim
             }
             var old = Puck.Position.XY;
             Vec2 at;
+            var up = 0.0;
             if (c.IsGoalie)
             {
-                at = c.Position + Vec2.FromAngle(c.Facing) * 0.5;
+                var held = HeldAt(c);
+                (at, up) = (held.XY, held.Z);
             }
             else
             {
@@ -545,7 +553,7 @@ namespace HockeyGM.Match.Sim
             at = RinkGeometry.ClampInside(at, PuckState.Radius);
             if (!c.IsGoalie) at = RinkGeometry.Net(at.X > 0 ? 1 : -1).KeepStickOut(at, PuckState.Radius);
             Puck.Velocity = new Vec3((at - old) / CoreInfo.Dt, 0);
-            Puck.Position = new Vec3(at, 0);
+            Puck.Position = new Vec3(at, up);
             Puck.CarryTicks++;
         }
 
@@ -618,8 +626,10 @@ namespace HockeyGM.Match.Sim
                 {
                     if (Shot.Active && Shot.OnNet) continue; // ShotTick decides that one
                     if (Team(p.Side).GoaliePulled) continue; // on his way to the bench
+                    // With room, he stops it on his stick. With someone coming he covers it instead (TryCover).
                     d = Vec2.Distance(p.Position, pxy);
-                    if (d > 0.75 || Puck.Position.Z > 1.0 || (Puck.Velocity.XY - p.Velocity).Length > 8) continue;
+                    if (d > 0.75 || Puck.Position.Z > 0.3 || (Puck.Velocity.XY - p.Velocity).Length > 8 || Tick - _lastSave < 12) continue;
+                    if (!InShootout && NearestOpponent(p, pxy) < CoverPressure && Vec2.Dot(p.Position - RinkGeometry.Net(-AttackSign(p.Side)).GoalCentre, new Vec2(AttackSign(p.Side), 0)) > 0) continue;
                 }
                 else
                 {
@@ -677,6 +687,7 @@ namespace HockeyGM.Match.Sim
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = -1;
             Puck.ReleaseTicks = 0;
+            if (p.IsGoalie) p.Keeper.Hold = HoldKind.Stick;
             Puck.Position = new Vec3(p.IsGoalie ? p.Position + Vec2.FromAngle(p.Facing) * 0.5 : p.Blade, 0);
             Puck.Velocity = new Vec3(p.Velocity, 0);
             Touched(p);
@@ -702,6 +713,7 @@ namespace HockeyGM.Match.Sim
             p.ActionTicks = 0;
             p.DownTicks = 0;
             p.LiftedTicks = 0;
+            p.Keeper.Reset();
         }
     }
 }

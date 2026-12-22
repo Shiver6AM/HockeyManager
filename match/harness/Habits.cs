@@ -96,6 +96,16 @@ sealed class Habits
                     foreach (var q in skaters.Where(q => q.Side == carrier.Side && q != carrier)) { h.Add("pp mates"); if (q.Velocity.Length < 0.8) h.Add("pp mates still"); }
             }
 
+            // Dump-ins: a man past centre fires it deep. Was anyone in his way?
+            foreach (var p in skaters)
+            {
+                if (p.Action != ActionKind.Dump || p.ActionPhase != ActionPhase.Windup || p.ActionTicks != 1) continue;
+                var f = new AttackFrame(m.AttackSign(p.Side));
+                if (f.U(p.Position) < 0 || m.SkatersFor(p.Side) < m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home)) continue;
+                h.Add("dumps");
+                if (!skaters.Any(q => q.Side != p.Side && f.U(q.Position) > f.U(p.Position) && Vec2.Distance(q.Position, p.Position) < 6.5)) h.Add("dumps free");
+            }
+
             if (m.Shot.Active && m.Shot.Tick != shotSeen)
             {
                 shotSeen = m.Shot.Tick;
@@ -130,6 +140,7 @@ sealed class Habits
         Console.WriteLine($"  the line         both defenders out of the zone with the puck in it: {Share("zone gone", "zone")} ours or loose, {Share("fore gone", "fore")} theirs");
         Console.WriteLine($"  carriers         standing {Share("still", "carry")} ({t["stood a second"] / n:0.0} times a game for a second), a man on him and nothing done {t["draped"] / n:0.0} times a game");
         Console.WriteLine($"  defenders        nearest to the carrier {t["carry gap"] / t["carry"]:0.0} m, in his attacking zone {t["carry in gap"] / t["carry in"]:0.0} m, after he has had it a second {t["kept gap"] / t["kept"]:0.0} m and nobody within 3.5 m {Share("kept free", "kept")}; hits {t["hits"] / n / 2:0.0} a team, blocks {t["blocks"] / n / 2:0.0}");
+        Console.WriteLine($"  dump-ins         {t["dumps"] / n / 2:0.0} a team, {t["dumps free"] / n / 2:0.0} of them with no defender within 6.5 m ahead");
         Console.WriteLine($"  power play       carrier standing {Share("pp still", "pp carry")}, the others standing {Share("pp mates still", "pp mates")}, nearest killer {t["pp gap"] / Math.Max(1, t["pp carry"]):0.0} m, {Share("pp goals", "pps")} scored of {t["pps"] / n / 2:0.0}");
         Console.WriteLine($"  shots            {t["shots"] / n / 2:0.0} tried a team, {Share("shots on", "shots")} on net; by D {Share("shots D", "shots")}; from <6 m {Share("shots close", "shots")}, 6-11 {Share("shots slot", "shots")}, 11-14.5 {Share("shots high", "shots")}, further {Share("shots point", "shots")}; tips {t["tips"] / n / 2:0.0} a team");
         if (t["person"] > 0) Console.WriteLine($"  the person's side {Share("person on", "person")} of shots on net");

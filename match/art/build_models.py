@@ -217,6 +217,7 @@ SHOULDER = Vector((0.200, 0.0, 1.480))
 ARM = Vector((math.sin(math.radians(45)), 0, -math.cos(math.radians(45))))
 ELBOW = SHOULDER + ARM * 0.30
 WRIST = ELBOW + ARM * 0.27
+PAD_X, PAD_Y, PAD_KNEE = 0.125, 0.145, 0.50  # a goalie pad's own bone: out from the middle, ahead of the leg, how high
 HIP, KNEE, ANKLE, TOE = Vector((0.105, 0, 0.97)), Vector((0.115, -0.01, 0.56)), Vector((0.115, 0.01, 0.17)), Vector((0.115, -0.17, 0.09))
 
 
@@ -224,7 +225,7 @@ def mirror(p):
     return Vector((-p[0], p[1], p[2]))
 
 
-def skeleton(name):
+def skeleton(name, pads=False):
     arm = bpy.data.armatures.new(name)
     rig = bpy.data.objects.new(name, arm)
     bpy.context.collection.objects.link(rig)
@@ -250,6 +251,8 @@ def skeleton(name):
         bone("Thigh." + s, side(HIP), side(KNEE), "Hips")
         bone("Shin." + s, side(KNEE), side(ANKLE), "Thigh." + s)
         bone("Foot." + s, side(ANKLE), side(TOE), "Shin." + s)
+        if pads:  # a pad is one stiff slab strapped on loosely: it turns round the leg, it doesn't bend with the knee
+            bone("Pad." + s, side((PAD_X, -PAD_Y, PAD_KNEE)), side((PAD_X, -PAD_Y, 0.10)), "Shin." + s)
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
@@ -655,11 +658,11 @@ PAD = [(0.266, 0.050, 0.118, 0.018, "foot"), (0.258, 0.062, 0.130, 0.024, "foot"
 def leg_pads(b):
     """A thin square slab the height of the leg, kicked forward over the skate, with the wraps for the calf and knee behind it."""
     for s, m in (("L", 1), ("R", -1)):
-        x = m * 0.125
-        shin = {"Shin." + s: 1}
+        x = m * PAD_X
+        shin = {"Pad." + s: 1}  # the pad with its wraps and straps: all of it turns together
 
         def goes(k):
-            return {"Foot." + s: 0.5, "Shin." + s: 0.5} if k == "foot" else {"Shin." + s: k, "Thigh." + s: 1 - k} if k < 1 else shin
+            return shin
         at = [Vector((x, -y, z)) for y, z, *_ in PAD]
         rings, front = [], []
         for i, (y, z, w, t, k) in enumerate(PAD):
@@ -684,7 +687,7 @@ def leg_pads(b):
             b.tube(curved([(x + h, y, z + 0.012 * h / 0.12 * m) for h, y in strap], 3), 0.0115, "Palm", shin, n=6, squash=0.22, tall=True)
             b.loft([(Vector((x + m * 0.104, back * 0.72 + 0.010 * k, z + 0.012)), X, Z, 0.016 - 0.004 * abs(k), 0.014 - 0.004 * abs(k), 0.6, shin) for k in (-0.6, 0.6)], "Steel", n=8)
         # the lace that ties its toe to the skate
-        b.tube([(x - m * 0.020, -.236, .062), (m * .115, -.196, .046), (x + m * 0.020, -.236, .062)], 0.004, "Straps", {"Foot." + s: 1}, n=5)
+        b.tube([(x - m * 0.020, -.236, .062), (m * .115, -.196, .046), (x + m * 0.020, -.236, .062)], 0.004, "Straps", {"Foot." + s: 0.5, "Pad." + s: 0.5}, n=5)
 
 
 def blocker(b):
@@ -1210,7 +1213,7 @@ def skater():
 
 
 def goalie():
-    rig = skeleton("Goalie")
+    rig = skeleton("Goalie", True)
 
     def wear(b):
         jersey(b, 1.16, 1.18)

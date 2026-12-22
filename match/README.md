@@ -520,6 +520,31 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## The goalie's body and a heavier puck (stage 15.9, core 0.18.0)
+
+Asked for by the owner. The code is `core/Physics/GoalieGear.cs` (his gear and stances), `core/Sim/Match.Saves.cs` (moving, reaching, holding) and
+`PuckPhysics.cs`; `npm run match -- goalies <setups>` reports which gear stops shots, what comes off it and how he moves (`--trace` shows goals that went in off him).
+
+- **Ratings decide whether he gets there, physics decides the rest.** A shot's chance is `ShotQuality`'s, times where it's going (`Opening`: a third for one
+  straight into him, up to 1.8 times for a corner he has to stretch for). If he stops it, a piece of gear gets to it; if it beats him he's late and short,
+  and the puck goes by. A stopped puck then bounces off that gear like any other surface, and can still end up in the net.
+- **Gear** is ten plates, placed by his stance: pads, blocker, glove, chest, mask, arms, stick. Pads and blocker are stiff foam (a shot comes
+  back at about 12 m/s), the chest and arms are soft (under 5), and between his knees it dies. Good rebound control turns the pads out toward the corners.
+- **Holding it:** the glove nearly always keeps what it catches; a puck square in the chest he folds over; a slow one at his feet with somebody coming he
+  covers with the glove, if it's still there when it lands. Otherwise it's loose. With nobody near he plays it.
+- **Stances:** standing; butterfly; RVH (the post-side pad along the ice, sealed on the post) for pucks beside and behind the net; VH (post leg upright) for a
+  shooter at a dead angle. Dropping takes 0.2 s, getting up 0.45 to 0.75 s.
+- **Edges:** shuffles for short moves, T-pushes over 0.55 m, slides when he's down, each with a push, a top speed and a stop.
+- Every goalie catches with his left hand on the ice, as the model does, whatever his setup says.
+- **The model:** each pad is a stiff piece on its own bone. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **The puck** is frozen rubber: what gives is the other thing. Each `Surface` has a hardness, falling with the speed of the hit, and a grip: steel posts ring,
+  boards give back about a fifth of a hard shot, glass less, netting almost nothing, ice next to nothing. It rubs along a wall by how hard it's pressed on it, so a rim still
+  goes round the corner. The starting points were a puck patent's 27 to 35% loss of bounce when frozen and WSU's finding that speed and temperature
+  both matter; no measurement of pucks on boards or pads turned up, so those are set by eye.
+- **Dump-ins** need a defender in the way (`Decisions.Challenged`): up ice within 4.5 m and near his path. A man chasing doesn't count.
+- 200 games: 3.4 goals and 28 shots a team, save percentage .887, 25 hits. In 64 games, 30 dump-ins a team, none with the way clear; a save comes loose off the
+  pads and blocker nearly every time, off the chest about half the time, and off the glove about a quarter.
+
 ## The second playtest (stage 15.8, core 0.17.0)
 
 What the owner saw, and what changed. `npm run match -- habits <setups>` measures these the way a person watching sees them; the figures are from it,

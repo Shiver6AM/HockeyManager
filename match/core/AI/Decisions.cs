@@ -172,6 +172,28 @@ namespace HockeyGM.Match.AI
         public static double Accuracy(PlayerState p, double dist, double angle) =>
             Math.Max(0.25, 0.75 + 0.2 * ActionSpec.Scale(p.Setup.Skater?.Shooting ?? 50) - 0.012 * dist - 0.25 * angle);
 
+        /// <summary>A defender this near him and up ice of him is challenging him, as long as he isn't well off to the side.</summary>
+        public const double ChallengeAhead = 4.5, ChallengeWide = 2.2;
+
+        /// <summary>
+        /// Somebody is in the carrier's way: up ice of him, close, and near his path. A man chasing from behind, or one he
+        /// has room to go round, isn't a reason to give the puck away.
+        /// </summary>
+        public static bool Challenged(Sim.Match m, PlayerState p, AttackFrame f)
+        {
+            var u = f.U(p.Position);
+            var going = p.Velocity.Length > 2 ? p.Velocity.Normalized() : new Vec2(f.Sign, 0);
+            if (going.X * f.Sign < 0.4) going = new Vec2(f.Sign, 0);
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side == p.Side || q.DownTicks > 0 || f.U(q.Position) < u + 0.5) continue;
+                var d = q.Position - p.Position;
+                var ahead = Vec2.Dot(d, going);
+                if (ahead > 0 && ahead < ChallengeAhead && Math.Abs(d.X * going.Y - d.Y * going.X) < ChallengeWide) return true;
+            }
+            return false;
+        }
+
         /// <summary>Distance from a spot to the nearest opponent skater.</summary>
         public static double Space(Sim.Match m, Side side, Vec2 at)
         {
@@ -477,11 +499,11 @@ namespace HockeyGM.Match.AI
                 scratch.Add(new PuckOption { Action = kind, Aim = (lead - from).Normalized() * power, Loft = passLoft, To = q.Index, Value = value, Success = success, Label = stretch ? "stretch pass" : kind == ActionKind.SaucerPass ? "saucer pass" : "pass" });
             }
 
-            // Dump it in: from past centre (from behind it would be icing) when the way in is blocked.
-            if (u > 0.5 && u < RinkGeometry.BlueLineX + 1 && pressure > 0.3 && !offsideMate)
+            // Dump it in: from past centre (from behind it would be icing), and only with a defender in his way. With ice in front he carries it in.
+            if (u > 0.5 && u < RinkGeometry.BlueLineX + 1 && !offsideMate && Challenged(m, p, f))
             {
                 var corner = f.At(RinkGeometry.GoalLineX + 1.5, (p.Position.Y >= 0 ? -1 : 1) * 9);
-                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * 0.75, Loft = 0.3, To = -1, Value = (powerPlay ? -0.03 : 0.013) + 0.004 * pressure, Label = "dump" });
+                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * 0.75, Loft = 0.3, To = -1, Value = (powerPlay ? -0.03 : 0.008) + 0.004 * pressure, Label = "dump" });
             }
             // Killing a penalty: icing is allowed, so fire it down the ice.
             if (shortHanded && u < RinkGeometry.BlueLineX && pressure > (u < 0 ? 0.3 : 0.15))

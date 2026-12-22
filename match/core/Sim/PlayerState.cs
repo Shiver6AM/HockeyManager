@@ -68,6 +68,8 @@ namespace HockeyGM.Match.Sim
         public Vec2 Track;
         /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
         public bool GoalieOut;
+        /// <summary>Goalies: his stance, hands and edges.</summary>
+        public GoalieBody Keeper;
         /// <summary>Heading to the bench for a change on the fly (stage 7). The AI skates him there; the bench swaps him at the door.</summary>
         public bool Changing;
         public int ChangeTicks;
@@ -93,6 +95,7 @@ namespace HockeyGM.Match.Sim
             BodyHeight = (setup.HeightIn > 0 ? setup.HeightIn : 73) * 0.0254 + 0.08;
             Skating = new SkatingLimits(setup);
             Energy = backToBack ? 90 : 100;
+            Keeper.Reset();
         }
 
         public string Id => Setup.Id;
@@ -130,6 +133,7 @@ namespace HockeyGM.Match.Sim
             w.Write(Track.X);
             w.Write(Track.Y);
             w.Write(GoalieOut);
+            if (IsGoalie) Keeper.Write(w);
             w.Write(Changing);
             w.Write(ChangeTicks);
             w.Write(Shifts);
@@ -177,6 +181,7 @@ namespace HockeyGM.Match.Sim
             SweepWait = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             GoalieOut = r.ReadBoolean();
+            if (IsGoalie) Keeper = GoalieBody.Read(r);
             Changing = r.ReadBoolean();
             ChangeTicks = r.ReadInt32();
             Shifts = r.ReadInt32();
