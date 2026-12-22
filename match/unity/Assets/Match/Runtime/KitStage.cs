@@ -16,6 +16,12 @@ namespace HockeyGM.Game
         /// <summary>Which way the player is turned, in degrees; 0 faces you.</summary>
         public float Turn = 25;
         public float Near = 1;
+        /// <summary>How far above him the camera is, in degrees, to see the top of his head; 0 is about level.</summary>
+        public float Tilt;
+        /// <summary>Close up, look at his head (the mask) and not his chest.</summary>
+        public bool Head;
+        /// <summary>As close as it comes: a mask fills the picture.</summary>
+        public float Closest => Head ? 9 : 4.5f;
         public bool Goalie;
 
         private readonly GameObject _root;
@@ -24,8 +30,8 @@ namespace HockeyGM.Game
         private readonly (string Name, string Number)[] _who;
         private TeamKit? _kit, _old;
         private (TeamDesign Design, Uniform Uniform, string Team)? _next;
-        private (TeamDesign Design, Uniform Uniform, string Team, Task<Raster> Cloth)? _making;
-        private float _turn = 25, _time;
+        private (TeamDesign Design, Uniform Uniform, string Team, Task<TeamKit.Woven> Cloth)? _making;
+        private float _turn = 25, _tilt, _near = 1, _time;
 
         public KitStage(int width, int height, (string Name, string Number) skater, (string Name, string Number) goalie)
         {
@@ -45,7 +51,7 @@ namespace HockeyGM.Game
             _camera.transform.SetParent(_root.transform, false);
             _camera.targetTexture = Picture;
             _camera.fieldOfView = 26;
-            _camera.nearClipPlane = 0.5f;
+            _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 30;
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.075f, 0.105f, 0.17f);
@@ -94,6 +100,8 @@ namespace HockeyGM.Game
         {
             Tailor();
             _turn = Mathf.LerpAngle(_turn, Turn, 1 - Mathf.Exp(-14 * dt));
+            _tilt = Mathf.Lerp(_tilt, Tilt, 1 - Mathf.Exp(-14 * dt));
+            _near = Mathf.Lerp(_near, Near, 1 - Mathf.Exp(-14 * dt));
             var facing = Quaternion.Euler(0, 180 + _turn, 0);
             for (var k = 0; k < 2; k++)
             {
@@ -103,9 +111,16 @@ namespace HockeyGM.Game
                 if (k == 0) _men[k].Motion.Stand(_time += dt); // upright, so the whole sweater shows
                 _men[k].Marker.gameObject.SetActive(false);
             }
-            var far = (Goalie ? 5.1f : 4.7f) / Near;
-            var look = Place + new Vector3(0, Mathf.Lerp(0.93f, 1.3f, Mathf.InverseLerp(1, 2.2f, Near)), 0);
-            _camera.transform.position = look + new Vector3(0, 0.1f * far, -far);
+            var far = (Goalie ? 5.1f : 4.7f) / _near;
+            var look = Place + new Vector3(0, Mathf.Lerp(0.93f, 1.3f, Mathf.InverseLerp(1, 2.2f, _near)), 0);
+            if (Head)
+            {
+                var man = _men[Goalie ? 1 : 0].Model;
+                look = Vector3.Lerp(look, man.Root.TransformPoint(man.At(Bone.Head)) + new Vector3(0, 0.09f, 0), Mathf.InverseLerp(1.5f, 3, _near));
+            }
+            var eye = look + Quaternion.Euler(5.7f + _tilt, 0, 0) * new Vector3(0, 0, -far);
+            eye.y = Mathf.Max(eye.y, Place.y + 0.1f); // not from under the ice
+            _camera.transform.position = eye;
             _camera.transform.LookAt(look);
         }
 

@@ -49,7 +49,9 @@ namespace HockeyGM.Game
             {
                 _stage.Goalie = part >= Part.Pads;
                 _stage.Turn = part == Part.Numbers || (part == Part.Art && _on == "back") ? 180 : part == Part.Mask ? 35 : 15;
-                _stage.Near = part >= Part.Mask ? 2.2f : 1;
+                _stage.Head = part >= Part.Mask;
+                _stage.Near = part == Part.MaskArt ? 5 : part == Part.Mask ? 3.5f : 1;
+                _stage.Tilt = 0;
             }
             DrawWork();
         }
@@ -71,7 +73,7 @@ namespace HockeyGM.Game
             _layers = _left.Box("layers");
         }
 
-        /// <summary>The player in the uniform. Drag turns him, the wheel comes closer.</summary>
+        /// <summary>The player in the uniform. Drag turns him (up and down looks from above or below), the wheel comes closer.</summary>
         private VisualElement Stage()
         {
             var box = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -80,17 +82,22 @@ namespace HockeyGM.Game
             var stage = _stage;
             view.pickingMode = PickingMode.Position;
             view.style.backgroundImage = Background.FromRenderTexture(stage.Picture);
+            view.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            view.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+            view.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
             view.RegisterCallback<PointerDownEvent>(e => view.CapturePointer(e.pointerId));
             view.RegisterCallback<PointerUpEvent>(e => view.ReleasePointer(e.pointerId));
             view.RegisterCallback<PointerMoveEvent>(e =>
             {
-                if (view.HasPointerCapture(e.pointerId)) stage.Turn -= e.deltaPosition.x * 0.5f;
+                if (!view.HasPointerCapture(e.pointerId)) return;
+                stage.Turn -= e.deltaPosition.x * 0.5f;
+                stage.Tilt = Mathf.Clamp(stage.Tilt + e.deltaPosition.y * 0.4f, -30, 75);
             });
-            view.RegisterCallback<WheelEvent>(e => stage.Near = Mathf.Clamp(stage.Near * (e.delta.y < 0 ? 1.12f : 1 / 1.12f), 0.9f, 2.6f));
+            view.RegisterCallback<WheelEvent>(e => stage.Near = Mathf.Clamp(stage.Near * (e.delta.y < 0 ? 1.15f : 1 / 1.15f), 0.9f, stage.Closest));
             var row = box.Box("stage-row");
-            row.Press("Front", () => stage.Turn = 15, "small-button");
-            row.Press("Side", () => stage.Turn = -80, "small-button");
-            row.Press("Back", () => stage.Turn = 180, "small-button");
+            row.Press("Front", () => (stage.Turn, stage.Tilt) = (15, 0), "small-button");
+            row.Press("Side", () => (stage.Turn, stage.Tilt) = (-80, 0), "small-button");
+            row.Press("Back", () => (stage.Turn, stage.Tilt) = (180, 0), "small-button");
             row.Press("Skater", () => stage.Goalie = false, "small-button");
             row.Press("Goalie", () => stage.Goalie = true, "small-button");
             return box;
@@ -125,14 +132,24 @@ namespace HockeyGM.Game
             row.Add(Stage(), "stage small");
         }
 
+        /// <summary>The mask laid flat gets the room, and the goalie the small window. Otherwise the other way round.</summary>
+        private bool _bigSheet;
+
         private void DrawMaskArt()
         {
             _bench ??= new LayerBench(Kit.Goalie.Mask.Layers ??= new List<DesignLayer>(), 0, KitCheck.MaskLayers);
             var box = _centre.Box("art");
-            _canvas = new LayerCanvas(_bench, PieceKit.MaskW, PieceKit.MaskH, PieceKit.MaskW / 2, new Vector2(860, 441), Color.black, () => Dressed().Mask(), LayersChanged, DrawSide);
+            _canvas = new LayerCanvas(_bench, PieceKit.MaskW, PieceKit.MaskH, PieceKit.MaskW / 2, _bigSheet ? new Vector2(860, 441) : new Vector2(480, 246), Color.black, () => Dressed().Mask(), LayersChanged, DrawSide);
+            var stage = Stage();
+            stage.Q(className: "stage-row")?.Press(_bigSheet ? "Bigger mask" : "Bigger sheet", () =>
+            {
+                _bigSheet = !_bigSheet;
+                DrawWork();
+            }, "small-button");
+            if (!_bigSheet) box.Add(stage, "stage wide");
             box.Add(_canvas, "canvas");
             box.Text("The middle is the front of the mask. The two ends meet at the back.", "dim");
-            box.Add(Stage(), "stage small");
+            if (_bigSheet) box.Add(stage, "stage small");
         }
 
         private PieceKit Dressed() => new PieceKit(Designs.Parts, _design, Kit, Team.Name);
@@ -257,7 +274,6 @@ namespace HockeyGM.Game
                     var m = u.Goalie.Mask;
                     Section(p, "Shell");
                     Fill(p, "Fill", () => m.Base, f => m.Base = f);
-                    Colour(p, "Chin", () => m.Chin, c => m.Chin = c);
                     Colour(p, "Cage", () => u.Goalie.Cage, c => u.Goalie.Cage = c);
                     Choice(p, "Both sides", new[] { "logo", "alt", "none" }, new[] { "Logo", "Second", "None" }, m.Art, v => m.Art = v);
                     PatternSide(p, () => m.Pattern, v => m.Pattern = v, false);

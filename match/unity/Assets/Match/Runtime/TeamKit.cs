@@ -15,7 +15,14 @@ namespace HockeyGM.Game
         private static DesignParts? _parts;
         private static readonly Dictionary<string, Texture2D> Logos = new Dictionary<string, Texture2D>();
 
-        public static DesignParts Parts => _parts ??= DesignParts.Read(Resources.Load<TextAsset>("Design/parts").text);
+        public static DesignParts Parts => _parts ??= Library();
+
+        private static DesignParts Library()
+        {
+            var p = DesignParts.Read(Resources.Load<TextAsset>("Design/parts").text);
+            p.Pictures = Pictures.Get;
+            return p;
+        }
 
         /// <summary>Where designs are kept, one file a team; null keeps nothing (tests).</summary>
         public static string? Folder = null;
@@ -156,27 +163,37 @@ namespace HockeyGM.Game
         private readonly List<(Task<byte[]> Paint, Material Jersey)> _waiting = new List<(Task<byte[]>, Material)>();
         private readonly List<Texture2D> _own = new List<Texture2D>();
 
-        /// <param name="cloth">The jersey if it's painted already (<see cref="Weave"/>).</param>
-        public TeamKit(TeamDesign design, Uniform uniform, string teamName, Raster? cloth = null)
+        /// <summary>The big pictures: the jersey without a name, and the mask, which people look at up close.</summary>
+        public sealed class Woven
+        {
+            public readonly Raster Jersey = new Raster(Size, Size), Mask = new Raster(2 * Size, (int)(2 * Size * Kit.MaskH / Kit.MaskW));
+        }
+
+        /// <param name="woven">The jersey and mask if they're painted already (<see cref="Weave"/>).</param>
+        public TeamKit(TeamDesign design, Uniform uniform, string teamName, Woven? woven = null)
         {
             (Design, Uniform) = (design, uniform);
             _kit = new Kit(Designs.Parts, design, uniform, teamName);
-            _cloth = cloth ?? Weave(_kit)();
+            woven ??= Weave(_kit)();
+            _cloth = woven.Jersey;
             _pictures["Jersey"] = Picture(_cloth);
+            _pictures["Mask"] = Picture(woven.Mask);
         }
 
-        /// <summary>The work of painting a jersey without a name, which any thread can do.</summary>
-        public static Func<Raster> Weave(Kit kit)
+        /// <summary>The work of painting the big pictures, which any thread can do.</summary>
+        public static Func<Woven> Weave(Kit kit)
         {
-            var (body, sleeve) = (kit.Body(), kit.Sleeve());
+            var (body, sleeve, mask) = (kit.Body(), kit.Sleeve(), kit.Mask());
             return () =>
             {
-                var r = new Raster(Size, Size);
+                var woven = new Woven();
+                var r = woven.Jersey;
                 r.Draw(body, 0, Size * 0.4, Size, Size * 0.6, 8);
                 r.Draw(sleeve, 0, 0, Size / 2, Size * 0.38, 0);
                 r.Draw(sleeve, Size / 2, 0, Size / 2, Size * 0.38, 0);
                 Bleed(r, (int)(Size * 0.38));
-                return r;
+                woven.Mask.Draw(mask, 0, 0, woven.Mask.W, woven.Mask.H);
+                return woven;
             };
         }
 
@@ -236,7 +253,7 @@ namespace HockeyGM.Game
                 Wear("Pads", Sheet("Pads", _kit.Pad, 512, 512));
                 Wear("Blocker", Sheet("Blocker", _kit.Blocker, 256, 256));
                 Wear("Trapper", Sheet("Trapper", _kit.Glove, 256, 256));
-                Wear("Mask", Sheet("Mask", _kit.Mask, 1024, 525));
+                Wear("Mask", _pictures["Mask"]);
                 m.Paint("Cage", Colour(u.Goalie.Cage));
                 m.Paint("Trim", Colour(u.Goalie.One));
             }

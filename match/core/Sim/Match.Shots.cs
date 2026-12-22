@@ -38,6 +38,10 @@ namespace HockeyGM.Match.Sim
         public bool Rebound;
         /// <summary>Chance it goes in, from <see cref="ShotQuality"/>.</summary>
         public double Chance;
+        /// <summary>A teammate got a stick on it on the way.</summary>
+        public bool Tipped;
+        /// <summary>The men it has already gone past (one bit each): each gets one try at tipping it.</summary>
+        public ulong Tried;
 
         public void Write(BinaryWriter w)
         {
@@ -55,6 +59,8 @@ namespace HockeyGM.Match.Sim
             w.Write((byte)Save);
             w.Write(Rebound);
             w.Write(Chance);
+            w.Write(Tipped);
+            w.Write(Tried);
         }
 
         public void Read(BinaryReader r)
@@ -72,6 +78,8 @@ namespace HockeyGM.Match.Sim
             Save = (SaveKind)r.ReadByte();
             Rebound = r.ReadBoolean();
             Chance = r.ReadDouble();
+            Tipped = r.ReadBoolean();
+            Tried = r.ReadUInt64();
         }
     }
 
@@ -84,10 +92,13 @@ namespace HockeyGM.Match.Sim
     public static class ShotQuality
     {
         /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
-        public const double Scale = 0.355;
+        public const double Scale = 0.315;
 
         /// <summary>What a goalie caught a full step off his spot adds to the chance: the pass across is hockey's best play.</summary>
         public const double Lateral = 2.5;
+
+        /// <summary>What a body in the goalie's eyes adds to the chance, and what a second one adds on top.</summary>
+        public const double FirstScreen = 0.9, SecondScreen = 0.5;
 
         public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
             double shooting, double goalieReflexes, double goaliePositioning)
@@ -95,7 +106,7 @@ namespace HockeyGM.Match.Sim
             var q = Scale * (0.03 + 0.42 * DetMath.Exp(-distance / 4.5));
             q *= DetMath.Pow(Math.Max(0.25, DetMath.Cos(angle)), 0.7);
             q *= DetMath.Pow(Math.Max(10, speed) / 36.0, 1.2);
-            q *= 1 + 0.6 * Math.Min(2, screens);
+            q *= 1 + FirstScreen * Math.Min(1, screens) + SecondScreen * Math.Max(0, Math.Min(1, screens - 1));
             q *= 1 + Lateral * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
             q *= 0.8 + 0.4 * ActionSpec.Scale(shooting);
@@ -135,6 +146,7 @@ namespace HockeyGM.Match.Sim
             Shot.Write(w);
             w.Write(_lastSave);
             w.Write(_froze);
+            w.Write(Tips);
             foreach (var side in _touches) foreach (var t in side) w.Write(t);
         }
 
@@ -143,6 +155,7 @@ namespace HockeyGM.Match.Sim
             Shot.Read(r);
             _lastSave = r.ReadInt32();
             _froze = r.ReadBoolean();
+            Tips = r.ReadInt32();
             foreach (var side in _touches) for (var i = 0; i < side.Length; i++) side[i] = r.ReadInt32();
         }
 
@@ -189,7 +202,6 @@ namespace HockeyGM.Match.Sim
                 team.ShotAttempts++;
                 p.Attempts++;
             }
-            var net = NetAttackedBy(p.Side);
             Shot.Active = true;
             Shot.Shooter = p.Index;
             Shot.Side = p.Side;
@@ -198,7 +210,15 @@ namespace HockeyGM.Match.Sim
             Shot.Speed = Puck.Velocity.Length;
             Shot.Save = SaveKind.None;
             Shot.Rebound = Tick - _lastSave < ReboundTicks;
+            Shot.Tipped = false;
+            Shot.Tried = 0;
+            Judge(p, 1);
+        }
 
+        /// <summary>Where the puck is heading now: on net or not, and if it is, does it beat the goalie?</summary>
+        private void Judge(PlayerState p, double better)
+        {
+            var net = NetAttackedBy(p.Side);
             // Where would it cross the goal line with nobody in the way?
             var pos = Puck.Position;
             var vel = Puck.Velocity;
@@ -230,9 +250,81 @@ namespace HockeyGM.Match.Sim
                 Shot.Chance = 1;
                 return;
             }
-            Shot.Chance = Chance(p, goalie);
+            Shot.Chance = Math.Min(0.75, Chance(p, goalie) * better);
             Shot.Beats = _rng.Chance(Shot.Chance);
             Shot.Save = Shot.Beats ? SaveKind.None : SaveType(goalie, Shot.TargetY, Shot.TargetZ);
+        }
+
+        // ------------------------------------------------------------------ tips
+
+        /// <summary>Tips by both teams this game.</summary>
+        public int Tips { get; private set; }
+        /// <summary>A shot passing this near his stick, or this near his body, is one he can get a piece of (metres).</summary>
+        public const double TipStick = 0.7, TipBody = 1.0;
+        /// <summary>Sticks above the crossbar don't count.</summary>
+        public const double TipHeight = 1.15;
+        /// <summary>He has to be this near the net for it to be a tip rather than a man in the way.</summary>
+        public const double TipWithin = 7;
+        /// <summary>How often the worst hands get a piece of it, and what the best add.</summary>
+        public const double TipBase = 0.12, TipHands = 0.36;
+        /// <summary>The goalie was set for the first shot: how much better the chance is than a clean one from there.</summary>
+        public const double TipSurprise = 1.7;
+
+        /// <summary>How likely this man is to tip a shot going by: his hands and his eye for the play, better if he lives in front of the net, worse with a man on him.</summary>
+        public double TipChance(PlayerState p)
+        {
+            var r = p.Setup.Skater;
+            var hands = 0.65 * ActionSpec.Scale(r?.Handling ?? 50) + 0.35 * ActionSpec.Scale(r?.OffIQ ?? 50);
+            var chance = TipBase + TipHands * hands + (AI.Playbook.IsNetFront(p.Setup) ? 0.08 : 0);
+            return chance * (1 - 0.35 * Hurried(p));
+        }
+
+        /// <summary>A shot going past a teammate in front of the net: his one chance to get a stick on it.</summary>
+        private void TryTips()
+        {
+            if (!Shot.Active || InShootout || Puck.Carrier >= 0 || Puck.InNet || Shot.Tipped || Puck.Position.Z > TipHeight) return;
+            var net = NetAttackedBy(Shot.Side);
+            var puck = Puck.Position.XY;
+            var vel = Puck.Velocity.XY;
+            if (vel.Length < 12 || Vec2.Dot(net.GoalCentre - puck, vel) <= 0) return;
+            foreach (var p in _players)
+            {
+                if (!p.OnIce || p.IsGoalie || p.Side != Shot.Side || p.Index == Shot.Shooter || p.DownTicks > 0 || p.Index >= 64) continue;
+                if ((Shot.Tried & (1UL << p.Index)) != 0) continue;
+                if (Vec2.Distance(p.Position, net.GoalCentre) > TipWithin || Vec2.Dot(p.Position - net.GoalCentre, net.Facing) < 0.3) continue;
+                if (Passed(puck - p.Blade, vel - p.Velocity) > TipStick && Passed(puck - p.Position, vel - p.Velocity) > TipBody) continue;
+                Shot.Tried |= 1UL << p.Index;
+                if (!_rng.Chance(TipChance(p))) continue;
+                Tip(p, net);
+                return;
+            }
+        }
+
+        /// <summary>He got a piece of it: it changes direction a little, sometimes past the net, and it's his shot now.</summary>
+        private void Tip(PlayerState p, NetGeometry net)
+        {
+            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var from = Puck.Position;
+            var on = _rng.Chance(0.5 + 0.25 * hands);
+            var side = _rng.Chance(0.5) ? 1.0 : -1.0;
+            var y = net.GoalCentre.Y + side * (on ? 0.75 * Math.Sqrt(_rng.Next()) : 1.1 + 1.4 * _rng.Next());
+            var z = on ? 0.05 + 0.9 * _rng.Next() : 0.05 + 1.6 * _rng.Next();
+            var to = new Vec2(net.GoalCentre.X, y) - from.XY;
+            var speed = Math.Max(14, Puck.Velocity.Length * (0.7 + 0.15 * _rng.Next()));
+            var time = Math.Max(0.03, to.Length / speed);
+            var up = (z - from.Z + 0.5 * 9.81 * time * time) / time;
+            Puck.Velocity = new Vec3(to.Normalized() * speed, Math.Max(-from.Z / time, Math.Min(speed * 0.6, up)));
+            Puck.LastTouch = p.Index;
+            Touched(p);
+            var shooter = _players[Shot.Shooter];
+            shooter.Attempts--;
+            p.Attempts++;
+            Tips++;
+            Shot.Shooter = p.Index;
+            Shot.From = from.XY;
+            Shot.Speed = speed;
+            Shot.Tipped = true;
+            Judge(p, TipSurprise);
         }
 
         /// <summary>The goalie in the net this side attacks, or null if it's empty.</summary>

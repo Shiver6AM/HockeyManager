@@ -34,6 +34,9 @@ namespace HockeyGM.Match.AI
             return d.Length < 0.05 ? Vec2.Zero : d.Normalized() * (p.Skating.TopSpeed * effort);
         }
 
+        /// <summary>Within this of the carrier (metres) a defender skates with him, closing the rest at this rate (a second).</summary>
+        public const double Match = 4, CloseRate = 2.2;
+
         /// <summary>
         /// Close on a carrier from the goal side: aim where he'll be shortly, offset toward the net
         /// we defend, and stop about a stick's length off him.
@@ -45,6 +48,13 @@ namespace HockeyGM.Match.AI
             var ahead = carrier.Position + carrier.Velocity * lead;
             var goalSide = ahead + (ownNet - ahead).Normalized() * standOff;
             var v = Arrive(p, goalSide);
+            if (dist < Match) // on him: skate with him and close the gap, instead of stopping where he was
+            {
+                var side = carrier.Position + carrier.Velocity * 0.15 + (ownNet - carrier.Position).Normalized() * standOff;
+                var with = (carrier.Velocity + (side - p.Position) * CloseRate).ClampLength(p.Skating.TopSpeed);
+                var near = Math.Min(1, (Match - dist) / 1.5);
+                v = v * (1 - near) + with * near;
+            }
             return v.LengthSquared > 0 ? v : (carrier.Velocity * 0.9).ClampLength(p.Skating.TopSpeed);
         }
 

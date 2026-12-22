@@ -19,6 +19,9 @@ const everything = () => JSON.parse(text('fixtures/design/everything.design.json
 function drawings(d: TeamDesign): Array<[string, Drawing]> {
   const kit = new Kit(parts, d, d.home, 'Everything');
   const artist = new Artist(parts, d.palette);
+  // The website still paints a mask's chin, as its own 3D match does; Unity's version left it to the shapes (stage 15.8).
+  const mask = kit.mask();
+  mask.items = mask.items.filter((i) => !line(i).startsWith('M26 40C'));
   return [
     ['logo', artist.logo(d.logo)],
     ['alt', artist.logo(d.alt!)],
@@ -31,7 +34,7 @@ function drawings(d: TeamDesign): Array<[string, Drawing]> {
     ['pad', kit.gear('pad')],
     ['blocker', kit.gear('blocker')],
     ['trapper', kit.gear('trapper')],
-    ['mask', kit.mask()],
+    ['mask', mask],
   ];
 }
 

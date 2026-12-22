@@ -57,11 +57,11 @@ namespace HockeyGM.Match.AI
         /// <summary>The passer's own odds of it getting there.</summary>
         public double LastPassOdds { get; private set; }
         /// <summary>Ticks a man takes to settle the puck and look up before he passes or shoots (fewer with offIQ).</summary>
-        public const int SettleTicks = 18;
+        public const int SettleTicks = 13;
         /// <summary>The same in the slot: just long enough to have it on his stick.</summary>
         public const int SlotSettleTicks = 5;
         /// <summary>Ticks between a defender's stick or body plays.</summary>
-        public const int DefendCooldown = 40;
+        public const int DefendCooldown = 26;
         /// <summary>Ticks a slower level needs to see a shot being wound up, for each time over the usual reaction.</summary>
         public const int BlockReaction = 12;
         /// <summary>A second man doubling the carrier comes this close, on the side away from the first (metres).</summary>
@@ -216,6 +216,7 @@ namespace HockeyGM.Match.AI
                         && m.Players.Any(q => q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > Sim.Match.ZoneEdge - 1.0))
                         target = f.At(Sim.Match.ZoneEdge - (f.U(p.Position) > Sim.Match.ZoneEdge - 4 ? 6 : 3), target.Y);
                     v = Steering.Arrive(p, target).ClampLength(top * 0.85);
+                    v = Escape(m, p, v, top);
                     chase = true;
                     break;
                 case Role.Retrieve:
@@ -231,7 +232,7 @@ namespace HockeyGM.Match.AI
                 {
                     var trap = brain.Situation == Situation.Forecheck && brain.Tactics?.Forecheck == "trap";
                     target = carrier.Position;
-                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : 0.9 * (1 - 0.7 * m.Overheld));
+                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : StandOff(p, carrier) * (1 - 0.7 * m.Overheld));
                     if (trap && m.Overheld <= 0 && m.SkatersFor(p.Side) < m.SkatersFor(carrier.Side))
                     {
                         // Killing a penalty: hold the middle in front of him and back up with the play.
@@ -340,6 +341,42 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>
+        /// With a man on him the carrier doesn't stop: he turns away from the pressure, up ice of it if he can, and keeps
+        /// his feet moving.
+        /// </summary>
+        private static Vec2 Escape(Sim.Match m, PlayerState p, Vec2 v, double top)
+        {
+            PlayerState? on = null;
+            var near = 2.6;
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side == p.Side || q.DownTicks > 0) continue;
+                var d = Vec2.Distance(q.Position + q.Velocity * 0.15, p.Position);
+                if (d >= near) continue;
+                near = d;
+                on = q;
+            }
+            if (on == null) return v;
+            var away = (p.Position - on.Position).Normalized();
+            var round = new Vec2(-away.Y, away.X);
+            var going = v.LengthSquared > 1 ? v : p.Velocity;
+            if (Vec2.Dot(round, going) < 0) round = -round; // past him on the side he's already going
+            var wanted = v.ClampLength(top * 0.6) + (away * 0.5 + round * 0.8) * (top * 0.6 * (1 - near / 2.6 * 0.5));
+            if (RinkGeometry.BoardDistance(p.Position + wanted * 0.3) > -0.6) wanted += RinkGeometry.InwardNormal(p.Position) * (top * 0.4);
+            return wanted.Length < top * 0.55 ? wanted.Normalized() * (top * 0.55) : wanted.ClampLength(top * 0.9);
+        }
+
+        /// <summary>
+        /// How far off the carrier the man on him plays (metres, goal side). A carrier flying at him he keeps in front of
+        /// him; one who has slowed down, or has his back to the play, he goes right through.
+        /// </summary>
+        private static double StandOff(PlayerState p, PlayerState carrier)
+        {
+            var speed = carrier.Velocity.Length;
+            return 0.15 + 0.75 * Math.Max(0, Math.Min(1, (speed - 2) / 4));
+        }
+
+        /// <summary>
         /// Time to double the carrier: he's had it long enough for this level, in our end, and this is
         /// the strong-side forward. Everyone else keeps his man, so it leaves a point open.
         /// </summary>
@@ -380,16 +417,17 @@ namespace HockeyGM.Match.AI
             var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
             // He settles the puck and looks up before he does anything with it.
             // In the slot there's no time for that.
-            var settle = Decisions.InSlot(m, p) ? SlotSettleTicks : SettleTicks - 6 * offIq;
+            var pressed = Decisions.Space(m, p.Side, p.Position) < 2.2;
+            var settle = Decisions.InSlot(m, p) ? SlotSettleTicks : (SettleTicks - 5 * offIq) * (pressed ? 0.6 : 1);
             if (m.Puck.CarryTicks < m.Level(p.Side).Ticks(settle) && calling < 0) return intent;
-            _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks(15 - 9 * offIq);
+            _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks((15 - 9 * offIq) * (pressed ? 0.6 : 1));
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
             var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling, m.Level(p.Side).Noise);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
             LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;
             if (pick.Label == "protect")
-                return SkaterIntent.Skate(v.ClampLength(top * 0.4), Math.Min(0.4, v.Length / top), IntentButtons.Protect);
+                return SkaterIntent.Skate(v, Math.Min(0.65, Math.Max(0.45, v.Length / top)), IntentButtons.Protect);
             if (pick.Action == ActionKind.None) return intent;
             if (pick.To >= 0)
             {
@@ -431,12 +469,12 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.9 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.55 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
             }
-            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.0 && _rng.Chance(0.3 + 0.35 * defIq))
+            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.0 && _rng.Chance(0.45 + 0.35 * defIq))
             {
                 _decision[p.Index] = "poke check";
                 return intent.WithAction(ActionKind.PokeCheck, (m.Puck.Position.XY - p.Position).Normalized());

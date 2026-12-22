@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A puck nobody can dig out of a scrum this long is whistled dead.</summary>
         public const int ScrumTicks = 4 * CoreInfo.TickRate;
         /// <summary>Overall rate of fouls (tuned so a team takes about three minors a game, as in the NHL).</summary>
-        public const double FoulScale = 0.45;
+        public const double FoulScale = 0.40;
 
         public IReadOnlyList<PenaltyEvent> PenaltyEvents => _penaltyEvents;
         /// <summary>Where the next faceoff will be.</summary>
@@ -288,7 +288,7 @@ namespace HockeyGM.Match.Sim
         // ------------------------------------------------------------------ penalties
 
         /// <summary>Missed pokes are common, so each one is called less often.</summary>
-        private const double StickFoulScale = 0.25;
+        private const double StickFoulScale = 0.21;
 
         /// <summary>How likely this player is to take a penalty: <c>discipline</c>, and the commissioner's slider.</summary>
         private double FoulRate(PlayerState p) =>

@@ -219,6 +219,7 @@ namespace HockeyGM.Match.Contract
     public sealed class MaskDesign
     {
         public DesignFill Base { get; set; } = new DesignFill();
+        /// <summary>Not painted here any more (a shape does it); the website's editor still has it.</summary>
         public string Chin { get; set; } = "1";
         /// <summary>logo | alt | none, on both sides</summary>
         public string Art { get; set; } = "logo";

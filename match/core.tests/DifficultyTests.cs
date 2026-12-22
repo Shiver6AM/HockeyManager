@@ -212,9 +212,9 @@ namespace HockeyGM.Match.Tests
                 Assert.True(nobody < 0.12, $"{level}: nobody open {nobody:P0} of the time");
             }
             Assert.True(margin[0] > 0.8, $"he should beat rookies: {margin[0]:0.00}");
-            // He has the edge in skating up to pro; from all-star up they cut as sharply as he does (160 games
-            // a level: +3.1, +2.3, +0.3, -0.2).
-            Assert.InRange(margin[1], 0.8, 3.6);
+            // He has the edge in skating up to pro; from all-star up they cut as sharply as he does. Since 0.17.0 defenders go
+            // at the puck: over 160 games he beats rookies by 2.7 and pros by 0.4 (58% of games; it was 2.6 and 76%).
+            Assert.InRange(margin[1], 0.0, 3.6);
             for (var d = 2; d < margin.Length; d++)
             {
                 Assert.True(margin[1] > margin[d] + 0.7, $"{Difficulty.All[d].Name} is clearly harder than pro: {margin[d]:0.00} against {margin[1]:0.00}");

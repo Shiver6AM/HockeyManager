@@ -304,6 +304,8 @@
 .canvas-marks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .stage { align-items: center; }
 .stage-view { width: 760px; height: 760px; border-radius: 14px; background-color: #131b2b; overflow: hidden; }
+.stage.wide .stage-view { width: 760px; height: 540px; }
+.stage.wide { margin-top: 0; margin-bottom: 14px; }
 .stage.small .stage-view { width: 330px; height: 330px; }
 .stage.small .stage-row { flex-wrap: wrap; width: 330px; }
 .stage.small .small-button { font-size: 17px; height: 36px; padding: 0 12px; margin-bottom: 6px; }

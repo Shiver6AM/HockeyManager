@@ -405,6 +405,12 @@ Asked for by the owner on 2026-12-22. Skaters hold the stick in both hands all t
 takes a hand off (chasing, backchecking, reaching to poke, fending off) and when he keeps both on (in the play, ready for a pass or shot), animate it,
 and give the player a one-handed poke and one-handed defending of their own. Built as `core/Physics/Grip.cs` and a held poke button (match/README.md).
 
+### Stage 15.8: The second playtest (done)
+
+The owner's notes of 2026-12-22: players leave easy pucks and give up the blue line, stand on the puck and pass it round on the power play, never shoot from
+the point, and defend from a distance; shots are too easy to miss; everybody is hunched over. Built as `core/AI` changes, screens and tips in
+`Match.Shots.cs`, aim assist, and an upright stance (match/README.md). Also a bigger mask preview, and PNG and SVG pictures on the mask. From here on the web build is parked: only the Unity version gets changes.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

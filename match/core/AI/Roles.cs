@@ -145,6 +145,7 @@ namespace HockeyGM.Match.AI
                 case Role.Far:
                     if (s == Situation.Breakout) { u = Math.Max(pu + 12, 0); v = -side * 8; }
                     else if (s == Situation.Regroup) { u = pu + 9; v = -side * 8; }
+                    else if (pu < GL - 10) { u = GL - 2.0; v = pv * 0.07 - side * 0.25; } // the puck's up high: in the goalie's eyes, stick down for the tip
                     else { u = crash ? GL - 4.4 : GL - 5; v = -side * (crash ? 4.4 : 5); } // far post or weak circle
                     break;
                 case Role.Wide:
@@ -173,7 +174,7 @@ namespace HockeyGM.Match.AI
                         var p = net + (puck - net) * 0.45;
                         return RinkGeometry.ClampInside(p, 1.0);
                     }
-                    if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 6, pu - (trap ? 7 : 8)); v = pv * 0.6; }
+                    if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 6, pu - (trap ? 7 : 6)); v = pv * 0.65; }
                     else { u = aggression >= 0.65 ? BL + 1 : BL - 3; v = side * (aggression >= 0.65 ? 8 : 5); }
                     break;
                 case Role.WeakD:
@@ -183,16 +184,21 @@ namespace HockeyGM.Match.AI
                         var close = Math.Max(0, Math.Min(1, (12 - Vec2.Distance(puck, f.OwnNet)) / 6));
                         u = -GL + 3 + 0.5 * close; v = -side * (1 + 3 * close);
                     }
-                    else if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 5, pu - 13); v = -side * 3; }
+                    else if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 5, pu - 9.5); v = -side * 3.5; }
                     else { u = aggression >= 0.65 ? BL - 3 : 0; v = -side * 4; }
                     break;
                 case Role.High:
                     if (s == Situation.DefensiveZone) { u = -GL + 10.5; v = -side * 2; } // the high slot, and out to the weak point if it goes there
-                    else if (s == Situation.NeutralDefence) { u = pu - (trap ? 7 : 9); v = -side * (trap ? 3 : 5); }
+                    else if (s == Situation.NeutralDefence) { u = pu - (trap ? 7 : 6.5); v = -side * (trap ? 3 : 5); }
                     else { u = Math.Max(BL - 2, pu - 12 + 4 * aggression); v = -side * 2; }
                     break;
                 case Role.Contain:
-                    if (s == Situation.DefensiveZone) { u = -GL + 14; v = side * 5.5; } // between the strong point and the middle
+                    if (s == Situation.DefensiveZone) 
+                    {
+                        // Between the strong point and the middle; with the puck up there, right in the shooting lane.
+                        u = -GL + 14; v = side * 5.5;
+                        if (pu > -GL + 12) { u = Math.Max(-GL + 11, pu - 3); v = pv * 0.8; }
+                    }
                     else if (s == Situation.NeutralDefence) { u = pu - (trap ? 4 : 5); v = side * (trap ? 5 : 7); }
                     else { u = pu - 8 + 3 * aggression; v = side * 9; } // up the strong-side wall
                     break;
