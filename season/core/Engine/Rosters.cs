@@ -43,6 +43,7 @@ namespace HockeyGM.Season
                 league.Players[best.Id] = best;
             }
             best.TeamId = team.Id;
+            best.Farm = null;
             best.InjuryCallUp = true;
             best.RecalledOn = new PlayerRecalledOn { Season = league.Season, Day = league.Day };
             best.Contract = new Contract { Salary = Contracts.MinSalary, YearsLeft = 1, Kind = "standard", ExpiresAs = league.Season - best.BirthYear + 1 >= 27 ? "UFA" : "RFA", TwoWay = true, MinorSalary = 100_000 };

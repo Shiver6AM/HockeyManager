@@ -10,6 +10,9 @@ namespace HockeyGM.Season
 
         public abstract void Write(JsWriter w);
 
+        /// <summary>A copy that shares its lists and objects, like <c>{...x}</c>.</summary>
+        internal JsObject Clone() => (JsObject)MemberwiseClone();
+
         internal void Keep(string key, JsReader r)
         {
             r.Note($"unknown field \"{key}\" in {GetType().Name}");
@@ -25,5 +28,11 @@ namespace HockeyGM.Season
                 w.Raw(x.Value);
             }
         }
+    }
+
+    internal static class JsObjects
+    {
+        /// <summary>A copy that shares its lists and objects, like <c>{...x}</c>.</summary>
+        public static T Copy<T>(this T x) where T : JsObject => (T)x.Clone();
     }
 }

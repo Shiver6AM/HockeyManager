@@ -148,7 +148,7 @@ export function performanceLabel(z: number): PerformanceLabel {
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 function standardize(xs: number[]): number[] {
   const m = mean(xs);
-  const sd = Math.sqrt(mean(xs.map((x) => (x - m) ** 2)));
+  const sd = Math.sqrt(mean(xs.map((x) => (x - m) * (x - m))));
   return xs.map((x) => (sd > 1e-9 ? (x - m) / sd : 0));
 }
 

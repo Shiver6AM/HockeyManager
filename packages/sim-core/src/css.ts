@@ -153,7 +153,7 @@ function production(league: League, cls: Player[]): Map<PlayerId, number> {
   for (const xs of groups.values()) {
     if (xs.length < 3) continue;
     const mean = xs.reduce((a, x) => a + x.v, 0) / xs.length;
-    const sd = Math.sqrt(xs.reduce((a, x) => a + (x.v - mean) ** 2, 0) / xs.length) || 1;
+    const sd = Math.sqrt(xs.reduce((a, x) => a + (x.v - mean) * (x.v - mean), 0) / xs.length) || 1;
     for (const x of xs) out.set(x.id, Math.max(-2, Math.min(2, (x.v - mean) / sd)));
   }
   return out;

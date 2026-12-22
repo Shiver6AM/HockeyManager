@@ -223,6 +223,7 @@ function executeSheet(league: League, p: Player, c: RfaCase, match: boolean) {
   orig.roster = orig.roster.filter((id) => id !== p.id);
   from.roster.push(p.id);
   p.teamId = from.id;
+  delete p.farm;
   applyContract(league, p, sheet.offer);
   for (const key of picks!) (league.pickOwners ??= {})[key] = orig.id;
   c.status = 'departed';

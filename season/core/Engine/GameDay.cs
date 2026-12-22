@@ -5,8 +5,8 @@ using System.Linq;
 namespace HockeyGM.Season
 {
     /// <summary>
-    /// A calendar day's games and what they do to the players: the twin of that part of sim-core's league.ts. (The rest of a
-    /// day, from trades to news, comes with stage S3.)
+    /// A calendar day's games and what they do to the players: the twin of that part of sim-core's league.ts. (<see cref="LeagueYear"/> has the
+    /// rest of a day.)
     /// </summary>
     public static class GameDay
     {
@@ -59,7 +59,7 @@ namespace HockeyGM.Season
             {
                 var p = league.Players[inj.PlayerId];
                 // A good training staff gets players back sooner.
-                inj.Days = Math.Max(1, Js.Round(inj.Days * StaffEffects.InjuryLength(league, inj.TeamId)));
+                inj.Days = Math.Max(1, Js.Round(inj.Days * Staff.InjuryLength(league, inj.TeamId)));
                 p.Injury = new Injury { Type = inj.Type, Severity = inj.Severity, DaysLeft = inj.Days, SinceDay = league.Day };
                 var log = p.InjuryLog ??= new List<PastInjury>();
                 log.Add(new PastInjury { Season = league.Season, Day = league.Day, Type = inj.Type, Severity = inj.Severity, Days = inj.Days });
@@ -72,7 +72,8 @@ namespace HockeyGM.Season
         public static TeamGameTotals Totals(TeamGameLine t) => new TeamGameTotals { Sog = t.Shots, Ppg = t.PpGoals, Ppo = t.PpOpps, Pim = t.Pim, Fow = t.Fow };
 
         /// <summary>Lineups, the game itself and everything it does to the players: chemistry, stats, injuries. The result is kept with the game.</summary>
-        public static GameSummary Play(League league, ScheduledGame g, bool playoff, HashSet<string> playedYesterday)
+        /// <param name="before">Given a map, filled with each skater's goals and points this season before the game.</param>
+        public static GameSummary Play(League league, ScheduledGame g, bool playoff, HashSet<string> playedYesterday, Dictionary<string, (double Goals, double Points)>? before = null)
         {
             var home = league.Teams[g.Home];
             var away = league.Teams[g.Away];
@@ -86,6 +87,9 @@ namespace HockeyGM.Season
             g.Result = res;
             Chemistry.Record(home);
             Chemistry.Record(away);
+            if (before != null)
+                foreach (var id in res.Box.Skaters.Keys())
+                    before[id] = league.SkaterStats.TryGet(id, out var s) ? (s.G, s.G + s.A) : (0, 0);
             if (playoff) RecordStats(league, res.Box, league.PlayoffSkaterStats, league.PlayoffGoalieStats);
             else RecordStats(league, res.Box, league.SkaterStats, league.GoalieStats);
             ApplyInjuries(league, res);
@@ -142,22 +146,5 @@ namespace HockeyGM.Season
             foreach (var x in lines)
                 if (seen.Add(TeamOf(x.Key)) && goalies.TryGet(x.Key, out var s)) s.Gs++;
         }
-    }
-
-    /// <summary>What a team's staff is worth. Part of sim-core's staff.ts; the rest comes with stage S3.</summary>
-    public static class StaffEffects
-    {
-        /// <summary>40 to 95; 65, which is neutral, for nobody.</summary>
-        private static double Rating(League league, string? teamId, string role)
-        {
-            if (string.IsNullOrEmpty(teamId) || !league.Teams.TryGet(teamId!, out var team) || team.Staff == null || !team.Staff.TryGet(role, out var s) || s == null || s.Rating == 0) return 65;
-            return s.Rating;
-        }
-
-        /// <summary>How long injuries last: 1.17 to 0.8 times as long.</summary>
-        public static double InjuryLength(League league, string? teamId) => 1 - (Rating(league, teamId, "trainer") - 65) / 30 * 0.2;
-
-        /// <summary>How fast young players grow: 0.92 to 1.1 times.</summary>
-        public static double Development(League league, string? teamId) => 1 + (Rating(league, teamId, "coach") - 65) / 30 * 0.1;
     }
 }

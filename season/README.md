@@ -16,6 +16,8 @@ tools/season-*.ts    the generator, the fixtures and the comparison
 cd season && dotnet test HockeyGM.Season.sln
 npm run season:check                     # leagues at every stage of a year, through both engines
 npm run season:check -- my-league.json   # the same for a real one (League settings -> Download league data)
+npm run season:check -- years 10         # ten years of three leagues (a few minutes)
+npm run calibrate -- 10 cs               # calibrate's figures from seasons this engine played
 npm run season:types                     # after changing a type a league document uses
 npm run season:fixtures                  # then this, for the documents the tests read
 ```
@@ -57,3 +59,17 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **Caches** compare what they were worked out from. Role skills used to be remembered by a sum of the ratings in
   TypeScript, which can stay the same when two of them change; that made a result depend on when the server last
   started. Both engines now compare the ratings themselves.
+
+**S3, the whole year round.** Everything else a league does: `LeagueYear` (the calendar and the play-offs), `Offseason`
+(the summer, stage by stage), `Drafts`, `FreeAgency`, `Signings`, `Negotiation`, `RestrictedFreeAgents`, `Trades`,
+`TradeBlocks`, `AiOffers`, `Scouting`, `Skills`, `Staff`, `Development`, `Performance`, `Finances`, `News` and the rest, and
+`LeagueMaker`, which makes a new league at any of its starting points, with or without a fantasy draft.
+
+- **The proof** is `ReferenceYears` and its twin `tools/season-years.ts`: a league made and played for years, with three
+  managers who trade, sign, draft, scout and hire, mostly at random. What they're refused is compared as well as what they
+  do. `season:check` plays a year of four leagues, `season:check -- years 10` ten years of three, and the tests one
+  (`fixtures/years.txt`). To see how a step came out, `season-harness years <file> <spec> <step>` writes its text.
+- **Where to call in.** `LeagueMaker.Create`, `LeagueYear.Days`, `Offseason.Step`, and the public methods of the classes above
+  for what a manager does. A refusal is an `InvalidOperationException` whose message is meant for the player.
+- **Nothing reads the clock.** `Offseason.Step` and the draft's timer are given the time.
+- **`Memo`** keeps an answer only while something is being worked out inside `Memo.Within`, which must not change the league.

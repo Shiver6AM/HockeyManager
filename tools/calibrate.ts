@@ -4,7 +4,13 @@
  * targets are the mean of the 2022-23, 2023-24 and 2024-25 seasons).
  *
  *   npm run calibrate -- [seasons=10]   (fewer seasons → noisier league-leader maxima)
+ *   npm run calibrate -- 10 cs          the same seasons played by the C# engine: the figures should be the same too
  */
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { advanceToEndOfSeason, generateLeague, overall, standings, type GameSummary, type League } from '../packages/sim-core/src/index';
 
 export interface Target {
@@ -239,7 +245,15 @@ if (isMain) {
   const n = Number(process.argv[2] ?? 10);
   const leagues: League[] = [];
   const t0 = Date.now();
-  for (let i = 0; i < n; i++) {
+  if (process.argv[3] === 'cs') {
+    const dir = mkdtempSync(join(tmpdir(), 'calibrate-'));
+    try {
+      execFileSync('dotnet', ['run', '-c', 'Release', '--project', fileURLToPath(new URL('../season/harness', import.meta.url)), '--', 'calibrate', dir, String(n)], { stdio: 'inherit' });
+      for (let i = 0; i < n; i++) leagues.push(JSON.parse(readFileSync(join(dir, `${i}.json`), 'utf8')) as League);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  } else for (let i = 0; i < n; i++) {
     const L = generateLeague({ seed: 1000 + i });
     advanceToEndOfSeason(L);
     leagues.push(L);

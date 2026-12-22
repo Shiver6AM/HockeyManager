@@ -143,7 +143,7 @@ export function slotBonusOf(roles: Record<Role, number>, slot: Slot, situation: 
   for (const r of basis) m += roles[r];
   m /= basis.length;
   let v2 = 0;
-  for (const r of basis) v2 += (roles[r] - m) ** 2;
+  for (const r of basis) v2 += (roles[r] - m) * (roles[r] - m);
   const spread = Math.max(0.3, Math.min(2, Math.sqrt(v2 / basis.length) / C.slotSdRef[situation]));
   const v = C.slotK * (roles[slot.role] - m - C.slotCenter[situation] * spread);
   return Math.max(-C.slotCap, Math.min(C.slotCap, v));

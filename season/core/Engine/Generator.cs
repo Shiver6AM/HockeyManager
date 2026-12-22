@@ -5,8 +5,7 @@ using System.Linq;
 namespace HockeyGM.Season
 {
     /// <summary>
-    /// Made-up players. The twin of the player half of sim-core's generate.ts. (New leagues come with stage S4, once staff and
-    /// finances are here.)
+    /// Made-up players. The twin of the player half of sim-core's generate.ts; <see cref="LeagueMaker"/> has the other.
     /// </summary>
     public static class Generator
     {
@@ -43,6 +42,9 @@ namespace HockeyGM.Season
         private static readonly double[] NationalityWeights = Names.Pools.Select(p => p.Weight).ToArray();
         private static readonly double[] Ages = { 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37 };
         private static readonly double[] AgeWeights = { 1, 3, 5, 7, 9, 10, 10, 10, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0.5 };
+
+        /// <summary>Where someone's name is from.</summary>
+        internal static Names.Pool NamePool(Rng rng) => Names.Pools[rng.Weighted(NationalityWeights)];
 
         /// <summary>A playing style for a level: role players dominate the bottom of the league and are almost never stars. Null for goalies.</summary>
         public static string? ArchetypeFor(Rng rng, string pos, double level)
@@ -114,7 +116,7 @@ namespace HockeyGM.Season
         {
             var age = forcedAge ?? Ages[rng.Weighted(AgeWeights)];
             var overall = Js.Round(Js.Clamp(target + AgeAdjustment(age), 40, 97));
-            var names = Names.Pools[rng.Weighted(NationalityWeights)];
+            var names = NamePool(rng);
             var p = new Player { FirstName = rng.Pick(names.First), LastName = rng.Pick(names.Last), Nationality = names.Nationality, Pos = pos, BirthYear = season - age };
             if (pos == "G")
             {

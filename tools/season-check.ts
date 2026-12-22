@@ -3,14 +3,17 @@
  *
  *   npm run season:check                      leagues played here, at every stage of a year
  *   npm run season:check -- my-league.json    a league of your own (League settings → Download league data)
+ *   npm run season:check -- years 10          ten years of a few leagues (some minutes); or describe them yourself, as in
+ *                                             tools/season-years.ts: years "12 3 fantasy managed" "13 1 season"
  *
  * Stage S1: a document has to survive being read and written back by the C# engine without a character changing.
  * Stage S2: both play the games of whole seasons (tools/season-games.ts), and every box score, play-by-play, lineup and
  * injury has to be the same.
+ * Stage S3: both make leagues and play whole years of them, managers' doings and refusals included (tools/season-years.ts).
  * The documents are compared in canonical form (see season-types.ts), so fields may be in another order, but the keys
  * of maps may not.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -57,7 +60,44 @@ function* leagues(): Generator<[string, League]> {
   yield ['second-season', L];
 }
 
-function main(): void {
+/** Leagues whose years are compared: between them, every way to start one and everything a manager or commissioner can set. */
+const YEARS = ['21 1 season', '22 1 draft managed clock', '23 1 fantasy managed season', '24 1 managed review sliders'];
+
+/** Play a league's years in both engines side by side. True if every step was the same. */
+async function sameYears(spec: string, dir: string): Promise<boolean> {
+  const file = join(dir, `years-${spec.replace(/\W+/g, '-')}`);
+  const play = (cmd: string, args: string[]) =>
+    new Promise<void>((done) => {
+      const p = spawn(cmd, args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
+      p.on('close', () => done());
+    });
+  const both = async (ext: string, ...step: string[]) => {
+    const names = [`${file}.ts.${ext}`, `${file}.cs.${ext}`];
+    await Promise.all([
+      play(process.execPath, ['--import', 'tsx', 'tools/season-years.ts', names[0], spec, ...step]),
+      play('dotnet', ['season/.build/season-harness/bin/Release/net8.0/season-harness.dll', 'years', names[1], spec, ...step]),
+    ]);
+    return names.map((n) => (existsSync(n) ? readFileSync(n, 'utf8') : ''));
+  };
+  const clock = Date.now();
+  const [ours, theirs] = (await both('txt')).map((x) => x.split('\n'));
+  const i = ours.findIndex((x, n) => x !== theirs[n]);
+  const finished = ours[ours.length - 2]?.startsWith('end\t');
+  if (i < 0 && finished && ours.length === theirs.length) {
+    console.log(`years "${spec}": ${ours.length - 1} steps, all the same (${((Date.now() - clock) / 1000).toFixed(0)} s)`);
+    return true;
+  }
+  const step = (ours[i] || theirs[i] || '').split('\t')[0];
+  if (!step) console.log(`years "${spec}": stopped after ${ours.length - 1} steps here and ${theirs.length - 1} there`);
+  else {
+    // The hashes only say which step: both play up to it again for what it says.
+    const [a, b] = await both('json', step);
+    console.log(`years "${spec}": the first difference is at ${step}, ${a && b ? firstDifference(JSON.parse(a), JSON.parse(b)) ?? 'the same, written differently' : 'which only one of them reached'}`);
+  }
+  return false;
+}
+
+async function main(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'season-check-'));
   try {
     const wanted = new Map<string, string>();
@@ -68,7 +108,15 @@ function main(): void {
       writeFileSync(path, text);
       wanted.set(path, text);
     };
-    const files = process.argv.slice(2);
+    const only = process.argv[2] === 'years' ? process.argv.slice(3) : null;
+    const files = only ? [] : process.argv.slice(2);
+    if (only) {
+      execFileSync('dotnet', ['build', '-c', 'Release', '-v', 'q', '--nologo', join(root, 'season/harness')], { stdio: 'inherit' });
+      const n = Number(only[0]);
+      const specs = only.length > 1 || Number.isNaN(n) ? only : ['31 # managed', '32 # season', '33 # managed clock review draft'].map((s) => s.replace('#', String(n)));
+      if (!(await Promise.all(specs.map((s) => sameYears(s, dir)))).every(Boolean)) process.exitCode = 1;
+      return;
+    }
     for (const [i, f] of files.entries()) {
       const b = readFileSync(f);
       add(`${i + 1}-${basename(f).replace(/\W+/g, '-')}`, JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')));
@@ -120,6 +168,7 @@ function main(): void {
         console.log(`${basename(path)}: ${wrong ? `the first difference is at ${wrong}` : `${L.schedule.length} games, all the same (${((Date.now() - clock) / 1000).toFixed(1)} s here)`}`);
         failed ||= !!wrong;
       }
+      if (!(await Promise.all(YEARS.map((s) => sameYears(s, dir)))).every(Boolean)) failed = true;
     }
     if (failed || same < wanted.size) process.exitCode = 1;
   } finally {
@@ -127,4 +176,4 @@ function main(): void {
   }
 }
 
-if (process.argv[1]?.endsWith('season-check.ts')) main();
+if (process.argv[1]?.endsWith('season-check.ts')) await main();

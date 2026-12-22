@@ -46,7 +46,7 @@ npm run contract:types               # after editing match/contract/match.schema
 cd match && dotnet test              # C# match core (needs the .NET 8 SDK)
 cd season && dotnet test HockeyGM.Season.sln   # C# season engine
 npm run season:types && npm run season:fixtures   # after changing a type a league document uses
-npm run season:check                 # both season engines on the same leagues, and two seasons of games
+npm run season:check                 # both season engines on the same leagues: documents, games, and whole years with managers
 npm run season:fixtures              # after any change to the sim, once its C# twin in season/core/Engine has it too
 # Unity tests (editor closed): Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -testResults <xml>
 npm run match -- batch match/fixtures --out <dir>   # play setups headless with the C# core
