@@ -10,6 +10,7 @@
  * swing, breakouts and busts (`developPlayer`). The two add up to what a
  * summer alone used to give.
  */
+import { exp as detExp } from './detmath';
 import { clamp, deriveSeed, Rng } from './rng';
 import { age, ARCHETYPE_CEILING, goalieQuality, overall, skaterOverall } from './ratings';
 import { coachDevMultiplier } from './staff';
@@ -214,7 +215,7 @@ export function retirementChance(p: Player, newAge: number, signed: boolean): nu
   else base = 0.05 + (effAge - 33) * 0.11 + (effAge >= 40 ? 0.15 : 0);
   // How far above (or below) a replacement-level player he is, in tens of rating points.
   const serviceable = (ovr - 66) / 10;
-  let pr = base * Math.exp(-0.9 * serviceable);
+  let pr = base * detExp(-0.9 * serviceable);
   if (!signed && effAge >= 30) pr += 0.25;
   if (effAge >= 41) pr = Math.max(pr, 0.3);
   return clamp(pr, 0, 0.97);

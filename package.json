@@ -18,6 +18,9 @@
     "export-match": "tsx tools/export-match.ts",
     "check-match": "tsx tools/check-match.ts",
     "ice": "tsx tools/pack-ice.ts",
+    "season:types": "tsx tools/season-types.ts",
+    "season:fixtures": "tsx tools/season-fixtures.ts",
+    "season:check": "tsx tools/season-check.ts",
     "match": "dotnet run --project match/harness --"
   },
   "devDependencies": {

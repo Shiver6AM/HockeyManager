@@ -16,6 +16,7 @@
  * favor it by a small margin, and never one that breaks its cap or leaves it
  * without enough players at a position.
  */
+import { pow as detPow } from './detmath';
 import { CONTRACT_MAX } from './farm';
 import { capRoom, capSeason, marketValue, ROSTER_MAX, SUMMER_ROSTER_MAX } from './contracts';
 import { scoutedPotential } from './draft';
@@ -143,11 +144,11 @@ export function pickValue(league: League, forTeam: Team, key: string): number {
   const slot = live ? live.overall - (round - 1) * Object.keys(league.teams).length : projectedSlot(league, originalTeam);
   const expectedSlot = yearsOut === 0 || live ? slot : 16.5 + (slot - 16.5) * 0.4;
   let v: number;
-  if (round === 1) v = 110 + 340 * Math.pow((33 - expectedSlot) / 32, 2.2);
+  if (round === 1) v = 110 + 340 * detPow((33 - expectedSlot) / 32, 2.2);
   else if (round === 2) v = 55;
   else if (round === 3) v = 28;
   else v = 10;
-  v *= Math.pow(TRADE.futureDiscount, yearsOut);
+  v *= detPow(TRADE.futureDiscount, yearsOut);
   const strategy = forTeam.controller.kind === 'ai' ? forTeam.controller.strategy : 'balanced';
   if (strategy === 'rebuild') v *= 1.3;
   if (strategy === 'contend') v *= 0.8;
@@ -167,7 +168,7 @@ export function playerValue(league: League, forTeam: Team, p: Player): number {
     const upside = Math.max(0, scoutedPotential(league, forTeam.id, p) - ovr);
     eff += upside * (a <= 21 ? 0.6 : 0.4) * (strategy === 'contend' ? 0.5 : strategy === 'rebuild' ? 1.2 : 1);
   }
-  let v = Math.pow(Math.max(0, eff - 55), 1.8);
+  let v = detPow(Math.max(0, eff - 55), 1.8);
   if (a >= 34) v *= strategy === 'contend' ? 0.8 : 0.55;
   else if (a >= 31) v *= strategy === 'contend' ? 0.95 : strategy === 'rebuild' ? 0.65 : 0.85;
   // Contract: cheap good players are gold; overpaid ones cost value.

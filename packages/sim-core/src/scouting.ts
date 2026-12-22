@@ -16,6 +16,7 @@
  * on his ceiling converges on the truth. Every team's errors are its own, and
  * AI teams draft on what their scouts saw too.
  */
+import { exp as detExp } from './detmath';
 import { NAME_POOLS } from './names';
 import { leagueRegion, MINOR_LEAGUES, minorLeagueOf, REGIONS, type Region } from './leagues';
 import { clamp, deriveSeed, Rng } from './rng';
@@ -413,7 +414,7 @@ export function scoutCeiling(skill: number): number {
 
 /** One scout's read: how far he's got toward his own ceiling. */
 export function scoutRead(skill: number, points: number): number {
-  return scoutCeiling(skill) * (1 - Math.exp(-points / SCOUTING.K));
+  return scoutCeiling(skill) * (1 - detExp(-points / SCOUTING.K));
 }
 
 /** Readings that each miss some of what the others catch, together. */
@@ -462,7 +463,7 @@ export function scoutConfidence(league: League, teamId: TeamId, p: Player): numb
   if (!st) return 0;
   const r = playerRegion(league, p);
   const pp = st.playerPoints?.[p.id] ?? 0;
-  const focused = pp ? SCOUTING.targetCeiling * (1 - Math.exp(-pp / SCOUTING.K)) : 0;
+  const focused = pp ? SCOUTING.targetCeiling * (1 - detExp(-pp / SCOUTING.K)) : 0;
   return combine([...regionReads(st, r), focused]);
 }
 

@@ -16,6 +16,7 @@
  * Every random choice is seeded from the league seed, so results depend only on
  * the seed and on what the human managers decided.
  */
+import { exp as detExp } from './detmath';
 import { offseasonScouts } from './scouting';
 import { assignToFarm, needsWaivers } from './waivers';
 import { proSeasons } from './prospects';
@@ -748,7 +749,7 @@ function aiBids(league: League, rng: Rng, day: number) {
     const candidates = freeAgents(league).filter((p) => !mine[p.id] && needs.includes(group(p)) && (os.freeAgentAsks[p.id]?.salary ?? Infinity) <= room);
     const pool: Player[] = [];
     while (pool.length < 6 && candidates.length) {
-      const i = rng.weighted(candidates.map((p) => Math.exp((overall(p) - 65) / 6)));
+      const i = rng.weighted(candidates.map((p) => detExp((overall(p) - 65) / 6)));
       pool.push(candidates.splice(i, 1)[0]);
     }
     let made = out.length;

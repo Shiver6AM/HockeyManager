@@ -1,0 +1,7 @@
+{
+  "name": "com.hockeygm.season",
+  "version": "0.1.0",
+  "displayName": "HockeyGM Season Engine",
+  "description": "The season engine: plain C# with no Unity code, shared with the dotnet build in season/core.",
+  "unity": "6000.3"
+}
