@@ -85,6 +85,24 @@ namespace HockeyGM.Match.Tests
             var checks = Run(m, ai, 3 * 20 * 60 * CoreInfo.TickRate + 20 * 60 * 2);
             _out.WriteLine(checks.ToString());
             AssertHealthy(checks);
+            AssertHumanLike(m, checks);
+        }
+
+        /// <summary>
+        /// Stage 6's checks: not robotically perfect (passes and shots succeed at NHL-like rates),
+        /// no ping-pong (possessions last a sensible time), not stuck on the boards.
+        /// </summary>
+        internal void AssertHumanLike(Sim.Match m, AiChecks c)
+        {
+            var shots = m.Home.Shots + m.Away.Shots;
+            var goals = m.Home.Score + m.Away.Score - (m.ShootoutWinner.HasValue ? 1 : 0);
+            var shPct = shots == 0 ? 0 : (double)goals / shots;
+            _out.WriteLine($"shots {shots}, goals {goals}, shooting {shPct:P1}");
+            Assert.True(c.PassCompletion > 0.5 && c.PassCompletion < 0.92, $"pass completion: {c}");
+            Assert.True(shots > 25 && shots < 110, $"shots: {shots}");
+            Assert.True(shPct > 0.03 && shPct < 0.2, $"shooting: {shPct:P1}");
+            Assert.True(c.SecondsPerPossession > 3 && c.SecondsPerPossession < 30, $"ping-pong or never giving it up: {c}");
+            Assert.True(c.CornerShare < 0.25, $"stuck in the corners: {c}");
         }
 
         internal static void AssertHealthy(AiChecks c)
@@ -150,6 +168,9 @@ namespace HockeyGM.Match.Tests
             return c;
         }
 
+        /// <summary>The stage 5 layers alone: these scenarios test positioning, so carriers just carry and nobody pokes or hits.</summary>
+        private static TeamAI Positioning(Sim.Match m) => new TeamAI(m) { PuckDecisions = false, DefensivePlays = false };
+
         private static void AssertRolesFilledOnce(Sim.Match m, TeamAI ai, Side side)
         {
             var roles = m.OnIce(side).Where(p => !p.IsGoalie).Select(p => ai.RoleOf(p.Index, side)).ToList();
@@ -173,7 +194,7 @@ namespace HockeyGM.Match.Tests
             var (m, who) = Stage(
                 new[] { (-20.0, 8.0), (-18.0, -6.0), (-12.0, 2.0) }, new[] { (-GL - 1.5, 0.5), (-22.0, -4.0) },
                 new[] { (-15.0, 5.0), (-6.0, -4.0), (2.0, 0.0) }, new[] { (8.0, 6.0), (10.0, -6.0) }, "HD0");
-            var ai = new TeamAI(m);
+            var ai = Positioning(m);
             var carrier = who["HD0"];
             var c = Play(m, ai, 30);
             Assert.Equal(Situation.Breakout, ai.Brain(Side.Home).Situation);
@@ -197,7 +218,7 @@ namespace HockeyGM.Match.Tests
             var (m, who) = Stage(
                 new[] { (2.0, 9.0), (3.0, -8.0), (-1.0, 1.0) }, new[] { (-4.0, 3.0), (-10.0, -4.0) },
                 new[] { (12.0, 5.0), (10.0, -5.0), (5.0, 0.0) }, new[] { (18.0, 6.0), (18.0, -6.0) }, "HD0");
-            var ai = new TeamAI(m);
+            var ai = Positioning(m);
             Play(m, ai, 15);
             Assert.Equal(Situation.Regroup, ai.Brain(Side.Home).Situation);
             Assert.Equal(Situation.NeutralDefence, ai.Brain(Side.Away).Situation);
@@ -222,7 +243,7 @@ namespace HockeyGM.Match.Tests
             var (m, who) = Stage(
                 new[] { (14.0, 6.0), (12.0, -6.0), (6.0, 0.0) }, new[] { (0.0, 6.0), (-2.0, -5.0) },
                 new[] { (GL + 1.5, 8.0), (20.0, -4.0), (16.0, 2.0) }, new[] { (22.0, -6.0), (18.0, 6.0) }, "AF0");
-            var ai = new TeamAI(m);
+            var ai = Positioning(m);
             var carrier = who["AF0"];
             Play(m, ai, 15);
             Assert.Equal(Situation.Forecheck, ai.Brain(Side.Home).Situation);
@@ -247,7 +268,7 @@ namespace HockeyGM.Match.Tests
             var (m, who) = Stage(
                 new[] { (-14.0, 6.0), (-18.0, -4.0), (-10.0, 0.0) }, new[] { (-22.0, 3.0), (-22.0, -3.0) },
                 new[] { (-17.0, 10.0), (-22.0, -6.0), (-12.0, 3.0) }, new[] { (-9.0, 8.0), (-9.0, -7.0) }, "AF0");
-            var ai = new TeamAI(m);
+            var ai = Positioning(m);
             Play(m, ai, 15);
             Assert.Equal(Situation.DefensiveZone, ai.Brain(Side.Home).Situation);
             Assert.Equal(Situation.OffensiveZone, ai.Brain(Side.Away).Situation);
@@ -274,7 +295,7 @@ namespace HockeyGM.Match.Tests
             // The person plays the home forward nearest the carrier and stands still: the AI must
             // not send a second skater to the puck, and must keep his role while he's there.
             var you = m.OnIce(Side.Home).Where(p => !p.IsGoalie).OrderBy(p => Vec2.Distance(p.Position, who["AF0"].Position)).First();
-            var ai = new TeamAI(m);
+            var ai = Positioning(m);
             ai.SetHuman(Side.Home, you.Index);
             var c = Play(m, ai, 120);
             AssertRolesFilledOnce(m, ai, Side.Home);
@@ -290,9 +311,187 @@ namespace HockeyGM.Match.Tests
         {
             var setup = Fixtures.Setup(Fixtures.Regular);
             using var ms = new System.IO.MemoryStream();
-            var outcome = Recording.MatchRunner.Play(setup, new IInputSource[] { new TeamAI(setup), new PlaceholderDirector(setup.Seed) }, ms);
+            var outcome = Recording.MatchRunner.Play(setup, new IInputSource[] { new TeamAI(setup) }, ms);
             var replay = Recording.MatchRunner.Replay(new System.IO.MemoryStream(ms.ToArray()));
             Assert.Equal(outcome.FinalHash, replay.FinalHash);
+        }
+    }
+}
+
+namespace HockeyGM.Match.Tests
+{
+    /// <summary>Stage 6: puck decisions, defensive plays, shots and the basic goalie.</summary>
+    public class PuckPlayTests
+    {
+        private readonly ITestOutputHelper _out;
+        public PuckPlayTests(ITestOutputHelper output) => _out = output;
+
+        private const double GL = RinkGeometry.GoalLineX;
+
+        /// <summary>A live match with goalies in, every skater parked on the far boards and the puck given to one.</summary>
+        private static (Sim.Match m, PlayerState carrier) Setup(Vec2 at, double facing = 0)
+        {
+            var m = Ready();
+            var c = Skater(m, Side.Home);
+            Place(c, at, facing);
+            Give(m, c);
+            return (m, c);
+        }
+
+        private static void Run(Sim.Match m, TeamAI ai, int ticks, Func<bool>? until = null)
+        {
+            for (var t = 0; t < ticks && m.Phase == MatchPhase.Play; t++)
+            {
+                var input = new TickInput();
+                ai.Produce(m, input);
+                m.Step(input);
+                if (until?.Invoke() == true) return;
+            }
+        }
+
+        [Fact]
+        public void ABreakawayEndsInAShot()
+        {
+            var shots = 0;
+            for (var k = 0; k < 10; k++)
+            {
+                var (m, c) = Setup(new Vec2(BL(), 2.0 - 0.4 * k));
+                var ai = new TeamAI(m.Players.Count, (uint)k);
+                Run(m, ai, 6 * CoreInfo.TickRate, () => m.Home.ShotAttempts > 0);
+                if (m.Home.ShotAttempts > 0) shots++;
+                else _out.WriteLine($"no shot: {string.Join(", ", ai.Picks.Select(kv => kv.Key + " " + kv.Value))}, carrier {m.Puck.Carrier} at {m.Puck.Position.XY}, phase {m.Phase} {m.Stoppage}");
+            }
+            Assert.True(shots >= 9, $"{shots} of 10 breakaways got a shot off");
+        }
+
+        private static double BL() => RinkGeometry.BlueLineX + 1;
+
+        [Fact]
+        public void APinnedCarrierGetsRidOfIt()
+        {
+            // Home carrier in his own corner with two forecheckers on him: no holding it forever.
+            var held = new List<int>();
+            for (var k = 0; k < 10; k++)
+            {
+                var (m, c) = Setup(new Vec2(-GL - 1, -9), Math.PI);
+                var f1 = Skater(m, Side.Away, 0);
+                var f2 = Skater(m, Side.Away, 1);
+                Place(f1, new Vec2(-GL + 1.5, -8), Math.PI);
+                Place(f2, new Vec2(-GL + 4, -4), Math.PI);
+                var ai = new TeamAI(m.Players.Count, (uint)(100 + k));
+                var ticks = 0;
+                Run(m, ai, 8 * CoreInfo.TickRate, () => { ticks++; return m.Puck.Carrier != c.Index; });
+                held.Add(ticks);
+            }
+            _out.WriteLine(string.Join(", ", held));
+            Assert.True(held.Count(t => t < 6 * CoreInfo.TickRate) >= 8, "held it: " + string.Join(", ", held));
+        }
+
+        [Fact]
+        public void ADefenderOnTheCarrierPlaysTheBodyOrTheStick()
+        {
+            var plays = 0;
+            for (var k = 0; k < 10; k++)
+            {
+                var (m, c) = Setup(new Vec2(-5, 8));
+                var d = Skater(m, Side.Away, 3);
+                Place(d, new Vec2(2, 7), Math.PI);
+                var ai = new TeamAI(m.Players.Count, (uint)(200 + k));
+                ai.SetHuman(Side.Home, c.Index); // the carrier just skates up the wall
+                var played = false;
+                for (var t = 0; t < 5 * CoreInfo.TickRate && m.Phase == MatchPhase.Play && !played; t++)
+                {
+                    var input = new TickInput();
+                    ai.Produce(m, input);
+                    input.SetIntent(c.Index, SkaterIntent.Skate(new Vec2(1, 0), 0.6));
+                    m.Step(input);
+                    played = m.Players.Any(p => p.Side == Side.Away && (p.Action == ActionKind.PokeCheck || p.Action == ActionKind.StickLift || p.Action == ActionKind.BodyCheck));
+                }
+                if (played) plays++;
+            }
+            Assert.True(plays >= 8, $"{plays} of 10");
+        }
+
+        /// <summary>Wrist shots from the slot, one at a time, against this goalie: the share stopped.</summary>
+        private double SavePct(double goalie, int shots)
+        {
+            var saves = 0;
+            var total = 0;
+            var m = Ready(s =>
+            {
+                foreach (var g in s.Away.Players.Where(p => p.Goalie != null))
+                {
+                    g.Goalie!.Reflexes = goalie;
+                    g.Goalie.Positioning = goalie;
+                }
+            });
+            var c = Skater(m, Side.Home);
+            for (var k = 0; k < shots; k++)
+            {
+                if (m.Phase != MatchPhase.Play) while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
+                foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie)) Place(p, new Vec2(-20, -RinkGeometry.HalfWidth + 1.5));
+                Place(c, new Vec2(GL - 8, (k % 5 - 2) * 1.0));
+                Give(m, c);
+                var before = m.Home.Shots;
+                var goals = m.Home.Score;
+                var aim = (new Vec2(GL, (k % 2 == 0 ? 0.6 : -0.6)) - c.Blade).Normalized();
+                var fire = new TickInput();
+                fire.SetIntent(c.Index, SkaterIntent.Idle.WithAction(ActionKind.WristShot, aim, 0.3));
+                m.Step(fire);
+                for (var t = 0; t < 120 && m.Phase == MatchPhase.Play && (m.Shot.Active || m.Puck.Carrier == c.Index); t++)
+                {
+                    var none = new TickInput();
+                    none.SetIntent(c.Index, SkaterIntent.Idle);
+                    m.Step(none);
+                }
+                if (m.Home.Shots > before) total++;
+                if (m.Home.Shots > before && m.Home.Score == goals) saves++;
+                if (m.IsOver) break;
+            }
+            return total == 0 ? 0 : (double)saves / total;
+        }
+
+        [Fact]
+        public void ABetterGoalieStopsMore()
+        {
+            var good = SavePct(95, 250);
+            var poor = SavePct(45, 250);
+            _out.WriteLine($"good {good:P1}, poor {poor:P1}");
+            Assert.True(good > poor + 0.03, $"good {good:P1}, poor {poor:P1}");
+            Assert.InRange(good, 0.7, 0.98);
+        }
+
+        [Fact]
+        public void ShotQualityFallsWithDistanceAndRisesWithTrafficAndMovement()
+        {
+            double Q(double d, double a = 0, int screens = 0, double off = 0, bool reb = false) => ShotQuality.Chance(d, a, 36, screens, off, reb, 70, 70, 70);
+            Assert.True(Q(4) > Q(10) && Q(10) > Q(20));
+            Assert.True(Q(8, 0.2) > Q(8, 1.2));
+            Assert.True(Q(10, 0, 1) > Q(10));
+            Assert.True(Q(10, 0, 0, 1.0) > Q(10));
+            Assert.True(Q(10, 0, 0, 0, true) > Q(10));
+            Assert.InRange(Q(25), 0.005, 0.05);
+        }
+
+        [Fact]
+        public void TheGoalieHoldsTheAngle()
+        {
+            var m = Ready();
+            var g = m.Players[m.Away.Goalie];
+            var net = RinkGeometry.Net(m.AttackSign(Side.Home));
+            foreach (var y in new[] { -8.0, -3.0, 0.0, 4.0, 9.0 })
+            {
+                var puck = new Vec2(GL - 9, y);
+                var spot = m.GoalieSpot(g, puck);
+                // On the line from the middle of the net to the puck, in front of the goal line.
+                var toPuck = (puck - net.GoalCentre).Normalized();
+                var toSpot = (spot - net.GoalCentre).Normalized();
+                Assert.True(Vec2.Dot(toPuck, toSpot) > 0.999, $"y {y}: {spot}");
+                Assert.True(spot.X < GL, $"y {y}: {spot}");
+            }
+            // Behind the net he hugs the post on the puck's side.
+            var behind = m.GoalieSpot(g, new Vec2(GL + 2, 3));
+            Assert.True(behind.Y > 0.3 && behind.X < GL, $"{behind}");
         }
     }
 }

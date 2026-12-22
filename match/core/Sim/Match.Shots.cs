@@ -1,0 +1,479 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Rink;
+
+namespace HockeyGM.Match.Sim
+{
+    /// <summary>How a goalie stopped a shot, from where it was aimed.</summary>
+    public enum SaveKind : byte
+    {
+        None,
+        Glove,
+        Blocker,
+        Pad,
+        Butterfly,
+        Stick,
+    }
+
+    /// <summary>The shot in flight, from release until it's saved, blocked, missed or scored.</summary>
+    public sealed class ShotState
+    {
+        public bool Active;
+        public int Shooter = -1;
+        public Side Side;
+        public int Tick;
+        public Vec2 From;
+        public double Speed;
+        /// <summary>Its path (without bodies) ends in the net.</summary>
+        public bool OnNet;
+        /// <summary>Where it would cross the goal line: across (y) and up (z).</summary>
+        public double TargetY, TargetZ;
+        /// <summary>Decided at release from quality and ratings: it beats the goalie.</summary>
+        public bool Beats;
+        public SaveKind Save;
+        public bool Rebound;
+        /// <summary>Chance it goes in, from <see cref="ShotQuality"/>.</summary>
+        public double Chance;
+
+        public void Write(BinaryWriter w)
+        {
+            w.Write(Active);
+            w.Write(Shooter);
+            w.Write((byte)Side);
+            w.Write(Tick);
+            w.Write(From.X);
+            w.Write(From.Y);
+            w.Write(Speed);
+            w.Write(OnNet);
+            w.Write(TargetY);
+            w.Write(TargetZ);
+            w.Write(Beats);
+            w.Write((byte)Save);
+            w.Write(Rebound);
+            w.Write(Chance);
+        }
+
+        public void Read(BinaryReader r)
+        {
+            Active = r.ReadBoolean();
+            Shooter = r.ReadInt32();
+            Side = (Side)r.ReadByte();
+            Tick = r.ReadInt32();
+            From = new Vec2(r.ReadDouble(), r.ReadDouble());
+            Speed = r.ReadDouble();
+            OnNet = r.ReadBoolean();
+            TargetY = r.ReadDouble();
+            TargetZ = r.ReadDouble();
+            Beats = r.ReadBoolean();
+            Save = (SaveKind)r.ReadByte();
+            Rebound = r.ReadBoolean();
+            Chance = r.ReadDouble();
+        }
+    }
+
+    /// <summary>
+    /// The chance a shot on net goes in: distance, angle, speed, screens, the goalie having to move
+    /// across, rebounds, the shooter's shooting and the goalie's reflexes and positioning. Save
+    /// outcomes come from this, not from geometry alone (playable-games-plan, "Goalie too good or
+    /// too bad"). The AI reads the same estimate to decide whether to shoot.
+    /// </summary>
+    public static class ShotQuality
+    {
+        /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
+        public const double Scale = 0.36;
+
+        public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
+            double shooting, double goalieReflexes, double goaliePositioning)
+        {
+            var q = Scale * (0.03 + 0.42 * Math.Exp(-distance / 4.5));
+            q *= Math.Pow(Math.Max(0.25, Math.Cos(angle)), 0.7);
+            q *= Math.Pow(Math.Max(10, speed) / 36.0, 1.2);
+            q *= 1 + 0.6 * Math.Min(2, screens);
+            q *= 1 + 1.2 * Math.Min(1, goalieOff / 1.2);
+            if (rebound) q *= 1.8;
+            q *= 0.8 + 0.4 * ActionSpec.Scale(shooting);
+            q *= 1.3 - 0.6 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
+            return Math.Max(0.005, Math.Min(0.7, q));
+        }
+
+        /// <summary>Distance (m) and angle off the net's axis (radians) of a spot from a net.</summary>
+        public static (double Distance, double Angle) Geometry(Vec2 from, NetGeometry net)
+        {
+            var d = from - net.GoalCentre;
+            var u = Vec2.Dot(d, net.Facing);
+            return (d.Length, Math.Atan2(Math.Abs(d.Y), Math.Max(0.01, u)));
+        }
+    }
+
+    public sealed partial class Match
+    {
+        public ShotState Shot { get; } = new ShotState();
+        /// <summary>Tick of the last save, for rebounds.</summary>
+        private int _lastSave = int.MinValue / 2;
+        /// <summary>The last three players of the team in possession to touch the puck, latest first (-1 for none).</summary>
+        private readonly int[] _touches = { -1, -1, -1 };
+
+        /// <summary>A shot stays live this long at most.</summary>
+        public const int ShotTicks = 90;
+        /// <summary>A shot within this many ticks of a save is a rebound.</summary>
+        public const int ReboundTicks = 90;
+        /// <summary>A goalie holding the puck this long freezes it.</summary>
+        public const int FreezeTicks = 30;
+
+        public IReadOnlyList<int> Touches => _touches;
+
+        private void WriteShots(BinaryWriter w)
+        {
+            Shot.Write(w);
+            w.Write(_lastSave);
+            foreach (var t in _touches) w.Write(t);
+        }
+
+        private void ReadShots(BinaryReader r)
+        {
+            Shot.Read(r);
+            _lastSave = r.ReadInt32();
+            for (var i = 0; i < _touches.Length; i++) _touches[i] = r.ReadInt32();
+        }
+
+        /// <summary>Someone played the puck: keep the possession's touch history for assists.</summary>
+        private void Touched(PlayerState p)
+        {
+            if (_touches[0] >= 0 && _players[_touches[0]].Side != p.Side) ClearTouches();
+            if (_touches[0] == p.Index) return;
+            _touches[2] = _touches[1];
+            _touches[1] = _touches[0];
+            _touches[0] = p.Index;
+        }
+
+        private void ClearTouches()
+        {
+            _touches[0] = _touches[1] = _touches[2] = -1;
+        }
+
+        private NetGeometry NetAttackedBy(Side side) => RinkGeometry.Net(AttackSign(side));
+
+        /// <summary>A shot just left the stick: count the attempt, see whether it's on net, and decide it.</summary>
+        private void StartShot(PlayerState p)
+        {
+            EndShot(); // a shot still live (a quick rebound) is over
+            var team = Team(p.Side);
+            team.ShotAttempts++;
+            p.Attempts++;
+            var net = NetAttackedBy(p.Side);
+            Shot.Active = true;
+            Shot.Shooter = p.Index;
+            Shot.Side = p.Side;
+            Shot.Tick = Tick;
+            Shot.From = Puck.Position.XY;
+            Shot.Speed = Puck.Velocity.Length;
+            Shot.Save = SaveKind.None;
+            Shot.Rebound = Tick - _lastSave < ReboundTicks;
+
+            // Where would it cross the goal line with nobody in the way?
+            var pos = Puck.Position;
+            var vel = Puck.Velocity;
+            var inNet = false;
+            Shot.OnNet = false;
+            for (var t = 0; t < ShotTicks && !inNet; t++)
+            {
+                var before = pos;
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                if (inNet)
+                {
+                    Shot.OnNet = (before.X - net.GoalCentre.X) * net.Sign < 0.5; // in through the mouth, not round the back
+                    Shot.TargetY = before.Y;
+                    Shot.TargetZ = Math.Max(0, Math.Min(NetGeometry.Height, before.Z));
+                }
+                if ((c & PuckContact.OutOfPlay) != 0 || vel.Length < 2) break;
+            }
+
+            var goalie = GoalieFacing(p.Side);
+            if (!Shot.OnNet)
+            {
+                Shot.Beats = false;
+                Shot.Chance = 0;
+                return;
+            }
+            if (goalie == null)
+            {
+                Shot.Beats = true;
+                Shot.Chance = 1;
+                return;
+            }
+            Shot.Chance = Chance(p, goalie);
+            Shot.Beats = _rng.Chance(Shot.Chance);
+            Shot.Save = Shot.Beats ? SaveKind.None : SaveType(goalie, Shot.TargetY, Shot.TargetZ);
+        }
+
+        /// <summary>The goalie in the net this side attacks, or null if it's empty.</summary>
+        private PlayerState? GoalieFacing(Side shooterSide)
+        {
+            var g = _players[Opponent(shooterSide).Goalie];
+            return g.OnIce ? g : null;
+        }
+
+        /// <summary>The chance a shot from <paramref name="p"/> beats <paramref name="goalie"/>, as things stand.</summary>
+        public double Chance(PlayerState p, PlayerState goalie, Vec2? from = null, double? speed = null)
+        {
+            var at = from ?? Puck.Position.XY;
+            var net = NetAttackedBy(p.Side);
+            var (dist, angle) = ShotQuality.Geometry(at, net);
+            var screens = Screens(at, net, p);
+            var off = Vec2.Distance(goalie.Position, GoalieSpot(goalie, at));
+            var g = goalie.Setup.Goalie;
+            var v = speed ?? ActionSpec.Of(ActionKind.WristShot).ShotSpeed(p.Setup.Skater, p.Energy);
+            return ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
+                p.Setup.Skater?.Shooting ?? 50, g?.Reflexes ?? 60, g?.Positioning ?? 60);
+        }
+
+        /// <summary>Bodies (either team) between the shot and the net, near enough to the net to block the goalie's view.</summary>
+        private int Screens(Vec2 from, NetGeometry net, PlayerState shooter)
+        {
+            var n = 0;
+            var to = net.GoalCentre;
+            var d = to - from;
+            var len2 = d.LengthSquared;
+            if (len2 < 1) return 0;
+            foreach (var q in _players)
+            {
+                if (!q.OnIce || q.IsGoalie || q == shooter) continue;
+                if (Vec2.Distance(q.Position, to) > 6) continue;
+                var t = Vec2.Dot(q.Position - from, d) / len2;
+                if (t < 0.1 || t > 0.95) continue;
+                if (Vec2.Distance(from + d * t, q.Position) < 0.7) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Where a goalie wants to be: on the arc between the puck and the middle of his net, deeper
+        /// for far shots and closer to the line for near ones, or tight to a post when the puck is
+        /// behind the goal line.
+        /// </summary>
+        public Vec2 GoalieSpot(PlayerState g, Vec2 puck)
+        {
+            var net = RinkGeometry.Net(-AttackSign(g.Side));
+            var n = net.GoalCentre;
+            var d = puck - n;
+            var u = Vec2.Dot(d, net.Facing);
+            if (u < 0.3)
+            {
+                // Behind or on the goal line: hug the post on that side.
+                var postY = Math.Sign(d.Y == 0 ? 1 : d.Y) * (NetGeometry.MouthWidth / 2 - 0.25);
+                return n + net.Facing * 0.3 + new Vec2(0, postY);
+            }
+            var dist = d.Length;
+            var depth = dist < 4 ? 0.4 + 0.1 * dist : dist < 15 ? 0.8 + 0.04 * (dist - 4) : 1.25 - 0.015 * Math.Min(20, dist - 15);
+            return n + d / dist * depth;
+        }
+
+        /// <summary>Glove high on the glove side, blocker high on the other, pads low and wide, butterfly low and central, stick along the ice.</summary>
+        private SaveKind SaveType(PlayerState g, double y, double z)
+        {
+            var net = RinkGeometry.Net(-AttackSign(g.Side));
+            // The goalie faces out of the net; his left is to the left of that direction.
+            var left = new Vec2(-net.Facing.Y, net.Facing.X);
+            var gloveLeft = g.Setup.Shoots != "R"; // "shoots" is the catching hand for goalies
+            var toLeft = left.Y * y; // + toward his left
+            var gloveSide = gloveLeft ? toLeft > 0 : toLeft < 0;
+            if (z < 0.08) return SaveKind.Stick;
+            if (z > 0.55) return gloveSide ? SaveKind.Glove : SaveKind.Blocker;
+            return Math.Abs(y) > 0.4 ? SaveKind.Pad : SaveKind.Butterfly;
+        }
+
+        /// <summary>Each tick of play: is the live shot over, saved, blocked or in?</summary>
+        private void ShotTick(int bodyHit)
+        {
+            if (!Shot.Active) return;
+            if (Puck.Carrier >= 0 || Tick - Shot.Tick > ShotTicks)
+            {
+                EndShot();
+                return;
+            }
+            if (bodyHit >= 0 && bodyHit != Shot.Shooter)
+            {
+                var b = _players[bodyHit];
+                if (b.Side != Shot.Side && !b.IsGoalie)
+                {
+                    b.Blocks++;
+                    Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
+                    Shot.Active = false;
+                    return;
+                }
+            }
+            if (Shot.OnNet && !Shot.Beats && !Puck.InNet)
+            {
+                var g = GoalieFacing(Shot.Side);
+                if (g != null)
+                {
+                    var net = RinkGeometry.Net(-AttackSign(g.Side));
+                    var pastHim = Vec2.Dot(Puck.Position.XY - g.Position, net.Facing) < 0.3;
+                    if (Vec2.Distance(Puck.Position.XY, g.Position) < 1.0 || pastHim) MakeSave(g);
+                }
+            }
+        }
+
+        /// <summary>A shot that didn't go in, get blocked or get saved went wide.</summary>
+        private void EndShot()
+        {
+            if (!Shot.Active) return;
+            Shot.Active = false;
+            var shooter = _players[Shot.Shooter];
+            Emit("miss", Shot.Side, shooter.Id, rebound: Shot.Rebound, at: Shot.From);
+        }
+
+        private void MakeSave(PlayerState g)
+        {
+            var shooter = _players[Shot.Shooter];
+            Team(Shot.Side).Shots++;
+            shooter.ShotsOnGoal++;
+            g.ShotsAgainst++;
+            Shot.Active = false;
+            _lastSave = Tick;
+            Emit("shot", Shot.Side, shooter.Id, g.Id, rebound: Shot.Rebound, at: Shot.From);
+            // A save isn't possession: the shooter still gets an assist on a rebound goal.
+            Puck.LastTouch = g.Index;
+
+            var net = RinkGeometry.Net(-AttackSign(g.Side));
+            var gr = g.Setup.Goalie;
+            var control = ActionSpec.Scale(gr?.Rebounds ?? 60);
+            var front = g.Position + net.Facing * 0.45;
+            // A glove catch, or smothering a low shot, freezes it.
+            var freeze = Shot.Save == SaveKind.Glove ? _rng.Chance(0.85) : Shot.Save == SaveKind.Butterfly || Shot.Save == SaveKind.Stick ? _rng.Chance(0.15 + 0.35 * control) : _rng.Chance(0.1 + 0.2 * control);
+            if (freeze)
+            {
+                Puck.Position = new Vec3(front, 0);
+                Puck.Velocity = Vec3.Zero;
+                TakePuck(g);
+                return;
+            }
+            // A rebound: good rebound control kicks it wide to the corners, poor control leaves it in the slot.
+            var side = _rng.Chance(0.5) ? 1.0 : -1.0;
+            var spread = 0.35 + 0.9 * control + 0.25 * (_rng.Next() - 0.5); // radians off the net's axis
+            var dir = Rotate(net.Facing, side * spread);
+            var speed = Shot.Speed * (0.12 + 0.18 * (1 - control)) * (0.7 + 0.6 * _rng.Next());
+            var z = Shot.Save == SaveKind.Blocker ? 0.3 : 0.05;
+            Puck.Carrier = -1;
+            Puck.InNet = false;
+            Puck.Position = new Vec3(RinkGeometry.ClampInside(front, PuckState.Radius), 0.02);
+            Puck.Velocity = new Vec3(dir * speed, z);
+            Puck.ReleasedBy = g.Index;
+            Puck.ReleaseTicks = 15;
+        }
+
+        private static Vec2 Rotate(Vec2 v, double a) => new Vec2(v.X * Math.Cos(a) - v.Y * Math.Sin(a), v.X * Math.Sin(a) + v.Y * Math.Cos(a));
+
+        /// <summary>The puck has gone in: whose goal, who scored it, who assisted.</summary>
+        private void PuckInNet()
+        {
+            var sign = Puck.Position.X > 0 ? 1 : -1;
+            var side = AttackSign(Side.Home) == sign ? Side.Home : Side.Away;
+            var opp = Opponent(side);
+            PlayerState? scorer = null;
+            var helpers = new List<PlayerState>();
+            foreach (var t in _touches)
+            {
+                if (t < 0) continue;
+                var p = _players[t];
+                if (p.Side != side) break;
+                if (scorer == null) scorer = p;
+                else if (helpers.Count < 2) helpers.Add(p);
+            }
+            // Nobody on the scoring side touched it (an own goal): the last of them on the ice to have it scores.
+            if (scorer == null)
+            {
+                scorer = OnIce(side).Where(p => !p.IsGoalie).OrderBy(p => Vec2.Distance(p.Position, Puck.Position.XY)).FirstOrDefault();
+                helpers.Clear();
+            }
+            if (scorer == null) return;
+            var wasShot = Shot.Active && Shot.Side == side;
+            if (!wasShot)
+            {
+                // A deflection or a puck that went in off someone: still a shot on goal for the scorer.
+                Team(side).ShotAttempts++;
+                scorer.Attempts++;
+            }
+            var rebound = wasShot && Shot.Rebound;
+            Shot.Active = false;
+            var goalie = _players[opp.Goalie];
+            Team(side).Shots++;
+            scorer.ShotsOnGoal++;
+            if (goalie.OnIce)
+            {
+                goalie.ShotsAgainst++;
+                goalie.GoalsAgainst++;
+            }
+            BookGoal(side, scorer, helpers, wasShot ? Shot.From : Puck.Position.XY, goalie.OnIce ? goalie.Id : null, rebound);
+            ClearTouches();
+        }
+
+        /// <summary>Count a goal: score, scorer, assists, plus-minus, the goal log, and sudden death.</summary>
+        private void BookGoal(Side side, PlayerState scorer, List<PlayerState> helpers, Vec2 at, string? goalieId, bool rebound)
+        {
+            var team = Team(side);
+            var opp = Opponent(side);
+            team.Score++;
+            scorer.Goals++;
+            var assists = new List<string>();
+            foreach (var a in helpers)
+            {
+                if (a == scorer || assists.Contains(a.Id) || a.Side != side) continue;
+                a.Assists++;
+                assists.Add(a.Id);
+            }
+            foreach (var p in OnIce(side)) if (!p.IsGoalie) p.PlusMinus++;
+            foreach (var p in OnIce(opp.Side)) if (!p.IsGoalie) p.PlusMinus--;
+            if (!IsOvertime) team.PeriodGoals[Period - 1]++;
+            _goals.Add(new Contract.GoalEvent
+            {
+                Period = Period,
+                Time = PeriodTicks / CoreInfo.TickRate,
+                TeamId = team.Setup.Id,
+                Scorer = scorer.Id,
+                Assists = assists,
+                Strength = "EV",
+            });
+            Emit("goal", side, scorer.Id, goalieId, assists: assists, strength: "EV", rebound: rebound, at: at);
+        }
+
+        /// <summary>The basic goalie: tracks the puck after a reaction delay, holds the angle, freezes what he holds.</summary>
+        private void GoalieTick(PlayerState g)
+        {
+            var gr = g.Setup.Goalie;
+            var reflex = ActionSpec.Scale(gr?.Reflexes ?? 60);
+            // What he's reacting to lags the puck: 0.25 s for a weak goalie, 0.1 s for the best.
+            var delay = 0.25 - 0.15 * reflex;
+            var seen = Puck.Position.XY;
+            // Screens slow him further.
+            var net = RinkGeometry.Net(-AttackSign(g.Side));
+            var carrier = Puck.Carrier >= 0 ? _players[Puck.Carrier] : null;
+            var screened = Screens(seen, net, carrier ?? g);
+            delay *= 1 + 0.5 * Math.Min(2, screened);
+            g.Track += (seen - g.Track) * Math.Min(1, CoreInfo.Dt / delay);
+
+            var target = GoalieSpot(g, g.Track);
+            var top = 2.5 + 2.0 * reflex;
+            var step = target - g.Position;
+            var v = step / CoreInfo.Dt;
+            g.Velocity = v.ClampLength(top);
+            g.Position += g.Velocity * CoreInfo.Dt;
+            var look = g.Track - g.Position;
+            g.Facing = look.LengthSquared > 0.01 ? look.Angle : (net.Facing.X > 0 ? 0 : Math.PI);
+            g.OnIce = true;
+
+            if (Puck.Carrier == g.Index && Puck.CarryTicks >= FreezeTicks)
+            {
+                Phase = MatchPhase.Stoppage;
+                Stoppage = StoppageReason.Frozen;
+                _phaseTicks = 0;
+                Puck.Carrier = -1;
+                Puck.Velocity = Vec3.Zero;
+            }
+        }
+    }
+}

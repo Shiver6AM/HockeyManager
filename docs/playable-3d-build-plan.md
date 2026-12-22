@@ -180,7 +180,14 @@ The original plan's layers 1, 2, 3 and 5.
 - **Exit:** scenario tests for breakout, neutral-zone regroup, forecheck and defensive-zone
   coverage pass the swarming, double-chase and jitter checks.
 
-### Stage 6: Puck decisions, contact, and the basic goalie
+### Stage 6: Puck decisions, contact, and the basic goalie (done)
+
+Built; see [match/README.md](../match/README.md#puck-decisions-contact-and-the-goalie-stage-6).
+Tests are in `match/core.tests/AiTests.cs` (`PuckPlayTests`, and the full games now held to the
+new checks). 40 AI-vs-AI games are within 30% of the targets for goals, shots, attempts, save %
+and blocks. Not done here: defenders taking passing lanes, and line change as a carrier option
+(it comes with shifts in stage 7).
+
 
 - Puck carrier options scored at 4–10 Hz by rating: shoot (with a target spot in the net),
   each pass (including saucer and stretch), carry, protect, dump, chip, change.

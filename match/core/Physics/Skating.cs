@@ -148,7 +148,7 @@ namespace HockeyGM.Match.Physics
         public static double Reach(PlayerSetup p) => 1.6 + ((p.HeightIn > 0 ? p.HeightIn : 73) - 73) * 0.02;
 
         /// <summary>Where the blade wants to be for what he's doing now.</summary>
-        public static Vec2 Target(PlayerState p)
+        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null)
         {
             var f = Vec2.FromAngle(p.Facing);
             var side = new Vec2(-f.Y, f.X) * p.Hand; // left of the body for a left shot
@@ -171,13 +171,21 @@ namespace HockeyGM.Match.Physics
                         return p.Position + f * 0.5 * r;
                 }
             }
+            var ready = p.Position + f * 0.55 * r + side * 0.3 * r;
+            // A loose puck within reach: the blade goes for it (in front of him, not behind).
+            if (spec == null && loosePuck is Vec2 puck)
+            {
+                var to = puck - p.Position;
+                if (to.Length < r + 0.2 && Vec2.Dot(to, f) > -0.3 * to.Length) return p.Position + to.ClampLength(r);
+            }
             // Carrying or ready: ahead and to the shooting side.
-            return p.Position + f * 0.55 * r + side * 0.3 * r;
+            return ready;
         }
 
-        public static void Step(PlayerState p, double dt)
+        /// <param name="loosePuck">A loose puck low enough to play, which a free blade reaches for.</param>
+        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null)
         {
-            var target = Target(p);
+            var target = Target(p, loosePuck);
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
             p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);

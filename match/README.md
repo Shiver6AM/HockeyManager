@@ -17,7 +17,7 @@ core/                        HockeyGM.Match (netstandard2.1, no UnityEngine); al
   Sim/                       Match (60 Hz tick loop), player, puck and team state, intents, results
   Recording/                 recordings (inputs + a state hash per tick), MatchRunner, replay
   AI/                        the team AI: team brain, roles, anchors, influence map, steering, failure checks
-  Scripted/                  WanderBot (test input) and PlaceholderDirector (shots and goals until stage 6)
+  Scripted/                  WanderBot (test input) and PlaceholderDirector (scripted goals, for tests)
   View/                      MatchFrame (what a viewer draws), puck prediction, the debug hook, PadControl
 core.tests/                  xUnit tests
 core.compat.tests/           the core compiled as Unity compiles it (Newtonsoft JSON), checked against the fixtures
@@ -96,8 +96,8 @@ Unity.exe -batchmode -projectPath match/unity -runTests -testPlatform EditMode -
 ## The team AI (stage 5)
 
 `AI/TeamAI` is an input source like a controller: it only produces `SkaterIntent`s, so it can't do
-anything a person can't. The harness now plays both teams with it (plus `PlaceholderDirector` for
-shots and goals until stage 6).
+anything a person can't. The harness plays both teams with it, and since stage 6 every shot and
+goal comes from play.
 
 - **Team brain** (`TeamBrain`, 5 Hz, and at once when possession changes): possession (a loose
   puck goes to the team that can get there first, sticky by 0.25 s) and zone (sticky within 1.5 m
@@ -125,10 +125,52 @@ shots and goals until stage 6).
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
   dithering. A full game on each fixture runs in the tests: about 1-2% swarming, no double-chasing,
   7+ m between teammates, under 0.5 role flips a minute.
-- **Not yet:** passing, shooting and defensive actions (stage 6), so possession mostly changes on
-  fumbles under pressure; reaction delays and difficulty (stage 9); special-teams formations.
+- **Not yet:** reaction delays and difficulty (stage 12); special-teams formations (stage 10).
 
-## The core so far (stages 2 to 5)
+Where the positioning comes from: the roles and spots are standard hockey systems written from
+general coaching knowledge (strong-side winger on the half wall in a breakout, the 1-2-2
+forecheck, zone coverage in the defensive end, net front, high slot and points on offence, one
+puck player per team, stay onside), with ideas from the plan's sources (EA NHL's team AI talks,
+influence maps, steering behaviours). The distances and timings are estimates tuned until the
+failure checks pass. They are not fitted to NHL tracking data; NHL EDGE would be the source for
+that in stage 11.
+
+## Puck decisions, contact and the goalie (stage 6)
+
+- **Carrier decisions** (`AI/Decisions`): every 6 to 15 ticks (faster with `offensiveIQ`) the
+  carrier scores carry, protect, shoot (wrist, snap under pressure, slap for a D with time), each
+  pass (forehand, saucer over a stick in the lane, stretch), dump and chip, all on one scale: the
+  value of where the puck ends up times the odds of getting it there, less the cost of a
+  turnover. A shot is worth its scoring chance times its odds of hitting the net (less for
+  bodies in the lane), less the possession it usually gives up. Holding the puck gets less
+  attractive the longer he has it; passing straight back to the man who passed it to you is
+  discounted. He picks among the best three with a little randomness, less with `offensiveIQ`.
+  Passes aim at where the receiver's blade will be; the receiver goes to meet it and waits.
+- **Defensive plays** (`TeamAI.Defend`): shot blocks into the lane of a shooter winding up, poke
+  checks and stick lifts on a carrier within reach, and body checks when closing fast (more often
+  with `checking`), with a cooldown so nobody spams them.
+- **Shots** (`Sim/Match.Shots`): when a shot leaves the stick the core predicts its path to the
+  goal line. A shot on net rolls its fate there from `ShotQuality.Chance` (distance, angle,
+  speed, screens, the goalie out of position, rebounds, `shooting` against `reflexes` and
+  `positioning`), so the goalie's skill decides saves, not a physics coin flip. A save picks the
+  save type from the target spot (glove side from `shoots`), freezes the puck or gives a rebound
+  whose direction comes from `rebounds`. Shots blocked by skaters, misses, saves and goals all
+  reach the box score, with assists from the last two touches by the scorer's team.
+- **The goalie, basic** (`GoalieTick`): stays on the arc between the puck and the middle of the
+  net, deeper when the shooter is far, hugs a post when the puck is behind the line, and follows
+  the puck after a reaction delay from `reflexes` that grows with screens. Holding the puck
+  half a second stops play (`StoppageReason.Frozen`).
+- **Failure checks:** pass completion 50-92% (robotic perfection), shooting 3-20%, 3-30 s a
+  possession (ping-pong), under 25% of play in the corners (stuck on the boards). Full games on
+  the fixtures run about 60-65% pass completion, 5 s a possession, 10% in the corners.
+- **Calibration** (40 games, `check-match --loose 0.3`): 3.00 goals a team (NHL 3.05), 32.6 shots
+  on goal (28.8), 61.9 attempts (57), save % .908 (.901), 11.1 blocks (14). Assists (0.9 a goal
+  against 1.7) and hits (12 against 22) are still low; power plays, penalties and empty nets wait
+  for stage 7.
+- **Not yet:** defenders taking passing lanes, line changes as a carrier option (stage 7), the
+  full goalie (stage 10).
+
+## The core so far (stages 2 to 6)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
   Home attacks +x in periods 1, 3 and 5, as in the stat sim's shot locations. Unity draws core
@@ -162,6 +204,5 @@ shots and goals until stage 6).
 - **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
-- **Placeholders:** goalies holding the crease (stage 6), shift timers (stage 7), the shootout's
-  attempts (stage 7), shots and goals that count from `PlaceholderDirector` (stage 6), and where
-  faceoffs happen after a stoppage (always centre ice until stage 7).
+- **Placeholders:** shift timers (stage 7), the shootout's attempts (stage 7), and where faceoffs
+  happen after a stoppage (always centre ice until stage 7).
