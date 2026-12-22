@@ -17,8 +17,10 @@ namespace HockeyGM.Match.Sim
         Play = 1,
         /// <summary>The game is over.</summary>
         Final = 2,
-        /// <summary>Play has stopped (the puck is in a net or over the glass); a faceoff follows. The clock is stopped.</summary>
+        /// <summary>Play has stopped (a whistle); a faceoff follows. The clock is stopped.</summary>
         Stoppage = 3,
+        /// <summary>The shootout, one attempt at a time.</summary>
+        Shootout = 4,
     }
 
     /// <summary>Why play last stopped.</summary>
@@ -29,6 +31,12 @@ namespace HockeyGM.Match.Sim
         InNet = 2,
         /// <summary>A goalie froze the puck.</summary>
         Frozen = 3,
+        Offside = 4,
+        Icing = 5,
+        /// <summary>A penalty was called (at once, or a delayed one when the offending team touched the puck).</summary>
+        Penalty = 6,
+        /// <summary>The puck was pinned in a scrum, or sat dead with nobody near.</summary>
+        Scrum = 7,
     }
 
     /// <summary>
@@ -52,20 +60,14 @@ namespace HockeyGM.Match.Sim
     /// snapshot writes, and every random draw comes from the match seed, so the same setup and the
     /// same inputs always give the same game.
     ///
-    /// The clock, periods, overtime, the shootout, units and shift changes, faceoffs and the box
-    /// score are the real structure; skating, bodies, sticks, the puck and actions are the stage 3
-    /// physics (Match.Physics.cs). Goalies just hold their crease until stage 6, the bench rotates
-    /// units on a timer until stage 7, and shots and goals that count come in as
-    /// <see cref="ScriptedEvent"/>s until stage 6.
+    /// The clock, periods, overtime and the box score are here; the physics is in Match.Physics.cs,
+    /// shots, saves and the goalie in Match.Shots.cs, the rules in Match.Rules.cs, the bench in
+    /// Match.Bench.cs and the shootout in Match.Shootout.cs.
     /// </summary>
     public sealed partial class Match
     {
         /// <summary>The clock stays stopped this long while teams line up for a faceoff.</summary>
         public const int FaceoffPauseTicks = CoreInfo.TickRate;
-        /// <summary>Placeholder shift lengths (stage 7 replaces them with the bench's decisions).</summary>
-        public const int ForwardShiftTicks = 45 * CoreInfo.TickRate;
-        public const int DefenceShiftTicks = 50 * CoreInfo.TickRate;
-        public const int OvertimeShiftTicks = 40 * CoreInfo.TickRate;
         /// <summary>Sudden-death overtime periods allowed before the game is declared stuck.</summary>
         public const int MaxSuddenDeathPeriods = 10;
 
@@ -164,16 +166,23 @@ namespace HockeyGM.Match.Sim
                     StoppageTick();
                     if (++_phaseTicks >= StoppageTicks) StartFaceoff();
                     break;
+                case MatchPhase.Shootout:
+                    ShootoutTick();
+                    break;
             }
             Tick++;
         }
 
         private void PlayTick()
         {
-            if (!Options.NoShiftChanges)
+            foreach (var t in new[] { Home, Away })
             {
-                ChangeShifts(Home);
-                ChangeShifts(Away);
+                if (!Options.NoShiftChanges)
+                {
+                    ShiftClocks(t);
+                    Bench(t);
+                }
+                LateGoaliePull(t);
             }
             foreach (var p in _players)
             {
@@ -187,86 +196,38 @@ namespace HockeyGM.Match.Sim
                 }
                 else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * 1.0);
             }
-            if (!Options.EmptyNets)
+            if (Phase != MatchPhase.Play) return; // a penalty called on a stick play
+            foreach (var t in new[] { Home, Away })
             {
-                GoalieTick(_players[Home.Goalie]);
-                GoalieTick(_players[Away.Goalie]);
+                var g = _players[t.Goalie];
+                if (!g.OnIce) continue;
+                if (t.GoaliePulled) GoalieToBench(g);
+                else GoalieTick(g);
                 if (Phase != MatchPhase.Play) return; // he froze it
-                _players[Home.Goalie].IceTicks++;
-                _players[Away.Goalie].IceTicks++;
+                g.IceTicks++;
             }
             Collide();
+            if (Phase != MatchPhase.Play) return; // a penalty on a hit
             Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
             foreach (var p in _players)
-                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy ? null : loose);
+                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) ? null : loose);
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
+            Officiate();
+            if (Phase != MatchPhase.Play) return;
+            PenaltyClocks();
 
             PeriodTicks++;
             if (PeriodTicks >= PeriodLengthTicks) EndPeriod();
         }
 
-        // ------------------------------------------------------------------ units and shifts
-
-        private int[][] ForwardUnits(TeamState t) =>
-            IsOvertime && Setup.Rules.Overtime.Skaters == 3 ? t.ThreeOnThree
-            : IsOvertime && Setup.Rules.Overtime.Skaters == 4 ? t.FourOnFour
-            : t.ForwardLines;
-
-        /// <summary>In 3-on-3 and 4-on-4 the whole unit changes together, so there are no separate defence pairs.</summary>
-        private bool SingleUnit => IsOvertime && Setup.Rules.Overtime.Skaters < 5;
-
-        private int[] CurrentUnit(TeamState t)
-        {
-            var f = ForwardUnits(t);
-            var fu = f[t.ForwardUnit % f.Length];
-            return SingleUnit ? fu : fu.Concat(t.DefencePairs[t.DefenceUnit % t.DefencePairs.Length]).ToArray();
-        }
-
-        private void ChangeShifts(TeamState t)
-        {
-            t.ForwardShiftTicks++;
-            t.DefenceShiftTicks++;
-            var fLimit = SingleUnit ? OvertimeShiftTicks : ForwardShiftTicks;
-            if (t.ForwardShiftTicks >= fLimit)
-            {
-                var f = ForwardUnits(t);
-                var leaving = f[t.ForwardUnit % f.Length];
-                t.ForwardUnit = (t.ForwardUnit + 1) % f.Length;
-                t.ForwardShiftTicks = 0;
-                ChangeUnit(t, leaving, f[t.ForwardUnit]);
-            }
-            if (!SingleUnit && t.DefenceShiftTicks >= DefenceShiftTicks)
-            {
-                var leaving = t.DefencePairs[t.DefenceUnit % t.DefencePairs.Length];
-                t.DefenceUnit = (t.DefenceUnit + 1) % t.DefencePairs.Length;
-                t.DefenceShiftTicks = 0;
-                ChangeUnit(t, leaving, t.DefencePairs[t.DefenceUnit]);
-            }
-        }
-
-        /// <summary>Players leave through the bench door and the new ones come on there.</summary>
-        private void ChangeUnit(TeamState t, int[] leaving, int[] coming)
-        {
-            foreach (var i in leaving) if (!coming.Contains(i)) PutOnBench(_players[i]);
-            var (from, to) = t.Side == Side.Home ? RinkGeometry.HomeBench : RinkGeometry.AwayBench;
-            var k = 0;
-            foreach (var i in coming)
-            {
-                var p = _players[i];
-                if (p.OnIce) continue;
-                p.OnIce = true;
-                p.Position = new Vec2(from + (to - from) * (0.25 + 0.25 * k++), RinkGeometry.HalfWidth - 1.0);
-                p.Velocity = Vec2.Zero;
-                p.Facing = -Math.PI / 2;
-                ResetBody(p);
-                p.Blade = Stick.Target(p);
-            }
-        }
+        // ------------------------------------------------------------------ the bench (see Match.Bench.cs)
 
         private void PutOnBench(PlayerState p)
         {
             var (from, to) = p.Side == Side.Home ? RinkGeometry.HomeBench : RinkGeometry.AwayBench;
             p.OnIce = false;
+            p.Changing = false;
+            p.ChangeTicks = 0;
             p.Position = new Vec2((from + to) / 2, RinkGeometry.HalfWidth + 1.0);
             p.Velocity = Vec2.Zero;
             ResetBody(p);
@@ -279,74 +240,20 @@ namespace HockeyGM.Match.Sim
         {
             Phase = MatchPhase.Faceoff;
             _phaseTicks = 0;
-            ResetPuck(new Vec3(RinkGeometry.CentreDot, 0));
+            ResetPuck(new Vec3(_faceoffSpot, 0));
             Shot.Active = false;
             ClearTouches();
+            _icingSide = -1;
+            _delayedOffside = -1;
+            _cleanRelease = -1;
             foreach (var p in _players)
             {
                 ResetBody(p);
-                p.Track = RinkGeometry.CentreDot;
+                p.Track = _faceoffSpot;
             }
-            foreach (var t in new[] { Home, Away })
-            {
-                var unit = CurrentUnit(t);
-                foreach (var i in t.Players) if (!unit.Contains(i) && i != t.Goalie) PutOnBench(_players[i]);
-                foreach (var i in unit) _players[i].OnIce = true;
-                if (Options.EmptyNets) PutOnBench(_players[t.Goalie]);
-                else _players[t.Goalie].OnIce = true;
-            }
+            foreach (var t in new[] { Home, Away }) LineUp(t);
+            foreach (var t in new[] { Home, Away }) _puckInZone[(int)t.Side] = _faceoffSpot.X * AttackSign(t.Side) > ZoneEdge;
             HoldFaceoffPositions();
-        }
-
-        /// <summary>Line up at centre ice: centres at the dot, wingers wide, defence back, goalies in their creases.</summary>
-        private void HoldFaceoffPositions()
-        {
-            foreach (var t in new[] { Home, Away })
-            {
-                double d = AttackSign(t.Side);
-                var unit = CurrentUnit(t);
-                for (var k = 0; k < unit.Length; k++)
-                {
-                    var p = _players[unit[k]];
-                    var role = FaceoffRole(unit.Length, k);
-                    var spot = role switch
-                    {
-                        0 => new Vec2(-d * 0.9, 0),
-                        1 => new Vec2(-d * 1.8, d * 5.5),
-                        2 => new Vec2(-d * 1.8, -d * 5.5),
-                        3 => new Vec2(-d * 11, d * 6),
-                        _ => new Vec2(-d * 11, -d * 6),
-                    };
-                    p.Position = RinkGeometry.ClampInside(spot, p.Radius);
-                    p.Velocity = Vec2.Zero;
-                    p.Facing = d > 0 ? 0 : Math.PI;
-                    p.Blade = Stick.Target(p);
-                }
-                var g = _players[t.Goalie];
-                if (Options.EmptyNets) continue;
-                g.Position = new Vec2(-d * (RinkGeometry.GoalLineX - 1.0), 0);
-                g.Velocity = Vec2.Zero;
-                g.Facing = d > 0 ? 0 : Math.PI;
-                g.Blade = Stick.Target(g);
-            }
-        }
-
-        /// <summary>0 centre, 1 left wing, 2 right wing, 3 left D, 4 right D, from a unit's slot.</summary>
-        private static int FaceoffRole(int unitSize, int slot)
-        {
-            switch (unitSize)
-            {
-                case 3: return slot == 0 ? 0 : slot == 1 ? 1 : 3; // [F, F, D]
-                case 4: return slot == 0 ? 0 : slot == 1 ? 1 : slot == 2 ? 3 : 4; // [F, F, D, D]
-                default: return slot == 0 ? 1 : slot == 1 ? 0 : slot == 2 ? 2 : slot == 3 ? 3 : 4; // [LW, C, RW, D, D]
-            }
-        }
-
-        private PlayerState FaceoffTaker(TeamState t)
-        {
-            var unit = CurrentUnit(t);
-            for (var k = 0; k < unit.Length; k++) if (FaceoffRole(unit.Length, k) == 0) return _players[unit[k]];
-            return _players[unit[0]];
         }
 
         private void DropPuck()
@@ -381,7 +288,10 @@ namespace HockeyGM.Match.Sim
                 t.DefenceUnit = 0;
                 t.ForwardShiftTicks = 0;
                 t.DefenceShiftTicks = 0;
+                t.ForwardShiftLength = ShiftLength(false);
+                t.DefenceShiftLength = ShiftLength(true);
             }
+            _faceoffSpot = RinkGeometry.CentreDot;
             Emit("period-start", null);
             StartFaceoff();
         }
@@ -409,37 +319,10 @@ namespace HockeyGM.Match.Sim
             }
             if (rules.Shootout)
             {
-                RunShootout();
-                Finish();
+                StartShootout();
                 return;
             }
             throw new InvalidOperationException($"Still tied after {otPlayed} overtime periods");
-        }
-
-        /// <summary>
-        /// Placeholder shootout (stage 7 plays it out): three rounds, then sudden death, each attempt
-        /// a draw from the shooter's shooting against the goalie's reflexes.
-        /// </summary>
-        private void RunShootout()
-        {
-            var made = new int[2];
-            var taken = new int[2];
-            for (var round = 0; round < 30; round++)
-            {
-                foreach (var t in new[] { Home, Away })
-                {
-                    var shooter = _players[t.ShootoutOrder[round % t.ShootoutOrder.Length]];
-                    var goalie = _players[Opponent(t.Side).Goalie];
-                    var p = 0.33 + ((shooter.Setup.Skater?.Shooting ?? 60) - (goalie.Setup.Goalie?.Reflexes ?? 70)) / 200.0;
-                    if (_rng.Chance(Math.Max(0.15, Math.Min(0.55, p)))) made[(int)t.Side]++;
-                    taken[(int)t.Side]++;
-                }
-                if (round >= 2 && made[0] != made[1]) break;
-            }
-            var winner = made[0] > made[1] ? Side.Home : made[1] > made[0] ? Side.Away : (_rng.Chance(0.5) ? Side.Home : Side.Away);
-            ShootoutWinner = winner;
-            Team(winner).Score++;
-            Emit("shootout", winner, text: "wins the shootout");
         }
 
         private void Finish()
@@ -466,8 +349,8 @@ namespace HockeyGM.Match.Sim
             if (e.Kind == ScriptedEventKind.Miss)
             {
                 Emit("miss", e.Side, shooter.Id, rebound: false, at: spot);
-                var outlet = CurrentUnit(opp).LastOrDefault();
-                TakePuck(_players[outlet].OnIce ? _players[outlet] : goalie);
+                var outlet = _players.LastOrDefault(q => q.OnIce && !q.IsGoalie && q.Side == opp.Side);
+                TakePuck(outlet ?? goalie);
                 return;
             }
 
@@ -498,6 +381,7 @@ namespace HockeyGM.Match.Sim
                 Finish();
                 return;
             }
+            _faceoffSpot = RinkGeometry.CentreDot;
             StartFaceoff();
         }
 
@@ -506,6 +390,7 @@ namespace HockeyGM.Match.Sim
         private void Emit(string type, Side? side, string? player = null, string? other = null, List<string>? assists = null,
             string? strength = null, bool? rebound = null, Vec2? at = null, string? text = null)
         {
+            if (InShootout && type != "shootout" && type != "final") return; // shootout shots aren't in the log
             _events.Add(new PlayEvent
             {
                 T = GameSeconds,
@@ -537,6 +422,8 @@ namespace HockeyGM.Match.Sim
         public void WriteSnapshot(BinaryWriter w)
         {
             WriteShots(w);
+            WriteRules(w);
+            WriteShootout(w);
             w.Write(Tick);
             w.Write((byte)Phase);
             w.Write((byte)Stoppage);
@@ -559,6 +446,8 @@ namespace HockeyGM.Match.Sim
         public void ReadSnapshot(BinaryReader r)
         {
             ReadShots(r);
+            ReadRules(r);
+            ReadShootout(r);
             Tick = r.ReadInt32();
             Phase = (MatchPhase)r.ReadByte();
             Stoppage = (StoppageReason)r.ReadByte();

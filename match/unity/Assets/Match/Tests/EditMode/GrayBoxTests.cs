@@ -173,7 +173,7 @@ namespace HockeyGM.Game.Tests
             var sign = m.AttackSign(Side.Home);
             var me = m.Players[app.Controlled];
             var mate = m.Players.First(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != me && p.Setup.Pos != "D");
-            mate.Position = new Vec2(sign * 14, 6);
+            mate.Position = new Vec2(sign * 6, 6); // onside: a pass into the zone to a man already in it is offside
             mate.Facing = sign > 0 ? System.Math.PI : 0;
 
             for (var t = 0; t < 60; t++) app.StepLive(m, new PadState { Move = new Vec2(sign, 0) });

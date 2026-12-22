@@ -130,6 +130,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
             Touched(p);
+            Released(p);
             if (spec.IsShot) StartShot(p);
         }
 
@@ -142,7 +143,16 @@ namespace HockeyGM.Match.Sim
             {
                 case ActionKind.PokeCheck:
                 {
-                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet) return;
+                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet)
+                    {
+                        // Missed the puck and caught the man.
+                        if (Puck.Carrier >= 0 && _players[Puck.Carrier] is PlayerState man && man.Side != p.Side && !man.IsGoalie && Vec2.Distance(p.Blade, man.Position) < 0.55)
+                        {
+                            p.ActionLanded = true;
+                            StickFoul(p, man);
+                        }
+                        return;
+                    }
                     p.ActionLanded = true;
                     var away = (Puck.Position.XY - p.Position).Normalized();
                     if (Puck.Carrier >= 0)
@@ -177,6 +187,7 @@ namespace HockeyGM.Match.Sim
                     if (target == null) return;
                     p.ActionLanded = true;
                     target.LiftedTicks = LiftedTicks;
+                    LiftFoul(p);
                     if (Puck.Carrier == target.Index)
                     {
                         var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Setup.Skater?.Handling ?? 50));
@@ -230,6 +241,7 @@ namespace HockeyGM.Match.Sim
                 target.Action = ActionKind.None;
             }
             if (Puck.Carrier == target.Index && (down || _rng.Chance(0.3))) KnockLoose(target.Velocity, hitter.Index);
+            HitFoul(hitter, target, closing, down);
         }
 
         // ------------------------------------------------------------------ the puck
@@ -275,6 +287,19 @@ namespace HockeyGM.Match.Sim
                 Puck.InNet = false;
                 MakeSave(saver);
             }
+            var outOfPlay = (LastPuckContact & PuckContact.OutOfPlay) != 0;
+            var deflected = hit >= 0 || (LastPuckContact & (PuckContact.Boards | PuckContact.Glass | PuckContact.Post | PuckContact.Crossbar | PuckContact.NetOutside | PuckContact.Body)) != 0;
+            if (InShootout)
+            {
+                if (Puck.InNet || outOfPlay)
+                {
+                    ShootoutPuckDead();
+                    return false;
+                }
+                ShotTick(hit);
+                PickUp();
+                return true;
+            }
             if (Puck.InNet)
             {
                 PuckInNet();
@@ -285,22 +310,17 @@ namespace HockeyGM.Match.Sim
                     Finish();
                     return false;
                 }
-            }
-            else
-            {
-                ShotTick(hit);
-                if ((LastPuckContact & PuckContact.OutOfPlay) != 0) EndShot();
-            }
-
-            // Placeholder stoppages until stage 7's rules: a short pause, then a faceoff at centre ice.
-            if ((LastPuckContact & PuckContact.OutOfPlay) != 0 || Puck.InNet)
-            {
-                Phase = MatchPhase.Stoppage;
-                Stoppage = Puck.InNet ? StoppageReason.InNet : StoppageReason.OutOfPlay;
-                _phaseTicks = 0;
-                Puck.Carrier = -1;
+                Stop(StoppageReason.InNet, RinkGeometry.CentreDot);
                 return false;
             }
+            ShotTick(hit);
+            if (outOfPlay)
+            {
+                EndShot();
+                OverTheGlass(deflected);
+                return false;
+            }
+            if (deflected) _cleanRelease = -1;
             PickUp();
             return true;
         }
@@ -415,12 +435,14 @@ namespace HockeyGM.Match.Sim
                 if (p.IsGoalie)
                 {
                     if (Shot.Active && Shot.OnNet) continue; // ShotTick decides that one
+                    if (Team(p.Side).GoaliePulled) continue; // on his way to the bench
                     d = Vec2.Distance(p.Position, pxy);
                     if (d > 0.75 || Puck.Position.Z > 1.0 || (Puck.Velocity.XY - p.Velocity).Length > 8) continue;
                 }
                 else
                 {
                     if (Puck.Position.Z > StickHeight) continue;
+                    if (StaysOff(p)) continue;
                     if (p.Action == ActionKind.OneTimer || (p.Action != ActionKind.None && p.ActionPhase == ActionPhase.Release && ActionSpec.Of(p.Action).NeedsPuck)) continue;
                     var handling = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
                     d = Vec2.Distance(p.Blade, pxy);
@@ -438,6 +460,7 @@ namespace HockeyGM.Match.Sim
 
         private void TakePuck(PlayerState p)
         {
+            _froze = false;
             Puck.Carrier = p.Index;
             Puck.InNet = false;
             Puck.CarryTicks = 0;

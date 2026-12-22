@@ -28,8 +28,28 @@ namespace HockeyGM.Match.AI
     /// </summary>
     public static class Decisions
     {
+        /// <summary>
+        /// The shot level the carrier's choices were tuned against. How often shots go in
+        /// (<see cref="ShotQuality.Scale"/>, later a difficulty slider) doesn't change how keen he is to shoot.
+        /// </summary>
+        public const double JudgedScale = 0.36;
+
+        private static double Judged(double chance) => chance * (JudgedScale / ShotQuality.Scale);
+
+        /// <summary>What an icing costs a pass that might miss (a defensive-zone faceoff, no change).</summary>
+        public const double IcingCost = 0.3;
+
+        /// <summary>What each second of holding the puck costs the carry option (so a stalled carrier does something).</summary>
+        public const double HoldCost = 0.002;
+
         /// <summary>What a shot costs in possession given up (most shots end the possession).</summary>
         public const double ShotGivesUp = 0.014;
+
+        /// <summary>
+        /// What taking the shot now costs over and above that: he'd rather carry it closer than shoot
+        /// from where he is (a spot's worth still counts the shot he could take there at the lower cost).
+        /// </summary>
+        public const double ShootNowCost = 0.02;
 
         /// <summary>What losing the puck costs, by where it's lost (attack frame u): most in our own end.</summary>
         public static double TurnoverCost(double u) => u < -RinkGeometry.BlueLineX ? 0.05 : u < RinkGeometry.BlueLineX ? 0.025 : 0.012;
@@ -47,7 +67,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(at, net);
             if (u < RinkGeometry.BlueLineX || dist > 22 || angle > 1.3) return advance;
             // In the zone: about the shot he could take from there, plus a little for what he could still make of it.
-            var q = ShotQuality.Chance(dist, angle, 36, 0, 0, false, holder.Setup.Skater?.Shooting ?? 50, 60, 60);
+            var q = Judged(ShotQuality.Chance(dist, angle, 36, 0, 0, false, holder.Setup.Skater?.Shooting ?? 50, 60, 60));
             return 0.6 * advance + Math.Max(0, q * Accuracy(holder, dist, angle) - ShotGivesUp) + 0.003;
         }
 
@@ -166,6 +186,7 @@ namespace HockeyGM.Match.AI
             var keep = 1 - 0.35 * pressure * (1.1 - 0.6 * ActionSpec.Scale(r?.Handling ?? 50));
             var carry = keep * SpotValue(m, p, next) - (1 - keep) * lossHere;
             carry *= Math.Exp(-holdSeconds / 10); // the longer he's had it, the more he should do something
+            carry -= HoldCost * holdSeconds; // and standing on it gets worse, not just less good
             scratch.Add(new PuckOption { Action = ActionKind.None, Value = carry, To = -1, Label = "carry" });
 
             // Protect: shield it along the boards when pressed.
@@ -182,26 +203,35 @@ namespace HockeyGM.Match.AI
                 if (p.Setup.Pos == "D" && dist > 14 && pressure < 0.3) kind = ActionKind.SlapShot;
                 else if (pressure > 0.6) kind = ActionKind.SnapShot;
                 var speed = ActionSpec.Of(kind).ShotSpeed(r, p.Energy);
-                var chance = g.OnIce ? m.Chance(p, g, p.Position, speed) : 0.9;
+                var chance = g.OnIce ? Judged(m.Chance(p, g, p.Position, speed)) : 0.9;
                 var accuracy = Accuracy(p, dist, angle) * SkaterLane(m, p, net.GoalCentre); // bodies in the way get blocked
                 // A shot usually gives the puck up, though rebounds and the forecheck win some back.
-                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp;
+                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - ShootNowCost;
                 if (arch.Contains("Sniper")) value *= 1.2;
                 if (arch.Contains("Playmaker")) value *= 0.9;
-                value *= 1 + 0.04 * holdSeconds;
+                value += 0.5 * HoldCost * holdSeconds;
                 var (aim, loft) = ShotTarget(m, p, kind, rng);
                 scratch.Add(new PuckOption { Action = kind, Aim = aim, Loft = loft, To = -1, Value = value, Label = "shoot" });
             }
 
+            // A teammate already over the blue line makes any pass into the zone offside.
+            var zoneEdge = Sim.Match.ZoneEdge;
+            var offsideMate = false;
+            if (u < zoneEdge)
+                foreach (var q in m.Players)
+                    if (q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > zoneEdge + Sim.Match.OffsideMargin) offsideMate = true;
+            var shortHanded = m.SkatersFor(p.Side) < m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home);
+
             // Pass to each teammate.
             foreach (var q in m.Players)
             {
-                if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p) continue;
+                if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p || q.Changing) continue;
                 // Aim where his blade will be when the puck gets there.
                 var guess = Vec2.Distance(p.Blade, q.Blade) / 18.0;
                 var lead = q.Blade + q.Velocity * guess;
                 var d = Vec2.Distance(p.Blade, lead);
                 if (d < 3 || d > 45) continue;
+                if (offsideMate && f.U(lead) > zoneEdge) continue;
                 var stretch = d > 25;
                 if (stretch && passing < 0.35) continue;
                 var lane = LaneOdds(m, p.Side, p.Blade, lead);
@@ -217,6 +247,8 @@ namespace HockeyGM.Match.AI
                 if (receiverSpace < 2) success *= 0.6;
                 var worth = SpotValue(m, q, lead) * (receiverSpace > 4 ? 1.1 : 1.0);
                 var value = success * worth - (1 - success) * TurnoverCost(f.U(lead));
+                // From behind centre, a missed pass up ice runs on for icing: a faceoff in our end.
+                if (u < 0 && !shortHanded && f.U(lead) > u + 5) value -= (1 - success) * IcingCost;
                 if (q.Index == lastPassedToMe) value *= 0.6; // no ping-pong
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
                 if (arch.Contains("Playmaker")) value *= 1.15;
@@ -225,17 +257,23 @@ namespace HockeyGM.Match.AI
                 scratch.Add(new PuckOption { Action = kind, Aim = (lead - p.Blade).Normalized() * power, To = q.Index, Value = value, Label = stretch ? "stretch pass" : kind == ActionKind.SaucerPass ? "saucer pass" : "pass" });
             }
 
-            // Dump it in: from past centre when the way in is blocked.
-            if (u > -1 && u < RinkGeometry.BlueLineX + 1 && pressure > 0.3)
+            // Dump it in: from past centre (from behind it would be icing) when the way in is blocked.
+            if (u > 0.5 && u < RinkGeometry.BlueLineX + 1 && pressure > 0.3 && !offsideMate)
             {
                 var corner = f.At(RinkGeometry.GoalLineX + 1.5, (p.Position.Y >= 0 ? -1 : 1) * 9);
                 scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * 0.75, Loft = 0.3, To = -1, Value = 0.017 + 0.004 * pressure, Label = "dump" });
+            }
+            // Killing a penalty: icing is allowed, so fire it down the ice.
+            if (shortHanded && u < 0 && pressure > 0.3)
+            {
+                var deep = f.At(RinkGeometry.GoalLineX + 2, (p.Position.Y >= 0 ? -1 : 1) * 8);
+                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (deep - p.Blade).Normalized(), Loft = 0.2, To = -1, Value = 0.02 + 0.006 * pressure, Label = "clear" });
             }
             // Chip it off the boards and out: in our own end under pressure.
             if (u < -RinkGeometry.BlueLineX && pressure > 0.55)
             {
                 var wall = f.At(-RinkGeometry.BlueLineX + 2, (p.Position.Y >= 0 ? 1 : -1) * RinkGeometry.HalfWidth);
-                scratch.Add(new PuckOption { Action = ActionKind.Chip, Aim = (wall - p.Blade).Normalized() * 0.7, Loft = 0.4, To = -1, Value = 0.016, Label = "chip out" });
+                scratch.Add(new PuckOption { Action = ActionKind.Chip, Aim = (wall - p.Blade).Normalized() * 0.5, Loft = 0.35, To = -1, Value = 0.016, Label = "chip out" });
             }
 
             // Pick among the best few: noisier for a low offIQ.

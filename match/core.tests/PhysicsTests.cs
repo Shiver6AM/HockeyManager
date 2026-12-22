@@ -206,7 +206,7 @@ namespace HockeyGM.Match.Tests
         {
             var setup = Fixtures.Setup(Fixtures.Regular);
             edit?.Invoke(setup);
-            var m = new Sim.Match(setup, options);
+            var m = new Sim.Match(setup, options ?? new MatchOptions { NoShiftChanges = true });
             while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
             var k = 0;
             foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie))

@@ -21,6 +21,7 @@ namespace HockeyGM.Match.Sim
                 Overtime = overtime,
                 Shootout = shootout,
                 Goals = m.GoalEvents.ToList(),
+                Penalties = m.PenaltyEvents.ToList(),
                 Rosters = new Rosters
                 {
                     Home = s.Home.Players.Select(p => p.Id).ToList(),
@@ -34,6 +35,10 @@ namespace HockeyGM.Match.Sim
                     G = p.Goals,
                     A = p.Assists,
                     Pm = p.PlusMinus,
+                    Pim = p.Pim,
+                    Ppg = p.Ppg,
+                    Ppa = p.Ppa,
+                    Shg = p.Shg,
                     Sog = p.ShotsOnGoal,
                     Att = p.Attempts,
                     Fow = p.FaceoffsWon,
@@ -82,6 +87,9 @@ namespace HockeyGM.Match.Sim
             Hits = m.Players.Where(p => p.Side == t.Side).Sum(p => p.Hits),
             Blocks = m.Players.Where(p => p.Side == t.Side).Sum(p => p.Blocks),
             Fow = t.FaceoffWins,
+            Pim = t.Pim,
+            PpGoals = t.PpGoals,
+            PpOpps = t.PpOpps,
             PeriodGoals = t.PeriodGoals.ToList(),
         };
 

@@ -202,7 +202,14 @@ and blocks. Not done here: defenders taking passing lanes, and line change as a 
 - **Exit:** full AI-vs-AI games with no rules run headless, and shots, goals and save
   percentage are within about 30% of the calibrate targets.
 
-### Stage 7: Rules and game flow
+### Stage 7: Rules and game flow (done)
+
+Built; see [match/README.md](../match/README.md#rules-and-game-flow-stage-7). Tests are in
+`match/core.tests/RulesTests.cs`; `match-harness soak` plays 1,000 games with no stuck states or
+too many men, about 6 offsides and 5.7 icings a game, 2.8 power plays a team, 2.9 goals and 28
+shots a team, and shifts of 46 s (forwards) and 49 s (defence). Calibration is close rather than
+exact (power-play scoring and assists per goal are low), with the tuning constants named as
+hooks for the difficulty sliders to come.
 
 - Faceoffs (the faceoff rating, as in the sim today), offside with tag-up and delayed offside,
   hybrid icing, puck out of play, goalie freezes, stoppages.

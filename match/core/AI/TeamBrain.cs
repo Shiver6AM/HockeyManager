@@ -74,7 +74,7 @@ namespace HockeyGM.Match.AI
         {
             var carrier = m.Puck.Carrier;
             var key = 0;
-            foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie) key = key * 31 + p.Index + 1;
+            foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie && !p.Changing) key = key * 31 + p.Index + 1;
             var due = m.Tick - _lastThink >= ThinkTicks || carrier != _lastCarrier || key != _onIceKey
                 || (carrier < 0 && loose.ExpectSide != _expectSide) || Receiver != _lastReceiver;
             _lastReceiver = Receiver;
@@ -85,7 +85,8 @@ namespace HockeyGM.Match.AI
             _expectSide = loose.ExpectSide;
 
             var f = Frame(m);
-            var skaters = m.Players.Where(p => p.OnIce && p.Side == Side && !p.IsGoalie).ToList();
+            // Men heading off for a change have no role: the rest cover for them.
+            var skaters = m.Players.Where(p => p.OnIce && p.Side == Side && !p.IsGoalie && (!p.Changing || p.Index == carrier)).ToList();
             var ours = carrier >= 0 ? m.Players[carrier].Side == Side : Receiver >= 0 || loose.ExpectSide == (int)Side;
             Loose = carrier < 0 && ours;
             PuckSpot = carrier >= 0 ? m.Puck.Position.XY : loose.AtFor(Side);

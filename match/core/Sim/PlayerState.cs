@@ -53,10 +53,15 @@ namespace HockeyGM.Match.Sim
         public int LiftedTicks;
         /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
         public Vec2 Track;
+        /// <summary>Heading to the bench for a change on the fly (stage 7). The AI skates him there; the bench swaps him at the door.</summary>
+        public bool Changing;
+        public int ChangeTicks;
 
         // ---- Game stats ----
         public int Goals, Assists, PlusMinus, ShotsOnGoal, Attempts, FaceoffsWon, FaceoffsLost, Hits, Blocks;
         public int IceTicks;
+        /// <summary>Times he came onto the ice (shifts), and penalty minutes and special-teams points (stage 7).</summary>
+        public int Shifts, Pim, Ppg, Ppa, Shg;
         public int ShotsAgainst, GoalsAgainst;
 
         public PlayerState(int index, Side side, PlayerSetup setup, bool backToBack)
@@ -102,6 +107,13 @@ namespace HockeyGM.Match.Sim
             w.Write(LiftedTicks);
             w.Write(Track.X);
             w.Write(Track.Y);
+            w.Write(Changing);
+            w.Write(ChangeTicks);
+            w.Write(Shifts);
+            w.Write(Pim);
+            w.Write(Ppg);
+            w.Write(Ppa);
+            w.Write(Shg);
             w.Write(Goals);
             w.Write(Assists);
             w.Write(PlusMinus);
@@ -135,6 +147,13 @@ namespace HockeyGM.Match.Sim
             DownTicks = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
+            Changing = r.ReadBoolean();
+            ChangeTicks = r.ReadInt32();
+            Shifts = r.ReadInt32();
+            Pim = r.ReadInt32();
+            Ppg = r.ReadInt32();
+            Ppa = r.ReadInt32();
+            Shg = r.ReadInt32();
             Goals = r.ReadInt32();
             Assists = r.ReadInt32();
             PlusMinus = r.ReadInt32();

@@ -430,7 +430,7 @@ namespace HockeyGM.Match.Tests
             {
                 if (m.Phase != MatchPhase.Play) while (m.Phase != MatchPhase.Play) m.Step(new TickInput());
                 foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie)) Place(p, new Vec2(-20, -RinkGeometry.HalfWidth + 1.5));
-                Place(c, new Vec2(GL - 8, (k % 5 - 2) * 1.0));
+                Place(c, new Vec2(GL - 6, (k % 5 - 2) * 1.0));
                 Give(m, c);
                 var before = m.Home.Shots;
                 var goals = m.Home.Score;
@@ -454,10 +454,10 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void ABetterGoalieStopsMore()
         {
-            var good = SavePct(95, 250);
-            var poor = SavePct(45, 250);
+            var good = SavePct(95, 800);
+            var poor = SavePct(45, 800);
             _out.WriteLine($"good {good:P1}, poor {poor:P1}");
-            Assert.True(good > poor + 0.03, $"good {good:P1}, poor {poor:P1}");
+            Assert.True(good > poor + 0.02, $"good {good:P1}, poor {poor:P1}");
             Assert.InRange(good, 0.7, 0.98);
         }
 

@@ -112,7 +112,7 @@ namespace HockeyGM.Match.AI
                     if (s == Situation.Breakout) { u = pu + 10; v = side * 7; }
                     else if (s == Situation.Regroup) { u = pu + 10; v = pv * (rush ? 0.4 : 0.7); }
                     else if (pu > GL - 4 && !crash) { u = GL - 10; v = side * 9; } // low: cycle up the wall
-                    else { u = crash ? GL - 3 : perimeter ? GL - 9 : GL - 7; v = pv * (perimeter ? 0.8 : 0.4); }
+                    else { u = crash ? GL - 6 : perimeter ? GL - 9 : GL - 7; v = pv * (perimeter ? 0.8 : 0.4); } // crash: the carrier attacks the slot, the far man takes the net
                     break;
                 case Role.Support:
                     if (s == Situation.Breakout) { u = pu + 7; v = side * 1; }
