@@ -21,21 +21,22 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>
         /// Rating points off his reflexes and positioning right now: more for each recent goal
-        /// against, and in the last ten minutes or overtime of a one-goal game. None at `mental` 99.
+        /// against, and in the second half of the third or overtime of a one-goal game. None at `mental` 99.
         /// </summary>
         public double Nerves(PlayerState g)
         {
             var weak = 1 - ActionSpec.Scale(g.Setup.Goalie?.Mental ?? 60);
-            var now = (Period - 1) * 1200.0 + PeriodTicks / (double)CoreInfo.TickRate;
+            double length = Setup.Rules.PeriodSeconds;
+            var now = (Period - 1) * length + PeriodTicks / (double)CoreInfo.TickRate;
             var own = Team(g.Side).Setup.Id;
             var recent = 0.0;
             for (var i = _goals.Count - 1; i >= 0; i--)
             {
-                var ago = now - ((_goals[i].Period - 1) * 1200.0 + _goals[i].Time);
+                var ago = now - ((_goals[i].Period - 1) * length + _goals[i].Time);
                 if (ago > RattleSeconds) break;
                 if (_goals[i].TeamId != own && _goals[i].Strength != "EN") recent += 1 - Math.Max(0, ago) / RattleSeconds;
             }
-            var late = (Period > 3 || (Period == 3 && PeriodTicks > 600 * CoreInfo.TickRate)) && Math.Abs(Home.Score - Away.Score) <= 1;
+            var late = (Period > 3 || (Period == 3 && PeriodTicks > length / 2 * CoreInfo.TickRate)) && Math.Abs(Home.Score - Away.Score) <= 1;
             return weak * (6 * Math.Min(3, recent) + (late ? 4 : 0));
         }
 
@@ -71,7 +72,7 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>How far ahead of a pass he plays, 0 (follows the puck) to 1 (already on the receiver).</summary>
         public double Anticipation(PlayerState g) =>
-            0.1 + 0.6 * ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g));
+            Math.Min(0.95, (0.1 + 0.6 * ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g))) * Level(g.Side).GoalieRead);
 
         // ------------------------------------------------------------------ playing the puck
 

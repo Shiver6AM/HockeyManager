@@ -295,7 +295,10 @@ Tests are in `match/core.tests/TacticsTests.cs`.
   quietly break one.
 - **Exit:** the original plan's "done" calibration check passes.
 
-### Stage 12: Difficulty and teammate support
+### Stage 12: Difficulty and teammate support (done)
+
+Built; see [match/README.md](../match/README.md#difficulty-and-teammate-support-stage-12). Tests are in
+`match/core.tests/DifficultyTests.cs`. All-star and superstar are about level for the scripted player.
 
 - Difficulty changes reaction delay, rethink rate, decision noise, doubling speed and
   goalie anticipation, never abilities.

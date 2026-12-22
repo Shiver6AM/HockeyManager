@@ -17,6 +17,8 @@ namespace HockeyGM.Match.AI
     {
         /// <summary>Ticks between decisions: 5 Hz.</summary>
         public const int ThinkTicks = CoreInfo.TickRate / 5;
+        /// <summary>With a person on the puck, how far from his spot a teammate goes to get open, what a clear lane is worth to him, and how clear it must be (metres).</summary>
+        public const double SupportRadius = 6, SupportLane = 0.7, SupportWidth = 2.2;
         /// <summary>A role is kept at least this long unless the situation changes.</summary>
         public const int HoldTicks = 45;
         /// <summary>A new role must be this much cheaper than the current one (the 15% of the plan).</summary>
@@ -86,7 +88,7 @@ namespace HockeyGM.Match.AI
             var carrier = m.Puck.Carrier;
             var key = 0;
             foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie && !p.Changing) key = key * 31 + p.Index + 1;
-            var due = m.Tick - _lastThink >= ThinkTicks || carrier != _lastCarrier || key != _onIceKey
+            var due = m.Tick - _lastThink >= m.Level(Side).Ticks(human >= 0 && carrier == human ? ThinkTicks / 2 : ThinkTicks) || carrier != _lastCarrier || key != _onIceKey
                 || (carrier < 0 && loose.ExpectSide != _expectSide) || Receiver != _lastReceiver;
             _lastReceiver = Receiver;
             if (!due) return;
@@ -127,12 +129,14 @@ namespace HockeyGM.Match.AI
             Map.Build(m, Side);
             var tactics = Tactics;
             _nudge.Clear();
+            var support = human >= 0 && carrier == human;
             if (Roles.Attacking(situation) && special == SpecialPlay.None)
                 foreach (var r in roles)
                 {
                     if (Roles.Chases(r) || r == Role.Cover) continue;
                     var spot = Anchors.Spot(r, situation, f, PuckSpot, tactics, StrongSide);
-                    _nudge[r] = Map.Nudge(spot, PuckSpot) - spot;
+                    // A person can't tell them where he's looking, so they work harder to get open for him.
+                    _nudge[r] = (support ? Map.Nudge(spot, PuckSpot, SupportRadius, SupportLane, SupportWidth) : Map.Nudge(spot, PuckSpot)) - spot;
                 }
 
             // Fixed first: the carrier carries, the person keeps the role nearest him, and anyone

@@ -191,6 +191,26 @@ namespace HockeyGM.Match.AI
             return odds;
         }
 
+        /// <summary>Could this carrier hit this teammate with an ordinary pass now: a clear lane, room to take it, and onside?</summary>
+        public static bool IsOpen(Sim.Match m, PlayerState p, PlayerState q)
+        {
+            if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p || q.Changing) return false;
+            var (from, to) = Lead(p, q, ActionKind.ForehandPass);
+            var d = Vec2.Distance(from, to);
+            if (d < 3 || d > 25 || Space(m, p.Side, to) < 2) return false;
+            var f = new AttackFrame(m.AttackSign(p.Side));
+            if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(to) > Sim.Match.ZoneEdge) return false;
+            return LaneOdds(m, p.Side, from, to, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(p.Setup.Skater, PassPower(d))) > 0.7;
+        }
+
+        /// <summary>How many teammates are open for this carrier.</summary>
+        public static int OpenMates(Sim.Match m, PlayerState p)
+        {
+            var n = 0;
+            foreach (var q in m.Players) if (IsOpen(m, p, q)) n++;
+            return n;
+        }
+
         /// <summary>The loft (0..1) that keeps a saucer pass up for most of its way, landing before it gets there.</summary>
         public static double SaucerLoft(PlayerState p, double distance, out double speed, out double lift)
         {
@@ -263,7 +283,7 @@ namespace HockeyGM.Match.AI
         /// <summary>What a teammate calling for the puck adds to a pass to him (a person asking; stage 8).</summary>
         public const double CallBonus = 0.03;
 
-        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch, int callingForIt = -1)
+        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch, int callingForIt = -1, double noise = 1)
         {
             scratch.Clear();
             var f = brain.Frame(m);
@@ -393,7 +413,7 @@ namespace HockeyGM.Match.AI
             // Pick among the best few: noisier for a low offIQ.
             scratch.Sort((a, b) => b.Value.CompareTo(a.Value));
             var top = Math.Min(3, scratch.Count);
-            var temperature = 0.0006 + 0.0018 * (1 - offIq);
+            var temperature = (0.0006 + 0.0018 * (1 - offIq)) * noise;
             var weights = new double[top];
             for (var i = 0; i < top; i++) weights[i] = Math.Exp((scratch[i].Value - scratch[0].Value) / temperature);
             return scratch[rng.Weighted(weights)];

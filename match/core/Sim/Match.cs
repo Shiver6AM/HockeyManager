@@ -73,6 +73,9 @@ namespace HockeyGM.Match.Sim
 
         public MatchSetup Setup { get; }
         public MatchOptions Options { get; }
+        private readonly Difficulty[] _level;
+        /// <summary>How well this side thinks: from the setup, so a recording replays at the same level.</summary>
+        public Difficulty Level(Side side) => _level[(int)side];
         public IReadOnlyList<PlayerState> Players => _players;
         public TeamState Home { get; }
         public TeamState Away { get; }
@@ -110,6 +113,7 @@ namespace HockeyGM.Match.Sim
         {
             Setup = setup;
             Options = options ?? MatchOptions.Default;
+            _level = new[] { Difficulty.For(setup, Side.Home), Difficulty.For(setup, Side.Away) };
             foreach (var (side, team) in new[] { (Side.Home, setup.Home), (Side.Away, setup.Away) })
             {
                 foreach (var p in team.Players)

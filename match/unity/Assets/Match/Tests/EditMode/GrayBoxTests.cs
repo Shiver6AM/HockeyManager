@@ -150,6 +150,39 @@ namespace HockeyGM.Game.Tests
             Assert.That(moving, Is.GreaterThan(4), "the AI skates");
         }
 
+        /// <summary>A live game is kept as a recording at the level picked, and plays back.</summary>
+        [Test]
+        public void ALiveGameIsRecordedAndPlaysBack()
+        {
+            _root = new GameObject("Match");
+            _root.AddComponent<Camera>();
+            var app = _root.AddComponent<MatchApp>();
+            typeof(MatchApp).GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(app, null);
+            var dir = Path.Combine(Path.GetTempPath(), "hgm-test-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                app.RecordTo = dir;
+                app.Level = "superstar";
+                app.StartLive(practice: false);
+                var m = app.Match!;
+                Assert.That(m.Level(Side.Away).Name, Is.EqualTo("superstar"));
+                Assert.That(m.Level(Side.Home).Name, Is.EqualTo("pro"));
+                for (var t = 0; t < 600; t++) app.StepLive(m, new PadState());
+                var hash = m.StateHash();
+                app.Stop();
+                app.StartReplay(app.RecordingPath);
+                Assert.That(app.Current, Is.EqualTo(MatchApp.Mode.Replay), app.Status);
+                var cursor = new ReplayCursor(new MemoryStream(File.ReadAllBytes(app.RecordingPath)));
+                cursor.Seek(600);
+                Assert.That(cursor.Match.StateHash(), Is.EqualTo(hash));
+            }
+            finally
+            {
+                app.Stop();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
         /// <summary>Stage 4's exit check, through the app's live mode: carry, pass to a still teammate, score on the empty net.</summary>
         [Test]
         public void LivePracticeCarryPassAndScore()

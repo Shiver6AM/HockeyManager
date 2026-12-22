@@ -59,6 +59,10 @@ namespace HockeyGM.Match.AI
         public const int SettleTicks = 18;
         /// <summary>Ticks between a defender's stick or body plays.</summary>
         public const int DefendCooldown = 40;
+        /// <summary>Ticks a slower level needs to see a shot being wound up, for each time over the usual reaction.</summary>
+        public const int BlockReaction = 12;
+        /// <summary>A second man doubling the carrier comes this close, on the side away from the first (metres).</summary>
+        public const double DoubleGap = 2.2;
         private bool _idle;
 
         /// <param name="players">How many players the match has.</param>
@@ -248,7 +252,7 @@ namespace HockeyGM.Match.AI
                         _eased[p.Index] = anchor;
                     }
                     else _eased[p.Index] += (anchor - _eased[p.Index]) * Ease;
-                    target = _eased[p.Index];
+                    target = Doubles(m, p, role, carrier, brain) ? DoubleSpot(m, p, carrier!, f) : _eased[p.Index];
                     v = Steering.Arrive(p, target);
                     break;
                 }
@@ -303,6 +307,22 @@ namespace HockeyGM.Match.AI
             return intent;
         }
 
+        /// <summary>
+        /// Time to double the carrier: he's had it long enough for this level, in our end, and this is
+        /// the strong-side forward. Everyone else keeps his man, so it leaves a point open.
+        /// </summary>
+        private static bool Doubles(Sim.Match m, PlayerState p, Role role, PlayerState? carrier, TeamBrain brain) =>
+            role == Role.Contain && carrier != null && carrier.Side != p.Side && !carrier.IsGoalie
+            && brain.Situation == Situation.DefensiveZone && m.Puck.CarryTicks * CoreInfo.Dt >= m.Level(p.Side).DoubleAfter
+            && Vec2.Distance(p.Position, carrier.Position) < 10;
+
+        /// <summary>He closes from up ice, so between him and the first man the carrier has nowhere to turn.</summary>
+        private static Vec2 DoubleSpot(Sim.Match m, PlayerState p, PlayerState carrier, AttackFrame f)
+        {
+            var at = carrier.Position + carrier.Velocity * 0.3;
+            return RinkGeometry.ClampInside(at + (f.At(0, at.Y * 0.5) - at).Normalized() * DoubleGap, 1.0);
+        }
+
         /// <summary>The carrier's choice, rethought 4-10 times a second by offIQ.</summary>
         private SkaterIntent Carry(Sim.Match m, PlayerState p, TeamBrain brain, SkaterIntent intent, Vec2 v, double top)
         {
@@ -312,10 +332,10 @@ namespace HockeyGM.Match.AI
             if (m.Tick < _nextDecide[p.Index] && calling < 0) return intent;
             var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
             // He settles the puck and looks up before he does anything with it.
-            if (m.Puck.CarryTicks < SettleTicks - 6 * offIq && calling < 0) return intent;
-            _nextDecide[p.Index] = m.Tick + (int)Math.Round(15 - 9 * offIq);
+            if (m.Puck.CarryTicks < m.Level(p.Side).Ticks(SettleTicks - 6 * offIq) && calling < 0) return intent;
+            _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks(15 - 9 * offIq);
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
-            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling);
+            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling, m.Level(p.Side).Noise);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
             LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;
@@ -336,6 +356,7 @@ namespace HockeyGM.Match.AI
         private SkaterIntent Defend(Sim.Match m, PlayerState p, Role role, PlayerState carrier, AttackFrame f, SkaterIntent intent)
         {
             if (m.Tick < _cooldown[p.Index]) return intent;
+            var level = m.Level(p.Side);
             var r = p.Setup.Skater;
             var defIq = ActionSpec.Scale(r?.DefIQ ?? 50);
             var checking = ActionSpec.Scale(r?.Checking ?? 50);
@@ -343,7 +364,8 @@ namespace HockeyGM.Match.AI
             var dBody = toCarrier.Length;
 
             // Shot block: between a winding-up shooter and our net, close to the line.
-            if (carrier.Action != ActionKind.None && ActionSpec.Of(carrier.Action).IsShot && carrier.ActionPhase == ActionPhase.Windup)
+            if (carrier.Action != ActionKind.None && ActionSpec.Of(carrier.Action).IsShot && carrier.ActionPhase == ActionPhase.Windup
+                && carrier.ActionTicks >= (level.Reaction - 1) * BlockReaction)
             {
                 var net = f.OwnNet;
                 var d = net - carrier.Position;

@@ -33,6 +33,14 @@ namespace HockeyGM.Game
 
         [Tooltip("A MatchSetup JSON file; empty uses match/fixtures/game-243.setup.json.")]
         public string SetupPath = "";
+        [Tooltip("How well the other team thinks: rookie, pro, allstar or superstar.")]
+        public string Level = "pro";
+        [Tooltip("Minutes a period in a live game (a league game is 20).")]
+        public int PeriodMinutes = 5;
+        [Tooltip("A new seed for each live game, so no two are the same. Off for tests.")]
+        public bool NewSeeds;
+        [Tooltip("Where live games are recorded, for the replay viewer; empty for no recording.")]
+        public string RecordTo = "";
         [Tooltip("A recording (.hgmr) from `npm run match -- play`, for the replay viewer.")]
         public string RecordingPath = "";
 
@@ -67,6 +75,9 @@ namespace HockeyGM.Game
         }
         private PadControl _pad = new PadControl();
         private TeamAI? _ai;
+        private RecordingWriter? _recorder;
+        private FileStream? _recordingStream;
+        private string _recordingFile = "";
 
         private ReplayCursor? _cursor;
         private double _replayTick;
@@ -102,6 +113,14 @@ namespace HockeyGM.Game
             _broadcast.Snap(Vector3.zero);
             _overlay = new GameObject("Debug overlay").AddComponent<DebugOverlay>();
             _overlay.transform.SetParent(transform, false);
+            if (!Application.isEditor) _overlay.Visible = false; // F1 shows it
+            if (Application.isPlaying)
+            {
+                NewSeeds = true;
+                QualitySettings.vSyncCount = 1; // no faster than the screen can show
+                RecordTo = Path.Combine(Application.persistentDataPath, "games");
+            }
+            if (Application.isPlaying && SmokeCheck.Asked(out var dir)) gameObject.AddComponent<SmokeCheck>().Run(this, dir);
             if (string.IsNullOrEmpty(RecordingPath)) RecordingPath = Path.Combine(Path.GetTempPath(), "hgm", "game-243.hgmr");
         }
 
@@ -124,22 +143,71 @@ namespace HockeyGM.Game
 
         /// <summary>
         /// Start a live game. Practice: empty nets, your team wins every draw, nobody changes, and
-        /// everyone else stands still, so you can carry, pass and score. Otherwise the others wander.
+        /// everyone else stands still, so you can carry, pass and score. Otherwise the team AI plays everyone
+        /// else: the other team at <see cref="Level"/>, your teammates always at pro.
         /// </summary>
         public void StartLive(bool practice)
         {
             Stop();
             var setup = LoadSetup();
+            setup.ControlledSide = "home";
+            setup.Difficulty = Level;
+            setup.Rules.PeriodSeconds = PeriodMinutes * 60;
+            if (NewSeeds) setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
             Match = new CoreMatch(setup, options);
             _ai = practice ? null : new TeamAI(Match);
             _pad = new PadControl();
             Controlled = -1;
+            if (!practice) StartRecording(setup);
             Show(Match);
             _overlay.Source = _ai;
             Current = Mode.Live;
-            Status = practice ? "Practice: carry the puck, pass, score on the empty net" : "Live game: the team AI plays everyone but you (F1 shows roles)";
+            Status = practice ? "Practice: carry the puck, pass, score on the empty net" : $"Live game, {LevelNames[Math.Max(0, Array.IndexOf(Levels, Level))]}: the team AI plays everyone but you";
         }
+
+        /// <summary>The levels in the contract's words, and as shown.</summary>
+        public static readonly string[] Levels = Difficulty.All.Select(d => d.Name).ToArray();
+        private static readonly string[] LevelNames = { "Rookie", "Pro", "All-Star", "Superstar" };
+        private static readonly int[] PeriodChoices = { 3, 5, 10, 20 };
+
+        /// <summary>Keep the game as a recording: inputs only, a few megabytes. A disk problem never stops the game.</summary>
+        private void StartRecording(MatchSetup setup)
+        {
+            if (string.IsNullOrEmpty(RecordTo)) return;
+            try
+            {
+                Directory.CreateDirectory(RecordTo);
+                _recordingFile = Path.Combine(RecordTo, $"{DateTime.Now:yyyy-MM-dd HH.mm.ss} {setup.Difficulty}.hgmr");
+                _recordingStream = File.Create(_recordingFile);
+                _recorder = new RecordingWriter(_recordingStream, setup);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Not recording this game: {e.Message}");
+                _recorder = null;
+            }
+        }
+
+        private void EndRecording()
+        {
+            if (_recorder == null) return;
+            var r = _recorder;
+            _recorder = null;
+            try
+            {
+                if (Match != null) r.Finish(Match.StateHash());
+                r.Dispose();
+                _recordingStream?.Dispose();
+                RecordingPath = _recordingFile;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"The recording wasn't finished: {e.Message}");
+            }
+        }
+
+        private void OnDestroy() => EndRecording();
 
         public void StartReplay(string path)
         {
@@ -168,7 +236,12 @@ namespace HockeyGM.Game
 
         public void Stop()
         {
-            if (_view != null) Destroy(_view.gameObject);
+            EndRecording();
+            if (_view != null)
+            {
+                if (Application.isPlaying) Destroy(_view.gameObject);
+                else DestroyImmediate(_view.gameObject); // editor tests
+            }
             _view = null;
             Match = null;
             _cursor = null;
@@ -234,6 +307,7 @@ namespace HockeyGM.Game
                 _accumulator -= CoreInfo.Dt;
                 StepLive(m);
             }
+            if (m.IsOver && _recorder != null) EndRecording();
             if (m.IsOver) Status = $"Final: {m.Setup.Home.Abbr} {m.Home.Score}, {m.Setup.Away.Abbr} {m.Away.Score}";
             return (float)(_accumulator / CoreInfo.Dt);
         }
@@ -256,28 +330,18 @@ namespace HockeyGM.Game
             }
             _prev.CopyFrom(_curr);
             m.Step(input);
+            _recorder?.WriteTick(input, m.StateHash());
             _curr.Capture(m);
         }
 
         /// <summary>
         /// You play the home side. Control goes to whoever on your team gets the puck (so a pass hands
-        /// you the receiver), or on a switch press to your skater nearest the puck.
+        /// you the receiver), or on a switch press to your skater nearest the puck. When your man is called
+        /// off for a change, you move to the next one and the AI takes him to the bench.
         /// </summary>
         private void PickControlled(CoreMatch m, bool switchNow)
         {
-            var carrier = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
-            if (carrier != null && carrier.Side == Side.Home && !carrier.IsGoalie && carrier.Index != Controlled)
-            {
-                SetControlled(carrier.Index);
-                return;
-            }
-            var current = Controlled >= 0 ? m.Players[Controlled] : null;
-            if (switchNow || current == null || !current.OnIce)
-            {
-                var near = m.Players.Where(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && (!switchNow || p.Index != Controlled))
-                    .OrderBy(p => (p.Position - m.Puck.Position.XY).Length).FirstOrDefault();
-                if (near != null) SetControlled(near.Index);
-            }
+            SetControlled(PlayerSwitch.Pick(m, Side.Home, Controlled, switchNow));
         }
 
         private void SetControlled(int index)
@@ -358,11 +422,11 @@ namespace HockeyGM.Game
         }
 
         /// <summary>The skill stick, drawn bottom right: its circle and where the stick is in it.</summary>
-        private void StickWidget()
+        private void StickWidget(float width, float height)
         {
             if (Current != Mode.Live || !_reader.StickMode) return;
             const float size = 110f;
-            var box = new Rect(Screen.width - size - 20, Screen.height - size - 20, size, size);
+            var box = new Rect(width - size - 20, height - size - 20, size, size);
             GUI.Box(box, "");
             var c = box.center;
             var s = _reader.ScreenStick;
@@ -374,8 +438,11 @@ namespace HockeyGM.Game
 
         private void OnGUI()
         {
-            StickWidget();
-            GUILayout.BeginArea(new Rect(10, 10, 520, Screen.height - 20));
+            // Drawn for a 900-line window and scaled up from there, so it reads on a big screen.
+            var scale = Math.Max(1f, Screen.height / 900f);
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            StickWidget(Screen.width / scale, Screen.height / scale);
+            GUILayout.BeginArea(new Rect(10, 10, 520, Screen.height / scale - 20));
             if (Match != null) Scoreboard(Match);
             if (Status.Length > 0) GUILayout.Label(Status);
             switch (Current)
@@ -383,7 +450,15 @@ namespace HockeyGM.Game
                 case Mode.Menu:
                     if (GUILayout.Button("Live: practice (empty nets)")) StartLive(true);
                     if (GUILayout.Button("Live: game against the team AI")) StartLive(false);
-                    GUILayout.Label("Recording (.hgmr) from `npm run match -- play <setup> --out <dir>`:");
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Other team:", GUILayout.Width(90));
+                    Level = Levels[GUILayout.Toolbar(Math.Max(0, Array.IndexOf(Levels, Level)), LevelNames)];
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("Periods:", GUILayout.Width(90));
+                    PeriodMinutes = PeriodChoices[GUILayout.Toolbar(Math.Max(0, Array.IndexOf(PeriodChoices, PeriodMinutes)), PeriodChoices.Select(p => $"{p} min").ToArray())];
+                    GUILayout.EndHorizontal();
+                    GUILayout.Label("Replay (your last live game, or a harness recording):");
                     RecordingPath = GUILayout.TextField(RecordingPath);
 #if UNITY_EDITOR
                     if (GUILayout.Button("Browse..."))
@@ -393,6 +468,7 @@ namespace HockeyGM.Game
                     }
 #endif
                     if (GUILayout.Button("Open replay")) StartReplay(RecordingPath);
+                    if (!Application.isEditor && GUILayout.Button("Quit")) Application.Quit();
                     break;
                 case Mode.Live:
                     if (_help)

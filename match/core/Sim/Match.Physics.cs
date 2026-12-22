@@ -485,7 +485,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Has he read the pass yet? His blade stays where it was until he has (a pass straight at it is still his).</summary>
         private bool Reacted(PlayerState p) =>
             Puck.LastTouch < 0 || _players[Puck.LastTouch].Side == p.Side
-            || Puck.LooseTicks >= StickReaction * (1 - 0.5 * ActionSpec.Scale(p.Setup.Skater?.DefIQ ?? 50)) * CoreInfo.TickRate;
+            || Puck.LooseTicks >= StickReaction * Level(p.Side).Reaction * (1 - 0.5 * ActionSpec.Scale(p.Setup.Skater?.DefIQ ?? 50)) * CoreInfo.TickRate;
 
         /// <summary>How far ahead (seconds) he reads a loose puck's way: a teammate's pass from the moment it leaves, anything else late.</summary>
         private double ReadsAhead(PlayerState p) => Puck.LastTouch >= 0 && Puck.LastTouch != p.Index && _players[Puck.LastTouch].Side == p.Side ? 0.6 : 0.12;
