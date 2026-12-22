@@ -101,7 +101,7 @@ namespace HockeyGM.Match.Tests
             _out.WriteLine($"shots {shots}, goals {goals}, shooting {shPct:P1}");
             Assert.True(c.PassCompletion > 0.5 && c.PassCompletion < 0.92, $"pass completion: {c}");
             Assert.True(shots > 25 && shots < 110, $"shots: {shots}");
-            Assert.True(shPct > 0.005 && shPct < 0.2, // one game can finish 1-0; the averages are held in DifficultyTests
+            Assert.True(shPct < 0.2, // one game can be anybody's shutout; the averages are held in CalibrationTests
                 $"shooting: {shPct:P1}");
             Assert.True(c.SecondsPerPossession > 3 && c.SecondsPerPossession < 30, $"ping-pong or never giving it up: {c}");
             Assert.True(c.CornerShare < 0.25, $"stuck in the corners: {c}");
@@ -541,7 +541,7 @@ namespace HockeyGM.Match.Tests
             Assert.True(shot > 3 * passed, line);
             Assert.True(wait / (double)shot < 0.8 * CoreInfo.TickRate, line);
             Assert.True(parked < visits * 0.18, line);
-            Assert.InRange(shots / N, 45, 95);
+            Assert.InRange(shots / N, 45, 80);
         }
     }
 }

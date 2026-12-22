@@ -68,11 +68,13 @@ namespace HockeyGM.Match.AI
         public static bool Attacking(Situation s) => s == Situation.Breakout || s == Situation.Regroup || s == Situation.OffensiveZone;
 
         /// <summary>The roles for a situation with this many skaters, most important first (3 to 6).</summary>
-        public static Role[] For(Situation s, int skaters, bool loose)
+        /// <param name="threeOnThree">Overtime's open ice: nobody hangs back at the point, all three attack.</param>
+        public static Role[] For(Situation s, int skaters, bool loose, bool threeOnThree = false)
         {
             Role[] all = Attacking(s)
                 ? new[] { loose ? Role.Retrieve : Role.Carrier, Role.Support, Role.Point, Role.Far, Role.Cover, Role.Wide }
                 : new[] { Role.Pressure, Role.StrongD, Role.WeakD, Role.High, Role.Contain, Role.Slot };
+            if (threeOnThree && Attacking(s)) all = new[] { all[0], Role.Support, Role.Far };
             var n = Math.Max(1, Math.Min(all.Length, skaters));
             var r = new Role[n];
             Array.Copy(all, r, n);

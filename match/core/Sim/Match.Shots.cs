@@ -84,7 +84,10 @@ namespace HockeyGM.Match.Sim
     public static class ShotQuality
     {
         /// <summary>Overall level, tuned so AI-vs-AI games land near the NHL's save percentage.</summary>
-        public const double Scale = 0.34;
+        public const double Scale = 0.355;
+
+        /// <summary>What a goalie caught a full step off his spot adds to the chance: the pass across is hockey's best play.</summary>
+        public const double Lateral = 2.5;
 
         public static double Chance(double distance, double angle, double speed, int screens, double goalieOff, bool rebound,
             double shooting, double goalieReflexes, double goaliePositioning)
@@ -93,7 +96,7 @@ namespace HockeyGM.Match.Sim
             q *= DetMath.Pow(Math.Max(0.25, DetMath.Cos(angle)), 0.7);
             q *= DetMath.Pow(Math.Max(10, speed) / 36.0, 1.2);
             q *= 1 + 0.6 * Math.Min(2, screens);
-            q *= 1 + 1.2 * Math.Min(1, goalieOff / 1.2);
+            q *= 1 + Lateral * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
             q *= 0.8 + 0.4 * ActionSpec.Scale(shooting);
             q *= 1.5 - 0.9 * ActionSpec.Scale((goalieReflexes + goaliePositioning) / 2);
@@ -115,7 +118,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Tick of the last save, for rebounds.</summary>
         private int _lastSave = int.MinValue / 2;
         /// <summary>The last three players of the team in possession to touch the puck, latest first (-1 for none).</summary>
-        private readonly int[] _touches = { -1, -1, -1 };
+        private readonly int[][] _touches = { new[] { -1, -1, -1, -1 }, new[] { -1, -1, -1, -1 } };
 
         /// <summary>A shot stays live this long at most.</summary>
         public const int ShotTicks = 90;
@@ -124,14 +127,15 @@ namespace HockeyGM.Match.Sim
         /// <summary>A goalie holding the puck this long freezes it.</summary>
         public const int FreezeTicks = 30;
 
-        public IReadOnlyList<int> Touches => _touches;
+        /// <summary>The players of a side who have played the puck since the other side last controlled it, newest first (-1 for none).</summary>
+        public IReadOnlyList<int> Touches(Side side) => _touches[(int)side];
 
         private void WriteShots(BinaryWriter w)
         {
             Shot.Write(w);
             w.Write(_lastSave);
             w.Write(_froze);
-            foreach (var t in _touches) w.Write(t);
+            foreach (var side in _touches) foreach (var t in side) w.Write(t);
         }
 
         private void ReadShots(BinaryReader r)
@@ -139,22 +143,38 @@ namespace HockeyGM.Match.Sim
             Shot.Read(r);
             _lastSave = r.ReadInt32();
             _froze = r.ReadBoolean();
-            for (var i = 0; i < _touches.Length; i++) _touches[i] = r.ReadInt32();
+            foreach (var side in _touches) for (var i = 0; i < side.Length; i++) side[i] = r.ReadInt32();
         }
 
-        /// <summary>Someone played the puck: keep the possession's touch history for assists.</summary>
+        // Assists go to the last two teammates to play the puck before the scorer, back to when the other side last
+        // had it under control. As an NHL scorer sees it, a touch, a bobble or a hurried clear that's kept in isn't
+        // control; holding it a second, completing a pass or shooting is. So each side keeps its own history, and
+        // one side's control ends the other's.
+
+        /// <summary>A skater who has held the puck this long has it under control.</summary>
+        public const int ControlTicks = CoreInfo.TickRate;
+
+        /// <summary>He played the puck: the newest in his side's history, each man once (a give-and-go doesn't push out the man who started it).</summary>
         private void Touched(PlayerState p)
         {
-            if (_touches[0] >= 0 && _players[_touches[0]].Side != p.Side) ClearTouches();
-            if (_touches[0] == p.Index) return;
-            _touches[2] = _touches[1];
-            _touches[1] = _touches[0];
-            _touches[0] = p.Index;
+            var mine = _touches[(int)p.Side];
+            var at = Array.IndexOf(mine, p.Index);
+            if (at < 0) at = mine.Length - 1;
+            for (; at > 0; at--) mine[at] = mine[at - 1];
+            mine[0] = p.Index;
+        }
+
+        /// <summary>His side has the puck under control: what the other side did before is history.</summary>
+        private void Controls(PlayerState p)
+        {
+            var theirs = _touches[1 - (int)p.Side];
+            for (var i = 0; i < theirs.Length; i++) theirs[i] = -1;
         }
 
         private void ClearTouches()
         {
-            _touches[0] = _touches[1] = _touches[2] = -1;
+            foreach (var side in _touches)
+                for (var i = 0; i < side.Length; i++) side[i] = -1;
         }
 
         private NetGeometry NetAttackedBy(Side side) => RinkGeometry.Net(AttackSign(side));
@@ -223,6 +243,9 @@ namespace HockeyGM.Match.Sim
             return g.OnIce && !t.GoaliePulled ? g : null;
         }
 
+        /// <summary>What playing at home adds to a shot's chance, and takes off the visitors', at the league's normal setting.</summary>
+        public const double HomeIce = 0.04;
+
         /// <summary>The chance a shot from <paramref name="p"/> beats <paramref name="goalie"/>, as things stand.</summary>
         public double Chance(PlayerState p, PlayerState goalie, Vec2? from = null, double? speed = null)
         {
@@ -236,6 +259,7 @@ namespace HockeyGM.Match.Sim
             var nerves = Nerves(goalie);
             var chance = ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
                 p.Setup.Skater?.Shooting ?? 50, (g?.Reflexes ?? 60) - nerves, (g?.Positioning ?? 60) - nerves);
+            chance *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeIce * Setup.Rules.Sliders.HomeIce;
             // Caught out of his net, he isn't stopping it.
             if (off > 2) chance = Math.Max(chance, Math.Min(0.95, (off - 2) * 0.6));
             // Alone in a shootout he picks his moment and his move (the dekes and fakes the physics doesn't play):
@@ -362,7 +386,7 @@ namespace HockeyGM.Match.Sim
             var control = ActionSpec.Scale(gr?.Rebounds ?? 60);
             var front = g.Position + net.Facing * 0.45;
             // A glove catch, or smothering a low shot, freezes it.
-            var freeze = Shot.Save == SaveKind.Glove ? _rng.Chance(0.85) : Shot.Save == SaveKind.Butterfly || Shot.Save == SaveKind.Stick ? _rng.Chance(0.15 + 0.35 * control) : _rng.Chance(0.1 + 0.2 * control);
+            var freeze = Shot.Save == SaveKind.Glove ? _rng.Chance(0.85) : Shot.Save == SaveKind.Butterfly || Shot.Save == SaveKind.Stick ? _rng.Chance(0.33 + 0.35 * control) : _rng.Chance(0.28 + 0.2 * control);
             if (freeze)
             {
                 Puck.Position = new Vec3(front, 0);
@@ -420,11 +444,10 @@ namespace HockeyGM.Match.Sim
             var opp = Opponent(side);
             PlayerState? scorer = null;
             var helpers = new List<PlayerState>();
-            foreach (var t in _touches)
+            foreach (var t in _touches[(int)side])
             {
                 if (t < 0) continue;
                 var p = _players[t];
-                if (p.Side != side) break;
                 if (p.IsGoalie) continue; // his clearance that runs into an empty net: the skater before him gets it
                 if (scorer == null) scorer = p;
                 else if (helpers.Count < 2) helpers.Add(p);

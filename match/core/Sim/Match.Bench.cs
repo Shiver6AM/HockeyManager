@@ -20,7 +20,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Power-play and penalty-kill units change about this often.</summary>
         public const int SpecialShiftTicks = 65 * CoreInfo.TickRate;
         /// <summary>Pull the goalie with this many seconds left, down one or down two (the stat sim's figures).</summary>
-        public const int PullDownOneSeconds = 170, PullDownTwoSeconds = 240;
+        public const int PullDownOneSeconds = 85, PullDownTwoSeconds = 120;
 
         /// <summary>Skaters a side has at even strength this period.</summary>
         private int BaseSkaters

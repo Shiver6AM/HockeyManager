@@ -6,6 +6,7 @@
 //   soak   <dir of *.setup.json> [--games N]           play N games (default 1000) in parallel on reseeded setups:
 //                                                     stuck games, too many men, rules and shift figures
 //   pp     <dir of *.setup.json> [--games N]           N power plays (default 300) for each formation against each kill
+//   slot   <dir of *.setup.json> [--games N]           what men with the puck in the slot do with it (default 48 games)
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //   person <dir of *.setup.json> [--games N] [--level L]  a scripted person at each difficulty, against the same games without one
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
@@ -21,13 +22,14 @@ using HockeyGM.Match;
 using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png>");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png>");
     return 2;
 }
 
@@ -77,12 +79,12 @@ switch (args[0])
         if (outDir == null) return Usage();
         var files = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).ToList();
         long ticks = 0;
-        foreach (var f in files)
+        System.Threading.Tasks.Parallel.ForEach(files, f =>
         {
             var o = PlayOne(f, outDir, record: false);
             File.Copy(f, Path.Combine(outDir, Path.GetFileName(f)), overwrite: true);
-            ticks += o.Match.Tick;
-        }
+            System.Threading.Interlocked.Add(ref ticks, o.Match.Tick);
+        });
         Console.WriteLine($"Played {files.Count} games ({ticks} ticks) in {sw.Elapsed.TotalSeconds:0.0}s");
         return 0;
     }
@@ -114,6 +116,37 @@ switch (args[0])
         Console.WriteLine($"  most shots by a team {ok.Max(r => r.MaxShots)} (games over 60: {ok.Count(r => r.MaxShots > 60)})");
         Console.WriteLine($"  shift F {Mean(r => r.ForwardShift):0.0}s   D {Mean(r => r.DefenceShift):0.0}s");
         return results.Any(r => r.Error != null) || ok.Any(r => r.TooManyTicks > 0) || ok.Any(r => r.MaxShots > 90) ? 1 : 0;
+    }
+    case "slot":
+    {
+        // Men with the puck in the slot: how many, and what they do with it.
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Take(int.Parse(Opt(args, "--games") ?? "48")).Select(f => File.ReadAllText(f)).ToList();
+        int visits = 0, shot = 0, passed = 0, parked = 0, wait = 0; var gate = new object();
+        System.Threading.Tasks.Parallel.ForEach(setups, json =>
+        {
+            var setup = ContractJson.ReadSetup(json); var ai = new TeamAI(setup); var m = new Match(setup); var input = new TickInput();
+            int who = -1, since = 0, done = -1, v = 0, s = 0, p = 0, pk = 0, w = 0;
+            while (!m.IsOver)
+            {
+                input.Clear(); ai.Produce(m, input); m.Step(input);
+                var c = m.Phase == MatchPhase.Play ? m.Puck.Carrier : -1;
+                var inSlot = c >= 0 && !m.Players[c].IsGoalie && Decisions.InSlot(m, m.Players[c]);
+                if (!inSlot || c != who) (who, since) = (inSlot ? c : -1, m.Tick);
+                if (!inSlot) { done = -1; continue; }
+                if (done == c) continue;
+                if (since == m.Tick) v++;
+                if (m.Tick - since == CoreInfo.TickRate) pk++;
+                var act = m.Players[c].Action;
+                if (act == ActionKind.None) continue;
+                done = c;
+                if (ActionSpec.Of(act).IsShot) { s++; w += m.Tick - since; }
+                else if (ActionSpec.Of(act).IsPass) p++;
+            }
+            lock (gate) { visits += v; shot += s; passed += p; parked += pk; wait += w; }
+        });
+        double n = setups.Count;
+        Console.WriteLine($"slot: {visits / n:0} looks a game, {shot / n:0.0} shot after {wait / (double)Math.Max(1, shot) / CoreInfo.TickRate:0.00} s, {passed / n:0.0} passed, {parked / n:0.0} still there after a second");
+        return 0;
     }
     case "pp":
     {

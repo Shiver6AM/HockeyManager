@@ -140,7 +140,7 @@ namespace HockeyGM.Match.Sim
             // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
             if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
-            var err = spec.Error(rating) * (spec.IsShot ? 1 + HurryError * Hurried(p) : 1);
+            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + HurryError * Hurried(p)) : 1);
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
@@ -153,6 +153,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
             Touched(p);
+            if (spec.IsShot) Controls(p);
             Released(p);
             if (spec.IsShot) StartShot(p);
         }
@@ -282,6 +283,7 @@ namespace HockeyGM.Match.Sim
             if (Puck.Carrier >= 0)
             {
                 Carry(_players[Puck.Carrier]);
+                if (Puck.Carrier >= 0 && Puck.CarryTicks == ControlTicks) Controls(_players[Puck.Carrier]);
                 if (Puck.Carrier >= 0) return true;
             }
 
@@ -307,7 +309,7 @@ namespace HockeyGM.Match.Sim
             if (hit >= 0)
             {
                 Puck.LastTouch = hit;
-                if (_touches[0] < 0 || _players[hit].Side == _players[_touches[0]].Side) Touched(_players[hit]);
+                Touched(_players[hit]);
             }
             // A shot the goalie was going to save that got to the line in one tick: he saves it there.
             if (Puck.InNet && Shot.Active && Shot.OnNet && !Shot.Beats && GoalieFacing(Shot.Side) is PlayerState saver)
@@ -406,6 +408,8 @@ namespace HockeyGM.Match.Sim
         public const double HurryDistance = 3.0;
         /// <summary>How much wilder a fully hurried shot is.</summary>
         public const double HurryError = 4;
+        /// <summary>How much wilder a shot is than a pass by the same hands.</summary>
+        public const double ShotError = 1.5;
         /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
         public const double ShotBodyWidth = 1.8;
 
@@ -506,6 +510,9 @@ namespace HockeyGM.Match.Sim
         /// <summary>How far ahead (seconds) he reads a loose puck's way: a teammate's pass from the moment it leaves, anything else late.</summary>
         private double ReadsAhead(PlayerState p) => Puck.LastTouch >= 0 && Puck.LastTouch != p.Index && _players[Puck.LastTouch].Side == p.Side ? 0.6 : 0.12;
 
+        /// <summary>The share of his usual reach within which he can stop the other team's pass going by at speed.</summary>
+        public const double QuickReach = 0.38;
+
         /// <summary>A loose puck low enough to play goes to the nearest blade (or goalie) that can take it at its speed.</summary>
         private void PickUp()
         {
@@ -533,7 +540,7 @@ namespace HockeyGM.Match.Sim
                     d = Passed(pxy - p.Blade, Puck.Velocity.XY - p.Velocity);
                     // The other team's pass, moving: he has to be right on it, where a receiver only has to cushion it.
                     var quick = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side != p.Side && (Puck.Velocity.XY - p.Velocity).Length > 9;
-                    if (d > (0.3 + 0.15 * handling) * (quick ? 0.6 : 1)) continue;
+                    if (d > (0.3 + 0.15 * handling) * (quick ? QuickReach : 1)) continue;
                     if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
                 }
                 if (d < bestDist)
@@ -563,12 +570,14 @@ namespace HockeyGM.Match.Sim
             Puck.CarryTicks = 0;
             Puck.LooseTicks = 0;
             Puck.WobblePhase = _rng.Range(0, 2 * Math.PI);
+            var from = Puck.LastTouch;
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = -1;
             Puck.ReleaseTicks = 0;
             Puck.Position = new Vec3(p.IsGoalie ? p.Position + Vec2.FromAngle(p.Facing) * 0.5 : p.Blade, 0);
             Puck.Velocity = new Vec3(p.Velocity, 0);
             Touched(p);
+            if (p.IsGoalie || (from >= 0 && from != p.Index && _players[from].Side == p.Side)) Controls(p); // a pass completed
         }
 
         private void ResetPuck(Vec3 at)

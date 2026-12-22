@@ -130,7 +130,7 @@ namespace HockeyGM.Match.AI
 
             var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
                 : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
-                : Roles.For(situation, skaters.Count, Loose)).ToList();
+                : Roles.For(situation, skaters.Count, Loose, mine == 3 && theirs == 3)).ToList();
             Map.Build(m, Side);
             var tactics = Tactics;
             _nudge.Clear();
@@ -265,7 +265,7 @@ namespace HockeyGM.Match.AI
         /// <summary>A loose puck in our end is ours only when we're this much (seconds) quicker to it.</summary>
         public const double SafeLead = 0.6;
         /// <summary>The carrier drives the net only with this much room (metres) either side of his way in.</summary>
-        public const double WayInGap = 3.2;
+        public const double WayInGap = 5;
         private readonly int[] _mark;
 
         /// <summary>The opponent this defender has, or -1.</summary>

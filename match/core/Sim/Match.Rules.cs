@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A puck nobody can dig out of a scrum this long is whistled dead.</summary>
         public const int ScrumTicks = 4 * CoreInfo.TickRate;
         /// <summary>Overall rate of fouls (tuned so a team takes about three minors a game, as in the NHL).</summary>
-        public const double FoulScale = 0.18;
+        public const double FoulScale = 0.45;
 
         public IReadOnlyList<PenaltyEvent> PenaltyEvents => _penaltyEvents;
         /// <summary>Where the next faceoff will be.</summary>
@@ -330,6 +330,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Call the penalties waiting. <paramref name="waiveMinor"/>: a goal against the offending team wipes out one minor.</summary>
         private void AssessPending(bool waiveMinor)
         {
+            var edge = SkatersFor(Side.Home) - SkatersFor(Side.Away);
             foreach (var pen in _pending)
             {
                 var p = _players[pen.Player];
@@ -339,14 +340,25 @@ namespace HockeyGM.Match.Sim
             }
             _pending.Clear();
             _pendingSide = -1;
+            CountPowerPlay(edge);
         }
 
-        /// <summary>Book a penalty: minutes, the box, and a power play for the other side if it didn't have one.</summary>
+        /// <summary>
+        /// Someone gained a man since the home side's edge was <paramref name="before"/>: that's a power play for them,
+        /// whether the other side was penalized or their own man came back while both were short.
+        /// </summary>
+        private void CountPowerPlay(int before)
+        {
+            var now = SkatersFor(Side.Home) - SkatersFor(Side.Away);
+            if (now > 0 && now > before) Home.PpOpps += now - Math.Max(0, before);
+            if (now < 0 && now < before) Away.PpOpps += Math.Min(0, before) - now;
+        }
+
+        /// <summary>Book a penalty: minutes and the box.</summary>
         private void Assess(PlayerState p, Infraction infraction, int minutes, bool counts, bool waived = false)
         {
             var t = Team(p.Side);
             var o = Opponent(p.Side);
-            var hadAdvantage = SkatersFor(o.Side) > SkatersFor(t.Side);
             var wasEven = SkatersFor(o.Side) == SkatersFor(t.Side);
             p.Pim += minutes;
             t.Pim += minutes;
@@ -364,7 +376,6 @@ namespace HockeyGM.Match.Sim
             if (infraction != Infraction.Fighting) Emit("penalty", p.Side, p.Id, text: $"{name}, {minutes} minutes");
             if (waived) return;
             t.Box.Add(new Penalty { Player = p.Index, Minutes = minutes, Infraction = (byte)infraction, Counts = counts, TicksLeft = minutes * 60 * CoreInfo.TickRate });
-            if (counts && SkatersFor(o.Side) > SkatersFor(t.Side)) o.PpOpps++;
             if (counts && wasEven)
             {
                 t.SpecialUnit = o.SpecialUnit = 0;
@@ -376,6 +387,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Penalty clocks run with the game clock; only two that count run at once.</summary>
         private void PenaltyClocks()
         {
+            var edge = SkatersFor(Side.Home) - SkatersFor(Side.Away);
             foreach (var t in new[] { Home, Away })
             {
                 var running = 0;
@@ -389,6 +401,7 @@ namespace HockeyGM.Match.Sim
                     ReleaseFromBox(t, _players[b.Player]);
                 }
             }
+            if (Phase == MatchPhase.Play) CountPowerPlay(edge);
         }
 
         /// <summary>A penalty is over: back on from the box door if his team is a man short, else to the bench.</summary>

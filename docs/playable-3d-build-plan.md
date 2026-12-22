@@ -318,7 +318,12 @@ Tests are in `match/core.tests/TacticsTests.cs`.
 - **Exit:** a PP against a PK box scenario scores at NHL-like rates for each formation; each
   team's tactics are visible in play.
 
-### Stage 11: Calibration and failure checks at scale
+### Stage 11: Calibration and failure checks at scale (done)
+
+Built; see [match/README.md](../match/README.md#calibration-stage-11-core-0130). 1,200 unseen games: 13 of 15 stats inside the
+calibrate tolerances, with assists a goal (1.56 against 1.70) and games to overtime (16% against 23%) a little
+low; the owner's note is that near is fine, since difficulty sliders come later. The failure checks and the whistles are
+held as a set in `match/core.tests/CalibrationTests.cs`. Still open: the repo has no hosted CI to run them in.
 
 - Run 1,000 or more headless games with exported real rosters, check them with
   `check-match.ts`, and tune until every stat is inside the current calibrate tolerances.
