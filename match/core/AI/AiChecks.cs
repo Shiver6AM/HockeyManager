@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Sim;
@@ -18,6 +19,8 @@ namespace HockeyGM.Match.AI
         public const int DitherTicks = 60;
 
         public int PlayTicks, TeamTicks, SwarmTicks, DoubleChaseTicks;
+        /// <summary>Who was in each swarm: the situation and the roles.</summary>
+        public readonly Dictionary<string, int> Swarms = new Dictionary<string, int>();
         public long SkaterTicks;
         public double NearestMateSum;
         public long NearestMateSamples;
@@ -66,7 +69,13 @@ namespace HockeyGM.Match.AI
             {
                 TeamTicks++;
                 var team = m.OnIce(side).Where(p => !p.IsGoalie).ToList();
-                if (team.Count(p => Vec2.Distance(p.Position, puck) < SwarmRadius) >= 3) SwarmTicks++;
+                if (team.Count(p => Vec2.Distance(p.Position, puck) < SwarmRadius) >= 3)
+                {
+                    SwarmTicks++;
+                    var b = ai.Brain(side);
+                    var what = $"{b.Situation}{(b.Special == SpecialPlay.None ? "" : " " + b.Special)}: " + string.Join("+", team.Where(p => Vec2.Distance(p.Position, puck) < SwarmRadius).Select(p => ai.RoleOf(p.Index, side).ToString()).OrderBy(x => x));
+                    Swarms[what] = (Swarms.TryGetValue(what, out var k) ? k : 0) + 1;
+                }
                 if (team.Count(p => ai.IsChasing(p.Index) && p.Index != m.Puck.Carrier) >= 2) DoubleChaseTicks++;
                 foreach (var p in team)
                 {

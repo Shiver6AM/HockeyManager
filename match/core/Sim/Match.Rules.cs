@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A puck nobody can dig out of a scrum this long is whistled dead.</summary>
         public const int ScrumTicks = 4 * CoreInfo.TickRate;
         /// <summary>Overall rate of fouls (tuned so a team takes about three minors a game, as in the NHL).</summary>
-        public const double FoulScale = 0.4;
+        public const double FoulScale = 0.18;
 
         public IReadOnlyList<PenaltyEvent> PenaltyEvents => _penaltyEvents;
         /// <summary>Where the next faceoff will be.</summary>
@@ -287,6 +287,9 @@ namespace HockeyGM.Match.Sim
 
         // ------------------------------------------------------------------ penalties
 
+        /// <summary>Missed pokes are common, so each one is called less often.</summary>
+        private const double StickFoulScale = 0.3;
+
         /// <summary>How likely this player is to take a penalty: <c>discipline</c>, and the commissioner's slider.</summary>
         private double FoulRate(PlayerState p) =>
             FoulScale * Setup.Rules.Sliders.Penalties * (1.6 - 1.2 * ActionSpec.Scale(p.Setup.Skater?.Discipline ?? 60));
@@ -361,7 +364,7 @@ namespace HockeyGM.Match.Sim
             if (infraction != Infraction.Fighting) Emit("penalty", p.Side, p.Id, text: $"{name}, {minutes} minutes");
             if (waived) return;
             t.Box.Add(new Penalty { Player = p.Index, Minutes = minutes, Infraction = (byte)infraction, Counts = counts, TicksLeft = minutes * 60 * CoreInfo.TickRate });
-            if (counts && !hadAdvantage && SkatersFor(o.Side) > SkatersFor(t.Side)) o.PpOpps++;
+            if (counts && SkatersFor(o.Side) > SkatersFor(t.Side)) o.PpOpps++;
             if (counts && wasEven)
             {
                 t.SpecialUnit = o.SpecialUnit = 0;
@@ -458,7 +461,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A poke check that missed the puck and caught the carrier: tripping or slashing.</summary>
         private void StickFoul(PlayerState p, PlayerState carrier)
         {
-            var k = FoulRate(p);
+            var k = FoulRate(p) * StickFoulScale;
             if (_rng.Chance(0.25 * k))
             {
                 carrier.DownTicks = KnockdownTicks / 2;

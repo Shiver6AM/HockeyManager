@@ -286,7 +286,7 @@ namespace HockeyGM.Match.Sim
             foreach (var p in onIce)
             {
                 if (!p.Changing) continue;
-                if (Puck.Carrier == p.Index || ++p.ChangeTicks > ChangeTimeoutTicks || Array.IndexOf(target, p.Index) >= 0)
+                if (Puck.Carrier == p.Index || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
                 {
                     p.Changing = false;
                     p.ChangeTicks = 0;
@@ -322,9 +322,10 @@ namespace HockeyGM.Match.Sim
                 onIce.Add(q);
             }
             // One too many (a penalty ran out in 3-on-3, the goalie came back): the extra man goes off now, safe or not.
+            // If the only one not wanted has the puck, one of the others goes instead.
             var surplus = onIce.Count - allowed - onIce.Count(p => p.Changing);
-            foreach (var p in onIce.Where(p => !p.Changing && Array.IndexOf(target, p.Index) < 0 && Puck.Carrier != p.Index)
-                         .OrderBy(p => Vec2.Distance(p.Position, door)).ThenBy(p => p.Index).ToList())
+            foreach (var p in onIce.Where(p => !p.Changing && Puck.Carrier != p.Index)
+                         .OrderBy(p => Array.IndexOf(target, p.Index) >= 0).ThenBy(p => Vec2.Distance(p.Position, door)).ThenBy(p => p.Index).ToList())
             {
                 if (surplus-- <= 0) break;
                 p.Changing = true;

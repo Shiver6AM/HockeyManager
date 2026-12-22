@@ -45,6 +45,18 @@ namespace HockeyGM.Match.AI
         private int _passFrom = -1, _passTo = -1, _passTick = int.MinValue / 2;
         /// <summary>The last pass the AI chose: from, to, and the tick it was chosen.</summary>
         public (int From, int To, int Tick) LastPass => (_passFrom, _passTo, _passTick);
+        /// <summary>Tell the AI a pass is on its way to this man (the AI's own passes are noted already; this is for a person's).</summary>
+        public void ExpectPass(Sim.Match m, int from, int to)
+        {
+            _passFrom = from;
+            _passTo = to;
+            _passTick = m.Tick;
+        }
+
+        /// <summary>The passer's own odds of it getting there.</summary>
+        public double LastPassOdds { get; private set; }
+        /// <summary>Ticks a man takes to settle the puck and look up before he passes or shoots (fewer with offIQ).</summary>
+        public const int SettleTicks = 18;
         /// <summary>Ticks between a defender's stick or body plays.</summary>
         public const int DefendCooldown = 40;
         private bool _idle;
@@ -105,6 +117,7 @@ namespace HockeyGM.Match.AI
             var restart = _idle;
             _idle = false;
             var carrierChanged = m.Puck.Carrier != _lastCarrier;
+            if (carrierChanged && m.Puck.Carrier < 0 && _lastCarrier >= 0 && _lastCarrier == _human[(int)m.Players[_lastCarrier].Side]) ReadPersonsPass(m, _lastCarrier);
             _lastCarrier = m.Puck.Carrier;
             if (restart || carrierChanged || m.Tick % 6 == 0) _loose.Read(m);
             // A pass in flight belongs to its receiver until someone has it or it's had time to arrive.
@@ -122,6 +135,29 @@ namespace HockeyGM.Match.AI
                 var intent = Steer(m, p);
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
+        }
+
+        /// <summary>A person's pass just left his stick: the teammate it's heading for goes to meet it.</summary>
+        private void ReadPersonsPass(Sim.Match m, int from)
+        {
+            if (m.Puck.LastTouch != from || !ActionSpec.Of(m.Players[from].Action).IsPass || m.Puck.Velocity.XY.Length < 3) return;
+            var puck = m.Puck.Position.XY;
+            var vel = m.Puck.Velocity.XY;
+            var best = 3.0;
+            var to = -1;
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Changing || q.Index == from || q.Side != m.Players[from].Side) continue;
+                // How near his blade it will come, both moving as they are.
+                var d = q.Blade - puck;
+                var rel = q.Velocity - vel;
+                var t = Math.Max(0, Math.Min(2, -Vec2.Dot(d, rel) / Math.Max(1e-6, rel.LengthSquared)));
+                var miss = (d + rel * t).Length;
+                if (t <= 0 || miss >= best) continue;
+                best = miss;
+                to = q.Index;
+            }
+            if (to >= 0) ExpectPass(m, from, to);
         }
 
         private bool Plays(PlayerState p) => p.OnIce && !p.IsGoalie && _controls[(int)p.Side];
@@ -157,26 +193,45 @@ namespace HockeyGM.Match.AI
                     // He slows from well back: at full speed he can't stop at the line.
                     if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(p.Position) > Sim.Match.ZoneEdge - 16 && f.U(target) > Sim.Match.ZoneEdge - 3
                         && m.Players.Any(q => q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > Sim.Match.ZoneEdge - 1.0))
-                        target = f.At(Sim.Match.ZoneEdge - 3, target.Y);
+                        target = f.At(Sim.Match.ZoneEdge - (f.U(p.Position) > Sim.Match.ZoneEdge - 4 ? 6 : 3), target.Y);
                     v = Steering.Arrive(p, target).ClampLength(top * 0.85);
                     chase = true;
                     break;
                 case Role.Retrieve:
                     target = _loose.AtFor(p.Index);
                     // A pass coming to him: get to where it'll be and wait for it rather than skate through it.
-                    v = p.Index == brain.Receiver ? Steering.Arrive(p, target) : Steering.Seek(p, target, 1.0);
+                    v = p.Index == brain.Receiver ? Steering.Receive(p, target, m.Puck.Position.XY, m.Puck.Velocity.XY) : Steering.Seek(p, target, 1.0);
                     chase = true;
                     break;
                 case Role.Pressure when carrier != null && carrier.Side != p.Side:
                 {
-                    var contain = brain.Situation == Situation.Forecheck && m.Team(p.Side).Setup.Tactics.Forecheck == "trap";
+                    var trap = brain.Situation == Situation.Forecheck && brain.Tactics?.Forecheck == "trap";
                     target = carrier.Position;
-                    v = Steering.Pursue(p, carrier, f.OwnNet, contain ? 3.0 : 0.9);
+                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : 0.9);
+                    if (trap && m.SkatersFor(p.Side) < m.SkatersFor(carrier.Side))
+                    {
+                        // Killing a penalty: hold the middle in front of him and back up with the play.
+                        target = f.At(Math.Min(RinkGeometry.BlueLineX, f.U(carrier.Position) - 5), carrier.Position.Y * 0.5);
+                        v = Steering.Arrive(p, target);
+                    }
+                    else if (trap && f.U(carrier.Position) > Playbook.TrapDepth)
+                    {
+                        // The trap's first man waits up ice and turns the carrier into the three behind him.
+                        target = f.At(Playbook.TrapDepth, carrier.Position.Y * 0.6);
+                        v = Steering.Arrive(p, target);
+                    }
                     chase = true;
                     break;
                 }
                 case Role.Pressure:
                     target = _loose.AtFor(p.Index);
+                    if (m.SkatersFor(p.Side) < m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home) && f.U(target) > RinkGeometry.BlueLineX)
+                    {
+                        // Killing a penalty, the puck is down their end: let them come and get it.
+                        target = f.At(RinkGeometry.BlueLineX, target.Y * 0.4);
+                        v = Steering.Arrive(p, target);
+                        break;
+                    }
                     v = Steering.Seek(p, target, 1.0);
                     chase = true;
                     break;
@@ -186,7 +241,7 @@ namespace HockeyGM.Match.AI
                     break;
                 default:
                 {
-                    var anchor = brain.Anchor(m, role, _loose);
+                    var anchor = brain.Anchor(m, role, _loose, p);
                     if (_easedFor[p.Index] != role)
                     {
                         _easedFor[p.Index] = role;
@@ -205,6 +260,16 @@ namespace HockeyGM.Match.AI
                 v = Steering.Seek(p, target, 1.0);
                 chase = false;
             }
+            // Attacking with the puck still outside: nobody without it crosses the line, and anyone in there comes out.
+            var pushing = Roles.Attacking(brain.Situation) && m.Puck.Carrier != p.Index && f.U(m.Puck.Position.XY) < Sim.Match.ZoneEdge;
+            var u0 = f.U(p.Position);
+            var tagUp = pushing && u0 > Sim.Match.ZoneEdge - 0.3;
+            if (tagUp)
+            {
+                target = f.At(Sim.Match.ZoneEdge - 2.0, p.Position.Y);
+                v = Steering.Seek(p, target, 1.0);
+                chase = false;
+            }
             _target[p.Index] = target;
             _chasing[p.Index] = chase;
             _decision[p.Index] = null;
@@ -212,6 +277,13 @@ namespace HockeyGM.Match.AI
             var mates = m.Players.Where(q => q.OnIce && q.Side == p.Side && !q.IsGoalie);
             v += Steering.Separation(p, mates) * (top * (chase ? 0.2 : 0.5));
             if (!chase) v += Steering.AvoidBoards(p, v);
+            if (pushing && !tagUp)
+            {
+                // He eases up as he nears the line rather than overrunning it.
+                var room = Math.Max(0, Sim.Match.ZoneEdge - 0.6 - u0);
+                var most = Math.Sqrt(2 * p.Skating.Braking * 0.35 * room);
+                if (f.U(v) > most) v = f.At(f.U(p.Velocity) > most ? -1.5 : most, v.Y);
+            }
             var effort = Math.Min(1, v.Length / top);
             // At his spot he stands still, but still decides: a carrier at his spot passes or shoots, a defender on the carrier pokes.
             var still = effort < 0.05;
@@ -239,6 +311,8 @@ namespace HockeyGM.Match.AI
             var calling = human >= 0 && human != p.Index && m.Players[human].OnIce && m.Players[human].Intent.Has(IntentButtons.CallForPuck) ? human : -1;
             if (m.Tick < _nextDecide[p.Index] && calling < 0) return intent;
             var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
+            // He settles the puck and looks up before he does anything with it.
+            if (m.Puck.CarryTicks < SettleTicks - 6 * offIq && calling < 0) return intent;
             _nextDecide[p.Index] = m.Tick + (int)Math.Round(15 - 9 * offIq);
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
             var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling);
@@ -253,6 +327,7 @@ namespace HockeyGM.Match.AI
                 _passFrom = p.Index;
                 _passTo = pick.To;
                 _passTick = m.Tick;
+                LastPassOdds = pick.Success;
             }
             return intent.WithAction(pick.Action, pick.Aim, pick.Loft);
         }
@@ -274,7 +349,7 @@ namespace HockeyGM.Match.AI
                 var d = net - carrier.Position;
                 var t = Vec2.Dot(p.Position - carrier.Position, d) / d.LengthSquared;
                 var off = Vec2.Distance(carrier.Position + d * t, p.Position);
-                if (t > 0.05 && t < 0.6 && off < 1.5 && dBody < 9 && _rng.Chance(0.4 + 0.5 * defIq))
+                if (t > 0.05 && t < 0.6 && off < 1.5 && dBody < 9 && _rng.Chance(0.4 + 0.5 * defIq + (Playbook.IsBlocker(p.Setup) ? 0.2 : 0)))
                 {
                     _cooldown[p.Index] = m.Tick + DefendCooldown * 2;
                     _decision[p.Index] = "block";
@@ -284,7 +359,7 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + DefendCooldown;
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.25 + 0.5 * checking))
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0)))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
@@ -309,8 +384,15 @@ namespace HockeyGM.Match.AI
             var puck = m.Puck.Position.XY;
             var vel = m.Puck.Velocity.XY;
             var toMe = p.Blade - puck;
-            if (toMe.Length > 2.2 || vel.Length < 6 || Vec2.Dot(vel, toMe) <= 0) return intent;
-            if (Decisions.SpotValue(m, p, p.Position) < 0.07) return intent;
+            var rel = vel - p.Velocity;
+            if (vel.Length < 6 || Vec2.Dot(rel, toMe) <= 0) return intent;
+            // The swing takes a tenth of a second: start it so it meets the puck.
+            var ticks = Vec2.Dot(toMe, rel) / rel.LengthSquared * CoreInfo.TickRate;
+            var spec = ActionSpec.Of(ActionKind.OneTimer);
+            if (ticks < spec.Windup - 2 || ticks > spec.Windup + SteerTicks + 1) return intent;
+            if ((toMe - rel * (ticks / CoreInfo.TickRate)).Length > 0.8 || m.Puck.Position.Z > Sim.Match.StickHeight) return intent;
+            var worth = m.SkatersFor(p.Side) > m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home) ? Decisions.OneTimerWorth : Decisions.OneTimerWorthEven;
+            if (Decisions.OneTimerValue(m, p) < worth) return intent;
             var (aim, loft) = Decisions.ShotTarget(m, p, ActionKind.OneTimer, _rng);
             _decision[p.Index] = "one-timer";
             return intent.WithAction(ActionKind.OneTimer, aim, loft);

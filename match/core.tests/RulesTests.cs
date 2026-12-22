@@ -254,6 +254,35 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void AnExtraManGoesOffEvenWhenTheOneDueOffHasThePuck()
+        {
+            // Overtime, 5 on 3, and one of their two penalties runs out: we may have four. The only man
+            // outside the four-man unit has the puck, and the carrier never leaves, so another must.
+            var m = new Sim.Match(Fixtures.Setup(Fixtures.Regular));
+            ToPlay(m);
+            m.SetClock(4, 0);
+            foreach (var p in m.OnIce(Side.Away).Where(p => !p.IsGoalie).Take(2).ToList())
+            {
+                m.Away.Box.Add(new Penalty { Player = p.Index, Minutes = 2, TicksLeft = 120 * CoreInfo.TickRate, Counts = true });
+                p.OnIce = false;
+            }
+            var ours = m.OnIce(Side.Home).Where(p => !p.IsGoalie).ToList();
+            Assert.Equal(5, ours.Count);
+            Assert.Equal(5, m.SkatersAllowed(Side.Home));
+            var carrier = ours[0];
+            for (var i = 0; i < 4; i++) m.Home.PowerPlay4[i] = ours[i + 1].Index;
+            ClearIce(m, carrier);
+            Place(carrier, new Vec2(0, 0));
+            Give(m, carrier);
+            m.Away.Box.RemoveAt(0);
+            Assert.Equal(4, m.SkatersAllowed(Side.Home));
+            for (var t = 0; t < CoreInfo.TickRate / 2; t++) Step(m, carrier, SkaterIntent.Idle);
+            Assert.Equal(carrier.Index, m.Puck.Carrier);
+            Assert.False(carrier.Changing);
+            Assert.Equal(4, m.OnIce(Side.Home).Count(p => !p.IsGoalie && !p.Changing));
+        }
+
+        [Fact]
         public void LineChangesKeepTheBenchHonestThroughAPeriod()
         {
             var setup = Fixtures.Setup(Fixtures.Regular);

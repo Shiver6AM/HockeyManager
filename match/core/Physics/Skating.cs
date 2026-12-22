@@ -55,13 +55,15 @@ namespace HockeyGM.Match.Physics
         /// One tick of skating from the skater's intent. <paramref name="speedScale"/> is 1 normally,
         /// less while carrying the puck or winding up, 0 when down or blocking a shot.
         /// </summary>
-        public static void Step(PlayerState p, double speedScale, double dt)
+        /// <param name="watch">What he turns to face when he's standing still: the puck.</param>
+        public static void Step(PlayerState p, double speedScale, double dt, Vec2? watch = null)
         {
             var lim = p.Skating;
             var f = SkatingLimits.Fatigue(p.Energy);
             var backward = p.Intent.Has(IntentButtons.Backskate);
             var v = p.Velocity;
             var speed = v.Length;
+            var want0 = p.Intent.Move.Length;
 
             if (p.DownTicks > 0 || speedScale <= 0)
             {
@@ -116,6 +118,8 @@ namespace HockeyGM.Match.Physics
                 var face = backward ? (-p.Velocity).Angle : p.Velocity.Angle;
                 p.Facing = Normalize(TurnToward(p.Facing, face, lim.Pivot * dt));
             }
+            else if (p.DownTicks == 0 && watch is Vec2 at && want0 < 0.1 && Vec2.Distance(at, p.Position) > 0.5)
+                p.Facing = Normalize(TurnToward(p.Facing, (at - p.Position).Angle, lim.Pivot * 0.6 * dt)); // standing still, he turns to watch the puck
             if (p.DownTicks > 0) p.DownTicks--;
         }
 
@@ -168,8 +172,25 @@ namespace HockeyGM.Match.Physics
             return p.Position + off.ClampLength(p.Reach);
         }
 
+        /// <summary>
+        /// He reads a puck coming to him: where on its way his blade can meet it (null if it won't come
+        /// within reach in the next <paramref name="ahead"/> seconds).
+        /// </summary>
+        private static Vec2? ComingBy(PlayerState p, Vec2 puck, Vec2 puckVelocity, double ahead)
+        {
+            var to = puck - p.Position;
+            var rel = puckVelocity - p.Velocity;
+            if (ahead <= 0 || rel.LengthSquared <= 9) return null;
+            var t = -Vec2.Dot(to, rel) / rel.LengthSquared;
+            var by = to + rel * t;
+            var f = Vec2.FromAngle(p.Facing);
+            if (t <= 0 || t >= ahead || by.Length >= (Vec2.Dot(by, f) > -0.2 * by.Length ? p.Reach + 0.2 : p.Reach * 0.8)) return null;
+            if (by.Length < BodyClearance) by += new Vec2(-f.Y, f.X) * (p.Hand * BodyClearance);
+            return p.Position + by.ClampLength(p.Reach);
+        }
+
         /// <summary>Where the blade wants to be for what he's doing now.</summary>
-        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null, bool carrying = false)
+        public static Vec2 Target(PlayerState p, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0)
         {
             var f = Vec2.FromAngle(p.Facing);
             var side = new Vec2(-f.Y, f.X) * p.Hand; // left of the body for a left shot
@@ -182,6 +203,8 @@ namespace HockeyGM.Match.Physics
                 {
                     case ActionKind.PokeCheck when p.ActionPhase == ActionPhase.Release:
                         return p.Position + f * (r + 0.6);
+                    case ActionKind.OneTimer when loosePuck is Vec2 coming && ComingBy(p, coming, puckVelocity, ahead) is Vec2 meet:
+                        return meet;
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.OneTimer when p.ActionPhase == ActionPhase.Windup:
                         return p.Position + f * 0.45 * r + side * 0.5 * r;
@@ -200,6 +223,7 @@ namespace HockeyGM.Match.Physics
             if (spec == null && loosePuck is Vec2 puck)
             {
                 var to = puck - p.Position;
+                if (ComingBy(p, puck, puckVelocity, ahead) is Vec2 meet) return meet;
                 if (to.Length < r + 0.2 && Vec2.Dot(to, f) > -0.3 * to.Length) return p.Position + to.ClampLength(r);
             }
             // Carrying or ready: ahead and to the shooting side.
@@ -207,9 +231,10 @@ namespace HockeyGM.Match.Physics
         }
 
         /// <param name="loosePuck">A loose puck low enough to play, which a free blade reaches for.</param>
-        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false)
+        /// <param name="ahead">How many seconds ahead he reads the puck's way.</param>
+        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0)
         {
-            var target = Target(p, loosePuck, carrying);
+            var target = Target(p, loosePuck, carrying, puckVelocity, ahead);
             var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
@@ -219,8 +244,8 @@ namespace HockeyGM.Match.Physics
             p.BladeVelocity = (p.Blade - before) / dt - p.Velocity;
 
             // The drawback: the puck pulled back beside the skates is a shot's windup already done.
-            var ahead = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
-            if (carrying && p.Action == ActionKind.None && ahead < DrawbackLine && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
+            var forward = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
+            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
             {
                 p.Drawback = Math.Min(MaxDrawback, p.Drawback + 1);
                 p.DrawbackGrace = DrawbackGraceTicks;

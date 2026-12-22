@@ -44,6 +44,23 @@ namespace HockeyGM.Match.AI
         High,
         Contain,
         Slot,
+        // Power play, set up in their zone (stage 10): the formation's spots
+        PpPoint,
+        PpWeakPoint,
+        PpHalfWall,
+        PpFlank,
+        PpBumper,
+        PpLowPost,
+        PpNetFront,
+        // Penalty kill in our zone: the box, the diamond, the triangle
+        PkHighStrong,
+        PkHighWeak,
+        PkLowStrong,
+        PkLowWeak,
+        PkTop,
+        PkWideStrong,
+        PkWideWeak,
+        PkBottom,
     }
 
     public static class Roles
@@ -63,7 +80,8 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>Roles a defenceman plays naturally; forwards play the rest.</summary>
-        public static bool ForDefence(Role r) => r == Role.Point || r == Role.Cover || r == Role.StrongD || r == Role.WeakD;
+        public static bool ForDefence(Role r) => r == Role.Point || r == Role.Cover || r == Role.StrongD || r == Role.WeakD
+            || r == Role.PpPoint || r == Role.PpWeakPoint || r == Role.PkLowStrong || r == Role.PkLowWeak || r == Role.PkBottom;
 
         /// <summary>The roles that go to the puck itself. Only one per team at a time.</summary>
         public static bool Chases(Role r) => r == Role.Carrier || r == Role.Retrieve || r == Role.Pressure;
@@ -102,7 +120,9 @@ namespace HockeyGM.Match.AI
             var crash = t.Offense == "crash";
             var perimeter = t.Offense == "perimeter";
             var rush = t.Offense == "rush";
+            var trap = t.Forecheck == "trap"; // clogs the middle of the neutral zone
             var aggression = t.Forecheck == "aggressive" ? 1.0 : t.Forecheck == "trap" ? 0.3 : 0.65;
+            if (s == Situation.Forecheck && Playbook.ForecheckSpot(role, t.Forecheck, f, puck, strongSide) is Vec2 shape) return shape;
             double u, v;
             switch (role)
             {
@@ -111,8 +131,8 @@ namespace HockeyGM.Match.AI
                 case Role.Retrieve:
                     if (s == Situation.Breakout) { u = pu + 10; v = side * 7; }
                     else if (s == Situation.Regroup) { u = pu + 10; v = pv * (rush ? 0.4 : 0.7); }
-                    else if (pu > GL - 4 && !crash) { u = GL - 10; v = side * 9; } // low: cycle up the wall
-                    else { u = crash ? GL - 6 : perimeter ? GL - 9 : GL - 7; v = pv * (perimeter ? 0.8 : 0.4); } // crash: the carrier attacks the slot, the far man takes the net
+                    else if (pu > GL - (crash ? 3 : 4)) { u = GL - 10; v = side * 9; } // low: cycle up the wall
+                    else { u = crash ? GL - 6.9 : perimeter ? GL - 7.2 : GL - 7; v = pv * (perimeter ? 0.45 : 0.4); } // crash: the carrier attacks the slot, the far man takes the net
                     break;
                 case Role.Support:
                     if (s == Situation.Breakout) { u = pu + 7; v = side * 1; }
@@ -122,7 +142,7 @@ namespace HockeyGM.Match.AI
                 case Role.Far:
                     if (s == Situation.Breakout) { u = Math.Max(pu + 12, 0); v = -side * 8; }
                     else if (s == Situation.Regroup) { u = pu + 9; v = -side * 8; }
-                    else { u = crash ? GL - 2.5 : GL - 5; v = crash ? -side * 1.5 : -side * 5; } // far post or weak circle
+                    else { u = crash ? GL - 4.4 : GL - 5; v = -side * (crash ? 4.4 : 5); } // far post or weak circle
                     break;
                 case Role.Wide:
                     if (s == Situation.OffensiveZone) { u = GL - 3; v = side * 5; }
@@ -131,12 +151,12 @@ namespace HockeyGM.Match.AI
                 case Role.Point:
                     if (s == Situation.Breakout) { u = Math.Max(-GL + 1, pu - 5); v = pv - side * 7; }
                     else if (s == Situation.Regroup) { u = pu - 6; v = side * 4; }
-                    else { u = BL + 1.5; v = side * 8; }
+                    else { u = BL + 2.2; v = side * 8; }
                     break;
                 case Role.Cover:
                     if (s == Situation.Breakout) { u = -GL + 5; v = -side * 2; }
                     else if (s == Situation.Regroup) { u = pu - 10; v = -side * 4; }
-                    else { u = BL + 1.5; v = -side * 6; }
+                    else { u = BL + 2.2; v = -side * 6; }
                     break;
 
                 // ---- Without it ----
@@ -150,22 +170,27 @@ namespace HockeyGM.Match.AI
                         var p = net + (puck - net) * 0.45;
                         return RinkGeometry.ClampInside(p, 1.0);
                     }
-                    if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 6, pu - 8); v = pv * 0.6; }
+                    if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 6, pu - (trap ? 7 : 8)); v = pv * 0.6; }
                     else { u = aggression >= 0.65 ? BL + 1 : BL - 3; v = side * (aggression >= 0.65 ? 8 : 5); }
                     break;
                 case Role.WeakD:
-                    if (s == Situation.DefensiveZone) { u = -GL + 3; v = -side * 1; }
+                    if (s == Situation.DefensiveZone)
+                    {
+                        // The net front; with the puck in close, the back door on the far side.
+                        var close = Math.Max(0, Math.Min(1, (12 - Vec2.Distance(puck, f.OwnNet)) / 6));
+                        u = -GL + 3 + 0.5 * close; v = -side * (1 + 3 * close);
+                    }
                     else if (s == Situation.NeutralDefence) { u = Math.Max(-GL + 5, pu - 13); v = -side * 3; }
                     else { u = aggression >= 0.65 ? BL - 3 : 0; v = -side * 4; }
                     break;
                 case Role.High:
                     if (s == Situation.DefensiveZone) { u = -BL - 3; v = -side * 6; } // weak point and high slot
-                    else if (s == Situation.NeutralDefence) { u = pu - 9; v = -side * 5; }
+                    else if (s == Situation.NeutralDefence) { u = pu - (trap ? 7 : 9); v = -side * (trap ? 3 : 5); }
                     else { u = Math.Max(BL - 2, pu - 12 + 4 * aggression); v = -side * 2; }
                     break;
                 case Role.Contain:
                     if (s == Situation.DefensiveZone) { u = -BL - 2; v = side * 8; } // strong point
-                    else if (s == Situation.NeutralDefence) { u = pu - 5; v = side * 7; }
+                    else if (s == Situation.NeutralDefence) { u = pu - (trap ? 4 : 5); v = side * (trap ? 5 : 7); }
                     else { u = pu - 8 + 3 * aggression; v = side * 9; } // up the strong-side wall
                     break;
                 case Role.Slot:

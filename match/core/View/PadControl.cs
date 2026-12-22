@@ -118,12 +118,12 @@ namespace HockeyGM.Match.View
                 if (pad.Shoot && !_prev.Shoot && !hasPuck)
                 {
                     action = ActionKind.OneTimer;
-                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move);
+                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, action);
                 }
                 else if (!pad.Shoot && _prev.Shoot && hasPuck)
                 {
                     action = _shootHeld >= SlapHoldTicks ? ActionKind.SlapShot : ActionKind.WristShot;
-                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move);
+                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, action);
                 }
             }
             if (!pad.Shoot) _shootHeld = 0;
@@ -192,7 +192,7 @@ namespace HockeyGM.Match.View
             var side = new Vec2(-f.Y, f.X) * me.Hand;
             var backhand = Vec2.Dot(from, side) < -0.3 && Vec2.Dot(to, side) < 0.2;
             var kind = backhand ? ActionKind.Backhand : me.Drawback >= SlapHoldTicks ? ActionKind.SlapShot : ActionKind.WristShot;
-            var (aim, loft) = FlickAim(m, me, dir);
+            var (aim, loft) = FlickAim(m, me, dir, kind);
             // A harder flick lifts it more.
             loft = Math.Min(0.6, loft + 0.15 * Math.Max(0, rate / FlickRate - 1));
             return (kind, aim, loft);
@@ -202,22 +202,23 @@ namespace HockeyGM.Match.View
         /// A flick toward the net goes where its line crosses the goal line (kept inside the posts);
         /// one that isn't toward the net goes where it was flicked.
         /// </summary>
-        private static (Vec2 aim, double loft) FlickAim(Sim.Match m, PlayerState me, Vec2 dir)
+        private static (Vec2 aim, double loft) FlickAim(Sim.Match m, PlayerState me, Vec2 dir, ActionKind kind)
         {
             var net = RinkGeometry.Net(m.AttackSign(me.Side));
-            var toNet = net.GoalCentre - me.Blade;
+            var from = AI.Decisions.ReleasePoint(me, kind);
+            var toNet = net.GoalCentre - from;
             if (Math.Abs(Skating.AngleBetween(dir, toNet)) > 0.6 || Math.Abs(dir.X) < 1e-6) return (dir, ShotLoft);
-            var t = (net.GoalCentre.X - me.Blade.X) / dir.X;
+            var t = (net.GoalCentre.X - from.X) / dir.X;
             if (t <= 0) return (dir, ShotLoft);
-            var y = Math.Max(net.GoalCentre.Y - 0.75, Math.Min(net.GoalCentre.Y + 0.75, me.Blade.Y + dir.Y * t));
-            return ((new Vec2(net.GoalCentre.X, y) - me.Blade).Normalized(), ShotLoft);
+            var y = Math.Max(net.GoalCentre.Y - 0.75, Math.Min(net.GoalCentre.Y + 0.75, from.Y + dir.Y * t));
+            return ((new Vec2(net.GoalCentre.X, y) - from).Normalized(), ShotLoft);
         }
 
         /// <summary>
         /// At the net he attacks: the spot nearest where he's aiming (inside the posts) if that's near
         /// the net, otherwise the middle pushed toward the side he's aiming or skating at.
         /// </summary>
-        public static (Vec2 aim, double loft) ShotAim(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 move)
+        public static (Vec2 aim, double loft) ShotAim(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 move, ActionKind kind = ActionKind.WristShot)
         {
             var net = RinkGeometry.Net(m.AttackSign(me.Side));
             double y;
@@ -225,7 +226,8 @@ namespace HockeyGM.Match.View
             else if (aimAt is Vec2 far) y = net.GoalCentre.Y + Math.Sign(far.Y - net.GoalCentre.Y) * 0.5;
             else y = net.GoalCentre.Y + Math.Max(-1, Math.Min(1, move.Y)) * 0.6;
             y = Math.Max(net.GoalCentre.Y - 0.75, Math.Min(net.GoalCentre.Y + 0.75, y));
-            return ((new Vec2(net.GoalCentre.X, y) - me.Blade).Normalized(), ShotLoft);
+            // He keeps skating through the windup, so aim from where it will leave his stick.
+            return ((new Vec2(net.GoalCentre.X, y) - AI.Decisions.ReleasePoint(me, kind)).Normalized(), ShotLoft);
         }
 
         /// <summary>Toward where he's aiming, else where he's skating, else where he faces.</summary>
@@ -270,14 +272,14 @@ namespace HockeyGM.Match.View
         /// <summary>A pass to <see cref="PassTarget"/>, or into the space aimed at. The aim's length is its power.</summary>
         public static (ActionKind kind, Vec2 aim, double loft) PassTo(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 stick, ActionKind kind)
         {
-            var lift = kind == ActionKind.SaucerPass ? 0.3 : 0;
             var to = PassTarget(m, me, aimAt, stick);
-            Vec2 target;
-            if (to >= 0) target = Lead(me, m.Players[to]);
-            else if (aimAt is Vec2 spot) target = spot; // into space
-            else return (kind, Vec2.FromAngle(me.Facing) * 0.6, lift);
-            var d = target - me.Blade;
-            var power = Math.Max(0.3, Math.Min(1, d.Length / 28));
+            Vec2 from, target;
+            if (to >= 0) (from, target) = AI.Decisions.Lead(me, m.Players[to], kind);
+            else if (aimAt is Vec2 spot) (from, target) = (AI.Decisions.ReleasePoint(me, kind), spot); // into space
+            else return (kind, Vec2.FromAngle(me.Facing) * 0.6, 0);
+            var d = target - from;
+            var power = AI.Decisions.PassPower(d.Length);
+            var lift = kind == ActionKind.SaucerPass ? AI.Decisions.SaucerLoft(me, d.Length, out _, out _) : 0;
             return (kind, d.Normalized() * power, lift);
         }
     }

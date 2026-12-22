@@ -190,7 +190,7 @@ namespace HockeyGM.Match.Sim
                 if (p.OnIce)
                 {
                     StepAction(p);
-                    Skating.Step(p, SpeedScale(p), CoreInfo.Dt);
+                    Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
                     p.IceTicks++;
                     p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Setup.Skater?.Endurance ?? 60) / 200.0));
                 }
@@ -210,7 +210,7 @@ namespace HockeyGM.Match.Sim
             if (Phase != MatchPhase.Play) return; // a penalty on a hit
             Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
             foreach (var p in _players)
-                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) ? null : loose, Puck.Carrier == p.Index);
+                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) || !Reacted(p) ? null : loose, Puck.Carrier == p.Index, Puck.Velocity.XY, ReadsAhead(p));
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
             Officiate();
             if (Phase != MatchPhase.Play) return;
@@ -403,8 +403,9 @@ namespace HockeyGM.Match.Sim
                 Assists = assists == null ? null : new List<string>(assists),
                 Strength = strength,
                 Rebound = rebound,
-                X = at == null ? (double?)null : Math.Round(at.Value.X / RinkGeometry.Feet * 10) / 10,
-                Y = at == null ? (double?)null : Math.Round(at.Value.Y / RinkGeometry.Feet * 10) / 10,
+                // The + 0.0 turns a negative zero into zero, which JSON writers disagree on.
+                X = at == null ? (double?)null : Math.Round(at.Value.X / RinkGeometry.Feet * 10) / 10 + 0.0,
+                Y = at == null ? (double?)null : Math.Round(at.Value.Y / RinkGeometry.Feet * 10) / 10 + 0.0,
                 Text = text,
                 HomeScore = Home.Score,
                 AwayScore = Away.Score,
