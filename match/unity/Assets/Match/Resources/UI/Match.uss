@@ -86,6 +86,30 @@
 .toast.up { opacity: 1; }
 .toast-text { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 28px; letter-spacing: 2px; }
 
+/* ---------------------------------------------------------------- the broadcast: replays and the matchup card */
+
+.replay-tag {
+    position: absolute; right: 48px; top: 40px; height: 62px; padding: 0 26px 0 20px; flex-direction: row; align-items: center;
+    background-color: rgba(11, 18, 32, 0.94); border-radius: 10px; border-left-width: 8px; border-left-color: #e5484d;
+}
+.replay-dot { width: 16px; height: 16px; border-radius: 8px; background-color: #e5484d; margin-right: 14px; }
+.replay-word { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 32px; letter-spacing: 4px; color: #f5f8fc; }
+.skip { position: absolute; right: 48px; bottom: 40px; font-size: 20px; color: #b4c2d6; }
+
+.card {
+    position: absolute; left: 50%; bottom: 84px; width: 1080px; margin-left: -540px; height: 372px;
+    flex-direction: row; align-items: center; justify-content: space-between;
+    opacity: 0; translate: 0 50px;
+    transition-property: opacity, translate; transition-duration: 0.45s;
+}
+.card.up { opacity: 1; translate: 0 0; }
+.card-side {
+    width: 490px; height: 372px; align-items: center; justify-content: center;
+    background-color: rgba(11, 18, 32, 0.95); border-radius: 12px; border-top-width: 8px; border-top-color: #3d5078;
+}
+.card-at { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 40px; color: #f5f8fc; width: 100px; -unity-text-align: middle-center; }
+.card-goalie { font-size: 22px; color: #b4c2d6; margin-top: 4px; }
+
 /* ---------------------------------------------------------------- screens */
 
 .screen { background-color: rgba(7, 11, 20, 0.72); align-items: center; justify-content: center; }

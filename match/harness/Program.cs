@@ -29,7 +29,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png>");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png> | sounds <dir>");
     return 2;
 }
 
@@ -267,6 +267,30 @@ switch (args[0])
             Console.Error.WriteLine(e.Message);
             return 1;
         }
+    }
+    case "sounds":
+    {
+        // Every sound as a .wav to listen to, and its figures.
+        Directory.CreateDirectory(args[1]);
+        Console.WriteLine($"{"sound",-10} {"secs",6} {"peak",6} {"rms",6} {"pitch",7}  made in ms");
+        foreach (var x in HockeyGM.Match.Sound.SoundBank.All)
+        {
+            var t0 = sw.ElapsedMilliseconds;
+            var d = HockeyGM.Match.Sound.SoundBank.Make(x);
+            var took = sw.ElapsedMilliseconds - t0;
+            using (var w = new BinaryWriter(File.Create(Path.Combine(args[1], x + ".wav"))))
+            {
+                const int rate = HockeyGM.Match.Sound.Synth.Rate;
+                w.Write("RIFF"u8.ToArray()); w.Write(36 + d.Length * 2); w.Write("WAVEfmt "u8.ToArray()); w.Write(16);
+                w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate * 2); w.Write((short)2); w.Write((short)16);
+                w.Write("data"u8.ToArray()); w.Write(d.Length * 2);
+                foreach (var v in d) w.Write((short)(Math.Clamp(v, -1, 1) * 32767));
+            }
+            var turns = 0;
+            for (var i = 1; i < d.Length; i++) if (d[i - 1] < 0 && d[i] >= 0) turns++;
+            Console.WriteLine($"{x,-10} {d.Length / 44100.0,6:0.00} {d.Max(v => Math.Abs(v)),6:0.00} {Math.Sqrt(d.Average(v => (double)v * v)),6:0.000} {turns / (d.Length / 44100.0),7:0}  {took}");
+        }
+        return 0;
     }
     default:
         return Usage();

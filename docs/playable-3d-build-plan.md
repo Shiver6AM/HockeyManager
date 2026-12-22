@@ -42,7 +42,7 @@ These change what gets built. Each has a recommendation.
    If online head-to-head ever happens, use a host-authoritative model, not lockstep, so
    fixed-point maths isn't needed. *Recommended: this keeps 3D puck physics simple.* Keep all
    maths behind the core's own vector types so this can change later.
-5. **Platforms:** Windows and macOS desktop. WebGL stays an open question for later.
+5. **Platforms:** the browser, inside the website (decided 2026-12-22; first planned for Windows and macOS desktop).
 6. **Played-game rules** (which games can be played, minimum difficulty, how much played
    games on easy count toward development) can wait until stage 13.
 
@@ -354,7 +354,10 @@ See "Changes to HockeyManager" below for the server and web side.
 - Left out: injuries in played games, how much played games count toward development, and a web link that
   opens the app (it needs an installer: stage 15).
 
-### Stage 14: Presentation
+### Stage 14: Presentation (done)
+
+Built; see [match/README.md](../match/README.md#sound-replays-and-the-building-stage-14). Tests are in
+`match/core.tests/SoundTests.cs` and `match/unity/Assets/Match/Tests/EditMode/ShowTests.cs`.
 
 - Arena: ice with markings and scuffs, boards with team logos and ads, glass, benches,
   scoreboard, a crowd (simple animated cards or low-detail models), lighting.
@@ -365,14 +368,25 @@ See "Changes to HockeyManager" below for the server and web side.
   recording), intros, three stars.
 - Menus and settings in Unity: controls, camera, difficulty, audio.
 
-### Stage 15: Distribution
+### Stage 15: The match in the website
 
-- Desktop builds for Windows and macOS, signed; the build version stamped into every
-  MatchResult.
-- Updates through GitHub Releases or itch.io; the server refuses results from versions that
-  are too old.
+Changed on 2026-12-22: the owner wants one program, not a website and a desktop app. So the match becomes a Unity Web
+build that opens from the league's Play page, in place of installers.
+
+- A Web build of the same project: no threads and no local files, and the graphics turned down to suit a browser.
+- The Play page opens it already signed in, with no code to type, and the result goes straight back to the league.
+- The files are cached by the browser and kept off Render's bandwidth; the build version is stamped into every
+  MatchResult, and the server refuses results from versions that are too old (done in stage 13).
+- The Windows build stays for development and checking.
 - Playtesting with your league's managers: rate each game for fun, fairness and whether the
   AI felt smart.
+
+### After stage 15: the whole game in Unity
+
+Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity
+game, management screens and all. It needs a plan of its own first. The questions that shape it: whether the season
+engine (`sim-core`, TypeScript) is ported to C# or runs beside the game, whether leagues with friends stay on the
+server, and the order the 28 web pages are rebuilt in. The website and its browser match carry on meanwhile.
 
 ## Changes to HockeyManager
 

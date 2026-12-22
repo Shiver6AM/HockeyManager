@@ -1,5 +1,6 @@
 #nullable enable
 using HockeyGM.Match.Sim;
+using HockeyGM.Match.Sound;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -38,6 +39,7 @@ namespace HockeyGM.Game
             ui.Build(app, doc.rootVisualElement, account);
             app.StartDemo();
             ui.Screens.Go(Screens.Page.Main);
+            Ui.Pressed = () => app.Booth?.Say(Sfx.Click, 0.6f);
             _ = ui.Account.Send(); // a result that couldn't be sent last time
             return ui;
         }
@@ -83,7 +85,7 @@ namespace HockeyGM.Game
             }
             if (_app.Current == MatchApp.Mode.Live && Screens.Open == Screens.Page.None && _app.Match != null)
             {
-                _over = _app.Match.IsOver ? _over + dt : 0;
+                _over = _app.Match.IsOver && !_app.ReplayComing ? _over + dt : 0;
                 if (_over > FinalWait) Screens.Go(Screens.Page.Final);
                 else if (_app.PeriodOver && !_app.Match.IsOver) Screens.Go(Screens.Page.Intermission);
             }
