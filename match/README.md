@@ -406,6 +406,30 @@ don't replay in this version.
 (28.8), 61 attempts (57), save % .918 (.901), 13.3 blocks (14). Shots and hits are high, power-play goals (11%)
 and assists low: that's for stage 11.
 
+## Players: models and motion (stage 9)
+
+- **Models.** `art/build_models.py` builds the skater, the goalie and both sticks in Blender and writes the
+  FBX files in `unity/Assets/Match/Resources/Players`. Change the script, not the files:
+  `blender -b -P match/art/build_models.py -- match/unity/Assets/Match/Resources/Players [preview folder]`.
+  Each piece of gear is its own material slot (jersey, pants, socks, gloves, helmet, pads, mask and so on), so
+  uniforms can colour them one by one, and the sweater's UVs are laid out for patterns, crests and numbers.
+- **Motion** is computed, not recorded: `SkaterMotion` poses the bones every frame from what the core says, so it
+  can't disagree with the game. The reasons behind each motion are in
+  [docs/hockey-motion-notes.md](../docs/hockey-motion-notes.md).
+  - *Legs:* glide, stride, crossover, backward C-cuts and the hockey stop share one stride clock and are mixed
+    by weights from the physics (his push, his speed, which way he faces), so there are no states to jump
+    between. Skates and body have inertia.
+  - *Upper body:* shots, passes, pokes, lifts, checks and blocks are layered over the legs, timed to the core's
+    windup, release and recovery, and an interrupted one dies away.
+  - *Stick:* the blade is always where the core has it, both hands reach for the shaft, and hands stay out of
+    his body.
+  - *Goalie:* stance, shuffle, T-push, butterfly, and glove, blocker and pad saves toward the shot.
+- **Looking at it:** the menu HockeyGM > Pose gallery (or `-executeMethod HockeyGM.Game.Editor.PoseGallery.Shoot
+  -gallery <folder>`) photographs every motion as a strip of moments.
+- **The check** (`PlayersMoveSmoothlyWithTheStickWhereTheCoreHasIt`, a minute of AI hockey): blade never off the
+  core's by 12 cm, a hand off the shaft in under 2% of frames (0.8%), no skate through the ice, and joints faster
+  than 12 m/s in under 0.05%.
+
 ## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.

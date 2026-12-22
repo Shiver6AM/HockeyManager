@@ -1,5 +1,6 @@
 #nullable enable
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
@@ -131,6 +132,76 @@ namespace HockeyGM.Game.Tests
             Assert.That(lean, Is.GreaterThan(20f));
             Assert.That(across, Is.GreaterThan(60f));
             Assert.That(dig, Is.GreaterThan(0.3f));
+        }
+
+        /// <summary>
+        /// Stage 9's promises, over a minute of AI hockey: the stick's blade is where the core has it, both hands
+        /// are on the stick, nobody's skates go through the ice, and no motion jumps to the next.
+        /// </summary>
+        [Test]
+        public void PlayersMoveSmoothlyWithTheStickWhereTheCoreHasIt()
+        {
+            var setup = Setup();
+            var m = new CoreMatch(setup);
+            var ai = new HockeyGM.Match.AI.TeamAI(setup);
+            var view = MatchView.Build(m);
+            _root = view.gameObject;
+            MatchFrame a = new MatchFrame(), b = new MatchFrame();
+            b.Capture(m);
+            var watched = new[] { Bone.Head, Bone.HandL, Bone.HandR, Bone.FootL, Bone.FootR, Bone.ShinL, Bone.ShinR };
+            var last = new Dictionary<(int, Bone), Vector3>();
+            int frames = 0, off = 0, loose = 0, under = 0, jumps = 0;
+            float worst = 0;
+            var fastest = "";
+            float[] seen = new float[4]; // stride, crossover, backward, stop
+            for (var t = 0; t < 60 * 60; t++)
+            {
+                var input = new TickInput();
+                ai.Produce(m, input);
+                a.CopyFrom(b);
+                m.Step(input);
+                b.Capture(m);
+                view.Apply(a, b, 1, dt: 1 / 60f);
+                foreach (var p in m.Players)
+                {
+                    var f = view.Figure(p.Index);
+                    var was = a.Players[p.Index];
+                    if (!p.OnIce || !was.OnIce || m.Phase != MatchPhase.Play || Vec2.Distance(was.Position, p.Position) > 0.5)
+                    {
+                        foreach (var j in watched) last.Remove((p.Index, j));
+                        continue;
+                    }
+                    frames++;
+                    var up = f.Motion.StopWeight;
+                    seen = new[] { Mathf.Max(seen[0], f.Motion.StrideWeight), Mathf.Max(seen[1], Mathf.Abs(f.Motion.CrossWeight)), Mathf.Max(seen[2], f.Motion.BackWeight), Mathf.Max(seen[3], up) };
+                    if (!p.IsGoalie && p.Action == ActionKind.None && p.DownTicks == 0)
+                    {
+                        var blade = f.Model.Root.TransformPoint(f.Motion.BladeAt);
+                        if (Vector3.Distance(blade, Coords.ToUnity(p.Blade)) > 0.12f) off++;
+                        if (f.Motion.HandGap > 0.06f) loose++;
+                    }
+                    foreach (var j in watched)
+                    {
+                        var at = f.Model.Root.TransformPoint(f.Model.At(j));
+                        if ((j == Bone.FootL || j == Bone.FootR) && at.y < 0.10f && p.DownTicks == 0 && !p.IsGoalie) under++;
+                        at -= f.Root.position; // his body's own movement, not how fast he's skating
+                        if (last.TryGetValue((p.Index, j), out var before))
+                        {
+                            var v = (at - before).magnitude * 60;
+                            if (v > worst) (worst, fastest) = (v, $"{j} of {p.Setup.Pos} doing {p.Action}, stop {f.Motion.StopWeight:0.0}, along {f.Motion.Along:0}");
+                            if (v > 12) jumps++;
+                        }
+                        last[(p.Index, j)] = at;
+                    }
+                }
+            }
+            var line = $"{frames} frames: blade off {off}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}";
+            Debug.Log("MOTION " + line);
+            Assert.That(off, Is.LessThan(frames * 0.01), line);
+            Assert.That(loose, Is.LessThan(frames * 0.02), line);
+            Assert.That(under, Is.LessThan(frames * 0.002), line);
+            Assert.That(jumps, Is.LessThan(frames * 0.0005), line);
+            Assert.That(Mathf.Min(seen[0], seen[1], seen[2], seen[3]), Is.GreaterThan(0.5f), line);
         }
 
         /// <summary>The core's maths rounds the same here as in .NET (core.tests checks the same number), so recordings travel.</summary>

@@ -2,6 +2,8 @@
 using System;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Rink;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using UnityEngine;
@@ -22,6 +24,8 @@ namespace HockeyGM.Game
 
         private SkaterFigure[] _figures = Array.Empty<SkaterFigure>();
         private float[] _heights = Array.Empty<float>();
+        /// <summary>The side of each goalie, -1 for skaters.</summary>
+        private int[] _goalies = Array.Empty<int>();
         private Transform _puck = null!;
         private Transform _disc = null!;
         private Transform _glow = null!;
@@ -67,13 +71,15 @@ namespace HockeyGM.Game
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _figures = new SkaterFigure[match.Players.Count];
             _heights = new float[match.Players.Count];
+            _goalies = new int[match.Players.Count];
             for (var i = 0; i < match.Players.Count; i++)
             {
                 var p = match.Players[i];
                 var colour = p.Side == Side.Home ? home : away;
                 var trim = p.Side == Side.Home ? homeTrim : awayTrim;
                 _heights[i] = (float)p.BodyHeight;
-                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), colour, trim, transform, font);
+                _goalies[i] = p.IsGoalie ? (int)p.Side : -1;
+                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), colour, trim, transform, font);
             }
 
             _puck = new GameObject("Puck").transform;
@@ -141,7 +147,7 @@ namespace HockeyGM.Game
                     new PlayerFrame { Position = pb.Blade, OnIce = pb.OnIce }, t), 0.015);
                 var push = b.Tick > a.Tick && pa.OnIce ? Coords.ToUnity(pb.Velocity - pa.Velocity) * ((float)CoreInfo.TickRate / (b.Tick - a.Tick)) : Vector3.zero;
                 var velocity = Coords.ToUnity(pb.Velocity);
-                f.Draw(pos, facing, velocity, push, pb.Move.Length > 0.2, pb.Down, blade, dt);
+                f.Draw(pos, facing, Motion(b, pb, i, t, velocity, push, blade, pos, dt));
                 f.Marker.gameObject.SetActive(i == controlled);
                 f.PassRing.gameObject.SetActive(i == passTarget);
                 if (camera != null) f.FaceCamera(camera.transform, _heights[i]);
@@ -163,6 +169,27 @@ namespace HockeyGM.Game
             _post.localScale = new Vector3(0.05f, puck.y, 0.05f);
             _trail.transform.position = puck + Vector3.up * 0.03f;
             if (jumped) _trail.Clear();
+        }
+
+        /// <summary>What a player is doing, for his animation.</summary>
+        private MotionInput Motion(MatchFrame b, in PlayerFrame p, int i, float t, Vector3 velocity, Vector3 push, Vector3 blade, Vector3 pos, float dt)
+        {
+            var spec = ActionSpec.Of(p.Action);
+            var ticks = p.ActionPhase switch { ActionPhase.Windup => spec.Windup, ActionPhase.Release => spec.Release, _ => spec.Recovery };
+            var input = new MotionInput
+            {
+                Velocity = velocity, Push = push, Driving = p.Move.Length > 0.2, Down = p.Down, Blade = blade, Action = p.Action,
+                Progress = (int)p.ActionPhase + Mathf.Clamp01((p.ActionTicks + t) / Mathf.Max(1, ticks)),
+                Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt,
+            };
+            if (_goalies[i] < 0) return input;
+            var x = pos.x > 0 ? RinkGeometry.GoalLineX : -RinkGeometry.GoalLineX;
+            input.ShotAt = new Vector3((float)x, (float)b.ShotZ, (float)b.ShotY);
+            input.ShotComing = b.ShotOnNet && (int)b.ShotSide != _goalies[i];
+            input.Save = input.ShotComing ? b.ShotSave : SaveKind.None;
+            var puck = Coords.ToUnity(b.Puck);
+            input.Scramble = !b.PuckInNet && b.Carrier != i && puck.y < 0.5f && (puck - pos).magnitude < 2.2f && Mathf.Abs(puck.x) < RinkGeometry.GoalLineX;
+            return input;
         }
 
         /// <summary>Snow thrown the way he was going, when his edges bite.</summary>

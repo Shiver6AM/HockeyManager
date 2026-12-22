@@ -76,7 +76,8 @@ actions), 4 (Unity gray box, live mode, replay viewer; Unity project in `match/u
 situations, roles, positioning, steering), 6 (puck decisions, defensive plays, shots and the
 basic goalie), 7 (rules and game flow: offside, icing, penalties, line changes, the goalie
 pull, the shootout), 8 (controls with a mouse skill stick, camera, heads-up display; the
-owner's first playtest led to 0.12.1), 10 (tactics, special teams, archetypes, the
+owner's first playtest led to 0.12.1), 9 (player models from
+`match/art/build_models.py` and computed motion in `SkaterMotion`), 10 (tactics, special teams, archetypes, the
 full goalie) and 12 (difficulty, teammate support, a Windows build for playtests) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.
