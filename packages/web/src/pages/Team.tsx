@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GameCard } from '../components/GameCard';
 import { FrontOffice } from '../components/FrontOffice';
@@ -19,6 +19,8 @@ import { useTRPC, type Outputs } from '../trpc';
 import { LinePins } from '../components/LinePins';
 import { useLeague } from './LeagueLayout';
 
+const TeamJerseys = lazy(() => import('../design/TeamJerseys'));
+
 type TeamData = Outputs['data']['team'];
 type Lines = TeamData['lines'];
 
@@ -32,7 +34,7 @@ export function TeamPage() {
     placeholderData: (prev) => prev,
   });
   const [moves, setMoves] = useState(false);
-  const [tab, setTab] = useState<'roster' | 'contracts' | 'lines' | 'systems' | 'coaching' | 'prospects' | 'trends' | 'schedule' | 'records' | 'front office'>('roster');
+  const [tab, setTab] = useState<'roster' | 'contracts' | 'lines' | 'systems' | 'coaching' | 'prospects' | 'trends' | 'schedule' | 'records' | 'jerseys' | 'front office'>('roster');
   if (q.error) return <ErrorBox error={q.error} />;
   if (!q.data) return <Spinner />;
   const t = q.data;
@@ -86,7 +88,7 @@ export function TeamPage() {
       </div>
 
       <div className="flex gap-1 overflow-x-auto rounded-lg bg-rink-900 p-1 text-sm sm:w-fit">
-        {(['roster', 'contracts', 'lines', 'systems', 'coaching', 'prospects', 'trends', 'schedule', 'records', 'front office'] as const).map((k) => (
+        {(['roster', 'contracts', 'lines', 'systems', 'coaching', 'prospects', 'trends', 'schedule', 'records', 'jerseys', 'front office'] as const).map((k) => (
           <button
             key={k}
             onClick={() => setTab(k)}
@@ -105,6 +107,11 @@ export function TeamPage() {
       {tab === 'coaching' && <SkillsCoaches leagueId={L.id} teamId={t.team.id} />}
       {tab === 'trends' && <TeamTrends leagueId={L.id} teamId={t.team.id} abbr={t.team.abbr} />}
       {tab === 'records' && <FranchiseRecords leagueId={L.id} teamId={t.team.id} />}
+      {tab === 'jerseys' && (
+        <Suspense fallback={<Spinner />}>
+          <TeamJerseys team={t.team} mine={t.isMine} />
+        </Suspense>
+      )}
       {tab === 'front office' && <FrontOffice leagueId={L.id} teamId={t.team.id} />}
       {tab === 'lines' &&
         (!t.hasLines ? (

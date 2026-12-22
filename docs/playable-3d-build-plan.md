@@ -280,11 +280,10 @@ settings (camera, controls, difficulty, period length), pause, and the box score
 
 - **Exit:** a whole game from launch to the final box score without seeing debug text.
 
-### Stage 9.6: Team customization (the game's half done)
+### Stage 9.6: Team customization (done)
 
-The library, both renderers, the editor and the uniforms on the ice are built; see
-[match/README.md](../match/README.md#team-designs-stage-96). The web app's half (designs shown, made and kept in the
-league) comes next.
+Built, in the game and in the web app; see
+[match/README.md](../match/README.md#team-designs-stage-96).
 
 From the owner: unique logos and uniforms, taking after the NHL games' uniform editor and Call of Duty's
 emblem editor.

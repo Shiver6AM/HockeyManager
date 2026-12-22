@@ -2,6 +2,7 @@ import { refreshAll, useLeagueEvents, useLive } from '../live';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { DesignedLogos } from '../components/designedLogos';
 import { HeaderActions, SimProgress } from '../components/HeaderActions';
 import { NotificationBell } from '../components/NotificationBell';
 import { Badge, cx, ErrorBox, Spinner, TeamChip } from '../components/ui';
@@ -113,6 +114,7 @@ export function LeagueLayout() {
 
   return (
     <LeagueCtx.Provider value={L}>
+      <DesignedLogos leagueId={leagueId} rev={L.designs}>
       <div className="min-h-screen">
         <header className="sticky top-0 z-20 border-b border-rink-700 bg-rink-950/95 backdrop-blur">
           <div className="mx-auto flex w-full max-w-[2560px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 lg:px-6">
@@ -160,6 +162,7 @@ export function LeagueLayout() {
           <Outlet />
         </main>
       </div>
+      </DesignedLogos>
     </LeagueCtx.Provider>
   );
 }

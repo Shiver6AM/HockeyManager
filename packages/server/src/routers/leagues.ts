@@ -124,6 +124,8 @@ export const leaguesRouter = router({
       version: meta.version,
       /** Every team (for logos and names wherever a team id shows up). */
       teams: Object.values(L.teams).map(teamInfo),
+      /** Goes up when a manager changes his team's logo or uniforms; 0 while nobody has. */
+      designs: L.designsRev ?? 0,
       inviteCode: meta.invite_code,
       season: L.season,
       day: L.day,

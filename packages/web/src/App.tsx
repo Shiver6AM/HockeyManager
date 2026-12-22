@@ -1,5 +1,6 @@
 import { WaiversPage } from './pages/Waivers';
 import { useQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Spinner } from './components/ui';
 import { BoxScorePage } from './pages/BoxScore';
@@ -27,6 +28,9 @@ import { CalendarPage } from './pages/Calendar';
 import { LogoGalleryPage } from './pages/LogoGallery';
 import { useTRPC } from './trpc';
 import { FantasyDraftPage } from './pages/FantasyDraft';
+
+// (The editor and its shapes library are big: loaded when opened.)
+const DesignPage = lazy(() => import('./pages/Design'));
 
 export function App() {
   const trpc = useTRPC();
@@ -58,6 +62,14 @@ export function App() {
         <Route path="simcast" element={<SimcastPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="news" element={<NewsPage />} />
+        <Route
+          path="design"
+          element={
+            <Suspense fallback={<Spinner />}>
+              <DesignPage />
+            </Suspense>
+          }
+        />
         <Route path="history" element={<HistoryPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

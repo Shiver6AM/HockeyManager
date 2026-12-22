@@ -61,10 +61,11 @@ export function useLeagueEvents(leagueId: string, onEvent: (e: LeagueEvent) => v
  * view fetched in the last couple of seconds (or being fetched now, say right
  * after your own change) is left alone, and in a tab you aren't looking at,
  * views are only marked out of date and refreshed when you come back to it.
+ * (Queries with `meta: { fixed: true }` ask for something that never changes, such as a numbered revision.)
  */
 export function refreshAll(qc: QueryClient, keep: (q: Query) => boolean = () => false): Promise<void> {
   const now = Date.now();
-  const predicate = (q: Query) => !keep(q) && q.state.fetchStatus !== 'fetching' && now - q.state.dataUpdatedAt > 2000;
+  const predicate = (q: Query) => !keep(q) && !q.meta?.fixed && q.state.fetchStatus !== 'fetching' && now - q.state.dataUpdatedAt > 2000;
   // (A hidden tab: TanStack refetches out-of-date views when the tab is focused again.)
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return qc.invalidateQueries({ predicate, refetchType: 'none' });
   return qc.invalidateQueries({ predicate }, { cancelRefetch: false });
