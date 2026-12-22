@@ -518,6 +518,21 @@ Players get a build when `build.json` reaches `main`, not before. The files are 
 cost Render nothing. **When the core's version changes, publish a new build in the same PR** (`test/phase49.test.ts` checks): the server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## The equipment (stage 15.6)
+
+Everything the players wear and carry was remodelled in `art/build_models.py` from photographs of real gear, side on, from behind and three-quarter:
+
+- **Helmet**: a two-piece shell with a raised brow band, slots and wedge vents, clear ear loops and a chin strap, and a curved visor.
+  **Skates**: a boot shaped from its side view, with a toe cap, tongue, laces, tendon guard, a holder with two towers and a runner with rolled ends.
+  **Gloves**: a flared cuff, a wrist roll, and every finger in three blocks, closed round the shaft. **Pants, shin pads, sweater**: padded panels, a round
+  knee over a flat shin, and folds in the cloth. **Stick**: a blade with a curve, rocker, round toe and tape.
+- **Goalie**: leg pads as thin square slabs kicked forward over the skate, with calf wraps, a knee block and straps behind; a blocker with a thumb
+  shield; a catcher that is a deep dish with a laced pocket and a one-piece thumb and cuff; and a paddle stick.
+- Shapes come from `moulded` (a net of control points for half a piece, mirrored and smoothed by subdivision), `pad` (a stuffed block) and `loft`
+  with a `bump` for folds. A glove is stiff to the end of its cuff: shared with the forearm, the cuff wrings when he turns his wrist.
+- **Two builds of each man** (`near_and_far`): about 42,000 triangles for a skater and 57,000 for a goalie close up, 16,000 and 23,000 once he fills
+  less than 30% of the screen's height (`PlayerModel.CloseUp`). The materials and the team designer's sheets are the same for both.
+
 ## Nets, masks and the puck (stage 15.5, core 0.15.0)
 
 - **One net shape for everything** (`core/Rink/NetGeometry.cs`): the base pipe swells 8 in past each post and curves round the back, the shelf
