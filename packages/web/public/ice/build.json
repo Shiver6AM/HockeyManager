@@ -1,11 +1,11 @@
 {
   "version": "0.15.0",
-  "from": "https://raw.githubusercontent.com/Shiver6AM/HockeyManager/0a835bf3aed36d28d74e65d8040db6ba186ba460/",
+  "from": "https://raw.githubusercontent.com/Shiver6AM/HockeyManager/799deab5827f24c230c8ce24d057180b97f01cc6/",
   "files": {
     "loader": {
-      "name": "loader-d8db4f427794.bin",
+      "name": "loader-f130c5931f94.bin",
       "size": 7237,
-      "sha256": "d8db4f427794dda6d3297c55901ed567bd02284b21203cd53c030621f4422620"
+      "sha256": "f130c5931f94b211e7a1390eade0842e73332cb2b5199f2ffae4e67f7fdf2728"
     },
     "framework": {
       "name": "framework-ce9f7a6121c5.bin",
@@ -13,14 +13,14 @@
       "sha256": "ce9f7a6121c56237e0302255203e7a3a68e27809b7069ec6dee14d5e36096de2"
     },
     "data": {
-      "name": "data-5a8b5fdefb28.bin",
-      "size": 7911769,
-      "sha256": "5a8b5fdefb28be66799d6a1dc418110a893b0b0d31e3ff851b47f92ec33d8997"
+      "name": "data-120a0002b356.bin",
+      "size": 9874476,
+      "sha256": "120a0002b35648f63a91eff848f3669d873be629c3cb641508fb5c90f2b23266"
     },
     "code": {
-      "name": "code-94949ce48783.bin",
-      "size": 15305626,
-      "sha256": "94949ce487839a84cf566b7462cbf86a22127c055e32f9e2246ea3a938d0f459"
+      "name": "code-84283f9f8fa4.bin",
+      "size": 15315395,
+      "sha256": "84283f9f8fa4e7e3b9499062d569153735d2c73a3a9a1b541836ea835c3fda43"
     }
   }
 }

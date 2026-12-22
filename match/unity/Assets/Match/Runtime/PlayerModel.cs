@@ -23,6 +23,8 @@ namespace HockeyGM.Game
     public sealed class PlayerModel
     {
         public const float Height = 1.85f;
+        /// <summary>He's shown in full detail while he fills at least this much of the screen's height.</summary>
+        public const float CloseUp = 0.30f;
 
         public readonly Transform Root;
         public readonly Transform Stick;
@@ -51,11 +53,21 @@ namespace HockeyGM.Game
                 _restTurn[i] = Quaternion.Inverse(Root.rotation) * _bones[i].rotation;
                 _rest[i] = Root.InverseTransformPoint(_bones[i].position);
             }
-            Skin = body.GetComponentInChildren<SkinnedMeshRenderer>();
-            if (Skin != null)
+            SkinnedMeshRenderer? far = null;
+            foreach (var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                Skin.updateWhenOffscreen = false;
-                Skin.localBounds = new Bounds(Skin.localBounds.center, Vector3.one * 4); // arms and falls stay inside it
+                skin.updateWhenOffscreen = false;
+                skin.localBounds = new Bounds(skin.localBounds.center, Vector3.one * 4); // arms and falls stay inside it
+                if (skin.name.EndsWith("Far")) far = skin;
+                else Skin = skin;
+            }
+            if (Skin != null && far != null)
+            {
+                // Every lace and finger up close; the lighter build of the same man once he's small on the screen.
+                var group = body.AddComponent<LODGroup>();
+                group.SetLODs(new[] { new LOD(CloseUp, new Renderer[] { Skin }), new LOD(0, new Renderer[] { far }) });
+                group.localReferencePoint = body.transform.InverseTransformPoint(Root.TransformPoint(new Vector3(0, 0.9f, 0)));
+                group.size = 1.9f / Mathf.Max(1e-3f, body.transform.lossyScale.y);
             }
             Stick = new GameObject("Stick").transform;
             Stick.SetParent(Root, false);
@@ -183,7 +195,7 @@ namespace HockeyGM.Game
                 "Straps" => (new Color(0.86f, 0.82f, 0.72f), 0.1f, 0f),
                 "Steel" => (new Color(0.78f, 0.80f, 0.83f), 0.8f, 0.9f),
                 "Cage" => (new Color(0.75f, 0.77f, 0.80f), 0.7f, 0.8f),
-                "Visor" => (new Color(0.75f, 0.88f, 0.95f, 0.28f), 0.9f, 0f),
+                "Visor" => (new Color(0.75f, 0.88f, 0.95f, 0.17f), 0.9f, 0f),
                 "Stick" => (new Color(0.07f, 0.07f, 0.08f), 0.4f, 0f),
                 "Tape" => (new Color(0.90f, 0.90f, 0.88f), 0.05f, 0f),
                 "Helmet" => (new Color(0.12f, 0.12f, 0.13f), 0.6f, 0f),

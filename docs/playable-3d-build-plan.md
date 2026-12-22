@@ -393,11 +393,11 @@ Asked for by the owner on 2026-12-22, to come straight after stage 15 and before
   orange disc, halo and trail go; after the first playtest it was too hard to see, and this went too far the other way.
 - Found on the way: skaters could skate through the goal frames. They're solid now, and the AI goes round them (core 0.15.0).
 
-### Stage 15.6: The equipment, in detail
+### Stage 15.6: The equipment, in detail (done)
 
 Asked for by the owner on 2026-12-22. Every piece a skater or goalie wears, remodelled from photographs of the real thing the way the mask was, in as
 many passes as it takes: helmet and visor, gloves, skates, stick, pants, shin pads and socks, jersey; the goalie's pads, blocker, trapper, skates and
-stick. The team designer's sheets have to keep fitting.
+stick. The team designer's sheets have to keep fitting. Built that way, with a lighter model of each man for playing distance (match/README.md).
 
 ### Stage 15.7: One hand on the stick
 
