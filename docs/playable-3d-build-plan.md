@@ -416,7 +416,7 @@ the point, and defend from a distance; shots are too easy to miss; everybody is 
 Also the owner's: pads bent at the knee in the butterfly, no RVH or edge work, and every save died and was frozen; boards like rubber; dump-ins on a clear
 break. The goalie now has physical gear, stances and edges, and the puck bounces by what it hits (match/README.md).
 
-### Stage 15.10: Hits worked out from the collision (next)
+### Stage 15.10: Hits worked out from the collision (done)
 
 A hit is the collision itself: both men's weight, speed and angle, the hitter's checking, strength and balance, and whether he saw it coming. It ends in a bump, a
 stumble, a fall, or for the hardest a ragdoll.

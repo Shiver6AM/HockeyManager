@@ -14,6 +14,16 @@ namespace HockeyGM.Game
         /// <summary>He's trying to skate somewhere, not gliding.</summary>
         public bool Driving;
         public bool Down;
+        /// <summary>Seconds until the match has him up again.</summary>
+        public float DownLeft;
+        /// <summary>The last knock he took, and the push of it in m/s.</summary>
+        public Knock Knock;
+        public Vector3 KnockPush;
+        /// <summary>He's getting his feet back under him.</summary>
+        public bool Stumbling;
+        /// <summary>Out from the nearest boards, and how far off they are.</summary>
+        public Vector3 Wall;
+        public float WallOff;
         /// <summary>Where the core has his blade, on the ice.</summary>
         public Vector3 Blade;
         public ActionKind Action;
@@ -171,6 +181,8 @@ namespace HockeyGM.Game
         public void Reset()
         {
             _started = false;
+            _doll.Drop();
+            (_limp, _sway, _swaying, _knocked) = (0, Vector3.zero, Vector3.zero, int.MaxValue);
             (_stride, _cross, _back, _stop, _drive, _fall, _butterfly, _shuffle, _lean, _along, _hips, _chest, _work) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             _push = Vector3.zero;
             _upper = default;
@@ -220,7 +232,9 @@ namespace HockeyGM.Game
             var braking = speed > 0.5f && Vector3.Dot(_push, way) < -DigFrom && !_goalie;
             _back = Ease(_back, backward ? 1 : 0, 9, dt);
             _stop = Ease(_stop, braking && !i.Down ? 1 : 0, 14, dt);
-            _fall = Ease(_fall, i.Down ? 1 : 0, i.Down ? 9 : 4.5f, dt);
+            Knocked(i, dt);
+            // Getting up, he's on his knees by the time the ragdoll lets go of him.
+            _fall = Ease(_fall, i.Down && !(_doll.Live && i.DownLeft < 0.30f) ? 1 : 0, i.Down ? 9 : 6f, dt);
             var skating = i.Driving && !braking && !i.Down;
             _stride = Ease(_stride, skating && !_goalie ? 1 : 0, 7, dt);
             var ahead = Quaternion.Euler(0, _along, 0) * Vector3.forward;
@@ -269,10 +283,17 @@ namespace HockeyGM.Game
             _leanTo.y = 0;
             _leanTo = _leanTo.sqrMagnitude > 1e-4f ? _leanTo.normalized : Vector3.forward;
             var lean = Quaternion.AngleAxis(_lean, Vector3.Cross(Vector3.up, _leanTo));
+            // Off balance: his trunk goes with the knock.
+            var tip = _sway.magnitude * (1 - _fall);
+            if (tip > 0.002f) lean = Quaternion.AngleAxis(Mathf.Min(36, tip * 230), Vector3.Cross(Vector3.up, _sway / _sway.magnitude)) * lean;
 
             _upper = Upper.Mix(_upper, Playing(i), i.Action == ActionKind.None ? 1 - Mathf.Exp((i.Joy > 0 ? -7 : -14) * dt) : 1 - Mathf.Exp(-45 * dt));
             if (_goalie) GoalieBody(i, dt, speed);
-            else Body(i, lean, speed, dt);
+            else
+            {
+                Body(i, lean, speed, dt);
+                Flop(i, dt);
+            }
         }
 
         // ------------------------------------------------------------------ skaters
@@ -317,6 +338,8 @@ namespace HockeyGM.Game
             {
                 var side = k == 0 ? -1 : 1;
                 feet[k] = frame * new Vector3(side * legs[k].Side, 0, legs[k].Fore) - shift * 0.45f;
+                // Knocked, he steps out the way he's going, with the foot on that side.
+                if (_sway.sqrMagnitude > 1e-5f) feet[k] += _sway * (Vector3.Dot(feet[k], _sway) > 0 ? 1.9f : 0.5f);
                 load += legs[k].Load;
                 over += legs[k].Load * side * legs[k].Side;
             }
@@ -444,7 +467,7 @@ namespace HockeyGM.Game
             }
             var line = (easy - heel).normalized;
             // He holds the butt end if the blade is far out (always, in one hand), and chokes up when it's in close.
-            _free = Mathf.MoveTowards(_free, i.Down || i.Joy > 0 ? 0 : i.HandOff, 7 * i.Dt);
+            _free = Mathf.MoveTowards(_free, i.Down || i.Joy > 0 ? 0 : i.Stumbling ? 1 : i.HandOff, 7 * i.Dt);
             var hold = Mathf.Clamp((easy - heel).magnitude, Mathf.Lerp(StickLength - 0.30f, StickLength - 0.07f, _free), StickLength - 0.04f);
             for (var tries = 0; tries < 8 && (heel + line * hold - shoulder).magnitude > reach; tries++)
             {
@@ -518,6 +541,88 @@ namespace HockeyGM.Game
             var along = Quaternion.Inverse(_m.Root.rotation) * _m.Facing(fore);
             _m.Turn(hand, Quaternion.Slerp(gripped, along * Quaternion.AngleAxis(-35 * _fend, Vector3.right), free));
         }
+
+        // ------------------------------------------------------------------ knocked about
+
+        private readonly Ragdoll _doll = new Ragdoll();
+        /// <summary>How much of his pose is the ragdoll's.</summary>
+        private float _limp;
+        /// <summary>How far a knock has him off his balance, and how fast that's changing.</summary>
+        private Vector3 _sway, _swaying;
+        private int _knocked = int.MaxValue;
+        private static readonly Bone[] Bones = (Bone[])System.Enum.GetValues(typeof(Bone));
+        private readonly Quaternion[] _posed = new Quaternion[Bones.Length];
+        /// <summary>Seconds he takes to gather himself and get up, at the end of the time he's down.</summary>
+        private const float Rising = 0.85f;
+
+        public Ragdoll Doll => _doll;
+        public float Limp => _limp;
+        public Vector3 Sway => _sway;
+
+        /// <summary>A knock since the last frame: off his feet the ragdoll takes him, on them he sways with it.</summary>
+        private void Knocked(in MotionInput i, float dt)
+        {
+            var fresh = i.Knock.Kind != KnockKind.None && i.Knock.Ticks < _knocked && i.Knock.Ticks < 20;
+            _knocked = i.Knock.Kind == KnockKind.None ? int.MaxValue : i.Knock.Ticks;
+            if (fresh && i.Down)
+            {
+                _doll.Launch(_m, BladeAt + Vector3.up * 0.045f, _hand > 0 ? 1 : 0, i.Velocity, i.KnockPush, (float)i.Knock.Lift, (float)i.Knock.Spin, i.Knock.Kind == KnockKind.Fall ? 0.7f : 0.08f);
+                _limp = 1;
+            }
+            else if (fresh) _swaying += Vector3.ClampMagnitude(i.KnockPush, 7) * 0.42f;
+            // He pulls himself back over his skates.
+            for (var left = Mathf.Min(dt, 0.1f); left > 0; left -= 1 / 120f)
+            {
+                var h = Mathf.Min(left, 1 / 120f);
+                _swaying += (-_sway * 62 - _swaying * 9.5f) * h;
+                _sway += _swaying * h;
+            }
+            if (!i.Down) _limp = Mathf.MoveTowards(_limp, 0, dt / 0.15f);
+            else if (_doll.Live) _limp = Mathf.Min(_limp, Mathf.SmoothStep(0, 1, (i.DownLeft - 0.25f) / (Rising - 0.25f)));
+            if (_limp <= 0.001f) _doll.Drop();
+        }
+
+        /// <summary>Put his body where the ragdoll is, as far as it still has him; the rest is the pose he's getting up into.</summary>
+        private void Flop(in MotionInput i, float dt)
+        {
+            if (!_doll.Live) return;
+            _doll.Step(i.Velocity, i.Wall, i.WallOff, dt);
+            var top = _hand > 0 ? 1 : 0;
+            var hand = top == 1 ? Bone.HandR : Bone.HandL;
+            var home = Quaternion.Inverse(_m.Root.rotation);
+            for (var b = 0; b < Bones.Length; b++) _posed[b] = home * _m.Facing(Bones[b]);
+            var hips = _m.At(Bone.Hips);
+            var (stickAt, stickTurn) = InHand(hand);
+
+            _doll.Pose(_m);
+            for (var k = 0; k < 2; k++)
+            {
+                var (arm, fore, end) = k == 0 ? (Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
+                if (k == top)
+                {
+                    var line = (_doll.HandAt(k) - _doll.HeelAt).normalized;
+                    _m.LayStick(_doll.HeelAt + line * StickLength, _doll.HeelAt, _hand);
+                    Grip(arm, fore, end, _doll.HandAt(k), -line, k == 0 ? -1 : 1, 42);
+                    continue;
+                }
+                _m.Reach(arm, fore, end, _doll.HandAt(k), _doll.ElbowOut(k));
+                _m.Turn(end, home * _m.Facing(fore));
+            }
+            if (_limp < 0.999f)
+            {
+                var (lyingAt, lyingTurn) = InHand(hand);
+                var at = Vector3.Lerp(hips, _m.At(Bone.Hips), _limp);
+                for (var b = 0; b < Bones.Length; b++) _posed[b] = Quaternion.Slerp(_posed[b], home * _m.Facing(Bones[b]), _limp);
+                _m.MoveHips(at);
+                for (var b = 0; b < Bones.Length; b++) _m.Turn(Bones[b], _posed[b]);
+                _m.Stick.rotation = _m[hand].rotation * Quaternion.Slerp(stickTurn, lyingTurn, _limp);
+                _m.Stick.position = _m[hand].TransformPoint(Vector3.Lerp(stickAt, lyingAt, _limp));
+            }
+            HandGap = 0;
+        }
+
+        private (Vector3 At, Quaternion Turn) InHand(Bone hand) =>
+            (_m[hand].InverseTransformPoint(_m.Stick.position), Quaternion.Inverse(_m[hand].rotation) * _m.Stick.rotation);
 
         private Vector3 _against = Vector3.forward * 0.4f;
         /// <summary>Where his top hand was, and how fast it can go (m/s, past his body).</summary>

@@ -27,11 +27,15 @@ namespace HockeyGM.Match.Sim
 
         // ------------------------------------------------------------------ actions
 
+        /// <summary>Top speed while he gets his feet back under him.</summary>
+        public const double StumbleSpeed = 0.55;
+
         private double SpeedScale(PlayerState p)
         {
             var carrying = Puck.Carrier == p.Index;
             var scale = carrying ? 0.95 : 1.0;
             if (carrying && p.Intent.Has(IntentButtons.Protect)) scale *= ProtectSpeed; // shielding it, low and slow
+            if (p.StumbleTicks > 0) scale *= StumbleSpeed;
             if (p.Action == ActionKind.None) return carrying && p.Intent.Has(IntentButtons.Shoot) ? scale * 0.85 : scale;
             var spec = ActionSpec.Of(p.Action);
             switch (p.Action)
@@ -52,7 +56,7 @@ namespace HockeyGM.Match.Sim
         {
             if (p.LiftedTicks > 0) p.LiftedTicks--;
             var req = p.Intent.Action;
-            if (req != p.LastRequest)
+            if (req != p.LastRequest && p.StumbleTicks == 0)
             {
                 p.LastRequest = req;
                 if (req != ActionKind.None && p.Action == ActionKind.None && p.DownTicks == 0) StartAction(p, req);
@@ -304,10 +308,21 @@ namespace HockeyGM.Match.Sim
                 {
                     var b = _players[j];
                     if (!b.OnIce) continue;
-                    var closing = Bodies.Resolve(a, b);
-                    if (closing <= 0 || a.Side == b.Side) continue;
-                    if (IsHitting(a)) LandHit(a, b, closing);
-                    if (IsHitting(b)) LandHit(b, a, closing);
+                    if (Vec2.Distance(a.Position, b.Position) >= a.Radius + b.Radius) continue;
+                    // What each can stand up to is what he had when they met, not after.
+                    var n = (b.Position - a.Position).Normalized();
+                    var (holdA, holdB) = (BodyContact.Hold(a, n, Puck.Carrier == a.Index), BodyContact.Hold(b, -n, Puck.Carrier == b.Index));
+                    var (sawA, sawB) = (BodyContact.Sees(a, n, Puck.Carrier == a.Index), BodyContact.Sees(b, -n, Puck.Carrier == b.Index));
+                    var opponents = a.Side != b.Side;
+                    var (hitA, hitB) = (opponents && BodyContact.Hitting(a), opponents && BodyContact.Hitting(b));
+                    if (!BodyContact.Resolve(a, b, opponents, out var met) || !opponents) continue;
+                    if (hitA) a.ActionLanded = true;
+                    if (hitB) b.ActionLanded = true;
+                    if (a.IsGoalie || b.IsGoalie) continue;
+                    var downB = TakeKnock(b, a, met.N, met, holdB, sawB, hitA);
+                    var downA = TakeKnock(a, b, -met.N, met, holdA, sawA, hitB);
+                    if (hitA) LandHit(a, b, met.Closing, downB);
+                    if (hitB) LandHit(b, a, met.Closing, downA);
                 }
             }
             foreach (var p in _players)
@@ -334,21 +349,30 @@ namespace HockeyGM.Match.Sim
             if (into < 0) p.Velocity -= way * into;
         }
 
-        private static bool IsHitting(PlayerState p) => p.Action == ActionKind.BodyCheck && p.ActionPhase == ActionPhase.Release && !p.ActionLanded;
-
-        private void LandHit(PlayerState hitter, PlayerState target, double closing)
+        /// <summary>What meeting another man does to him: nothing much, off balance, or off his feet, and the puck off his stick. True if he went down.</summary>
+        private bool TakeKnock(PlayerState p, PlayerState by, Vec2 way, in BodyContact.Meeting met, double hold, bool saw, bool check)
         {
-            hitter.ActionLanded = true;
-            if (target.IsGoalie) return;
+            if (Phase != MatchPhase.Play || p.DownTicks > 0) return false;
+            var luck = (_rng.Next() + _rng.Next() + _rng.Next() - 1.5) * 2;
+            var blow = check || BodyContact.Hitting(p) || p.Action == ActionKind.BodyCheck ? 1 : saw ? BodyContact.RideOff : BodyContact.Blindside;
+            var knock = BodyContact.Judge(p, way, met.Shove * blow, met.Across, hold, luck);
+            if (knock.Kind == KnockKind.None || (knock.Kind == KnockKind.Bump && !check)) return false; // leaning on each other
+            p.Knock = knock;
+            var lasts = BodyContact.Lasts(knock);
+            var down = knock.Kind >= KnockKind.Fall;
+            if (down) (p.DownTicks, p.StumbleTicks) = (lasts, 0);
+            else p.StumbleTicks = Math.Max(p.StumbleTicks, lasts);
+            if (knock.Kind >= KnockKind.Stumble && !BodyContact.Hitting(p)) p.Action = ActionKind.None;
+            // The harder he's rocked, the likelier it comes off his stick; good hands keep more of them.
+            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            if (Puck.Carrier == p.Index && (down || _rng.Chance((0.12 + 0.60 * (knock.Force - 0.25)) * (1.3 - 0.6 * hands)))) KnockLoose(p.Velocity, by.Index);
+            return down;
+        }
+
+        private void LandHit(PlayerState hitter, PlayerState target, double closing, bool down)
+        {
             hitter.Hits++;
             Emit("hit", hitter.Side, hitter.Id, target.Id, at: target.Position);
-            var down = Bodies.Hit(hitter, target, closing, _rng.Next());
-            if (down)
-            {
-                target.DownTicks = KnockdownTicks;
-                target.Action = ActionKind.None;
-            }
-            if (Puck.Carrier == target.Index && (down || _rng.Chance(0.3))) KnockLoose(target.Velocity, hitter.Index);
             HitFoul(hitter, target, closing, down);
         }
 
@@ -712,6 +736,8 @@ namespace HockeyGM.Match.Sim
             p.Action = ActionKind.None;
             p.ActionTicks = 0;
             p.DownTicks = 0;
+            p.StumbleTicks = 0;
+            p.Knock = default;
             p.LiftedTicks = 0;
             p.Keeper.Reset();
         }
