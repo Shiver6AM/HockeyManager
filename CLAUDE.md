@@ -74,7 +74,8 @@ The statistical sim keeps playing every unplayed game. Stages 1 (the contract), 
 skeleton: tick loop, rink, state, recordings), 3 (physics: skating, puck, bodies, sticks,
 actions), 4 (Unity gray box, live mode, replay viewer; Unity project in `match/unity`), 5 (team AI:
 situations, roles, positioning, steering), 6 (puck decisions, defensive plays, shots and the
-basic goalie) and 7 (rules and game flow: offside, icing, penalties, line changes, the goalie
-pull, the shootout) are built; see `match/README.md`. Stage 1:
+basic goalie), 7 (rules and game flow: offside, icing, penalties, line changes, the goalie
+pull, the shootout) and 8 (controls with a mouse skill stick, camera, heads-up display; the
+owner's fun check is pending, before stage 9) are built; see `match/README.md`. Stage 1:
 `match/contract/match.schema.json` is the source of truth; `sim-core/src/contract.ts` is
 generated from it and `match/core/Contract/` mirrors it in C#.

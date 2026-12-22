@@ -16,99 +16,6 @@ using CoreMatch = HockeyGM.Match.Sim.Match;
 
 namespace HockeyGM.Game
 {
-    /// <summary>Reads the gamepad (or keyboard) into a <see cref="PadState"/>, keeping presses that fall between ticks.</summary>
-    public sealed class PadReader
-    {
-        private PadState _latched;
-
-        /// <summary>Call every frame.</summary>
-        public void Sample()
-        {
-            var now = Raw();
-            _latched.Shoot |= now.Shoot;
-            _latched.Pass |= now.Pass;
-            _latched.Saucer |= now.Saucer;
-            _latched.Check |= now.Check;
-            _latched.Poke |= now.Poke;
-            _latched.Lift |= now.Lift;
-            _latched.Block |= now.Block;
-            SwitchPressed |= now.Switch;
-        }
-
-        public bool SwitchPressed;
-
-        /// <summary>The state for one tick: sticks as they are now, buttons held now or pressed since the last tick.</summary>
-        public PadState Take(Transform camera)
-        {
-            var now = Raw();
-            var s = new PadState
-            {
-                Move = Coords.StickToRink(now.Stick, camera),
-                Backskate = now.Backskate,
-                Shoot = now.Shoot || _latched.Shoot,
-                Pass = now.Pass || _latched.Pass,
-                Saucer = now.Saucer || _latched.Saucer,
-                Check = now.Check || _latched.Check,
-                Poke = now.Poke || _latched.Poke,
-                Lift = now.Lift || _latched.Lift,
-                Block = now.Block || _latched.Block,
-            };
-            _latched = default;
-            return s;
-        }
-
-        private struct RawPad
-        {
-            public Vector2 Stick;
-            public bool Shoot, Pass, Saucer, Check, Poke, Lift, Block, Backskate, Switch;
-        }
-
-        /// <summary>
-        /// Gamepad: left stick skate, right trigger shoot (hold for a slap shot), A pass, Y saucer pass,
-        /// B body check, X poke check, left bumper stick lift, d-pad down block, left trigger skate
-        /// backward, right bumper switch player. Keyboard: WASD / arrows, Space, E, R, F, Q, C, B,
-        /// Left Shift, Tab.
-        /// </summary>
-        private static RawPad Raw()
-        {
-            var r = new RawPad();
-            var pad = Gamepad.current;
-            if (pad != null)
-            {
-                r.Stick = pad.leftStick.ReadValue();
-                r.Shoot = pad.rightTrigger.ReadValue() > 0.4f;
-                r.Pass = pad.buttonSouth.isPressed;
-                r.Saucer = pad.buttonNorth.isPressed;
-                r.Check = pad.buttonEast.isPressed;
-                r.Poke = pad.buttonWest.isPressed;
-                r.Lift = pad.leftShoulder.isPressed;
-                r.Block = pad.dpad.down.isPressed;
-                r.Backskate = pad.leftTrigger.ReadValue() > 0.4f;
-                r.Switch = pad.rightShoulder.wasPressedThisFrame;
-            }
-            var kb = Keyboard.current;
-            if (kb != null)
-            {
-                var k = Vector2.zero;
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) k.y += 1;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) k.y -= 1;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) k.x += 1;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) k.x -= 1;
-                if (k.sqrMagnitude > 0) r.Stick = k.normalized;
-                r.Shoot |= kb.spaceKey.isPressed;
-                r.Pass |= kb.eKey.isPressed;
-                r.Saucer |= kb.rKey.isPressed;
-                r.Check |= kb.fKey.isPressed;
-                r.Poke |= kb.qKey.isPressed;
-                r.Lift |= kb.cKey.isPressed;
-                r.Block |= kb.bKey.isPressed;
-                r.Backskate |= kb.leftShiftKey.isPressed;
-                r.Switch |= kb.tabKey.wasPressedThisFrame;
-            }
-            return r;
-        }
-    }
-
     /// <summary>
     /// The stage 4 gray-box app: a rink, the match drawn from the core, the broadcast and free
     /// cameras, the debug overlay, and three modes: live practice (you, your teammates standing
@@ -146,6 +53,18 @@ namespace HockeyGM.Game
         private double _accumulator;
 
         private readonly PadReader _reader = new PadReader();
+        private PadState _lastPad;
+        private bool _help = true;
+
+        /// <summary>The teammate a pass would go to now (ringed on the ice), or -1.</summary>
+        public int PassTarget
+        {
+            get
+            {
+                if (Match == null || Current != Mode.Live || Controlled < 0 || Match.Puck.Carrier != Controlled) return -1;
+                return PadControl.PassTarget(Match, Match.Players[Controlled], _lastPad.AimAt, _lastPad.Move);
+            }
+        }
         private PadControl _pad = new PadControl();
         private TeamAI? _ai;
 
@@ -278,8 +197,9 @@ namespace HockeyGM.Game
                 if (kb.f1Key.wasPressedThisFrame) _overlay.Visible = !_overlay.Visible;
                 if (kb.f2Key.wasPressedThisFrame) _free.enabled = !_free.enabled;
                 if (kb.escapeKey.wasPressedThisFrame) Stop();
+                if (kb.hKey.wasPressedThisFrame) _help = !_help;
             }
-            _reader.Sample();
+            _reader.Sample(_camera);
             var alpha = 1f;
             switch (Current)
             {
@@ -292,11 +212,14 @@ namespace HockeyGM.Game
             }
             if (_view != null && Match != null)
             {
-                _view.Apply(_prev, _curr, alpha, Controlled, _camera);
+                _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget);
                 if (!_free.enabled)
                 {
                     var skaters = Match.Players.Where(p => p.OnIce && !p.IsGoalie).Select(p => Coords.ToUnity(p.Position));
-                    _broadcast.Track(_view.Puck.position, BroadcastCamera.Spread(_view.Puck.position, skaters), Time.deltaTime);
+                    // Follow the puck, leaning toward the skater you control so he stays in the picture.
+                    var focus = _view.Puck.position;
+                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, BroadcastCamera.ControlledPull);
+                    _broadcast.Track(focus, BroadcastCamera.Spread(focus, skaters), Time.deltaTime);
                 }
             }
         }
@@ -327,7 +250,8 @@ namespace HockeyGM.Game
             _released = -1;
             if (Controlled >= 0)
             {
-                var state = forced ?? _reader.Take(_camera.transform);
+                var state = forced ?? _reader.Take(_camera);
+                _lastPad = state;
                 input.SetIntent(Controlled, _pad.Produce(m, Controlled, state));
             }
             _prev.CopyFrom(_curr);
@@ -408,15 +332,51 @@ namespace HockeyGM.Game
 
         // ------------------------------------------------------------------ on-screen
 
+        private GUIStyle? _big;
+
+        /// <summary>The heads-up display: score, period and clock, strength, and who you are.</summary>
+        private void Scoreboard(CoreMatch m)
+        {
+            var f = _curr;
+            _big ??= new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold };
+            var phase = f.Phase == MatchPhase.Stoppage && f.Stoppage != StoppageReason.None ? $"  ({f.Stoppage})" : f.Phase == MatchPhase.Play ? "" : $"  ({f.Phase})";
+            GUILayout.Label($"{m.Setup.Away.Abbr} {f.AwayScore}  @  {m.Setup.Home.Abbr} {f.HomeScore}     {Hud.Period(f.Period, m.InShootout)}  {Hud.Clock(f.ClockLeft)}{phase}", _big);
+            GUILayout.Label(Hud.Strength(m, Side.Home));
+            if (Controlled < 0 || Current != Mode.Live) return;
+            var me = m.Players[Controlled];
+            var line = $"You: {MatchView.Label(me.Setup)} ({me.Setup.Pos})";
+            if (m.Puck.Carrier == Controlled)
+            {
+                line += "  with the puck";
+                var to = PassTarget;
+                line += to >= 0 ? $", pass to {MatchView.Label(m.Players[to].Setup)}" : _lastPad.AimAt != null ? ", pass into space" : "";
+            }
+            if (_reader.StickMode) line += "  [skill stick]";
+            if (_pad.ShootHeld > 0 && m.Puck.Carrier == Controlled)
+                line += _pad.ShootHeld >= PadControl.SlapHoldTicks ? "  SLAP SHOT ready" : $"  drawing back {_pad.ShootHeld * 100 / PadControl.SlapHoldTicks}%";
+            GUILayout.Label(line);
+        }
+
+        /// <summary>The skill stick, drawn bottom right: its circle and where the stick is in it.</summary>
+        private void StickWidget()
+        {
+            if (Current != Mode.Live || !_reader.StickMode) return;
+            const float size = 110f;
+            var box = new Rect(Screen.width - size - 20, Screen.height - size - 20, size, size);
+            GUI.Box(box, "");
+            var c = box.center;
+            var s = _reader.ScreenStick;
+            var dot = new Rect(c.x + s.x * size / 2 - 6, c.y - s.y * size / 2 - 6, 12, 12);
+            GUI.Box(new Rect(c.x - 2, c.y - 2, 4, 4), "");
+            GUI.Box(dot, "");
+            GUI.Label(new Rect(box.x, box.y - 20, size, 20), "stick");
+        }
+
         private void OnGUI()
         {
+            StickWidget();
             GUILayout.BeginArea(new Rect(10, 10, 520, Screen.height - 20));
-            if (Match != null)
-            {
-                var f = _curr;
-                GUILayout.Label($"{Match.Setup.Away.Abbr} {f.AwayScore}  @  {Match.Setup.Home.Abbr} {f.HomeScore}    P{f.Period}  {f.ClockLeft / 60}:{f.ClockLeft % 60:00}    {f.Phase}{(f.Stoppage != StoppageReason.None && f.Phase == MatchPhase.Stoppage ? $" ({f.Stoppage})" : "")}");
-                if (Controlled >= 0) GUILayout.Label($"You: {MatchView.Label(Match.Players[Controlled].Setup)} ({Match.Players[Controlled].Setup.Pos})");
-            }
+            if (Match != null) Scoreboard(Match);
             if (Status.Length > 0) GUILayout.Label(Status);
             switch (Current)
             {
@@ -435,8 +395,13 @@ namespace HockeyGM.Game
                     if (GUILayout.Button("Open replay")) StartReplay(RecordingPath);
                     break;
                 case Mode.Live:
-                    GUILayout.Label("Pad: stick skate, RT shoot (hold = slap), A pass, Y saucer, B check, X poke, LB lift, LT backward, RB switch");
-                    GUILayout.Label("Keys: WASD, Space shoot, E pass, R saucer, F check, Q poke, C lift, Shift backward, Tab switch");
+                    if (_help)
+                    {
+                        GUILayout.Label("Mouse: aim with the cursor. Left pass (hold: saucer; no puck: poke). Right shoot (hold: draw back, long hold slap; no puck: one-timer).");
+                        GUILayout.Label("Middle held: skill stick. Move the mouse to move the blade: sweep to deke, pull back then flick forward to shoot; no puck, a flick pokes.");
+                        GUILayout.Label("Keys: WASD skate, Space check, Shift protect, Ctrl backward, Q call for it, E/Tab switch, C lift, B block, R saucer, F poke. H hides this.");
+                        GUILayout.Label("Pad: left stick skate, right stick skill stick, RT shoot, A pass, B check, X poke, Y call, LB lift, L3 protect, LT backward, RB switch.");
+                    }
                     break;
                 case Mode.Replay when _cursor != null:
                     GUILayout.BeginHorizontal();

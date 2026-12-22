@@ -29,8 +29,10 @@ namespace HockeyGM.Match.Sim
 
         private double SpeedScale(PlayerState p)
         {
-            var scale = Puck.Carrier == p.Index ? 0.95 : 1.0;
-            if (p.Action == ActionKind.None) return scale;
+            var carrying = Puck.Carrier == p.Index;
+            var scale = carrying ? 0.95 : 1.0;
+            if (carrying && p.Intent.Has(IntentButtons.Protect)) scale *= ProtectSpeed; // shielding it, low and slow
+            if (p.Action == ActionKind.None) return carrying && p.Intent.Has(IntentButtons.Shoot) ? scale * 0.85 : scale;
             var spec = ActionSpec.Of(p.Action);
             switch (p.Action)
             {
@@ -101,7 +103,23 @@ namespace HockeyGM.Match.Sim
             var aim = p.Intent.Aim;
             p.ActionAim = aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
             p.ActionLoft = p.Intent.LoftFraction;
+            // A puck already drawn back is windup done: a flick off the drawback goes at once.
+            if (spec.IsShot && spec.NeedsPuck && p.Drawback > 0)
+            {
+                var done = Math.Min(spec.Windup, p.Drawback);
+                p.Drawback = 0;
+                p.DrawbackGrace = 0;
+                if (done >= spec.Windup)
+                {
+                    p.ActionPhase = ActionPhase.Release;
+                    Launch(p, spec);
+                }
+                else p.ActionTicks = done;
+            }
         }
+
+        /// <summary>Top speed while protecting the puck.</summary>
+        public const double ProtectSpeed = 0.7;
 
         /// <summary>The puck leaves the stick: direction from the aim, speed and accuracy from the ratings, lift from the loft.</summary>
         private void Launch(PlayerState p, ActionSpec spec)
@@ -116,6 +134,8 @@ namespace HockeyGM.Match.Sim
             var dir = p.ActionAim.Normalized();
             var power = Math.Min(1, p.ActionAim.Length);
             var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
+            // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
+            if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var err = spec.Error(rating);
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
@@ -143,7 +163,7 @@ namespace HockeyGM.Match.Sim
             {
                 case ActionKind.PokeCheck:
                 {
-                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet)
+                    if (Vec2.Distance(p.Blade, Puck.Position.XY) > 0.35 || Puck.Position.Z > StickHeight || Puck.InNet || Shielded(p))
                     {
                         // Missed the puck and caught the man.
                         if (Puck.Carrier >= 0 && _players[Puck.Carrier] is PlayerState man && man.Side != p.Side && !man.IsGoalie && Vec2.Distance(p.Blade, man.Position) < 0.55)
@@ -160,7 +180,11 @@ namespace HockeyGM.Match.Sim
                         var c = _players[Puck.Carrier];
                         if (c.Side == p.Side) return;
                         var chance = 0.35 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50));
-                        if (!_rng.Chance(Math.Max(0.1, Math.Min(0.8, chance)))) return;
+                        chance = Math.Max(0.1, Math.Min(0.8, chance));
+                        // A puck on the move is harder to poke; a protected one harder still.
+                        if (c.Intent.Has(IntentButtons.Stick)) chance *= 1 - 0.45 * Math.Min(1, c.BladeVelocity.Length / FullStroke);
+                        if (c.Intent.Has(IntentButtons.Protect)) chance *= 0.6;
+                        if (!_rng.Chance(chance)) return;
                         KnockLoose(c.Velocity + away * 4.0, p.Index);
                     }
                     else
@@ -352,6 +376,28 @@ namespace HockeyGM.Match.Sim
             }
         }
 
+        /// <summary>Blade speed (relative to the body) of a full stroke: the hardest flick, the fastest hands.</summary>
+        public const double FullStroke = 10.0;
+
+        /// <summary>
+        /// The carrier's body is between a poking stick and the puck: the stick can't get there
+        /// without going through him (it catches the man instead).
+        /// </summary>
+        private bool Shielded(PlayerState poker)
+        {
+            if (Puck.Carrier < 0) return false;
+            var c = _players[Puck.Carrier];
+            if (c.Side == poker.Side || c.IsGoalie) return false;
+            var from = poker.Position;
+            var to = Puck.Position.XY;
+            var d = to - from;
+            var len2 = d.LengthSquared;
+            if (len2 < 1e-9) return false;
+            var t = Vec2.Dot(c.Position - from, d) / len2;
+            if (t <= 0 || t >= 1) return false;
+            return Vec2.Distance(from + d * t, c.Position) < c.Radius * 0.9;
+        }
+
         /// <summary>The carried puck rides the blade with a wobble that grows with speed and pressure and shrinks with handling.</summary>
         private void Carry(PlayerState c)
         {
@@ -404,7 +450,15 @@ namespace HockeyGM.Match.Sim
                 pressure = Math.Max(pressure, Math.Max(0, Math.Min(1, 1 - d / 2.5)));
             }
             var handling = ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50);
-            return (0.03 + 0.08 * speedFrac + 0.10 * pressure) * (1.15 - 0.7 * handling);
+            var amp = 0.03 + 0.08 * speedFrac + 0.10 * pressure;
+            if (c.Intent.Has(IntentButtons.Stick))
+            {
+                // Quick hands and a long reach cost control; good hands pay less for both.
+                amp += 0.05 * Math.Min(1.2, c.BladeVelocity.Length / FullStroke);
+                amp += 0.05 * Math.Max(0, Vec2.Distance(c.Blade, c.Position) / c.Reach - 0.8) / 0.2;
+            }
+            if (c.Intent.Has(IntentButtons.Protect)) amp *= 0.7;
+            return amp * (1.15 - 0.7 * handling);
         }
 
         /// <summary>A skater who loses the puck can't get his stick back on it at once.</summary>

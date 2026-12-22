@@ -224,7 +224,19 @@ hooks for the difficulty sliders to come.
 - **Exit:** 1,000 headless games complete without stuck states; offside, icing, penalties
   per game and shift lengths are within the calibrate tolerances.
 
-### Stage 8: Playable gray-box game, and the fun check
+### Stage 8: Playable gray-box game, and the fun check (built; fun check pending)
+
+Built; see [match/README.md](../match/README.md#controls-camera-and-heads-up-display-stage-8).
+Mouse and keyboard as well as a gamepad, with a skill stick on the middle mouse button (or the
+right stick): the blade follows the mouse around the skater, so sweeps deke, a pull back winds
+up and a flick forward shoots. Protect, call for the puck, pass into space, charge shots and a
+heads-up display with the strength and pass target. Tests are in
+`match/core.tests/ControlTests.cs`; headless rates are where stage 7 left them.
+
+**Order from here (agreed with the owner):** stages 10 and 12 come next, since they change little
+of what the fun check judges; the owner's fun check happens before stage 9 (art and animation,
+whose blend trees are keyed to the core's speeds and action timings) and before the final stage
+11 calibration pass.
 
 - Controls: skating, a pass to the best-scored teammate or in a direction, shooting with
   charge (wrist or slap by hold time), one-timer, deke and protect, poke check, body check,
@@ -238,7 +250,8 @@ hooks for the difficulty sliders to come.
 
 ### Stage 9: Art and animation (runs alongside stages 10–12)
 
-This track is the long pole for 3D, so it starts as soon as the fun check passes.
+This track is the long pole for 3D, so it starts as soon as the fun check passes (after stages
+10 and 12, by the order agreed at stage 8).
 
 - **Character:** one rigged skater model and one goalie model with equipment, scaled by
   height and weight; team colours on jersey, socks, helmet and gloves; names and numbers

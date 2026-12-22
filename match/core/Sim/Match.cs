@@ -210,7 +210,7 @@ namespace HockeyGM.Match.Sim
             if (Phase != MatchPhase.Play) return; // a penalty on a hit
             Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
             foreach (var p in _players)
-                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) ? null : loose);
+                if (p.OnIce) Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) ? null : loose, Puck.Carrier == p.Index);
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
             Officiate();
             if (Phase != MatchPhase.Play) return;

@@ -18,6 +18,11 @@ namespace HockeyGM.Match.Sim
         CallForPuck = 1 << 7,
         /// <summary>Skate backward: the body faces away from the direction of travel.</summary>
         Backskate = 1 << 8,
+        /// <summary>
+        /// The skill stick (stage 8): with no action under way, <see cref="SkaterIntent.Aim"/> is where he
+        /// wants the blade, in his own frame (x ahead, y toward his forehand side), in units of his reach.
+        /// </summary>
+        Stick = 1 << 9,
     }
 
     /// <summary>
@@ -30,7 +35,10 @@ namespace HockeyGM.Match.Sim
         /// <summary>Skating direction and effort in rink coordinates, each -127..127.</summary>
         public readonly sbyte MoveX;
         public readonly sbyte MoveY;
-        /// <summary>Where the stick is aimed (passes, shots), rink coordinates, each -127..127.</summary>
+        /// <summary>
+        /// Where the stick is aimed (passes, shots), rink coordinates, each -127..127. With
+        /// <see cref="IntentButtons.Stick"/> and no action, the blade's spot in the skater's own frame.
+        /// </summary>
         public readonly sbyte AimX;
         public readonly sbyte AimY;
         /// <summary>
