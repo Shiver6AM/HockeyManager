@@ -68,6 +68,7 @@ function callUp(league: League, team: Team, need: 'F' | 'D' | 'G'): void {
     league.players[best.id] = best;
   }
   best.teamId = team.id;
+  delete best.farm;
   best.injuryCallUp = true;
   best.recalledOn = { season: league.season, day: league.day };
   best.contract = { salary: LEAGUE_MINIMUM, yearsLeft: 1, kind: 'standard', expiresAs: league.season - best.birthYear + 1 >= 27 ? 'UFA' : 'RFA', twoWay: true, minorSalary: 100_000 };

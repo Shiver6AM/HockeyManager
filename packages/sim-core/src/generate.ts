@@ -246,7 +246,7 @@ export function talentStats(league: League, which: 'all' | 'skaters' | 'goalies'
   const gl = which === 'skaters' ? [] : best(active.filter((p) => p.pos === 'G'), teams * 2);
   const ovrs = [...sk, ...gl];
   const mean = ovrs.reduce((s, x) => s + x, 0) / ovrs.length;
-  const sd = Math.sqrt(ovrs.reduce((s, x) => s + (x - mean) ** 2, 0) / ovrs.length);
+  const sd = Math.sqrt(ovrs.reduce((s, x) => s + (x - mean) * (x - mean), 0) / ovrs.length);
   return { mean, sd };
 }
 

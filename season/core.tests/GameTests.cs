@@ -18,6 +18,16 @@ public class GameTests
     }
 
     [Fact]
+    public void AYearWithManagersPlaysOutAsInTheTypeScriptEngine()
+    {
+        var wanted = File.ReadAllText(RoundTripTests.Fixture("years.txt")).Replace("\r", "").TrimEnd('\n').Split('\n');
+        var i = 0;
+        foreach (var (name, text) in ReferenceYears.Play(ReferenceYears.Fixture))
+            Assert.Equal(wanted[i++], $"{name}\t{Rng.HashString(text)}");
+        Assert.Equal(wanted.Length, i);
+    }
+
+    [Fact]
     public void WatchingAGameDoesntChangeIt()
     {
         var L = Start();

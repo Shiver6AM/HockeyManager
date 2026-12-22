@@ -367,6 +367,7 @@ export function onTheClock(league: League): DraftPick | null {
 export function makePick(league: League, teamId: TeamId, playerId: string) {
   const pick = onTheClock(league);
   if (!pick) throw new Error('The draft is over');
+  if (league.offseason!.draft.lotteryHeld === false) throw new Error('The lottery has not been drawn yet');
   if (pick.teamId !== teamId) throw new Error(`${pick.teamId} is on the clock, not ${teamId}`);
   const p = league.players[playerId];
   if (!p || !availableProspects(league).some((x) => x.id === playerId)) throw new Error('That player is not available');

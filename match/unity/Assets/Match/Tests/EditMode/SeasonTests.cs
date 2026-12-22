@@ -45,5 +45,17 @@ namespace HockeyGM.Game.Tests
             Assert.That(i, Is.EqualTo(wanted.Length));
             Debug.Log($"A season's games in {clock.Elapsed.TotalSeconds:0.0} s");
         }
+
+        [Test]
+        public void AYearWithManagersPlaysOutAsOnTheWebsite()
+        {
+            var wanted = File.ReadAllText(Fixture("years.txt")).Replace("\r", "").TrimEnd('\n').Split('\n');
+            var i = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var (name, text) in ReferenceYears.Play(ReferenceYears.Fixture))
+                Assert.That($"{name}\t{Rng.HashString(text)}", Is.EqualTo(wanted[i++]));
+            Assert.That(i, Is.EqualTo(wanted.Length));
+            Debug.Log($"A year of a league in {clock.Elapsed.TotalSeconds:0.0} s");
+        }
     }
 }

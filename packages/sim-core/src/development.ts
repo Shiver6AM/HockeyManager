@@ -46,6 +46,13 @@ const SKATER_DECLINE: Record<SkaterKey, number> = {
 const GOALIE_GROWTH: Record<GoalieKey, number> = { reflexes: 1.0, positioning: 1.1, rebounds: 1.0, mental: 1.0 };
 const GOALIE_DECLINE: Record<GoalieKey, number> = { reflexes: 1.5, positioning: 0.6, rebounds: 0.9, mental: 0.5 };
 
+/**
+ * Ratings in the order a player is made with them. (A random number is drawn for each, so a league read back from a
+ * document with its fields in another order has to go through them in this one.)
+ */
+const SKATER_KEYS = Object.keys(SKATER_GROWTH) as SkaterKey[];
+const GOALIE_KEYS = Object.keys(GOALIE_GROWTH) as GoalieKey[];
+
 export interface Usage {
   /** Regular-season games played this season (0 for juniors/minors). */
   gp: number;
@@ -169,7 +176,8 @@ export function developPlayer(league: League, p: Player, u: Usage): [number, num
   const growing = delta >= 0;
   const ratings = (p.skater ?? p.goalie) as unknown as Record<string, number>;
   const weights = (p.skater ? (growing ? SKATER_GROWTH : SKATER_DECLINE) : growing ? GOALIE_GROWTH : GOALIE_DECLINE) as Record<string, number>;
-  for (const k in ratings) {
+  const keys: string[] = p.skater ? SKATER_KEYS : GOALIE_KEYS;
+  for (const k of keys) {
     if (k === 'discipline') {
       // Players settle down with age.
       if (newAge <= 30) ratings[k] = Math.round(clamp(ratings[k] + rng.normal(0.4, 1), 25, 99));
@@ -181,9 +189,9 @@ export function developPlayer(league: League, p: Player, u: Usage): [number, num
   const target = before + delta;
   for (let i = 0; i < 3; i++) {
     const diff = target - overallFloat(p);
-    for (const k in ratings) if (k !== 'discipline') ratings[k] = clamp(ratings[k] + diff, 20, 99);
+    for (const k of keys) if (k !== 'discipline') ratings[k] = clamp(ratings[k] + diff, 20, 99);
   }
-  for (const k in ratings) ratings[k] = Math.round(ratings[k]);
+  for (const k of keys) ratings[k] = Math.round(ratings[k]);
 
   const after = overall(p);
   if (effAge >= 27) p.hidden.potential = Math.max(after, Math.min(p.hidden.potential, after + 1));

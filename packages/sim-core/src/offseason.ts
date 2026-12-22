@@ -685,6 +685,7 @@ export function signFreeAgent(league: League, team: Team, p: Player, offer = lea
   if (!offer) throw new Error('No asking price for that player');
   applyContract(league, p, offer);
   p.teamId = team.id;
+  delete p.farm; // (he may have been with another team's farm team)
   team.roster.push(p.id);
   if (league.offseason) {
     delete league.offseason.freeAgentAsks[p.id];
@@ -947,6 +948,7 @@ export function promoteProspect(league: League, team: Team, p: Player) {
   team.prospects = (team.prospects ?? []).filter((id) => id !== p.id);
   p.prospectOf = undefined;
   p.teamId = team.id;
+  delete p.farm;
   p.contract = { salary: ELC_SALARY, yearsLeft: 3, kind: 'ELC', expiresAs: 'RFA', twoWay: true, minorSalary: 85_000 };
   team.roster.push(p.id);
   tx(league, 'promotion', team.id, p, `${nm(p)} (${p.pos}, ${overall(p)} OVR, age ${age(p, league.season + (league.phase === 'offseason' ? 1 : 0))}) signs his entry-level deal and joins the roster`);

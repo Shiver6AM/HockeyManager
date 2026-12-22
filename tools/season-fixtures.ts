@@ -9,6 +9,7 @@
  *   league.json.gz   a real league in its offseason, after a full season (its box scores left out, as the site stores it)
  *   start.json.gz    a league about to start, and
  *   season.txt       a hash of everything that happens when its games are played (tools/season-games.ts)
+ *   years.txt        and of everything in a year of a league with managers, from the draft before it (tools/season-years.ts)
  *
  * All the documents are in canonical form: see season-types.ts.
  */
@@ -19,6 +20,10 @@ import { advanceToEndOfSeason, deriveSeed, generateLeague, hashString, offseason
 import { cos, exp, log, pow, sin } from '../packages/sim-core/src/detmath';
 import { seasonHashes, startingLeague } from './season-games';
 import { canonical, sample } from './season-types';
+import { yearHashes } from './season-years';
+
+/** The league in years.txt. */
+export const YEAR = '2 1 draft managed';
 
 const dir = fileURLToPath(new URL('../season/fixtures/', import.meta.url));
 
@@ -130,6 +135,7 @@ if (process.argv[1]?.endsWith('season-fixtures.ts')) {
     'league.json.gz': gzipSync(JSON.stringify(canonical(withoutBoxes(L))), { level: 9 }),
     'start.json.gz': gzipSync(JSON.stringify(startingLeague(77)), { level: 9 }),
     'season.txt': seasonHashes(startingLeague(77)),
+    'years.txt': yearHashes(YEAR),
   };
   for (const [name, data] of Object.entries(files)) {
     writeFileSync(dir + name, data);
