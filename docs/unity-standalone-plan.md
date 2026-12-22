@@ -63,7 +63,7 @@ One pull request per stage, as with the match, each ending in something that run
 | S1 (built, see `season/README.md`) | Numbers and data: shared maths, generator, league types, reading and writing a league document, the comparison tool | a real league document survives a round trip unchanged |
 | S2 (built) | Playing games: ratings, lines, chemistry, systems, the game engine, schedule, standings | an 82-game season matches the TypeScript one exactly |
 | S3 (built) | The year round: play-offs, awards, development, performance, draft, contracts, free agents, waivers, trades, AI managers | ten seasons match exactly, and `calibrate`'s figures with them |
-| S4 | Solo leagues: `ILeague`, `LocalLeague`, saves (several slots, autosave, versions that upgrade old saves), import of a league from the website | a solo league can be created, advanced, closed and reopened |
+| S4 (built) | Solo leagues: `ILeague`, `LocalLeague`, saves (several slots, autosave, versions that upgrade old saves), import of a league from the website | a solo league can be created, advanced, closed and reopened |
 | S5 | The frame: title screen, league list, navigation, tables, player links, search, controller and mouse, text size | the design system is agreed on two real screens before the rest are built |
 | S6 | A playable season: Dashboard, Team and lines, Standings, Calendar, Scores, Box score, Player, Play the match | **first milestone: a whole season, played or simmed, in one program** |
 | S7 | Building a team: Trades, Free agents, Re-sign, Waivers, Draft, Scouting, Off-season, Play-offs | ten seasons can be played through without the website |

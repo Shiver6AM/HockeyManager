@@ -10,7 +10,7 @@ packages/sim-core/   pure TypeScript sim, no I/O. Deterministic: seeds come from
 packages/server/     Fastify + tRPC 11, PGlite locally, Postgres (Supabase) in production
 packages/web/        React + Vite + TanStack Query + Tailwind v4
 match/               playable 3D match: contract schema, fixtures, C# core (see match/README.md)
-season/              the season engine in C#, for the standalone version (see season/README.md)
+season/              the season engine in C#, with solo leagues and their saves in core/Leagues, for the standalone version (see season/README.md)
 tools/               calibrate.ts, dynasty.ts, demo.ts, export-match.ts, check-match.ts, contract-types.ts
 docs/                screenshots, playable-games-plan.md (in-game AI plan), playable-3d-build-plan.md (3D build order)
 ```

@@ -409,16 +409,22 @@ export function autoPlayers(league: League, team: Team, coach: SkillsCoach, take
 }
 
 type Plan = Array<{ coach: SkillsCoach; player: Player; skill: TrainableSkill }>;
-/** Coaches revisit their plans weekly (or when the roster or their assignments change). */
-const planCache = new WeakMap<Team, { key: string; plan: Plan }>();
+/** What a plan is made for: coaches revisit theirs weekly, and when the roster or their assignments change. */
+function planKey(league: League, team: Team): number {
+  return deriveSeed(0, `${league.season}:${Math.floor(league.day / 7)}:${team.roster.join(',')}:${coachesOf(team).map((c) => `${c.id}${c.auto ? 'a' : 'm'}${c.assignments.map((a) => a.playerId + a.skill).join('')}`).join('|')}`);
+}
 
-/** The effective plan for today: auto coaches pick their own players; 'auto' skills are resolved. */
-export function resolvePlan(league: League, team: Team): Plan {
-  const key = `${league.season}:${Math.floor(league.day / 7)}:${team.roster.join(',')}:${coachesOf(team).map((c) => `${c.id}${c.auto ? 'a' : 'm'}${c.assignments.map((a) => a.playerId + a.skill).join('')}`).join('|')}`;
-  const hit = planCache.get(team);
-  if (hit && hit.key === key && hit.plan.every((x) => league.players[x.player.id] === x.player)) return hit.plan;
-  const plan = computePlan(league, team);
-  planCache.set(team, { key, plan });
+/** The effective plan for today: auto coaches pick their own players; 'auto' skills are resolved. Changes nothing: trainingDay keeps it. */
+export function resolvePlan(league: League, team: Team, key = planKey(league, team)): Plan {
+  if (team.practice?.key !== key) return computePlan(league, team);
+  const coaches = new Map(coachesOf(team).map((c) => [c.id, c]));
+  const plan: Plan = [];
+  for (const line of team.practice.work) {
+    const [coachId, playerId, skill] = line.split(' ');
+    const [coach, player] = [coaches.get(coachId), league.players[playerId]];
+    if (!coach || !player) return computePlan(league, team);
+    plan.push({ coach, player, skill: skill as TrainableSkill });
+  }
   return plan;
 }
 
@@ -473,7 +479,10 @@ function raise(league: League, p: Player, s: TrainableSkill) {
 /** One day of practice for every team. Called once per game day during the season. */
 export function trainingDay(league: League) {
   for (const t of Object.values(league.teams)) {
-    for (const { coach, player, skill } of resolvePlan(league, t)) {
+    const key = planKey(league, t);
+    const plan = resolvePlan(league, t, key);
+    if (t.practice?.key !== key) t.practice = { key, work: plan.map((x) => `${x.coach.id} ${x.player.id} ${x.skill}`) };
+    for (const { coach, player, skill } of plan) {
       const prog = (player.trainingProgress ??= {});
       const key = skill as string;
       prog[key] = (prog[key] ?? 0) + trainingRate(league, coach, player, skill);

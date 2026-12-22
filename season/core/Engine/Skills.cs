@@ -31,13 +31,6 @@ namespace HockeyGM.Season
         }
     }
 
-    public sealed partial class Team
-    {
-        /// <summary>This week's training plan: see <see cref="Skills.PlanFor"/>.</summary>
-        internal string? PlanKey;
-        internal List<(SkillsCoach Coach, Player Player, Skill Skill)>? Plan;
-    }
-
     /// <summary>
     /// Skills coaches and in-season training. A team has up to three coaches, each good at one to three groups of skills and
     /// each working with up to five players on a skill apiece, and a goalie coach with up to four goalies. The twin of
@@ -347,15 +340,29 @@ namespace HockeyGM.Season
         }
 
         /// <summary>
-        /// Who works with whom on what today. Coaches look at their plans again every week, and when the roster or their
-        /// assignments change.
+        /// What a plan is made for: coaches look at theirs again every week, and when the roster or their assignments change.
         /// </summary>
-        public static IReadOnlyList<(SkillsCoach Coach, Player Player, Skill Skill)> PlanFor(League league, Team team)
+        private static double PlanKey(League league, Team team) => Rng.DeriveSeed(0, $"{Js.Text(league.Season)}:{Js.Text(Math.Floor(league.Day / 7))}:{string.Join(",", team.Roster)}:"
+            + string.Join("|", CoachesOf(team).Select(c => $"{c.Id}{(c.Auto ? 'a' : 'm')}{string.Concat(c.Assignments.Select(a => a.PlayerId + a.Skill))}")));
+
+        /// <summary>Who works with whom on what today. It changes nothing: <see cref="TrainingDay"/> keeps the plan in the league.</summary>
+        public static IReadOnlyList<(SkillsCoach Coach, Player Player, Skill Skill)> PlanFor(League league, Team team) => PlanFor(league, team, PlanKey(league, team));
+
+        private static List<(SkillsCoach Coach, Player Player, Skill Skill)> PlanFor(League league, Team team, double key)
         {
             var coaches = CoachesOf(team);
-            var key = $"{Js.Text(league.Season)}:{Js.Text(Math.Floor(league.Day / 7))}:{string.Join(",", team.Roster)}:"
-                + string.Join("|", coaches.Select(c => $"{c.Id}{(c.Auto ? 'a' : 'm')}{string.Concat(c.Assignments.Select(a => a.PlayerId + a.Skill))}"));
-            if (team.Plan != null && team.PlanKey == key && team.Plan.All(x => league.Players.TryGet(x.Player.Id, out var p) && ReferenceEquals(p, x.Player))) return team.Plan;
+            if (team.Practice?.Key == key)
+            {
+                var kept = new List<(SkillsCoach, Player, Skill)>();
+                foreach (var line in team.Practice.Work)
+                {
+                    var words = line.Split(' ');
+                    var coach = coaches.Find(c => c.Id == words[0]);
+                    if (coach == null || !league.Players.TryGet(words[1], out var player)) break;
+                    kept.Add((coach, player, Named(words[2])));
+                }
+                if (kept.Count == team.Practice.Work.Count) return kept;
+            }
 
             var plan = new List<(SkillsCoach, Player, Skill)>();
             var taken = new HashSet<string>();
@@ -384,7 +391,6 @@ namespace HockeyGM.Season
                     plan.Add((c, p, skill));
                 }
             }
-            (team.PlanKey, team.Plan) = (key, plan);
             return plan;
         }
 
@@ -410,7 +416,11 @@ namespace HockeyGM.Season
         public static void TrainingDay(League league)
         {
             foreach (var t in league.Teams.Values())
-                foreach (var (coach, player, skill) in PlanFor(league, t))
+            {
+                var key = PlanKey(league, t);
+                var plan = PlanFor(league, t, key);
+                if (t.Practice?.Key != key) t.Practice = new TeamPractice { Key = key, Work = plan.Select(x => $"{x.Coach.Id} {x.Player.Id} {x.Skill.Name}").ToList() };
+                foreach (var (coach, player, skill) in plan)
                 {
                     var progress = player.TrainingProgress ??= new JsMap<double>();
                     var now = progress.Or(skill.Name, 0) + Rate(league, coach, player, skill);
@@ -426,6 +436,7 @@ namespace HockeyGM.Season
                     }
                     progress[skill.Name] = now;
                 }
+            }
         }
 
         /// <summary>What he'd gain in a whole season at today's rate.</summary>

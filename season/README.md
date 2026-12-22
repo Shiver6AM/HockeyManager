@@ -72,4 +72,31 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **Where to call in.** `LeagueMaker.Create`, `LeagueYear.Days`, `Offseason.Step`, and the public methods of the classes above
   for what a manager does. A refusal is an `InvalidOperationException` whose message is meant for the player.
 - **Nothing reads the clock.** `Offseason.Step` and the draft's timer are given the time.
+- **What a result depends on is in the document.** The coaches' plans for the week used to be kept in memory only, so a league
+  closed mid-week played on differently; `practice` on a team holds them now. `phase50.test.ts` closes a league after every day.
 - **`Memo`** keeps an answer only while something is being worked out inside `Memo.Within`, which must not change the league.
+
+**S4, solo leagues.** `core/Leagues` does for one player on this computer what the website's server does for a group.
+
+- **`ILeague`** is all a screen knows about a league. `LocalLeague` is a solo one; a friends' league on the server will be
+  another (S9). What each screen reads and does is added with the screen.
+- **`LocalLeague`** works on other threads, one thing at a time, and raises its events on the thread it was opened on. A change
+  that's refused or goes wrong half way leaves the league as it was. A long advance can be watched and stopped.
+- **`SaveFolder`** is the list of leagues: create, import, open, copy, rename, delete. Each has a folder:
+
+  ```
+  league-1a2b3c4d/league.save      the league: a line about it for the list, then the document, compressed
+                  league.bak       the save before, used if that one is damaged
+                  games-2026.dat   the season's box scores, added to as games are played
+                  open.lock        held while it's open, so it can't be open twice
+  ```
+
+- **Saving** happens after every change, in the background, and every half minute of a long advance. A save is written beside
+  the old one and then takes its place, so a crash leaves one or the other. If it can't be written, `SaveProblem` says
+  why and it's tried again; closing waits for it, and a new league isn't started until its first save is down.
+- **Older saves:** `SaveFile.Format` is the version. Changing what a document means takes a new number and a step in
+  `SaveFile`'s upgrades that turns the last version's text into this one's. A newer save than the game knows is refused.
+- **From the website:** `LeagueImport` reads the file from League settings -> Download league data. The player picks a team, and
+  the AI takes any other that had a manager. The site's box scores stay behind.
+- **`Notices` and `Calendar`** are the server's `advance.ts` notices and `stageLabel`, and are compared with them, step by
+  step, in `ReferenceYears`.

@@ -17,7 +17,12 @@ public sealed class SoloTests : IDisposable
         if (Directory.Exists(_path)) Directory.Delete(_path, true);
     }
 
-    private LocalLeague Opening(string team = "HAL", double seed = 9) => _saves.Create(new NewLeague { Seed = seed, Name = "  My   league ", Start = "season" }, team);
+    private LocalLeague Opening(string team = "HAL", double seed = 9)
+    {
+        // Events come on the thread that opened the league if it has a message loop. The test runner's looks like one, and would raise them late.
+        SynchronizationContext.SetSynchronizationContext(null);
+        return _saves.Create(new NewLeague { Seed = seed, Name = "  My   league ", Start = "season" }, team);
+    }
     private string Save(string id, string name = "league.save") => Path.Combine(_path, id, name);
     private static Task<string> Text(LocalLeague league) => league.Read(LeagueFile.ToJson);
 
@@ -177,7 +182,8 @@ public sealed class SoloTests : IDisposable
     {
         string id;
         double left;
-        using (var league = _saves.Create(new NewLeague { Seed = 4, Name = "Draft night", Start = "draft" }, "HAL"))
+        string mine;
+        using (var league = _saves.Create(new NewLeague { Seed = 4, Name = "Draft night", Start = "draft" }))
         {
             id = league.Id;
             await league.Change(L =>
@@ -186,7 +192,10 @@ public sealed class SoloTests : IDisposable
                 Drafts.StartClock(L, _now);
                 return true;
             });
-            for (var i = 0; i < 400 && await league.Read(L => Drafts.OnTheClock(L)!.TeamId != "HAL"); i++)
+            // A team a few picks down, so there are others to wait for.
+            mine = await league.Read(L => L.Offseason!.Draft.Picks[4].TeamId);
+            await league.ClaimTeam(mine);
+            for (var i = 0; i < 400 && await league.Read(L => Drafts.OnTheClock(L)!.TeamId != mine); i++)
             {
                 _now += 5_000;
                 await league.RunDraftClock();
@@ -202,7 +211,7 @@ public sealed class SoloTests : IDisposable
         {
             // A day later it's still this team's pick, with the time that was left.
             await league.RunDraftClock();
-            Assert.Equal("HAL", await league.Read(L => Drafts.OnTheClock(L)!.TeamId));
+            Assert.Equal(mine, await league.Read(L => Drafts.OnTheClock(L)!.TeamId));
             await league.Change(L =>
             {
                 Drafts.PauseClock(L, _now, false);
@@ -266,6 +275,20 @@ public sealed class SoloTests : IDisposable
         Assert.Equal(2, _saves.List().Count);
         Assert.Contains("damaged", _saves.List().Single(s => s.Id == id).Problem);
         Assert.Contains("damaged", Assert.Throws<SaveException>(() => _saves.Open(id)).Message);
+    }
+
+    [Fact]
+    public void ALeagueThatCantBeKeptIsntStarted()
+    {
+        File.WriteAllText(_path, "in the way");
+        try
+        {
+            Assert.Contains("couldn't be saved", Assert.Throws<SaveException>(() => Opening()).Message);
+        }
+        finally
+        {
+            File.Delete(_path);
+        }
     }
 
     [Fact]

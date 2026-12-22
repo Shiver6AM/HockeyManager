@@ -257,7 +257,7 @@ namespace HockeyGM.Season
         internal static (SaveAbout About, League League, SaveExtras Extras) Unpack(byte[] file, int current, IReadOnlyList<Func<string, string>> upgrades) => Guard(() =>
         {
             var lines = LeagueFile.Unpack(file).Split('\n');
-            if (lines.Length < 3) throw new SaveException("This save is incomplete.");
+            if (lines.Length < 3) throw new SaveException("This save is damaged: part of it is missing.");
             var about = SaveAbout.Read(lines[0]);
             if (about.Format > current) throw new SaveException("This league was saved by a newer version of the game. Update the game to open it.");
             var league = lines[1];

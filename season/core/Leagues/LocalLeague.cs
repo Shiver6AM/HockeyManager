@@ -274,6 +274,14 @@ namespace HockeyGM.Season
             }
         }
 
+        /// <summary>Let go of it without saving: it was never on the disk.</summary>
+        internal void Abandon()
+        {
+            _closed = true;
+            _draftTimer?.Dispose();
+            _open.Dispose();
+        }
+
         public void Dispose() => Task.Run(Close).GetAwaiter().GetResult();
 
         // ---- Teams and settings ----

@@ -223,6 +223,8 @@ export interface Team {
   skillsCoaches?: SkillsCoach[];
   /** The goalie coach. */
   goalieCoach?: SkillsCoach;
+  /** This week's practice plan, so a league plays on the same after a restart: who and what (coach, player and skill), and a hash of what it was made for. */
+  practice?: { key: number; work: string[] };
   /** Games each forward line / defense pair (sorted ids joined by "|") has played together recently. */
   chemistry?: Record<string, number>;
 }

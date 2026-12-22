@@ -115,10 +115,35 @@ namespace HockeyGM.Season
             string folder;
             do folder = Path.Combine(_path, $"league-{Guid.NewGuid().ToString("N").Substring(0, 8)}");
             while (Directory.Exists(folder));
-            Directory.CreateDirectory(folder);
+            try
+            {
+                Directory.CreateDirectory(folder);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new SaveException($"The league couldn't be saved: {e.Message}");
+            }
             var opened = new LocalLeague(folder, Hold(folder), league, new SaveExtras(), new SaveAbout { Name = league.Name, Created = now, Saved = now }, _clock);
-            opened.WriteFirst();
-            return opened;
+            try
+            {
+                // A league that can't be kept isn't started: better to say so now than after an evening's play.
+                opened.WriteFirst();
+                System.Threading.Tasks.Task.Run(opened.Flush).GetAwaiter().GetResult();
+                return opened;
+            }
+            catch
+            {
+                opened.Abandon();
+                try
+                {
+                    Directory.Delete(folder, true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Whatever stops it saving may stop this too. The folder has no league in it, so it isn't listed.
+                }
+                throw;
+            }
         }
 
         /// <exception cref="SaveException">It can't be opened: the message says why.</exception>
