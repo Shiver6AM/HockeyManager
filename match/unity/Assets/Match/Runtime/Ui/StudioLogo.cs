@@ -222,7 +222,8 @@ namespace HockeyGM.Game
                     Reword(l, () => l.Text = e.newValue);
                     Changed("letters");
                 });
-                Slide(p, "Bend", -180, 180, l.Bend ?? 0, v => Reword(l, () => l.Bend = Math.Abs(v) < 1 ? (double?)null : v), 0, "°");
+                Slide(p, "Size", 1, OnLogo ? 100 : 40, LetterSize(l), v => Resize(l, v), 1).Follow = () => LetterSize(l);
+                Bend(p, l);
                 Fonts(p, l.Font ?? "oswald", "Ab", f => Reword(l, () => l.Font = f));
             }
             var picture = Picture.Names(l.Shape); // it has its own colours
@@ -236,15 +237,37 @@ namespace HockeyGM.Game
             Slide(p, "Layer opacity", 0, 100, (l.Opacity ?? 1) * 100, v => l.Opacity = v >= 100 ? (double?)null : v / 100, 0, "%");
             if (!picture) Outline(p, "Outline", () => l.Line, v => l.Line = v, OnLogo ? 12 : 4, OnLogo ? 2 : 0.6);
             Section(p, "Place");
+            if (l.Shape != "text" && !picture) Bend(p, l);
             Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°");
-            Slide(p, "Width", 1, OnLogo ? 150 : 80, l.W, v => l.W = v, 1);
-            Slide(p, "Height", 1, OnLogo ? 150 : 80, l.H, v => l.H = v, 1);
+            Slide(p, "Width", 1, OnLogo ? 150 : 80, l.W, v => l.W = v, 1).Follow = () => l.W;
+            Slide(p, "Height", 1, OnLogo ? 150 : 80, l.H, v => l.H = v, 1).Follow = () => l.H;
         }
 
-        /// <summary>Change letters without squashing them: they stay as tall as they were, or as wide while they're bent.</summary>
+        private void Bend(VisualElement p, DesignLayer l) =>
+            Slide(p, "Bend", -180, 180, l.Bend ?? 0, v => Reword(l, () => l.Bend = Math.Abs(v) < 1 ? (double?)null : v), 0, "°");
+
+        /// <summary>How tall its capitals are, before any bend.</summary>
+        private double LetterSize(DesignLayer l)
+        {
+            var (path, _) = _artist.Write(l.Text ?? "", l.Font ?? "oswald", 0, l.Bend ?? 0);
+            if (path.IsEmpty) return l.H;
+            var (_, y0, _, y1) = path.Bounds();
+            return l.H * 100 / Math.Max(1, y1 - y0);
+        }
+
+        /// <summary>Letters this tall, with the shape they have.</summary>
+        private void Resize(DesignLayer l, double size)
+        {
+            var k = size / Math.Max(0.01, LetterSize(l));
+            k = Math.Min(k, 400 / Math.Max(l.W, l.H));
+            k = Math.Max(k, 0.5 / Math.Min(l.W, l.H));
+            (l.W, l.H) = (Math.Round(l.W * k, 2), Math.Round(l.H * k, 2));
+        }
+
+        /// <summary>Change letters or a bend without squashing anything: it stays as tall as it was, or as wide when it's bent.</summary>
         private void Reword(DesignLayer l, Action change)
         {
-            double Ratio() => _artist.Words(l.Text ?? "", l.Font ?? "oswald", l.Bend ?? 0).Ratio;
+            double Ratio() => _artist.Ratio(l);
             var stretch = l.W / l.H / Ratio(); // done on purpose, so it stays
             var bend = l.Bend;
             change();

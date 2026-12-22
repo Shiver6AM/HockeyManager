@@ -90,6 +90,79 @@ function bounds(o: Outline): [number, number, number, number] {
   return [x0, y0, x1, y1];
 }
 
+/** A piece of a bent line goes no further round than this (degrees): close enough that a curve through it is a circle. */
+const BEND_STEP = 15;
+
+/** An outline from a box 100 tall and 100 * ratio wide, bent that many degrees round a circle (Outline.Bent in C#). */
+function bent(o: Outline, ratio: number, bend: number): Outline {
+  const to: Outline = { c: [], p: [] };
+  const width = 100 * ratio;
+  const radius = width / ((Math.abs(bend) * Math.PI) / 180);
+  const down = bend < 0; // bent the other way up, and turned over
+  // A point, and the way a line leaving it goes.
+  const put = (x: number, y: number, dx: number, dy: number) => {
+    if (down) [y, dy] = [100 - y, -dy];
+    const t = (x * ratio - width / 2) / radius;
+    const far = radius + 100 - y;
+    const by = (dx * ratio) / radius;
+    const sin = Math.sin(t);
+    const cos = Math.cos(t);
+    const py = 100 + radius - far * cos + far * sin * by + cos * dy;
+    to.p.push(width / 2 + far * sin + far * cos * by - sin * dy, down ? 100 - py : py);
+  };
+  type Four = [number, number, number, number];
+  const at = ([a, b, c, d]: Four, t: number) => (1 - t) * (1 - t) * (1 - t) * a + 3 * (1 - t) * (1 - t) * t * b + 3 * (1 - t) * t * t * c + t * t * t * d;
+  const going = ([a, b, c, d]: Four, t: number, third: number) => ((1 - t) * (1 - t) * (b - a) + 2 * (1 - t) * t * (c - b) + t * t * (d - c)) * third;
+  const curve = (xs: Four, ys: Four) => {
+    const across = Math.max(...xs) - Math.min(...xs);
+    const n = Math.max(1, Math.ceil(((across / 100) * Math.abs(bend)) / BEND_STEP - 1e-9));
+    for (let k = 0; k < n; k++) {
+      const [a, b, third] = [k / n, (k + 1) / n, 1 / n];
+      to.c.push('C');
+      put(at(xs, a), at(ys, a), going(xs, a, third), going(ys, a, third));
+      put(at(xs, b), at(ys, b), -going(xs, b, third), -going(ys, b, third));
+      put(at(xs, b), at(ys, b), 0, 0);
+    }
+  };
+  const line = (x0: number, y0: number, x1: number, y1: number) => {
+    if (Math.abs(x1 - x0) < 1e-9) {
+      to.c.push('L');
+      put(x1, y1, 0, 0);
+    } else curve([x0, x0 + (x1 - x0) / 3, x1 - (x1 - x0) / 3, x1], [y0, y0 + (y1 - y0) / 3, y1 - (y1 - y0) / 3, y1]);
+  };
+  let [x, y, sx, sy, i] = [0, 0, 0, 0, 0];
+  for (const c of o.c) {
+    if (c === 'Z') {
+      if (Math.abs(x - sx) > 1e-9) line(x, y, sx, sy); // the side that closes it bends too
+      to.c.push('Z');
+      [x, y] = [sx, sy];
+      continue;
+    }
+    const p = o.p.slice(i, i + (c === 'C' ? 6 : 2));
+    if (c === 'M') {
+      to.c.push('M');
+      put(p[0], p[1], 0, 0);
+      [sx, sy] = p;
+    } else if (c === 'L') line(x, y, p[0], p[1]);
+    else curve([x, p[0], p[2], p[4]], [y, p[1], p[3], p[5]]);
+    i += p.length;
+    [x, y] = p.slice(-2);
+  }
+  return to;
+}
+
+/** Outlines from the 100 x 100 box bent together, as text is, and fitted back into the room they took up. */
+function bendAll(paths: Outline[], ratio: number, bend: number): Outline[] {
+  if (Math.abs(bend) < 1 || paths.every((p) => !p.p.length)) return paths;
+  const all = (os: Outline[]) => bounds({ c: [], p: os.flatMap((o) => o.p) });
+  const [x0, y0, x1, y1] = all(paths);
+  const to = paths.map((p) => bent(p, ratio, bend));
+  const [a0, b0, a1, b1] = all(to);
+  const kx = (x1 - x0) / Math.max(1, a1 - a0);
+  const ky = (y1 - y0) / Math.max(1, b1 - b0);
+  return to.map((p) => mapped(p, [kx, 0, 0, ky, x0 - a0 * kx, y0 - b0 * ky]));
+}
+
 /** To two decimals. */
 const num = (v: number) => String(Math.floor(v * 100 + 0.5) / 100 || 0);
 
@@ -237,8 +310,10 @@ export class Artist {
     const m = chain(move(l.x, l.y), turn(r), scale(((l.flipX ? -1 : 1) * l.w) / 100, ((l.flipY ? -1 : 1) * l.h) / 100), move(-50, -50));
     if (l.shape.startsWith('mark.')) {
       const p = (c: string) => (c === 'p' ? this.colour(l.fill.a) : c === 's' ? this.colour(l.fill.b ?? '1') : c);
-      items = (this.parts.marks[l.shape.slice(5)]?.parts ?? []).map((part) => ({
-        path: mapped(outline(part.d), m),
+      const parts = this.parts.marks[l.shape.slice(5)]?.parts ?? [];
+      const paths = bendAll(parts.map((part) => outline(part.d)), 1, l.bend ?? 0);
+      items = parts.map((part, i) => ({
+        path: mapped(paths[i], m),
         fill: part.f ? plain(p(part.f)) : null,
         line: part.l ? p(part.l) : null,
         width: (part.w ?? 0) * sizeOf(m),
@@ -248,7 +323,7 @@ export class Artist {
       if (l.line) items.unshift(...this.around(items, l.line));
     } else {
       const shape = this.parts.shapes[l.shape];
-      const path = l.shape === 'text' ? this.words(l.text ?? '', l.font ?? 'oswald', l.bend ?? 0).path : shape ? outline(shape.d) : null;
+      const path = l.shape === 'text' ? this.words(l.text ?? '', l.font ?? 'oswald', l.bend ?? 0).path : shape ? bendAll([outline(shape.d)], shape.ratio, l.bend ?? 0)[0] : null;
       const line = l.line && l.line.width > 0 ? l.line : null;
       if (path?.p.length) items.push({ path: mapped(path, m), fill: this.fill(l.fill, l.x, l.y, l.w, l.h, r), line: line && this.colour(line.color), width: line ? line.width * 2 : 0, opacity: 1 });
     }
