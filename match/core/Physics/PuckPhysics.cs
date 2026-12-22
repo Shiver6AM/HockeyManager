@@ -22,6 +22,25 @@ namespace HockeyGM.Match.Physics
         /// <summary>Went over the glass: out of play.</summary>
         OutOfPlay = 1 << 7,
         Body = 1 << 8,
+        /// <summary>A piece of a goalie's gear.</summary>
+        Gear = 1 << 9,
+    }
+
+    /// <summary>Something hard or soft for the puck to hit.</summary>
+    public readonly struct Surface
+    {
+        /// <summary>Share of its speed a gentle touch gives back, the speed (m/s) at which that has halved, and how much it rubs.</summary>
+        public readonly double Hard, Halves, Grip;
+
+        public Surface(double hard, double halves, double grip)
+        {
+            Hard = hard;
+            Halves = halves;
+            Grip = grip;
+        }
+
+        /// <summary>The share of <paramref name="into"/> (m/s, straight into it) that comes back out.</summary>
+        public double Back(double into) => Hard / (1 + into / Halves);
     }
 
     /// <summary>A vertical cylinder the puck bounces off: a skater, a goalie, a shot-blocker.</summary>
@@ -57,16 +76,23 @@ namespace HockeyGM.Match.Physics
     {
         public const double Gravity = 9.81;
         /// <summary>Sliding friction, m/s² of slowing on the ice.</summary>
-        public const double IceFriction = 0.35;
+        public const double IceFriction = 0.70;
         /// <summary>Air drag: slowing of k·v² (m/s²).</summary>
         public const double Drag = 0.004;
-        public const double IceRestitution = 0.25;
-        public const double BoardRestitution = 0.55;
-        public const double GlassRestitution = 0.35;
-        public const double PostRestitution = 0.75;
-        public const double MeshRestitution = 0.15;
+        // What it hits, by what it's made of. A game puck is frozen: six ounces of hard rubber with little spring left in it,
+        // so the give is all in the other thing, and the harder the hit the smaller the share that comes back.
+        /// <summary>Steel pipe: rings, and sends it back the best of anything on the ice.</summary>
+        public static readonly Surface Post = new Surface(0.58, 60, 0.12);
+        /// <summary>Plastic sheet over a frame that gives: a dull knock.</summary>
+        public static readonly Surface Dasher = new Surface(0.32, 28, 0.16);
+        /// <summary>Acrylic, which bows and drops it.</summary>
+        public static readonly Surface Glass = new Surface(0.26, 28, 0.12);
+        /// <summary>Ice under a heavy flat puck: it slaps down and stays down.</summary>
+        public static readonly Surface Ice = new Surface(0.16, 12, 0.10);
+        /// <summary>Netting: next to nothing.</summary>
+        public const double MeshRestitution = 0.06;
         /// <summary>Below this vertical speed a puck landing on the ice settles flat.</summary>
-        public const double SettleSpeed = 0.4;
+        public const double SettleSpeed = 0.5;
 
         /// <summary>Longest substep near a net (shorter than a post plus the puck) and elsewhere.</summary>
         public const double FineStep = 0.03;
@@ -84,9 +110,15 @@ namespace HockeyGM.Match.Physics
         /// Advance a loose puck by <paramref name="dt"/>. <paramref name="inNet"/> is true once the
         /// puck is inside a goal (the mesh then holds it there). Bodies may be empty.
         /// </summary>
-        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, out int bodyHit)
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, out int bodyHit) =>
+            Step(ref pos, ref vel, ref inNet, dt, bodies, ReadOnlySpan<GearPlate>.Empty, out bodyHit, out _, out _);
+
+        /// <param name="gearHit">The first plate it struck, or -1, and <paramref name="into"/> how fast it went into it.</param>
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, out int bodyHit, out int gearHit, out double into)
         {
             bodyHit = -1;
+            gearHit = -1;
+            into = 0;
             var contact = PuckContact.None;
             var speed = vel.Length;
             var nearNet = Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) < NearNet && Math.Abs(pos.Y) < NearNet;
@@ -95,7 +127,7 @@ namespace HockeyGM.Match.Physics
             var h = dt / n;
             for (var i = 0; i < n; i++)
             {
-                contact |= SubStep(ref pos, ref vel, ref inNet, h, bodies, ref bodyHit);
+                contact |= SubStep(ref pos, ref vel, ref inNet, h, bodies, gear, ref bodyHit, ref gearHit, ref into);
                 if ((contact & PuckContact.OutOfPlay) != 0) break;
             }
             return contact;
@@ -104,7 +136,14 @@ namespace HockeyGM.Match.Physics
         public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt) =>
             Step(ref pos, ref vel, ref inNet, dt, ReadOnlySpan<PuckObstacle>.Empty, out _);
 
-        private static PuckContact SubStep(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double h, ReadOnlySpan<PuckObstacle> bodies, ref int bodyHit)
+        /// <summary>Take <paramref name="by"/> off its speed along a surface, down to nothing.</summary>
+        private static Vec2 Rub(Vec2 v, double by)
+        {
+            var s = v.Length;
+            return s <= by || s < 1e-9 ? Vec2.Zero : v * (1 - by / s);
+        }
+
+        private static PuckContact SubStep(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double h, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, ref int bodyHit, ref int gearHit, ref double into)
         {
             var contact = PuckContact.None;
             var prev = pos;
@@ -131,8 +170,8 @@ namespace HockeyGM.Match.Physics
                 if (v.Z < 0)
                 {
                     contact |= PuckContact.Ice;
-                    var up = -v.Z * IceRestitution;
-                    v = up < SettleSpeed ? new Vec3(v.X * 0.98, v.Y * 0.98, 0) : new Vec3(v.X * 0.95, v.Y * 0.95, up);
+                    var up = -v.Z * Ice.Back(-v.Z);
+                    v = new Vec3(Rub(v.XY, Ice.Grip * (up - v.Z)), up < SettleSpeed ? 0 : up);
                 }
             }
 
@@ -145,6 +184,13 @@ namespace HockeyGM.Match.Physics
                     contact |= PuckContact.Body;
                     bodyHit = bodies[i].Player;
                 }
+            }
+
+            for (var i = 0; i < gear.Length; i++)
+            {
+                if (!OffGear(gear[i], prev, ref pos, ref v, out var hard)) continue;
+                contact |= PuckContact.Gear;
+                if (gearHit < 0 || hard > into) (gearHit, into) = (i, hard);
             }
 
             // Last, so nothing above can leave the puck through the boards.
@@ -177,10 +223,11 @@ namespace HockeyGM.Match.Physics
                     {
                         var glass = pos.Z > RinkGeometry.BoardHeight;
                         contact |= glass ? PuckContact.Glass : PuckContact.Boards;
-                        var e = glass ? GlassRestitution : BoardRestitution;
-                        var tangent = new Vec2(v.X - nrm.X * vn, v.Y - nrm.Y * vn) * 0.9;
-                        var flat = tangent - nrm * (vn * e);
-                        v = new Vec3(flat, v.Z * 0.9);
+                        // It rubs along the wall by how hard it's pressed on it, so a rim runs round the corner and a shot straight in dies.
+                        var wall = glass ? Glass : Dasher;
+                        var e = wall.Back(-vn);
+                        var tangent = Rub(new Vec2(v.X - nrm.X * vn, v.Y - nrm.Y * vn), wall.Grip * -vn * (1 + e));
+                        v = new Vec3(tangent - nrm * (vn * e), v.Z * 0.9);
                     }
                 }
             }
@@ -195,15 +242,15 @@ namespace HockeyGM.Match.Physics
             if (Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) > NetGeometry.Depth + 0.3 || Math.Abs(pos.Y) > NetGeometry.BaseWidth / 2 + 0.3) return PuckContact.None;
             var net = RinkGeometry.Net(pos.X > 0 ? 1 : -1);
             var c = PuckContact.None;
-            c |= Post(net.LeftPost, ref pos, ref v);
-            c |= Post(net.RightPost, ref pos, ref v);
+            c |= OffPost(net.LeftPost, ref pos, ref v);
+            c |= OffPost(net.RightPost, ref pos, ref v);
             c |= Crossbar(net, ref pos, ref v);
             c |= Frame(net, prev, ref pos, ref v, ref inNet);
             return c;
         }
 
         /// <summary>A post: a vertical cylinder from the ice to the crossbar.</summary>
-        private static PuckContact Post(Vec2 centre, ref Vec3 pos, ref Vec3 v)
+        private static PuckContact OffPost(Vec2 centre, ref Vec3 pos, ref Vec3 v)
         {
             if (pos.Z > NetGeometry.Height + NetGeometry.PostRadius) return PuckContact.None;
             var off = pos.XY - centre;
@@ -214,7 +261,7 @@ namespace HockeyGM.Match.Physics
             pos = new Vec3(centre + nrm * reach, pos.Z);
             var vn = v.X * nrm.X + v.Y * nrm.Y;
             if (vn >= 0) return PuckContact.None;
-            var flat = new Vec2(v.X, v.Y) - nrm * (vn * (1 + PostRestitution));
+            var flat = new Vec2(v.X, v.Y) - nrm * (vn * (1 + Post.Back(-vn)));
             v = new Vec3(flat, v.Z);
             return PuckContact.Post;
         }
@@ -244,7 +291,8 @@ namespace HockeyGM.Match.Physics
             pos = new Vec3(cx + nx * reach, pos.Y, cz + nz * reach);
             var vn = v.X * nx + v.Z * nz;
             if (vn >= 0) return PuckContact.None;
-            v = new Vec3(v.X - nx * vn * (1 + PostRestitution), v.Y, v.Z - nz * vn * (1 + PostRestitution));
+            var e = Post.Back(-vn);
+            v = new Vec3(v.X - nx * vn * (1 + e), v.Y, v.Z - nz * vn * (1 + e));
             return PuckContact.Crossbar;
         }
 
@@ -300,7 +348,7 @@ namespace HockeyGM.Match.Physics
                 var n = new Vec3(way, pos.Z > 0.1 ? lean : 0);
                 n *= 1 / n.Length;
                 var into = Vec3.Dot(v, n);
-                if (into < 0) v = (v - n * into) * 0.7 - n * (into * MeshRestitution);
+                if (into < 0) v = (v - n * into) * 0.4 - n * (into * MeshRestitution);
             }
             else
             {
@@ -311,6 +359,56 @@ namespace HockeyGM.Match.Physics
         }
 
         // ------------------------------------------------------------------ bodies
+
+        /// <summary>
+        /// Off a piece of goalie gear, out of the face it came in by. The harder it's hit the more the foam eats, so a
+        /// slapper comes back at a third of its speed and a flip at nearly half.
+        /// </summary>
+        private static bool OffGear(in GearPlate g, Vec3 prev, ref Vec3 pos, ref Vec3 v, out double into)
+        {
+            into = 0;
+            var f = g.Front;
+            var l = new Vec2(-f.Y, f.X);
+            double t = g.Through + R, a = g.Across + R * 0.7, u = g.Up + HalfThick;
+            var d = pos - g.Centre;
+            var (x, y, z) = (Vec2.Dot(d.XY, f), Vec2.Dot(d.XY, l), d.Z);
+            if (Math.Abs(x) >= t || Math.Abs(y) >= a || Math.Abs(z) >= u) return false;
+            var was = prev - g.Centre;
+            var (px, py, pz) = (Vec2.Dot(was.XY, f), Vec2.Dot(was.XY, l), was.Z);
+            Vec3 n;
+            if (px >= t || (px > -t && Math.Abs(py) < a && Math.Abs(pz) < u))
+            {
+                // The face, a little round. (One the gear has moved onto comes out in front too.)
+                n = new Vec3(Vec2.FromAngle(f.Angle + g.Crown * Math.Max(-1, Math.Min(1, y / g.Across))), 0);
+                pos += new Vec3(f * (t - x), 0);
+            }
+            else if (px <= -t)
+            {
+                n = new Vec3(f * -1, 0);
+                pos += new Vec3(f * (-t - x), 0);
+            }
+            else if (Math.Abs(py) >= a)
+            {
+                var s = Math.Sign(py);
+                n = new Vec3(l * s, 0);
+                pos += new Vec3(l * (s * a - y), 0);
+            }
+            else
+            {
+                var s = Math.Sign(pz);
+                if (s < 0 && g.Centre.Z - u < 0.02) return false;
+                n = new Vec3(0, 0, s);
+                pos = new Vec3(pos.X, pos.Y, Math.Max(0, g.Centre.Z + s * u));
+            }
+            var rel = v - new Vec3(g.Velocity, 0);
+            var vn = Vec3.Dot(rel, n);
+            if (vn >= 0) return false;
+            into = -vn;
+            var along = rel - n * vn;
+            var back = g.Restitution * (1 - Math.Min(0.4, into / 90));
+            v = new Vec3(along.XY * g.Slide, along.Z * 0.6) + n * (into * back) + new Vec3(g.Velocity, 0);
+            return true;
+        }
 
         private static bool Body(in PuckObstacle b, ref Vec3 pos, ref Vec3 v)
         {

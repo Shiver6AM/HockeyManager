@@ -204,12 +204,8 @@ namespace HockeyGM.Game
             if (b.Scorer >= 0 && _sides[i] == _sides[b.Scorer] && !p.Down && _goalies[i] < 0) input.Joy = i == b.Scorer ? 1 : 0.45f + 0.12f * (i % 4);
             if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);
             if (_goalies[i] < 0) return input;
-            var x = pos.x > 0 ? RinkGeometry.GoalLineX : -RinkGeometry.GoalLineX;
-            input.ShotAt = new Vector3((float)x, (float)b.ShotZ, (float)b.ShotY);
-            input.ShotComing = b.ShotOnNet && (int)b.ShotSide != _goalies[i];
-            input.Save = input.ShotComing ? b.ShotSave : SaveKind.None;
-            var puck = Coords.ToUnity(b.Puck);
-            input.Scramble = !b.PuckInNet && b.Carrier != i && puck.y < 0.5f && (puck - pos).magnitude < 2.2f && Mathf.Abs(puck.x) < RinkGeometry.GoalLineX;
+            input.Keeper = p.Keeper;
+            input.Watch = Coords.ToUnity(b.Puck);
             return input;
         }
 

@@ -26,6 +26,8 @@ namespace HockeyGM.Match.View
         public float HandOff;
         /// <summary>He's shielding the puck.</summary>
         public bool Protecting;
+        /// <summary>Goalies: stance, hands and edges.</summary>
+        public GoalieBody Keeper;
     }
 
     /// <summary>
@@ -86,6 +88,7 @@ namespace HockeyGM.Match.View
                     Move = p.Intent.Move,
                     HandOff = p.HandOff / (float)Grip.HandTicks,
                     Protecting = m.Puck.Carrier == i && p.Intent.Has(IntentButtons.Protect),
+                    Keeper = p.Keeper,
                 };
             }
         }

@@ -125,7 +125,7 @@ namespace HockeyGM.Match.Tests
             }
             Assert.True(hit);
             Assert.False(inNet);
-            Assert.True(up > 0.5, $"rose at {up:0.00} m/s");
+            Assert.True(up > 0.2, $"rose at {up:0.00} m/s");
             Assert.True(pos.X > RinkGeometry.GoalLineX + 0.5);
         }
 
