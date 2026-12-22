@@ -192,7 +192,7 @@ namespace HockeyGM.Match.Physics
 
         private static PuckContact Nets(Vec3 prev, ref Vec3 pos, ref Vec3 v, ref bool inNet)
         {
-            if (Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) > NetGeometry.Depth + 0.3 || Math.Abs(pos.Y) > NetGeometry.MouthWidth) return PuckContact.None;
+            if (Math.Abs(Math.Abs(pos.X) - RinkGeometry.GoalLineX) > NetGeometry.Depth + 0.3 || Math.Abs(pos.Y) > NetGeometry.BaseWidth / 2 + 0.3) return PuckContact.None;
             var net = RinkGeometry.Net(pos.X > 0 ? 1 : -1);
             var c = PuckContact.None;
             c |= Post(net.LeftPost, ref pos, ref v);
@@ -249,30 +249,37 @@ namespace HockeyGM.Match.Physics
         }
 
         /// <summary>
-        /// The goal's box behind the goal line. In through the mouth: the mesh catches it and holds it.
-        /// From the back, sides or top: it bounces off the netting.
+        /// The goal behind its line (<see cref="NetGeometry"/> has its shape). In through the mouth: the mesh catches it and
+        /// holds it. From the back, sides or top: it bounces off the netting.
         /// </summary>
         private static PuckContact Frame(NetGeometry net, Vec3 prev, ref Vec3 pos, ref Vec3 v, ref bool inNet)
         {
-            var half = NetGeometry.MouthWidth / 2;
+            const double half = NetGeometry.MouthWidth / 2;
             var gx = net.Sign * RinkGeometry.GoalLineX;
             double Behind(Vec3 p) => (p.X - gx) * net.Sign;
 
             if (inNet)
             {
                 // Held by the mesh: kept inside and slowed hard.
-                var b = Math.Max(R, Math.Min(NetGeometry.Depth - R, Behind(pos)));
-                var y = Math.Max(-half + R, Math.Min(half - R, pos.Y));
                 var z = Math.Max(0, Math.Min(NetGeometry.Height - HalfThick, pos.Z));
-                var moved = Math.Abs(b - Behind(pos)) + Math.Abs(y - pos.Y) + Math.Abs(z - pos.Z) > 1e-12;
-                pos = new Vec3(gx + net.Sign * b, y, z);
+                var at = pos.XY;
+                for (var i = 0; i < 2; i++) // (twice, for a corner)
+                {
+                    if (net.Outside(at, z, false, out var wall, out _, out _) <= -R) break;
+                    // In from the wall, the way its own face looks.
+                    net.Outside(wall + (net.GoalCentre - net.Facing * (NetGeometry.Depth / 2) - wall).Normalized() * 1e-6, z, false, out _, out var face, out _);
+                    at = wall - face * R;
+                }
+                if (Behind(new Vec3(at, z)) < R) at = new Vec2(gx + net.Sign * R, at.Y);
+                var held = new Vec3(at, z);
+                var moved = (held - pos).Length > 1e-12;
+                pos = held;
                 if (moved) v = v * MeshRestitution;
                 return PuckContact.None;
             }
 
             var behind = Behind(pos);
-            var inside = behind > -R && behind < NetGeometry.Depth + R && Math.Abs(pos.Y) < half + R && pos.Z < NetGeometry.Height + HalfThick;
-            if (!inside) return PuckContact.None;
+            if (behind <= -R || behind >= NetGeometry.Depth + R || pos.Z >= NetGeometry.Height + HalfThick) return PuckContact.None;
 
             // Came through the mouth: in front of the goal line a moment ago, between the posts, under the bar.
             if (Behind(prev) <= 0 && behind > 0 && Math.Abs(pos.Y) < half && pos.Z < NetGeometry.Height)
@@ -282,21 +289,18 @@ namespace HockeyGM.Match.Physics
             }
             if (behind <= 0) return PuckContact.None; // in front of the line, beside a post: the post handles it
 
-            // The outside of the net: push out through the nearest face that isn't the mouth.
-            var toBack = NetGeometry.Depth + R - behind;
-            var toSide = half + R - Math.Abs(pos.Y);
+            // The outside of the net: out through the side or back, or up off the top, whichever is nearer.
+            var deep = R - net.Outside(pos.XY, pos.Z, false, out var on, out var way, out var lean);
+            if (deep <= 0) return PuckContact.None;
             var toTop = NetGeometry.Height + HalfThick - pos.Z;
-            if (toBack <= toSide && toBack <= toTop)
+            if (deep <= toTop)
             {
-                pos = new Vec3(gx + net.Sign * (NetGeometry.Depth + R), pos.Y, pos.Z);
-                var vb = v.X * net.Sign;
-                if (vb < 0) v = new Vec3(-v.X * MeshRestitution, v.Y * 0.7, v.Z * 0.7);
-            }
-            else if (toSide <= toTop)
-            {
-                var s = pos.Y >= 0 ? 1 : -1;
-                pos = new Vec3(pos.X, s * (half + R), pos.Z);
-                if (v.Y * s < 0) v = new Vec3(v.X * 0.7, -v.Y * MeshRestitution, v.Z * 0.7);
+                pos = new Vec3(on + way * R, pos.Z);
+                // The netting leans in toward the top, so a puck in the air glances up off it; one on the ice stays down.
+                var n = new Vec3(way, pos.Z > 0.1 ? lean : 0);
+                n *= 1 / n.Length;
+                var into = Vec3.Dot(v, n);
+                if (into < 0) v = (v - n * into) * 0.7 - n * (into * MeshRestitution);
             }
             else
             {

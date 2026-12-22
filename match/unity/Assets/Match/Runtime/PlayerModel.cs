@@ -179,6 +179,8 @@ namespace HockeyGM.Game
                 "Skates" => (new Color(0.05f, 0.05f, 0.06f), 0.45f, 0f),
                 "Palm" => (new Color(0.06f, 0.05f, 0.05f), 0.2f, 0f),
                 "Holders" => (new Color(0.92f, 0.92f, 0.92f), 0.4f, 0f),
+                "Eyes" => (new Color(0.93f, 0.93f, 0.92f), 0.6f, 0f),
+                "Straps" => (new Color(0.86f, 0.82f, 0.72f), 0.1f, 0f),
                 "Steel" => (new Color(0.78f, 0.80f, 0.83f), 0.8f, 0.9f),
                 "Cage" => (new Color(0.75f, 0.77f, 0.80f), 0.7f, 0.8f),
                 "Visor" => (new Color(0.75f, 0.88f, 0.95f, 0.28f), 0.9f, 0f),

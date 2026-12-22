@@ -252,37 +252,107 @@ namespace HockeyGM.Game
             root.SetParent(transform, false);
             var red = Mats.Solid(Red);
             var white = Mats.Solid(new Color(0.88f, 0.89f, 0.9f));
-            var pr = NetGeometry.PostRadius;
-            var h = NetGeometry.Height;
-            void Pipe(string name, Vector3 a, Vector3 b, double radius, Material? m)
-            {
-                var p = Shapes.Primitive(PrimitiveType.Cylinder, name, root, m);
-                p.transform.localPosition = (a + b) / 2;
-                p.transform.localRotation = Quaternion.FromToRotation(Vector3.up, b - a);
-                p.transform.localScale = new Vector3((float)(2 * radius), (b - a).magnitude / 2, (float)(2 * radius));
-            }
-            var gx = net.GoalCentre.X;
-            var bx = gx + net.Sign * NetGeometry.Depth;
-            var hy = NetGeometry.MouthWidth / 2;
-            foreach (var post in new[] { net.LeftPost, net.RightPost }) Pipe("Post", U(post, 0), U(post, h), pr, red);
-            Pipe("Crossbar", U(new Vec2(gx, -hy - pr), h - pr), U(new Vec2(gx, hy + pr), h - pr), pr, red);
-            // The frame behind: along the ice, up the back and round the top.
-            foreach (var y in new[] { -hy, hy })
-            {
-                Pipe("Base", U(new Vec2(gx, y), 0.05), U(new Vec2(bx, y), 0.05), 0.05, white);
-                Pipe("Back post", U(new Vec2(bx, y), 0), U(new Vec2(bx, y), h), 0.02, white);
-                Pipe("Top", U(new Vec2(gx, y), h - 0.02), U(new Vec2(bx, y), h - 0.02), 0.02, white);
-            }
-            Pipe("Base", U(new Vec2(bx, -hy), 0.05), U(new Vec2(bx, hy), 0.05), 0.05, white);
-            Pipe("Top", U(new Vec2(bx, -hy), h - 0.02), U(new Vec2(bx, hy), h - 0.02), 0.02, white);
+            const double pr = NetGeometry.PostRadius, h = NetGeometry.Height;
 
-            // Netting: the back, sides and top of the box the core uses for the mesh.
-            var mesh = new MeshBuilder { Uv = (p, n) => (Mathf.Abs(n.y) > 0.5f ? new Vector2(p.x, p.z) : new Vector2(Mathf.Abs(n.x) > 0.5f ? p.z : p.x, p.y)) / 0.4f };
-            mesh.Quad(U(new Vec2(bx, -hy), 0), U(new Vec2(bx, hy), 0), U(new Vec2(bx, hy), h), U(new Vec2(bx, -hy), h));
-            foreach (var y in new[] { -hy, hy })
-                mesh.Quad(U(new Vec2(gx, y), 0), U(new Vec2(bx, y), 0), U(new Vec2(bx, y), h), U(new Vec2(gx, y), h));
-            mesh.Quad(U(new Vec2(gx, -hy), h), U(new Vec2(bx, -hy), h), U(new Vec2(bx, hy), h), U(new Vec2(gx, hy), h));
-            mesh.Spawn("Netting", root, Mats.Picture(Mesh(), 2, Color.white));
+            // The core's outline of the frame at a height: from one post round the back to the other.
+            Vector3[] Round(double z)
+            {
+                var n = NetGeometry.Points;
+                var pts = new Vector3[2 * n - 1];
+                for (var k = 0; k < n; k++)
+                {
+                    var o = NetGeometry.Outline(k, z);
+                    var x = net.GoalCentre.X + net.Sign * o.X;
+                    pts[k] = U(new Vec2(x, o.Y), z);
+                    pts[2 * n - 2 - k] = U(new Vec2(x, -o.Y), z);
+                }
+                return pts;
+            }
+
+            // Red posts and crossbar in one bent pipe; a white base pipe and shelf.
+            Vec2 l = net.LeftPost, r = net.RightPost;
+            const double bend = 0.05;
+            Tube("Posts and crossbar", root, red, pr, U(l, 0), U(l, h - pr - bend), U(l + (r - l).Normalized() * (bend * 0.3), h - pr - bend * 0.3), U(l + (r - l).Normalized() * bend, h - pr),
+                U(r + (l - r).Normalized() * bend, h - pr), U(r + (l - r).Normalized() * (bend * 0.3), h - pr - bend * 0.3), U(r, h - pr - bend), U(r, 0));
+            Vector3[] Lift(Vector3[] pts, float y) => System.Array.ConvertAll(pts, p => new Vector3(p.x, y, p.z));
+            Tube("Base", root, white, 0.04, Lift(Round(0), 0.04f));
+            Tube("Shelf", root, white, 0.02, Lift(Round(h), (float)(h - pr)));
+
+            // The netting: flat strips from the base up to the shelf, and over the top. The strings run on unbroken round it.
+            var mesh = new Mesh { name = "Netting" };
+            var v = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var tri = new List<int>();
+            Vector3[] low = Round(0), top = Round(h);
+            var along = 0f;
+            const float squares = 0.4f; // the picture is this wide, metres
+            for (var k = 0; k < low.Length; k++)
+            {
+                if (k > 0) along += ((low[k] - low[k - 1]).magnitude + (top[k] - top[k - 1]).magnitude) / 2;
+                v.Add(low[k]);
+                v.Add(top[k]);
+                uv.Add(new Vector2(along / squares, 0));
+                uv.Add(new Vector2(along / squares, (top[k] - low[k]).magnitude / squares));
+                if (k > 0) tri.AddRange(new[] { 2 * k - 2, 2 * k - 1, 2 * k, 2 * k, 2 * k - 1, 2 * k + 1 });
+            }
+            var first = v.Count;
+            foreach (var p in top)
+            {
+                v.Add(p);
+                uv.Add(new Vector2(p.x, p.z) / squares);
+            }
+            for (var k = 1; k + 1 < top.Length; k++) tri.AddRange(new[] { first, first + k, first + k + 1 });
+            mesh.SetVertices(v);
+            mesh.SetUVs(0, uv);
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            Draw("Netting", root, mesh, Mats.Picture(Mesh(), 2, Color.white)).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        private static MeshRenderer Draw(string name, Transform parent, Mesh mesh, Material? material)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            if (material != null) r.sharedMaterial = material;
+            return r;
+        }
+
+        /// <summary>A smooth round pipe through these points.</summary>
+        private static void Tube(string name, Transform parent, Material? material, double radius, params Vector3[] pts)
+        {
+            const int sides = 14;
+            var v = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var tri = new List<int>();
+            var side = Vector3.zero;
+            for (var i = 0; i < pts.Length; i++)
+            {
+                var way = (pts[Mathf.Min(i + 1, pts.Length - 1)] - pts[Mathf.Max(i - 1, 0)]).normalized;
+                // Carry the ring's side along the pipe so it doesn't twist.
+                side = i == 0 ? Vector3.Cross(way, Mathf.Abs(way.y) > 0.9f ? Vector3.right : Vector3.up) : side - way * Vector3.Dot(side, way);
+                side.Normalize();
+                var up = Vector3.Cross(way, side);
+                for (var k = 0; k <= sides; k++)
+                {
+                    var a = 2 * Mathf.PI * k / sides;
+                    var n = side * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    normals.Add(n);
+                    v.Add(pts[i] + n * (float)radius);
+                    if (i == 0 || k == 0) continue;
+                    var at = i * (sides + 1) + k;
+                    int b = at - 1, c = at - sides - 1, d = c - 1;
+                    tri.AddRange(new[] { at, b, c, b, d, c });
+                }
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(v);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            Draw(name, parent, mesh, material);
         }
 
         /// <summary>Eight squares of knotted string, see-through between.</summary>

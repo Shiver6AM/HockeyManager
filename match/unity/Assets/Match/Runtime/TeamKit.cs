@@ -236,7 +236,7 @@ namespace HockeyGM.Game
                 Wear("Pads", Sheet("Pads", _kit.Pad, 512, 512));
                 Wear("Blocker", Sheet("Blocker", _kit.Blocker, 256, 256));
                 Wear("Trapper", Sheet("Trapper", _kit.Glove, 256, 256));
-                Wear("Mask", Sheet("Mask", _kit.Mask, 1024, 384));
+                Wear("Mask", Sheet("Mask", _kit.Mask, 1024, 525));
                 m.Paint("Cage", Colour(u.Goalie.Cage));
                 m.Paint("Trim", Colour(u.Goalie.One));
             }

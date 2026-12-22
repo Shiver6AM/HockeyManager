@@ -260,12 +260,26 @@ namespace HockeyGM.Match.Sim
             }
             foreach (var p in _players)
             {
-                if (!p.OnIce || RinkGeometry.Contains(p.Position, p.Radius)) continue;
+                if (!p.OnIce) continue;
+                OffTheNet(p);
+                if (RinkGeometry.Contains(p.Position, p.Radius)) continue;
                 var n = RinkGeometry.InwardNormal(p.Position);
                 p.Position = RinkGeometry.ClampInside(p.Position, p.Radius);
                 var into = Vec2.Dot(p.Velocity, n);
                 if (into < 0) p.Velocity -= n * into;
             }
+        }
+
+        /// <summary>How close to a goal frame a skater's middle can get: he leans over it, so less than his width.</summary>
+        public const double NetRoom = 0.25;
+
+        /// <summary>A skater can't go through a goal frame: he's turned along it. The goalie finds his own way round (<see cref="GoalieWay"/>).</summary>
+        private static void OffTheNet(PlayerState p)
+        {
+            if (p.IsGoalie) return;
+            p.Position = RinkGeometry.Net(p.Position.X > 0 ? 1 : -1).KeepOut(p.Position, NetRoom, out var way);
+            var into = Vec2.Dot(p.Velocity, way);
+            if (into < 0) p.Velocity -= way * into;
         }
 
         private static bool IsHitting(PlayerState p) => p.Action == ActionKind.BodyCheck && p.ActionPhase == ActionPhase.Release && !p.ActionLanded;
@@ -468,6 +482,7 @@ namespace HockeyGM.Match.Sim
                 }
             }
             at = RinkGeometry.ClampInside(at, PuckState.Radius);
+            if (!c.IsGoalie) at = RinkGeometry.Net(at.X > 0 ? 1 : -1).KeepStickOut(at, PuckState.Radius);
             Puck.Velocity = new Vec3((at - old) / CoreInfo.Dt, 0);
             Puck.Position = new Vec3(at, 0);
             Puck.CarryTicks++;

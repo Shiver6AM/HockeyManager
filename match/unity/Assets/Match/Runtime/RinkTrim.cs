@@ -232,13 +232,14 @@ namespace HockeyGM.Game
             for (var i = 0; i < 2; i++)
             {
                 var s = i == 0 ? 1 : -1;
-                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 0.08f), (float)RinkGeometry.EndGlassTop + 0.16f, 0);
+                // Low, on the ledge behind the glass: up on top of it, it floated over the ice from above and looked like a puck.
+                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 0.4f), 1.3f, 0);
                 var glass = Shapes.Primitive(PrimitiveType.Cylinder, "Goal light", transform, _dark);
                 glass.transform.localPosition = at;
                 glass.transform.localScale = new Vector3(0.24f, 0.12f, 0.24f);
                 var light = new GameObject("Glow").AddComponent<Light>();
                 light.transform.SetParent(transform, false);
-                light.transform.localPosition = at + new Vector3(-s * 2.2f, 0.4f, 0);
+                light.transform.localPosition = new Vector3(s * ((float)RinkGeometry.HalfLength - 2.1f), (float)RinkGeometry.EndGlassTop + 0.56f, 0);
                 (light.type, light.color, light.range, light.intensity, light.enabled) = (LightType.Point, new Color(1f, 0.12f, 0.08f), 16, 0, false);
                 _lamps[i] = new Lamp { Light = light, Glass = glass.GetComponent<Renderer>() };
             }

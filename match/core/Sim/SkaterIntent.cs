@@ -80,6 +80,9 @@ namespace HockeyGM.Match.Sim
             return new SkaterIntent(Quantize(v.X), Quantize(v.Y), 0, 0, buttons);
         }
 
+        /// <summary>The same, skating another way.</summary>
+        public SkaterIntent WithMove(Vec2 move) => new SkaterIntent(Quantize(move.X), Quantize(move.Y), AimX, AimY, Buttons, Loft, Action);
+
         public static sbyte Quantize(double v) => (sbyte)Math.Round(Math.Max(-1, Math.Min(1, v)) * 127);
 
         /// <summary>Skating direction times effort, length at most 1.</summary>

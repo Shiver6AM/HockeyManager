@@ -381,7 +381,7 @@ build that opens from the league's Play page, in place of installers.
 - Playtesting with your league's managers: rate each game for fun, fairness and whether the
   AI felt smart.
 
-### Stage 15.5: Cleanups from the owner
+### Stage 15.5: Cleanups from the owner (done)
 
 Asked for by the owner on 2026-12-22, to come straight after stage 15 and before anything else.
 
@@ -391,6 +391,19 @@ Asked for by the owner on 2026-12-22, to come straight after stage 15 and before
   shelf, and the mesh hanging from it. The puck's idea of the net in the core has to agree with what's drawn.
 - **The puck** as in EA's NHL games: black, close to its real size, with a small soft shadow that shows where it is. The
   orange disc, halo and trail go; after the first playtest it was too hard to see, and this went too far the other way.
+- Found on the way: skaters could skate through the goal frames. They're solid now, and the AI goes round them (core 0.15.0).
+
+### Stage 15.6: The equipment, in detail
+
+Asked for by the owner on 2026-12-22. Every piece a skater or goalie wears, remodelled from photographs of the real thing the way the mask was, in as
+many passes as it takes: helmet and visor, gloves, skates, stick, pants, shin pads and socks, jersey; the goalie's pads, blocker, trapper, skates and
+stick. The team designer's sheets have to keep fitting.
+
+### Stage 15.7: One hand on the stick
+
+Asked for by the owner on 2026-12-22. Skaters hold the stick in both hands all the time and shouldn't. Work out from real play when a man
+takes a hand off (chasing, backchecking, reaching to poke, fending off) and when he keeps both on (in the play, ready for a pass or shot), animate it,
+and give the player a one-handed poke and one-handed defending of their own.
 
 ### After stage 15: the whole game in Unity
 

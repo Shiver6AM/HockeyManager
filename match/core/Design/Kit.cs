@@ -19,7 +19,7 @@ namespace HockeyGM.Match.Design
         public const double PadW = 78, PadH = 72;
         public const double BlockerW = 49, BlockerH = 38;
         public const double Trapper = 40;
-        public const double MaskW = 78, MaskH = 29;
+        public const double MaskW = 78, MaskH = 40;
         private const double NameY = 20, NumberY = 41, SleeveNumberY = 23, PatchY = 8.5;
 
         private readonly TeamDesign _design;
@@ -122,8 +122,8 @@ namespace HockeyGM.Match.Design
             var k = _u.Goalie.Mask;
             Cover(d, k.Base);
             Tiles(d, k.Pattern, "");
-            d.Items.AddRange(_artist.Layer(new DesignLayer { Shape = "circle", X = MaskW / 2, Y = MaskH, W = 26, H = 13, Fill = DesignFill.Solid(k.Chin) }, MaskW / 2));
-            foreach (var side in new[] { -1, 1 }) Place(d, k.Art, MaskW / 2 + side * 19, 11, 15, null);
+            d.Items.AddRange(_artist.Layer(new DesignLayer { Shape = "circle", X = MaskW / 2, Y = MaskH, W = 26, H = 22, Fill = DesignFill.Solid(k.Chin) }, MaskW / 2));
+            foreach (var side in new[] { -1, 1 }) Place(d, k.Art, MaskW / 2 + side * 23.5, 19, 12, null);
             if (k.Layers != null)
                 foreach (var l in k.Layers)
                     d.Add(_artist.Layer(l, 0), Affine.Move(MaskW / 2, 0));

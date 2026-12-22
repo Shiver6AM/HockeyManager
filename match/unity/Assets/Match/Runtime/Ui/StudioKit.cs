@@ -129,7 +129,7 @@ namespace HockeyGM.Game
         {
             _bench ??= new LayerBench(Kit.Goalie.Mask.Layers ??= new List<DesignLayer>(), 0, KitCheck.MaskLayers);
             var box = _centre.Box("art");
-            _canvas = new LayerCanvas(_bench, PieceKit.MaskW, PieceKit.MaskH, PieceKit.MaskW / 2, new Vector2(920, 400), Color.black, () => Dressed().Mask(), LayersChanged, DrawSide);
+            _canvas = new LayerCanvas(_bench, PieceKit.MaskW, PieceKit.MaskH, PieceKit.MaskW / 2, new Vector2(860, 441), Color.black, () => Dressed().Mask(), LayersChanged, DrawSide);
             box.Add(_canvas, "canvas");
             box.Text("The middle is the front of the mask. The two ends meet at the back.", "dim");
             box.Add(Stage(), "stage small");

@@ -83,7 +83,7 @@ namespace HockeyGM.Game.Tests
                 Assert.That(cam.WorldToViewportPoint(new Vector3(0, 0, z * (float)RinkGeometry.HalfWidth)).x, Is.InRange(0f, 1f));
         }
 
-        /// <summary>The owner couldn't see the puck: it's drawn at least 14 pixels across on a 900-line screen, from every camera.</summary>
+        /// <summary>The puck can be seen but isn't a beach ball (the owner has had it both ways): 7 to 12 pixels across on a 900-line screen, from every camera.</summary>
         [Test]
         public void ThePuckIsBigEnoughToSee([Values] GameView view)
         {
@@ -100,7 +100,7 @@ namespace HockeyGM.Game.Tests
             drawn.Apply(f, f, 1, camera: cam);
             var side = cam.transform.right * drawn.PuckDrawn / 2;
             var px = (cam.WorldToViewportPoint(drawn.Puck.position + side).x - cam.WorldToViewportPoint(drawn.Puck.position - side).x) * 1600;
-            Assert.That(px, Is.InRange(14f, 30f));
+            Assert.That(px, Is.InRange(7f, 12f));
         }
 
         /// <summary>Edges read: a skater told to turn back turns his skates across, leans back against the stop, and throws snow.</summary>
@@ -218,7 +218,7 @@ namespace HockeyGM.Game.Tests
             foreach (var part in new[] { "Boards", "Glass", "Red lines", "Blue lines", "Creases", "Net +x", "Net -x" })
                 Assert.That(rink.transform.Find(part), Is.Not.Null, part);
             var net = rink.transform.Find("Net +x").Cast<Transform>().Select(p => p.name).ToList();
-            Assert.That((net.Count(n => n == "Post"), net.Count(n => n == "Crossbar"), net.Count(n => n == "Netting")), Is.EqualTo((2, 1, 1)));
+            Assert.That(net, Is.EquivalentTo(new[] { "Posts and crossbar", "Base", "Shelf", "Netting" }));
         }
 
         [Test]

@@ -1,5 +1,6 @@
 using System;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Sim;
 using Xunit;
@@ -84,6 +85,50 @@ namespace HockeyGM.Match.Tests
             }
         }
 
+        /// <summary>Stage 15.5: the frame swells past the posts at the ice, is shallower at the top, and has round corners.</summary>
+        [Fact]
+        public void NetsAreShapedLikeRealOnes()
+        {
+            foreach (var sign in new[] { 1, -1 })
+            {
+                var net = RinkGeometry.Net(sign);
+                Vec3 At(double behind, double y, double z) => new Vec3(sign * (RinkGeometry.GoalLineX + behind), y, z);
+                Assert.True(net.Contains(At(0.9, 0, 0.05)), "deep at the ice");
+                Assert.False(net.Contains(At(0.9, 0, 1.1)), "shallow at the top");
+                Assert.True(net.Contains(At(0.4, 1.0, 0.05)), "wider than the mouth at the ice");
+                Assert.False(net.Contains(At(0.4, 1.0, 1.15)), "no wider at the top");
+                Assert.False(net.Contains(At(0.98, 1.05, 0.05)), "round at the back");
+                for (var k = 0; k + 1 < NetGeometry.Points; k++)
+                    foreach (var z in new[] { 0, 0.5, NetGeometry.Height })
+                    {
+                        // Every point of what's drawn is on the shape the puck hits.
+                        var mid = (NetGeometry.Outline(k, z) + NetGeometry.Outline(k + 1, z)) * 0.5;
+                        var d = net.Outside(new Vec2(sign * (RinkGeometry.GoalLineX + mid.X), -mid.Y), z, false, out _, out _, out _);
+                        Assert.True(Math.Abs(d) < 1e-9, $"point {k} at {z}: {d}");
+                    }
+            }
+        }
+
+        /// <summary>A shot into the back of the net stays out, and one off the leaning netting glances up.</summary>
+        [Fact]
+        public void ThePuckGlancesOffTheBackOfTheNet()
+        {
+            var pos = new Vec3(RinkGeometry.GoalLineX + 2.0, 0.2, 0.5);
+            var vel = new Vec3(-20, 0, 0);
+            var inNet = false;
+            var hit = false;
+            var up = 0.0;
+            for (var t = 0; t < 30; t++)
+            {
+                hit |= (PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt) & PuckContact.NetOutside) != 0;
+                up = Math.Max(up, vel.Z);
+            }
+            Assert.True(hit);
+            Assert.False(inNet);
+            Assert.True(up > 0.5, $"rose at {up:0.00} m/s");
+            Assert.True(pos.X > RinkGeometry.GoalLineX + 0.5);
+        }
+
         [Fact]
         public void NetsAndCreasesAreInTheRightPlaces()
         {
@@ -91,7 +136,7 @@ namespace HockeyGM.Match.Tests
             Assert.True(net.Contains(new Vec3(RinkGeometry.GoalLineX + 0.3, 0, 0.5)));
             Assert.False(net.Contains(new Vec3(RinkGeometry.GoalLineX - 0.1, 0, 0.5)));
             Assert.False(net.Contains(new Vec3(RinkGeometry.GoalLineX + 0.3, 0, 1.3)));
-            Assert.False(net.Contains(new Vec3(RinkGeometry.GoalLineX + 0.3, 1.0, 0.5)));
+            Assert.False(net.Contains(new Vec3(RinkGeometry.GoalLineX + 0.3, 1.2, 0.5)));
             Assert.True(net.InCrease(new Vec2(RinkGeometry.GoalLineX - 1, 0)));
             Assert.False(net.InCrease(new Vec2(RinkGeometry.GoalLineX - 2.5, 0)));
             Assert.True(RinkGeometry.Contains(new Vec2(RinkGeometry.GoalLineX + NetGeometry.Depth, 0)), "the net fits behind the goal line");

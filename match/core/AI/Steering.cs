@@ -107,6 +107,22 @@ namespace HockeyGM.Match.AI
             return push;
         }
 
+        /// <summary>How much room a man leaves himself going round a goal frame.</summary>
+        public const double NetBerth = 0.4;
+
+        /// <summary>The same move, bent round a goal frame that's in the way of it. He looks a couple of strides ahead, no further than where he's going.</summary>
+        public static SkaterIntent RoundNet(PlayerState p, SkaterIntent intent, Vec2 target)
+        {
+            var move = intent.Move;
+            var net = RinkGeometry.Net(p.Position.X > 0 ? 1 : -1);
+            if (move.LengthSquared < 1e-4 || !net.Near(p.Position, 3)) return intent;
+            var way = move.Normalized();
+            var far = Vec2.Dot(target - p.Position, way);
+            var to = p.Position + way * (far > 0.3 && far < 3 ? far : 3);
+            var next = net.Way(p.Position, to, NetBerth);
+            return next.Equals(to) ? intent : intent.WithMove((next - p.Position).Normalized() * move.Length);
+        }
+
         /// <summary>A push off the boards when the skater is about to run into them.</summary>
         public static Vec2 AvoidBoards(PlayerState p, Vec2 wanted)
         {
