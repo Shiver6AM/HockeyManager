@@ -11,3 +11,5 @@ packages/web/public/ice/build/
 __pycache__/
 # Clips and motion data to study: other people's, or private
 match/reference/
+# What the last test runs measured and passed (tools/tests)
+.testmap/
