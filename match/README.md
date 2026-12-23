@@ -681,6 +681,7 @@ Players' heads come from scans of real people; their hair and beards are grown i
 - **On the player** (`Skull.cs`, `People.cs`): a man's face is worked out once, into a plain mesh, and kept inside his helmet or mask. Three distances: under his nose, across the rink, and the seats, with
   fewer triangles and fewer, wider locks each time; what a helmet hides isn't drawn. The first of these is most of what he takes to hold, so in a match it's made in the background when a camera comes
   near him, and the last ten men keep theirs (`Head.Nearer`). The rest are made on every core before the teams come out (`People.Expect`).
+  On the owner's computer the self-check ran at 308 frames a second, against 267 for the build before it. Close the Unity editor before timing one: open for a day, it held 9 of the graphics card's 12 GB, and both ran at a third of that or less.
 - **What hangs swings** (`Sway.cs`): five guide chains for long hair and three for a big beard, which bend and can't stretch, after Müller, Kim and Chentanez,
   [Fast Simulation of Inextensible Hair and Fur](https://matthias-research.github.io/pages/publications/FTLHairFur.pdf). Only worked out for whoever is seen close up.
 - **Shaders:** `Skin` (light gets into it and comes out redder; stubble and a shaved head are painted hair by hair), `Eye`, `Hair` (strands with their own shine), all lit through `Lamps.hlsl`.
