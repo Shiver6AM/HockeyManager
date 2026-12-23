@@ -46,6 +46,9 @@ namespace HockeyGM.Game
         private string _shown = "", _asked = "";
         private float _clock;
 
+        /// <summary>The home team's name and crest, as on its boards.</summary>
+        public Texture? Named => _panel;
+
         /// <summary>What the scoreboards say, visitors first.</summary>
         public string Reads => _shown;
 
@@ -105,13 +108,18 @@ namespace HockeyGM.Game
 
         private void Panels()
         {
-            var lit = new Color(0.9f, 0.9f, 0.9f);
-            _ours = Mats.Picture(Texture2D.whiteTexture, 0, lit);
+            Material? Printed(Texture picture)
+            {
+                var m = Mats.Hard(new Color(0.92f, 0.92f, 0.92f), 0.72f);
+                m?.SetTexture("_BaseMap", picture);
+                return m;
+            }
+            _ours = Printed(Texture2D.whiteTexture);
             var sheets = new Material?[Sponsors.Length];
             for (var i = 0; i < sheets.Length; i++)
             {
                 var (words, font, ground, ink) = Sponsors[i];
-                sheets[i] = Mats.Picture(Designs.Picture(Board(words, font, ground, ink), words), 0, lit);
+                sheets[i] = Printed(Designs.Picture(Board(words, font, ground, ink), words));
             }
             // Every third board is the home team's.
             int count = 0, next = 0;
@@ -127,13 +135,13 @@ namespace HockeyGM.Game
         private void Panel(Vector3 at, Vector3 out_, Material? m) => Sign("Board", at, out_, 1.95f, 0.27f, 1.03f, m);
 
         /// <summary>A picture on a wall, read from the ice. <paramref name="out_"/> points away from it.</summary>
-        private void Sign(string name, Vector3 at, Vector3 out_, float half, float y0, float y1, Material? m)
+        private void Sign(string name, Vector3 at, Vector3 out_, float half, float y0, float y1, Material? m, Transform? on = null)
         {
             var right = Vector3.Cross(Vector3.up, out_);
             var mb = new MeshBuilder { Uv = (p, _) => new Vector2(Vector3.Dot(p - at, right) / (2 * half) + 0.5f, (p.y - y0) / (y1 - y0)) };
             Vector3 P(float s, float y) => at + right * (s * half) + Vector3.up * y;
             mb.Face(P(-1, y0), P(1, y0), P(1, y1), P(-1, y1), -out_);
-            mb.Spawn(name, transform, m);
+            mb.Spawn(name, on != null ? on : transform, m);
         }
 
         // ------------------------------------------------------------------ the men waiting
@@ -255,21 +263,47 @@ namespace HockeyGM.Game
             var frame = Mats.Solid(new Color(0.05f, 0.06f, 0.08f));
             _score = new Texture2D(768, 192, TextureFormat.RGBA32, true) { name = "Scoreboard", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             Designs.Fill(_score, new byte[768 * 192 * 4]);
-            var screen = Mats.Picture(_score, 1, Color.white);
+            var screen = Mats.Glow(Color.white, 1.25f, _score);
             for (var i = 0; i < 2; i++) _logos[i] = Mats.Picture(Texture2D.whiteTexture, 2, Color.white);
+            void Face(Transform on, Vector3 at, Vector3 out_, float half, float y0, float y1, float crest)
+            {
+                Sign("Score", at, out_, half, y0, y1, screen, on);
+                var right = Vector3.Cross(Vector3.up, out_);
+                float mid = (y0 + y1) / 2;
+                // The visitors on the left.
+                Sign("Logo", at - out_ * 0.05f - right * (half * 0.76f), out_, crest, mid - crest, mid + crest, _logos[1], on);
+                Sign("Logo", at - out_ * 0.05f + right * (half * 0.76f), out_, crest, mid - crest, mid + crest, _logos[0], on);
+            }
+            void Box(Transform on, Vector3 at, Vector3 size)
+            {
+                var box = Shapes.Primitive(PrimitiveType.Cube, "Scoreboard", on, frame);
+                box.transform.localPosition = at;
+                box.transform.localScale = size;
+                box.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // One in front of the suites at each end...
             foreach (var s in new[] { 1, -1 })
             {
                 var out_ = new Vector3(s, 0, 0);
-                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 20.2f), 0, 0);
-                var box = Shapes.Primitive(PrimitiveType.Cube, "Scoreboard", transform, frame);
-                box.transform.localPosition = at + new Vector3(s * 0.3f, 10.4f, 0);
-                box.transform.localScale = new Vector3(0.5f, 4.6f, 16.6f);
-                Sign("Score", at, out_, 8f, 8.4f, 12.4f, screen);
-                var right = Vector3.Cross(Vector3.up, out_);
-                // The visitors on the left.
-                Sign("Logo", at - out_ * 0.05f - right * 6.1f, out_, 1.5f, 8.95f, 11.95f, _logos[1]);
-                Sign("Logo", at - out_ * 0.05f + right * 6.1f, out_, 1.5f, 8.95f, 11.95f, _logos[0]);
+                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 15.2f), 0, 0);
+                Box(transform, at + new Vector3(s * 0.3f, 10.5f, 0), new Vector3(0.5f, 3.9f, 14f));
+                Face(transform, at, out_, 6.6f, 8.85f, 12.15f, 1.2f);
             }
+            // ...and the big one over centre ice, with a ring of its own above and below.
+            var hung = new GameObject("Centre scoreboard").transform;
+            hung.SetParent(transform, false);
+            const float low = 14.2f, high = 17.4f;
+            Box(hung, new Vector3(0, (low + high) / 2, 0), new Vector3(8.8f, high - low + 0.7f, 6.2f));
+            Box(hung, new Vector3(0, low - 0.65f, 0), new Vector3(6.6f, 0.75f, 4.6f));
+            Box(hung, new Vector3(0, high + 0.85f, 0), new Vector3(7.2f, 0.9f, 5.0f));
+            foreach (var s in new[] { 1, -1 })
+            {
+                Face(hung, new Vector3(0, 0, -s * 3.12f), new Vector3(0, 0, s), 4.25f, low, high, 0.85f);
+                Face(hung, new Vector3(-s * 4.42f, 0, 0), new Vector3(s, 0, 0), 2.95f, low + 0.5f, high - 0.5f, 0.6f);
+            }
+            foreach (var x in new[] { -3f, 3f })
+                foreach (var z in new[] { -2f, 2f }) Box(hung, new Vector3(x, 20.6f, z), new Vector3(0.05f, 5.4f, 0.05f));
+            Layers.Put(hung.gameObject, Layers.Rafters);
         }
 
         /// <summary>Lays it out here; the painting can be done on any thread.</summary>

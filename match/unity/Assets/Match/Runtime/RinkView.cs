@@ -77,10 +77,11 @@ namespace HockeyGM.Game
             var mb = new MeshBuilder { Uv = (p, _) => new Vector2(p.x, p.z) / 15f };
             for (var i = 0; i < outline.Count; i++)
                 mb.Tri(U(Vec2.Zero, 0), U(outline[i], 0), U(outline[(i + 1) % outline.Count], 0));
-            var ice = Mats.Picture(IceSheet(), 0, IceColour);
-            if (ice != null) ice.SetFloat("_Smoothness", 0.62f);
-            mb.Spawn("Ice", transform, ice);
+            OnIce(mb.Spawn("Ice", transform, Mats.Ice(IceColour, IceSheet())));
         }
+
+        /// <summary>In the ice: the camera that films its reflections doesn't see it.</summary>
+        private static void OnIce(GameObject go) => go.layer = Layers.Ice;
 
         private void Markings()
         {
@@ -121,10 +122,10 @@ namespace HockeyGM.Game
                         Patch(red, dot.X + a * 0.86, dot.X + a * 0.91, dot.Y + c * (reach - 0.05), dot.Y + c * (reach + 0.61), Mark2);
                     }
             }
-            red.Spawn("Red lines", transform, Mats.Solid(Red));
-            blue.Spawn("Blue lines", transform, Mats.Solid(Blue));
-            crease.Spawn("Creases", transform, Mats.Solid(CreaseBlue));
-            white.Spawn("Broken line", transform, Mats.Solid(IceColour));
+            OnIce(red.Spawn("Red lines", transform, Mats.Ice(Red)));
+            OnIce(blue.Spawn("Blue lines", transform, Mats.Ice(Blue)));
+            OnIce(crease.Spawn("Creases", transform, Mats.Ice(CreaseBlue)));
+            OnIce(white.Spawn("Broken line", transform, Mats.Ice(IceColour)));
         }
 
         private Material? _spot;
@@ -138,8 +139,8 @@ namespace HockeyGM.Game
             {
                 var mb = new MeshBuilder { Uv = (p, _) => new Vector2(p.x / (2 * half) + 0.5f, p.z / (2 * half) + 0.5f) };
                 mb.Face(new Vector3(-half, h, -half), new Vector3(half, h, -half), new Vector3(half, h, half), new Vector3(-half, h, half), Vector3.up);
-                _spot = Mats.Picture(picture, 2, new Color(0.86f, 0.88f, 0.9f, 0.92f));
-                mb.Spawn("Centre logo", transform, _spot);
+                _spot = Mats.Ice(new Color(0.86f, 0.88f, 0.9f, 0.92f), picture, true);
+                OnIce(mb.Spawn("Centre logo", transform, _spot));
             }
             if (_spot == null) return;
             _spot.SetTexture("_BaseMap", picture);
@@ -211,6 +212,7 @@ namespace HockeyGM.Game
             var glass = new MeshBuilder();
             var rail = new MeshBuilder();
             var posts = new MeshBuilder();
+            var edge = new MeshBuilder();
             var bh = RinkGeometry.BoardHeight;
             const double kickTop = 0.2;
             for (var i = 0; i < outline.Count; i++)
@@ -237,21 +239,26 @@ namespace HockeyGM.Game
                     var top = PuckPhysics.GlassTop(p);
                     posts.Quad(U(p - side, bh), U(p + side, bh), U(p + side, top), U(p - side, top));
                 }
+                double ta = PuckPhysics.GlassTop(a), tb = PuckPhysics.GlassTop(b);
+                edge.Quad(U(a, ta), U(b, tb), U(Out(b, 0.02), tb), U(Out(a, 0.02), ta));
                 glass.Quad(U(a, bh), U(b, bh), U(b, PuckPhysics.GlassTop(b)), U(a, PuckPhysics.GlassTop(a)));
             }
-            kick.Spawn("Kick plate", transform, Mats.Solid(new Color(0.80f, 0.62f, 0.10f)));
-            boards.Spawn("Boards", transform, Mats.Solid(new Color(0.80f, 0.82f, 0.85f)));
-            rail.Spawn("Rail", transform, Mats.Solid(new Color(0.10f, 0.20f, 0.50f)));
-            posts.Spawn("Glass posts", transform, Mats.Solid(new Color(0.55f, 0.58f, 0.62f)));
-            glass.Spawn("Glass", transform, Mats.Clear(new Color(0.80f, 0.90f, 1f, 0.05f)));
+            kick.Spawn("Kick plate", transform, Mats.Hard(new Color(0.86f, 0.66f, 0.08f), 0.55f));
+            boards.Spawn("Boards", transform, Mats.Hard(new Color(0.88f, 0.90f, 0.92f), 0.72f));
+            rail.Spawn("Rail", transform, Mats.Hard(new Color(0.07f, 0.16f, 0.46f), 0.6f));
+            posts.Spawn("Glass posts", transform, Mats.Hard(new Color(0.62f, 0.65f, 0.70f), 0.6f, 0.8f));
+            edge.Spawn("Glass edge", transform, Mats.Clear(new Color(0.72f, 0.92f, 0.90f, 0.45f)));
+            var pane = Mats.Of("Glass");
+            pane?.SetTexture("_Marks", Feel.Marks);
+            glass.Spawn("Glass", transform, pane ?? Mats.Clear(new Color(0.80f, 0.90f, 1f, 0.05f)));
         }
 
         private void Net(NetGeometry net)
         {
             var root = new GameObject(net.Sign > 0 ? "Net +x" : "Net -x").transform;
             root.SetParent(transform, false);
-            var red = Mats.Solid(Red);
-            var white = Mats.Solid(new Color(0.88f, 0.89f, 0.9f));
+            var red = Mats.Hard(new Color(0.74f, 0.05f, 0.07f), 0.62f, 0, 0.6f);
+            var white = Mats.Hard(new Color(0.88f, 0.89f, 0.9f), 0.4f);
             const double pr = NetGeometry.PostRadius, h = NetGeometry.Height;
 
             // The core's outline of the frame at a height: from one post round the back to the other.
@@ -398,20 +405,32 @@ namespace HockeyGM.Game
             return t;
         }
 
+        /// <summary>The benches and the penalty boxes: a floor, a bench to sit on, and a wall behind with a rail along it.</summary>
         private void Benches()
         {
-            var dark = Mats.Solid(new Color(0.25f, 0.27f, 0.3f));
-            void Box(string name, (double From, double To) range, double y)
+            var floor = Mats.Hard(new Color(0.09f, 0.10f, 0.12f), 0.25f);
+            var wood = Mats.Hard(new Color(0.42f, 0.30f, 0.19f), 0.5f);
+            var wall = Mats.Hard(new Color(0.16f, 0.18f, 0.22f), 0.35f);
+            var steel = Mats.Hard(new Color(0.62f, 0.65f, 0.70f), 0.6f, 0.8f);
+            void Block(string name, Material? m, double x, double y, float up, double wide, float deep, float tall)
             {
-                var b = Shapes.Primitive(PrimitiveType.Cube, name, transform, dark);
-                b.transform.localPosition = U(new Vec2((range.From + range.To) / 2, y), 0.25);
-                b.transform.localScale = new Vector3((float)(range.To - range.From), 0.5f, 1.6f);
+                var b = Shapes.Primitive(PrimitiveType.Cube, name, transform, m);
+                b.transform.localPosition = U(new Vec2(x, y), up);
+                b.transform.localScale = new Vector3((float)wide, tall, deep);
             }
-            var outside = RinkGeometry.HalfWidth + 1.2;
-            Box("Home bench", RinkGeometry.HomeBench, outside);
-            Box("Away bench", RinkGeometry.AwayBench, outside);
-            Box("Home penalty box", RinkGeometry.HomePenaltyBox, -outside);
-            Box("Away penalty box", RinkGeometry.AwayPenaltyBox, -outside);
+            void Box(string name, (double From, double To) range, int side)
+            {
+                double x = (range.From + range.To) / 2, wide = range.To - range.From, w = RinkGeometry.HalfWidth;
+                Block(name, floor, x, side * (w + 1.25), 0.17f, wide, 2.1f, 0.34f);
+                Block(name + " seat", wood, x, side * (w + 1.42), 0.76f, wide - 0.3, 0.34f, 0.06f);
+                Block(name + " back", wall, x, side * (w + 2.32), 0.75f, wide, 0.08f, 1.5f);
+                Block(name + " rail", steel, x, side * (w + 2.30), 1.53f, wide, 0.12f, 0.05f);
+                foreach (var end in new[] { range.From, range.To }) Block(name + " end", wall, end, side * (w + 1.25), 0.75f, 0.07, 2.1f, 1.5f);
+            }
+            Box("Home bench", RinkGeometry.HomeBench, 1);
+            Box("Away bench", RinkGeometry.AwayBench, 1);
+            Box("Home penalty box", RinkGeometry.HomePenaltyBox, -1);
+            Box("Away penalty box", RinkGeometry.AwayPenaltyBox, -1);
         }
     }
 }

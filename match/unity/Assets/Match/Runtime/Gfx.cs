@@ -87,6 +87,52 @@ namespace HockeyGM.Game
             return m;
         }
 
+        /// <summary>One of the game's own shaders (Resources/Shaders), which a build keeps because it's a resource.</summary>
+        public static Material? Of(string shader)
+        {
+            var s = Resources.Load<Shader>("Shaders/" + shader);
+            return s == null ? null : new Material(s) { name = shader };
+        }
+
+        /// <summary>Something painted in the ice, under its shine. <paramref name="see"/>: the picture has gaps in it.</summary>
+        public static Material? Ice(Color c, Texture? paint = null, bool see = false)
+        {
+            var m = Of("Ice");
+            if (m == null) return Solid(c);
+            m.SetColor("_BaseColor", c);
+            if (paint != null) m.SetTexture("_BaseMap", paint);
+            m.SetTexture("_Cuts", Feel.Cuts);
+            if (!see) return m;
+            m.SetFloat("_Src", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_Dst", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0);
+            m.renderQueue = (int)RenderQueue.Transparent - 100;
+            return m;
+        }
+
+        /// <summary>A hard surface with a shine: painted boards, plastic, steel.</summary>
+        public static Material? Hard(Color c, float smooth, float metal = 0, float coat = 0)
+        {
+            var m = Of("Gear");
+            if (m == null) return Solid(c);
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", smooth);
+            m.SetFloat("_Metallic", metal);
+            m.SetFloat("_Coat", coat);
+            return m;
+        }
+
+        /// <summary>A light or a screen: its own colour, brighter than white if <paramref name="power"/> is over 1, so it glows.</summary>
+        public static Material? Glow(Color c, float power, Texture? picture = null)
+        {
+            var basis = Flat(Color.white);
+            if (basis == null) return null;
+            var m = new Material(basis);
+            if (picture != null) m.SetTexture("_BaseMap", picture);
+            m.SetColor("_BaseColor", new Color(c.r * power, c.g * power, c.b * power, 1));
+            return m;
+        }
+
         /// <summary>The template materials by kind: lit, unlit, see-through.</summary>
         public static readonly string[] Templates = { "Solid", "Flat", "Clear" };
 

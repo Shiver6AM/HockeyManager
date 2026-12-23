@@ -1,0 +1,62 @@
+// The rink's glass, and a visor: nearly nothing looking straight through it, a mirror along it, with smudges and puck marks.
+Shader "HockeyGM/Glass"
+{
+    Properties
+    {
+        [MainColor] _BaseColor("Tint and thickness", Color) = (0.8,0.9,1,0.04)
+        [NoScaleOffset] _Marks("Marks", 2D) = "black" {}
+        _MarksSize("Marks repeat every (m)", Float) = 3
+        _Shine("Shine", Range(0,2)) = 1
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" }
+        Pass
+        {
+            Name "Forward"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend One OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include_with_pragmas "Lights.hlsl"
+            #include "Surface.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            float _MarksSize;
+            half _Shine;
+            CBUFFER_END
+            TEXTURE2D(_Marks); SAMPLER(sampler_Marks);
+            struct Attributes { float4 at : POSITION; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 clip : SV_POSITION; float3 at : TEXCOORD0; float3 normal : TEXCOORD1; };
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                o.at = TransformObjectToWorld(v.at.xyz);
+                o.clip = TransformWorldToHClip(o.at);
+                o.normal = TransformObjectToWorldNormal(v.normal);
+                return o;
+            }
+            half4 Frag(Varyings i) : SV_Target
+            {
+                float3 v = GetWorldSpaceNormalizeViewDir(i.at), n = normalize(i.normal);
+                if (dot(n, v) < 0) n = -n;
+                float f = 0.04 + 0.96 * pow(1 - saturate(dot(n, v)), 5);
+                float3 env = GlossyEnvironmentReflection(reflect(-v, n), i.at, 0.05, 1, GetNormalizedScreenSpaceUV(i.clip));
+                float2 at = float2(i.at.x + i.at.z, i.at.y) / _MarksSize;
+                float mark = SAMPLE_TEXTURE2D(_Marks, sampler_Marks, at).r;
+                float3 light = SampleSH(n) + GetMainLight().color * 0.25;
+                float body = _BaseColor.a;
+                float3 c = _BaseColor.rgb * light * body + env * f * _Shine + mark * 0.05 * light;
+                float3 h = SafeNormalize(GetMainLight().direction + v);
+                c += _Shine * pow(saturate(dot(n, h)), 400) * 2 * GetMainLight().color;
+                return half4(c, saturate(body + f * 0.5 * _Shine + mark * 0.06));
+            }
+            ENDHLSL
+        }
+    }
+}
