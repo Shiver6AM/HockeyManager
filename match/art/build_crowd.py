@@ -1,9 +1,10 @@
-"""The people in the seats: a dozen figures sculpted as formulas (their heads are head.py's), each at three sizes, with
+"""The people in the seats: sixteen figures sculpted as formulas (their heads are head.py's), each at three sizes, with
 a sheet that says what every bit of them is made of, and the ways they sit, clap and jump up.
 
     blender -b -P match/art/build_crowd.py -- match/unity/Assets/Match/Resources/People [only]
 
-Writes Crowd.bytes (meshes, bones, poses), CrowdZones.png (red trim, green skin, blue hair, alpha trousers; the rest is his shirt) and
+Writes Crowd.bytes (meshes, bones, poses), CrowdZones.png (red trim, green skin, blue hair, alpha trousers; the rest is his shirt; red on
+top of skin is how flushed it is, and all three at once the white of an eye) and
 CrowdShape.png (which way the surface faces, and how dark it is in the folds). Millimetres here; the middle of the hips is the
 origin, he faces +y, his right hand is +x. Everybody is sculpted half sitting down, so that neither sitting nor standing is far to bend.
 """
@@ -29,7 +30,7 @@ sys.argv = [sys.argv[0], "--"]
 from build_heads import mesh_of  # noqa: E402
 
 OUT, ONLY = ARGS[0], ARGS[1].split(",") if len(ARGS) > 1 else None
-SHEET, TILE = 2048, 512
+SHEET = 4096
 
 
 def unit(v):
@@ -45,16 +46,22 @@ NECK, SKULL = np.array((0, -8., 588.)), np.array((0, 14., 742.))
 MAN, WOMAN = dict(wide=1., bust=0., belly=0.), dict(wide=.86, bust=16., belly=-6.)
 LADY = H.Face(wide=.93, jaw=.84, nose=.82, brow=.35, lips=1.3, chin=-3, nose_wide=.88, cheek=1.1)
 WHO = [
-    dict(name="jersey", **MAN, top="jersey", hair="short", size=1.00, number="19"),
+    dict(name="jersey", **MAN, top="jersey", hair="short", size=1.00, face=H.Face(nose=1.08, jaw=1.06, lips=.9, lids=.9), number="19"),
     dict(name="capjersey", wide=1.03, bust=0, belly=14, top="jersey", hair="cap", size=1.01, number="88", stubble=1),
-    dict(name="toque", wide=1.02, bust=0, belly=6, top="jacket", hair="toque", size=1.00, beard=1),
+    dict(name="toque", wide=1.02, bust=0, belly=6, top="jacket", hair="toque", size=1.00, beard=1, face=H.Face(nose_wide=1.15, brow=1.2)),
     dict(name="bald", wide=1.02, bust=2, belly=30, top="sweater", hair="bald", size=.98, face=H.Face(full=5, wide=1.03)),
     dict(name="hoodie", wide=1.10, bust=4, belly=42, top="hoodie", hair="cap", size=1.03, beard=1, face=H.Face(full=7, wide=1.04)),
     dict(name="longhair", **WOMAN, top="jersey", hair="long", size=.93, face=LADY, number="7"),
     dict(name="ponytail", **WOMAN, top="jacket", hair="pony", size=.92, face=LADY),
     dict(name="scarf", wide=.88, bust=18, belly=4, top="sweater", hair="bob", size=.91, face=LADY, scarf=1),
     dict(name="kid", wide=.86, bust=-8, belly=0, top="jersey", hair="toque", size=.76, face=H.Face(jaw=.86, nose=.7, brow=.3, full=4), number="9", big=1.22),
-    dict(name="shaggy", **MAN, top="tee", hair="shaggy", size=1.01, stubble=1),
+    dict(name="shaggy", **MAN, top="tee", hair="shaggy", size=1.01, stubble=1, face=H.Face(long=4, wide=.96, nose=1.1, bridge=1.5)),
+    dict(name="bigbeard", wide=1.09, bust=4, belly=36, top="jersey", hair="short", size=1.03, beard=1, face=H.Face(full=6, wide=1.05, nose_wide=1.2), number="17"),
+    dict(name="oldman", wide=.97, bust=0, belly=20, top="jacket", hair="bald", size=.96, face=H.Face(long=4, nose=1.18, nose_long=3, ears=1.3, brow=1.1, lids=.8, lips=.7)),
+    dict(name="teen", wide=.88, bust=-3, belly=-4, top="hoodie", hair="shaggy", size=.94, face=H.Face(wide=.95, jaw=.88, nose=.86, brow=.5, lips=1.15)),
+    dict(name="mum", wide=.90, bust=20, belly=6, top="jersey", hair="pony", size=.93, face=H.Face(wide=.96, jaw=.88, nose=.88, brow=.4, lips=1.15, cheek=1.2, full=3), number="10"),
+    dict(name="square", wide=1.05, bust=3, belly=4, top="jacket", hair="short", size=1.02, stubble=1, face=H.Face(jaw=1.16, chin=4, chin_wide=1.15, nose=1.05, brow=1.25, lids=.85)),
+    dict(name="toquewoman", **WOMAN, top="jacket", hair="long", hat="toque", size=.92, face=H.Face(wide=.92, jaw=.82, nose=.76, brow=.3, lips=1.35, chin=-2, cheek=1.2, full=2)),
 ]
 
 
@@ -162,9 +169,9 @@ class Fig:
         x, y, z = np.abs(q[0]), q[1], q[2]
         more = {}
         skin = H.head(q, self.face, eyes=False, parts=more)
-        style = self.k["hair"]
+        style, hatted = self.k["hair"], self.k.get("hat", self.k["hair"])
         line = along(y, [-115, -50, -28, -6, 18, 27, 33, 44, 60, 110], [-84, -72, -26, 14, 12, -16, 20, 44, 58, 64]) + 3 * cells(q, 9, 2)
-        thick = {"short": 9, "cap": 6, "toque": 5, "bald": 1.6, "long": 13, "pony": 7, "bob": 15, "shaggy": 17}[style]
+        thick = {"short": 9, "cap": 6, "toque": 5, "bald": 1.6, "long": 13, "pony": 7, "bob": 15, "shaggy": 17}[style] * (.45 if hatted != style else 1)
         curls = {"shaggy": 5., "bob": 2., "long": 2.}.get(style, 1.6)
         strands = curls * cells((q[0], q[1], q[2] * .35), 9, 5) + .8 * cells((q[0], q[1], q[2] * .3), 4, 6)
         top = thick * (.62 + .38 * step(-20, 70, z))
@@ -181,13 +188,13 @@ class Fig:
         if style == "pony":
             hair = smooth_min(hair, rope(q, [(0, -96, 44, 15), (0, -124, 30, 24), (0, -132, -30, 25), (0, -118, -110, 9)], 8) + strands, 6)
         hat = np.full(x.shape, 1e3, np.float32)
-        if style == "cap":
+        if hatted == "cap":
             dome = smooth_max(ellipsoid(q, (0, -5, 34), (84 * self.face.wide, 102, 88)), 34 + .10 * y - z, 5)
             seam = .8 * np.abs(np.sin(np.arctan2(q[0], q[1] + 5) * 3)) ** .3
             brim = np.maximum((np.sqrt((x / 72) ** 2 + ((y - 74) / 78) ** 2) - 1) * 70, np.abs(z - (52 - .0042 * x * x - .10 * (y - 90))) - 2.6)
             brim = np.maximum(brim, 62 - y)
             hat = smooth_min(dome - seam, brim, 5)
-        if style == "toque":
+        if hatted == "toque":
             dome = smooth_max(ellipsoid(q, (0, -8, 40), (87 * self.face.wide, 104, 96)), 26 + .12 * y - z, 5) + 1.0 * np.sin(np.arctan2(q[0], q[1] + 8) * 44)
             cuff = smooth_max(ellipsoid(q, (0, -8, 40), (93 * self.face.wide, 110, 104)), np.abs(z - 44 - .12 * y) - 22, 6) + 1.0 * np.sin(np.arctan2(q[0], q[1] + 8) * 44)
             hat = np.minimum(dome, cuff)
@@ -227,20 +234,14 @@ class Fig:
             s = at["torso"] * band(z, -62, -18, 3) + at["torso"] * band(z, 2, 14, 2) + at["sleeve"] * band(fore, .34, .60, .015) + at["sleeve"] * band(fore, .68, .75, .012)
             s = np.maximum(s, at["torso"] * step(3, -3, digits(x, z - 300, self.k["number"])) * (y < -30))
             s = np.maximum(s, at["torso"] * step(3, -3, digits(x * 2.4, (z - 445) * 2.4, "808")) * (y < -30) * .9)
-            ring = np.sqrt((x / 1.) ** 2 + ((z - 320) * 1.) ** 2)
-            s = np.maximum(s, at["torso"] * (y > 30) * np.maximum(step(82, 78, ring) * step(58, 62, ring), step(3, -3, np.abs(ax - 18) - 9 + np.abs(z - 320) * .0) * step(44, 40, np.abs(z - 320)) + step(3, -3, np.abs(z - 320) - 8) * step(27, 24, ax)))
             s = np.maximum(s, at["torso"] * step(562, 568, z + (np.abs(y) * .1)))
             trim = np.clip(s, 0, 1).astype(np.float32)
         if self.top == "jacket":
             light = light * np.where(at["torso"] & (ax < 5) & (y > 0), .35, 1)
             trim = np.maximum(trim, at["torso"] * band(z, 395, 440, 3) * .9 + at["sleeve"] * band(t, .2, .32, .02) * .9).astype(np.float32)
         if self.top == "hoodie":
-            ring = np.sqrt(x ** 2 + (z - 335) ** 2)  # a plain crest: letters this small only make dashes
-            trim = np.maximum(trim, at["torso"] * (y > 30) * step(78, 74, ring) * np.maximum(step(60, 64, ring), step(46, 42, np.abs(x) + np.abs(z - 335)))).astype(np.float32)
+            # (The crest is the team's own, put on by the shader.)
             light = light * np.where(at["torso"] & (np.abs(ax - 24) < 3.5) & (y > 0) & (z > 380) & (z < 520), 1.6, 1)
-        if self.top == "tee":
-            ring = np.sqrt(x ** 2 + (z - 320) ** 2)
-            trim = np.maximum(trim, at["torso"] * (y > 30) * step(74, 70, ring) * (.4 + .6 * step(48, 52, ring))).astype(np.float32)
         if self.k.get("scarf"):
             q = (np.abs(x), y, z)
             wrap = np.minimum(rope(q, [(0, 74, 545, 24), (56, 48, 556, 24), (80, -20, 568, 24), (44, -74, 574, 24), (0, -86, 575, 24)], 8), rod(p, (28, 92, 535), (36, 142, 330), 17, 24))
@@ -263,7 +264,7 @@ class Fig:
         hat = near == 2
         if self.k["hair"] == "cap":
             trim = np.where(hat & ((np.sqrt(q[0] ** 2 + ((z - 78) * 1.1) ** 2) < 24) & (y > 40) | (y > 84) & (z < 62)), 1., trim).astype(np.float32)
-        if self.k["hair"] == "toque":
+        if self.k.get("hat", self.k["hair"]) == "toque":
             trim = np.where(hat & ((np.abs(z - 44 - .12 * y) < 22) | (z > 128)), 1., trim).astype(np.float32)
         # The face: eyes, brows, lips, and what's left of a shave.
         up, down, u = H.lid_lines(x, self.face)
@@ -271,13 +272,13 @@ class Fig:
         front = step(60, 66, y)
         eye = step(-.6, .8, np.minimum(np.minimum(up - (z - ez), (z - ez) - down), 15.5 - np.abs(x - ex))) * front * skin
         iris = step(5.9, 5.0, np.sqrt((x - ex) ** 2 + (z - ez - .4) ** 2))
-        light = np.where(eye > .5, 1.9 - 1.6 * iris, light)
+        light = np.where(eye > .5, 1.05 - .85 * iris, light)
         lash = bump((z - ez - up) / 2.6) * step(16.5, 14.5, np.abs(x - ex)) * front
         light = light * (1 - .75 * lash * skin)
         brow = bump((z - H.brow_at(x, self.face)) / 5.0) * step(9, 14, x) * step(54, 46, x) * front * skin
         hair = np.maximum(hair, .8 * brow)
         lips = step(1.4, .2, more["lips"]) * step(79, 85, y) * step(31, 26, x)
-        light = light * (1 - .32 * lips * skin)
+        light = light * (1 - .12 * lips * skin)
         light = light * (1 - .55 * step(1, -2, more["hole"]) * skin)
         zl = -72.5 - self.face.long * .5
         light = light * (1 - .55 * step(1.6, .4, np.abs(z - zl + 1)) * step(27, 24, x) * step(80, 86, y) * skin)
@@ -286,6 +287,10 @@ class Fig:
         # Skin isn't one colour: warmer cheeks and nose come out a touch darker.
         light = light * (1 - .10 * np.exp(-((x - 40) / 17) ** 2 - ((z + 34) / 15) ** 2) * step(20, 50, y) * skin)
         skin = np.clip(skin - np.where(near == 0, hair, 0), 0, 1)
+        flush = .22 * np.exp(-((x - 40) / 18) ** 2 - ((z + 32) / 17) ** 2) * step(20, 50, y) + .30 * np.exp(-(x / 13) ** 2 - ((z + 34) / 13) ** 2) * step(84, 96, y) + .26 * step(70, 78, x) * step(26, 14, np.abs(z + 12))
+        flush = np.maximum(flush, .85 * lips) * (near == 0) * (1 - hair)
+        trim = np.where(near == 0, np.clip(flush, 0, 1), trim).astype(np.float32)
+        trim, skin, hair = (np.where(eye > .5, 1, c).astype(np.float32) for c in (trim, skin, hair))
         return trim, skin, hair, np.zeros(x.shape, np.float32), light
 
     # ---- bones: 0 hips, 1 chest, 2 head, 3-4 upper arms (right, left), 5-6 forearms, 7-8 thighs, 9-10 shins
@@ -369,13 +374,28 @@ POSES = [
     ("fist", 1, (-6, 12, -6), (-6, 6, 0), ((.40, .30, .86), (.02, .12, .99)), ((.30, .10, -.94), (-.10, .80, .30))),
     ("fist low", 1, (4, 4, -2), (2, 0, 0), ((.62, .50, .10), (-.10, .34, .92)), ((.30, .10, -.94), (-.10, .80, .20))),
     ("standing", 1, (0, 0, 0), (2, 0, 0), ((.22, .02, -.97), (-.06, .42, -.90)), ((.22, .04, -.97), (-.10, .46, -.88))),
+    # with something in his hands (the last number turns the palm in)
+    ("cup", 0, (-7, 0, 0), (3, 0, 0), ((.20, .34, -.92), (-.30, .94, .12), 80), LAP),
+    ("drink", 0, (-10, 0, 0), (-14, 0, 0), ((.30, .74, -.52), (-.62, .10, .78), 60), LAP),
+    ("phone", 0, (2, 0, 0), (16, 0, 0), ((.12, .62, -.78), (-.42, .66, .62), 70), ((.12, .60, -.80), (-.52, .80, .30), 40)),
+    ("eat", 0, (0, 0, 0), (6, 0, 0), ((.26, .66, -.70), (-.66, .10, .74), 40), ((.20, .30, -.95), (-.52, .84, -.10), 60)),
+    ("foam rest", 0, (-5, 0, 0), (3, 0, 0), ((.26, .50, -.83), (.10, .30, .95), 30), LAP),
+    ("sign", 0, (-4, 0, 0), (0, 0, 0), ((.40, .66, .10), (-.12, .20, .97), 60), ((.40, .66, .10), (-.12, .20, .97), 60)),
+    ("sign up", 1, (-4, 0, 0), (0, 0, 0), ((.40, .66, .10), (-.12, .20, .97), 60), ((.40, .66, .10), (-.12, .20, .97), 60)),
+    ("shout", 0, (8, 0, 0), (-4, 0, 0), ((.42, .66, -.62), (-.68, .22, .70), 100), ((.42, .66, -.62), (-.68, .22, .70), 100)),
 ]
 
 
-def matrices(f, pose):
-    """Where each bone takes what hangs from it: figure space in metres (right, up, forwards)."""
+def about(axis, degrees):
+    x, y, z = unit(axis)
+    a = np.radians(degrees)
+    k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+
+
+def frames(f, pose):
+    """How each bone is turned, and where it's put (millimetres, before he's made his own size)."""
     _, stand, chest, head, right, left = pose
-    s = f.k["size"] / 1000
     legs = STANDING if stand else SITTING
     seat = np.array((0, 0, (THIGH + SHIN + 78) if stand else 520 / f.k["size"] * (1 if f.k["size"] > .85 else .97)))
     if stand:
@@ -400,17 +420,168 @@ def matrices(f, pose):
         u = turn(c @ (ARM * flip), np.array(arm[0]) * flip) @ c
         put(3 + k, u, f.shoulder * flip, at(1, f.shoulder * flip))
         lo = turn(u @ (LOWER * flip), np.array(arm[1]) * flip) @ u
+        if len(arm) > 2:
+            lo = about(np.array(arm[1]) * flip, arm[2] * side) @ lo
         put(5 + k, lo, f.elbow * flip, at(3 + k, f.elbow * flip))
         t = turn(hips @ (SIT_THIGH * flip), np.array(legs[0]) * flip) @ hips
         put(7 + k, t, f.hip * flip, at(0, f.hip * flip))
         sh = turn(t @ SIT_SHIN, np.array(legs[1]) * flip) @ t
         put(9 + k, sh, f.knee * flip, at(7 + k, f.knee * flip))
+    return m
+
+
+def matrices(f, pose):
+    """Where each bone takes what hangs from it: figure space in metres (right, up, forwards)."""
+    s = f.k["size"] / 1000
     swap = np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0]], float)
     out = []
-    for r, t in m:
+    for r, t in frames(f, pose):
         rr, tt = swap @ r @ swap, swap @ t * s
         out.append(np.concatenate([rr * f.k["size"], tt[:, None]], 1))
     return np.array(out, np.float32)  # taking metres of a man of size 1 (already swapped) to figure space
+
+
+# ---------------------------------------------------------------- what they hold and wear
+
+# What it's coloured: the shader knows these by number.
+PAPER, TEAM, TRIM, BLACK, SCREEN, POPCORN, BOARD = range(7)
+
+
+class Thing:
+    """Something in a fan's hands, built where it is in a pose and hung on a bone. The shader leaves it out for whoever hasn't one."""
+
+    def __init__(self, f, kind, bone, pose=None):
+        self.kind, self.bone, self.v, self.n, self.u = kind, bone, [], [], []
+        self.m = frames(f, next(p for p in POSES if p[0] == pose)) if pose else None
+
+    def face(self, pts, colour, uv=None, light=1.):
+        pts = [np.array(p, float) for p in pts]
+        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        n = n / (np.linalg.norm(n) + 1e-9)
+        for i in range(1, len(pts) - 1):
+            for j in (0, i, i + 1):
+                self.v.append(pts[j])
+                self.n.append(n)
+                self.u.append((colour + (.02 + .96 * uv[j][0] if uv else .5), uv[j][1] if uv else light))
+
+    def tube(self, a, b, ra, rb, colour, n=10, stripe=None, cap=None, light=1.):
+        a, b = np.array(a, float), np.array(b, float)
+        d = unit(b - a)
+        s = unit(np.cross(d, (.3, .9, .1)))
+        o = np.cross(d, s)
+        ring = lambda c, r: [c + r * (np.cos(t) * s + np.sin(t) * o) for t in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+        p, q = ring(a, ra), ring(b, rb)
+        for i in range(n):
+            j = (i + 1) % n
+            self.face((p[i], p[j], q[j], q[i]), colour if stripe is None or i % 2 else stripe, light=light)
+        self.face(q, colour if cap is None else cap, light=light)
+        self.face(p[::-1], colour, light=.6)
+
+    def slab(self, outline, normal, deep, colour, back=None, uv=None, edge=None):
+        """A flat shape with some thickness; its outline goes round to the left seen from the front."""
+        off = unit(normal) * deep / 2
+        pts = [np.array(p, float) for p in outline]
+        self.face([p + off for p in pts], colour, uv)
+        self.face([p - off for p in pts][::-1], colour if back is None else back)
+        for i in range(len(pts)):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            self.face((a - off, b - off, b + off, a + off), colour if edge is None else edge, light=.8)
+
+    def done(self):
+        """As the meshes want it: places, normals, colours, bones."""
+        v, n, u = np.array(self.v), np.array(self.n), np.array(self.u)
+        if self.m:
+            r, t = self.m[self.bone]
+            v, n = (v - t) @ r, n @ r
+        k = np.zeros((len(v), 3))
+        k[:, 0], k[:, 1] = 20 * self.kind + self.bone, self.bone
+        if self.bone == 2:
+            k[:, 0], k[:, 2] = 20 * self.kind + 1, 1
+        return v[:, [0, 2, 1]] / 1000, n[:, [0, 2, 1]], u, k
+
+
+def palm(f, pose):
+    """The middle of his right palm in a pose, the way out of it, and the way his fingers go."""
+    r, t = frames(f, next(p for p in POSES if p[0] == pose))[5]
+    side = unit(np.cross(LOWER, (0, 0, 1)))
+    out = -unit(np.cross(side, LOWER))
+    return r @ (f.wrist + 48 * LOWER + 13 * out) + t, r @ out, r @ LOWER
+
+
+def things(f, lod):
+    """1 a cup of beer, 2 a phone, 3 popcorn, 4 a foam finger, 5 a sign, 6 glasses."""
+    out, up, n = [], np.array((0, 0, 1.)), 12 if lod == 0 else 7
+    if lod < 2:
+        c = Thing(f, 1, 5, "cup")
+        at, way, _ = palm(f, "cup")
+        way = unit(way * (1, 1, 0))
+        at = at + way * 36
+        c.tube(at - 55 * up, at + 62 * up, 28, 39, PAPER, n, cap=TRIM)
+        c.tube(at - 14 * up, at + 34 * up, 33.5, 37.5, TEAM, n)
+        out.append(c)
+        c = Thing(f, 2, 5, "phone")
+        at, way, along_ = palm(f, "phone")
+        eyes = frames(f, next(p for p in POSES if p[0] == "phone"))[2]
+        to = unit(eyes[0] @ f.skull + eyes[1] - at)
+        high = unit(up - to * (up @ to))
+        right = np.cross(high, to)
+        at = at + unit(along_) * 25 + to * 10
+        c.slab([at - 37 * right - 76 * high, at + 37 * right - 76 * high, at + 37 * right + 76 * high, at - 37 * right + 76 * high], to, 9, BLACK)
+        c.face([at + 5.2 * to + a * right + b * high for a, b in ((-33, -70), (33, -70), (33, 70), (-33, 70))], SCREEN, uv=((0, 0), (1, 0), (1, 1), (0, 1)))
+        out.append(c)
+        c = Thing(f, 3, 0, "lap")
+        r, t = frames(f, POSES[0])[0]
+        at = r @ np.array((0, 175 + f.k["belly"] * .8, 40.)) + t
+        c.tube(at - 75 * up, at + 75 * up, 55, 74, PAPER, 14 if lod == 0 else 8, stripe=TEAM, cap=POPCORN)
+        rng = np.random.default_rng(3)
+        for _ in range(26 if lod == 0 else 9):
+            a, d = rng.uniform(0, 2 * np.pi), 62 * rng.uniform() ** .5
+            o = at + (d * np.cos(a), d * np.sin(a), 80 + 22 * (1 - (d / 66) ** 2))
+            w = rng.uniform(9, 14)
+            tips = [o + w * unit(rng.normal(size=3) + np.array(q)) for q in ((1.6, 0, 0), (-.8, 1.4, 0), (-.8, -1.4, 0), (0, 0, 1.6))]
+            for q in ((0, 1, 3), (1, 2, 3), (2, 0, 3)):
+                c.face([tips[k] for k in q], POPCORN, light=rng.uniform(.8, 1.1))
+        out.append(c)
+    # The foam finger goes over his right hand and stands straight on from his arm.
+    c = Thing(f, 4, 5)
+    d = LOWER
+    side = unit(np.cross(d, (0, 0, 1)))
+    flat = unit(np.cross(side, d))
+    o = f.wrist + 10 * d
+    shape = [(-70, 0), (70, 0), (92, 60), (92, 150), (74, 176), (28, 184), (28, 330), (16, 356), (-8, 356), (-22, 332), (-26, 190), (-62, 178), (-82, 140), (-120, 128), (-124, 96), (-84, 84)]
+    c.slab([o + a * side + b * d for a, b in shape], np.cross(side, d), 62, TEAM, edge=TRIM)
+    c.face([o + a * side + b * d + 32.5 * flat for a, b in ((-60, 30), (74, 30), (74, 164), (-60, 164))], BOARD, uv=((0, 0), (1, 0), (1, 1), (0, 1)))
+    c.face([o + a * side + b * d - 32.5 * flat for a, b in ((74, 30), (-60, 30), (-60, 164), (74, 164))], BOARD, uv=((0, 0), (1, 0), (1, 1), (0, 1)))
+    out.append(c)
+    c = Thing(f, 5, 1, "sign")
+    m = frames(f, next(p for p in POSES if p[0] == "sign"))
+    hands = [m[5 + k][0] @ (f.wrist * (s, 1, 1) + 60 * LOWER * (s, 1, 1)) + m[5 + k][1] for k, s in enumerate((1, -1))]
+    at, tall, wide = (hands[0] + hands[1]) / 2 + (0, 22, 150), 215, 340
+    away = unit((0, 1, .12))
+    high = np.cross(np.array((1., 0, 0)), away)
+    corner = lambda a, b: at + np.array((a * wide, 0, 0)) + b * tall * high
+    # (He faces forwards, so whoever reads it has his right hand on their left.)
+    c.slab([corner(1, -1), corner(-1, -1), corner(-1, 1), corner(1, 1)], away, 6, PAPER)
+    c.slab([corner(a, b) + 4 * away for a, b in ((.96, .72), (-.96, .72), (-.96, .94), (.96, .94))], away, 2, TEAM)
+    c.slab([corner(a, b) + 4 * away for a, b in ((.96, -.94), (-.96, -.94), (-.96, -.72), (.96, -.72))], away, 2, TEAM)
+    q = .60 * tall / wide
+    for mid in (-.62, 0, .62):
+        c.face([corner(mid + a * q, b) + 6 * away for a, b in ((1, -.64), (-1, -.64), (-1, .64), (1, .64))], BOARD, uv=((0, 0), (1, 0), (1, 1), (0, 1)))
+    out.append(c)
+    if lod == 0:
+        c = Thing(f, 6, 2)
+        ex, ey, ez = H.EYE
+        put = lambda x, y, z: f.skull + np.array((x, y, z)) * f.big
+        for s in (-1, 1):
+            rim = [(ex + 21 * np.cos(a) * (1.05 if abs(np.cos(a)) > .5 else 1), 15.5 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)]
+            at = [put(s * x, 96 - .010 * x * x, ez + z - 1) for x, z in rim]
+            for i in range(12):
+                a, b = at[i], at[(i + 1) % 12]
+                c.tube(a, b, 1.7, 1.7, BLACK, 4)
+            c.tube(put(s * 53, 68, ez + 2), put(s * 80 * f.face.wide, -8, ez + 1), 1.8, 1.8, BLACK, 4)
+        c.tube(put(-11, 95, ez + 2), put(11, 95, ez + 2), 1.5, 1.5, BLACK, 4)
+        out.append(c)
+    return [t.done() for t in out]
 
 
 # ---------------------------------------------------------------- meshes and sheets
@@ -510,21 +681,21 @@ def painted(f, v, t, uv, n, head):
             dark = np.where((skin > .5) & ((light > 1.3) | (light < .45)) & (np.abs(p[2] - f.skull[2]) < 12), np.maximum(dark, .85), dark)
         zones[ys[s], xs[s]] = np.stack([trim, skin, hair, legs], -1)
         shape[ys[s], xs[s]] = np.concatenate([g * .5 + .5, np.clip(np.clip(dark, .12, 1) * light * .5, 0, 1)[:, None]], 1)
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(3) as pool:
         list(pool.map(some, range(0, len(ys), 6000)))
     return zones, shape
 
 
-LODS = ((760, 1250, 512), (200, 420, 256), (54, 140, 128))
+LODS = ((1700, 2700, 800), (240, 460, 256), (54, 140, 128))
 
 
 def tile(lod, i):
     """Where a figure's sheet goes on the whole one, in spots from the bottom left."""
     if lod == 0:
-        return (i % 4) * 512, (i // 4) * 512
+        return (i % 5) * 800, (i // 5) * 800
     if lod == 1:
-        return 1024 + (i % 4) * 256, 1024 + (i // 4) * 256
-    return (i % 8) * 128, 1536 + (i // 8) * 128
+        return i * 256, 3200
+    return i * 128, 3456
 
 
 def save(name, a):
@@ -539,9 +710,9 @@ def save(name, a):
 def figure(i):
     """One of them: the bytes of his meshes and poses, and his places on the sheets."""
     f, places = Fig(**WHO[i]), []
-    body = mesh_of(f.body, (-520, -230, -900), (520, 640, 640), 8.0, "body")
+    body = mesh_of(f.body, (-520, -230, -900), (520, 640, 640), 6.5, "body")
     c = f.skull
-    skull = mesh_of(f.skull_of, c + (-150, -190, -260), c + (150, 190, 215), 4.0, "skull")
+    skull = mesh_of(f.skull_of, c + (-150, -190, -260), c + (150, 190, 215), 3.0, "skull")
     out = b"".join(matrices(f, p).tobytes() for p in POSES)
     for lod, (hn, bn, size) in enumerate(LODS):
         ox, oy = tile(lod, i)
@@ -566,6 +737,11 @@ def figure(i):
             ts.append(np.asarray(back).ravel().reshape(-1, 3) + base)
             base += len(uniq)
             bpy.data.objects.remove(o)
+        for v, g, u, b in things(f, lod):
+            for l, more in ((vs, v), (ns, g), (us, u), (bs, b)):
+                l.append(more)
+            ts.append(np.arange(len(v)).reshape(-1, 3)[:, ::-1] + base)
+            base += len(v)
         v, g, u, b, t = map(np.concatenate, (vs, ns, us, bs, ts))
         assert len(v) < 65536
         out += struct.pack("<2i", len(v), t.size)
@@ -584,7 +760,7 @@ def main():
         return
     # A few at a time, each in a Blender of its own.
     with tempfile.TemporaryDirectory() as room:
-        jobs = [subprocess.Popen([bpy.app.binary_path, "-b", "--python-use-system-env", "--factory-startup", "-P", os.path.abspath(__file__), "--", room, ",".join(map(str, range(k, len(WHO), 5)))]) for k in range(5)]
+        jobs = [subprocess.Popen([bpy.app.binary_path, "-b", "--python-use-system-env", "--factory-startup", "-P", os.path.abspath(__file__), "--", room, ",".join(map(str, range(k, len(WHO), 8)))]) for k in range(8)]
         assert all(j.wait() == 0 for j in jobs)
         done = [pickle.load(open(os.path.join(room, f"{i}.part"), "rb")) for i in range(len(WHO))]
     zones, shape = np.zeros((SHEET, SHEET, 4), np.float32), np.zeros((SHEET, SHEET, 4), np.float32)

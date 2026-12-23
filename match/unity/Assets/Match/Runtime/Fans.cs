@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// The people in the seats. A dozen figures come from match/art/build_crowd.py, each at three sizes, with the ways they sit,
+    /// The people in the seats. Sixteen figures come from match/art/build_crowd.py, each at three sizes, with the ways they sit,
     /// clap and jump up. Everyone is one of them in clothes and colours of his own: the graphics card bends him, and he's drawn
     /// as finely as he's near.
     /// </summary>
@@ -24,7 +24,7 @@ namespace HockeyGM.Game
             public float Turned, Size, Own;
             public uint Figure, Visitor;
             public uint Shirt, Trim, Skin, Hair;
-            public uint Trousers, A, B, C;
+            public uint Trousers, Held, Glasses, Crest;
         }
 
         private sealed class Cast
@@ -57,7 +57,9 @@ namespace HockeyGM.Game
         public readonly int[] Drawn = new int[3];
 
         /// <summary>Which figure wears what: see WHO in build_crowd.py.</summary>
-        public static readonly string[] Names = { "jersey", "capjersey", "toque", "bald", "hoodie", "longhair", "ponytail", "scarf", "kid", "shaggy" };
+        public static readonly string[] Names = { "jersey", "capjersey", "toque", "bald", "hoodie", "longhair", "ponytail", "scarf", "kid", "shaggy", "bigbeard", "oldman", "teen", "mum", "square", "toquewoman" };
+        /// <summary>What some of them have in their hands: see things() in build_crowd.py.</summary>
+        private const uint Cup = 1, Phone = 2, Popcorn = 3, Finger = 4, Sign = 5;
 
         private static Cast Load()
         {
@@ -128,6 +130,9 @@ namespace HockeyGM.Game
         };
         private static readonly Color[] Trousers = { new Color(0.13f, 0.17f, 0.26f), new Color(0.20f, 0.26f, 0.37f), new Color(0.09f, 0.09f, 0.10f), new Color(0.25f, 0.24f, 0.23f), new Color(0.38f, 0.32f, 0.24f), new Color(0.12f, 0.14f, 0.20f) };
 
+        // How many of each figure there are, out of 1.
+        private static readonly float[] Odds = { 0.12f, 0.10f, 0.07f, 0.05f, 0.08f, 0.08f, 0.06f, 0.05f, 0.06f, 0.05f, 0.07f, 0.04f, 0.05f, 0.05f, 0.05f, 0.02f };
+
         /// <summary>Somebody sits down here, facing <paramref name="ahead"/>.</summary>
         public void Seat(Vector3 at, Vector3 ahead, System.Random rng)
         {
@@ -135,8 +140,9 @@ namespace HockeyGM.Game
             Color Of(Color[] c) => Color.Lerp(c[rng.Next(c.Length)], c[rng.Next(c.Length)], 0.35f * R()) * (0.85f + 0.3f * R());
             var pick = R();
             // Half of them in the team's sweater, a few in the visitors'.
-            var figure = pick < 0.17f ? 0 : pick < 0.30f ? 1 : pick < 0.40f ? 2 : pick < 0.48f ? 3 : pick < 0.60f ? 4 : pick < 0.72f ? 5 : pick < 0.80f ? 6 : pick < 0.87f ? 7 : pick < 0.93f ? 8 : 9;
-            var sweater = figure is 0 or 1 or 5 or 8;
+            var figure = 0;
+            for (var k = 0; k < Odds.Length && pick > Odds[k]; k++) (pick, figure) = (pick - Odds[k], Math.Min(k + 1, Odds.Length - 1));
+            var sweater = figure is 0 or 1 or 5 or 8 or 10 or 13;
             var visitor = R() < (sweater ? 0.09f : 0.03f);
             uint shirt, trim;
             if (visitor) (shirt, trim) = R() < 0.6f ? (Team(3), Packed(new Color(0.85f, 0.85f, 0.86f))) : (Packed(new Color(0.80f, 0.80f, 0.82f)), Team(3));
@@ -150,11 +156,15 @@ namespace HockeyGM.Game
                 };
             else (shirt, trim) = (Packed(Of(Coats)), R() < 0.4f ? Team(0) : Packed(Of(Coats)));
             var skin = SkinOdds[rng.Next(SkinOdds.Length)];
-            var hair = skin >= 3 ? Hairs[rng.Next(2)] : Of(Hairs);
+            var hair = figure == 11 ? Hairs[6] : skin >= 3 ? Hairs[rng.Next(2)] : Of(Hairs);
+            var (has, kid) = (R(), figure == 8);
+            var held = has < 0.13f ? kid ? Popcorn : Cup : has < 0.19f ? Phone : has < 0.24f ? Popcorn : has < (kid ? 0.42f : 0.262f) ? Finger : has < 0.27f ? Sign : 0;
+            if (visitor && held == Sign) held = 0;
             _fans.Add(new Fan
             {
                 At = at, Turned = Mathf.Atan2(ahead.x, ahead.z) + (R() - 0.5f) * 0.16f, Size = 0.95f + 0.09f * R(), Own = R(), Figure = (uint)figure, Visitor = visitor ? 1u : 0u,
                 Shirt = shirt, Trim = trim, Skin = Packed(Skins[skin] * (0.94f + 0.12f * R())), Hair = Packed(hair), Trousers = Packed(Of(Trousers)),
+                Held = held, Glasses = !kid && R() < (figure == 11 ? 0.7f : 0.16f) ? 1u : 0u, Crest = (sweater || figure is 4 or 9 or 12) && ((shirt | trim) >> 24) != 0 ? 1u : 0u,
             });
         }
 
@@ -163,8 +173,17 @@ namespace HockeyGM.Game
         {
             Seat(at, ahead, rng);
             var f = _fans[^1];
+            (f.Held, f.Crest) = (0, 0);
             (f.Figure, f.Shirt, f.Trim, f.Visitor) = ((uint)(rng.NextDouble() < 0.6 ? 3 : 7), Packed(new Color(0.09f, 0.10f, 0.13f)), Packed(new Color(0.55f, 0.56f, 0.6f)), 1);
             _fans[^1] = f;
+        }
+
+        /// <summary>The crests they wear and wave.</summary>
+        public void Dress(Texture? home, Texture? away)
+        {
+            if (_material == null) return;
+            if (home != null) _material.SetTexture("_HomeCrest", home);
+            if (away != null) _material.SetTexture("_AwayCrest", away);
         }
 
         /// <summary>Everybody's in: send them to the graphics card.</summary>

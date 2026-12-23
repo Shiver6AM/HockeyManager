@@ -404,7 +404,7 @@ namespace HockeyGM.Game
             _view = MatchView.Build(m, transform);
             _rink?.Dress(_view.Home.Design);
             _trim?.Dress(m, _view.Home, _view.Away);
-            _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth, _view.Home.Design, _trim?.Named);
+            _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth, _view.Home.Design, _trim?.Named, _view.Away.Design);
             _lens?.Again();
             _curr.Capture(m);
             _prev.CopyFrom(_curr);

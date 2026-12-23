@@ -70,7 +70,7 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Dress the building: the crowd mostly in the home team's colours, some in the visitors', and the home team's words and crest about it.</summary>
-        public void Dress(Color home, Color homeTrim, Color away, TeamDesign? design = null, Texture? words = null)
+        public void Dress(Color home, Color homeTrim, Color away, TeamDesign? design = null, Texture? words = null, TeamDesign? visitors = null)
         {
             Paint(home, homeTrim, away);
             if (words != null)
@@ -80,6 +80,7 @@ namespace HockeyGM.Game
             }
             _banner?.SetColor("_BaseColor", home * 0.8f);
             if (design != null) _crest?.SetTexture("_BaseMap", Designs.Logo(design));
+            GetComponentInChildren<Fans>()?.Dress(design != null ? Designs.Logo(design) : null, visitors != null ? Designs.Logo(visitors) : null);
         }
 
         private static void Paint(Color home, Color trim, Color away)
@@ -299,7 +300,7 @@ namespace HockeyGM.Game
                 }
                 build.Spawn("Stands " + part, transform, m);
             }
-            fans.Ready(Dim * 1.7f);
+            fans.Ready(Dim * 2.0f);
             People = fans.Count;
             halls.Spawn("Ways out", transform, 0.75f, 7, false);
             way.Spawn("Stair lights", transform, Mats.Glow(new Color(1f, 0.82f, 0.55f), 0.55f));
