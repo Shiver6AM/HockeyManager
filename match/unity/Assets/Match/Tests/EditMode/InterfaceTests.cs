@@ -91,7 +91,7 @@ namespace HockeyGM.Game.Tests
                 {
                     goals++;
                     var last = m.GoalEvents[m.GoalEvents.Count - 1];
-                    StringAssert.Contains("GOAL", _ui.Hud.Banner);
+                    StringAssert.Contains("goal", _ui.Hud.Banner);
                     StringAssert.Contains(HudView.Name(m, last.Scorer), _ui.Hud.Banner);
                 }
                 else if (m.PenaltyEvents.Count == p + 1)
@@ -105,7 +105,7 @@ namespace HockeyGM.Game.Tests
             Assert.That(whistles, Is.GreaterThan(0));
             Assert.That(goals, Is.EqualTo(m.GoalEvents.Count));
             Assert.That(Words("bug-score"), Is.EqualTo($"{m.Away.Score}\n{m.Home.Score}"));
-            StringAssert.Contains("FINAL", _ui.Hud.Clock);
+            StringAssert.Contains("Final", _ui.Hud.Clock);
             for (var t = 0; t < 10 && _ui.Screens.Open != Screens.Page.Final; t++) _ui.Tick(1);
             Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Final), "the final box score opens by itself");
             Assert.That(_ui.Root.Query<VisualElement>(className: "star").ToList().Count, Is.EqualTo(3));
@@ -279,7 +279,7 @@ namespace HockeyGM.Game.Tests
             var seen = new System.Collections.Generic.HashSet<string>();
             _app.StepLive(m, new PadState());
             _ui.Hud.Update(_app, 1 / 60f);
-            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("PICK YOUR DRAW"));
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("Pick your draw"));
             CollectionAssert.AreEquivalent(new[] { "PULL BACK", "TIE UP", "SWEEP", "SWEEP" }, Words("draw-name").Split('\n'));
             // From above, you attack up the screen: W goes at him and S pulls it back.
             Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("TIE UP"));
@@ -295,11 +295,11 @@ namespace HockeyGM.Game.Tests
                 var to = view.Linesman.Figure.Root.position - Coords.ToUnity(m.FaceoffSpot);
                 Assert.That(to.magnitude, Is.LessThan(1.2f), "the linesman is at the dot");
             }
-            CollectionAssert.IsSupersetOf(seen, new[] { "WAIT FOR IT", "GO AS IT LANDS" });
+            CollectionAssert.IsSupersetOf(seen, new[] { "Wait for it", "Go as it lands" });
             Assert.That(wide, Is.GreaterThan(3));
             Assert.That(small, Is.LessThan(0.6f));
             _ui.Hud.Update(_app, 1 / 60f);
-            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo(m.Draw.Winner == Side.Home ? "WON THE DRAW" : "LOST THE DRAW"));
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo(m.Draw.Winner == Side.Home ? "Won the draw" : "Lost the draw"));
             StringAssert.StartsWith("0.10 s late", _ui.Hud.DrawNote);
             StringAssert.Contains("tie-up", _ui.Hud.DrawNote);
             for (var t = 0; t < 180 && m.Phase == MatchPhase.Play; t++)
