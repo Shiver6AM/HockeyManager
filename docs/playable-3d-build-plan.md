@@ -431,6 +431,27 @@ and players knock slow pucks out of the air. In the editor shapes bend like text
 The owner expects matches to be played on a gamepad, with mouse and keyboard for the manager's side of the game. A layout like other hockey games', prompts for the device in use,
 menus that work from the pad, and vibration. Mouse and keyboard stay as a second way to play.
 
+### Stage 15.13: Goalies who can be beaten, and players who look like players (done)
+
+From the fourth playtest. Goalies stay on the post facing out with the puck behind them, have to recover from a save, and can lose their net. Skaters have an easy stride and an all-out one,
+hold the stick as players do, and handle the puck and shoot (standing, in stride, first time) as in the clips in `hockey-motion-notes.md`. A hand comes off the stick only for skating all out or for a lane in his own end.
+
+### Stage 15.14: Light, ice, cloth and the building (done)
+
+The art pass the owner asked for: ice that reflects, lamps and a television picture, jerseys with a weave, folds and sewn numbers, faces, a full two-deck building and men on the benches.
+
+### Stage 15.15: Shots that look like shots (done)
+
+From the fifth playtest. Every shot rebuilt as a whole-body motion from slow-motion video: side on, a stride at the net, hips then shoulders then hands, and a held finish. A drawn-back puck still gets a real swing.
+
+### Stage 15.16: The skill stick, as hockey games have it (done)
+
+From the sixth playtest. The right stick is relative to the player, not the screen: left and right handle the puck to his own left and right (the screen's, for the away team), up shoots, down then up is a slap shot, down and let go is a fake.
+
+### Stage 15.17: The toe drag (done)
+
+Asked for by the owner. The right stick rolled around the bottom from his forehand, or clicked in and pulled down, hooks the puck with the toe of the blade and pulls it in to his feet; up from there is a quick shot, never a slap shot.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

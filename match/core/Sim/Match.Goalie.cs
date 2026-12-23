@@ -43,8 +43,8 @@ namespace HockeyGM.Match.Sim
         // ------------------------------------------------------------------ reading the pass
 
         /// <summary>
-        /// What he plays: the puck, or with a pass on its way to a man near the net, somewhere between
-        /// the puck and that man. Good positioning reads it earlier; nerves blunt the read.
+        /// What he plays: the puck, or with a pass on its way to a man near the net, that man: he pushes for where it's
+        /// going, not after it. Good positioning reads it sooner and further; nerves blunt the read.
         /// </summary>
         private Vec2 GoalieRead(PlayerState g)
         {
@@ -67,17 +67,20 @@ namespace HockeyGM.Match.Sim
                 best = along;
                 to = q;
             }
-            return to == null ? puck : puck + (to.Blade - puck) * Anticipation(g);
+            if (to == null) return puck;
+            var read = Anticipation(g);
+            var saw = Puck.LooseTicks * CoreInfo.Dt - (0.18 - 0.14 * read);
+            return puck + (to.Blade - puck) * (read * Math.Max(0, Math.Min(1, saw / 0.08)));
         }
 
         /// <summary>How far ahead of a pass he plays, 0 (follows the puck) to 1 (already on the receiver).</summary>
         public double Anticipation(PlayerState g) =>
-            Math.Min(0.95, (0.1 + 0.6 * ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g))) * Level(g.Side).GoalieRead);
+            Math.Min(0.95, (0.55 + 0.45 * ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g))) * Level(g.Side).GoalieRead);
 
         // ------------------------------------------------------------------ playing the puck
 
         /// <summary>His speed when he leaves the crease for a puck.</summary>
-        public const double GoalieSkate = 5.0;
+        public const double GoalieSkate = 5.0, GoaliePush = 14;
         private readonly List<Vec3> _goaliePath = new List<Vec3>();
 
         /// <summary>The trapezoid behind the net: the only place behind the goal line a goalie may play the puck.</summary>

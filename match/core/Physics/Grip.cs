@@ -5,10 +5,9 @@ using HockeyGM.Match.Sim;
 namespace HockeyGM.Match.Physics
 {
     /// <summary>
-    /// One hand on the stick or two. Players skate most of a shift with only the top hand on it: it's faster and
-    /// better balanced, and a defender's stick reaches further. The second hand comes back when he's in the play:
-    /// carrying the puck, expecting a pass, near a loose puck, battling a man, shooting. Everyone goes by the same
-    /// rules; a person can also hold his stick out in one hand (<see cref="IntentButtons.Reach"/>).
+    /// One hand on the stick or two. Two is the rule. By the owner's word (0.22.0) a hand comes off it for two things: skating
+    /// as hard as he can, and in his own end, to get his stick into a passing lane. A poke, a puck gloved down and holding a
+    /// man off are one-handed by nature. Everyone goes by the same rules; a person can also hold his stick out in one hand (<see cref="IntentButtons.Reach"/>).
     /// </summary>
     public static class Grip
     {
@@ -22,8 +21,10 @@ namespace HockeyGM.Match.Physics
         public const double Sweep = 1.9;
         /// <summary>A puck faster than this, relative to him, is only knocked down by a stick in one hand.</summary>
         public const double OneHandCatch = 9.0;
-        /// <summary>A teammate this near with the puck may pass to him at any moment.</summary>
-        public const double PassRange = 15.0;
+        /// <summary>He's flat out: he has the button down and most of his speed (a share of his best).</summary>
+        public const double FlatOut = 0.6;
+        /// <summary>In his own end he reaches into the lanes of a carrier this near.</summary>
+        public const double LaneRange = 12.0;
         /// <summary>The carrier is his to deal with inside this: stick out in the lane.</summary>
         public const double GapRange = 6.5;
 
@@ -34,35 +35,28 @@ namespace HockeyGM.Match.Physics
             if (p.IsGoalie || p.DownTicks > 0) return false;
             if (p.Action == ActionKind.PokeCheck || p.GloveTicks > 0) return true;
             if (p.Action != ActionKind.None) return false;
-            if (m.Phase == MatchPhase.Stoppage) { now = false; return true; }
             if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout) return false;
             var puck = m.Puck.Position.XY;
-            var speed = p.Velocity.Length;
             var away = Vec2.Distance(p.Position, puck);
+            var flatOut = p.Intent.Has(IntentButtons.Hustle) && p.Velocity.Length > FlatOut * p.Skating.TopSpeed;
             if (m.Puck.Carrier == p.Index)
             {
                 if (p.Intent.Has(IntentButtons.Protect)) return true; // the other arm holds the man off
+                if (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)) return false;
                 now = false;
-                if (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)) { now = true; return false; }
                 // Away on his own in open ice he pushes it ahead of him and runs.
-                return speed > 0.75 * p.Skating.TopSpeed && Nearest(m, p) > 3.5 && p.Position.X * m.AttackSign(p.Side) < 8;
+                return flatOut && Nearest(m, p) > 3.5 && p.Position.X * m.AttackSign(p.Side) < 8;
             }
             if (p.Intent.Has(IntentButtons.Reach)) return true;
             if (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.CallForPuck)) return false;
-            if (m.Puck.Carrier < 0 && away < 7) return false;
+            if (m.Puck.Carrier < 0 && away < 4) return false;
             now = false;
-            if (p.Changing) return true;
-            var ours = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier].Side == p.Side : m.Puck.LastTouch >= 0 && m.Players[m.Puck.LastTouch].Side == p.Side;
-            if (ours)
-            {
-                // Open for a pass, or a long way behind the play getting back into it.
-                return away > PassRange && speed > 2.5;
-            }
-            if (m.Puck.Carrier < 0) return speed > 3.0;
-            if (away < 1.4 || Battling(m, p)) { now = true; return false; } // body to body, or tying a man up in front
-            if (away < GapRange && Facing(p, puck) < 1.3) return true;
-            // Covering someone else: stick on the ice in one hand in a lane, unless he's in front of his net, where a rebound may land.
-            return speed > 3.0 || Vec2.Distance(p.Position, OwnGoal(m, p)) > 6;
+            if (flatOut) return true;
+            // Defending his own end, with the puck in front of him: his stick goes out into the lane. Not body to body, and not in
+            // front of his net, where he ties a man up and a rebound may land.
+            if (m.Puck.Carrier < 0 || m.Players[m.Puck.Carrier].Side == p.Side || puck.X * m.AttackSign(p.Side) > -Sim.Match.ZoneEdge) return false;
+            if (away < 1.4 || Battling(m, p)) { now = true; return false; }
+            return away < LaneRange && Facing(p, puck) < 1.3 && (away < GapRange || Vec2.Distance(p.Position, OwnGoal(m, p)) > 6);
         }
 
         /// <summary>Move the hand on or off, once a tick.</summary>

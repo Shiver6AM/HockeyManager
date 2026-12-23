@@ -39,6 +39,18 @@ namespace HockeyGM.Match.Sim
         /// (<see cref="DrawMove"/>).
         /// </summary>
         Draw = 1 << 12,
+        /// <summary>
+        /// Skating all out (stage 15.13): the only way to his top speed and his hardest strides. It costs him energy, so it's for a
+        /// race, a breakaway or getting back. Otherwise he goes at <see cref="Physics.Skating.Cruise"/> of it.
+        /// </summary>
+        Hustle = 1 << 13,
+        /// <summary>He means to hit the pass on its way to him first time, so his stick goes up now (stage 15.13). Only for the picture: it changes nothing in the match.</summary>
+        Cocked = 1 << 14,
+        /// <summary>
+        /// With <see cref="Stick"/>, a toe drag (stage 15.17): wrists rolled over, the toe of the blade hooked round the far side of
+        /// the puck, pulling it in. The blade comes in at <see cref="Physics.Stick.DragSpeed"/>, and it's no windup.
+        /// </summary>
+        Toe = 1 << 15,
     }
 
     /// <summary>
@@ -103,6 +115,9 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>Loft as 0..1.</summary>
         public double LoftFraction => Loft / 127.0;
+
+        /// <summary>The same with one more button down.</summary>
+        public SkaterIntent With(IntentButtons more) => new SkaterIntent(MoveX, MoveY, AimX, AimY, Buttons | more, Loft, Action);
 
         /// <summary>This intent with an action, aim and loft added (the move and buttons kept).</summary>
         public SkaterIntent WithAction(ActionKind action, Vec2 aim, double loft = 0) =>

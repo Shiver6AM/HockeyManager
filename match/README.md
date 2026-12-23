@@ -248,15 +248,15 @@ and tested headless (`core.tests/ControlTests`).
 | Left button | pass to the teammate nearest the cursor, or into space if nobody is near it; hold for a saucer | poke check; **held, the stick stays out in one hand** (stage 15.7) |
 | Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
 | **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
-| Space / Left Shift / Left Ctrl | body check / protect the puck / skate backward (now X, stage 15) | |
+| Space / Z / X | body check / protect the puck / skate backward | |
+| Left Shift (left stick click) | skate all out; it tires you (stage 15.13) | the same |
 | Q / E or Tab | call for the puck / switch player | |
 | C / B / R / F | stick lift / block / saucer pass / poke | |
 
 **The skill stick.** Holding the middle button locks the cursor and turns the mouse into a
-stick: moving it moves the blade around the skater, up the screen being away from the camera,
-150 pixels (of a 1080-line screen) for full reach. It stays where you leave it, so you can hold
-the puck out wide; letting go of the button returns the blade to the ready spot. On a gamepad the
-right stick does the same (stage 15.12 has what else it does, and the gamepad's buttons).
+stick, 150 pixels (of a 1080-line screen) for a full push. It stays where you leave it, so you can hold
+the puck out wide; letting go of the button returns the blade to the ready spot. On a gamepad it's the
+right stick. What each push does is in the table of stage 15.16, which replaced the first version.
 
 - *Where the blade can go* (`Stick.StickSpot`): anywhere within his reach in front and to the
   forehand, only 75% of it across to the backhand, a little behind the skates, and never through
@@ -265,21 +265,16 @@ right stick does the same (stage 15.12 has what else it does, and the gamepad's 
   is harder to poke (up to 45% less at a full stroke) and the goalie's tracking lags it, but quick
   hands and a puck at the edge of his reach make it wobble more, and a big wobble loses it; good
   `handling` pays less for both.
-- *Shooting:* pull it back beside him and the shot's windup is under way (`PlayerState.Drawback`);
-  a quick stroke forward (5 stick lengths a second) shoots at once. Drawn back a third of a second
-  or more it's a slap shot; a stroke from the backhand side is a backhand. The stroke's speed sets
-  the shot's speed (80 to 100% of what he can do) and lift; a stroke toward the net goes where its
-  line crosses the goal line, kept inside the posts. A slow sweep or a pull back never shoots.
-- *Protecting* (Shift): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
+- *Shooting:* with the puck pulled back beside him the shot's windup is under way (`PlayerState.Drawback`), so
+  the shot off it has only the swing left.
+- *Protecting* (Z): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
   For everyone, a poke can't reach a puck through the carrier's body: the stick catches the man.
 - *Calling for the puck* (Q): the AI carrier rethinks at once and values a pass to you a little
   more (`Decisions.CallBonus`). Over 12 test games a call gets the pass far more often than none.
 
 Why the mouse works this way: a thumbstick springs back to the middle, a mouse doesn't, so the
 stick holds its place and the button is the "let go". The cursor locks while the button is down,
-so the aim spot stays put and a deke never drags the camera's view of the aim. Flicks are
-measured over 4 ticks, fast enough to feel instant and slow enough that a slow, careful drag is
-never mistaken for a shot.
+so the aim spot stays put and a deke never drags the camera's view of the aim.
 
 **Camera and heads-up display.** (The default is now overhead: see the playtest section.) The camera follows a point 30% of the way from the
 puck toward the skater you control, so he stays in the picture. The heads-up display shows the
@@ -520,6 +515,92 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## The toe drag (stage 15.17, core 0.25.0)
+
+Rolling the stick around the bottom used to slide the puck back on a flat blade, and pausing there wound up a slap shot. Now it's a toe drag, done one of two ways:
+
+- *Rolled:* the right stick out to his forehand, then around the bottom along its rim.
+- *Clicked:* the right stick clicked in and pulled down (within `SkillStick.ClickWait`, 0.4 s), from anywhere.
+
+The puck is hooked with the toe of the blade and pulled in at 6 m/s (`Stick.DragSpeed`) to just in front of his feet, where it stays as long as the stick is held down: no windup builds. From there, up is a snap shot from in
+close, on around to his backhand and up is a backhand, and back to the middle carries on handling it. Pulled straight down through the middle, without a click, is a slap shot as before. Rolled from the backhand side the puck comes
+in the same way, off the blade instead of the toe. The Buttons layout keeps protecting the puck on the click, so there it's only rolled. The AI doesn't use it.
+
+`IntentButtons.Toe` tells the core, `PlayerFrame.Toe` the animation. In `SkaterMotion` his wrists roll the stick 105 degrees over, so the blade stands on its toe with the heel up and its face looks back at him, the puck in front of
+it; the top hand comes up and out in front of his chest, elbow down. `ToeDragTests` checks that for both hands, and that nothing jumps going in, coming out or shooting.
+
+## The skill stick, as hockey games have it (stage 15.16, core 0.24.0)
+
+From the sixth playtest: the skill stick was "broken", and should work as EA's NHL games have it. Ours moved the blade to wherever on the rink the stick pointed, so a push up only shot if he happened to be
+facing up the screen, and a shot needed a flick of 5 stick lengths a second. Skating sideways, a push at the net was a deke. Now it's his own stick (`core/View/SkillStick.cs`), whichever way he faces:
+
+| Right stick, with the puck | What he does |
+|---|---|
+| Left, right | handles it to his own left or right, in front of him, as far as it's pushed |
+| Up | shoots, however fast it's pushed: a snap shot from the middle, a wrist shot from out wide on his forehand or off a short pull |
+| Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s); a longer hold leaves less of the swing to come |
+| Out to his backhand, then up | a backhand |
+| Down, then let go | a fake |
+| Rolled around the bottom | a toe drag (stage 15.17) |
+
+- **It's relative to the player, never the screen** (the owner's call): right on the stick is his right even when he's coming down the screen at you, and up is ahead of him. `PadState.Up` says which way the camera had the stick, so that can be undone.
+  Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
+- **One push, one shot:** the stick has to have been down below 0.3 since the last shot, or since he got the puck, so a stick still held up when a pass arrives doesn't fire it.
+- **Aim** is the left stick (or the cursor), exactly as for the shoot button. How hard it goes is down to the shot and the shooter, not how fast the thumb moved; a quicker push lifts it a little more.
+- **One-timer:** up while the pass is on its way, or back to wind up for it. To the side doesn't count.
+- Without the puck his blade follows the stick the same way, and with the stick held out a flick up pokes ahead of him. A flick that throws a hit is the one thing that goes the way it points on the screen: it's aimed at a man, not at a side. The mouse's skill stick (middle button) works the same way as the gamepad's.
+- Not there yet, from EA's list: the special dekes (between the legs, one-handed, the lacrosse move). They need motions of their own.
+- `SkillStickTests.cs` covers each row from every facing. The build's self-check takes slap shots with a pretend gamepad.
+
+## Shots that look like shots (stage 15.15, core 0.23.0)
+
+From the owner's fifth playtest: the shooting was "completely janked". Seen frame by frame, he stood square to the net, feet side by side, and only his arms moved, between three poses with a stop at each.
+
+- **`ShotMotion.cs`** holds each shot as a list of whole-body moments (skates, hips, chest, hands, blade), timed in seconds from when the puck leaves, with one smooth curve through them. The numbers come from
+  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, change its table.
+- **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
+  Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
+- **The blade stays level** through a slap shot or one-timer (`Shots.Level`), and his palms stay over the shaft (`SkaterMotion.Held`). It used to take its angle from the way the shaft leaned, so it turned right over as the stick came up past level.
+- **A puck already drawn back** used to be shot on the same tick, with no swing at all. Now the swing itself is always left (`ActionSpec.Swing`: 8 ticks for a slap shot, 4 for the rest), and held back long enough the stick goes up for a slap shot before he lets go.
+- `ShotTests.cs` checks the shape: side on, hips before shoulders, weight onto the front foot, blade on the puck as it leaves, a held finish, and nothing that jumps. `HockeyGM > Pose gallery` shows every shot in twelve frames from the side and in front.
+
+## Light, ice, cloth and the building (stage 15.14)
+
+Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files.
+
+- **Shaders** (`Assets/Match/Resources/Shaders`, there so a build keeps them; `Mats.Of(name)`): `Gear` for anything worn and most hard things, `Ice`, `Crowd`, `Glass`. `Gear.MadeOf` in
+  `PlayerModel.cs` is the table of what each piece is made of. Weaves, grain, folds and skate marks are worked out in `Feel.cs`. They're laid on in the rest pose, which `Editor/PlayerModels.cs`
+  keeps in mesh channels 2 and 3 when a model is imported, so nothing swims as he moves.
+- **Ice** reflects the rink: `IceMirror` films it from below at half size before each picture, with a renderer that has no corner shading (`Assets/Settings/Mirror_Renderer.asset`).
+- **Light** (`Lens.cs`): one shadow-casting light, four corner lamps, and one picture of the room for shiny things, taken again when the home team changes. The television look (`Resources/Look.asset`)
+  is written by `HockeyGM > Make the look`; change the numbers in `Editor/LookMaker.cs`. Goal replays blur the stands (`Lens.Focus`).
+- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are a few meshes that the crowd shader moves. What hangs from the roof is on the layer
+  `Layers.Rafters`, which a camera above it doesn't draw. The benches and penalty boxes (`RinkTrim.cs`) seat real player models, posed once and drawn as one mesh each.
+- `ArtTests.cs` checks it. On the owner's computer (RTX 4070, 1600 x 900) the self-check went from 523 to 409 frames a second.
+
+## Goalies who can be beaten, and players who look like players (stage 15.13, core 0.22.0)
+
+From the owner's fourth playtest: goalies turned round to look behind their net and slid along a rail, and players handled the puck as if nursing a wound.
+What the video and the reading showed, with links, is in `docs/hockey-motion-notes.md`.
+
+**Goalies** (`Match.Goalie.cs`, `Match.Saves.cs`, `GoalieGear.cs`; `npm run match -- goalies <setups> --goals` says where each goal went in and what he was doing)
+
+- **Puck behind the net:** he's against the post, facing the ice, and follows it with his head. He changes posts when it has clearly gone to the other side.
+- **Nothing is decided beforehand.** He sees a shot after a moment and reads it a little wrong; reflexes and positioning are how soon and how wrong. Then the puck hits him or it doesn't.
+- **A save costs him.** A leg kicked out has to be gathered before he can push or get up, and a push he has started he sees through, wherever the puck goes meanwhile.
+  So rebounds, passes across and fakes find him down, or off his spot.
+- **Alone with him** (`AI/Breakaway.cs`) a man shoots, or shows it on one side and takes it to the other.
+
+**Skaters** (`SkaterMotion.cs`)
+
+- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back.
+- **Hands.** The top hand has the knob, held like a sword; the bottom hand is halfway down, or swings. Two hands are the rule: one comes off for skating all out, or in his own end
+  to put his stick in a passing lane (`Physics/Grip.cs`). Pokes, shielding the puck and gloving one down are one-handed too. When an arm can't get to the shaft the hand slides up it.
+- **On the puck:** standing, a wide base with weight and hands going with it; at speed it's pushed out ahead with few touches. Without it he stands taller and looks around.
+- **Shots:** standing, drawn from behind the back foot, the top hand pushed away from the body so the stick bends, and finished with the stick level at the net. In stride he never stops
+  skating, and it's short and low. A one-timer waits with the blade up (`IntentButtons.Cocked`, for the picture only).
+- `HockeyGM > Pose gallery` has a strip for each.
+
 ## Built for a controller (stage 15.12, core 0.21.0)
 
 Matches are meant for a gamepad; the mouse and keyboard still work, and are what the manager's side of the game (and the team editor) is made for.
@@ -528,7 +609,7 @@ Matches are meant for a gamepad; the mouse and keyboard still work, and are what
   shoots (back, then forward) and, without the puck, hits; RT passes, or picks another man; RB is a saucer pass, or a poke (hold it to keep the stick out); LB protects the puck, or
   lifts a stick; A shoots, X hits, B blocks, Y calls for the puck, LT skates backward. *Buttons* is the first layout, with a button for everything.
 - **What a button means is settled when it's pressed.** A trigger held for a pass that's broken up doesn't jump to another man, and one that picked a man doesn't pass away the puck he gets.
-- **The right stick** also takes a faceoff (flick it the way you want the draw to go as the puck lands) and, pushed while a pass is coming, is the one-timer. The left stick aims a flicked shot.
+- **The right stick** also takes a faceoff (flick it the way you want the draw to go as the puck lands) and, pushed up while a pass is coming, is the one-timer. The left stick aims its shots.
 - **The device in use** (`Device.cs` in Unity) is the one touched last. Only that one plays, and every prompt is for it, with PlayStation names on a PlayStation pad. Before this, a
   mouse lying beside the gamepad aimed its passes and shots. If the gamepad is unplugged the game pauses.
 - **Menus:** every match screen works from the d-pad or left stick, with A and B; the right stick scrolls, going back lands where you were, and left and right change a setting. The end
@@ -645,6 +726,8 @@ them, *Copy code* leaves them out, and the website's checks refuse them. The mas
 Skaters used to keep both hands on the stick all game. Coaches teach the opposite: only the top hand most of the time (faster, better balanced), and the
 second hand back on when he's in the play. `core/Physics/Grip.cs` decides it each tick, the same way for the AI and for people:
 
+*(The rule itself was changed in stage 15.13: two hands unless he's skating all out or reaching into a lane in his own end. What follows is how it was.)*
+
 - **Two hands:** near a loose puck, within 15 m of a teammate who has it (a pass may come), body to body or battling in front of his own net, handling the
   puck in traffic, and for every shot, pass, check, lift and faceoff.
 - **One hand:** poking; checking the carrier from a stick's length away or more, the blade held in the lane toward the puck; backchecking, covering and
@@ -728,7 +811,7 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Looking at it:** the menu HockeyGM > Pose gallery (or `-executeMethod HockeyGM.Game.Editor.PoseGallery.Shoot
   -gallery <folder>`) photographs every motion as a strip of moments.
 - **The check** (`PlayersMoveSmoothlyWithTheStickWhereTheCoreHasIt`, a minute of AI hockey): blade never off the
-  core's by 12 cm, a hand off the shaft in under 2% of frames (0.8%), no skate through the ice, and joints faster
+  core's by 12 cm (18 while the blade hops over a puck he's handling; not counted while he carries the stick his own way), a hand off the shaft in under 2% of frames, no skate through the ice, and joints faster
   than 12 m/s in under 0.05%.
 
 ## Interface and arena (stage 9.5)

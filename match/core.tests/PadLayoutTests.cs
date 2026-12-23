@@ -47,7 +47,7 @@ namespace HockeyGM.Match.Tests
             foreach (PadScheme scheme in Enum.GetValues(typeof(PadScheme)))
                 foreach (PadActs act in Enum.GetValues(typeof(PadActs)))
                 {
-                    if (act == PadActs.None || scheme == PadScheme.Buttons && act == PadActs.Saucer) continue; // there, holding pass is the saucer
+                    if (act == PadActs.None || scheme == PadScheme.Buttons && act is PadActs.Saucer or PadActs.Toe) continue; // there, holding pass is the saucer, and a toe drag is only rolled
                     Assert.True(PadLayout.KeyFor(scheme, act, true) != PadKeys.None || PadLayout.KeyFor(scheme, act, false) != PadKeys.None, $"{act} in {scheme}");
                 }
         }
@@ -73,7 +73,7 @@ namespace HockeyGM.Match.Tests
             for (var t = 0; t < 14 && got == ActionKind.None; t++)
             {
                 var push = way(p) * Math.Min(1, Math.Max(0, (t - 6) / 3.0));
-                got = pad.Produce(m, p.Index, new PadState { StickMode = true, Stick = push, FlickHits = hits, Poke = poke }).Action;
+                got = pad.Produce(m, p.Index, new PadState { StickMode = true, Stick = push, Up = Vec2.FromAngle(p.Facing), FlickHits = hits, Poke = poke }).Action;
                 if (got == ActionKind.PokeCheck && t == 0) got = ActionKind.None; // the poke button's own jab
             }
             return got;

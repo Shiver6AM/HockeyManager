@@ -140,6 +140,7 @@ namespace HockeyGM.Game
 
         private RinkView? _rink;
         private ArenaView? _arena;
+        private Lens? _lens;
         private MatchView? _view;
         private Camera _camera = null!;
         private GameCamera _broadcast = null!;
@@ -184,13 +185,7 @@ namespace HockeyGM.Game
                 sun.type = LightType.Directional;
                 sun.transform.SetParent(transform, false);
             }
-            // The lights over the ice: from high up, so everyone has a short soft shadow.
             var lamp = FindAnyObjectByType<Light>();
-            lamp.intensity = 0.85f;
-            lamp.color = new Color(1f, 0.985f, 0.95f);
-            lamp.shadows = LightShadows.Soft;
-            lamp.shadowStrength = 0.55f;
-            lamp.transform.rotation = Quaternion.Euler(72, 35, 0);
             var cam = Camera.main;
             if (cam == null)
             {
@@ -211,6 +206,8 @@ namespace HockeyGM.Game
                 _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
                 _broadcast.Zoom = Mathf.Clamp(PlayerPrefs.GetFloat("zoom", 1), GameCamera.MinZoom, GameCamera.MaxZoom);
             }
+            _lens = Lens.Build(transform, _camera, lamp);
+            IceMirror.Build(transform, _camera);
             _broadcast.Snap(Vector3.zero);
             _overlay = new GameObject("Debug overlay").AddComponent<DebugOverlay>();
             _overlay.transform.SetParent(transform, false);
@@ -400,9 +397,10 @@ namespace HockeyGM.Game
         private void Show(CoreMatch m)
         {
             _view = MatchView.Build(m, transform);
-            _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth);
             _rink?.Dress(_view.Home.Design);
             _trim?.Dress(m, _view.Home, _view.Away);
+            _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth, _view.Home.Design, _trim?.Named);
+            _lens?.Again();
             _curr.Capture(m);
             _prev.CopyFrom(_curr);
             _accumulator = 0;
@@ -489,6 +487,7 @@ namespace HockeyGM.Game
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _trim?.Show(_replay.Frame ?? _curr, Match, Time.deltaTime);
+                _lens?.Focus(Replaying && !_free.enabled ? Vector3.Distance(_camera.transform.position, _view.Puck.position) : 0);
             }
             Sounds(Time.deltaTime);
         }

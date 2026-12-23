@@ -12,9 +12,8 @@ namespace HockeyGM.Game
     /// <para>Mouse and keyboard: WASD skates (relative to the camera); the cursor on the ice aims passes,
     /// shots and checks. Left button passes (hold for a saucer) or, without the puck, pokes; right
     /// button shoots (hold to draw it back: a long hold is a slap shot) or, without the puck, takes a
-    /// one-timer. Hold the middle button for the skill stick: the cursor locks and the mouse moves the
-    /// blade around the skater (up the screen is away from the camera). Sweep it side to side to
-    /// deke, pull it back to wind up, flick it forward to shoot; without the puck a flick pokes.
+    /// one-timer. Hold the middle button for the skill stick: the cursor locks and the mouse moves it.
+    /// Side to side handles the puck, back winds up, up shoots; without the puck a flick pokes.
     /// Space body check, Left Shift protect the puck, X or Left Ctrl skate backward, Q call for the puck,
     /// E or Tab switch player, C stick lift, B block, R saucer pass, F poke. Either poke button held down keeps the stick out in one hand.</para>
     /// <para>Gamepad: the left stick skates and aims, the right one is the skill stick, and what the buttons do is in
@@ -31,7 +30,7 @@ namespace HockeyGM.Game
         public bool Puck, Receiving;
 
         /// <summary>Presses that count even if they came and went between two ticks.</summary>
-        private const PadActs Presses = PadActs.Shoot | PadActs.Pass | PadActs.Saucer | PadActs.Check | PadActs.Poke | PadActs.Lift | PadActs.Block;
+        private const PadActs Presses = PadActs.Shoot | PadActs.Pass | PadActs.Saucer | PadActs.Check | PadActs.Poke | PadActs.Lift | PadActs.Block | PadActs.Toe;
 
         private RawPad _now;
         private PadActs _latched, _spent;
@@ -81,9 +80,11 @@ namespace HockeyGM.Game
                 AimAt = _now.AimAt,
                 StickMode = _now.StickMode,
                 Stick = _now.StickMode ? Coords.StickToRink(_now.Stick, camera.transform) : Vec2.Zero,
+                Up = Coords.StickToRink(Vector2.up, camera.transform),
                 FlickHits = _now.FlickHits,
                 Backskate = On(PadActs.Backskate),
                 Protect = On(PadActs.Protect),
+                Hustle = On(PadActs.Hustle),
                 CallForPuck = On(PadActs.Call),
                 Shoot = On(PadActs.Shoot),
                 Pass = On(PadActs.Pass),
@@ -92,6 +93,7 @@ namespace HockeyGM.Game
                 Poke = On(PadActs.Poke),
                 Lift = On(PadActs.Lift),
                 Block = On(PadActs.Block),
+                Toe = On(PadActs.Toe),
             };
             _latched = PadActs.None;
             return s;
@@ -111,8 +113,11 @@ namespace HockeyGM.Game
             var r = new RawPad { Move = Vector2.ClampMagnitude(pad.leftStick.ReadValue(), 1), FlickHits = Layout.FlickHits };
             r.Acts = Layout.Read(Device.Keys(pad), Puck, out var pressed);
             SwitchPressed |= (pressed & PadActs.Switch) != 0;
+            // One click and he skates all out until the stick is eased off.
+            r.Acts &= ~PadActs.Hustle;
+            if (Layout.Hustles((pressed & PadActs.Hustle) != 0, r.Move.magnitude)) r.Acts |= PadActs.Hustle;
             var stick = Vector2.ClampMagnitude(pad.rightStick.ReadValue(), 1);
-            if (Layout.Swings(stick.magnitude, Receiving)) r.Acts |= PadActs.Shoot;
+            if (Layout.Swings(Mathf.Abs(stick.y), Receiving)) r.Acts |= PadActs.Shoot;
             else if (stick.magnitude > 0.15f) (r.StickMode, r.Stick) = (true, stick);
             return r;
         }
@@ -135,7 +140,8 @@ namespace HockeyGM.Game
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) k.x -= 1;
                 if (k.sqrMagnitude > 0) r.Move = k.normalized;
                 Add(kb.spaceKey.isPressed, PadActs.Check);
-                Add(kb.leftShiftKey.isPressed, PadActs.Protect);
+                Add(kb.leftShiftKey.isPressed, PadActs.Hustle);
+                Add(kb.zKey.isPressed, PadActs.Protect);
                 // (Not Ctrl in a browser: Ctrl and W closes the page.)
                 Add(kb.xKey.isPressed || (Site.Here == null && kb.leftCtrlKey.isPressed), PadActs.Backskate);
                 Add(kb.qKey.isPressed, PadActs.Call);

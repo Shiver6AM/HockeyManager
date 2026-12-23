@@ -42,6 +42,9 @@ namespace HockeyGM.Match.View
         Protect = 256,
         Call = 512,
         Switch = 1024,
+        Hustle = 2048,
+        /// <summary>Hook the puck with the toe of the blade, to drag it in.</summary>
+        Toe = 4096,
     }
 
     public enum PadScheme
@@ -71,6 +74,8 @@ namespace HockeyGM.Match.View
                 (PadKeys.X, PadActs.Check, PadActs.Check),
                 (PadKeys.B, PadActs.None, PadActs.Block),
                 (PadKeys.Y, PadActs.Call, PadActs.Call),
+                (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
+                (PadKeys.RightStick, PadActs.Toe, PadActs.None),
             },
             new[]
             {
@@ -82,7 +87,8 @@ namespace HockeyGM.Match.View
                 (PadKeys.LB, PadActs.Lift, PadActs.Lift),
                 (PadKeys.RB, PadActs.Switch, PadActs.Switch),
                 (PadKeys.LT, PadActs.Backskate, PadActs.Backskate),
-                (PadKeys.LeftStick, PadActs.Protect, PadActs.Protect),
+                (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
+                (PadKeys.RightStick, PadActs.Protect, PadActs.Protect),
                 (PadKeys.Down, PadActs.Block, PadActs.Block),
             },
         };
@@ -94,14 +100,14 @@ namespace HockeyGM.Match.View
 
         private readonly Dictionary<PadKeys, PadActs> _held = new Dictionary<PadKeys, PadActs>();
         private PadKeys _spent;
-        private bool _stickUp = true;
+        private bool _stickUp = true, _hustling;
 
         /// <summary>A menu was up: whatever is still held doesn't count until it's pressed again.</summary>
         public void Release(PadKeys held = (PadKeys)~0)
         {
             _held.Clear();
             _spent = held;
-            _stickUp = false;
+            _stickUp = _hustling = false;
         }
 
         /// <summary>
@@ -133,14 +139,25 @@ namespace HockeyGM.Match.View
         }
 
         /// <summary>
-        /// While a pass is on its way to him, a fresh push of the right stick asks for the one-timer. Call it every frame with
-        /// how far the stick is pushed.
+        /// While a pass is on its way to him, a fresh push of the right stick asks for the one-timer: up, or back to wind up for it (to
+        /// the side is only handling). Call it every frame with how far up or back the stick is.
         /// </summary>
         public bool Swings(double push, bool receiving)
         {
             if (!receiving) _stickUp = push < 0.4; // held since before the pass: not a swing
             else if (push < 0.4) _stickUp = true;
             return receiving && _stickUp && push > 0.7;
+        }
+
+        /// <summary>
+        /// One click of the left stick and he skates all out until the stick is eased off. Nobody can hold a stick clicked in
+        /// and steer with it. Call it every frame with how far the stick is pushed.
+        /// </summary>
+        public bool Hustles(bool clicked, double push)
+        {
+            if (push < 0.6) _hustling = false;
+            else if (clicked) _hustling = true;
+            return _hustling;
         }
 
         /// <summary>The button for this, for a man with the puck or one without; None if it has none.</summary>

@@ -583,13 +583,19 @@ namespace HockeyGM.Game
         private static readonly (string What, string Mouse, string Pad, PadActs Act)[] Keys =
         {
             ("Skate and aim", "W A S D, and the cursor aims", "Left stick", PadActs.None),
-            ("Skill stick: handle the puck", "Hold middle button, move mouse", "Right stick", PadActs.None),
-            ("Shoot off the skill stick", "Pull back, flick forward", "Right stick back, then forward", PadActs.None),
+            ("Skate all out (tires him)", "Hold Left Shift", "", PadActs.Hustle),
+            ("Handle the puck (his left and right)", "Hold middle button, move mouse", "Right stick, left and right", PadActs.None),
+            ("Snap or wrist shot", "Middle button, mouse up", "Right stick up", PadActs.None),
+            ("Slap shot", "Middle button, mouse down, then up", "Right stick down, then up", PadActs.None),
+            ("Backhand", "Middle button, to his backhand, then up", "Right stick to his backhand, then up", PadActs.None),
+            ("Toe drag", "Middle button, forehand, roll it down", "Right stick to his forehand, roll it down", PadActs.None),
+            ("Toe drag and shoot", "The same, then up", "then down, then up", PadActs.Toe),
+            ("Fake a shot", "Middle button, mouse down, let go", "Right stick down, then let go", PadActs.None),
             ("Shoot (hold: slap shot)", "Right button", "", PadActs.Shoot),
-            ("One-timer", "Right button as the pass comes", "Push the right stick as the pass comes", PadActs.None),
+            ("One-timer", "Right button as the pass comes", "Right stick up as the pass comes", PadActs.None),
             ("Pass (hold: saucer)", "Left button", "", PadActs.Pass),
             ("Saucer pass", "R", "", PadActs.Saucer),
-            ("Protect the puck", "Left Shift", "", PadActs.Protect),
+            ("Protect the puck", "Z", "", PadActs.Protect),
             ("Switch player", "E or Tab", "", PadActs.Switch),
             ("Body check", "Space", "", PadActs.Check),
             ("Poke check", "Left button or F", "", PadActs.Poke),
@@ -628,10 +634,11 @@ namespace HockeyGM.Game
                 head.Text("Mouse and keyboard", "cell key");
                 foreach (var (what, mouse, words, act) in Keys)
                 {
+                    var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
+                    if (act == PadActs.Toe && with == PadKeys.None) continue; // a layout with another use for that click
                     var row = table.Box("row");
                     row.Text(what, "cell wide");
                     var pad = row.Box("cell-pad");
-                    var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
                     if (act != PadActs.None && (with != PadKeys.None || without != PadKeys.None))
                     {
                         pad.Cap(with != PadKeys.None ? with : without);

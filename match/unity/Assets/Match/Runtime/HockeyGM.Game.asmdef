@@ -4,7 +4,9 @@
     "references": [
         "HockeyGM.Match",
         "HockeyGM.Season",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

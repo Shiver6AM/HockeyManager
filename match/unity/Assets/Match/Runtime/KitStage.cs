@@ -43,7 +43,7 @@ namespace HockeyGM.Game
                 _men[k] = new SkaterFigure(k == 0 ? "Skater" : "Goalie", k == 1, 1, 1.85f, 0.45f, _root.transform, null);
                 _men[k].Label.gameObject.SetActive(false);
             }
-            var floor = Shapes.Primitive(PrimitiveType.Cylinder, "Ice", _root.transform, Mats.Solid(new Color(0.5f, 0.57f, 0.66f)));
+            var floor = Shapes.Primitive(PrimitiveType.Cylinder, "Ice", _root.transform, Mats.Hard(new Color(0.42f, 0.48f, 0.57f), 0.82f));
             floor.transform.localPosition = new Vector3(0, -0.05f, 0);
             floor.transform.localScale = new Vector3(14, 0.05f, 14);
             Picture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4, name = "Kit stage" };
@@ -55,6 +55,7 @@ namespace HockeyGM.Game
             _camera.farClipPlane = 30;
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.075f, 0.105f, 0.17f);
+            Lens.Television(_camera);
             Step(0.001f);
         }
 

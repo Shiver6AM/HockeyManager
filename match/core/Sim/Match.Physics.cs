@@ -109,20 +109,17 @@ namespace HockeyGM.Match.Sim
             var aim = p.Intent.Aim;
             p.ActionAim = aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
             p.ActionLoft = p.Intent.LoftFraction;
-            // A puck already drawn back is windup done: a flick off the drawback goes at once.
+            // A puck already drawn back is windup done: a flick off the drawback has only the swing left.
             if (spec.IsShot && spec.NeedsPuck && p.Drawback > 0)
             {
-                var done = Math.Min(spec.Windup, p.Drawback);
+                p.ActionTicks = spec.Windup - spec.Until(p.Drawback);
                 p.Drawback = 0;
                 p.DrawbackGrace = 0;
-                if (done >= spec.Windup)
-                {
-                    p.ActionPhase = ActionPhase.Release;
-                    Launch(p, spec);
-                }
-                else p.ActionTicks = done;
             }
         }
+
+        /// <summary>The share of a shot's speed a man right on the shooter takes off it.</summary>
+        public const double RushedSpeed = 0.2;
 
         /// <summary>Top speed while protecting the puck.</summary>
         public const double ProtectSpeed = 0.7;
@@ -141,8 +138,7 @@ namespace HockeyGM.Match.Sim
             var dir = p.ActionAim.Normalized();
             var power = Math.Min(1, p.ActionAim.Length);
             var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
-            // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
-            if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
+            if (spec.IsShot && spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
             var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1);
@@ -419,15 +415,7 @@ namespace HockeyGM.Match.Sim
             }
             if (struck >= 0)
             {
-                var stopped = Shot.Active && Shot.OnNet && !Shot.Beats && Puck.InNet && Shot.Side != _players[gear[struck].Player].Side;
-                if (stopped) MakeSave(_players[gear[struck].Player]); // off the edge of his gear and over the line in the one tick: he got enough of it
-                else OffTheGoalie(gear[struck], into);
-            }
-            // A shot the goalie was going to save that got to the line in one tick: he saves it there.
-            if (Puck.InNet && Shot.Active && Shot.OnNet && !Shot.Beats && GoalieFacing(Shot.Side) is PlayerState saver)
-            {
-                Puck.InNet = false;
-                MakeSave(saver);
+                if (!Puck.InNet) OffTheGoalie(gear[struck], into); // off him and in is in
             }
             var outOfPlay = (LastPuckContact & PuckContact.OutOfPlay) != 0;
             var deflected = hit >= 0 || (LastPuckContact & (PuckContact.Boards | PuckContact.Glass | PuckContact.Post | PuckContact.Crossbar | PuckContact.NetOutside | PuckContact.Body | PuckContact.Gear)) != 0;
@@ -528,7 +516,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>How much wilder a shot is than a pass by the same hands.</summary>
         public const double ShotError = 1.5;
         /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
-        public const double ShotBodyWidth = 1.8;
+        public const double ShotBodyWidth = 1.32;
 
         /// <summary>His own side's shot he gets out of the way of: he's there to be seen past, not to block it.</summary>
         public const double OwnShotWidth = 0.45;
@@ -589,13 +577,7 @@ namespace HockeyGM.Match.Sim
         public double WobbleAmplitude(PlayerState c)
         {
             var speedFrac = Math.Min(1.2, c.Velocity.Length / c.Skating.TopSpeed);
-            var pressure = 0.0;
-            foreach (var q in _players)
-            {
-                if (!q.OnIce || q.Side == c.Side || q.IsGoalie || q.DownTicks > 0) continue;
-                var d = Math.Min(Vec2.Distance(q.Blade, Puck.Position.XY), Vec2.Distance(q.Position, Puck.Position.XY));
-                pressure = Math.Max(pressure, Math.Max(0, Math.Min(1, 1 - d / 2.5)));
-            }
+            var pressure = Busy(c);
             var handling = ActionSpec.Scale(c.Setup.Skater?.Handling ?? 50);
             var amp = 0.03 + 0.08 * speedFrac + 0.10 * pressure;
             if (c.Intent.Has(IntentButtons.Stick))
@@ -607,6 +589,25 @@ namespace HockeyGM.Match.Sim
             if (c.Intent.Has(IntentButtons.Protect)) amp *= 0.7;
             return amp * (1.15 - 0.7 * handling);
         }
+
+        /// <summary>How close the other team is to the carrier's puck: 0 with nobody within a couple of sticks, 1 on it.</summary>
+        public double Busy(PlayerState c)
+        {
+            var pressure = 0.0;
+            foreach (var q in _players)
+            {
+                if (!q.OnIce || q.Side == c.Side || q.IsGoalie || q.DownTicks > 0) continue;
+                var d = Math.Min(Vec2.Distance(q.Blade, Puck.Position.XY), Vec2.Distance(q.Position, Puck.Position.XY));
+                pressure = Math.Max(pressure, Math.Max(0, Math.Min(1, 1 - d / 2.5)));
+            }
+            return pressure;
+        }
+
+        /// <summary>What an ordinary stretch of a shift takes out of him, and skating all out, as shares of the usual drain.</summary>
+        public const double EasyDrain = 0.75, HustleDrain = 2.0;
+
+        /// <summary>He's skating all out, and going somewhere.</summary>
+        public static bool Hustling(PlayerState p) => p.Intent.Has(IntentButtons.Hustle) && p.Intent.Move.Length > 0.5 && p.DownTicks == 0;
 
         /// <summary>A skater who loses the puck can't get his stick back on it at once.</summary>
         public const int FumbleTicks = 20;

@@ -45,13 +45,13 @@ namespace HockeyGM.Match.AI
         public const double HoldCost = 0.002;
 
         /// <summary>What a shot costs in possession given up (most shots end the possession).</summary>
-        public const double ShotGivesUp = 0.0155;
+        public const double ShotGivesUp = 0.0145;
 
         /// <summary>
         /// What taking the shot now costs over and above that: he'd rather carry it closer than shoot
         /// from where he is (a spot's worth still counts the shot he could take there at the lower cost).
         /// </summary>
-        public const double ShootNowCost = 0.019;
+        public const double ShootNowCost = 0.018;
 
         // The slot (from the owner's playtest: carriers skated in between the hashmarks, stopped, and passed
         // it off). There's nowhere better to carry it to, so the shot is the play, and at once.
@@ -149,7 +149,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(at, net);
             if (u < RinkGeometry.BlueLineX || dist > 22 || angle > 1.3) return advance;
             // In the zone: about the shot he could take from there, plus a little for what he could still make of it.
-            var q = Judged(ShotQuality.Chance(dist, angle, 36, 0, 0, false, holder.Setup.Skater?.Shooting ?? 50, 60, 60));
+            var q = Judged(ShotQuality.Chance(dist, angle, 31, 0, 0, false, holder.Setup.Skater?.Shooting ?? 50, 60, 60));
             return advance + Math.Max(0, q * Accuracy(holder, dist, angle) - ShotGivesUp) + 0.003;
         }
 
@@ -164,7 +164,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(at, net);
             if (!g.OnIce || dist > 14 || angle > 1.2) return 0;
             var off = Math.Max(0, Vec2.Distance(m.GoalieSpot(g, at), g.Position) - 2.5 * flight);
-            var still = ShotQuality.Chance(dist, angle, 36, 0, 0, false, to.Setup.Skater?.Shooting ?? 50, 60, 60);
+            var still = ShotQuality.Chance(dist, angle, 31, 0, 0, false, to.Setup.Skater?.Shooting ?? 50, 60, 60);
             return Judged(still * ShotQuality.Lateral * Math.Min(1, off / 1.2)) * Accuracy(to, dist, angle);
         }
 
@@ -216,7 +216,7 @@ namespace HockeyGM.Match.AI
         public static Vec2 ReleasePoint(PlayerState p, ActionKind kind)
         {
             var spec = ActionSpec.Of(kind);
-            var windup = spec.IsShot && spec.NeedsPuck ? Math.Max(0, spec.Windup - p.Drawback) : spec.Windup;
+            var windup = spec.Until(p.Drawback);
             return RinkGeometry.ClampInside(p.Blade + p.Velocity * ((windup + 1) * CoreInfo.Dt * 0.92), 0.2);
         }
 
@@ -239,9 +239,9 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>A one-timer is on when it's at least this good a chance: a quick shot before the goalie is set.</summary>
-        public const double OneTimerWorth = 0.045;
+        public const double OneTimerWorth = 0.07;
         /// <summary>At even strength there's less time and a miss goes the other way: only from closer in.</summary>
-        public const double OneTimerWorthEven = 0.07;
+        public const double OneTimerWorthEven = 0.10;
 
         /// <summary>The chance (at the level choices are judged at) of a one-timer from here, now, with the goalie still coming across.</summary>
         public static double OneTimerValue(Sim.Match m, PlayerState p)
@@ -375,8 +375,10 @@ namespace HockeyGM.Match.AI
             // "side" is left/right of the shooter's view; turn it into the net's y.
             var leftOfView = new Vec2(-toNet.Y, toNet.X).Normalized();
             var y = Math.Sign(leftOfView.Y * side) * 0.65;
-            var high = rng.Chance(0.45);
-            var z = high ? 0.85 : 0.15;
+            // A goalie on his knees has the ice covered: over him, if he's near enough to pick it.
+            var down = g.OnIce && (g.Keeper.Down > 0.4 || g.Keeper.Guess == 1);
+            var high = rng.Chance(down ? 0.8 : toNet.Length < 7 ? 0.55 : 0.45);
+            var z = high ? down ? 0.98 : 0.88 : 0.15;
             var target = new Vec2(net.GoalCentre.X, y);
             var spec = ActionSpec.Of(kind);
             var speed = spec.ShotSpeed(p.Setup.Skater, p.Energy);

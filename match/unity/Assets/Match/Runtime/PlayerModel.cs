@@ -191,61 +191,186 @@ namespace HockeyGM.Game
             return Quaternion.LookRotation(to, side) * Quaternion.Inverse(Quaternion.LookRotation(rest, Vector3.ProjectOnPlane(Vector3.forward, rest)));
         }
 
+        /// <summary>The length the skater's stick is modelled at.</summary>
+        private const float StickMade = 1.36f;
+
         /// <summary>
         /// Lay the stick from the butt end to the heel of the blade; the blade runs on from the heel the way the
-        /// shaft is leaning. <paramref name="hand"/>: +1 shoots left, -1 right (which way the blade curves).
+        /// shaft is leaning. That's right on the ice, but it turns the blade right over as the shaft comes up past level: for a
+        /// stick that goes up there, give <paramref name="toe"/>. <paramref name="hand"/>: +1 shoots left, -1 right (which way the blade curves).
         /// </summary>
-        public void LayStick(Vector3 butt, Vector3 heel, int hand)
+        public void LayStick(Vector3 butt, Vector3 heel, int hand, Vector3? toe = null)
         {
             var shaft = (heel - butt).normalized;
+            LayStick(butt, shaft, hand, toe is Vector3 t ? Vector3.ProjectOnPlane(t, shaft).normalized : ToeOnIce(shaft));
+        }
+
+        /// <summary>Which way the toe is off the shaft (square to it) with the blade on the ice.</summary>
+        public static Vector3 ToeOnIce(Vector3 shaft)
+        {
             var toe = Vector3.ProjectOnPlane(new Vector3(shaft.x, 0, shaft.z), shaft);
             if (toe.sqrMagnitude < 1e-6f) toe = Vector3.ProjectOnPlane(Vector3.forward, shaft);
-            toe.Normalize();
+            return toe.normalized;
+        }
+
+        private void LayStick(Vector3 butt, Vector3 shaft, int hand, Vector3 toe)
+        {
             // The model's shaft runs along +z and its blade toward -x.
             Stick.localRotation = Quaternion.LookRotation(shaft, Vector3.Cross(shaft, -toe));
             Stick.localPosition = butt;
-            Stick.localScale = new Vector3(1, hand, 1);
+            Stick.localScale = new Vector3(1, hand, Goalie ? 1 : SkaterMotion.StickLength / StickMade);
+        }
+
+        private sealed class Bent
+        {
+            public MeshFilter On = null!;
+            public Mesh Straight = null!, Own = null!;
+            public Vector3[] At = null!, Now = null!;
+            /// <summary>How far down the shaft each point is, as its share of the bend.</summary>
+            public float[] Share = null!;
+        }
+
+        private Bent[]? _bent;
+        private bool _bowed;
+
+        /// <summary>The share of the bend at this part of the way from the butt to the heel: none at either end.</summary>
+        public static float BowAt(float along) => along <= 0 || along >= 1 ? 0 : Mathf.Pow(Mathf.Sin(along * Mathf.PI), 1.4f);
+
+        /// <summary>Bend the shaft: its middle this far out of line (in his own space), the butt and the blade where they are.</summary>
+        public void Bow(Vector3 bow)
+        {
+            var bowed = bow.sqrMagnitude > 1e-5f;
+            if (!bowed && !_bowed) return;
+            _bowed = bowed;
+            if (_bent == null)
+            {
+                var all = new List<Bent>();
+                foreach (var f in Stick.GetComponentsInChildren<MeshFilter>())
+                {
+                    var b = new Bent { On = f, Straight = f.sharedMesh, Own = UnityEngine.Object.Instantiate(f.sharedMesh) };
+                    b.Own.MarkDynamic();
+                    b.At = b.Straight.vertices;
+                    b.Now = new Vector3[b.At.Length];
+                    b.Share = new float[b.At.Length];
+                    for (var i = 0; i < b.At.Length; i++) b.Share[i] = BowAt(Stick.InverseTransformPoint(f.transform.TransformPoint(b.At[i])).z / StickMade);
+                    all.Add(b);
+                }
+                _bent = all.ToArray();
+            }
+            foreach (var b in _bent)
+            {
+                b.On.sharedMesh = bowed ? b.Own : b.Straight;
+                if (!bowed) continue;
+                var by = b.On.transform.InverseTransformVector(Root.TransformVector(bow));
+                for (var i = 0; i < b.At.Length; i++) b.Now[i] = b.At[i] + by * b.Share[i];
+                b.Own.vertices = b.Now;
+            }
         }
     }
 
     /// <summary>Materials for gear: what each piece is made of, before anyone colours it.</summary>
     public static class Gear
     {
+        /// <summary>One stuff: how it shines, what it feels like up close, and how it hangs.</summary>
+        private readonly struct Stuff
+        {
+            public readonly float Smooth, Metal, Coat, Fuzz;
+            public readonly Func<Texture2D>? Weave;
+            /// <summary>The weave repeats every this many metres, and is this deep.</summary>
+            public readonly float Size, Deep;
+            /// <summary>The same for its folds.</summary>
+            public readonly float Fold, Creased;
+
+            public Stuff(float smooth, float metal = 0, float coat = 0, float fuzz = 0, Func<Texture2D>? weave = null, float size = 0.03f, float deep = 0, float fold = 0.5f, float creased = 0) =>
+                (Smooth, Metal, Coat, Fuzz, Weave, Size, Deep, Fold, Creased) = (smooth, metal, coat, fuzz, weave, size, deep, fold, creased);
+        }
+
+        private static readonly Stuff Hide = new Stuff(0.38f, fuzz: 0.1f, weave: () => Feel.Leather, size: 0.045f, deep: 0.00045f, fold: 0.35f, creased: 0.0022f),
+            Shell = new Stuff(0.55f, coat: 0.85f), Plastic = new Stuff(0.5f, coat: 0.25f);
+
+        private static (Color, Stuff) MadeOf(string piece) => piece switch
+        {
+            "Skin" => (new Color(0.80f, 0.60f, 0.48f), new Stuff(0.42f, weave: () => Feel.Leather, size: 0.03f, deep: 0.00006f)),
+            "Hair" => (new Color(0.16f, 0.11f, 0.08f), new Stuff(0.35f, fuzz: 0.4f, weave: () => Feel.Rib, size: 0.012f, deep: 0.0011f)),
+            "Lips" => (new Color(0.62f, 0.38f, 0.32f), new Stuff(0.5f)),
+            "Skates" => (new Color(0.05f, 0.05f, 0.06f), new Stuff(0.48f, coat: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0002f)),
+            "Palm" => (new Color(0.06f, 0.05f, 0.05f), Hide),
+            "Holders" => (new Color(0.92f, 0.92f, 0.92f), Plastic),
+            "Eyes" => (new Color(0.93f, 0.93f, 0.92f), new Stuff(0.7f, coat: 0.6f)),
+            "Straps" => (new Color(0.86f, 0.82f, 0.72f), new Stuff(0.15f, fuzz: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0005f)),
+            "Steel" => (new Color(0.80f, 0.82f, 0.85f), new Stuff(0.86f, 1)),
+            "Cage" => (new Color(0.75f, 0.77f, 0.80f), new Stuff(0.74f, 0.9f)),
+            "Stick" => (new Color(0.07f, 0.07f, 0.08f), new Stuff(0.5f, coat: 0.45f)),
+            "Tape" => (new Color(0.90f, 0.90f, 0.88f), new Stuff(0.08f, fuzz: 0.3f, weave: () => Feel.Nylon, size: 0.010f, deep: 0.0005f)),
+            "Helmet" => (new Color(0.12f, 0.12f, 0.13f), Shell),
+            "Mask" => (new Color(0.92f, 0.92f, 0.92f), Shell),
+            "Trim" => (new Color(0.92f, 0.92f, 0.90f), Hide),
+            "Jersey" => (Color.white, new Stuff(0.08f, fuzz: 0.45f, weave: () => Feel.Knit, size: 0.020f, deep: 0.00055f, fold: 0.55f, creased: 0.0125f)),
+            "Socks" => (Color.white, new Stuff(0.10f, fuzz: 0.6f, weave: () => Feel.Rib, size: 0.024f, deep: 0.0008f, fold: 0.30f, creased: 0.0025f)),
+            "Pants" => (Color.white, new Stuff(0.28f, fuzz: 0.25f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.00035f, fold: 0.50f, creased: 0.0085f)),
+            "Pads" => (Color.white, new Stuff(0.45f, coat: 0.12f, weave: () => Feel.Leather, size: 0.07f, deep: 0.0005f, fold: 0.45f, creased: 0.0025f)),
+            _ => (new Color(0.92f, 0.92f, 0.90f), Hide), // gloves, cuffs and rolls, blocker, trapper
+        };
+
         public static Material Make(string piece)
         {
-            var template = Resources.Load<Material>("Materials/" + (piece == "Visor" ? "Clear" : "Solid"));
-            var m = template != null ? new Material(template) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            m.name = piece;
-            var (colour, smooth, metal) = piece switch
+            if (piece == "Visor" && Mats.Of("Glass") is Material glass)
             {
-                "Skin" => (new Color(0.80f, 0.60f, 0.48f), 0.25f, 0f),
-                "Skates" => (new Color(0.05f, 0.05f, 0.06f), 0.45f, 0f),
-                "Palm" => (new Color(0.06f, 0.05f, 0.05f), 0.2f, 0f),
-                "Holders" => (new Color(0.92f, 0.92f, 0.92f), 0.4f, 0f),
-                "Eyes" => (new Color(0.93f, 0.93f, 0.92f), 0.6f, 0f),
-                "Straps" => (new Color(0.86f, 0.82f, 0.72f), 0.1f, 0f),
-                "Steel" => (new Color(0.78f, 0.80f, 0.83f), 0.8f, 0.9f),
-                "Cage" => (new Color(0.75f, 0.77f, 0.80f), 0.7f, 0.8f),
-                "Visor" => (new Color(0.75f, 0.88f, 0.95f, 0.17f), 0.9f, 0f),
-                "Stick" => (new Color(0.07f, 0.07f, 0.08f), 0.4f, 0f),
-                "Tape" => (new Color(0.90f, 0.90f, 0.88f), 0.05f, 0f),
-                "Helmet" => (new Color(0.12f, 0.12f, 0.13f), 0.6f, 0f),
-                "Mask" => (new Color(0.92f, 0.92f, 0.92f), 0.65f, 0f),
-                "Jersey" => (Color.white, 0.08f, 0f),
-                "Socks" => (Color.white, 0.05f, 0f),
-                _ => (new Color(0.92f, 0.92f, 0.90f), 0.2f, 0f),
-            };
+                glass.name = piece;
+                glass.SetColor("_BaseColor", new Color(0.70f, 0.84f, 0.92f, 0.10f));
+                glass.SetFloat("_Shine", 1.5f);
+                return glass;
+            }
+            var m = Mats.Of("Gear");
+            var (colour, w) = MadeOf(piece);
+            if (m == null) m = new Material(Resources.Load<Material>("Materials/Solid"));
+            m.name = piece;
             Colour(m, colour);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metal);
-            if (piece == "Jersey" || piece == "Pads" || piece == "Mask" || piece == "Helmet" || piece == "Trapper") m.SetFloat("_Cull", 0); // you can see up a sleeve
+            m.SetFloat("_Smoothness", w.Smooth);
+            m.SetFloat("_Metallic", w.Metal);
+            m.SetFloat("_Coat", w.Coat);
+            m.SetFloat("_Fuzz", w.Fuzz);
+            if (w.Weave != null)
+            {
+                m.SetTexture("_Micro", w.Weave());
+                m.SetFloat("_MicroSize", w.Size);
+                m.SetFloat("_MicroDeep", w.Deep);
+            }
+            if (w.Creased > 0 || piece == "Skates" || piece == "Holders")
+            {
+                m.SetTexture("_Folds", Feel.Folds);
+                m.SetFloat("_FoldSize", w.Fold);
+                m.SetFloat("_FoldDeep", w.Creased);
+            }
+            if (piece == "Jersey") m.SetFloat("_Sewn", 0.0011f);
+            if (piece == "Skin") m.SetFloat("_Through", 0.3f);
+            if (piece == "Skates" || piece == "Holders") m.SetFloat("_Snow", 0.13f);
+            if (piece == "Pads" || piece == "Socks") m.SetFloat("_Snow", piece == "Pads" ? 0.12f : 0);
+            // You can see up a sleeve.
+            if (piece == "Jersey" || piece == "Pads" || piece == "Mask" || piece == "Helmet" || piece == "Trapper") m.SetFloat("_Cull", 0);
             return m;
         }
 
-        public static void Colour(Material m, Color c)
+        public static void Colour(Material m, Color c) => m.SetColor("_BaseColor", c);
+
+        private static readonly Color[] Skins =
         {
-            m.color = c;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            new Color(0.86f, 0.66f, 0.55f), new Color(0.82f, 0.62f, 0.50f), new Color(0.88f, 0.70f, 0.60f), new Color(0.78f, 0.57f, 0.44f), new Color(0.84f, 0.65f, 0.52f), new Color(0.60f, 0.42f, 0.31f), new Color(0.42f, 0.28f, 0.21f),
+        };
+        private static readonly Color[] Hairs =
+        {
+            new Color(0.10f, 0.075f, 0.06f), new Color(0.20f, 0.135f, 0.09f), new Color(0.30f, 0.20f, 0.12f), new Color(0.50f, 0.36f, 0.20f), new Color(0.42f, 0.20f, 0.10f),
+        };
+
+        /// <summary>A face of his own: the same man always has the same.</summary>
+        public static void Face(PlayerModel m, string name)
+        {
+            uint h = 2166136261;
+            foreach (var c in name) h = unchecked((h ^ c) * 16777619);
+            var skin = (int)(h % (uint)Skins.Length);
+            m.Paint("Skin", Skins[skin]);
+            m.Paint("Lips", Skins[skin] * new Color(0.80f, 0.60f, 0.60f));
+            m.Paint("Hair", skin > 4 ? Hairs[0] : Hairs[(h >> 8) % (uint)Hairs.Length]);
         }
     }
 }

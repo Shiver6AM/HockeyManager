@@ -30,6 +30,7 @@ namespace HockeyGM.Game
         /// <summary>His body follows the way he faces about this many seconds behind, so quick turns look turned, not cut.</summary>
         private const float Turning = 0.05f;
 
+        private static Material? _under;
         private readonly float _size;
         private readonly bool _goalie;
         private Vector3 _push;
@@ -42,7 +43,12 @@ namespace HockeyGM.Game
             _size = height / PlayerModel.Height;
             Root = new GameObject(label).transform;
             Root.SetParent(parent, false);
-            Shapes.Primitive(PrimitiveType.Cylinder, "Shadow", Root, Mats.Clear(new Color(0.05f, 0.1f, 0.2f, 0.22f))).transform.localScale = new Vector3(2 * radius + 0.1f, 0.002f, 2 * radius + 0.1f);
+            // The light all the lamps together don't get under him; the shadow with a shape comes from the light itself.
+            var under = Shapes.Primitive(PrimitiveType.Quad, "Shadow", Root, _under != null ? _under : _under = Mats.Picture(Shapes.SoftSpot, 2, new Color(0.05f, 0.09f, 0.18f, 0.38f)));
+            under.transform.localPosition = new Vector3(0, 0.009f, 0);
+            under.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            under.transform.localScale = Vector3.one * (2 * radius + 0.75f);
+            under.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Model = new PlayerModel(goalie, Root);
             Model.Root.localScale = Vector3.one * _size;
             Motion = new SkaterMotion(Model, hand);

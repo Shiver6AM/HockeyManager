@@ -38,6 +38,8 @@ namespace HockeyGM.Match.Sim
         public Vec2 Blade;
         /// <summary>The blade's velocity relative to the body (his hands), m/s.</summary>
         public Vec2 BladeVelocity;
+        /// <summary>Handling the puck: how far through the side-to-side he is (radians), and how wide it is (metres).</summary>
+        public double Cradle, CradleWidth;
         /// <summary>
         /// Ticks the puck has been drawn back on the blade (the skill stick pulled back, or the shoot
         /// button held): a shot taken now skips that much of its windup.
@@ -121,6 +123,8 @@ namespace HockeyGM.Match.Sim
             w.Write(Blade.Y);
             w.Write(BladeVelocity.X);
             w.Write(BladeVelocity.Y);
+            w.Write(Cradle);
+            w.Write(CradleWidth);
             w.Write(Drawback);
             w.Write(DrawbackGrace);
             w.Write((byte)Action);
@@ -175,6 +179,8 @@ namespace HockeyGM.Match.Sim
             Intent = SkaterIntent.Read(r);
             Blade = new Vec2(r.ReadDouble(), r.ReadDouble());
             BladeVelocity = new Vec2(r.ReadDouble(), r.ReadDouble());
+            Cradle = r.ReadDouble();
+            CradleWidth = r.ReadDouble();
             Drawback = r.ReadInt32();
             DrawbackGrace = r.ReadInt32();
             Action = (ActionKind)r.ReadByte();

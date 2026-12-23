@@ -112,10 +112,23 @@ namespace HockeyGM.Match.Physics
         /// <summary>Ticks into reaching for a loose puck to cover it.</summary>
         public int Cover;
         public HoldKind Hold;
+        /// <summary>
+        /// Ticks until he has gathered himself after reaching or throwing himself at one: the leg is still out there, and he
+        /// can't push or get up. This is where second chances come from.
+        /// </summary>
+        public int Sprawl;
+        /// <summary>Throwing his body across at a shot this tick: how fast, to his left (+) or right (-).</summary>
+        public double Lunge;
+        /// <summary>A push he has started: where to, and the ticks he's committed to it. The puck can go the other way meanwhile.</summary>
+        public Vec2 PushTo;
+        public int Committed;
+        /// <summary>He has made up his mind about the shot this man is winding up for: -1 not yet, 0 he waits for it, 1 he's going down.</summary>
+        public int Guess;
 
         public void Reset()
         {
             this = default;
+            Guess = -1;
             (Glove, Blocker) = GoalieGear.Hands(GoalieStance.Stand, 0);
         }
 
@@ -137,6 +150,12 @@ namespace HockeyGM.Match.Physics
             w.Write(Kick);
             w.Write(Cover);
             w.Write((byte)Hold);
+            w.Write(Sprawl);
+            w.Write(Lunge);
+            w.Write(PushTo.X);
+            w.Write(PushTo.Y);
+            w.Write(Committed);
+            w.Write(Guess);
         }
 
         public static GoalieBody Read(BinaryReader r) => new GoalieBody
@@ -153,6 +172,11 @@ namespace HockeyGM.Match.Physics
             Kick = r.ReadDouble(),
             Cover = r.ReadInt32(),
             Hold = (HoldKind)r.ReadByte(),
+            Sprawl = r.ReadInt32(),
+            Lunge = r.ReadDouble(),
+            PushTo = new Vec2(r.ReadDouble(), r.ReadDouble()),
+            Committed = r.ReadInt32(),
+            Guess = r.ReadInt32(),
         };
     }
 
@@ -178,7 +202,7 @@ namespace HockeyGM.Match.Physics
         {
             switch (stance)
             {
-                case GoalieStance.Butterfly: return (new Vec3(0.34, 0.52, 0.56), new Vec3(0.34, -0.48, 0.46));
+                case GoalieStance.Butterfly: return (new Vec3(0.34, 0.53, 0.46), new Vec3(0.34, -0.48, 0.46));
                 case GoalieStance.Rvh:
                     return side > 0 ? (new Vec3(0.16, 0.40, 0.78), new Vec3(0.40, -0.22, 0.38)) : (new Vec3(0.40, 0.24, 0.46), new Vec3(0.16, -0.40, 0.74));
                 case GoalieStance.Vh:
@@ -240,7 +264,7 @@ namespace HockeyGM.Match.Physics
 
             var lean = (k.Stance == GoalieStance.Rvh || k.Stance == GoalieStance.Vh ? k.Side * 0.12 : 0) * t;
             var low = k.Stance == GoalieStance.Vh ? 0.6 : 1;
-            Add(GearPart.Body, new Vec3(0.12, lean, Mix(0.92, 0.92 - 0.24 * low)), 0, 0.25, 0.15, 0.42, 0.10, 0.35, 0.35);
+            Add(GearPart.Body, new Vec3(0.12, lean, Mix(0.92, 0.92 - 0.24 * low)), 0, 0.29, 0.15, 0.42, 0.10, 0.35, 0.35);
             Add(GearPart.Mask, new Vec3(0.18, lean, Mix(1.50, 1.50 - 0.24 * low)), 0, 0.12, 0.13, 0.15, 0.40, 0.8, 0.7);
             Add(GearPart.Glove, k.Glove, 0, 0.15, 0.06, 0.15, 0.14, 0.3, 0.3);
             Add(GearPart.Blocker, k.Blocker, -0.12, 0.10, 0.04, 0.19, 0.52 * soft, 0.85, 0.12);

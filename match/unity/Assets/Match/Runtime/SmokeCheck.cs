@@ -20,7 +20,7 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class SmokeCheck : MonoBehaviour
     {
-        private string _errors = "";
+        private string _errors = "", _offStick = "no";
         private float _slowest;
         private MatchApp _app = null!;
         private GameUi _ui = null!;
@@ -254,15 +254,22 @@ namespace HockeyGM.Game
             for (var t = 0f; t < 5 && _app.Match is { } m && m.Phase == MatchPhase.Faceoff && m.Draw.Ticks < m.Draw.LandTick - 1; t += Time.deltaTime) yield return null;
             yield return Push(new GamepadState { rightStick = new Vector2(0, -1) }, 0.2f);
             Expect(_app.Match?.Draw.Home.Timing > 0.5 && _app.Match.Draw.Home.Pick == DrawMove.Pull, $"the right stick to take the draw (it was {_app.Match?.Draw.Home.Timing:0.00}, {_app.Match?.Draw.Home.Pick})");
-            // Up the ice, a hit, a pass, a switch and a shot.
+            // Up the ice, a hit, a pass, a switch and a shot: back and up on the right stick, with the puck, is a slap shot.
+            int carried = 0, slapped = 0;
             for (var k = 0; k < 8 && _app.Match is { IsOver: false }; k++)
             {
                 yield return Push(new GamepadState { leftStick = new Vector2(k % 3 - 1, 1) }, 0.6f);
                 yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightTrigger = 1 }, 0.15f);
                 yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightStick = new Vector2(0, -1) }, 0.35f);
+                var mine = Mine();
                 yield return Push(new GamepadState { leftStick = new Vector2(0, 1), rightStick = new Vector2(0, 1) }, 0.1f);
+                if (!mine) continue;
+                carried++;
+                if (_app.Match is { } now && _app.Controlled >= 0 && (now.Players[_app.Controlled].Action == ActionKind.SlapShot || !Mine())) slapped++;
             }
             yield return Picture("pad-live");
+            Expect(slapped >= carried - 1, $"back and up on the right stick to shoot (it did {slapped} times of {carried})");
+            _offStick = $"{slapped} of {carried}";
             yield return Tap(GamepadButton.Start);
             Expect(_ui.Screens.Open == Screens.Page.Pause, "the pause menu, by gamepad");
             yield return Picture("pad-pause");
@@ -326,6 +333,8 @@ namespace HockeyGM.Game
             yield return Click("Back");
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the leagues");
         }
+
+        private bool Mine() => _app.Match is { Phase: MatchPhase.Play } m && _app.Controlled >= 0 && m.Puck.Carrier == _app.Controlled;
 
         private void Expect(bool ok, string what)
         {
@@ -540,7 +549,7 @@ namespace HockeyGM.Game
             Expect(_app.Current == MatchApp.Mode.Menu && _ui.Screens.Open == Screens.Page.Main, "the main menu after the replay");
             yield return new WaitForSeconds(0.5f);
             File.WriteAllText(Path.Combine(_dir, "result.txt"),
-                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_app.Booth?.Started} sounds played, {_slowest:0} ms at most for a frame while a uniform is painted, {_away} buttons pressed with the window in the background\nerrors: {(_errors == "" ? "none" : _errors)}\n");
+                $"core {CoreInfo.Version}, {ticks} live ticks, {score}, {fps:0} frames a second, {_offStick} slap shots off the right stick, {_app.Booth?.Started} sounds played, {_slowest:0} ms at most for a frame while a uniform is painted, {_away} buttons pressed with the window in the background\nerrors: {(_errors == "" ? "none" : _errors)}\n");
             Application.Quit();
         }
     }

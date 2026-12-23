@@ -44,6 +44,15 @@ sealed class Habits
             var skaters = m.Players.Where(p => p.OnIce && !p.IsGoalie && p.DownTicks == 0).ToList();
             var carrier = m.Puck.Carrier >= 0 && !m.Players[m.Puck.Carrier].IsGoalie ? m.Players[m.Puck.Carrier] : null;
 
+            // Who skates all out, and how fast everyone goes.
+            foreach (var p in skaters)
+            {
+                h.Add("skating"); h.Add("speed", p.Velocity.Length); h.Add("energy", p.Energy);
+                if (Match.Hustling(p)) h.Add("hustle");
+                if (p.Velocity.Length > 0.86 * p.Skating.TopSpeed) h.Add("flying");
+                if (p == carrier) { h.Add("carrier"); h.Add("carrier speed", p.Velocity.Length); if (Match.Hustling(p)) h.Add("carrier hustle"); }
+            }
+
             // Loose pucks a man could just take: slow, on the ice, somebody within five metres, and he isn't getting closer.
             if (m.Puck.Carrier < 0 && !m.Shot.Active && m.Puck.Velocity.XY.Length < 8 && m.Puck.Position.Z < 0.3)
             {
@@ -138,6 +147,7 @@ sealed class Habits
         double n = all.Length;
         string Share(string a, string b) => $"{t[a] / Math.Max(1, t[b]):P0}";
         Console.WriteLine($"  loose pucks      {t["loose"] / 60 / n:0} s a game lying about; a man within 5 m does nothing about it {Share("loose ignored", "loose near")}");
+        if (t["skating"] > 0) Console.WriteLine($"  skating          all out {Share("hustle", "skating")} of the time (the carrier {Share("carrier hustle", "carrier")}), {t["speed"] / t["skating"]:0.0} m/s on average (the carrier {t["carrier speed"] / Math.Max(1, t["carrier"]):0.0}), over 86% of top speed {Share("flying", "skating")}, energy {t["energy"] / t["skating"]:0}");
         Console.WriteLine($"  the line         both defenders out of the zone with the puck in it: {Share("zone gone", "zone")} ours or loose, {Share("fore gone", "fore")} theirs");
         Console.WriteLine($"  carriers         standing {Share("still", "carry")} ({t["stood a second"] / n:0.0} times a game for a second), a man on him and nothing done {t["draped"] / n:0.0} times a game");
         Console.WriteLine($"  defenders        nearest to the carrier {t["carry gap"] / t["carry"]:0.0} m, in his attacking zone {t["carry in gap"] / t["carry in"]:0.0} m, after he has had it a second {t["kept gap"] / t["kept"]:0.0} m and nobody within 3.5 m {Share("kept free", "kept")}; hits {t["hits"] / n / 2:0.0} a team, blocks {t["blocks"] / n / 2:0.0}");

@@ -250,6 +250,7 @@ namespace HockeyGM.Game
                 Gear.Colour(mat, Color.white);
             }
             var u = Uniform;
+            Gear.Face(m, name);
             if (!keep) Wear("Jersey", _pictures["Jersey"]);
             Wear("Socks", Sheet("Socks", _kit.Socks, 256, 256));
             // The legs fill the lower 70% of the pants' picture; the waist above them is plain.

@@ -64,6 +64,11 @@ namespace HockeyGM.Match.Physics
         /// <summary>A hard cut costs speed, but never below this (m/s).</summary>
         public const double DirectCutSpeed = 4.0;
 
+        /// <summary>Ordinary skating, at full stick: this share of his top speed, and of his push.</summary>
+        public const double Cruise = 0.84, CruisePush = 0.85;
+        /// <summary>Done hustling, he glides back down to his ordinary pace this gently (m/s²).</summary>
+        public const double EaseOff = 1.2;
+
         /// <summary>
         /// One tick of skating from the skater's intent. <paramref name="speedScale"/> is 1 normally,
         /// less while carrying the puck or winding up, 0 when down or blocking a shot.
@@ -78,6 +83,7 @@ namespace HockeyGM.Match.Physics
             var speed = v.Length;
             var want0 = p.Intent.Move.Length;
             var direct = p.Intent.Has(IntentButtons.Direct);
+            var easy = !backward && !p.Intent.Has(IntentButtons.Hustle);
 
             if (p.DownTicks > 0 || speedScale <= 0)
             {
@@ -88,6 +94,11 @@ namespace HockeyGM.Match.Physics
                 var top = (backward ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
                 var accel = (backward ? lim.BackwardAcceleration : lim.Acceleration) * f;
                 if (direct && speed < top * 0.5) accel *= DirectStart;
+                if (easy)
+                {
+                    top *= Cruise;
+                    accel *= CruisePush;
+                }
                 var desired = p.Intent.Move * top;
                 var want = desired.Length;
                 if (speed < 0.3)
@@ -113,7 +124,7 @@ namespace HockeyGM.Match.Physics
                         if (direct) rate = Math.Max(rate, lim.Pivot * f * DirectTurn);
                         var maxTurn = rate * dt;
                         var heading = TurnToward(v.Angle, desired.Angle, maxTurn);
-                        var s = want > speed ? Math.Min(want, speed + accel * dt) : Math.Max(want, speed - lim.Braking * f * 0.5 * dt);
+                        var s = want > speed ? Math.Min(want, speed + accel * dt) : Math.Max(want, speed - (easy && want0 > 0.9 ? EaseOff : lim.Braking * f * 0.5) * dt);
                         // Cutting hard scrubs speed off instead of building it.
                         if (direct && angle > 0.35 && speed > DirectCutSpeed)
                             s = Math.Min(s, Math.Max(DirectCutSpeed, speed - lim.Braking * f * Math.Min(1, angle / (Math.PI / 2)) * dt));
@@ -172,6 +183,8 @@ namespace HockeyGM.Match.Physics
     {
         /// <summary>Fastest the blade moves relative to the body, m/s.</summary>
         public const double BladeSpeed = 14.0;
+        /// <summary>How fast a puck is pulled in with the toe of the blade, m/s: about a sixth of a second from out wide to his feet.</summary>
+        public const double DragSpeed = 6.0;
 
         /// <summary>+1 for a left shot (blade on the left of the body), -1 for a right shot.</summary>
         public static int Hand(PlayerSetup p) => p.Shoots == "R" ? -1 : 1;
@@ -181,6 +194,37 @@ namespace HockeyGM.Match.Physics
 
         /// <summary>How far to the side of the way he faces he can jab, radians.</summary>
         public const double PokeTurn = 0.9;
+
+        /// <summary>Slower than this (m/s) he sets his feet to shoot; faster, he shoots in stride.</summary>
+        public const double SetFeet = 3.0;
+
+        /// <summary>Carrying it at full speed he pushes the puck this much further out in front, in units of reach.</summary>
+        public const double PushAhead = 0.12;
+
+        /// <summary>Where the blade rests on the ice, ahead of him and toward his forehand, in units of reach.</summary>
+        public const double ReadyAhead = 0.72, ReadySide = 0.42;
+
+        /// <summary>
+        /// Carrying the puck his hands don't stop: he moves it from side to side in front of him, wider and quicker with a man
+        /// near, and in long single pushes when he's skating hard. <paramref name="busy"/> is 0 with nobody near, 1 with a man on him.
+        /// </summary>
+        public static double CradleWidth(PlayerState p, double busy)
+        {
+            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var fast = Math.Min(1, p.Velocity.Length / p.Skating.TopSpeed);
+            return (0.10 + 0.07 * hands + 0.05 * busy) * (1 - 0.55 * Math.Max(0, fast - 0.5) * 2 * (1 - busy));
+        }
+
+        /// <summary>Side to side and back, times a second.</summary>
+        public static double CradleRate(PlayerState p, double busy)
+        {
+            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var fast = Math.Min(1, p.Velocity.Length / p.Skating.TopSpeed);
+            return 0.8 + 0.4 * hands + (0.5 + 0.5 * hands) * busy - 0.35 * fast * (1 - busy);
+        }
+
+        /// <summary>He's free to handle it as he likes: nothing else asks for his hands.</summary>
+        public static bool Cradling(PlayerState p) => p.Action == ActionKind.None && p.DownTicks == 0 && !p.Intent.Has(IntentButtons.Stick) && !p.Intent.Has(IntentButtons.Shoot) && !p.Intent.Has(IntentButtons.Protect);
 
         /// <summary>Closest the blade comes to the middle of the body, metres.</summary>
         public const double BodyClearance = 0.35;
@@ -240,6 +284,19 @@ namespace HockeyGM.Match.Physics
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.OneTimer when p.ActionPhase == ActionPhase.Windup:
                         return p.Position + f * 0.45 * r + side * 0.5 * r;
+                    case ActionKind.WristShot when p.ActionPhase != ActionPhase.Recovery:
+                    case ActionKind.SnapShot when p.ActionPhase != ActionPhase.Recovery:
+                    case ActionKind.Backhand when p.ActionPhase != ActionPhase.Recovery:
+                    {
+                        // He lets it go from where he has it, if that's in front of him and on the right side of his stick.
+                        var at_ = p.Blade - p.Position;
+                        var (low, high) = p.Action == ActionKind.Backhand ? (-0.75, -0.2) : (0.0, 0.8);
+                        var ahead_ = Math.Max(p.Action == ActionKind.WristShot ? 0.55 : 0.4, Math.Min(0.75, Vec2.Dot(at_, f) / r));
+                        // Standing, a wrist shot starts from beside his back foot and is swept through; at speed it goes from where he has it.
+                        if (p.Action == ActionKind.WristShot && p.ActionPhase == ActionPhase.Windup && p.Velocity.Length < SetFeet)
+                            ahead_ = p.ActionTicks < 0.55 * spec.Windup ? 0.1 : 0.65;
+                        return p.Position + f * ahead_ * r + side * Math.Max(low, Math.Min(high, Vec2.Dot(at_, side) / r)) * r;
+                    }
                     case ActionKind.Backhand:
                     case ActionKind.BackhandPass:
                         return p.Position + f * 0.55 * r - side * 0.2 * r;
@@ -251,7 +308,7 @@ namespace HockeyGM.Match.Physics
                 return p.Position - f * 0.15 * r + side * 0.6 * r; // drawn back, winding up the shot
             if (!carrying && spec == null && p.Intent.Has(IntentButtons.Reach)) return Grip.Spot(p, p.Intent.Aim);
             if (spec == null && p.Intent.Has(IntentButtons.Stick)) return StickSpot(p, p.Intent.Aim);
-            var ready = p.Position + f * 0.55 * r + side * 0.3 * r;
+            var ready = p.Position + f * ReadyAhead * r + side * ReadySide * r;
             // A loose puck within reach: the blade goes for it (in front of him, not behind).
             if (spec == null && loosePuck is Vec2 puck)
             {
@@ -260,20 +317,30 @@ namespace HockeyGM.Match.Physics
                 if (to.Length < r + 0.2 && Vec2.Dot(to, f) > -0.3 * to.Length) return p.Position + to.ClampLength(r);
             }
             if (spec == null && lane is Vec2 at) return p.Position + Grip.Within(p, at - p.Position, 1.3) * Math.Min(r * 0.95, Math.Max(BodyClearance, Vec2.Distance(at, p.Position) - 0.5));
+            // Handling it: across to the backhand side of the puck's middle and back, a touch nearer him at each end.
+            if (carrying && Cradling(p) && p.CradleWidth > 0)
+                return p.Position + f * ((ReadyAhead + PushAhead * Math.Min(1, p.Velocity.Length / p.Skating.TopSpeed)) * r - 0.25 * p.CradleWidth * Math.Abs(DetMath.Sin(p.Cradle))) + side * (0.28 * r + p.CradleWidth * DetMath.Sin(p.Cradle));
             // Carrying or ready: ahead and to the shooting side.
             return ready;
         }
 
         /// <param name="loosePuck">A loose puck low enough to play, which a free blade reaches for.</param>
         /// <param name="ahead">How many seconds ahead he reads the puck's way.</param>
+        /// <param name="busy">How close a man is on him, 0 to 1 (<see cref="CradleWidth"/>).</param>
         /// <param name="lane">The carried puck he's holding his stick out toward (<see cref="Grip.InTheLane"/>).</param>
-        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0, Vec2? lane = null)
+        public static void Step(PlayerState p, double dt, Vec2? loosePuck = null, bool carrying = false, Vec2 puckVelocity = default, double ahead = 0, Vec2? lane = null, double busy = 0)
         {
+            if (carrying && !p.IsGoalie && Cradling(p))
+            {
+                p.Cradle = Skating.Normalize(p.Cradle + 2 * Math.PI * CradleRate(p, busy) * dt);
+                p.CradleWidth += (CradleWidth(p, busy) - p.CradleWidth) * Math.Min(1, 4 * dt);
+            }
+            else (p.Cradle, p.CradleWidth) = (0, 0);
             var target = Target(p, loosePuck, carrying, puckVelocity, ahead, lane);
             var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
-            p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);
+            p.Blade = carried + (target - carried).ClampLength((Dragging(p, carrying) ? DragSpeed : BladeSpeed) * dt);
             // It can't go through the boards or the netting.
             p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
             if (!p.IsGoalie) p.Blade = RinkGeometry.Net(p.Blade.X > 0 ? 1 : -1).KeepStickOut(p.Blade, PuckState.Radius);
@@ -281,7 +348,7 @@ namespace HockeyGM.Match.Physics
 
             // The drawback: the puck pulled back beside the skates is a shot's windup already done.
             var forward = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
-            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
+            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && !Dragging(p, carrying) && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
             {
                 p.Drawback = Math.Min(MaxDrawback, p.Drawback + 1);
                 p.DrawbackGrace = DrawbackGraceTicks;
@@ -289,6 +356,9 @@ namespace HockeyGM.Match.Physics
             else if (p.DrawbackGrace > 0) p.DrawbackGrace--;
             else p.Drawback = 0;
         }
+
+        /// <summary>Is he pulling the puck in with the toe of his blade?</summary>
+        public static bool Dragging(PlayerState p, bool carrying) => carrying && p.Action == ActionKind.None && p.DownTicks == 0 && p.Intent.Has(IntentButtons.Toe);
 
         /// <summary>The blade counts as drawn back behind this much of his reach ahead of his centre.</summary>
         public const double DrawbackLine = 0.1;
