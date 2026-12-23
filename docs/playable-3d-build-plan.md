@@ -440,6 +440,10 @@ hold the stick as players do, and handle the puck and shoot (standing, in stride
 
 The art pass the owner asked for: ice that reflects, lamps and a television picture, jerseys with a weave, folds and sewn numbers, faces, a full two-deck building and men on the benches.
 
+### Stage 15.15: Shots that look like shots (done)
+
+From the fifth playtest. Every shot rebuilt as a whole-body motion from slow-motion video: side on, a stride at the net, hips then shoulders then hands, and a held finish. A drawn-back puck still gets a real swing.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

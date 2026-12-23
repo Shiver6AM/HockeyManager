@@ -109,18 +109,12 @@ namespace HockeyGM.Match.Sim
             var aim = p.Intent.Aim;
             p.ActionAim = aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
             p.ActionLoft = p.Intent.LoftFraction;
-            // A puck already drawn back is windup done: a flick off the drawback goes at once.
+            // A puck already drawn back is windup done: a flick off the drawback has only the swing left.
             if (spec.IsShot && spec.NeedsPuck && p.Drawback > 0)
             {
-                var done = Math.Min(spec.Windup, p.Drawback);
+                p.ActionTicks = spec.Windup - spec.Until(p.Drawback);
                 p.Drawback = 0;
                 p.DrawbackGrace = 0;
-                if (done >= spec.Windup)
-                {
-                    p.ActionPhase = ActionPhase.Release;
-                    Launch(p, spec);
-                }
-                else p.ActionTicks = done;
             }
         }
 

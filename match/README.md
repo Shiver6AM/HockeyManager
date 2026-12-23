@@ -521,6 +521,17 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Shots that look like shots (stage 15.15, core 0.23.0)
+
+From the owner's fifth playtest: the shooting was "completely janked". Seen frame by frame, he stood square to the net, feet side by side, and only his arms moved, between three poses with a stop at each.
+
+- **`ShotMotion.cs`** holds each shot as a list of whole-body moments (skates, hips, chest, hands, blade), timed in seconds from when the puck leaves, with one smooth curve through them. The numbers come from
+  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, change its table.
+- **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
+  Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
+- **A puck already drawn back** used to be shot on the same tick, with no swing at all. Now the swing itself is always left (`ActionSpec.Swing`: 8 ticks for a slap shot, 4 for the rest), and held back long enough the stick goes up for a slap shot before he lets go.
+- `ShotTests.cs` checks the shape: side on, hips before shoulders, weight onto the front foot, blade on the puck as it leaves, a held finish, and nothing that jumps. `HockeyGM > Pose gallery` shows every shot in twelve frames from the side and in front.
+
 ## Light, ice, cloth and the building (stage 15.14)
 
 Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files.

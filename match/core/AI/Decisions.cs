@@ -216,7 +216,7 @@ namespace HockeyGM.Match.AI
         public static Vec2 ReleasePoint(PlayerState p, ActionKind kind)
         {
             var spec = ActionSpec.Of(kind);
-            var windup = spec.IsShot && spec.NeedsPuck ? Math.Max(0, spec.Windup - p.Drawback) : spec.Windup;
+            var windup = spec.Until(p.Drawback);
             return RinkGeometry.ClampInside(p.Blade + p.Velocity * ((windup + 1) * CoreInfo.Dt * 0.92), 0.2);
         }
 

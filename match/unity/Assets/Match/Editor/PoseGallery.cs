@@ -77,6 +77,7 @@ namespace HockeyGM.Game.Editor
                 Strip(dir, "wrist-shot-" + tag, cam, false, 0, _ => default, 0.5f, ActionKind.WristShot, pace: pace);
                 Strip(dir, "snap-shot-" + tag, cam, false, 0, _ => default, 0.5f, ActionKind.SnapShot, pace: pace);
             }
+            Strip(dir, "backhand-shot", cam, false, 0, _ => default, 0.5f, ActionKind.Backhand);
             Strip(dir, "one-timer-standing", cam, false, 0, _ => default, 0.5f, ActionKind.OneTimer, pace: 0);
             // About the zone without the puck: drifting, looking for it, a push now and then.
             Strip(dir, "zone-watching", cam, false, 0.3f, t => { var i = Skate(new Vector3(1.2f * Mathf.Sin(t * 1.3f), 0, 2.8f), new Vector3(1.5f * Mathf.Cos(t * 1.3f), 0, 0.2f)); i.Watch = Quaternion.Euler(0, 95 * Mathf.Sin(t * 1.7f), 0) * new Vector3(0, 0, 8); return i; });
@@ -142,6 +143,9 @@ namespace HockeyGM.Game.Editor
         private static void Strip(string dir, string name, Camera cam, bool goalie, float every, Func<float, MotionInput> at, float settle = 1.2f, ActionKind action = ActionKind.None, bool near = false, float pace = 4)
         {
             if (Only.Length > 0 && !Array.Exists(Only, name.Contains)) return;
+            // A shot is over in half a second: twice as many pictures, from his stick side and from in front.
+            var shot = ActionSpec.Of(action).IsShot;
+            var Frames = shot ? 12 : PoseGallery.Frames;
             var sheet = new Texture2D(Wide * Frames, High * 2, TextureFormat.RGB24, false);
             var fig = new SkaterFigure(name, goalie, 1, 1.85f, 0.4f, new GameObject("Men").transform, null);
             var design = Designs.Parts.Default("REG", new[] { "#c8102e", "#0033a0" });
@@ -160,6 +164,7 @@ namespace HockeyGM.Game.Editor
                     if (tick < n)
                     {
                         i.Action = action;
+                        i.Struck = tick >= spec.Windup + (action == ActionKind.OneTimer ? 4 : 0);
                         i.Progress = tick < spec.Windup ? tick / (float)spec.Windup : tick < spec.Windup + spec.Release ? 1 + (tick - spec.Windup) / (float)spec.Release : 2 + (tick - spec.Windup - spec.Release) / (float)spec.Recovery;
                     }
                     tick++;
@@ -189,6 +194,11 @@ namespace HockeyGM.Game.Editor
                 {
                     cam.transform.position = v == 0 ? new Vector3(-3.0f, 1.7f, 3.4f) : new Vector3(0.6f, 6.0f, -3.6f);
                     cam.transform.LookAt(new Vector3(0, v == 0 ? 0.85f : 0.6f, 0.15f));
+                    if (shot)
+                    {
+                        cam.transform.position = v == 0 ? new Vector3(-5.2f, 1.2f, 0.35f) : new Vector3(-0.3f, 1.2f, 5.6f);
+                        cam.transform.LookAt(new Vector3(v == 0 ? 0 : -0.3f, 0.95f, v == 0 ? 0.35f : 0));
+                    }
                     if (near)
                     {
                         cam.transform.position = v == 0 ? new Vector3(-0.6f, 1.5f, 2.3f) : new Vector3(2.3f, 1.4f, 0.5f);
@@ -204,7 +214,7 @@ namespace HockeyGM.Game.Editor
                     RenderTexture.ReleaseTemporary(rt);
                 }
                 if (action == ActionKind.None) for (float s = 0; s < every - 1e-4f; s += 1 / 60f) Run(1 / 60f);
-                else for (var k = 0; k < Mathf.Max(1, total / Frames); k++) Run(1 / 60f);
+                else for (var k = 0; k < Mathf.Max(1, (shot ? total + 14 : total) / Frames); k++) Run(1 / 60f);
             }
             File.WriteAllBytes(Path.Combine(dir, name + ".png"), sheet.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(fig.Root.parent.gameObject);
@@ -214,6 +224,7 @@ namespace HockeyGM.Game.Editor
         private static Vector3 Acting(ActionKind a, int tick, ActionSpec spec, float pace) =>
             a == ActionKind.PokeCheck && tick >= spec.Windup && tick < spec.Windup + spec.Release ? new Vector3(0, 0, 2.0f)
             : a == ActionKind.WristShot && pace < Stick.SetFeet && tick > 0 && tick < spec.Windup ? new Vector3(-0.75f, 0, tick < 0.55f * spec.Windup ? Mathf.Lerp(0.65f, 0.15f, tick / 6f) : Mathf.Lerp(0.15f, 0.9f, (tick - 6) / 6f))
+            : a == ActionKind.Backhand ? new Vector3(0.35f, 0, 0.8f)
             : a == ActionKind.ShotBlock ? new Vector3(0, 0, 0.7f) : new Vector3(-0.6f, 0, 0.65f);
     }
 }

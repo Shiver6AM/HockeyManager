@@ -43,6 +43,24 @@ motions join. Where a line has no source it's marked as our own choice.
   off for skating as hard as he can, or in the defensive zone to cut off a passing lane.
 - We found no phase times in milliseconds. Ours are `ActionSpec`'s windup, release and recovery.
 
+### Shots, frame by frame
+
+Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner Hockey](https://www.youtube.com/watch?v=0GOBq5a57xI)), Chara's in slow motion
+([108.8 mph](https://www.youtube.com/watch?v=S54KKuci71o)) and wrist shots at both speeds ([iTrain Hockey](https://www.youtube.com/watch?v=7Odr0W21kLM)). Angles are by eye.
+
+| When (slap shot) | What he's doing |
+|---|---|
+| top of the backswing | side on, feet under him, top hand out from his chest, low hand at shoulder height, blade above and behind his head |
+| 0.25 s before | the front foot strides at the net while the stick is still up |
+| 0.05 to 0.1 s before | hips opening, shoulders still turned; the shaft passes level behind him |
+| contact | puck level with the front foot, weight on that bent knee, back leg straight behind, hands ahead of the blade |
+| 0.1 s after | shoulders past square, back to where his chest was, arms long |
+| 0.25 s after, and on | stick level at the net, back skate off the ice behind him, and he stays there; no snapping back |
+
+- At impact the puck is 0.95 to 0.97 m out from the line between his skates, and on the blade for 0.020 s, 0.015 s for a one-timer
+  ([Swarén et al. 2019](https://www.scitepress.org/publishedPapers/2019/83516/pdf/index.html), two professionals).
+- A wrist shot is the same body with the puck on the blade throughout: from beside the back foot, hands ahead of it, to out past the front one.
+
 ## The goalie
 
 - **T-push.** Head and eyes go first. The lead heel comes back toward the drive leg and the lead skate
