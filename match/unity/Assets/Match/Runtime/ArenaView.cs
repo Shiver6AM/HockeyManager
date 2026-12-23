@@ -79,7 +79,11 @@ namespace HockeyGM.Game
         public void Dress(Color home, Color homeTrim, Color away, TeamDesign? design = null, Texture? words = null)
         {
             Paint(home, homeTrim, away);
-            if (words != null) _ribbon?.SetTexture("_BaseMap", words);
+            if (words != null)
+            {
+                words.wrapModeU = TextureWrapMode.Repeat; // it goes round the building
+                _ribbon?.SetTexture("_BaseMap", words);
+            }
             _banner?.SetColor("_BaseColor", home * 0.8f);
             if (design != null) _crest?.SetTexture("_BaseMap", Designs.Logo(design));
         }
@@ -89,7 +93,7 @@ namespace HockeyGM.Game
             var c = new Vector4[8];
             var shirts = new[] { home, home, trim, away, Neutral[0], Neutral[1], Neutral[2], Neutral[3] };
             // (Cloth in poor light: never as strong as the jerseys on the ice.)
-            for (var i = 0; i < c.Length; i++) c[i] = Color.Lerp(shirts[i], Color.gray, 0.12f).linear;
+            for (var i = 0; i < c.Length; i++) c[i] = Color.Lerp(shirts[i], Color.gray, 0.22f).linear * 0.9f;
             Shader.SetGlobalVectorArray(Colours, c);
         }
 
@@ -345,7 +349,7 @@ namespace HockeyGM.Game
             var bare = new Vector4(9, own, 0, fan);
             var white = Color.white;
             // In a hat, some of them, in the team's colour.
-            var hat = R() < 0.3f;
+            var hat = R() < 0.22f;
             var lean = (R() - 0.5f) * 0.12f - 0.05f;
             const int round = 6;
 
@@ -356,6 +360,7 @@ namespace HockeyGM.Game
                 {
                     var a = (i + 0.5f) * 2 * Mathf.PI / round;
                     var n = side * Mathf.Cos(a) + away * Mathf.Sin(a);
+                    c.a = Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(0.40f, 0.95f, y)); // darker down between the seats
                     ids[i] = h.Put(at + side * (Mathf.Cos(a) * w * size) + away * (Mathf.Sin(a) * deep * size + fwd) + Y * (y * size), (n + Y * tilt).normalized, c, who);
                 }
                 return ids;
@@ -366,10 +371,12 @@ namespace HockeyGM.Game
             }
 
             var hips = Ring(0.42f, 0.20f, 0.14f, 0.05f, white, body, 0);
-            var chest = Ring(0.90f, 0.235f, 0.135f, lean, white, body, 0.3f);
-            var neck = Ring(1.03f, 0.07f, 0.06f, lean, white, body, 1f);
+            var chest = Ring(0.84f, 0.225f, 0.140f, lean * 0.8f, white, body, 0.1f);
+            var yoke = Ring(0.965f, 0.185f, 0.105f, lean, white, body, 0.8f);
+            var neck = Ring(1.04f, 0.065f, 0.06f, lean, white, body, 1.2f);
             Join(hips, chest);
-            Join(chest, neck);
+            Join(chest, yoke);
+            Join(yoke, neck);
             // Head: a face in front, hair behind and on top, or a cap.
             var fwd = lean - 0.02f;
             var topper = hat ? new Vector4(2, own, 0, fan) : bare;
@@ -377,8 +384,10 @@ namespace HockeyGM.Game
             var brow = Ring(1.20f, 0.088f, 0.10f, fwd, skin, bare, 0.2f);
             Join(chin, brow);
             var cap = Ring(1.20f, 0.092f, 0.106f, fwd + 0.008f, hat ? white : hair, topper, 0.3f);
-            var crown = h.Put(at + away * fwd + Y * (1.315f * size), Y, hat ? white : hair, topper);
-            for (var i = 0; i < round; i++) h.Tri(cap[i], cap[(i + 1) % round], crown);
+            var dome = Ring(1.275f, 0.066f, 0.076f, fwd + 0.012f, hat ? white : hair, topper, 1f);
+            Join(cap, dome);
+            var crown = h.Put(at + away * (fwd + 0.012f) + Y * (1.302f * size), Y, hat ? white : hair, topper);
+            for (var i = 0; i < round; i++) h.Tri(dome[i], dome[(i + 1) % round], crown);
             // The back of it, down to the collar.
             for (var i = 0; i < 2; i++)
             {
@@ -391,7 +400,7 @@ namespace HockeyGM.Game
             // Arms from the shoulder to the lap; the hands go up when the rest of him does.
             foreach (var s in new[] { -1f, 1f })
             {
-                Vector3 shoulder = at + side * (s * 0.225f * size) + away * lean + Y * (0.93f * size), elbow = at + side * (s * 0.27f * size) - away * 0.03f + Y * (0.66f * size),
+                Vector3 shoulder = at + side * (s * 0.185f * size) + away * lean + Y * (0.925f * size), elbow = at + side * (s * 0.245f * size) - away * 0.02f + Y * (0.66f * size),
                     hand = at + side * (s * (0.06f + 0.09f * R()) * size) - away * 0.27f + Y * ((0.62f + 0.06f * R()) * size);
                 int[] Cuff(Vector3 c, float r, float lift, Color col, Vector4 who)
                 {
@@ -408,8 +417,8 @@ namespace HockeyGM.Game
                 {
                     for (var i = 0; i < 3; i++) h.Quad(a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i]);
                 }
-                var one = Cuff(shoulder, 0.055f, 0, white, body);
-                var two = Cuff(elbow, 0.05f, 0.45f, white, body);
+                var one = Cuff(shoulder, 0.062f, 0, white, body);
+                var two = Cuff(elbow, 0.052f, 0.45f, new Color(1, 1, 1, 0.8f), body);
                 Sleeve(one, two);
                 Sleeve(two, Cuff(hand, 0.04f, 1, skin, bare));
             }
@@ -451,7 +460,7 @@ namespace HockeyGM.Game
                     var (b, ob) = s.Place((i + 0.94f) / n, r + 1.37f);
                     windows[rng.Next(3)].Face(a + Y * (y + 0.9f), b + Y * (y + 0.9f), b + Y * (top - high - 0.25f), a + Y * (top - high - 0.25f), -(oa + ob));
                 }
-                var parts = s.Corner ? 14 : 1;
+                var parts = s.Corner ? 16 : 1; // as the wall behind it
                 for (var i = 0; i < parts; i++)
                 {
                     var (a, _) = s.Place(i / (float)parts, Upper.Out - 0.16f);

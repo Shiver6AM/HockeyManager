@@ -89,7 +89,7 @@ namespace HockeyGM.Game
             _disc = Shapes.Primitive(PrimitiveType.Cylinder, "Disc", _puck, Mats.Flat(new Color(0.02f, 0.02f, 0.02f))).transform;
             _disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             // Its shadow is painted straight below it, so it shows where the puck is over the ice.
-            _shadow = Shapes.Primitive(PrimitiveType.Quad, "Shadow", transform, Mats.Picture(SoftSpot(), 2, Color.black)).transform;
+            _shadow = Shapes.Primitive(PrimitiveType.Quad, "Shadow", transform, Mats.Picture(Shapes.SoftSpot, 2, Color.black)).transform;
             _shadow.localRotation = Quaternion.Euler(90, 0, 0);
             _shade = _shadow.GetComponent<Renderer>();
             _shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -110,7 +110,7 @@ namespace HockeyGM.Game
             var fade = _snow.sizeOverLifetime;
             fade.enabled = true;
             fade.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0.2f));
-            _snow.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Lines();
+            _snow.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Picture(Shapes.SoftSpot, 2, new Color(0.78f, 0.87f, 0.97f, 0.8f));
         }
 
         private void Update()
@@ -130,23 +130,6 @@ namespace HockeyGM.Game
             across = Mathf.Max(across, (float)(2 * PuckState.Radius));
             _disc.localScale = new Vector3(across, Mathf.Max((float)(PuckState.Thickness / 2), across * 0.12f), across);
             _disc.localPosition = Vector3.up * (_disc.localScale.y + 0.02f);
-        }
-
-        /// <summary>A round spot, dark in the middle and gone at the edge.</summary>
-        private static Texture2D SoftSpot()
-        {
-            const int n = 64;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Puck shadow", wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            for (var y = 0; y < n; y++)
-                for (var x = 0; x < n; x++)
-                {
-                    var r = new Vector2(x - (n - 1) / 2f, y - (n - 1) / 2f).magnitude / (n / 2f);
-                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.25f, 1, r))));
-                }
-            t.SetPixels32(px);
-            t.Apply(true, true);
-            return t;
         }
 
         /// <summary>His number if he has one (HockeyManager doesn't assign them yet), else his last name.</summary>
@@ -258,7 +241,7 @@ namespace HockeyGM.Game
                 {
                     position = pos + new Vector3(r.x * 0.3f, 0.05f, r.z * 0.3f),
                     velocity = velocity * 0.75f + new Vector3(r.x * 1.6f, 1f + Mathf.Abs(r.y) * 1.6f, r.z * 1.6f),
-                    startSize = 0.1f + UnityEngine.Random.value * 0.16f,
+                    startSize = 0.07f + UnityEngine.Random.value * UnityEngine.Random.value * 0.22f,
                     startLifetime = 0.35f + UnityEngine.Random.value * 0.35f,
                     startColor = new Color(0.55f, 0.72f, 0.9f, 0.95f),
                 }, 1);

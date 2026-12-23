@@ -58,6 +58,7 @@ Shader "HockeyGM/Crowd"
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 int k = (int)(v.who.x + 0.5);
                 o.colour = k < 8 ? _CrowdColours[k].rgb * (0.7 + 0.6 * frac(v.who.y * 11.3)) : v.own.rgb;
+                if (v.own.a > 0.5) o.colour *= v.own.a * v.own.a;
                 return o;
             }
             half4 Frag(Varyings i) : SV_Target

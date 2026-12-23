@@ -247,6 +247,29 @@ namespace HockeyGM.Game
 
     public static class Shapes
     {
+        private static Texture2D? _spot;
+
+        /// <summary>White, solid in the middle and gone at the edge: a soft shadow.</summary>
+        public static Texture2D SoftSpot
+        {
+            get
+            {
+                if (_spot != null) return _spot;
+                const int n = 64;
+                _spot = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Soft spot", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+                var px = new Color32[n * n];
+                for (var y = 0; y < n; y++)
+                    for (var x = 0; x < n; x++)
+                    {
+                        var r = new Vector2(x - (n - 1) / 2f, y - (n - 1) / 2f).magnitude / (n / 2f);
+                        px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0.25f, 1, r))));
+                    }
+                _spot.SetPixels32(px);
+                _spot.Apply(true, true);
+                return _spot;
+            }
+        }
+
         /// <summary>A Unity primitive without its collider (the core does all the physics).</summary>
         public static GameObject Primitive(PrimitiveType type, string name, Transform parent, Material? material)
         {

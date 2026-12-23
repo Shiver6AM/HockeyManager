@@ -15,7 +15,7 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class RinkView : MonoBehaviour
     {
-        public static readonly Color IceColour = new Color(0.84f, 0.88f, 0.92f);
+        public static readonly Color IceColour = new Color(0.90f, 0.93f, 0.96f);
         public static readonly Color Red = new Color(0.66f, 0.06f, 0.09f);
         public static readonly Color Blue = new Color(0.06f, 0.16f, 0.55f);
         public static readonly Color CreaseBlue = new Color(0.30f, 0.52f, 0.72f);

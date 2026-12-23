@@ -13,6 +13,7 @@ namespace HockeyGM.Game
     {
         private ReflectionProbe _room = null!;
         private Camera? _camera;
+        private DepthOfField? _depth;
         private int _wait = 3;
 
         public static Lens Build(Transform parent, Camera camera, Light lamp)
@@ -36,9 +37,9 @@ namespace HockeyGM.Game
             lamp.shadowStrength = 0.72f;
             lamp.transform.rotation = Quaternion.Euler(68, 32, 0);
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.44f, 0.47f, 0.53f);
-            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.245f, 0.29f);
-            RenderSettings.ambientGroundColor = new Color(0.36f, 0.39f, 0.44f); // off the ice
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.53f, 0.59f);
+            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.425f, 0.47f);
+            RenderSettings.ambientGroundColor = new Color(0.50f, 0.53f, 0.58f); // off the ice
             RenderSettings.reflectionIntensity = 1;
             // From behind the far corners, for an edge of light down everyone's side.
             foreach (var (x, z) in new[] { (-24f, 17f), (24f, 17f), (-24f, -17f), (24f, -17f) })
@@ -69,12 +70,37 @@ namespace HockeyGM.Game
             _room.cullingMask = ~(1 << 5);
         }
 
+        /// <summary>
+        /// Keep what's this many metres off sharp and let the stands behind it go soft, as a long lens does; 0 keeps everything sharp.
+        /// For replays and close pictures: in play you need to see it all.
+        /// </summary>
+        public void Focus(float distance)
+        {
+            if (_depth == null) return;
+            var on = distance > 0;
+            if (_depth.mode.value != DepthOfFieldMode.Off != on) _depth.mode.Override(on ? DepthOfFieldMode.Gaussian : DepthOfFieldMode.Off);
+            if (!on) return;
+            _depth.gaussianStart.Override(distance + 5);
+            _depth.gaussianEnd.Override(distance + 24);
+        }
+
+        /// <summary>A camera of its own (the kit editor's) that should see the way the match's does.</summary>
+        public static void Television(Camera camera)
+        {
+            var data = camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.dithering = true;
+            camera.allowHDR = true;
+        }
+
         /// <summary>The room has changed (a new home team): take its picture again, once everything has been drawn.</summary>
         public void Again() => _wait = 3;
 
-        private void LateUpdate()
+        private void LateUpdate() => See();
+
+        /// <summary>From above the roof you look through it; the ice still shows the lamps.</summary>
+        public void See()
         {
-            // From above the roof you look through it; the ice still shows the lamps.
             if (_camera == null) return;
             var inside = _camera.transform.position.y < Layers.Hang;
             _camera.cullingMask = inside ? _camera.cullingMask | 1 << Layers.Rafters : _camera.cullingMask & ~(1 << Layers.Rafters);
@@ -88,10 +114,7 @@ namespace HockeyGM.Game
         private void Look(Camera camera)
         {
             _camera = camera;
-            var data = camera.GetUniversalAdditionalCameraData();
-            data.renderPostProcessing = true;
-            data.dithering = true;
-            camera.allowHDR = true;
+            Television(camera);
             var profile = Resources.Load<VolumeProfile>("Look");
             if (profile == null) return;
             var v = new GameObject("Look").AddComponent<Volume>();
@@ -99,6 +122,7 @@ namespace HockeyGM.Game
             v.isGlobal = true;
             v.priority = 10;
             v.sharedProfile = profile;
+            if (Application.isPlaying) v.profile.TryGet(out _depth); // (its own copy, to change)
         }
     }
 }

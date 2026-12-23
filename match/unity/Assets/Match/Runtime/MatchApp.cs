@@ -474,6 +474,7 @@ namespace HockeyGM.Game
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _trim?.Show(_replay.Frame ?? _curr, Match, Time.deltaTime);
+                _lens?.Focus(Replaying && !_free.enabled ? Vector3.Distance(_camera.transform.position, _view.Puck.position) : 0);
             }
             Sounds(Time.deltaTime);
         }

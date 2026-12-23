@@ -45,7 +45,7 @@ Shader "HockeyGM/Glass"
             {
                 float3 v = GetWorldSpaceNormalizeViewDir(i.at), n = normalize(i.normal);
                 if (dot(n, v) < 0) n = -n;
-                float f = 0.04 + 0.96 * pow(1 - saturate(dot(n, v)), 5);
+                float f = min(0.04 + 0.96 * pow(1 - saturate(dot(n, v)), 5), 0.4);
                 float3 env = GlossyEnvironmentReflection(reflect(-v, n), i.at, 0.05, 1, GetNormalizedScreenSpaceUV(i.clip));
                 float2 at = float2(i.at.x + i.at.z, i.at.y) / _MarksSize;
                 float mark = SAMPLE_TEXTURE2D(_Marks, sampler_Marks, at).r;

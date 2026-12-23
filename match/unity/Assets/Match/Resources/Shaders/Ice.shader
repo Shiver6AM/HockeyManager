@@ -65,9 +65,9 @@ Shader "HockeyGM/Ice"
                 float3 n = normalize(float3(-slope.x * 0.10, 1, -slope.z * 0.10));
                 float scraped = saturate(cut.z * 1.2) + 0.5 * saturate(fine.z * 1.2);
 
-                // Shaved snow in the cuts, and a little light through the ice.
+                // The cuts are full of shaved ice: grey on clean ice, pale over the paint.
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = lerp(paint.rgb, 0.93, saturate(scraped * 0.38));
+                s.albedo = lerp(paint.rgb, float3(0.72, 0.77, 0.83), saturate(scraped * 0.42));
                 s.smoothness = lerp(_Smoothness, 0.35, saturate(scraped));
                 s.occlusion = 1;
                 s.alpha = 1;
@@ -80,7 +80,7 @@ Shader "HockeyGM/Ice"
                 // Light gets into the ice and comes back out, so a shadow on it is never black.
                 float3 shade = lerp(float3(0.36, 0.44, 0.56), 1, sun.shadowAttenuation);
                 float3 c = s.albedo * (d.bakedGI * ao.indirectAmbientOcclusion + sun.color * shade * saturate(sun.direction.y));
-                c += b.specular * DirectBRDFSpecular(b, n, sun.direction, d.viewDirectionWS) * sun.color * sun.shadowAttenuation;
+                // (No glint from it: it stands for all the lamps, and those are in the reflection, where they really hang.)
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = d; // (the light loop's macros look for this name)
                 uint count = GetAdditionalLightsCount();
@@ -96,17 +96,18 @@ Shader "HockeyGM/Ice"
                     uv.x = 1 - uv.x;
                     float ndv = saturate(d.viewDirectionWS.y);
                     float f = 0.035 + 0.965 * pow(1 - ndv, 5);
-                    f = saturate(f * 1.15 + 0.035);
+                    f = saturate(f * 1.15 + 0.012);
                     float3 r = 0;
                     if (_MirrorOn > 0)
                     {
                         // Rough ice smears what it reflects up and down more than across.
                         float2 off = -slope.xz * 0.012;
-                        float lod = 1.2 + 2.2 * saturate(scraped);
+                        float lod = lerp(1.2, 3.4, ndv * ndv) + 1.6 * saturate(scraped); // seen from above, what it shows is the far-off roof
                         [unroll] for (int k = -2; k <= 2; k++)
                             r += SAMPLE_TEXTURE2D_LOD(_Mirror, sampler_Mirror, uv + off + float2(0, k * 0.0045), lod + abs(k) * 0.35).rgb * (k == 0 ? 0.3 : abs(k) == 1 ? 0.22 : 0.13);
                     }
                     else r = GlossyEnvironmentReflection(reflect(-d.viewDirectionWS, n), i.at, 1 - s.smoothness, 1, d.normalizedScreenSpaceUV);
+                    r = r / (1 + max(r.r, max(r.g, r.b)) * 0.35); // the lamps don't burn holes in it
                     c = c * (1 - f * _Gloss) + r * f * _Gloss * (1 - 0.6 * saturate(scraped));
                 }
                 return half4(c, paint.a);

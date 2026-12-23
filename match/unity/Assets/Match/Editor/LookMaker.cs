@@ -36,12 +36,17 @@ namespace HockeyGM.Game.Editor
             bloom.scatter.Override(0.62f);
             bloom.highQualityFiltering.Override(true);
             var colour = Add<ColorAdjustments>();
-            colour.postExposure.Override(-0.35f);
+            colour.postExposure.Override(-0.18f);
             colour.contrast.Override(14);
             colour.saturation.Override(8);
             var split = Add<ShadowsMidtonesHighlights>();
             split.shadows.Override(new Vector4(0.94f, 0.98f, 1.08f, 0));
             split.highlights.Override(new Vector4(1.01f, 1.0f, 0.985f, 0));
+            // Off until a replay asks for it (Lens.Focus); it's here so that a build has it.
+            var depth = Add<DepthOfField>();
+            depth.mode.Override(DepthOfFieldMode.Off);
+            depth.gaussianMaxRadius.Override(1.1f);
+            depth.highQualitySampling.Override(true);
             var edge = Add<Vignette>();
             edge.intensity.Override(0.20f);
             edge.smoothness.Override(0.5f);
