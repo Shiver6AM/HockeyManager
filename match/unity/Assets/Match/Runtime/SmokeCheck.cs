@@ -262,6 +262,20 @@ namespace HockeyGM.Game
                 yield return Tap(GamepadButton.East);
                 Expect(_ui.Screens.Open == Screens.Page.Main, "B to leave the team editor");
             }
+            // The shot studio: looked at and stepped through, never changed, as what's done there is kept.
+            yield return Choose("Shot studio");
+            var shots = _ui.Screens.ShotStudio;
+            Expect(shots != null, "the shot studio, by gamepad");
+            if (shots != null)
+            {
+                yield return new WaitForSeconds(0.3f);
+                var at = shots.Desk.At;
+                yield return Tap(GamepadButton.RightShoulder);
+                Expect(shots.Desk.At > at, "the bumper to go on a frame");
+                yield return Picture("pad-shots");
+                yield return Tap(GamepadButton.East);
+                Expect(_ui.Screens.Open == Screens.Page.Main, "B to leave the shot studio");
+            }
             yield return Choose("Play a game", GamepadButton.DpadUp);
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup, by gamepad");
             for (var n = 0; n < 8 && !Focused.EndsWith(" min"); n++) yield return Tap(GamepadButton.DpadUp);

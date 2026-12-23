@@ -73,9 +73,11 @@ namespace HockeyGM.Game
         {
             /// <summary>Where the elbow likes to be.</summary>
             public Vector3 Elbow;
-            /// <summary>Which way round the shaft the hand should sit, square to the shaft, and how much that matters (0 to 1): the top hand holds the stick fast, so it goes round with the blade.</summary>
+            /// <summary>How much more than usual that matters.</summary>
+            public float Firm;
+            /// <summary>Which way his knuckles point off the shaft, square to it, and how many degrees the shaft can roll in his hand from there. A hand never leaves its side of the stick: what changes is the wrist.</summary>
             public Vector3 Round;
-            public float Fast;
+            public float Give;
             /// <summary>Whipping the stick through a shot (0 to 1): the hand goes round with it quicker than it would otherwise.</summary>
             public float Whip;
         }
@@ -151,20 +153,27 @@ namespace HockeyGM.Game
         private readonly struct Problem
         {
             public readonly Vector3 Grip;
-            private readonly Vector3 _shaft, _shoulder, _trunk, _liked, _across, _over;
-            private readonly Quaternion _chest;
+            private readonly Vector3 _shaft, _shoulder, _hips, _up, _liked, _round, _over;
+            private readonly Quaternion _outOfChest, _outOfHips;
+            private readonly float _tall;
             private readonly float _side, _l1, _l2;
             private readonly Wish _wish;
 
             public Problem(Arm arm, Vector3 grip, Vector3 shaft, Quaternion chest, in Wish wish)
             {
-                (Grip, _shaft, _chest, _wish, _side) = (grip, shaft, chest, wish, arm._side);
-                (_shoulder, _trunk) = (arm._m.At(arm._upper), arm._m.At(Bone.Chest));
+                (Grip, _shaft, _wish, _side) = (grip, shaft, wish, arm._side);
+                var m = arm._m;
+                (_outOfChest, _outOfHips) = (Quaternion.Inverse(chest), Quaternion.Inverse(m.Facing(Bone.Hips)) * m.Root.rotation);
+                _hips = m.At(Bone.Hips);
+                _up = m.At(Bone.Neck) - _hips;
+                _tall = _up.magnitude;
+                _up /= _tall;
+                _shoulder = m.At(arm._upper);
                 _l1 = (arm._m.Rest(arm._fore) - arm._m.Rest(arm._upper)).magnitude;
                 _l2 = (arm._m.Rest(arm._hand) - arm._m.Rest(arm._fore)).magnitude;
                 _liked = wish.Elbow.normalized;
-                _across = Vector3.ProjectOnPlane(Mathf.Abs(shaft.y) < 0.9f ? Vector3.up : Vector3.forward, shaft).normalized;
-                _over = Vector3.Cross(shaft, _across);
+                _round = Vector3.ProjectOnPlane(wish.Round, shaft).normalized;
+                _over = Vector3.Cross(shaft, _round);
             }
 
             /// <summary>The thumb: along the shaft as near as the hand lets it.</summary>
@@ -173,14 +182,10 @@ namespace HockeyGM.Game
             /// <summary>Bring a hold back to one that is possible: the shaft within the palm, the elbow square to the arm's line.</summary>
             public (Vector3, Vector3) Fit(Vector3 long_, Vector3 bend)
             {
-                var slant = Vector3.Angle(long_, _shaft);
-                if (slant < SlantLeast || slant > SlantMost)
-                {
-                    var out_ = Vector3.ProjectOnPlane(long_, _shaft);
-                    out_ = out_.sqrMagnitude > 1e-6f ? out_.normalized : _across;
-                    var s = Mathf.Clamp(slant, SlantLeast, SlantMost) * Mathf.Deg2Rad;
-                    long_ = _shaft * Mathf.Cos(s) + out_ * Mathf.Sin(s);
-                }
+                var out_ = Vector3.ProjectOnPlane(long_, _shaft);
+                out_ = out_.sqrMagnitude > 1e-6f ? Vector3.RotateTowards(_round, out_.normalized, _wish.Give * Mathf.Deg2Rad, 0) : _round;
+                var s = Mathf.Clamp(Vector3.Angle(long_, _shaft), SlantLeast, SlantMost) * Mathf.Deg2Rad;
+                long_ = _shaft * Mathf.Cos(s) + out_ * Mathf.Sin(s);
                 var line = Grip - long_ * Palm - _shoulder;
                 bend = Vector3.ProjectOnPlane(bend, line);
                 if (bend.sqrMagnitude < 1e-6f) bend = Vector3.ProjectOnPlane(_liked, line);
@@ -195,8 +200,8 @@ namespace HockeyGM.Game
             public (Vector3, Vector3) Try(int k)
             {
                 k = (int)((uint)(k * 77) % Tries);
-                float round = k % 12 * 30 * Mathf.Deg2Rad, slant = (k / 96 == 0 ? 60 : 85) * Mathf.Deg2Rad;
-                var out_ = _across * Mathf.Cos(round) + _over * Mathf.Sin(round);
+                float round = (k % 12 / 5.5f - 1) * _wish.Give * Mathf.Deg2Rad, slant = (k / 96 == 0 ? 60 : 85) * Mathf.Deg2Rad;
+                var out_ = _round * Mathf.Cos(round) + _over * Mathf.Sin(round);
                 var long_ = _shaft * Mathf.Cos(slant) + out_ * Mathf.Sin(slant);
                 var (l, b) = Fit(long_, _liked);
                 return (l, Swing(l, b, k / 12 % 8 * 45));
@@ -238,6 +243,17 @@ namespace HockeyGM.Game
                 return (twist, Lean(Vector3.Cross(long_, thumb)), Lean(thumb));
             }
 
+            /// <summary>How deep a place on the arm is in his body, metres. His sweater is an oval tube from his hips to his neck, and a sleeve has some thickness.</summary>
+            private float Inside(Vector3 at)
+            {
+                var v = at - _hips;
+                var h = Vector3.Dot(v, _up);
+                if (h < -0.14f || h > _tall - 0.06f) return 0;
+                v = (h > 0.5f * _tall ? _outOfChest : _outOfHips) * (v - _up * h);
+                var e = Mathf.Sqrt(Sq(v.x / 0.285f) + Sq((v.z - 0.01f) / 0.23f));
+                return e < 1 ? (1 - e) * 0.23f : 0;
+            }
+
             private static float Sq(float x) => x * x;
             private static float Past(float x, float free, float per) => Sq(Mathf.Max(0, x - free) / per);
 
@@ -254,13 +270,11 @@ namespace HockeyGM.Game
                 cost += 60 * Mathf.Max(0, short_ - 0.004f);
                 // The elbow: near where he likes it, out of his ribs, and below his shoulder unless the hands are up there too.
                 var out_ = (elbow - _shoulder - Vector3.Project(elbow - _shoulder, wrist - _shoulder)).magnitude;
-                cost += 2.6f * Sq(1 - Vector3.Dot(bend, _liked)) * Mathf.Clamp01(out_ / 0.12f);
-                var e = Quaternion.Inverse(_chest) * (elbow - _trunk);
-                // His trunk is round: an arm across him goes in front of it, one at his side beside it.
-                var clear = Mathf.Sqrt(Sq(e.x / 0.30f) + Sq(e.z / 0.25f));
-                if (clear < 1) cost += 45 * Sq(1 - clear);
-                cost += 0.6f * Past(elbow.y - Mathf.Max(_shoulder.y, wrist.y - 0.05f), 0, 0.06f);
-                if (_wish.Fast > 0) cost += 1.6f * _wish.Fast * Past(Vector3.Angle(Vector3.ProjectOnPlane(long_, _shaft), _wish.Round), 22, 26);
+                cost += 2.6f * (1 + _wish.Firm) * Sq(1 - Vector3.Dot(bend, _liked)) * Mathf.Clamp01(out_ / 0.12f);
+                // All of the arm stays out of his body, not only the elbow: across him it goes round in front.
+                cost += 900 * (Sq(0.7f * Inside(Vector3.Lerp(_shoulder, elbow, 0.8f))) + Sq(Inside(elbow)) + Sq(Inside(Vector3.Lerp(elbow, wrist, 0.35f))) + Sq(Inside(Vector3.Lerp(elbow, wrist, 0.7f))) + Sq(Inside(wrist)));
+                cost += 1.2f * Past(elbow.y - Mathf.Max(_shoulder.y, wrist.y - 0.05f), 0, 0.06f);
+                cost += 0.5f * Sq(Vector3.Angle(Vector3.ProjectOnPlane(long_, _shaft), _round) / 30);
                 return cost;
             }
         }

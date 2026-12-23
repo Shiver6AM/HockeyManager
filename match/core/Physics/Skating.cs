@@ -342,7 +342,7 @@ namespace HockeyGM.Match.Physics
                     {
                         // He lets it go from where he has it, if that's in front of him and on the right side of his stick.
                         var at_ = p.Blade - p.Position;
-                        var (low, high) = p.Action == ActionKind.Backhand ? (-0.75, -0.2) : (0.0, 0.8);
+                        var (low, high) = p.Action == ActionKind.Backhand ? (-0.75, -0.42) : (0.0, 0.8); // a backhand needs an arm's length
                         var ahead_ = Math.Max(p.Action == ActionKind.WristShot ? 0.55 : 0.4, Math.Min(0.75, Vec2.Dot(at_, f) / r));
                         // Standing, a wrist shot starts from beside his back foot and is swept through; at speed it goes from where he has it.
                         if (p.Action == ActionKind.WristShot && p.ActionPhase == ActionPhase.Windup && p.Velocity.Length < SetFeet)

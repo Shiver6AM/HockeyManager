@@ -470,3 +470,43 @@
 .with-pad .part:focus { border-left-color: #fbbf24; background-color: #fbbf24; color: #0b1220; }
 .with-pad .part:focus Label { color: #0b1220; }
 .with-pad .swatch:focus { border-color: #f5f8fc; scale: 1.25 1.25; }
+
+/* ---------------------------------------------------------------- the shots, frame by frame (Ui/ShotStudio.cs) */
+
+.shots .looks-side { width: 640px; }
+.shots .looks-tab { font-size: 25px; }
+.shots-view { flex-grow: 1; background-size: cover; background-position: center; overflow: hidden; }
+.shots .shots-title { font-size: 48px; margin-top: 0; }
+.shots .shots-trouble { color: #ffb0a0; }
+.shots-views { position: absolute; right: 20px; top: 36px; flex-direction: column; align-items: stretch; }
+.shots .shots-views .button { margin: 0 0 6px 0; }
+.shots-views .button, .shots-row .button, .shots-parts .button { min-width: 0; height: 46px; padding: 0 16px; margin: 0 8px 0 0; border-width: 0; border-radius: 0; font-size: 23px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.shots-views .button:hover, .shots-row .button:hover, .shots-parts .button:hover, .shots-views .button:focus, .shots-row .button:focus, .shots-parts .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.shots-row .button.on, .shots-parts .button.on { background-color: rgba(183, 196, 218, 0.38); }
+.shots-parts { flex-direction: row; flex-shrink: 0; padding: 20px 26px 0 26px; }
+.shots-parts .button { flex-grow: 1; flex-basis: 0; padding: 0; }
+.shots-set { flex-shrink: 0; padding: 8px 26px 10px 26px; }
+.shots-set .setting { height: 58px; margin: 0; }
+.shots-set .segments { background-color: rgba(183, 196, 218, 0.08); border-radius: 0; }
+.shots-set .segment { border-radius: 0; min-width: 130px; }
+.shots .looks-foot .button { padding: 0 14px; font-size: 22px; }
+.shots-note { font-size: 21px; color: #b7c4da; white-space: normal; }
+.shots Label.shots-note { margin-top: 14px; }
+.shots-film { flex-shrink: 0; height: 148px; padding: 14px 24px 0 24px; background-color: #0a1428; }
+.shots-row { flex-direction: row; align-items: center; }
+.shots-row .shots-play { width: 96px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.shots-row .shots-speed { font-size: 21px; }
+.shots-time { font-size: 23px; color: #cbd6e8; flex-grow: 1; -unity-text-align: middle-right; }
+.shots-track { height: 56px; margin: 12px 8px 0 8px; }
+.shots-marks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.shots-frame { position: absolute; width: 2px; height: 14px; top: 13px; margin-left: -1px; background-color: rgba(183, 196, 218, 0.35); }
+.shots-moment { position: absolute; width: 16px; height: 16px; top: 12px; margin-left: -8px; rotate: 45deg; background-color: #ffc24d; }
+.shots-gone { position: absolute; width: 2px; height: 40px; top: 0; margin-left: -1px; background-color: #f3f7fc; }
+.shots-gone-words { position: absolute; left: 8px; top: 27px; font-size: 19px; color: #b7c4da; }
+.shots-needle { position: absolute; width: 4px; height: 40px; top: 0; margin-left: -2px; background-color: #e5484d; }
+.shots-handle { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px; border-width: 3px; border-color: #ffffff; background-color: rgba(255, 194, 77, 0.55); }
+.shots-handle.elbow { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 12px; background-color: rgba(120, 200, 255, 0.45); }
+.shots-handle.blade { background-color: rgba(140, 230, 160, 0.55); }
+.shots-handle:hover, .shots-handle.held { scale: 1.3 1.3; background-color: #ffc24d; }
+.shots-handle-name { position: absolute; left: 34px; top: 0; font-size: 20px; color: #ffffff; opacity: 0; -unity-text-outline-width: 0.5px; -unity-text-outline-color: #0a1020; }
+.shots-handle:hover .shots-handle-name, .shots-handle.held .shots-handle-name { opacity: 1; }

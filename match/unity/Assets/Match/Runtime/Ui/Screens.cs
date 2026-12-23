@@ -32,6 +32,7 @@ namespace HockeyGM.Game
             Matchup,
             League,
             Design,
+            Shots,
             Replays,
             Settings,
             Controls,
@@ -51,6 +52,7 @@ namespace HockeyGM.Game
         /// <summary>Where the final screen says how sending a league's result is going.</summary>
         private Label? _sending;
         private Studio? _studio;
+        private ShotStudio? _shots;
         /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
         private readonly SaveFolder? _saves;
         private LeaguesScreen? _leagues;
@@ -113,7 +115,7 @@ namespace HockeyGM.Game
             _root.focusController?.IgnoreEvent(e);
             var others = Scope.Query<VisualElement>().Where(b => b is Button or LayerCanvas && b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
                 .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList();
-            (Open == Page.Season || _studio != null || LetterBoard.Open != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
+            (Open == Page.Season || _studio != null || _shots != null || LetterBoard.Open != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
         }
 
         /// <summary>What the arrows go round: the screen, or what's open on top of a league's page.</summary>
@@ -161,7 +163,7 @@ namespace HockeyGM.Game
         public bool PadIn(float scroll, float dt)
         {
             if (Open == Page.None) return false;
-            if (_studio == null && Mathf.Abs(scroll) > 0.2f && (Open == Page.Season ? Season?.Scrolls : _root.Q<ScrollView>()) is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
+            if (_studio == null && _shots == null && Mathf.Abs(scroll) > 0.2f && (Open == Page.Season ? Season?.Scrolls : _root.Q<ScrollView>()) is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
             if (Time.unscaledTime < _settle) return false;
             if (_root.focusController is { } focus && !(focus.focusedElement is VisualElement on && Scope.Contains(on) && (_studio == null || on is Button or LayerCanvas or TextField)))
             {
@@ -219,6 +221,11 @@ namespace HockeyGM.Game
                 _studio.Hints(_prompts);
                 return;
             }
+            if (_shots != null)
+            {
+                _shots.Hints(_prompts);
+                return;
+            }
             _prompts.Hint(PadKeys.A, "Select");
             if (Open is Page.Settings or Page.Matchup or Page.Controls) _prompts.Hint(PadKeys.Left | PadKeys.Right, "Change");
             if (Open is Page.Controls or Page.Box or Page.Replays or Page.Intermission or Page.Final)
@@ -231,10 +238,13 @@ namespace HockeyGM.Game
 
         /// <summary>The team editor, while it's open.</summary>
         public Studio? Studio => _studio;
+        /// <summary>The shot studio, while it's open.</summary>
+        public ShotStudio? ShotStudio => _shots;
 
         public void Update(float dt)
         {
             _studio?.Update(dt);
+            _shots?.Update(dt);
             _leagues?.Update();
             if (Open == Page.Season) Season?.Update(dt);
             Prompts();
@@ -338,14 +348,16 @@ namespace HockeyGM.Game
                 _studio = null;
                 if (_app.Current == MatchApp.Mode.Menu && page == Page.Main) _app.StartDemo(); // in the new jerseys
             }
+            _shots?.Dispose();
+            _shots = null;
             Open = page;
             _sending = null;
             _leagues = null;
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
-            _app.Hidden = page == Page.Season;
-            _app.Paused = page is Page.Design or Page.Season || (page != Page.None && _app.Current != MatchApp.Mode.Menu);
+            _app.Hidden = page is Page.Season or Page.Shots;
+            _app.Paused = page is Page.Design or Page.Season or Page.Shots || (page != Page.None && _app.Current != MatchApp.Mode.Menu);
             switch (page)
             {
                 case Page.Main: Main(); break;
@@ -354,6 +366,7 @@ namespace HockeyGM.Game
                 case Page.Matchup: Matchup(); break;
                 case Page.League: _ = new LeagueScreen(Panel("LEAGUE GAME", "panel wide"), _app, _account, Back, Close); break;
                 case Page.Design: DesignTeam(); break;
+                case Page.Shots: ShotsPage(); break;
                 case Page.Replays: Replays(); break;
                 case Page.Settings: Settings(); break;
                 case Page.Controls: Controls(); break;
@@ -392,6 +405,7 @@ namespace HockeyGM.Game
             p.Press("Website league", () => Go(Page.League), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
+            if (Site.Here == null) p.Press("Shot studio", () => Go(Page.Shots), "menu-button");
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
@@ -460,6 +474,7 @@ namespace HockeyGM.Game
             }
             if (Open == Page.Season) Season?.Keys(pad, keys);
             if (_studio != null && pad != null && Device.Pad) _studio.Keys(pad, Time.unscaledDeltaTime);
+            _shots?.Keys(pad, keys, Time.unscaledDeltaTime);
         }
 
         /// <summary>Start the game the settings ask for.</summary>
@@ -547,6 +562,13 @@ namespace HockeyGM.Game
             (string, string) Who(PlayerSetup p) => (p.LastName, numbers[p.Id].ToString());
             var stage = new KitStage(1000, 1000, Who(t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First()), Who(t.Players.First(o => o.IsGoalie)));
             _studio = new Studio(_root, _teams, t.Abbr, stage, Back);
+        }
+
+        private void ShotsPage()
+        {
+            var t = _teams.All[Math.Max(0, _teams.IndexOf(Prefs.Mine))];
+            var him = t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First();
+            _root.Add(_shots = new ShotStudio(t, him, KitCheck.Numbers(t)[him.Id].ToString(), Back));
         }
 
         private void Replays()
