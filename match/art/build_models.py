@@ -247,6 +247,10 @@ def skeleton(name, pads=False):
     for s, side in (("L", lambda p: Vector(p)), ("R", mirror)):
         bone("Shoulder." + s, side((0.03, 0, 1.50)), side(SHOULDER), "Chest")
         bone("UpperArm." + s, side(SHOULDER), side(ELBOW), "Shoulder." + s)
+        # what a sleeve hangs on: they go where the arm goes, but don't turn about themselves with it (PlayerModel.Sleeve)
+        bone("Yoke." + s, side(SHOULDER), side(SHOULDER + ARM * 0.08), "Shoulder." + s)
+        bone("Sleeve." + s, side(SHOULDER), side(SHOULDER + ARM * 0.10), "Shoulder." + s)
+        bone("SleeveLow." + s, side(ELBOW), side(ELBOW + ARM * 0.10), "Sleeve." + s)
         bone("Forearm." + s, side(ELBOW), side(WRIST), "UpperArm." + s)
         bone("Hand." + s, side(WRIST), side(WRIST + ARM * 0.16), "Forearm." + s)
         # a glove's cuff goes round the forearm more than it follows the hand: the game turns it part of the way
@@ -279,81 +283,216 @@ def spine(z):
 
 # ---------------------------------------------------------------- gear both men wear
 
-def jersey(b, wide=1.0, deep=1.0):
-    # hem to collar: height, half width, half depth, how far forward, squareness
-    prof = [
-        (0.835, 0.246, 0.202, -0.006, 0.44), (0.850, 0.259, 0.215, -0.006, 0.44), (0.92, 0.250, 0.205, -0.002, 0.38), # (square at the front corners, where the pants are)
-        (1.00, 0.226, 0.176, 0.006, 0.25), (1.10, 0.224, 0.172, 0.010, 0.25), (1.20, 0.232, 0.174, 0.012, 0.28),
-        (1.30, 0.245, 0.178, 0.012, 0.32), (1.40, 0.262, 0.180, 0.008, 0.38), (1.47, 0.268, 0.172, 0.004, 0.36),
-        (1.525, 0.264, 0.157, 0.000, 0.28), (1.560, 0.228, 0.136, -0.004, 0.16), (1.580, 0.172, 0.118, -0.003, 0.05), (1.590, 0.130, 0.108, -0.001, 0.0),
-        # a wide collar of ribbed knit lies round the root of the neck, lower in front than behind
-        (1.5945, 0.1120, 0.1010, 0.000, 0.0), (1.5985, 0.1110, 0.1005, 0.000, 0.0), (1.6060, 0.1020, 0.0940, 0.001, 0.0), (1.6130, 0.0930, 0.0870, 0.002, 0.0),
-        (1.6145, 0.0895, 0.0835, 0.002, 0.0), (1.6115, 0.0865, 0.0805, 0.002, 0.0), (1.5900, 0.0850, 0.0790, 0.002, 0.0),
-    ]
-    neck = prof[-7:]
-    prof = resample(prof[:-7], 26) + neck
-    tilt = lambda z: math.radians(21) * step(1.535, 1.592, z)
-    rings = [((0, -y, z), X, Vector((0, -math.cos(tilt(z)), -math.sin(tilt(z)))), w * wide, d * deep, sq, spine(z)) for z, w, d, y, sq in prof]
-    rings[-1] = rings[-1][:2] + (rings[-2][2],) + rings[-1][3:]
-    # the hem hangs with the legs, each side with its own: with the two averaged, the leg behind pushed its pants through the back of it
-    for i, (z, *_) in enumerate(prof):
-        share = max(0.0, min(1.0, (0.955 - z) / 0.105))
-        if share > 0:
-            c, s, f, w, d, sq, _ = rings[i]
-            def hang(p, share=share):
-                left = step(-0.08, 0.08, p.x)
-                own = share * (0.55 - 0.27 * step(-0.05, 0.12, p.y))  # in front it rides up on the thigh; behind, more than this pulls it into the seat of his pants when he bends
-                return {"Hips": 1 - own, "Thigh.L": own * left, "Thigh.R": own * (1 - left)}
-            rings[i] = (c, s, f, w, d, sq, hang)
-    along = [(z - 0.835) / (1.630 - 0.835) for z, *_ in prof[:-7]] + [0.9667, 0.9700, 0.9840, 0.9970, 1.0, 0.9990, 0.9800]
+# The sweater's body: height, half width, half depth, how far forward, squareness. Loose over the pads, straight down to a hem that covers
+# the top of the pants; the shoulders slope from the root of the neck out to the point of the shoulder.
+TORSO = [
+    (0.835, 0.246, 0.202, -0.006, 0.44), (0.850, 0.259, 0.215, -0.006, 0.44), (0.92, 0.250, 0.205, -0.002, 0.38),  # (square at the front corners, where the pants are)
+    (1.00, 0.232, 0.180, 0.006, 0.28), (1.10, 0.230, 0.174, 0.010, 0.27), (1.20, 0.236, 0.175, 0.012, 0.28), (1.30, 0.243, 0.177, 0.012, 0.30),
+    (1.38, 0.249, 0.175, 0.009, 0.30), (1.45, 0.254, 0.167, 0.005, 0.28), (1.50, 0.253, 0.156, 0.001, 0.24), (1.533, 0.243, 0.144, -0.002, 0.18),
+    (1.556, 0.212, 0.131, -0.001, 0.08), (1.575, 0.168, 0.119, 0.004, 0.02), (1.590, 0.128, 0.109, 0.010, 0.0),
+]
+# The collar: a band of ribbed knit close round the neck, whose middle is well forward of the shoulders'.
+COLLAR = [(1.6005, 0.1010, 0.1010, 0.016), (1.6040, 0.0985, 0.0990, 0.016), (1.6120, 0.0925, 0.0945, 0.017), (1.6200, 0.0875, 0.0905, 0.018), (1.6222, 0.0850, 0.0880, 0.018), (1.6200, 0.0820, 0.0850, 0.018), (1.6000, 0.0815, 0.0845, 0.018)]
+ARMPIT, SHOULDER_TOP = 1.300, 1.533
+CUFF_END, SLEEVE_LONG = 0.487, 0.607  # down the arm from the shoulder joint; and how much of the arm the sleeve's picture is of
 
-    def drape(t, v):
-        """The body of a loose sweater: pleats that open toward the hem, and pulls from under the arms down to the waist."""
-        low = max(0.0, 1 - v / 0.55)
+
+def between(table, x):
+    """A row of a table of numbers, smoothly between those it has."""
+    k = max(0, min(len(table) - 2, sum(1 for r in table[1:] if r[0] < x)))
+    a, c = table[k], table[k + 1]
+    f = max(0.0, min(1.0, (x - a[0]) / (c[0] - a[0])))
+
+    def slope(i, q):
+        lo, hi = table[max(i - 1, 0)], table[min(i + 1, len(table) - 1)]
+        return (hi[q] - lo[q]) / (hi[0] - lo[0])
+    h = c[0] - a[0]
+    return tuple((2 * f ** 3 - 3 * f * f + 1) * a[q] + (f ** 3 - 2 * f * f + f) * h * slope(k, q) + (3 * f * f - 2 * f ** 3) * c[q] + (f ** 3 - f * f) * h * slope(k + 1, q) for q in range(1, len(a)))
+
+
+def neck_tilt(z):
+    return math.radians(17) * step(1.530, 1.600, z)
+
+
+def jersey(b, wide=1.0, deep=1.0):
+    """One piece of cloth: the body is a tube with a hole in each side, and the sleeves grow out of the holes' own edges, so there's
+    nothing to see where they join but the seam. Four bones to a shoulder carry it (see arm_weights), as the arm alone would
+    fold it in two at the armpit and push the front of the shoulder out into the chest."""
+    n, hole = (24, 2) if FAR else (56, 5)
+    low = [0.835, 0.850, 0.92, 1.00, 1.10, 1.20, ARMPIT] if FAR else [0.835, 0.842, 0.850, 0.872, 0.90, 0.935, 0.97, 1.005, 1.04, 1.075, 1.11, 1.145, 1.18, 1.21, 1.24, 1.27, ARMPIT]
+    side_ = [1.42, SHOULDER_TOP] if FAR else [1.334, 1.368, 1.402, 1.436, 1.469, 1.502, SHOULDER_TOP]
+    high = [1.560, 1.590] if FAR else [1.547, 1.560, 1.572, 1.582, 1.590]
+    heights = low + side_ + high
+    a_row, z_row = len(low) - 1, len(low) + len(side_) - 1  # the rows at the bottom and the top of the hole
+    collar = COLLAR[::3] if FAR else COLLAR
+
+    def drape(t, z):
+        """The body of a loose sweater: pleats that open toward the hem, pulls from the armpits down to the waist and across the chest."""
+        v = (z - 0.835) / 0.795
+        low_ = max(0.0, 1 - v / 0.55)
         side = abs(math.cos(t)) ** 2
-        hem = 0.0065 * low ** 1.3 * math.sin(9 * t + 0.8 * math.sin(3 * t))
-        pull = 0.0050 * side * math.sin(34 * v + 3.0 * math.sin(t)) * max(0.0, 1 - abs(v - 0.42) / 0.30)
+        hem = 0.0065 * low_ ** 1.3 * math.sin(9 * t + 0.8 * math.sin(3 * t))
+        pull = 0.0045 * side * math.sin(34 * v + 3.0 * math.sin(t)) * max(0.0, 1 - abs(v - 0.42) / 0.30)
         seat = 0.016 * max(0.0, -math.sin(t)) ** 0.7 * max(0.0, 1 - v / 0.16)  # room for the leg that's behind him
         return hem + pull + seat
-    b.loft(rings, "Jersey", area=(0, 0, 1, 0.6), cap=(False, False), along=along, n=48, bump=drape)
-    # what he wears under it, close round his neck
-    lean = Vector((0, -math.cos(math.radians(21)), -math.sin(math.radians(21))))
-    b.loft([((0, -.002 + .003 * k, z), X, lean, w, d, 0, spine(z)) for k, (z, w, d) in enumerate(((1.560, .100 * wide, .092 * deep), (1.588, .0860, .0800), (1.603, .0740, .0720), (1.609, .0705, .0690), (1.607, .0680, .0665)))], "Palm", n=32, cap=(False, False))
 
-    for s, m, u in (("L", 1, 0.0), ("R", -1, 0.5)):
-        side = lambda p: Vector(p) if m > 0 else mirror(p)
-        d = side(ARM)
-        up = side(Vector((math.cos(math.radians(45)), 0, math.sin(math.radians(45)))))
-        # distance down the arm, radius across, radius front to back: the shoulder cap, the elbow pad, then loose to the glove
-        prof = [(-0.12, 0.046, 0.080), (-0.07, 0.089, 0.112), (-0.02, 0.114, 0.127), (0.04, 0.119, 0.126), (0.10, 0.108, 0.113), (0.17, 0.100, 0.104), (0.24, 0.100, 0.104),
-                (0.30, 0.101, 0.105), (0.35, 0.096, 0.099), (0.41, 0.089, 0.092), (0.455, 0.087, 0.091), (0.480, 0.0885, 0.0925)]
-        prof = resample(prof, 24) + [(0.487, 0.087, 0.091), (0.480, 0.070, 0.074)]
-        rings = []
-        for t, r, q in prof:
-            if t < 0.02:
-                w = blend((t + 0.12) / 0.16, "Shoulder." + s, "UpperArm." + s)
-            elif t < 0.20:
-                w = {"UpperArm." + s: 1}
-            elif t < 0.40:
-                w = blend((t - 0.20) / 0.20, "UpperArm." + s, "Forearm." + s)
-            else:
-                w = {"Forearm." + s: 1}
-            lift = 0.013 * math.exp(-((t + 0.01) / 0.07) ** 2)  # the cap of the shoulder pad
-            # a goalie's sleeves are fuller, but they still go inside his cuffs
-            full = wide if wide == 1 else wide + (0.60 - wide) * max(0.0, min(1.0, (t - 0.30) / 0.10))
-            rings.append((side(SHOULDER) + d * t + up * lift, up, F, r * full, q * full, 0.12, w))
-        rings.reverse()
-        along = [(0.487 - t) / 0.607 for t, *_ in reversed(prof)]
+    rows, arcs = [], []
+    for z in heights + [None] * len(collar):
+        if z is None:
+            z, w, d, y = collar[len(rows) - len(heights)]
+            sq, w, d = 0.0, w * (1 + (wide - 1) * 0.25), d * (1 + (deep - 1) * 0.25)
+            lean = neck_tilt(1.6)
+        else:
+            w, d, y, sq = between(TORSO, z)
+            grow = 1 - 0.75 * step(1.52, 1.60, z)
+            w, d, lean = w * (1 + (wide - 1) * grow), d * (1 + (deep - 1) * grow), neck_tilt(z)
+        front = Vector((0, -math.cos(lean), -math.sin(lean)))
+        row = []
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            q = 2.0 / (2.0 + 3.0 * sq)
+            cx, cy = math.copysign(abs(math.cos(t)) ** q, math.cos(t)), math.copysign(abs(math.sin(t)) ** q, math.sin(t))
+            out = X * (w * cx) + front * (d * cy)
+            out += out.normalized() * drape(t, z)
+            row.append(Vector((0, -y, z)) + out)
+        rows.append(row)
+        s = [0.0]
+        for k in range(n):
+            s.append(s[-1] + (row[(k + 1) % n] - row[k]).length)
+        arcs.append([a / s[-1] for a in s])
+    along = [(z - 0.835) / 0.795 for z in heights] + ([0.9667, 0.9840, 0.9800] if FAR else [0.9667, 0.9700, 0.9840, 0.9970, 1.0, 0.9990, 0.9800])
+    in_hole = lambda k, m: min((k - (0 if m > 0 else n // 2)) % n, ((0 if m > 0 else n // 2) - k) % n)
 
-        def folds(t, v):
-            """Creases inside the elbow, and the slack that gathers above the glove."""
-            down = 0.487 - 0.607 * v
-            inside = max(0.0, math.sin(t)) ** 1.5
-            elbow = 0.0065 * inside * math.cos((down - 0.29) * 2 * math.pi / 0.052) * math.exp(-((down - 0.29) / 0.085) ** 2)
-            cuff = 0.0045 * math.sin((down - 0.42) * 2 * math.pi / 0.040 + 2.2 * math.sin(t + 1)) * math.exp(-((down - 0.415) / 0.050) ** 2)
-            upper = 0.0035 * math.sin(3 * t + down * 45) * math.exp(-((down - 0.12) / 0.07) ** 2)
-            return elbow + cuff + upper
-        b.loft(rings, "Jersey", area=(u, 0.62, u + 0.5, 1.0), along=[max(0, a) for a in along], flip=m > 0, n=28, cap=(False, True), mid="side", bump=folds)
+    # which way each sleeve leaves its hole, all round: from the middle of the top, over the front and under the arm to the back
+    sides = {}
+    for s, m in (("L", 1), ("R", -1)):
+        col = lambda j: j % n if m > 0 else (n // 2 - j) % n
+        loop = [(z_row, col(j)) for j in range(0, hole + 1)] + [(r, col(hole)) for r in range(z_row - 1, a_row, -1)] + [(a_row, col(j)) for j in range(hole, -hole - 1, -1)]
+        loop += [(r, col(-hole)) for r in range(a_row + 1, z_row)] + [(z_row, col(-j)) for j in range(hole, 0, -1)]
+        sides[s] = (m, loop)
+
+    made = {}
+
+    def body_weights(p):
+        w = dict(spine(p.z))
+        share = max(0.0, min(1.0, (0.955 - p.z) / 0.105))
+        if share > 0:
+            # the hem hangs with the legs, each side with its own: with the two averaged, the leg behind pushed its pants through the back of it
+            left = step(-0.08, 0.08, p.x)
+            own = share * (0.55 - 0.27 * step(-0.05, 0.12, p.y))  # in front it rides up on the thigh; behind, more than this pulls it into the seat of his pants when he bends
+            return {"Hips": 1 - own, "Thigh.L": own * left, "Thigh.R": own * (1 - left)}
+        share = arm_share(p)
+        return arm_weights(share, w, "L" if p.x > 0 else "R", p) if share > 0 else w
+
+    for i, row in enumerate(rows):
+        for k, p in enumerate(row):
+            if a_row < i < z_row and min(in_hole(k, 1), in_hole(k, -1)) < hole:
+                continue  # inside a hole
+            made[i, k] = b.vert(p, body_weights(p) if i < len(heights) else {"Chest": 0.75, "Neck": 0.25})
+    u_at = lambda a: 1 - a  # (his left side first, round by the front, is right to left as you look at him)
+    for i in range(len(rows) - 1):
+        for k in range(n):
+            if a_row <= i < z_row and max(in_hole(k, 1), in_hole((k + 1) % n, 1)) <= hole or a_row <= i < z_row and max(in_hole(k, -1), in_hole((k + 1) % n, -1)) <= hole:
+                continue
+            c = (k + 1) % n
+            uvs = [(u_at(arcs[i][k]), 0.6 * along[i]), (u_at(arcs[i][k + 1]), 0.6 * along[i]), (u_at(arcs[i + 1][k + 1]), 0.6 * along[i + 1]), (u_at(arcs[i + 1][k]), 0.6 * along[i + 1])]
+            b.face([made[i, k], made[i, c], made[i + 1, c], made[i + 1, k]], uvs, "Jersey")
+    # what he wears under it, snug round his neck and just showing over the collar
+    lean = Vector((0, -math.cos(neck_tilt(1.6)), -math.sin(neck_tilt(1.6))))
+    b.loft([((0, -y, z), X, lean, w, d, 0, {"Chest": 1 - k, "Neck": k}) for z, w, d, y, k in ((1.575, .1000, .0960, .016, 0), (1.602, .0815, .0840, .018, .2), (1.622, .0785, .0815, .020, .38), (1.6385, .0765, .0790, .022, .52), (1.6405, .0745, .0770, .022, .52), (1.6200, .0725, .0750, .022, .45))], "Palm", n=36, cap=(False, False))
+
+    for s, u in (("L", 0.0), ("R", 0.5)):
+        m, loop = sides[s]
+        side = (lambda p: Vector(p)) if m > 0 else mirror
+        d, up = side(ARM), side(Vector((math.cos(math.radians(45)), 0, math.sin(math.radians(45)))))
+        origin = side(SHOULDER)
+        N = len(loop)
+        # down the arm, radius across, radius front to back: over the biceps, the elbow pad, then loose to the glove
+        prof = [(0.17, 0.103, 0.108), (0.24, 0.101, 0.106), (0.30, 0.101, 0.105), (0.35, 0.096, 0.100), (0.41, 0.090, 0.093), (0.455, 0.0875, 0.0915), (0.480, 0.0885, 0.0925)]
+        # a goalie's sleeves are fuller, but they still go inside his cuffs
+        full = lambda t: wide if wide == 1 else wide + (0.60 - wide) * max(0.0, min(1.0, (t - 0.30) / 0.10))
+
+        def ring(t, r, q):
+            # under the arm the seam is already well down the sleeve, so there the rings start further along
+            slant = lambda a: 0.070 * max(0.0, -math.cos(a)) ** 1.5 * (1 - step(0.17, 0.38, t))
+            return [origin + d * (t + slant(2 * math.pi * k / N)) + up * (r * full(t) * math.cos(2 * math.pi * k / N)) + F * (q * full(t) * math.sin(2 * math.pi * k / N)) for k in range(N)]
+        first = [rows[i][k] for i, k in loop]
+        t1 = 0.17
+        last = ring(t1, prof[0][1], prof[0][2])
+        rings, down = [], []
+        steps = 2 if FAR else 6
+        for j in range(1, steps):
+            f = j / steps
+            row = []
+            for k in range(N):
+                a = 2 * math.pi * k / N
+                top = max(0.0, math.cos(a))
+                under = max(0.0, -math.cos(a))
+                long = (last[k] - first[k]).length
+                leave = (X * m * (1.0 - 0.45 * under) - Z * (0.30 + 0.75 * under)).normalized() * long * (1.05 + 0.25 * top)
+                arrive = d * long * (0.95 + 0.35 * top)
+                p = first[k] * (2 * f ** 3 - 3 * f * f + 1) + leave * (f ** 3 - 2 * f * f + f) + last[k] * (3 * f * f - 2 * f ** 3) + arrive * (f ** 3 - f * f)
+                row.append(p)
+            rings.append(row)
+        for t, r, q in ([(t1, *prof[0][1:]), (0.30, *prof[2][1:]), (0.41, *prof[4][1:]), prof[-1]] if FAR else resample(prof, 21)) + [(CUFF_END, 0.087, 0.091), (0.480, 0.070, 0.074)]:
+            rings.append(ring(t, r, q))
+
+        def folds(a, t):
+            """Creases inside the elbow, the slack that gathers above the glove, and what runs out from the armpit."""
+            inside = max(0.0, math.sin(a)) ** 1.5
+            elbow = 0.0065 * inside * math.cos((t - 0.29) * 2 * math.pi / 0.052) * math.exp(-((t - 0.29) / 0.085) ** 2)
+            cuff = 0.0045 * math.sin((t - 0.42) * 2 * math.pi / 0.040 + 2.2 * math.sin(a + 1)) * math.exp(-((t - 0.415) / 0.050) ** 2)
+            upper = 0.0042 * math.sin(5 * a + t * 22) * math.exp(-((t - 0.13) / 0.06) ** 2) * (0.35 + 0.65 * max(0.0, -math.cos(a)))
+            return 0 if FAR else elbow + cuff + upper
+        verts = [[made[i, k] for i, k in loop]]
+        begun = [arm_share(rows[i][k]) for i, k in loop]
+        gone, before = [0.0] * N, first
+        for j, row in enumerate(rings):
+            out = []
+            for k, p in enumerate(row):
+                t = (p - origin).dot(d)
+                away = p - origin - d * t
+                if j < len(rings) - 1:
+                    p = p + away.normalized() * folds(2 * math.pi * k / N, t)
+                gone[k] += (row[k] - before[k]).length
+                share = begun[k] + (1 - begun[k]) * step(-0.03, 0.20, gone[k])
+                fore = step(0.21, 0.41, t)
+                w = {bone: v * (1 - fore) for bone, v in arm_weights(share, {"Chest": 1}, s, row[k]).items()} if fore < 1 else {}
+                w["SleeveLow." + s] = fore
+                out.append(b.vert(p, w))
+            before = row
+            verts.append(out)
+        level = lambda v: 0.62 + 0.38 * max(0.0, min(1.0, (CUFF_END - (v.co - origin).dot(d)) / SLEEVE_LONG))
+        across = lambda k: u + 0.25 - m * 0.5 * (k / N if k <= N / 2 else k / N - 1)
+        for a, c in zip(verts, verts[1:]):
+            for k in range(N):
+                q = (k + 1) % N
+                ua, ub = across(k), across(k + 1)
+                if k == N // 2:  # under the arm, where the picture's two edges meet
+                    ua = u + 0.25 + m * 0.25
+                f = [a[k], a[q], c[q], c[k]]
+                uvs = [(ua, level(a[k])), (ub, level(a[q])), (ub, level(c[q])), (ua, level(c[k]))]
+                b.face(f, uvs, "Jersey")
+
+
+def arm_share(p):
+    """How much of the arm's swing the cloth of the body takes: none well in, about two fifths at the seam of the sleeve."""
+    q = Vector((abs(p.x), p.y, p.z))
+    return min(0.45, 0.65 * step(0.150, 0.300, q.x) * step(1.12, 1.36, q.z))
+
+
+def arm_weights(share, base, s, p):
+    """How the cloth round a shoulder follows the arm: first a bone that goes half the way with it (Yoke), then one that goes all the way (Sleeve)."""
+    chain = [None, "Yoke." + s, "Sleeve." + s]
+    k = min(1, int(share * 2))
+    f = share * 2 - k
+    if k:
+        return {chain[k]: 1 - f, chain[k + 1]: f}
+    girdle = (1 - f) * 0.5 * step(0.09, 0.20, abs(p.x)) * step(1.36, 1.46, p.z)
+    out = {bone: w * (1 - f - girdle) for bone, w in base.items()}
+    out["Shoulder." + s] = girdle
+    out[chain[1]] = f
+    return out
 
 
 def pants(b, wide=1.0):

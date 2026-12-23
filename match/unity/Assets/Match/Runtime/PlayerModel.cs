@@ -41,6 +41,8 @@ namespace HockeyGM.Game
         // A goalie's pads: left and right, each one stiff piece that turns round his leg.
         private readonly Transform?[] _pads = new Transform?[2];
         private readonly Quaternion[] _padTurn = new Quaternion[2];
+        private readonly Transform?[] _cloth = new Transform?[6]; // on each arm: yoke, sleeve, and below the elbow
+        private readonly Quaternion[] _clothTurn = new Quaternion[6];
         private readonly Transform?[] _cuffs = new Transform?[2];
         private readonly Quaternion[] _cuffTurn = new Quaternion[2];
         private readonly Vector3[] _padRest = new Vector3[2];
@@ -72,6 +74,11 @@ namespace HockeyGM.Game
             foreach (var t in body.GetComponentsInChildren<Transform>())
             {
                 var name = t.name.Replace(".", "").Replace("_", "");
+                if (name.StartsWith("Yoke") || name.StartsWith("Sleeve"))
+                {
+                    var c = (name[0] == 'Y' ? 0 : name.StartsWith("SleeveLow") ? 2 : 1) + (name[^1] == 'L' ? 0 : 3);
+                    (_cloth[c], _clothTurn[c]) = (t, Quaternion.Inverse(Root.rotation) * t.rotation);
+                }
                 if (name is "CuffL" or "CuffR")
                 {
                     var c = name == "CuffL" ? 0 : 1;
@@ -214,8 +221,33 @@ namespace HockeyGM.Game
         public void Turn(Bone b, Quaternion turn)
         {
             _bones[(int)b].rotation = Root.rotation * turn * _restTurn[(int)b];
+            if (b == Bone.UpperArmL) Sleeve(0, Bone.ShoulderL, b);
+            if (b == Bone.UpperArmR) Sleeve(3, Bone.ShoulderR, b);
+            if (b == Bone.ForearmL) SleeveLow(0, Bone.UpperArmL, b);
+            if (b == Bone.ForearmR) SleeveLow(3, Bone.UpperArmR, b);
             if (b == Bone.HandL) Cuff(0, Bone.ForearmL, b);
             if (b == Bone.HandR) Cuff(1, Bone.ForearmR, b);
+        }
+
+        /// <summary>
+        /// A sleeve is a loose tube: it goes where his arm goes, but it doesn't turn about itself with it. (On the arm's own bones it
+        /// was wrung like a cloth above the elbow.) At the shoulder it goes half the way, so there's no fold in his armpit.
+        /// </summary>
+        private void Sleeve(int k, Bone girdle, Bone upper)
+        {
+            if (!(_cloth[k] is Transform yoke) || !(_cloth[k + 1] is Transform sleeve)) return;
+            var rest = Rest(upper == Bone.UpperArmL ? Bone.ForearmL : Bone.ForearmR) - Rest(upper);
+            var from = Facing(girdle);
+            var swing = Quaternion.FromToRotation(from * rest, Facing(upper) * rest);
+            yoke.rotation = Quaternion.Slerp(Quaternion.identity, swing, 0.5f) * from * _clothTurn[k];
+            sleeve.rotation = swing * from * _clothTurn[k + 1];
+        }
+
+        private void SleeveLow(int k, Bone upper, Bone fore)
+        {
+            if (!(_cloth[k + 1] is Transform sleeve) || !(_cloth[k + 2] is Transform low)) return;
+            var rest = Rest(fore) - Rest(upper); // the arm's straight at rest
+            low.rotation = Quaternion.FromToRotation(Facing(upper) * rest, Facing(fore) * rest) * sleeve.rotation * Quaternion.Inverse(_clothTurn[k + 1]) * _clothTurn[k + 2];
         }
 
         /// <summary>The cuff of his glove goes round his forearm however his wrist is bent; it turns with the hand.</summary>
