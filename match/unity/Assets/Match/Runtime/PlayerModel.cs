@@ -26,6 +26,8 @@ namespace HockeyGM.Game
         public const float Height = 1.85f;
         /// <summary>He's shown in full detail while he fills at least this much of the screen's height.</summary>
         public const float CloseUp = 0.30f;
+        /// <summary>And how much for every line of his face and every hair.</summary>
+        public const float FaceToFace = 0.85f;
 
         public readonly Transform Root;
         public readonly Transform Stick;
@@ -134,11 +136,12 @@ namespace HockeyGM.Game
         /// <summary>Give him this face, with the hair that shows under his helmet or mask.</summary>
         public void Face(Look look, People.Hat? hat = null)
         {
-            var (near, far) = Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet));
+            var (near, middle, far) = Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet));
             if (_group == null) return;
             near.AddRange(_nearBody);
+            middle.AddRange(_nearBody);
             far.AddRange(_farBody);
-            _group.SetLODs(new[] { new LOD(CloseUp, near.ToArray()), new LOD(0, far.ToArray()) });
+            _group.SetLODs(new[] { new LOD(FaceToFace, near.ToArray()), new LOD(CloseUp, middle.ToArray()), new LOD(0, far.ToArray()) });
         }
 
         private static readonly Dictionary<Mesh, Mesh> Hatless = new Dictionary<Mesh, Mesh>();

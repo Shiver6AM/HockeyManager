@@ -116,7 +116,7 @@ Shader "HockeyGM/Hair"
                 float own = lock.r * 0.6 + i.colour.r * 0.4;
                 float3 c = lerp(_BaseColor.rgb, _Tip.rgb, saturate(i.colour.g * 0.9 + (own - 0.5) * 0.5)) * (0.55 + 0.8 * own);
                 float grey = step(1 - _Grey, frac(i.colour.r * 7.31 + floor(lock.r * 9) * 0.37));
-                c = lerp(c, c * 0.5 + float3(0.135, 0.128, 0.12) * (0.6 + 0.6 * own), grey * 0.8);
+                c = lerp(c, c * 0.5 + float3(0.135, 0.128, 0.12) * (0.6 + 0.6 * own), grey * 0.62);
                 s.albedo = c;
                 s.fine = lock.r;
                 s.shift = (lock.r - 0.5) * 0.30;

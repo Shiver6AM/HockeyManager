@@ -1,11 +1,13 @@
 """
-Heads, eyes, hair and beards for the players, as one file the game reads (Resources/People/People.bytes) and the pictures that go on them.
+Heads, eyes, hair and beards for the players, as one file the game reads (Resources/People/People.bytes) and the picture of hair that goes
+on them.
 
-    blender -b -P match/art/build_people.py -- <out dir> [all | meshes | pictures]
+    blender -b --python-use-system-env -P match/art/build_people.py -- <out dir> [all | meshes | pictures]
 
-The head comes from the formula in head.py. Hair is strands grown out of it one step at a time: each leans the way it's combed, hangs, curls,
-is kept off the skin, and is kept inside the helmet or the goalie's mask until it comes out underneath. Each strand is drawn as a narrow
-ribbon with a lock of fine hairs painted on it.
+The head and the ways it can differ are scan/scan.npz (made from scans of real people: scan/prepare.py), and the skins scan/skins.py's. Hair
+is strands grown out of that head one step at a time: each leans the way it's combed, hangs, curls, is kept off the skin, and is kept inside
+the helmet or the goalie's mask until it comes out underneath. The game draws each as a narrow ribbon with a lock of fine hairs painted on
+it. What's kept of a strand is its middle line, and for each point of it the bit of skin it belongs to, so it follows whatever face it's on.
 
 Lengths here are millimetres in the head's own space (x to his right, y the way he faces, z up, the middle level with his pupils); the file
 is in metres in the player's space as Unity has it (x right, y up, z forward).
@@ -23,252 +25,227 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_heads as BH  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "scan")]
 import build_models as BM  # noqa: E402
-import head as H  # noqa: E402
+import zones as Z  # noqa: E402
 
 UP, OUT = 1.770, .015  # where the middle of his head is on the man: how high, and how far forward
-POOL = ThreadPoolExecutor(10)
 f32 = np.float32
-
-
-def spread_out(fn, p, size=60000):
-    """fn over many points, on all the cores."""
-    n = p.shape[0]
-    parts = list(POOL.map(lambda a: fn(p[a:a + size]), range(0, n, size)))
-    return np.concatenate(parts)
-
-
-def far(p):
-    """How far from the skin (N x 3)."""
-    return spread_out(lambda q: H.head([q[:, 0], q[:, 1], q[:, 2]], eyes=False), p.astype(f32))
-
-
-def out_of(p, e=.35):
-    """Which way is out from the skin."""
-    g = np.stack([far(p + np.eye(3, dtype=f32)[k] * e) - far(p - np.eye(3, dtype=f32)[k] * e) for k in range(3)], -1)
-    return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6)
-
-
-class Near:
-    """The same distances off a grid, for growing hair: a hundred times quicker, and good to a tenth of a millimetre or so."""
-    LO, MM, N = np.array([-150.0, -170, -230]), 2.0, (151, 171, 186)
-    grid = None
-
-    @classmethod
-    def far(cls, p):
-        if cls.grid is None:
-            ax = [cls.LO[k] + cls.MM * np.arange(cls.N[k]) for k in range(3)]
-            cls.grid = far(np.stack(np.meshgrid(*ax, indexing="ij"), -1).reshape(-1, 3)).reshape(cls.N)
-        q = np.clip((p - cls.LO) / cls.MM, 0, np.array(cls.N) - 1.001)
-        i = q.astype(int)
-        f = (q - i).astype(f32)
-        g, (a, b, c), (x, y, z) = cls.grid, i.T, f.T
-        lo = (g[a, b, c] * (1 - x) + g[a + 1, b, c] * x) * (1 - y) + (g[a, b + 1, c] * (1 - x) + g[a + 1, b + 1, c] * x) * y
-        hi = (g[a, b, c + 1] * (1 - x) + g[a + 1, b, c + 1] * x) * (1 - y) + (g[a, b + 1, c + 1] * (1 - x) + g[a + 1, b + 1, c + 1] * x) * y
-        return lo * (1 - z) + hi * z
-
-    @classmethod
-    def out(cls, p, e=1.5):
-        step = np.eye(3, dtype=f32) * e
-        return unit(np.stack([cls.far(p + step[k]) - cls.far(p - step[k]) for k in range(3)], -1))
+ease = Z.ease
 
 
 def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)
 
 
-# ---------------------------------------------------------------- the sheet his face is painted on
+# ---------------------------------------------------------------- the head
 
-def axis(z):
-    """The line the sheet is wrapped round: up through his head, leaning back down the neck."""
-    return -28 * H.step(-60, -200, z)
+class Skull:
+    """The ordinary head: its points, and how far any spot is from its skin (off a grid)."""
+    d = np.load(os.path.join(HERE, "scan", "scan.npz"))
+    at, normal, neutral = d["at"], d["normal"], d["neutral"]
+    faces = d["src"][d["tris"]]
+    lo, mm, n = d["far_lo"], float(d["far_mm"]), d["far_n"]
+    grid = d["far"].reshape(n).astype(f32) / 100
+    area = np.linalg.norm(np.cross(at[faces[:, 1]] - at[faces[:, 0]], at[faces[:, 2]] - at[faces[:, 0]]), axis=1) / 2
+    tree = BVHTree.FromPolygons([Vector(p) for p in at.tolist()], faces.tolist())
+    fit = np.linalg.lstsq(np.concatenate([at, np.ones((len(at), 1))], 1)[::7], neutral[::7], rcond=None)[0]
+
+    @classmethod
+    def scan(cls, p):
+        """A spot near his head, in the scans' own space (centimetres, as zones.py has it)."""
+        return p @ cls.fit[:3] + cls.fit[3]
 
 
-def to_sheet(p):
-    x, y, z = p.T
-    turn = np.arctan2(x, y - axis(z)) / np.pi  # -1 to 1, his face at nought
-    u = .5 + .5 * (turn + .30 * np.sin(np.pi * turn) / np.pi) / 1.0
-    flat = np.hypot(x, y)
-    v = np.where(z > 0, .62 + .38 * np.arctan2(z, flat) / (np.pi / 2), .62 * (1 + z / 215))
-    return np.stack([u, v], -1)
+class Near:
+    """How far from his skin, and which way is out."""
+
+    @staticmethod
+    def far(p):
+        q = np.clip((p - Skull.lo) / Skull.mm, 0, Skull.n - 1.001)
+        i = q.astype(int)
+        f = (q - i).astype(f32)
+        g, (a, b, c), (x, y, z) = Skull.grid, i.T, f.T
+        lo = (g[a, b, c] * (1 - x) + g[a + 1, b, c] * x) * (1 - y) + (g[a, b + 1, c] * (1 - x) + g[a + 1, b + 1, c] * x) * y
+        hi = (g[a, b, c + 1] * (1 - x) + g[a + 1, b, c + 1] * x) * (1 - y) + (g[a, b + 1, c + 1] * (1 - x) + g[a + 1, b + 1, c + 1] * x) * y
+        return lo * (1 - z) + hi * z
+
+    @staticmethod
+    def out(p, e=2.0):
+        step = np.eye(3, dtype=f32) * e
+        return unit(np.stack([Near.far(p + step[k]) - Near.far(p - step[k]) for k in range(3)], -1))
 
 
-def from_sheet(n):
-    """For every spot on an n x n sheet: the skin there, and whether there is any."""
-    u, v = np.meshgrid((np.arange(n) + .5) / n, (np.arange(n) + .5) / n)
-    u, v = u.ravel(), v.ravel()
-    t = np.linspace(-1, 1, 4001)
-    turn = np.interp(u, .5 + .5 * (t + .30 * np.sin(np.pi * t) / np.pi), t) * np.pi
-    up = np.clip((v - .62) / .38, 0, 1) * np.pi / 2
-    z0 = np.minimum(v / .62 - 1, 0) * 215
-    way = np.stack([np.sin(turn) * np.cos(up), np.cos(turn) * np.cos(up), np.sin(up)], -1).astype(f32)
-    base = np.stack([0 * z0, axis(z0), z0], -1).astype(f32)
-    r = np.full(len(u), 150, f32)
-    for _ in range(16):
-        d = far(base + way * r[:, None])
-        r = np.clip(r - d * .82, 5, 170)
-        if np.abs(d).max() < .15:
+def roots(zone, n, rng):
+    """n spots on the skin, as thick as zone (of a spot in the scans' space) says. Returns where, which way is out, and where in the scans' space."""
+    f = Skull.faces
+    here = zone(Skull.neutral[f].mean(1)) + sum(zone(Skull.neutral[f[:, k]]) for k in range(3))
+    odds = Skull.area * (here > 0)
+    k = n * 8
+    while True:
+        t = rng.choice(len(f), k, p=odds / odds.sum())
+        w = rng.dirichlet((1, 1, 1), k)[..., None]
+        s = (Skull.neutral[f[t]] * w).sum(1)
+        keep = np.nonzero(rng.uniform(0, 1, k) < zone(s))[0][:n]
+        if len(keep) == n:
             break
-    return base + way * r[:, None]
+        k *= 2
+    return (Skull.at[f[t[keep]]] * w[keep]).sum(1).astype(f32), unit((Skull.normal[f[t[keep]]] * w[keep]).sum(1)).astype(f32), s[keep]
 
 
-# ---------------------------------------------------------------- meshes
+def held(strands, root=False):
+    """The bit of skin each point of a strand goes with: the nearest, until it hangs clear of him; from there on, the last it was near."""
+    n, m, _ = strands.shape
+    tri, w = np.zeros((n, m), np.uint16), np.zeros((n, m, 2), np.uint8)
+    find, at, faces = Skull.tree.find_nearest, Skull.at.astype(float), Skull.faces
+    where = np.zeros((n, m, 3))
+    for i in range(n):
+        last = None
+        for j in range(m):
+            if last is None or not root:
+                p, _, k, d = find(Vector(strands[i, j].tolist()))
+                if last is None or d < 14:
+                    last = (k, p)
+            tri[i, j], where[i, j] = last[0], last[1]
+    a, b, c = (at[faces[tri, k]] for k in range(3))
+    ab, ac, ap = b - a, c - a, where - a
+    dot = lambda x, y: (x * y).sum(-1)
+    det = np.maximum(dot(ab, ab) * dot(ac, ac) - dot(ab, ac) ** 2, 1e-12)
+    v = np.clip((dot(ac, ac) * dot(ap, ab) - dot(ab, ac) * dot(ap, ac)) / det, 0, 1)
+    u = np.clip((dot(ab, ab) * dot(ap, ac) - dot(ab, ac) * dot(ap, ab)) / det, 0, 1 - v)
+    return tri, np.round(np.stack([v, u], -1) * 255).astype(np.uint8)
+
+
+def hidden(tree):
+    """Which points of him can't be seen for what he's wearing: whichever way you look from them there's something in the way."""
+    rng = np.random.default_rng(1)
+    ways = unit(rng.normal(size=(40, 3)))
+    got = np.zeros(len(Skull.at), bool)
+    for i, (p, n) in enumerate(zip(Skull.at, Skull.normal)):
+        from_ = Vector((p + n * .5).tolist())
+        got[i] = all(tree.ray_cast(from_, Vector(w.tolist()), 260)[0] for w in ways[ways @ n > .08])
+    return got
+
+
+def open_to(reach=48.0):
+    """How open each point of him is to the light: 1 in the open, less in the corner of an eye or behind an ear."""
+    rng = np.random.default_rng(0)
+    ways, o = unit(rng.normal(size=(48, 3))), np.zeros(len(Skull.at))
+    for i, (p, n) in enumerate(zip(Skull.at, Skull.normal)):
+        w = unit(ways + n)
+        from_, s = Vector((p + n * .4).tolist()), 0
+        for k in w.tolist():
+            far = Skull.tree.ray_cast(from_, Vector(k), reach)[3]
+            s += 1 if far is None else (far / reach) ** .6
+        o[i] = s / len(w)
+    return o
+
+
+# ---------------------------------------------------------------- the file
+
+def turned(v):
+    return np.stack([v[..., 0], v[..., 2], v[..., 1]], -1)  # to Unity's axes
+
+
+def placed(p):
+    return turned(p) / 1000 + np.array([0, UP, OUT])
+
 
 class Out:
-    """Collects meshes and writes them."""
+    """Collects what's made and writes it."""
 
     def __init__(self):
-        self.all = []
+        self.head, self.strands = b"", {}
 
-    def add(self, name, at, normal, uv, colour, tangent, tris, shapes=None):
-        def turned(v):
-            return np.stack([v[:, 0], v[:, 2], v[:, 1]], -1)  # to Unity's axes
-        place = turned(at) / 1000 + np.array([0, UP, OUT])
-        self.all.append((name, place, turned(normal), uv, colour, turned(tangent), np.asarray(tris)[:, ::-1], [(k, turned(d) / 1000, turned(dn)) for k, d, dn in shapes or []]))
-        print(f"MADE {name}: {len(at)} corners, {len(tris)} triangles", flush=True)
+    @staticmethod
+    def boxed(at):
+        """Places, each a sixteen-bit part of the way across the box they're in."""
+        flat = placed(at).reshape(-1, 3)
+        low, size = flat.min(0), np.maximum(np.ptp(flat, axis=0), 1e-6)
+        return low.astype("<f4").tobytes() + size.astype("<f4").tobytes() + np.round((flat - low) / size * 65535).astype("<u2").tobytes()
+
+    def skin(self, helmet, mask, walls):
+        d = Skull.d
+        n = len(Skull.at)
+        s = Skull.neutral
+        x, y, z = np.abs(s[:, 0]), s[:, 1], s[:, 2]
+        ear = ease(7.9, 8.4, x) * ease(-2, -1, y) * ease(6.4, 5.8, y) * ease(2.2, 1.2, z)
+        nose = np.exp(-(((x - 1.3) / .7) ** 2 + ((y + .1) / .8) ** 2 + ((z - 11.2) / 1.3) ** 2))
+        middle = np.exp(-(x / 1.8) ** 2) * ease(-1.5, -.5, y) * ease(11, 8, y) * ease(6, 8, z)
+        flush = np.maximum(np.exp(-(((x - 4.6) / 1.9) ** 2 + ((y - .4) / 1.7) ** 2)), .8 * np.exp(-((x / 1.3) ** 2 + ((y - .4) / 1.1) ** 2))) * ease(3, 6, z)
+        colour = np.stack([.25 + .75 * open_to(), np.maximum(ear, .45 * nose), middle, flush], -1)
+        b = struct.pack("<i", n) + self.boxed(Skull.at) + (hidden(helmet) * 1 + hidden(mask) * 2).astype("u1").tobytes()
+        b += np.round(np.clip(colour, 0, 1) * 255).astype("u1").tobytes()
+        b += struct.pack("<i", len(d["src"])) + d["src"].astype("<u2").tobytes() + np.round(np.clip(d["uv"], 0, 1) * 65535).astype("<u2").tobytes()
+        for k in ("tris", "mid", "low", "least"):
+            b += struct.pack("<i", len(d[k])) + d[k][:, ::-1].astype("<u2").tobytes()
+        eyes = d["eyes"]
+        side = np.arange(len(eyes)) >= len(eyes) // 2
+        mid = np.where(side[:, None], d["iris"][1], d["iris"][0])
+        ball = np.where(side[:, None], eyes[side].mean(0), eyes[~side].mean(0))
+        uv = np.stack([.5 + .5 * (eyes[:, 0] - mid[:, 0]) / 11.5, np.where(eyes[:, 1] > ball[:, 1], .5 + .5 * (eyes[:, 2] - mid[:, 2]) / 11.5, 0)], -1)
+        # Only the front of a ball is ever seen.
+        seen = d["eye_tris"][(eyes[d["eye_tris"]][:, :, 1] > ball[d["eye_tris"][:, 0], 1][:, None] + 1).all(1)]
+        b += struct.pack("<ii", len(eyes), len(seen)) + self.boxed(eyes) + np.round(np.clip(uv, 0, 1) * 65535).astype("<u2").tobytes() + seen[:, ::-1].astype("<u2").tobytes()
+        b += struct.pack("<ii", len(d["men"]), len(d["names"]))
+        for name in d["names"]:
+            b += struct.pack("<i", len(name)) + name.encode()
+        for moves in (d["men"], d["men_eyes"], d["shapes"], d["shapes_eyes"]):  # in five-hundredths of a millimetre, x's then y's then z's
+            b += np.moveaxis(turned(moves), 2, 1).astype("<i2").tobytes()
+        b += struct.pack("<iiffff", len(TURNS), len(HEIGHTS), TURNS[0], TURNS[1] - TURNS[0], HEIGHTS[0], HEIGHTS[1] - HEIGHTS[0])
+        for w in walls:
+            b += np.clip(w.g, 0, 999).astype("<f4").tobytes() + np.clip(w.edge, -999, 999).astype("<f4").tobytes()
+        self.head = b
+
+    def ribbons(self, name, strands, width, rng, columns=(0, 4), thin=.35, roll=30, loose=.25, bare=None, root=False):
+        """Strands as ribbons lying along the head, each with a lock of hairs from one column of the picture. bare: how far his hairline
+        must go back (0 to 1) before each is gone; none: never."""
+        n, m, _ = strands.shape
+        width = np.broadcast_to(width, n)
+        d = unit(np.gradient(strands, axis=1))
+        flat = strands.reshape(-1, 3).astype(f32)
+        face = Near.out(flat).reshape(n, m, 3)
+        side = unit(np.cross(d, face))
+        a = np.radians(rng.normal(0, roll, n))[:, None, None]
+        side = unit(side * np.cos(a) + np.cross(d, side) * np.sin(a))
+        t = np.linspace(0, 1, m)[None, :]
+        half = width[:, None] * (1 - thin * t ** 2) * .5
+        # Lit as part of the whole head of hair, a little as itself.
+        lit = unit(face * (1 - loose) + np.cross(side, d) * loose)
+        # Deep inside it's dark: how much of the hair is further out than this.
+        depth = Near.far(flat).reshape(n, m)
+        outside = np.clip(depth / np.maximum(np.percentile(depth, 80), 1.5), 0, 1)
+        shade = .60 + .40 * outside ** .7
+        long = np.clip(np.linalg.norm(np.diff(strands, axis=1), axis=-1).sum(1) / 400, .01, 1)
+        col = rng.integers(columns[0], columns[1], n) + 8 * rng.integers(0, 2, n)
+        byte = lambda v: np.round(np.clip(v, 0, 1) * 255).astype("u1").tobytes()
+        sign = lambda v: np.round(np.clip(turned(v), -1, 1) * 127).astype("i1").tobytes()
+        tri, w = held(strands, root)
+        b = struct.pack("<ii", n, m) + self.boxed(strands) + col.astype("u1").tobytes() + byte(rng.uniform(0, 1, n)) + byte(long) + byte(np.ones(n) if bare is None else bare)
+        b += sign(side) + sign(lit) + byte(half / 12.5) + byte(shade) + tri.astype("<u2").tobytes() + w.tobytes()
+        self.strands[name] = b
+        print(f"MADE {name}: {n} strands of {m}", flush=True)
 
     def write(self, path):
-        self.all.sort(key=lambda m: m[0])
-        b = bytearray(struct.pack("<ii", 0x4C504548, len(self.all)))
-        for name, at, normal, uv, colour, tangent, tris, shapes in self.all:
-            n = name.encode()
-            b += struct.pack("<i", len(n)) + n + struct.pack("<iii", len(at), len(tris), len(shapes))
-            low, size = at.min(0), at.max(0) - at.min(0)
-            b += low.astype("<f4").tobytes() + size.astype("<f4").tobytes() + np.round((at - low) / size * 65535).astype("<u2").tobytes()
-            b += np.round(np.clip(normal, -1, 1) * 127).astype("i1").tobytes() + np.round(np.clip(uv, 0, 1.99) * 32768).astype("<u2").tobytes()
-            b += np.round(np.clip(colour, 0, 1) * 255).astype("u1").tobytes() + np.round(np.clip(tangent, -1, 1) * 127).astype("i1").tobytes() + tris.astype("<i4").tobytes()
-            for k, d, dn in shapes:
-                k = k.encode()
-                moved = np.nonzero(np.abs(d).max(1) > (2e-5 if name.startswith("Head") else 3e-4))[0]
-                b += struct.pack("<i", len(k)) + k + struct.pack("<i", len(moved)) + moved.astype("<i4").tobytes()
-                b += np.round(np.clip(d[moved], -.03, .03) * 1e6).astype("<i2").tobytes() + np.round(np.clip(dn[moved], -1, 1) * 127).astype("i1").tobytes()
+        b = struct.pack("<i", 0x3250454C) + self.head + struct.pack("<i", len(self.strands))
+        for name in sorted(self.strands):
+            b += struct.pack("<i", len(name)) + name.encode() + self.strands[name]
         with open(path, "wb") as f:
-            f.write(gzip.compress(bytes(b), 6, mtime=0))
-        print("WROTE", path, os.path.getsize(path) // 1024, "KB")
-
-
-def bent(p, normal, names):
-    """How each way a face can differ moves these points, and turns their normals."""
-    out = []
-    q = [p[:, k] for k in range(3)]
-    for k in names:
-        fn = H.SHAPES[k]
-        d = fn(q)
-        if np.abs(d).max() < .02:
-            continue
-        # The normal turns by the inverse of how the space is stretched there.
-        j = np.stack([(fn([p[:, m] + (.5 if m == a else 0) for m in range(3)]) - fn([p[:, m] - (.5 if m == a else 0) for m in range(3)])) for a in range(3)], -1) + np.eye(3)
-        bent_n = unit(np.linalg.solve(np.swapaxes(j, 1, 2), normal[..., None])[..., 0])
-        out.append((k, d.astype(f32), bent_n - normal))
-    return out
-
-
-def hollow(p, n):
-    """How shut in a spot is: 1 in the open, less in the corner of an eye or behind an ear."""
-    o = np.ones(len(p), f32)
-    for reach, w in ((3, .35), (8, .35), (18, .30)):
-        o -= w * np.clip(1 - far(p + n * reach) / reach, 0, 1)
-    return np.clip(o, 0, 1)
-
-
-def head_mesh(out):
-    t0 = time.time()
-    fine = BH.mesh_of(lambda p: H.head(p, H.Face(), eyes=False), (-105, -125, -216), (105, 125, 122), 1.0, "Fine")
-    print("fine", len(fine.data.vertices), round(time.time() - t0, 1))
-    p = np.empty(len(fine.data.vertices) * 3, f32)
-    fine.data.vertices.foreach_get("co", p)
-    p = p.reshape(-1, 3) * 1000
-    # Keep more of it where it matters: eyes, nose, mouth, ears; less over the top and down the neck.
-    q = [p[:, k] for k in range(3)]
-    care = .17 + .83 * np.maximum.reduce([H.gauss(q, (32, 84, 0), (20, 22, 13)), H.gauss(q, (0, 104, -38), (22, 26, 20)), H.gauss(q, (0, 94, -73), (34, 26, 15)), .75 * H.gauss(q, (82, -16, -18), (20, 26, 40))])
-    care = np.maximum(care, .30 * H.gauss(q, (0, 70, -50), (75, 60, 75), False))
-    for name, size in (("Head", 20000), ("HeadFar", 1300)):
-        o = fine.copy()
-        o.data = fine.data.copy()
-        bpy.context.scene.collection.objects.link(o)
-        g = o.vertex_groups.new(name="care")
-        for a in range(0, 100, 4):  # Decimate wants few of what's marked, once it's turned round
-            hit = np.nonzero((care * 100 >= a) & (care * 100 < a + 4))[0]
-            if len(hit):
-                g.add([int(k) for k in hit], a / 100 + .02, "REPLACE")
-        m = o.modifiers.new("D", "DECIMATE")
-        tris = sum(len(f.vertices) - 2 for f in o.data.polygons)
-        m.ratio, m.vertex_group, m.invert_vertex_group, m.vertex_group_factor = size / tris, "care", True, 3.0 if name == "Head" else 1.2
-        m.use_collapse_triangulate = True
-        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        me.calc_loop_triangles()
-        v = np.array([k.co for k in me.vertices], f32) * 1000
-        f = np.array([k.vertices for k in me.loop_triangles], int)
-        for _ in range(3):  # back onto the skin exactly
-            v -= out_of(v) * far(v)[:, None]
-        n = out_of(v)
-        # the triangles look out
-        away = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-        wrong = (away * (n[f].sum(1))).sum(1) < 0
-        f[wrong] = f[wrong][:, ::-1]
-        uv = to_sheet(v)
-        # Cut it up the back, where the sheet's edges meet.
-        a = uv[f, 0]
-        over = (a.max(1) - a.min(1)) > .5
-        extra, twin = [], {}
-        for t in np.nonzero(over)[0]:
-            for c in range(3):
-                k = f[t, c]
-                if uv[k, 0] < .5:
-                    if k not in twin:
-                        twin[k] = len(v) + len(extra)
-                        extra.append(k)
-                    f[t, c] = twin[k]
-        if extra:
-            v, n = np.concatenate([v, v[extra]]), np.concatenate([n, n[extra]])
-            uv = np.concatenate([uv, uv[extra] + [1, 0]])
-        side = unit(np.cross(np.array([0, 0, 1.0]), n) * -1)
-        c = np.ones((len(v), 4), f32)
-        c[:, 0] = hollow(v, n)
-        out.add(name, v, n, uv, c, side, f, bent(v, n, H.SHAPES) if name == "Head" else bent(v, n, ["Wide", "Jaw", "Long", "Nose", "Full"]))
-    bpy.data.objects.remove(fine)
-    print("heads", round(time.time() - t0, 1), "s")
-
-
-def eyes(out):
-    """Each ball: the white, and a cornea standing out in front. The shader paints the iris by how far a spot is from the middle."""
-    at, normal, uv, tris, c = [], [], [], [], []
-    for m in (1, -1):
-        mid = np.array([m * H.EYE[0], H.EYE[1], H.EYE[2]])
-        base, rows, n = len(at), 15, 28
-        for i in range(rows):
-            a = math.radians(100) * (i / (rows - 1)) ** 1.25  # from the middle of the pupil back
-            for k in range(n):
-                t = 2 * math.pi * k / n
-                way = np.array([math.sin(a) * math.cos(t), math.cos(a), math.sin(a) * math.sin(t)])
-                r = H.BALL + .75 * max(0, 1 - (math.degrees(a) / 31) ** 2) ** 1.0
-                at.append(mid + way * r)
-                normal.append(way)
-                uv.append((.5 + .5 * way[0], .5 + .5 * way[2]))
-                c.append((1, 1, 1, 1))
-        for i in range(rows - 1):
-            for k in range(n):
-                q = [base + i * n + k, base + i * n + (k + 1) % n, base + (i + 1) * n + (k + 1) % n, base + (i + 1) * n + k]
-                tris += [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
-    at, normal, tris = np.array(at), np.array(normal), np.array(tris)
-    away = np.cross(at[tris[:, 1]] - at[tris[:, 0]], at[tris[:, 2]] - at[tris[:, 0]])
-    wrong = (away * normal[tris].sum(1)).sum(1) < 0
-    tris[wrong] = tris[wrong][:, ::-1]
-    out.add("Eyes", at, normal, np.array(uv), np.array(c), np.tile([1.0, 0, 0], (len(at), 1)), tris, bent(at.astype(f32), normal.astype(f32), ["Apart"]))
+            f.write(gzip.compress(b, 6, mtime=0))
+        print("WROTE", path, os.path.getsize(path) // 1024, "KB, unpacked", len(b) // 1024)
 
 
 # ---------------------------------------------------------------- what hair has to stay inside, and outside
 
-def tree_of(build):
-    """Gear from build_models.py, in the head's own space."""
+def tree_of(build, clear=True):
+    """Gear from build_models.py, in the head's own space. clear: with the parts you can see through."""
     b = BM.Body("t")
     build(b)
     b.bm.verts.ensure_lookup_table()
     v = [(-k.co.x * 1000, -k.co.y * 1000 - OUT * 1000, (k.co.z - UP) * 1000) for k in b.bm.verts]
     index = {k: i for i, k in enumerate(b.bm.verts)}
-    return BVHTree.FromPolygons(v, [[index[k] for k in f.verts] for f in b.bm.faces])
+    return BVHTree.FromPolygons(v, [[index[k] for k in f.verts] for f in b.bm.faces if clear or b.mats[f.material_index] != "Visor"])
 
 
 TURNS, HEIGHTS = np.arange(-180, 181, 5.0), np.arange(-420, 185, 8.0)
@@ -319,36 +296,13 @@ class Wall:
 
 # ---------------------------------------------------------------- growing hair
 
-def roots(zone, n, rng, z=(-160, 118), spread=1.0):
-    """n spots on the skin, as thick as zone says."""
-    got = np.empty((0, 3), f32)
-    while len(got) < n:
-        k = n * 6
-        a, w = rng.uniform(-np.pi, np.pi, k), rng.uniform(np.sin(np.radians(-75)), 1, k)
-        way = np.stack([np.sin(a) * np.sqrt(1 - w * w), np.cos(a) * np.sqrt(1 - w * w), w], -1).astype(f32)
-        base = np.array([0, 0, -20], f32)
-        r = np.full(k, 190, f32)
-        for k_ in range(16):
-            r = np.clip(r - (Near.far if k_ < 13 else far)(base + way * r[:, None]) * .85, 5, 200)
-        p = base + way * r[:, None]
-        ok = np.abs(far(p)) < .8
-        p = p[ok]
-        want = zone([p[:, 0], p[:, 1], p[:, 2]])
-        # Even over the skin, not over the ball it was thrown from.
-        n_ = out_of(p)
-        slant = np.clip((n_ * way[ok]).sum(1), .25, 1)
-        area = (r[ok] / 100) ** 2 / slant
-        got = np.concatenate([got, p[rng.uniform(0, 1, len(p)) * 1.6 < want * area]])
-    return got[:n]
-
-
 def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, curl=(0, 60), frizz=0.0, clear=1.0, walls=(), cloth=None, clump=0.0, lie=None):
     """Strands from these roots. way: which way each sets off; length: mm each; comb(p, t): which way hair is combed there;
     curl: (how wide, mm; mm from turn to turn). Returns N x (steps + 1) x 3."""
     n = len(p)
     h = (length / steps)[:, None]
     d = unit(way)
-    at = [p - Near.out(p) * 1.0]
+    at = [p - Near.out(p) * .6]
     q = p.copy()
     phase, kind = rng.uniform(0, 2 * np.pi, n), rng.uniform(.75, 1.3, n)
     wild = unit(rng.normal(size=(n, 3)))
@@ -398,41 +352,6 @@ def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, cu
     return at
 
 
-def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.35, roll=30, loose=.25):
-    """Strands as ribbons lying along the head, each with a lock of hairs from one column of the picture."""
-    n, m, _ = strands.shape
-    width = np.broadcast_to(width, n)
-    d = np.gradient(strands, axis=1)
-    d = unit(d)
-    flat = strands.reshape(-1, 3).astype(f32)
-    face = Near.out(flat).reshape(n, m, 3)
-    side = unit(np.cross(d, face))
-    a = np.radians(rng.normal(0, roll, n))[:, None, None]
-    side = unit(side * np.cos(a) + np.cross(d, side) * np.sin(a))
-    t = np.linspace(0, 1, m)[None, :, None]
-    w = width[:, None, None] * (1 - thin * t ** 2) * .5
-    left, right = strands - side * w, strands + side * w
-    at = np.stack([left, right], 2).reshape(-1, 3)
-    # Lit as part of the whole head of hair, a little as itself.
-    n_ = unit(face * (1 - loose) + np.cross(side, d) * loose)
-    normal = np.stack([unit(n_ - side * .45), unit(n_ + side * .45)], 2).reshape(-1, 3)
-    col = rng.integers(columns[0], columns[1], n)
-    flip = rng.integers(0, 2, n)
-    u0, u1 = (col + np.where(flip, .97, .03)) / 8, (col + np.where(flip, .03, .97)) / 8
-    v = np.linspace(0, 1, m)
-    uv = np.stack([np.stack([np.broadcast_to(u0[:, None], (n, m)), np.broadcast_to(v, (n, m))], -1), np.stack([np.broadcast_to(u1[:, None], (n, m)), np.broadcast_to(v, (n, m))], -1)], 2).reshape(-1, 2)
-    # Deep inside it's dark: how much of the hair is further out than this.
-    depth = Near.far(flat).reshape(n, m)
-    outside = np.clip(depth / np.maximum(np.percentile(depth, 80), 1.5), 0, 1)
-    shade = .60 + .40 * outside ** .7
-    c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.broadcast_to(np.clip(np.linalg.norm(np.diff(strands, axis=1), axis=-1).sum(1) / 400, .01, 1)[:, None], (n, m))], -1)  # the last: how long it is
-    c = np.repeat(c[:, :, None], 2, 2).reshape(-1, 4)
-    along = np.repeat(d[:, :, None], 2, 2).reshape(-1, 3)
-    i = (np.arange(n)[:, None] * m + np.arange(m - 1)[None]).ravel() * 2
-    tris = np.concatenate([np.stack([i, i + 1, i + 3], -1), np.stack([i, i + 3, i + 2], -1)])
-    out.add(name, at, normal, uv, c, along, tris, bent(at.astype(f32), normal, shapes) if shapes else None)
-
-
 def out_from(strands, wall, spare=1):
     """Only what comes out below a helmet's edge, starting a little way up inside it."""
     n, m, _ = strands.shape
@@ -451,186 +370,172 @@ def out_from(strands, wall, spare=1):
     return out
 
 
-def hair_and_beards(out):
-    t0 = time.time()
-    helmet = Wall(tree_of(lambda b: BM.helmet(b, {"Head": 1})), near=1)
-    mask = Wall(tree_of(lambda b: BM.mask(b)))
-    shirt, big_shirt = (Wall(tree_of(lambda b: BM.jersey(b, *size)), inside=False, near=0) for size in ((), (1.16, 1.18)))  # a goalie's is cut for his pads
-    print("walls", round(time.time() - t0, 1))
-    face = [k for k in H.SHAPES if k != "Blink"]
-    Near.far(np.zeros((1, 3), f32))
-    hang_on = ["Wide", "Jaw", "Chin", "Long", "Full"]  # what moves a beard enough to see
-    jobs = ThreadPoolExecutor(8)
+
+
+def hair_and_beards(out, helmet, mask, shirt, big_shirt):
     waiting = []
+    jobs = ThreadPoolExecutor(8)
     later = lambda fn, *a, **k: waiting.append(jobs.submit(fn, *a, **k))
 
-    def zone(p):
-        parts = {}
-        H.head(p, eyes=False, parts=parts)
-        turn_ = np.degrees(np.arctan2(np.abs(p[0]), p[1]))
-        return H.scalp_zone(p) * H.step(.5, 2.5, parts["ear"]) * (.62 + .38 * H.step(16, 4, p[2] - H.hairline(turn_)))
-
-    def beard(p):
-        parts = {}
-        H.head(p, eyes=False, parts=parts)
-        return H.beard_zone(p) * H.step(.5, 2, parts["ear"]) * H.step(-134, -118, p[2])  # his collar rubs off what grows lower
-
-    def turned(p):
+    def turn_of(p):
         return np.degrees(np.arctan2(np.abs(p[:, 0]), p[:, 1]))
 
     # ---- on top
     def crown_way(p):
         """Away from the whorl at the back of the crown, along the skin."""
-        w = p - np.array([8, -52, 96])
-        return unit(w)
+        return unit(p - np.array([8, -46, 86]))
 
-    def style(name, seed, count, long, steps, width, **how):
+    def edge(p, deep):
+        """1 along the front of his hairline, nought this far (mm) behind it and round the sides."""
+        s = Skull.scan(p)
+        return ease(deep, deep * .4, Z.inside(s) * 9.3) * ease(72, 50, turn_of(p))
+
+    def style(name, seed, count, long, steps, width, comb, where=Z.scalp, tame={}, loose=.25, fringe=900, stray=.05, columns=(0, 4), thin=.35, roll=28, up=.5, **how):
         """long(turn, p): how long by the way round. Grown bare-headed, then again inside a helmet and a mask."""
-        columns, thin, roll, lift = how.pop("columns", (0, 4)), how.pop("thin", .35), how.pop("roll", 28), how.pop("up", .5)
-        comb0, zone_, tame, loose = how.pop("comb"), how.pop("zone", zone), how.pop("tame", {}), how.pop("loose", .25)
-        fringe = how.pop("fringe", 700)
         for kind, wall in (("", None), ("Helmet", helmet), ("Mask", mask)):
             rng = np.random.default_rng(seed)
-            p = roots(zone_, count, rng)
-            length = long(turned(p), p) * rng.uniform(.8, 1.12, len(p))
-            n = Near.out(p)
+            p, n, s_ = roots(lambda s: where(s) * (.60 + .40 * ease(.2, 1.4, Z.inside(s))), count, rng)
+            length = long(turn_of(p), p) * rng.uniform(.8, 1.12, len(p))
             use = dict(how)
             wide = np.full(len(p), width, f32)
+            fine = np.zeros(len(p), bool)
             if wall is None and fringe:
                 # The front edge, thick with short fine hair: you look straight in at the roots there.
-                front = roots(lambda q: zone_(q) * edge(np.stack(q, -1), 20), fringe, rng)
-                p = np.concatenate([p, front])
-                whole = long(turned(front), front)
-                length = np.concatenate([length, np.minimum(rng.uniform(14, 34, fringe) + np.clip(whole - 60, 0, 150) * rng.uniform(.15, .75, fringe), whole)])  # long hair's front goes back with the rest
-                wide = np.concatenate([wide, np.full(fringe, 3.2, f32)])
-                n = Near.out(p)
+                fp, fn, fs = roots(lambda s: ease(-.5, .5, Z.inside(s)) * ease(2.2, 1.0, Z.inside(s)) * (where(s) > 0) * ease(76, 60, np.degrees(np.arctan2(np.abs(s[:, 0]), s[:, 2]))) * (s[:, 2] > 0), fringe, rng)
+                whole = long(turn_of(fp), fp)
+                p, n, s_ = np.concatenate([p, fp]), np.concatenate([n, fn]), np.concatenate([s_, fs])
+                length = np.concatenate([length, np.minimum(rng.uniform(12, 32, fringe) + np.clip(whole - 60, 0, 150) * rng.uniform(.15, .75, fringe), whole)])  # long hair's front goes back with the rest
+                wide, fine = np.concatenate([wide, np.full(fringe, 3.0, f32)]), np.concatenate([fine, np.ones(fringe, bool)])
             if wall is not None:
                 use.update(tame)
                 use["lie"] = min(use.get("lie", 4), 5)
-            up_ = np.where(wide > 3.3, lift, .35)[:, None] if wall is None else .1
-            s = grow(p, n * up_ + comb0(p, 0), length, steps, rng, comb=lambda q, t: comb0(q, t), cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
+            else:
+                # A few hairs that won't lie down.
+                lost = rng.uniform(0, 1, len(p)) < stray
+                fine |= lost
+                wide[lost] = 3.0
+                use["lie"] = use.get("lie", 4) * np.where(lost, 1.7, 1)
+                length[lost] *= 1.08
+            up_ = np.where(fine, np.minimum(up, .4), up)[:, None] if wall is None else .1
+            s = grow(p, n * up_ + comb(p, 0), length, steps, rng, comb=comb, cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
             # Nothing hangs in front of his eyes.
-            across = ((s[..., 1] > 58) & (s[..., 2] < 50) & (np.abs(s[..., 0]) < 62)).any(1)
-            s, wide = s[~across], wide[~across]
+            across = ((s[..., 1] > 52) & (s[..., 2] < 42) & (np.abs(s[..., 0]) < 62)).any(1)
+            s, wide, bare = s[~across], wide[~across], Z.temple(s_[~across])
             if wall is not None:
                 s = out_from(s, wall)
                 if len(s) < 25:
                     print("  nothing of", name, "shows under", kind)
                     continue
-            ribbons("Hair" + name + kind, out, s, wide if wall is None else width, rng, columns, thin=thin, roll=roll, loose=loose)
-
-    def edge(p, deep):
-        """1 along the front of his hairline, nought this far (mm) behind it and round the sides."""
-        a = turned(p)
-        return H.step(deep, deep * .4, p[:, 2] - H.hairline(a)) * H.step(72, 50, a)
+                wide, bare = width, None
+            out.ribbons("Hair" + name + kind, s, wide, rng, columns, thin=thin, roll=roll, loose=loose, bare=bare)
 
     # Up off the forehead first: combed straight back from the temples it would lie along the hairline, across his brow.
     back = lambda p: np.stack([.10 * np.clip(p[:, 0] / 20, -1, 1), np.full(len(p), -1.0), 1.3 * edge(p, 26)], -1)
     down = lambda p, k=1.0: np.stack([0 * p[:, 0], 0 * p[:, 0], np.full(len(p), -k)], -1)
-    upper = lambda p: H.step(35, 80, p[:, 2])[:, None]
+    upper = lambda p: ease(28, 70, p[:, 2])[:, None]
 
     def crop(p, t):
-        return crown_way(p) * .55 + np.where(p[:, 2:3] < 40, down(p, .5), 0)
+        # Forward and down over the front, as a short cut grows out from the crown.
+        return crown_way(p) * .55 + np.where(p[:, 2:3] < 34, down(p, .5), 0)
 
     def swept(p, t):
         return back(p) * (.35 + .65 * upper(p)) + down(p, .75) * (1 - upper(p)) + np.stack([.10 * p[:, 0] / 70, 0 * p[:, 0], 0 * p[:, 0]], -1)
 
+    def parted(p, t):
+        """From a parting on his left, over to the right and back."""
+        over = np.tanh((p[:, 0] + 44) / 7) * np.clip(1.15 - np.abs(p[:, 0]) / 78, 0, 1)
+        return np.stack([over * .95 * upper(p)[:, 0], np.full(len(p), -.55), .8 * edge(p, 26)], -1) + down(p, .8) * (1 - upper(p))
+
     def wings(p, t):
         """Back off the face, over and behind the ears, turning out at the ends."""
         out_ = np.stack([p[:, 0], p[:, 1] - 10, 0 * p[:, 0]], -1)
-        return back(p) * .55 * (.35 + .65 * upper(p)) + down(p, .8) * (1 - .8 * upper(p)) + unit(out_) * .75 * max(0, t - .62) / .38 * H.step(-20, -70, p[:, 2])[:, None]
+        return back(p) * .55 * (.35 + .65 * upper(p)) + down(p, .8) * (1 - .8 * upper(p)) + unit(out_) * .75 * max(0, t - .62) / .38 * ease(-20, -70, p[:, 2])[:, None]
 
     def fall(p, t):
         return back(p) * .30 * (1 - t) + down(p, .55) * (1 - .8 * upper(p))
 
     def any_way(p, t):
-        return unit(p - np.array([0, -8, 10])) * .55
+        return unit(p - np.array([0, -8, 5])) * .55
+    high = lambda a, b, p: ease(a, b, p[:, 2])
 
-    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 3.5, comb=crop, columns=(4, 6), up=.62, stiff=.7, clear=.6, lie=5, frizz=.20, roll=40, thin=.25, fringe=1200)
-    later(style, "Swept", 2, 2300, lambda a, p: 24 + 46 * H.step(30, 85, p[:, 2]), 6, 8.0, comb=swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
-    later(style, "Flow", 3, 2000, lambda a, p: 78 + 70 * H.step(-40, 80, p[:, 2]) + 20 * H.step(100, 150, a), 11, 10.0, comb=wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
-    later(style, "Long", 4, 1900, lambda a, p: 230 + 80 * H.step(-40, 80, p[:, 2]), 16, 12.0, comb=fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
-    later(style, "Mullet", 5, 2300, lambda a, p: np.where(a < 112, 15 + 14 * H.step(40, 90, p[:, 2]), 105 + 45 * H.step(-60, 40, p[:, 2])), 9, 8.5, comb=wings, up=.7, stiff=.8, hang=.25, clear=.8, lie=9, clump=.25, curl=(3, 80), frizz=.08)
-    later(style, "Curls", 6, 2100, lambda a, p: 40 + 34 * H.step(10, 80, p[:, 2]), 11, 8.0, comb=any_way, up=1.0, stiff=.5, hang=.08, clear=1, lie=10, curl=(6.5, 26), frizz=.25, columns=(4, 6), roll=60, tame=dict(hang=.5))
-    later(style, "Wild", 7, 2300, lambda a, p: 120 + 70 * H.step(-30, 80, p[:, 2]), 14, 9.0, comb=lambda p, t: any_way(p, t) * (.62 - .5 * t) + back(p) * .30, up=1.0, stiff=.65, hang=.55, clear=1, lie=22, curl=(8, 55), frizz=.26, columns=(4, 6), roll=50, clump=.22, tame=dict(hang=.7))
+    later(style, "Crop", 1, 10500, lambda a, p: 8 + 12 * high(26, 75, p), 4, 2.4, crop, columns=(5, 8), up=.62, stiff=.7, clear=.5, lie=4.5, frizz=.13, roll=35, thin=.3, fringe=2200, clump=.12)
+    later(style, "Fade", 8, 8600, lambda a, p: 2.5 + 24 * high(38, 74, p), 5, 2.5, lambda p, t: crop(p, t) + np.stack([0 * p[:, 0], .5 * upper(p)[:, 0], .3 * edge(p, 26)], -1), columns=(5, 8), up=.75, stiff=.7, clear=.4, lie=5.5, frizz=.12, roll=35, thin=.3, fringe=2000, clump=.15)
+    later(style, "Swept", 2, 2700, lambda a, p: 24 + 44 * high(26, 75, p), 6, 7.6, swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
+    later(style, "Parted", 9, 2900, lambda a, p: 20 + 44 * high(26, 72, p), 7, 7.0, parted, up=.6, stiff=.7, hang=.42, clear=.8, lie=8, clump=.28, frizz=.07)
+    later(style, "Flow", 3, 2200, lambda a, p: 74 + 66 * high(-36, 70, p) + 20 * ease(100, 150, a), 11, 9.5, wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
+    later(style, "Long", 4, 2100, lambda a, p: 220 + 76 * high(-36, 70, p), 16, 11.5, fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
+    later(style, "Mullet", 5, 2600, lambda a, p: np.where(a < 112, 15 + 14 * high(35, 80, p), 105 + 45 * high(-55, 35, p)), 9, 8.0, wings, up=.7, stiff=.8, hang=.25, clear=.8, lie=9, clump=.25, curl=(3, 80), frizz=.08)
+    later(style, "Curls", 6, 2400, lambda a, p: 20 + 22 * high(9, 70, p), 9, 6.4, any_way, up=.9, stiff=.5, hang=.30, clear=1, lie=9, curl=(5.4, 18), frizz=.13, columns=(4, 6), roll=60, tame=dict(hang=.5))
+    later(style, "Wild", 7, 2500, lambda a, p: 92 + 60 * high(-26, 70, p), 13, 8.2, lambda p, t: fall(p, t) * .9 + any_way(p, t) * .16 * (1 - t), up=.55, stiff=.75, hang=.8, clear=1, lie=15, curl=(6, 58), frizz=.15, columns=(4, 6), roll=50, clump=.26, tame=dict(hang=.7))
 
-    # ---- on his face
-    fwd = lambda p: unit(np.stack([p[:, 0] * .35, np.maximum(p[:, 1] - 20, 0), 0 * p[:, 0]], -1))
-    lip_at = -72.5
+    # ---- on his face (where: in the scans' space)
+    lip = lambda s: (np.abs(s[:, 0]) < 3.7) & (s[:, 1] > -3.3 - np.maximum(np.abs(s[:, 0]) - 2.6, 0) * 1.4) & (s[:, 1] < -1.3) & (s[:, 2] > 7.5)
+    chin = lambda s: ease(-5.0, -7.3, s[:, 1]) * ease(1.5, 7.5, s[:, 2])
 
-    def lip(p):
-        """The moustache: from under the nose out and down past the corners of the mouth."""
-        return (np.abs(p[:, 0]) < 36) & (p[:, 2] > lip_at + 3 - np.maximum(np.abs(p[:, 0]) - 25, 0) * 1.6) & (p[:, 1] > 60) & (p[:, 2] < -44)
+    # A long beard is longest at the chin and no shorter than it need be anywhere on the way there: there's no step in it.
+    heavy = lambda s: ease(-.5, -8.0, s[:, 1]) ** 1.6 * ease(-3.0, 8.0, s[:, 2])
 
-    chin = lambda p: H.step(-88, -112, p[:, 2]) * H.step(10, 60, p[:, 1])
-
-    def face_hair(name, seed, count, long, steps, width, where=None, hang=.5, curl=(1.5, 40), frizz=.12, lie=6, columns=(4, 6), stiff=.7, clump=.2, roll=40, thin=.5, forward=.25, gather=0.0):
+    def face_hair(name, seed, count, long, steps, width, where=None, hang=.5, curl=(1.5, 40), frizz=.12, lie=6, columns=(4, 6), stiff=.7, clump=.2, roll=40, thin=.5, forward=.25, gather=0.0, over=0.0):
+        """over: how far a moustache may come down over his lips (mm)."""
         for kind, wall in (("", None), ("Mask", mask)):
             rng = np.random.default_rng(seed)
-            grown = beard if where is None else (lambda q: beard(q) * where(np.stack(q, -1)))
-            p = roots(grown, count, rng)
-            n = Near.out(p)
-            m = lip(p)
+            grown = (lambda s: Z.beard(s) ** 1.4) if where is None else (lambda s: Z.beard(s) ** 1.4 * where(s))
+            p, n, s_ = roots(lambda s: grown(s) * (1 + .8 * lip(s)), count, rng)
+            m = lip(s_)
             side = np.sign(p[:, 0])[:, None] * np.array([1.0, 0, 0])
-            comb_m = side * (.25 + np.abs(p[:, :1]) / 30) + np.array([0, .25, -.55])
-            comb_b = np.array([0, 0, -1.0]) * .8 + fwd(p) * forward
-            comb = np.where(m[:, None], comb_m, comb_b)
-            length = long(p) * rng.uniform(.72, 1.12, count) * (1 + .25 * (wall is not None) * chin(p))
-            s = grow(p, n * .55 + comb * .8, np.where(m, np.minimum(length, 30), length), steps, rng, hang=hang, stiff=stiff, comb=lambda q, t: comb * .35 * (1 - t), curl=curl, frizz=frizz,
-                     clear=.8, lie=lie, walls=(wall,) if wall else (), cloth=big_shirt if wall is mask else shirt, clump=clump)
+            ahead = unit(np.stack([p[:, 0] * .35, np.maximum(p[:, 1] - 20, 0), 0 * p[:, 0]], -1))
+            # A moustache grows out and down from under his nose; the rest down and a little forward, back along the jaw.
+            comb = np.where(m[:, None], side * (.25 + np.abs(p[:, :1]) / 30) + np.array([0, .25, -.55]), np.array([0, 0, -1.0]) * .8 + ahead * forward)
+            length = long(s_) * rng.uniform(.72, 1.12, count) * (1 + .25 * (wall is not None) * chin(s_))
+            # It thins out up his cheeks, shorter toward the edge.
+            length = length * (.30 + .70 * np.clip(grown(s_), 0, 1) ** .8)
+            trim = np.maximum(s_[:, 1] + 3.05, .15) * 9.3 / .85 + np.interp(np.abs(s_[:, 0]), [0, 1.6, 2.6, 3.4], [0, 1.5, 7, 17]) + over
+            s = grow(p, n * .55 + comb * .8, np.where(m, np.minimum(length, trim), length), steps, rng, hang=hang, stiff=stiff, comb=lambda q, t: comb * .35 * (1 - t), curl=curl, frizz=frizz,
+                     clear=.8, lie=np.where(m, np.minimum(lie, 6), lie), walls=(wall,) if wall else (), cloth=big_shirt if wall is mask else shirt, clump=clump)
             # A long one draws in toward its end, as a heavy beard does.
             if gather:
-                low = H.step(-105, -270, s[..., 2])
+                low = ease(-100, -265, s[..., 2])
                 s[..., 0] *= 1 - gather * low
-                s[..., 0] *= 1 - .3 * H.step(70, 150, np.abs(s[..., 0]))
-            # Nothing over his lips: a moustache that long is trimmed.
-            ribbons("Beard" + name + kind, out, s, np.where(m, np.minimum(width, 5.0), width), rng, columns, shapes=hang_on, thin=thin, roll=roll, loose=.3)
+                s[..., 0] *= 1 - .3 * ease(70, 150, np.abs(s[..., 0]))
+            # Nothing grows across his mouth.
+            q = Skull.scan(s)
+            over_ = (np.abs(q[..., 0]) < 2.2) & (q[..., 1] < -3.15 - over * .1) & (q[..., 1] > -3.9) & (q[..., 2] > 8.5)
+            keep = ~(over_.any(1) & m)
+            wide = np.where(m, np.minimum(width, 4.6), width) * (.45 + .55 * ease(.1, .8, Z.beard(s_)))
+            out.ribbons("Beard" + name + kind, s[keep], wide[keep], rng, columns, thin=thin, roll=roll, loose=.3)
 
-    only_lip = lambda p: lip(p) * 1.0
-    goat = lambda p: np.maximum(lip(p), H.step(30, 22, np.abs(p[:, 0])) * (p[:, 1] > 55)) * 1.0
-    chops = lambda p: np.maximum(H.step(26, 34, np.abs(p[:, 0])), 0) * H.step(-118, -100, p[:, 2])
-    later(face_hair, "Short", 11, 6500, lambda p: 6 + 5 * chin(p), 3, 3.4, hang=.3, curl=(0, 40), lie=2, clump=0, roll=45, thin=.3, columns=(4, 6))
-    later(face_hair, "Full", 12, 4200, lambda p: 15 + 24 * chin(p), 5, 5.4, columns=(5, 8), lie=7)
-    later(face_hair, "Big", 13, 2500, lambda p: 32 + 78 * chin(p), 9, 9.0, lie=16, curl=(3, 55), frizz=.13, forward=.35, gather=.30)
-    later(face_hair, "Mountain", 14, 2700, lambda p: 52 + 175 * chin(p), 13, 12.0, lie=26, curl=(5, 75), frizz=.15, hang=.65, forward=.45, clump=.30, gather=.42)
-    later(face_hair, "Moustache", 15, 900, lambda p: 17 + 6 * np.abs(p[:, 0]) / 20, 4, 3.6, columns=(6, 8), where=only_lip, curl=(0, 40), lie=4, frizz=.05)
-    later(face_hair, "Horseshoe", 16, 1300, lambda p: 16 + 0 * p[:, 0], 4, 3.8, columns=(6, 8), where=lambda p: np.maximum(lip(p), (np.abs(np.abs(p[:, 0]) - 31) < 6.5) * (p[:, 1] > 50) * (p[:, 2] < -60)) * 1.0, lie=4, frizz=.08)
-    later(face_hair, "Goatee", 17, 1700, lambda p: 14 + 20 * chin(p), 5, 4.2, columns=(6, 8), where=goat, lie=6)
-    later(face_hair, "Chops", 18, 2100, lambda p: 17 + 0 * p[:, 0], 4, 4.4, columns=(6, 8), where=chops, lie=7)
+    x_ = lambda s: np.abs(s[:, 0])
+    goat = lambda s: np.maximum(lip(s), ease(3.4, 2.6, x_(s)) * (s[:, 2] > 5)) * 1.0
+    circle = lambda s: np.maximum(lip(s), ((np.abs(x_(s) - 3.35) < .55) | (s[:, 1] < -5.6) & (x_(s) < 3.6)) * (s[:, 1] < -2.4) * (s[:, 2] > 5)) * 1.0
+    chops = lambda s: ease(3.0, 3.8, x_(s)) * ease(-9.6, -7.8, s[:, 1])
+    strap = lambda s: np.maximum(ease(-4.4, -5.6, s[:, 1] + np.maximum(x_(s) - 4.2, 0) * -1.1), (x_(s) > 6.2) * 1.0)
+    later(face_hair, "Short", 11, 11000, lambda s: 5.5 + 4.5 * chin(s), 3, 1.9, hang=.35, curl=(0, 40), frizz=.10, lie=2.2, clump=.1, roll=30, thin=.4, columns=(6, 8), forward=.12)
+    later(face_hair, "Full", 12, 7600, lambda s: 13 + 22 * chin(s), 5, 3.4, columns=(5, 8), lie=6, frizz=.10, curl=(1.2, 34))
+    later(face_hair, "Big", 13, 4200, lambda s: 17 + 92 * heavy(s), 9, 7.0, lie=16, curl=(3, 55), frizz=.13, forward=.35, gather=.22, over=2)
+    later(face_hair, "Mountain", 14, 4200, lambda s: 24 + 200 * heavy(s), 13, 9.0, lie=26, curl=(5, 75), frizz=.15, hang=.65, forward=.45, clump=.30, gather=.34, over=4)
+    later(face_hair, "Moustache", 15, 1700, lambda s: 17 + 6 * x_(s) / 2, 4, 2.8, columns=(6, 8), where=lambda s: lip(s) * 1.0, curl=(0, 40), lie=4, frizz=.05, over=1)
+    later(face_hair, "Horseshoe", 16, 1500, lambda s: 16 + 0 * s[:, 0], 4, 3.6, columns=(6, 8), where=lambda s: np.maximum(lip(s), (np.abs(x_(s) - 3.4) < .65) * (s[:, 1] < -2.4) * (s[:, 1] > -8.0) * (s[:, 2] > 4)) * 1.0, lie=4, frizz=.08, over=1)
+    later(face_hair, "Goatee", 17, 1900, lambda s: 13 + 18 * chin(s), 5, 4.0, columns=(6, 8), where=goat, lie=6)
+    later(face_hair, "Circle", 19, 4200, lambda s: 7 + 6 * chin(s), 4, 2.1, where=circle, lie=3, hang=.35, clump=.1, columns=(6, 8), roll=30)
+    later(face_hair, "Chops", 18, 2400, lambda s: 16 + 0 * s[:, 0], 4, 4.2, columns=(6, 8), where=chops, lie=7)
+    later(face_hair, "Strap", 20, 5600, lambda s: 8 + 6 * chin(s), 4, 2.2, where=strap, lie=3, hang=.35, clump=.1, columns=(6, 8), roll=30)
 
-    # ---- eyebrows and lashes
-    rng = np.random.default_rng(20)
-
-    def brows(p):
-        x, z = np.abs(p[0]), p[2]
-        mid = H.brow_at(x)
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
-        return H.step(1.1, .55, np.abs(z - mid) / tall) * H.step(6, 9, x) * H.step(55, 51, x) * (p[1] > 45)
-    p = roots(brows, 640, rng)
-    s_ = np.sign(p[:, 0])
-    slope = np.where(np.abs(p[:, 0]) < 38, .32, -.35)
-    way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .3 * H.step(20, 8, np.abs(p[:, 0]))], -1)
-    s = grow(p, Near.out(p) * .35 + way, rng.uniform(5, 8, len(p)), 3, rng, comb=lambda q, t: way * .5, stiff=.5, clear=.35, lie=1.4)
-    ribbons("Brows", out, s, 1.15, rng, (6, 8), shapes=face, thin=.5, roll=25)
-    lashes = []
-    for m in (1, -1):
-        for upper_ in (True, False):
-            for u in np.linspace(-.90, .97, 44 if upper_ else 22):
-                x = H.EYE[0] + .6 + 15.2 * u
-                up, dn, _ = H.lid_lines(np.array([x]), H.Face())
-                z = (up if upper_ else dn)[0]
-                r = H.BALL + 1.7
-                y = H.EYE[1] + math.sqrt(max(0, r * r - (x - H.EYE[0]) ** 2 - z * z))
-                l = (5.4 if upper_ else 2.2) * (.75 + .25 * u)
-                k = rng.normal(0, .12)
-                rise = 1 if upper_ else -1
-                pts = [(x, y, z), (x + l * .22 * (u + k), y + l * .50, z - rise * l * .02), (x + l * .42 * (u + k), y + l * .82, z + rise * l * .24), (x + l * .55 * (u + k), y + l * .92, z + rise * l * .52)]
-                lashes.append([(m * a, b, c) for a, b, c in pts])
-    ribbons("Lashes", out, np.array(lashes, f32), np.tile(np.repeat([.75, .35], [44, 22]), 2), rng, (6, 8), shapes=[k for k in H.SHAPES], thin=.7, roll=5)
+    # ---- eyebrows: up at the inner end, then out along the brow, the upper hairs lying down over the lower
+    rng = np.random.default_rng(21)
+    p, n, s_ = roots(Z.brow, 1300, rng)
+    x, side = np.abs(s_[:, 0]), np.sign(p[:, 0])
+    inner = ease(2.6, .9, x)
+    way = np.stack([side * (1 - .65 * inner), 0 * x, .25 + .75 * inner - .75 * ease(3.6, 5.6, x) - np.where(s_[:, 1] > np.interp(x, Z.BROW_X, Z.BROW_Y), .35, -.15) * (1 - inner)], -1)
+    way = way + rng.normal(0, .16, way.shape)
+    way = unit(way - n * (way * n).sum(1, keepdims=True))
+    long, rise, t = rng.uniform(5.2, 9, len(p)) * (1 - .35 * ease(4.6, 6, x)), rng.uniform(.5, 1.2, len(p)), np.linspace(0, 1, 4)
+    s = p[:, None] - n[:, None] * .3 + way[:, None] * (long[:, None] * t)[..., None] + n[:, None] * (np.sin(t * 2.2) * rise[:, None])[..., None]
+    middle = 1 - np.clip(np.abs(s_[:, 1] - np.interp(x, Z.BROW_X, Z.BROW_Y)) / np.interp(x, Z.BROW_X, Z.BROW_H), 0, 1)
+    out.ribbons("Brows", s, .62, rng, (6, 8), thin=.5, roll=25, bare=np.clip(.25 + .5 * middle + rng.uniform(0, .5, len(p)), 0, 1))
+    top = Skull.d["lash_upper"]
+    out.ribbons("Lashes", Skull.d["lashes"], np.where(top, .55, .28), rng, (6, 8), thin=.7, roll=5, root=True)
     for w in waiting:
         w.result()
-    print("hair", round(time.time() - t0, 1), "s")
-
 
 # ---------------------------------------------------------------- pictures
 
@@ -649,114 +554,6 @@ def save(path, a):
     print("DREW", os.path.basename(path), w, n)
 
 
-def doubled(a):
-    """Twice the size, smoothly."""
-    n, w = a.shape[:2]
-    y, x = (np.arange(2 * n) + .5) / 2 - .5, (np.arange(2 * w) + .5) / 2 - .5
-    y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int)
-    fy, fx = (y - y0).astype(f32), (x - x0).astype(f32)
-    fy, fx = fy.reshape(-1, *([1] * (a.ndim - 1))), fx.reshape(1, -1, *([1] * (a.ndim - 2)))
-    r = lambda i, m: np.clip(i, 0, m - 1)
-    a0 = a[r(y0, n)] * (1 - fy) + a[r(y0 + 1, n)] * fy
-    return a0[:, r(x0, w)] * (1 - fx) + a0[:, r(x0 + 1, w)] * fx
-
-
-def pictures(folder):
-    t0 = time.time()
-    n = 1024
-    p = from_sheet(n)
-    print("sheet", round(time.time() - t0, 1))
-
-    def dress(q):
-        parts = {}
-        k = [q[:, 0], q[:, 1], q[:, 2]]
-        H.head(k, eyes=False, parts=parts)
-        colour = H.paint(k, H.Face(), parts)
-        zl = -72.5
-        lips = H.step(2.6, .9, parts["lips"]) * H.step(76, 82, q[:, 1]) * H.step(29, 25.5, np.abs(q[:, 0]))
-        x = np.abs(q[:, 0])
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
-        brow = H.step(1.25, .4, np.abs(q[:, 2] - H.brow_at(x)) / tall) * H.step(5, 10, x) * H.step(56, 49, x) * (q[:, 1] > 45)
-        scalp = H.scalp_zone(k) * H.step(.5, 3, parts["ear"])
-        beard = H.beard_zone(k) * H.step(.5, 2.5, parts["ear"])
-        return np.concatenate([colour, np.stack([beard, brow, lips, scalp], -1), np.stack([parts["ear"], parts["lips"], parts["lids"]], -1)], -1).astype(f32)
-    all_ = spread_out(dress, p)
-    colour, masks, near = (all_[:, a:b].reshape(n, n, -1) for a, b in ((0, 3), (3, 7), (7, 10)))
-    print("dressed", round(time.time() - t0, 1))
-    P = doubled(p.reshape(n, n, 3))
-    colour, masks, near = doubled(colour), doubled(masks), doubled(near)
-    m = 2 * n
-    q = [P[..., k] for k in range(3)]
-    by_rows = lambda fn: np.concatenate(list(POOL.map(lambda a: fn([k[a:a + 64] for k in q], slice(a, a + 64)), range(0, m, 64))))
-    rng = np.random.default_rng(5)
-
-    # Skin up close: pores, the fine net between them, creases; hairs under the skin where he shaves.
-    def texture(k, rows):
-        x, y, z = k
-        pore = H.cells(k, .85, 21)
-        pore = -np.maximum(pore - .30, 0) * 1.5
-        net = 1 - np.abs(H.cells(k, 1.9, 22))
-        lump = H.cells(k, 5, 23)
-        oily = np.maximum(H.gauss(k, (0, 104, -36), (22, 30, 22)), H.gauss(k, (30, 80, -30), (20, 30, 18)))
-        h = .15 * pore * (.55 + oily) + .040 * net + .16 * lump + .35 * H.cells(k, 14, 27)
-        # creases: across the forehead, out from the eyes, down from the nose, and round the neck
-        ax = np.abs(x)
-        for z0, deep in ((38, .05), (50, .06), (61, .035)):
-            h = h - deep * np.exp(-((z - z0 - 3 * np.cos(ax / 16) - 1.5 * H.cells([x, 0 * y, 0 * z + z0], 16, 24)) / 1.1) ** 2) * H.step(52, 30, ax) * (y > 30)
-        for tilt in (-.55, -.1, .35):
-            h = h - .05 * np.exp(-((z + 1 - (ax - 50) * tilt) / .8) ** 2) * H.step(49, 52, ax) * H.step(68, 58, ax) * (y > 20)
-        for z0 in (-138, -158):
-            h = h - .14 * np.exp(-((z - z0 - .10 * y) / 1.6) ** 2) * H.step(-20, 10, y)
-        lip = H.step(2.2, 1.0, near[rows, :, 1]) * H.step(76, 82, y) * H.step(29, 25, ax)
-        groove = H.cells([x * 1.0, 0 * y, z * .12], .9, 25)
-        return h * (1 - lip) + lip * .09 * groove
-    height = by_rows(texture)
-    size_u = np.linalg.norm(np.roll(P, -1, 1) - np.roll(P, 1, 1), axis=-1) + 1e-3
-    size_v = np.linalg.norm(np.roll(P, -1, 0) - np.roll(P, 1, 0), axis=-1) + 1e-3
-    # Across an ear or under the nose the sheet jumps: no slope there.
-    su, sv = np.where(size_u > 3, 1e6, size_u), np.where(size_v > 3, 1e6, size_v)
-    gu, gv = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / su, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) / sv
-    nm = np.stack([-gu, -gv, np.ones_like(gu)], -1)
-    nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
-    save(os.path.join(folder, "FaceBump.png"), nm * .5 + .5)
-    print("bump", round(time.time() - t0, 1))
-
-    # Hairs drawn one by one on the masks: a stroke for each, as long as it shows.
-    def strokes(mask, count, long, way, wide=1.0, soft=.35):
-        got = np.zeros((m, m), f32)
-        cand = np.argwhere(mask > .02)
-        take = cand[rng.integers(0, len(cand), count * 3)]
-        take = take[rng.uniform(0, 1, len(take)) < mask[take[:, 0], take[:, 1]]][:count]
-        at = P[take[:, 0], take[:, 1]]
-        d = way(at)
-        d = d + rng.normal(0, .25, d.shape)
-        d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
-        ln = long * rng.uniform(.6, 1.2, len(at))
-        for s in np.linspace(0, 1, 14):
-            u = (take[:, 1] + d[:, 0] * ln * s * 4.2)
-            v = (take[:, 0] + d[:, 1] * ln * s * 4.6)
-            for du in (0, 1):
-                for dv in (0, 1):
-                    i, j = np.floor(v).astype(int) + dv, np.floor(u).astype(int) + du
-                    w = (1 - np.abs(v - i)) * (1 - np.abs(u - j))
-                    ok = (i >= 0) & (i < m)
-                    np.maximum.at(got, (i[ok], j[ok] % m), (w * wide * (1 - soft * s))[ok].astype(f32))
-        return np.clip(got, 0, 1)
-    sgn = lambda a: np.where(a[:, 0] >= 0, 1.0, -1.0)
-    brow = strokes(masks[..., 1], 3400, 5.5, lambda a: np.stack([sgn(a) * (.3 + H.step(8, 26, np.abs(a[:, 0]))), .45 * H.step(26, 8, np.abs(a[:, 0])) - .25 * H.step(36, 48, np.abs(a[:, 0])) + .25], -1))
-    shave = strokes(masks[..., 0], 60000, .55, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
-    scalp = strokes(masks[..., 3], 90000, .8, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
-    packed = np.stack([masks[..., 0] * (.38 + .62 * shave), masks[..., 1] * .35 + .65 * brow * H.step(0, .3, masks[..., 1]), masks[..., 2], masks[..., 3] * (.72 + .28 * scalp)], -1)
-    save(os.path.join(folder, "FaceMask.png"), packed)
-    # freckles and small marks
-    mark = by_rows(lambda k, rows: np.maximum(H.cells(k, 3.4, 31) - .62, 0) * 2.2 * H.gauss(k, (0, 80, -20), (90, 60, 45), False))
-    colour = colour * (1 - .22 * np.clip(mark, 0, 1)[..., None] * np.array([.5, 1, 1.2], f32))
-    srgb = np.where(colour < .0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-6) ** (1 / 2.4) - .055)
-    save(os.path.join(folder, "Face.png"), srgb)
-    strands(os.path.join(folder, "Strands.png"))
-    print("pictures", round(time.time() - t0, 1), "s")
-
-
 def strands(path):
     """Eight locks side by side, roots at the bottom. Red: each hair's own shade; green: which lies on top; alpha: where there's hair."""
     W, T = 256, 1024
@@ -764,8 +561,8 @@ def strands(path):
     sheet = np.zeros((T, W * 8, 4), f32)
     for c in range(8):
         a, shade, over = np.zeros((T, W), f32), np.full((T, W), .5, f32), np.zeros((T, W), f32)
-        count = (40, 36, 30, 20, 30, 24, 9, 7)[c]
-        bold = 1 if c < 6 else 3.4
+        count = (40, 36, 30, 20, 30, 24, 9, 4)[c]
+        bold = 1 if c < 6 else 3.4 if c < 7 else 8
         wave = (2, 3, 5, 6, 13, 18, 4, 6)[c]
         y = np.arange(T) / T
         for k in range(count):
@@ -800,13 +597,18 @@ def main():
     os.makedirs(folder, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if what in ("all", "pictures"):
-        pictures(folder)
+        strands(os.path.join(folder, "Strands.png"))
     if what in ("all", "meshes"):
+        t0 = time.time()
+        gear = [tree_of(lambda b: BM.helmet(b, {"Head": 1})), tree_of(lambda b: BM.mask(b))]
+        helmet, mask = Wall(gear[0], near=1), Wall(gear[1])
+        shirt, big_shirt = (Wall(tree_of(lambda b: BM.jersey(b, *size)), inside=False, near=0) for size in ((), (1.16, 1.18)))  # a goalie's is cut for his pads
         out = Out()
-        head_mesh(out)
-        eyes(out)
-        hair_and_beards(out)
+        out.skin(tree_of(lambda b: BM.helmet(b, {"Head": 1}), clear=False), gear[1], (helmet, mask))
+        print("head", round(time.time() - t0, 1), "s")
+        hair_and_beards(out, helmet, mask, shirt, big_shirt)
         out.write(os.path.join(folder, "People.bytes"))
+        print("all", round(time.time() - t0, 1), "s")
 
 
 if __name__ == "__main__":

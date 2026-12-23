@@ -28,9 +28,26 @@ public class LookTests
             Assert.Equal(m.Write(), back!.Write());
             Assert.True(m.Write().Length < 200);
         }
-        foreach (var wrong in new[] { null, "", "1:", "2:1,2,3,4,5,6,7", "1:1,2,x,4,5,6,7", new string('1', 500) }) Assert.Null(Look.Read(wrong));
-        var far = Look.Read("1:99,-4,99,99,99,99,900,-900")!;
-        Assert.Equal((Look.Skins.Length - 1, 0, 1.0, -1.0), (far.Skin, far.Hair, far.Grey, far.Face[0]));
+        foreach (var wrong in new[] { null, "", "1:", "2:1,2,3,4,5,6,7", "3:1,2,3,4,5,6,7", "1:1,2,x,4,5,6,7", new string('1', 500) }) Assert.Null(Look.Read(wrong));
+        var far = Look.Read("2:99,-4,99,99,99,99,900,-5,300,50,99,-1,40,-900")!;
+        Assert.Equal((Look.Skins.Length - 1, 0, 1.0, 0.0, 1.0, Look.Faces - 1, 0, -1.0), (far.Skin, far.Hair, far.Grey, far.Age, far.Recede, far.From, far.Toward, far.Face[0]));
+        // The longest there can be is still short enough to keep.
+        var most = new Look { Skin = 9, Hair = 10, HairColour = 10, Beard = 12, BeardColour = 10, Eyes = 6, Grey = 1, Age = 1, Recede = 1, Brows = 1, From = 31, Toward = 31, Blend = 1 };
+        Array.Fill(most.Face, -1);
+        Assert.InRange(most.Write().Length, 100, 200);
+        Assert.Equal(most.Write(), Look.Read(most.Write())!.Write());
+    }
+
+    /// <summary>Looks chosen before faces came from scans still give a man the hair, beard and skin somebody picked.</summary>
+    [Fact]
+    public void AnOldLookIsStillRead()
+    {
+        const string old = "1:4,5,3,6,8,2,25,50,-100";
+        var a = Look.Read(old)!;
+        Assert.Equal((4, 5, 3, 6, 8, 2, 0.25), (a.Skin, a.Hair, a.HairColour, a.Beard, a.BeardColour, a.Eyes, a.Grey));
+        Assert.Equal((0.3, -0.6), (a.Face[Array.IndexOf(Look.Shapes, "Wide")], a.Face[Array.IndexOf(Look.Shapes, "Jaw")]));
+        Assert.Equal(a.Write(), Look.Read(old)!.Write());
+        Assert.StartsWith("2:", a.Write());
     }
 
     [Fact]
@@ -51,6 +68,7 @@ public class LookTests
         var men = Crowd(30);
         Assert.Equal(Look.Skins.Length, men.Select(m => m.Skin).Distinct().Count());
         Assert.Equal(Look.Hairs.Length, men.Select(m => m.Hair).Distinct().Count());
+        Assert.Equal(Look.Faces, men.Select(m => m.From).Distinct().Count());
         Assert.Equal(Look.Beards.Length, men.Select(m => m.Beard).Distinct().Count());
         Assert.Equal(Look.EyeColours.Length, men.Select(m => m.Eyes).Distinct().Count());
     }
@@ -60,7 +78,9 @@ public class LookTests
     {
         foreach (var m in Crowd(19).Concat(Crowd(38)))
         {
-            Assert.InRange(m.Grey, 0, 1);
+            foreach (var part in new[] { m.Grey, m.Age, m.Recede, m.Brows, m.Blend }) Assert.InRange(part, 0, 1);
+            Assert.InRange(m.From, 0, Look.Faces - 1);
+            Assert.InRange(m.Toward, 0, Look.Faces - 1);
             Assert.Equal(Look.Shapes.Length, m.Face.Length);
             Assert.All(m.Face, f => Assert.InRange(f, -1, 1));
         }
@@ -73,6 +93,8 @@ public class LookTests
         Assert.DoesNotContain(Crowd(18), m => m.Beard == mountain || m.Grey > 0);
         Assert.InRange(Crowd(30).Count(m => m.Beard == mountain), 20, 200);
         Assert.Contains(Crowd(40), m => m.Grey > 0.4);
+        Assert.True(Crowd(38).Average(m => m.Age) > Crowd(20).Average(m => m.Age) + 0.4, "the years show");
+        Assert.DoesNotContain(Crowd(21), m => m.Recede > 0);
     }
 
     [Fact]

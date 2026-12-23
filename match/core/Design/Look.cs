@@ -32,17 +32,27 @@ namespace HockeyGM.Match.Design
         public static readonly (string Name, string Model)[] Hairs =
         {
             ("Shaved", ""), ("Buzz cut", ""), ("Cropped", "Crop"), ("Swept back", "Swept"), ("Flow", "Flow"), ("Long", "Long"), ("Mullet", "Mullet"), ("Curls", "Curls"), ("Wild", "Wild"),
+            ("Fade", "Fade"), ("Side part", "Parted"),
         };
         public static readonly (string Name, string Model)[] Beards =
         {
             ("Clean", ""), ("Shadow", ""), ("Stubble", ""), ("Short", "Short"), ("Full", "Full"), ("Big", "Big"), ("Mountain man", "Mountain"),
             ("Moustache", "Moustache"), ("Horseshoe", "Horseshoe"), ("Goatee", "Goatee"), ("Mutton chops", "Chops"),
+            ("Circle beard", "Circle"), ("Chin strap", "Strap"),
         };
-        /// <summary>The ways a face can differ, each from -1 to 1 (the names of the head's shapes in match/art/head.py).</summary>
+        /// <summary>How many faces there are to start from, or to blend: men made from scans of real ones (match/art/scan).</summary>
+        public const int Faces = 32;
+        /// <summary>The ways to change a face from there, each from -1 to 1 (the names of the head's shapes in match/art/scan/prepare.py).</summary>
         public static readonly string[] Shapes =
         {
-            "Wide", "Jaw", "Chin", "ChinWide", "Long", "Nose", "NoseWide", "NoseLong", "Bridge", "Bent", "Brow", "Lips", "Mouth", "Cheek", "Full", "Ears", "Lids", "BrowHigh", "Slope",
-            "Apart", "Tilt", "Corners", "MouthLow", "Fold", "Tip", "Bags", "BrowArch", "BrowInner", "BrowThick",
+            "Long", "Wide", "Full", "Cheek", "Jaw", "Chin", "ChinWide", "ChinLong", "Slope", "Brow", "BrowHigh", "EyeOpen", "Apart", "EyeDeep", "Tilt", "Nose", "NoseWide", "NoseLong", "Tip",
+            "Bridge", "BridgeWide", "Mouth", "Lips", "MouthLow", "Corners", "EarBig", "EarOut", "Neck", "Bent",
+        };
+        /// <summary>What they were in the first way of writing a look down.</summary>
+        private static readonly string[] FirstShapes =
+        {
+            "Wide", "Jaw", "Chin", "ChinWide", "Long", "Nose", "NoseWide", "NoseLong", "Bridge", "Bent", "Brow", "Lips", "Mouth", "Cheek", "Full", "EarOut", "EyeOpen", "BrowHigh", "Slope",
+            "Apart", "Tilt", "Corners", "MouthLow", "", "Tip", "", "", "", "",
         };
 
         public int Skin { get; set; }
@@ -53,35 +63,69 @@ namespace HockeyGM.Match.Design
         public int Eyes { get; set; }
         /// <summary>How much of it has gone grey, 0 to 1.</summary>
         public double Grey { get; set; }
+        /// <summary>How the years and the job have marked his skin, 0 to 1.</summary>
+        public double Age { get; set; }
+        /// <summary>How far his hairline has gone back, 0 to 1.</summary>
+        public double Recede { get; set; }
+        /// <summary>How thick his eyebrows are, 0 to 1.</summary>
+        public double Brows { get; set; } = 0.6;
+        /// <summary>The two faces his is made of, and how much of the second there is in it, 0 to 1.</summary>
+        public int From { get; set; }
+        public int Toward { get; set; }
+        public double Blend { get; set; }
         /// <summary>One number for each of <see cref="Shapes"/>.</summary>
         public double[] Face { get; set; } = new double[Shapes.Length];
 
-        public Look Copy() => new Look { Skin = Skin, Hair = Hair, HairColour = HairColour, Beard = Beard, BeardColour = BeardColour, Eyes = Eyes, Grey = Grey, Face = (double[])Face.Clone() };
+        public Look Copy()
+        {
+            var copy = (Look)MemberwiseClone();
+            copy.Face = (double[])Face.Clone();
+            return copy;
+        }
+
+        private static int Part(double x) => (int)Math.Round(x * 100);
 
         /// <summary>
-        /// In a line of text, to keep with the player: "1:" and then the numbers, in hundredths where they're parts of one. (So the
+        /// In a line of text, to keep with the player: "2:" and then the numbers, in hundredths where they're parts of one. (So the
         /// lists above can be added to at their ends, but not put in another order.)
         /// </summary>
-        public string Write() => "1:" + string.Join(",", new[] { Skin, Hair, HairColour, Beard, BeardColour, Eyes, (int)Math.Round(Grey * 100) }.Concat(Face.Select(f => (int)Math.Round(f * 100))).Select(n => n.ToString(CultureInfo.InvariantCulture)));
+        public string Write() => "2:" + string.Join(",", new[] { Skin, Hair, HairColour, Beard, BeardColour, Eyes, Part(Grey), Part(Age), Part(Recede), Part(Brows), From, Toward, Part(Blend) }
+            .Concat(Face.Select(Part)).Select(n => n.ToString(CultureInfo.InvariantCulture)));
 
-        /// <summary>One that was written down, or null if it isn't a look. Numbers past the ends of the lists are brought back inside them.</summary>
+        /// <summary>
+        /// One that was written down, or null if it isn't a look. Numbers past the ends of the lists are brought back inside them.
+        /// "1:" is how they were written when every face was one face pulled about: what can be is kept, on a face that follows from the rest.
+        /// </summary>
         public static Look? Read(string? text)
         {
-            if (text == null || text.Length > 200 || !text.StartsWith("1:", StringComparison.Ordinal)) return null;
+            if (text == null || text.Length > 200) return null;
+            var first = text.StartsWith("1:", StringComparison.Ordinal);
+            if (!first && !text.StartsWith("2:", StringComparison.Ordinal)) return null;
             var n = new List<int>();
             foreach (var part in text.Substring(2).Split(','))
             {
                 if (!int.TryParse(part, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k)) return null;
                 n.Add(k);
             }
-            if (n.Count < 7) return null;
+            if (n.Count < (first ? 7 : 13)) return null;
             static int In(int k, int count) => Math.Clamp(k, 0, count - 1);
+            static double Of1(int k) => Math.Clamp(k, 0, 100) / 100.0;
             var look = new Look
             {
                 Skin = In(n[0], Skins.Length), Hair = In(n[1], Hairs.Length), HairColour = In(n[2], HairColours.Length), Beard = In(n[3], Beards.Length), BeardColour = In(n[4], HairColours.Length),
-                Eyes = In(n[5], EyeColours.Length), Grey = Math.Clamp(n[6], 0, 100) / 100.0,
+                Eyes = In(n[5], EyeColours.Length), Grey = Of1(n[6]),
             };
-            for (var i = 0; i < Shapes.Length && i + 7 < n.Count; i++) look.Face[i] = Math.Clamp(n[i + 7], -100, 100) / 100.0;
+            if (first)
+            {
+                var d = new Dice(text);
+                (look.From, look.Toward, look.Blend) = ((int)(d.Next() * Faces), (int)(d.Next() * Faces), Math.Round(d.Next() * 0.5, 2));
+                look.Age = Math.Round(0.15 + 0.6 * look.Grey, 2);
+                for (var i = 0; i < FirstShapes.Length && i + 7 < n.Count; i++)
+                    if (Array.IndexOf(Shapes, FirstShapes[i]) is >= 0 and var at) look.Face[at] = Math.Round(Math.Clamp(n[i + 7], -100, 100) * 0.006, 2);
+                return look;
+            }
+            (look.Age, look.Recede, look.Brows, look.From, look.Toward, look.Blend) = (Of1(n[7]), Of1(n[8]), Of1(n[9]), In(n[10], Faces), In(n[11], Faces), Of1(n[12]));
+            for (var i = 0; i < Shapes.Length && i + 13 < n.Count; i++) look.Face[i] = Math.Clamp(n[i + 13], -100, 100) / 100.0;
             return look;
         }
 
@@ -139,31 +183,25 @@ namespace HockeyGM.Match.Design
             var hairs = skin < 3 ? new double[] { 4, 12, 22, 24, 15, 9, 6, 4, 4, 0, 0 } : skin < 5 ? new double[] { 18, 26, 26, 16, 7, 3, 1, 1, 0.5, 0, 0 } : new double[] { 70, 24, 5, 1, 0, 0, 0, 0, 0, 0, 0 };
             var eyes = skin < 3 ? new double[] { 8, 26, 18, 12, 21, 6, 9 } : skin < 5 ? new double[] { 22, 38, 14, 8, 10, 4, 4 } : new double[] { 66, 30, 4, 0, 0, 0, 0 };
             var old = Math.Clamp((age - 29) / 12.0, 0, 1);
-            var hair = d.Pick(new[] { 2 + 7 * old, 8 + 5 * old, 26, 18, 20 - 6 * old, 6, 3, skin > 5 ? 12 : 5, 2.5 });
+            var hair = d.Pick(new[] { 2 + 7 * old, 8 + 5 * old, 26, 18, 20 - 6 * old, 6, 3, skin > 5 ? 12 : 5, 2.5, 13, 10 });
             var grown = Math.Clamp((age - 18) / 7.0, 0, 1);  // a boy of eighteen hasn't much to show
-            var beard = d.Pick(new[] { 24 - 10 * grown, 21.0, 20, 13 * grown, 8 * grown, 2.6 * grown, 1.3 * grown, 3, 0.7 * grown, 2.6 * grown, 0.5 * grown });
+            var beard = d.Pick(new[] { 24 - 10 * grown, 21.0, 20, 13 * grown, 8 * grown, 2.6 * grown, 1.3 * grown, 3, 0.7 * grown, 2.6 * grown, 0.5 * grown, 4 * grown, 1.5 * grown });
             var colour = d.Pick(hairs);
             var look = new Look { Skin = skin, Hair = hair, HairColour = colour, Eyes = d.Pick(eyes), Beard = beard, BeardColour = colour };
             // A fair man's beard often comes in redder than his hair.
             if (colour is >= 3 and <= 6 && d.Next() < 0.35) look.BeardColour = d.Next() < 0.6 ? 7 : 8;
             var grey = d.Next();
             look.Grey = age < 30 ? 0 : Math.Round(Math.Clamp((age - 30) / 14.0, 0, 1) * grey * grey * 0.8, 2);
-            for (var i = 0; i < Shapes.Length; i++) look.Face[i] = Math.Round(d.Lean(), 2);
-            // A mouth both small and full looks like a kiss. (Anybody may still choose one.)
-            var (mouth, lips) = (Array.IndexOf(Shapes, "Mouth"), Array.IndexOf(Shapes, "Lips"));
-            look.Face[mouth] = Math.Max(look.Face[mouth], -0.25);
-            look.Face[lips] = Math.Min(look.Face[lips], look.Face[mouth] < 0.1 ? 0.1 : 0.7);
-            // Raised in the middle he looks worried, and hockey players mostly don't.
-            var inner = Array.IndexOf(Shapes, "BrowInner");
-            look.Face[inner] = Math.Round(Math.Clamp(look.Face[inner] * 0.7 - 0.3, -1, 1), 2);
-            // Folds and bags come with the years.
-            foreach (var (shape, by) in new[] { ("Fold", 0.9), ("Bags", 0.8), ("Lids", -0.25) })
-            {
-                var i = Array.IndexOf(Shapes, shape);
-                look.Face[i] = Math.Round(Math.Clamp(look.Face[i] * 0.6 + by * (old * 1.3 - 0.25), -1, 1), 2);
-            }
+            // Mostly one of the faces, with something of another in it; and then his own.
+            (look.From, look.Toward, look.Blend) = ((int)(d.Next() * Faces), (int)(d.Next() * Faces), Math.Round(d.Next() * 0.5, 2));
+            for (var i = 0; i < Shapes.Length; i++) look.Face[i] = Math.Round(d.Lean() * 0.6, 2);
+            look.Brows = Math.Round(0.35 + 0.6 * d.Next(), 2);
+            // The years show on the skin first, and on the hairline of some.
+            look.Age = Math.Round(Math.Clamp((age - 19) / 19.0 * (0.7 + 0.5 * d.Next()) + 0.08, 0, 1), 2);
+            var thin = d.Next();
+            look.Recede = Math.Round(Math.Clamp((thin - 0.45) * 1.3, 0, 1) * Math.Clamp((age - 22) / 12.0, 0, 1), 2);
             // Broken noses come with the job.
-            look.Face[Array.IndexOf(Shapes, "Bent")] = d.Next() < 0.18 ? Math.Round((d.Next() < 0.5 ? -1 : 1) * (0.4 + 0.6 * d.Next()), 2) : 0;
+            look.Face[Array.IndexOf(Shapes, "Bent")] = d.Next() < 0.18 ? Math.Round((d.Next() < 0.5 ? -1 : 1) * (0.35 + 0.65 * d.Next()), 2) : 0;
             return look;
         }
     }

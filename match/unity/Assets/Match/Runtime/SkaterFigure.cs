@@ -156,7 +156,7 @@ namespace HockeyGM.Game
             head.LookAt(round, up, i.Dt);
             if ((_blink -= i.Dt) < 0) _blink = Random.Range(1.6f, 5.5f);
             var shut = i.Down ? 0.8f : _blink < 0.15f ? Mathf.Sin(_blink / 0.15f * Mathf.PI) : 0;
-            head.Blink(Mathf.Max(0.14f + 0.18f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
+            head.Blink(Mathf.Max(0.22f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
             head.Smile(i.Joy);
         }
 

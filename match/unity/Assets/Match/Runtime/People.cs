@@ -1,9 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.IO.Compression;
-using System.Text;
 using System.Threading.Tasks;
 using HockeyGM.Match.Design;
 using UnityEngine;
@@ -20,154 +17,42 @@ namespace HockeyGM.Game
         /// <summary>What's on his head: how much of his hair can be seen.</summary>
         public enum Hat { None, Helmet, Mask }
 
-        private sealed class Raw
-        {
-            public Vector3[] At = null!, Normal = null!;
-            public Vector4[] Tangent = null!;
-            public Vector2[] Uv = null!;
-            public Color32[] Colour = null!;
-            public int[] Tris = null!;
-            public List<(string Name, int[] Of, Vector3[] Move, Vector3[] Turn)> Shapes = new List<(string, int[], Vector3[], Vector3[])>();
-        }
-
-        private static Dictionary<string, Raw>? _raw;
-        private static readonly Dictionary<(string, bool), Mesh> Meshes = new Dictionary<(string, bool), Mesh>();
-
-        private static Task<Dictionary<string, Raw>>? _reading;
-
-        /// <summary>
-        /// Start unpacking them behind the scenes: it takes the best part of half a second, and nobody should see the game stop for it.
-        /// Whoever needs one before it's done waits for what's left.
-        /// </summary>
+        /// <summary>Start unpacking them behind the scenes: nobody should see the game stop for it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        public static void Warm()
-        {
-            if (_raw != null || _reading != null) return;
-            var file = Resources.Load<TextAsset>("People/People");
-            if (file == null) throw new InvalidOperationException("No Resources/People/People.bytes: run match/art/build_people.py");
-            var bytes = file.bytes;
-            Resources.UnloadAsset(file);
-#if UNITY_WEBGL && !UNITY_EDITOR
-            _raw = Read(bytes); // a browser build has no other thread to give it to
-#else
-            _reading = Task.Run(() => Read(bytes));
-#endif
-        }
+        public static void Warm() => Skull.Warm();
 
-        private static Dictionary<string, Raw> All
-        {
-            get
-            {
-                if (_raw != null) return _raw;
-                Warm();
-                if (_reading != null) (_raw, _reading) = (_reading.GetAwaiter().GetResult(), null);
-                return _raw!;
-            }
-        }
+        public static bool Has(string mesh) => Skull.Data.Hair.ContainsKey(mesh);
+        public static IEnumerable<string> Names => Skull.Data.Hair.Keys;
 
-        private static Dictionary<string, Raw> Read(byte[] bytes)
+        /// <summary>Hand a mesh that's been worked out to the engine.</summary>
+        private static void Fill(Mesh mesh, Skull.Sheet s, Matrix4x4[] binds, Func<Vector3, BoneWeight> on)
         {
-            using var zip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
-            using var all = new MemoryStream();
-            zip.CopyTo(all);
-            all.Position = 0;
-            var r = new BinaryReader(all);
-            T[] Many<T>(int n, Func<T> one)
-            {
-                var a = new T[n];
-                for (var i = 0; i < n; i++) a[i] = one();
-                return a;
-            }
-            Vector3 V() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-            Vector3 Small() => new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 127f;
-            string Word() => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
-            r.ReadInt32();
-            var count = r.ReadInt32();
-            var found = new Dictionary<string, Raw>();
-            for (var k = 0; k < count; k++)
-            {
-                var name = Word();
-                var (corners, tris, shapes) = (r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
-                var (low, size) = (V(), V() / 65535f);
-                var m = new Raw
-                {
-                    At = Many(corners, () => low + new Vector3(r.ReadUInt16() * size.x, r.ReadUInt16() * size.y, r.ReadUInt16() * size.z)), Normal = Many(corners, Small),
-                    Uv = Many(corners, () => new Vector2(r.ReadUInt16() / 32768f, r.ReadUInt16() / 32768f)),
-                    Colour = Many(corners, () => new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte())),
-                    Tangent = Many(corners, () => { var t = Small(); return new Vector4(t.x, t.y, t.z, 1); }), Tris = Many(tris * 3, r.ReadInt32),
-                };
-                for (var s = 0; s < shapes; s++)
-                {
-                    var shape = Word();
-                    var n = r.ReadInt32();
-                    m.Shapes.Add((shape, Many(n, r.ReadInt32), Many(n, () => new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) * 1e-6f), Many(n, Small)));
-                }
-                found[name] = m;
-            }
-            return found;
-        }
-
-        public static bool Has(string mesh) => All.ContainsKey(mesh);
-        public static IEnumerable<string> Names => All.Keys;
-
-        /// <param name="lite">From a distance: a quarter of the locks, each wider.</param>
-        private static Mesh Get(string name, bool lite, Matrix4x4[] binds)
-        {
-            if (Meshes.TryGetValue((name, lite), out var had) && had != null) return had;
-            var raw = All[name];
-            var (at, normal, uv, colour, tangent, tris) = (raw.At, raw.Normal, raw.Uv, raw.Colour, raw.Tangent, raw.Tris);
-            if (lite)
-            {
-                // A lock is a strip of pairs, root to tip; which are kept doesn't matter, they were grown in no order.
-                var row = 0;
-                while (uv[row].y < 0.999f) row += 2;
-                row += 2;
-                var (all, keep) = (at.Length / row, Mathf.Max(1, at.Length / row / 4));
-                T[] Cut<T>(T[] a)
-                {
-                    var b = new T[keep * row];
-                    Array.Copy(a, b, b.Length);
-                    return b;
-                }
-                (at, normal, uv, colour, tangent) = (Cut(at), Cut(normal), Cut(uv), Cut(colour), Cut(tangent));
-                for (var i = 0; i + 1 < at.Length; i += 2)
-                {
-                    var (mid, half) = ((at[i] + at[i + 1]) * 0.5f, (at[i + 1] - at[i]) * 0.5f);
-                    (at[i], at[i + 1]) = (mid - half * 2.4f, mid + half * 2.4f);
-                }
-                var steps = row / 2 - 1;
-                tris = new int[keep * steps * 6];
-                for (int s = 0, k = 0; s < keep; s++)
-                    for (var j = 0; j < steps; j++)
-                    {
-                        var a = s * row + j * 2;
-                        foreach (var c in new[] { 0, 3, 1, 0, 2, 3 }) tris[k++] = a + c;
-                    }
-            }
-            var mesh = new Mesh { name = name, indexFormat = at.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16, hideFlags = HideFlags.DontSave };
-            mesh.vertices = at;
-            mesh.normals = normal;
-            mesh.tangents = tangent;
-            mesh.uv = uv;
-            mesh.colors32 = colour;
-            mesh.triangles = tris;
-            if (!lite)
-                foreach (var (shape, of, move, turn) in raw.Shapes)
-                {
-                    var (d, n) = (new Vector3[at.Length], new Vector3[at.Length]);
-                    for (var i = 0; i < of.Length; i++) (d[of[i]], n[of[i]]) = (move[i], turn[i]);
-                    mesh.AddBlendShapeFrame(shape, 100, d, n, null);
-                }
-            var weights = new BoneWeight[at.Length];
-            var skin = name.StartsWith("Head");
-            for (var i = 0; i < at.Length; i++) weights[i] = skin ? OnNeck(at[i]) : name.StartsWith("Hair") ? Hanging(at[i], 3) : name.StartsWith("Beard") ? Hanging(at[i], 4) : new BoneWeight { boneIndex0 = 0, weight0 = 1 };
-            mesh.boneWeights = weights;
+            mesh.Clear();
+            mesh.indexFormat = s.At.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.vertices = s.At;
+            mesh.normals = s.Normal;
+            mesh.tangents = s.Tangent;
+            mesh.uv = s.Uv;
+            mesh.colors32 = s.Colour;
+            mesh.triangles = s.Tris;
+            foreach (var (name, move, turn) in s.Acts) mesh.AddBlendShapeFrame(name, 100, move, turn, null);
+            mesh.boneWeights = Array.ConvertAll(s.At, p => on(p));
             mesh.bindposes = binds;
             mesh.RecalculateBounds();
-            return Meshes[(name, lite)] = mesh;
         }
 
-        // Bones: 0 his head, 1 his neck, 2 his chest, 3 what swings his hair and 4 his beard (Sway).
+        /// <summary>The meshes made for one man go when he does.</summary>
+        private sealed class Owned : MonoBehaviour
+        {
+            public readonly List<Mesh> Meshes = new List<Mesh>();
+
+            private void OnDestroy()
+            {
+                foreach (var m in Meshes) if (m != null) Gm.Room.Drop(m);
+            }
+        }
+
+        // Bones: 0 his head, 1 his neck, 2 his chest; for hair that hangs, 0 his head and then the chains it swings on (Sway).
         private static BoneWeight OnNeck(Vector3 p)
         {
             // The chin stays with the head; the throat under it goes with the neck, and the collar end of it with the chest.
@@ -177,12 +62,7 @@ namespace HockeyGM.Game
             return new BoneWeight { boneIndex0 = 0, weight0 = head, boneIndex1 = 1, weight1 = 1 - head - chest, boneIndex2 = 2, weight2 = chest };
         }
 
-        private static BoneWeight Hanging(Vector3 p, int sway)
-        {
-            // What hangs down over his collar lies on his chest and back: it goes partly with them, and swings.
-            var low = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.65f, 1.46f, p.y));
-            return new BoneWeight { boneIndex0 = 0, weight0 = 1 - 0.95f * low, boneIndex1 = sway, weight1 = 0.72f * low, boneIndex2 = 2, weight2 = 0.23f * low };
-        }
+        private static BoneWeight OnHead(Vector3 p) => new BoneWeight { boneIndex0 = 0, weight0 = 1 };
 
         public static Color Of(string hex)
         {
@@ -199,11 +79,13 @@ namespace HockeyGM.Game
             private readonly Transform[] _bones;
             private readonly Matrix4x4[] _binds;
             private readonly bool _goalie;
-            private readonly Sway _hairSway, _beardSway;
-            private bool _hairHangs, _beardHangs;
-            private float _shut = -1, _glad;
+            private readonly Owned _owned;
+            private Sway? _hairSway, _beardSway;
+            private Skull.Face? _face;
+            private float _shut = -1, _glad, _cross;
             private Vector2 _gaze;
-            private readonly Dictionary<string, SkinnedMeshRenderer> _parts = new Dictionary<string, SkinnedMeshRenderer>();
+            private readonly Dictionary<string, (SkinnedMeshRenderer Of, string Key)> _parts = new Dictionary<string, (SkinnedMeshRenderer, string)>();
+            private SkinnedMeshRenderer? _hairNear, _beardNear;
             private readonly Material _skin, _eyes, _hair, _beard, _lashes, _brows;
             /// <summary>What he looks like, and what he has on his head.</summary>
             public Look? Look { get; private set; }
@@ -211,15 +93,13 @@ namespace HockeyGM.Game
 
             public Head(Transform on, Transform[] bones, bool goalie)
             {
-                (_hairSway, _beardSway) = (new Sway("HairSway", on, bones[0], bones[2], new Vector3(0, 1.665f, -0.055f), 0.20f, -1), new Sway("BeardSway", on, bones[0], bones[2], new Vector3(0, 1.655f, 0.075f), 0.18f, 1));
-                bones = new[] { bones[0], bones[1], bones[2], _hairSway.Bone, _beardSway.Bone };
+                _owned = on.gameObject.AddComponent<Owned>();
                 (_on, _bones, _goalie) = (on, bones, goalie);
                 _binds = Array.ConvertAll(bones, b => b.worldToLocalMatrix * on.localToWorldMatrix);
                 Material Of(string shader) => Mats.Of(shader) ?? new Material(Resources.Load<Material>("Materials/Solid"));
                 (_skin, _eyes, _hair, _beard, _lashes, _brows) = (Of("Skin"), Of("Eye"), Of("Hair"), Of("Hair"), Of("Hair"), Of("Hair"));
-                _skin.SetTexture("_BaseMap", Sheet("Face"));
-                _skin.SetTexture("_Mask", Sheet("FaceMask"));
-                _skin.SetTexture("_Bump", Sheet("FaceBump"));
+                _skin.SetTexture("_Mask", Sheet("SkinMask"));
+                _skin.SetTexture("_Pores", Sheet("Pores"));
                 foreach (var m in new[] { _hair, _beard, _lashes, _brows }) m.SetTexture("_BaseMap", Sheet("Strands"));
                 _lashes.SetColor("_BaseColor", new Color(0.05f, 0.035f, 0.03f));
                 _lashes.SetColor("_Tip", new Color(0.05f, 0.035f, 0.03f));
@@ -233,67 +113,101 @@ namespace HockeyGM.Game
             {
                 get
                 {
-                    foreach (var (slot, r) in _parts) if (slot.EndsWith(" far") && r.gameObject.activeSelf) yield return r;
+                    foreach (var (slot, r) in _parts) if (slot.EndsWith(" far") && r.Of.gameObject.activeSelf) yield return r.Of;
                 }
             }
 
-            /// <summary>What shows up close, and what stands in for it from a distance.</summary>
-            public (List<Renderer> Near, List<Renderer> Far) Wear(Look look, Hat hat)
+            private sealed class Job
             {
-                (Look, Under, _shut, _glad) = (look, hat, -1, 0);
-                var (near, far) = (new List<Renderer>(), new List<Renderer>());
-                var keep = new HashSet<string>();
-                SkinnedMeshRenderer Part(string slot, string mesh, bool lite, Material m)
+                public string Slot = "", Key = "";
+                public Material Of = null!;
+                public Func<Skull.Sheet> Make = null!;
+                public Skull.Sheet? Made;
+                public Sway? Hangs;
+            }
+
+            /// <summary>
+            /// What he's drawn with close up, across the rink, and from the seats: fewer triangles and fewer, wider locks each time. Only what's
+            /// different from the last time is made again.
+            /// </summary>
+            public (List<Renderer> Near, List<Renderer> Middle, List<Renderer> Far) Wear(Look look, Hat hat)
+            {
+                (Look, Under, _shut, _glad, _cross) = (look, hat, -1, 0, 0);
+                var key = Skull.Key(look, hat);
+                if (_face == null || _face.Key != key) _face = Skull.Make(look, hat);
+                var (face, jobs, levels) = (_face, new List<Job>(), new[] { new List<Renderer>(), new List<Renderer>(), new List<Renderer>() });
+                void Want(int level, string slot, string with, Material m, Func<Skull.Sheet> make, Sway? hangs = null) =>
+                    jobs.Add(new Job { Slot = slot + (level == 0 ? "" : level == 1 ? " middle" : " far"), Key = key + with, Of = m, Make = make, Hangs = hangs });
+                for (var l = 0; l < 3; l++)
                 {
-                    keep.Add(slot);
-                    if (!_parts.TryGetValue(slot, out var r))
-                    {
-                        var go = new GameObject(slot) { layer = _on.gameObject.layer };
-                        go.transform.SetParent(_on, false);
-                        _parts[slot] = r = go.AddComponent<SkinnedMeshRenderer>();
-                        r.bones = _bones;
-                        r.rootBone = _bones[0];
-                        r.updateWhenOffscreen = false;
-                    }
-                    r.gameObject.SetActive(true);
-                    r.sharedMesh = Get(mesh, lite, _binds);
-                    r.localBounds = new Bounds(Vector3.zero, Vector3.one * 1.3f);
-                    r.sharedMaterial = m;
-                    return r;
+                    var lod = l;
+                    Want(l, "Face", "", _skin, () => Skull.HeadOf(face, lod == 2 ? 3 : lod));
+                    Want(l, "Eyeballs", "", _eyes, () => Skull.EyesOf(face));
                 }
-                near.Add(Part("Face", "Head", false, _skin));
-                far.Add(Part("Face far", "HeadFar", false, _skin));
-                var eyes = Part("Eyeballs", "Eyes", false, _eyes);
-                near.Add(eyes);
-                far.Add(Part("Eyeballs far", "Eyes", false, _eyes));
-                near.Add(Part("Brows", "Brows", false, _brows));
-                near.Add(Part("Lashes", "Lashes", false, _lashes));
+                var thin = 0.55f * (1 - (float)look.Brows);
+                Want(0, "Brows", $" {thin:0.00}", _brows, () => Skull.HairOf(face, "Brows", 1, thin, "Scowl", "Smile"));
+                Want(1, "Brows", $" {thin:0.00}", _brows, () => Skull.HairOf(face, "Brows", 3, thin));
+                Want(0, "Lashes", "", _lashes, () => Skull.HairOf(face, "Lashes", 1, 0, "Blink", "Smile"));
                 // Each haircut and beard is drawn by its own: one that changed its mesh could be asked for a picture before the engine had caught up.
-                void Grown(string model, Material m)
+                void Grown(string model, Material m, float gone, Sway? hangs, params string[] acts)
                 {
-                    if (model == "" || !Has(model)) return;
-                    near.Add(Part(model, model, false, m));
-                    far.Add(Part(model + " far", model, true, m));
+                    if (!Has(model)) return;
+                    for (var l = 0; l < 3; l++)
+                    {
+                        var (keep, lod) = (l == 0 ? 1 : l == 1 ? 2 : 5, l);
+                        Want(l, model, $" {gone:0.00}", m, () => Skull.HairOf(face, model, keep, gone, lod == 0 ? acts : Array.Empty<string>()), hangs);
+                    }
                 }
                 var (hair, beard) = (Design(Match.Design.Look.Hairs, look.Hair), Design(Match.Design.Look.Beards, look.Beard));
-                (_hairHangs, _beardHangs) = (hair is "Flow" or "Long" or "Mullet" or "Wild", beard is "Big" or "Mountain");
-                if (hair != "") Grown("Hair" + hair + (hat == Hat.None ? "" : hat.ToString()), _hair);
-                if (beard != "") Grown("Beard" + beard + (hat == Hat.Mask ? "Mask" : ""), _beard);
-                foreach (var (slot, r) in _parts) if (!keep.Contains(slot)) r.gameObject.SetActive(false);
-                foreach (var (slot, r) in _parts)
+                var (hairHangs, beardHangs) = (hair is "Flow" or "Long" or "Mullet" or "Wild", beard is "Big" or "Mountain");
+                if (hairHangs) _hairSway ??= new Sway(_on, _bones[0], _bones[2], _binds[0], _binds[2], false, 95);
+                if (beardHangs) _beardSway ??= new Sway(_on, _bones[0], _bones[2], _binds[0], _binds[2], true, 130);
+                if (hair != "") Grown("Hair" + hair + (hat == Hat.None ? "" : hat.ToString()), _hair, hat == Hat.None ? 0.5f * (float)look.Recede : 0, hairHangs ? _hairSway : null);
+                if (beard != "") Grown("Beard" + beard + (hat == Hat.Mask ? "Mask" : ""), _beard, 0, beardHangs ? _beardSway : null, "Smile");
+
+                var fresh = jobs.FindAll(j => !_parts.TryGetValue(j.Slot, out var had) || had.Key != j.Key);
+                Parallel.ForEach(fresh, j => j.Made = j.Make());
+                foreach (var (_, r) in _parts) r.Of.gameObject.SetActive(false);
+                (_hairNear, _beardNear) = (null, null);
+                foreach (var j in jobs)
                 {
-                    if (!keep.Contains(slot)) continue;
-                    // A shadow from each hair would cost more than it shows.
-                    r.shadowCastingMode = r.name is "Brows" or "Lashes" or "Eyeballs" or "Eyeballs far" ? ShadowCastingMode.Off : ShadowCastingMode.On;
-                    if (r.sharedMesh.blendShapeCount == 0) continue;
-                    for (var i = 0; i < Match.Design.Look.Shapes.Length; i++)
+                    var r = _parts.TryGetValue(j.Slot, out var had) ? had.Of : Part(j);
+                    if (j.Made is { } made)
                     {
-                        var k = r.sharedMesh.GetBlendShapeIndex(Match.Design.Look.Shapes[i]);
-                        if (k >= 0) r.SetBlendShapeWeight(k, (float)(look.Face[i] * 100));
+                        var binds = j.Hangs == null ? _binds : _hung[j.Hangs];
+                        Fill(r.sharedMesh, made, binds, j.Hangs != null ? j.Hangs.On : j.Slot.StartsWith("Face") ? OnNeck : (Func<Vector3, BoneWeight>)OnHead);
+                    }
+                    _parts[j.Slot] = (r, j.Key);
+                    r.sharedMaterial = j.Of;
+                    r.gameObject.SetActive(true);
+                    levels[j.Slot.EndsWith(" far") ? 2 : j.Slot.EndsWith(" middle") ? 1 : 0].Add(r);
+                    if (j.Hangs != null && !j.Slot.EndsWith(" far") && !j.Slot.EndsWith(" middle"))
+                    {
+                        if (j.Hangs == _hairSway) _hairNear = r;
+                        else _beardNear = r;
                     }
                 }
                 Colour(look, hair, beard);
-                return (near, far);
+                return (levels[0], levels[1], levels[2]);
+            }
+
+            private readonly Dictionary<Sway, Matrix4x4[]> _hung = new Dictionary<Sway, Matrix4x4[]>();
+
+            private SkinnedMeshRenderer Part(Job j)
+            {
+                var go = new GameObject(j.Slot) { layer = _on.gameObject.layer };
+                go.transform.SetParent(_on, false);
+                var r = go.AddComponent<SkinnedMeshRenderer>();
+                r.bones = j.Hangs?.Bones ?? _bones;
+                r.rootBone = _bones[0];
+                r.updateWhenOffscreen = false;
+                r.sharedMesh = new Mesh { name = j.Slot, hideFlags = HideFlags.DontSave };
+                r.localBounds = new Bounds(Vector3.zero, Vector3.one * 1.3f);
+                // A shadow from each hair would cost more than it shows.
+                r.shadowCastingMode = j.Slot.StartsWith("Brows") || j.Slot.StartsWith("Lashes") || j.Slot.StartsWith("Eyeballs") ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                _owned.Meshes.Add(r.sharedMesh);
+                if (j.Hangs != null) _hung[j.Hangs] = j.Hangs.Binds(_binds[0]);
+                return r;
             }
 
             private static string Design((string Name, string Model)[] list, int i) => list[Mathf.Clamp(i, 0, list.Length - 1)].Model;
@@ -303,6 +217,12 @@ namespace HockeyGM.Game
                 Color Pick((string Name, string Hex)[] list, int i) => People.Of(list[Mathf.Clamp(i, 0, list.Length - 1)].Hex);
                 var skin = Pick(Match.Design.Look.Skins, look.Skin);
                 var dark = Mathf.InverseLerp(3, 9, look.Skin);
+                var kind = look.Skin >= 6 ? "Dark" : look.Skin >= 4 ? "Mid" : "Fair";
+                _skin.SetTexture("_BaseMap", Sheet("Skin" + kind));
+                _skin.SetTexture("_OldMap", Sheet("Skin" + kind + "Old"));
+                _skin.SetTexture("_Lines", Sheet("Lines" + kind));
+                _skin.SetFloat("_Age", (float)look.Age);
+                _skin.SetFloat("_Recede", (float)look.Recede);
                 _skin.SetColor("_BaseColor", skin);
                 _skin.SetFloat("_Even", look.Skin < 3 ? 1.45f - 0.15f * look.Skin : Mathf.Lerp(1, 0.62f, dark)); // the fairer he is, the more of what's under it shows
                 _skin.SetFloat("_Flush", Mathf.Lerp(0.45f, 0.1f, dark));
@@ -313,9 +233,9 @@ namespace HockeyGM.Game
                 _skin.SetFloat("_Stubble", beard is "Short" or "Full" or "Big" or "Mountain" ? 2.4f : beard != "" ? 0.35f : look.Beard switch { 0 => 0.10f + 0.12f * (1 - top.grayscale), 1 => 0.42f, _ => 1.35f * (1 - 0.6f * face.grayscale) });
                 _skin.SetFloat("_Scalp", hair != "" ? 0.92f : look.Hair == 0 ? 0.22f : 0.80f * (1 - 0.45f * top.grayscale));
                 // Eyebrows go with his hair, not his beard, and a fair man's are darker than it.
-                var brow = Color.Lerp(top, new Color(0.16f, 0.11f, 0.08f), top.grayscale > 0.14f ? 0.40f : 0.12f);
+                var brow = Color.Lerp(top, new Color(0.16f, 0.11f, 0.08f), top.grayscale > 0.14f ? 0.30f : 0.05f);
                 _skin.SetColor("_BrowColour", brow);
-                _skin.SetFloat("_Brows", 0.55f);
+                _skin.SetFloat("_Brows", 0.22f + 0.22f * (float)look.Brows);
                 Color.RGBToHSV(top, out _, out _, out var bright);
                 foreach (var (m, c) in new[] { (_hair, top), (_beard, face), (_brows, brow) })
                 {
@@ -329,29 +249,46 @@ namespace HockeyGM.Game
             /// <summary>How much he shines with it: 0 fresh from the shower, 1 deep in the third.</summary>
             public void Sweat(float how) => _skin.SetFloat("_Sweat", how);
 
+            private void Act(string name, float how)
+            {
+                foreach (var (_, (r, _)) in _parts)
+                    if (r.gameObject.activeSelf && r.sharedMesh.blendShapeCount > 0 && r.sharedMesh.GetBlendShapeIndex(name) is >= 0 and var k) r.SetBlendShapeWeight(k, how * 100);
+            }
+
             /// <summary>His lids: 0 open, 1 shut.</summary>
             public void Blink(float shut)
             {
                 if (Mathf.Abs(shut - _shut) < 0.01f) return;
-                _shut = shut;
-                foreach (var slot in new[] { "Face", "Lashes" })
-                    if (_parts.TryGetValue(slot, out var r) && r.sharedMesh.GetBlendShapeIndex("Blink") is >= 0 and var k) r.SetBlendShapeWeight(k, shut * 100);
+                Act("Blink", _shut = shut);
             }
 
             /// <summary>0 as he is, 1 as glad as he gets: his cheeks up and his eyes narrowed over a grin.</summary>
             public void Smile(float how)
             {
-                if (Look == null || Mathf.Abs(how - _glad) < 0.02f || !_parts.TryGetValue("Face", out var r)) return;
-                _glad = how;
-                foreach (var (shape, by) in new[] { ("Corners", 1.5f), ("Mouth", 0.9f), ("Fold", 0.9f), ("Cheek", 0.35f), ("Lips", -0.4f) })
-                    if (r.sharedMesh.GetBlendShapeIndex(shape) is >= 0 and var k) r.SetBlendShapeWeight(k, 100 * ((float)Look.Face[Array.IndexOf(Match.Design.Look.Shapes, shape)] + by * how));
+                if (Mathf.Abs(how - _glad) < 0.02f) return;
+                Act("Smile", _glad = how);
+            }
+
+            /// <summary>0 as he is, 1 with his brows right down: working, or looking for a fight.</summary>
+            public void Scowl(float how)
+            {
+                if (Mathf.Abs(how - _cross) < 0.02f) return;
+                Act("Scowl", _cross = how);
             }
 
             /// <summary>His neck and chest have been put where they go: let what hangs from his head catch up by this long.</summary>
             public void Swing(float dt)
             {
-                if (_hairHangs) _hairSway.Tick(dt);
-                if (_beardHangs) _beardSway.Tick(dt);
+                Swing(_hairSway, _hairNear, dt);
+                Swing(_beardSway, _beardNear, dt);
+            }
+
+            private static void Swing(Sway? sway, SkinnedMeshRenderer? near, float dt)
+            {
+                if (sway == null || near == null) return;
+                // From across the rink nobody could tell: it's worked out only while the closest of him is being drawn.
+                if (near.isVisible || dt < 0.0005f) sway.Tick(dt);
+                else sway.Forget();
             }
 
             /// <summary>Turn his eyes to something: how far it is round and up from the way his head points, in degrees.</summary>

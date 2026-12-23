@@ -113,7 +113,7 @@ namespace HockeyGM.Game
             var away = Mathf.DeltaAngle(0, _turn);
             _man.Model.Head.Gaze(new Vector2(Mathf.Clamp(-away / 75, -0.6f, 0.6f) * Mathf.InverseLerp(80, 55, Mathf.Abs(away)), 0));
             var beat = _time % 4.3f;
-            _man.Model.Head.Blink(Mathf.Max(0.14f, dt > 0 && beat < 0.16f ? Mathf.Sin(beat / 0.16f * Mathf.PI) : 0)); // (at rest his lids cover the top of his eyes)
+            _man.Model.Head.Blink(dt > 0 && beat < 0.16f ? Mathf.Sin(beat / 0.16f * Mathf.PI) : 0);
 
             var m = _man.Model;
             var head = m.Root.TransformPoint(m.At(Bone.Head)) + new Vector3(0, Mathf.Lerp(0.015f, 0.075f, Mathf.InverseLerp(1, 1.8f, _near)), 0);

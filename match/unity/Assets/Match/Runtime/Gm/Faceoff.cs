@@ -127,7 +127,7 @@ namespace HockeyGM.Game.Gm
             _figure!.Draw(Place, (90 - facing.eulerAngles.y) * Math.PI / 180, new MotionInput { Blade = Place + facing * new Vector3(-0.1f, 0, 0.55f), Dt = dt });
             _figure.Motion.Stand(1);
             _figure.Model.Head.Gaze(new Vector2(-man.Turn / 90, 0)); // (most of the way to you)
-            _figure.Model.Head.Blink(0.16f);
+            _figure.Model.Head.Blink(0.06f);
             _figure.Model.Head.Sweat(0.2f);
             _figure.Marker.gameObject.SetActive(false);
         }
