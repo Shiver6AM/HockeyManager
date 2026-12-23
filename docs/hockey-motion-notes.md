@@ -76,6 +76,18 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
   ([Swarén et al. 2019](https://www.scitepress.org/publishedPapers/2019/83516/pdf/index.html), two professionals).
 - A wrist shot is the same body with the puck on the blade throughout: from beside the back foot, hands ahead of it, to out past the front one.
 
+### Hands and arms (stage 15.23)
+
+Read off stickhandling ([one](https://www.youtube.com/watch?v=JOz2qtbo2qs), [two](https://www.youtube.com/watch?v=lmXxo56t_8o)), wrist and snap shots
+([iTrain Hockey](https://www.youtube.com/watch?v=7Odr0W21kLM)) and a slap shot ([Upper Corner Hockey](https://www.youtube.com/watch?v=0GOBq5a57xI)). By eye, but for the numbers in the last line, which are ours.
+
+- **Low hand:** the arm hangs nearly straight down, the thumb down the shaft, the back of the hand outward. **Top hand:** a sword grip, the elbow bent about square.
+- The hands are 45 to 50 cm apart to handle the puck, about 55 to shoot.
+- **Waiting for a pass** he's bent well over with the blade fairly near. Upright, with the blade far out, the low arm can't reach the shaft without dragging the top hand in to his belly and folding that wrist.
+- **Wrist and snap:** loaded, he's bent over the puck with the low arm straight down. At release the top hand is out in front and up. After it that hand comes back to his ribs, elbow behind him, and the low arm points the stick at the net.
+- **Slap:** the low arm goes straight back at shoulder height and the top hand stays in front of his lower chest. A one-timer is taken back the same way, not lifted straight up past the face.
+- What we hold an arm to (`Arm.cs`): a forearm turns 80 degrees either way from thumb-up, a wrist bends 50, both comfortably about half that. Whipping through a shot goes past it for a few hundredths of a second.
+
 ### The toe drag
 
 - It starts with the puck out wide on the forehand, arms reaching. The wrists roll over so the toe points down at the ice on the far side of the puck, heel up, and the face of the blade looks back at him.

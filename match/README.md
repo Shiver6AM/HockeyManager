@@ -515,6 +515,17 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Arms that are arms (stage 15.23)
+
+The owner: "the shooting animations and stick handling look crazy". Measured in a live match, the old arms broke the rules of a body most of the time, because hands were worked back from
+the stick with nothing to say what an arm can do. Drawing only: the core and its recordings are as they were.
+
+- **`Runtime/Arm.cs`** holds the stick with one arm. It picks how far round the shaft the hand sits, how the shaft lies in the palm and where the elbow hangs, by what's easiest for a forearm, a wrist, an elbow and a
+  trunk in the way. It starts from where the arm just was, so it moves there and doesn't jump. The shoulder comes forward with a long reach.
+- **`ShotMotion.cs`**: wrist, snap, slap and backhand are set again from video, with the hands always a real stick's length from the blade. A one-timer goes back the way a slap shot does.
+- **Waiting for a pass** he bends lower and has the stick in nearer than the core's blade; it goes out to the core's place as the puck comes within a few metres.
+- **`ArmTests`** holds all of it to those limits. The findings are in `docs/hockey-motion-notes.md`, "Hands and arms".
+
 ## Closer to a real broadcast (stage 15.21, core 0.28.0)
 
 - **Faces.** Ten more ways to differ (mouth corners, folds, eye spacing and tilt, eyebrow arch, tilt and thickness...), eyebrows of his

@@ -171,6 +171,12 @@ namespace HockeyGM.Game
                     if (into < 0) _at[j] -= wall * into;
                 }
             }
+            // An arm caught between him and the boards folds; it doesn't squash.
+            for (var k = 0; k < 2; k++)
+            {
+                Rigid(Shoulder + k, Elbow + k);
+                Rigid(Elbow + k, Hand + k);
+            }
             Stretch = 0;
             for (var j = 0; j < Count; j++)
             {
@@ -192,6 +198,25 @@ namespace HockeyGM.Game
                 Check(Hip + k, Knee + k);
                 Check(Knee + k, Foot + k);
             }
+        }
+
+        /// <summary>What's left wrong with a bone's length after all that is put right at its far end, without making it go any faster.</summary>
+        private void Rigid(int a, int b)
+        {
+            var d = _at[b] - _at[a];
+            var len = d.magnitude;
+            if (Mathf.Abs(len - _far[a, b]) < 0.03f) return;
+            var to = _at[a] + (len > 1e-3f ? d / len : Vector3.down) * _far[a, b];
+            if (to.y < Thick[b])
+            {
+                // Down on the ice it lies out along it.
+                var drop = Mathf.Min(_at[a].y - Thick[b], _far[a, b]);
+                var out_ = new Vector3(d.x, 0, d.z);
+                out_ = out_.sqrMagnitude > 1e-6f ? out_.normalized : Vector3.forward;
+                to = _at[a] + out_ * Mathf.Sqrt(Mathf.Max(0, _far[a, b] * _far[a, b] - drop * drop)) + Vector3.down * drop;
+            }
+            _was[b] += to - _at[b];
+            _at[b] = to;
         }
 
         private void Check(int a, int b) => Stretch = Mathf.Max(Stretch, Mathf.Abs((_at[a] - _at[b]).magnitude - _far[a, b]));

@@ -115,7 +115,7 @@ namespace HockeyGM.Game.Tests
         {
             var s = Take(kind, 0, hand: hand);
             var lie = Shots.Lie * Mathf.Deg2Rad;
-            for (var k = 1; k < s.Count; k++)
+            for (var k = 4; k < s.Count; k++) // he's only just been put on the ice before that
             {
                 var (was, now) = (s[k - 1], s[k]);
                 var up = Mathf.Asin(now.Shaft.y) * Mathf.Rad2Deg;
