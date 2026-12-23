@@ -86,7 +86,7 @@ namespace HockeyGM.Game
         {
             if (_app == null) return;
             var kb = Keyboard.current;
-            var pad = Gamepad.current;
+            var pad = Device.Current;
             Device.Tick();
             if (Device.Lost)
             {

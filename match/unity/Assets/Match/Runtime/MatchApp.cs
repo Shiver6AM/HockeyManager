@@ -422,7 +422,7 @@ namespace HockeyGM.Game
             }
             Device.Tick();
             Rumble.Tick(Time.unscaledDeltaTime);
-            if (Device.Pad && Gamepad.current is { } held && Current != Mode.Menu && !Paused) FromThePad(held);
+            if (Device.Pad && Device.Current is { } held && Current != Mode.Menu && !Paused) FromThePad(held);
             var wheel = Mouse.current?.scroll.ReadValue().y ?? 0;
             if (wheel != 0 && Current != Mode.Menu && !Paused)
             {
@@ -546,7 +546,7 @@ namespace HockeyGM.Game
         /// <summary>Any of the buttons a person would try.</summary>
         private static bool SkipPressed()
         {
-            var (kb, mouse, pad) = (Keyboard.current, Mouse.current, Gamepad.current);
+            var (kb, mouse, pad) = (Keyboard.current, Mouse.current, Device.Current);
             return kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)
                 || mouse != null && mouse.leftButton.wasPressedThisFrame
                 || pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame);
