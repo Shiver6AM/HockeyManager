@@ -3,7 +3,9 @@
     "rootNamespace": "HockeyGM.Game.Editor",
     "references": [
         "HockeyGM.Game",
-        "HockeyGM.Match"
+        "HockeyGM.Match",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

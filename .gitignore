@@ -9,3 +9,5 @@ dist/
 # The packed web build of the match (npm run ice): published on the ice-builds branch, not here
 packages/web/public/ice/build/
 __pycache__/
+# Clips and motion data to study: other people's, or private
+match/reference/

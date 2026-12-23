@@ -39,12 +39,17 @@ namespace HockeyGM.Game
 
         private readonly Lamp[] _lamps = new Lamp[2];
         private Material? _dark, _bright, _ours;
-        private readonly Material?[] _cloth = new Material?[2], _helmets = new Material?[2], _logos = new Material?[2];
+        private readonly Material?[] _logos = new Material?[2];
+        /// <summary>A man in each team's colours. He is never seen, but the benches wear what he wears.</summary>
+        private readonly PlayerModel?[] _dressed = new PlayerModel?[2];
         private readonly GameObject[][] _boxed = { Array.Empty<GameObject>(), Array.Empty<GameObject>() };
         private Texture2D? _panel, _score;
         private Task<Raster>? _painting;
         private string _shown = "", _asked = "";
         private float _clock;
+
+        /// <summary>The home team's name and crest, as on its boards.</summary>
+        public Texture? Named => _panel;
 
         /// <summary>What the scoreboards say, visitors first.</summary>
         public string Reads => _shown;
@@ -55,21 +60,10 @@ namespace HockeyGM.Game
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<RinkTrim>();
             t.Panels();
-            for (var s = 0; s < 2; s++) (t._cloth[s], t._helmets[s]) = (Own(Color.gray), Own(Color.white));
             t.Benches();
             t.Lamps();
             t.Scoreboards();
             return t;
-        }
-
-        /// <summary>A colour that can change without changing anything else's.</summary>
-        private static Material? Own(Color c)
-        {
-            var basis = Mats.Solid(Color.white);
-            if (basis == null) return null;
-            var m = new Material(basis);
-            m.SetColor("_BaseColor", c);
-            return m;
         }
 
         // ------------------------------------------------------------------ the boards
@@ -105,13 +99,18 @@ namespace HockeyGM.Game
 
         private void Panels()
         {
-            var lit = new Color(0.9f, 0.9f, 0.9f);
-            _ours = Mats.Picture(Texture2D.whiteTexture, 0, lit);
+            Material? Printed(Texture picture)
+            {
+                var m = Mats.Hard(new Color(0.92f, 0.92f, 0.92f), 0.72f);
+                m?.SetTexture("_BaseMap", picture);
+                return m;
+            }
+            _ours = Printed(Texture2D.whiteTexture);
             var sheets = new Material?[Sponsors.Length];
             for (var i = 0; i < sheets.Length; i++)
             {
                 var (words, font, ground, ink) = Sponsors[i];
-                sheets[i] = Mats.Picture(Designs.Picture(Board(words, font, ground, ink), words), 0, lit);
+                sheets[i] = Printed(Designs.Picture(Board(words, font, ground, ink), words));
             }
             // Every third board is the home team's.
             int count = 0, next = 0;
@@ -127,97 +126,121 @@ namespace HockeyGM.Game
         private void Panel(Vector3 at, Vector3 out_, Material? m) => Sign("Board", at, out_, 1.95f, 0.27f, 1.03f, m);
 
         /// <summary>A picture on a wall, read from the ice. <paramref name="out_"/> points away from it.</summary>
-        private void Sign(string name, Vector3 at, Vector3 out_, float half, float y0, float y1, Material? m)
+        private void Sign(string name, Vector3 at, Vector3 out_, float half, float y0, float y1, Material? m, Transform? on = null)
         {
             var right = Vector3.Cross(Vector3.up, out_);
             var mb = new MeshBuilder { Uv = (p, _) => new Vector2(Vector3.Dot(p - at, right) / (2 * half) + 0.5f, (p.y - y0) / (y1 - y0)) };
             Vector3 P(float s, float y) => at + right * (s * half) + Vector3.up * y;
             mb.Face(P(-1, y0), P(1, y0), P(1, y1), P(-1, y1), -out_);
-            mb.Spawn(name, transform, m);
+            mb.Spawn(name, on != null ? on : transform, m);
         }
 
         // ------------------------------------------------------------------ the men waiting
 
-        /// <summary>A box, standing on <paramref name="at"/>, that may be wider or narrower at the top.</summary>
-        private static void Block(MeshBuilder mb, Vector3 at, Vector2 low, Vector2 high, float height)
+        /// <summary>A man standing still or sitting, as a plain mesh: cheap enough for two full benches.</summary>
+        private static Mesh Posed(PlayerModel m, bool sitting, float hunch, float turn, float hands)
         {
-            var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
-            Vector3 P(Vector2 size, Vector2 c, float y) => at + new Vector3(size.x * c.x, y, size.y * c.y);
-            for (var k = 0; k < 4; k++)
+            m.MoveHips(new Vector3(0, sitting ? 0.58f : 1.0f, 0));
+            m.Turn(Bone.Hips, Quaternion.Euler(sitting ? -6 : 0, 0, 0));
+            m.Turn(Bone.Spine, Quaternion.Euler(sitting ? 8 + hunch * 0.5f : 0, turn * 0.2f, 0));
+            m.Turn(Bone.Chest, Quaternion.Euler(sitting ? 12 + hunch : 3, turn * 0.4f, 0));
+            m.Turn(Bone.Neck, Quaternion.Euler(sitting ? 10 + hunch * 0.6f : 0, turn * 0.7f, 0));
+            m.Turn(Bone.Head, Quaternion.Euler(sitting ? 4 : 2, turn, 0));
+            foreach (var s in new[] { -1f, 1f })
             {
-                var (a, b) = (corners[k], corners[(k + 1) % 4]);
-                mb.Face(P(low, a, 0), P(low, b, 0), P(high, b, height), P(high, a, height), new Vector3(a.x + b.x, 0, a.y + b.y));
+                var left = s < 0;
+                m.Reach(left ? Bone.ThighL : Bone.ThighR, left ? Bone.ShinL : Bone.ShinR, left ? Bone.FootL : Bone.FootR, new Vector3(s * (sitting ? 0.17f : 0.13f), 0.17f, sitting ? 0.44f : 0), new Vector3(s * 0.15f, 0.4f, 1));
+                // On his knees; or, on his feet, folded across his chest.
+                var hand = sitting ? new Vector3(s * (0.13f + hands * 0.05f), 0.70f + hands * 0.05f, 0.40f + 0.04f * s * hands) : new Vector3(-s * 0.09f, 1.22f + 0.05f * s, 0.27f);
+                m.Reach(left ? Bone.UpperArmL : Bone.UpperArmR, left ? Bone.ForearmL : Bone.ForearmR, left ? Bone.HandL : Bone.HandR, hand, new Vector3(s, -0.3f, -0.4f));
             }
-            mb.Face(P(high, corners[0], height), P(high, corners[1], height), P(high, corners[2], height), P(high, corners[3], height), Vector3.up);
+            var skin = Array.Find(m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith("Far")) ?? m.Skin!;
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            var at = m.Root.worldToLocalMatrix * skin.transform.localToWorldMatrix;
+            mesh.vertices = Array.ConvertAll(mesh.vertices, at.MultiplyPoint3x4);
+            mesh.normals = Array.ConvertAll(mesh.normals, n => at.MultiplyVector(n).normalized);
+            return mesh;
         }
 
-        private static void Ball(MeshBuilder mb, Vector3 at, float r)
+        /// <summary>Several men in one mesh, each piece of gear still its own part, so they're drawn a piece at a time.</summary>
+        private GameObject Together(string name, List<(Mesh Man, Matrix4x4 At)> men, PlayerModel dressed, Transform on, Predicate<string>? wears = null)
         {
-            const int around = 10, up = 5;
-            Vector3 P(int i, int j)
+            var skin = Array.Find(dressed.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith("Far")) ?? dressed.Skin!;
+            var worn = new List<int>();
+            for (var k = 0; k < skin.sharedMaterials.Length; k++)
+                if (wears == null || wears(skin.sharedMaterials[k].name)) worn.Add(k);
+            var (v, n, uv, rest, restNormal) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Vector3>(), new List<Vector3>());
+            var tris = worn.ConvertAll(_ => new List<int>());
+            foreach (var (man, at) in men)
             {
-                var (a, b) = (i * 2 * Mathf.PI / around, Mathf.PI * (j / (float)up - 0.5f));
-                return new Vector3(Mathf.Cos(a) * Mathf.Cos(b), Mathf.Sin(b), Mathf.Sin(a) * Mathf.Cos(b));
+                var first = v.Count;
+                foreach (var p in man.vertices) v.Add(at.MultiplyPoint3x4(p));
+                foreach (var d in man.normals) n.Add(at.MultiplyVector(d).normalized);
+                uv.AddRange(man.uv);
+                var own = new List<Vector3>();
+                man.GetUVs(2, own);
+                rest.AddRange(own);
+                man.GetUVs(3, own);
+                restNormal.AddRange(own);
+                for (var k = 0; k < worn.Count; k++)
+                    foreach (var i in man.GetTriangles(worn[k])) tris[k].Add(first + i);
             }
-            for (var i = 0; i < around; i++)
-                for (var j = 0; j < up; j++)
-                {
-                    var (p, q, s, t) = (P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1));
-                    var out_ = p + q + s + t;
-                    // At the poles two corners meet, so each half is turned the right way by itself.
-                    if (j > 0) mb.Face(at + p * r, at + q * r, at + s * r, at + s * r, out_);
-                    if (j < up - 1) mb.Face(at + p * r, at + s * r, at + t * r, at + t * r, out_);
-                }
-        }
-
-        /// <summary>A man on a bench: what his team wears, his helmet, and the rest.</summary>
-        private static void Seated(MeshBuilder cloth, MeshBuilder helmet, MeshBuilder legs, Vector3 at, float toIce, float hunch)
-        {
-            Block(cloth, at + new Vector3(0, 0.45f, toIce * hunch * 0.5f), new Vector2(0.22f, 0.15f), new Vector2(0.27f, 0.16f), 0.52f);
-            foreach (var s in new[] { -1, 1 }) Block(cloth, at + new Vector3(s * 0.29f, 0.60f, toIce * (0.10f + hunch)), new Vector2(0.06f, 0.17f), new Vector2(0.09f, 0.11f), 0.34f);
-            Ball(helmet, at + new Vector3(0, 1.13f, toIce * (0.03f + hunch)), 0.145f);
-            Block(legs, at + new Vector3(0, 0.25f, toIce * 0.24f), new Vector2(0.21f, 0.26f), new Vector2(0.21f, 0.26f), 0.2f);
+            var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = worn.Count };
+            mesh.SetVertices(v);
+            mesh.SetNormals(n);
+            mesh.SetUVs(0, uv);
+            if (rest.Count == v.Count) mesh.SetUVs(2, rest);
+            if (restNormal.Count == v.Count) mesh.SetUVs(3, restNormal);
+            for (var k = 0; k < worn.Count; k++) mesh.SetTriangles(tris[k], k);
+            mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(on, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = worn.ConvertAll(k => skin.sharedMaterials[k]).ToArray();
+            return go;
         }
 
         private void Benches()
         {
             var rng = new System.Random(5);
-            var dark = Mats.Solid(new Color(0.07f, 0.08f, 0.11f));
-            var skin = Mats.Solid(new Color(0.72f, 0.55f, 0.45f));
-            const float floor = 0.35f;
-            var z = (float)RinkGeometry.HalfWidth + 1.15f;
+            float R() => (float)rng.NextDouble();
+            const float floor = 0.34f;
+            var z = (float)RinkGeometry.HalfWidth + 1.42f;
+            var store = new GameObject("Dressing room").transform;
+            store.SetParent(transform, false);
+            for (var s = 0; s < 2; s++) _dressed[s] = new PlayerModel(false, store);
+            var coach = new PlayerModel(false, store);
+            foreach (var piece in new[] { "Jersey", "Pants", "Socks", "Cuffs", "Rolls" }) coach.Paint(piece, new Color(0.075f, 0.085f, 0.12f));
+            coach.Paint("Gloves", new Color(0.80f, 0.60f, 0.48f));
+            var poses = new List<Mesh>();
+            for (var k = 0; k < 5; k++) poses.Add(Posed(_dressed[0]!, true, 14 * R(), 50 * (R() - 0.5f), 2 * R() - 1));
+            var standing = Posed(coach, false, 0, 12, 0);
             for (var s = 0; s < 2; s++)
             {
                 var (from, to) = s == 0 ? RinkGeometry.HomeBench : RinkGeometry.AwayBench;
-                MeshBuilder cloth = new MeshBuilder(), helmet = new MeshBuilder(), legs = new MeshBuilder(), faces = new MeshBuilder();
-                for (var k = 0; k < 12; k++)
-                    Seated(cloth, helmet, legs, new Vector3(Mathf.Lerp((float)from, (float)to, (k + 0.5f) / 12), floor, z + (float)rng.NextDouble() * 0.08f), -1, (float)rng.NextDouble() * 0.12f);
-                foreach (var t in new[] { 0.35f, 0.62f }) // the coaches, on their feet behind
-                {
-                    var at = new Vector3(Mathf.Lerp((float)from, (float)to, t), floor, z + 0.95f);
-                    Block(legs, at, new Vector2(0.2f, 0.13f), new Vector2(0.25f, 0.14f), 1.5f);
-                    Ball(faces, at + Vector3.up * 1.68f, 0.13f);
-                }
-                cloth.Spawn("Bench " + s, transform, _cloth[s]);
-                helmet.Spawn("Bench helmets " + s, transform, _helmets[s]);
-                legs.Spawn("Bench legs " + s, transform, dark);
-                faces.Spawn("Coaches " + s, transform, skin);
+                var men = new List<(Mesh, Matrix4x4)>();
+                const int seats = 13;
+                for (var k = 0; k < seats; k++)
+                    men.Add((poses[(k * 3 + s) % poses.Count], Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, (k + 0.5f) / seats), floor, z), Quaternion.Euler(0, 180 + 16 * (R() - 0.5f), 0), Vector3.one * (0.97f + 0.06f * R()))));
+                Together("Bench " + s, men, _dressed[s]!, transform);
+                var coaches = new List<(Mesh, Matrix4x4)>();
+                foreach (var t in new[] { 0.32f, 0.55f, 0.72f }) // on their feet behind
+                    coaches.Add((standing, Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, t), floor, z + 0.62f), Quaternion.Euler(0, 180 + 50 * (R() - 0.5f), 0), Vector3.one * (0.93f + 0.06f * R()))));
+                Together("Coaches " + s, coaches, coach, transform, w => w != "Helmet" && w != "Visor" && w != "Straps" && w != "Steel" && w != "Holders");
 
                 (from, to) = s == 0 ? RinkGeometry.HomePenaltyBox : RinkGeometry.AwayPenaltyBox;
                 _boxed[s] = new GameObject[2];
                 for (var k = 0; k < 2; k++)
                 {
-                    var root = new GameObject($"In the box {s} {k}");
-                    root.transform.SetParent(transform, false);
-                    (cloth, helmet, legs) = (new MeshBuilder(), new MeshBuilder(), new MeshBuilder());
-                    Seated(cloth, helmet, legs, new Vector3(Mathf.Lerp((float)from, (float)to, 0.36f + 0.28f * k), floor, -z), 1, 0.12f);
-                    cloth.Spawn("Man", root.transform, _cloth[s]);
-                    helmet.Spawn("Helmet", root.transform, _helmets[s]);
-                    legs.Spawn("Legs", root.transform, dark);
-                    root.SetActive(false);
-                    _boxed[s][k] = root;
+                    var at = Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, 0.36f + 0.28f * k), floor, -z), Quaternion.Euler(0, 10 - 20 * k, 0), Vector3.one);
+                    _boxed[s][k] = Together($"In the box {s} {k}", new List<(Mesh, Matrix4x4)> { (poses[k + 1], at) }, _dressed[s]!, transform);
+                    _boxed[s][k].SetActive(false);
                 }
             }
+            poses.ForEach(Remove);
+            Remove(standing);
+            store.gameObject.SetActive(false);
         }
 
         /// <summary>How many of a side's men are shown in the penalty box.</summary>
@@ -252,24 +275,50 @@ namespace HockeyGM.Game
 
         private void Scoreboards()
         {
-            var frame = Mats.Solid(new Color(0.05f, 0.06f, 0.08f));
+            var frame = Mats.Flat(new Color(0.03f, 0.034f, 0.045f));
             _score = new Texture2D(768, 192, TextureFormat.RGBA32, true) { name = "Scoreboard", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             Designs.Fill(_score, new byte[768 * 192 * 4]);
-            var screen = Mats.Picture(_score, 1, Color.white);
+            var screen = Mats.Glow(Color.white, 1.25f, _score);
             for (var i = 0; i < 2; i++) _logos[i] = Mats.Picture(Texture2D.whiteTexture, 2, Color.white);
+            void Face(Transform on, Vector3 at, Vector3 out_, float half, float y0, float y1, float crest)
+            {
+                Sign("Score", at, out_, half, y0, y1, screen, on);
+                var right = Vector3.Cross(Vector3.up, out_);
+                float mid = (y0 + y1) / 2;
+                // The visitors on the left.
+                Sign("Logo", at - out_ * 0.05f - right * (half * 0.76f), out_, crest, mid - crest, mid + crest, _logos[1], on);
+                Sign("Logo", at - out_ * 0.05f + right * (half * 0.76f), out_, crest, mid - crest, mid + crest, _logos[0], on);
+            }
+            void Box(Transform on, Vector3 at, Vector3 size)
+            {
+                var box = Shapes.Primitive(PrimitiveType.Cube, "Scoreboard", on, frame);
+                box.transform.localPosition = at;
+                box.transform.localScale = size;
+                box.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // One in front of the suites at each end...
             foreach (var s in new[] { 1, -1 })
             {
                 var out_ = new Vector3(s, 0, 0);
-                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 20.2f), 0, 0);
-                var box = Shapes.Primitive(PrimitiveType.Cube, "Scoreboard", transform, frame);
-                box.transform.localPosition = at + new Vector3(s * 0.3f, 10.4f, 0);
-                box.transform.localScale = new Vector3(0.5f, 4.6f, 16.6f);
-                Sign("Score", at, out_, 8f, 8.4f, 12.4f, screen);
-                var right = Vector3.Cross(Vector3.up, out_);
-                // The visitors on the left.
-                Sign("Logo", at - out_ * 0.05f - right * 6.1f, out_, 1.5f, 8.95f, 11.95f, _logos[1]);
-                Sign("Logo", at - out_ * 0.05f + right * 6.1f, out_, 1.5f, 8.95f, 11.95f, _logos[0]);
+                var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 15.2f), 0, 0);
+                Box(transform, at + new Vector3(s * 0.3f, 10.5f, 0), new Vector3(0.5f, 3.9f, 14f));
+                Face(transform, at, out_, 6.6f, 8.85f, 12.15f, 1.2f);
             }
+            // ...and the big one over centre ice, with a ring of its own above and below.
+            var hung = new GameObject("Centre scoreboard").transform;
+            hung.SetParent(transform, false);
+            const float low = 14.2f, high = 17.4f;
+            Box(hung, new Vector3(0, (low + high) / 2, 0), new Vector3(8.8f, high - low + 0.7f, 6.2f));
+            Box(hung, new Vector3(0, low - 0.65f, 0), new Vector3(6.6f, 0.75f, 4.6f));
+            Box(hung, new Vector3(0, high + 0.85f, 0), new Vector3(7.2f, 0.9f, 5.0f));
+            foreach (var s in new[] { 1, -1 })
+            {
+                Face(hung, new Vector3(0, 0, -s * 3.12f), new Vector3(0, 0, s), 4.25f, low, high, 0.85f);
+                Face(hung, new Vector3(-s * 4.42f, 0, 0), new Vector3(s, 0, 0), 2.95f, low + 0.5f, high - 0.5f, 0.6f);
+            }
+            foreach (var x in new[] { -3f, 3f })
+                foreach (var z in new[] { -2f, 2f }) Box(hung, new Vector3(x, 20.6f, z), new Vector3(0.05f, 5.4f, 0.05f));
+            Layers.Put(hung.gameObject, Layers.Rafters);
         }
 
         /// <summary>Lays it out here; the painting can be done on any thread.</summary>
@@ -298,8 +347,7 @@ namespace HockeyGM.Game
             var kits = new[] { home, away };
             for (var s = 0; s < 2; s++)
             {
-                _cloth[s]?.SetColor("_BaseColor", kits[s].Cloth);
-                _helmets[s]?.SetColor("_BaseColor", kits[s].Second);
+                if (_dressed[s] is PlayerModel man) kits[s].Dress(man, "", "");
                 _logos[s]?.SetTexture("_BaseMap", Designs.Logo(kits[s].Design));
                 foreach (var g in _boxed[s]) g.SetActive(false);
                 _lamps[s].Left = 0;
