@@ -51,6 +51,7 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
 | When (slap shot) | What he's doing |
 |---|---|
 | top of the backswing | side on, feet under him, top hand out from his chest, low hand at shoulder height, blade above and behind his head |
+| all the way back | the blade stays level with the ice, toe out in front of him, face turning down as the shaft comes up; the wrists don't roll, both palms stay over the shaft, and the low arm ends up stretched back |
 | 0.25 s before | the front foot strides at the net while the stick is still up |
 | 0.05 to 0.1 s before | hips opening, shoulders still turned; the shaft passes level behind him |
 | contact | puck level with the front foot, weight on that bent knee, back leg straight behind, hands ahead of the blade |
