@@ -359,7 +359,7 @@ def font_file(name, path, lower=False):
     for ch in "0123456789" + UPPER + (UPPER.lower() if lower else "") + PUNCT + ACCENTS:
         if ord(ch) not in cmap:
             continue
-        out[ch] = f"{round(glyphs[cmap[ord(ch)]].width * k)}|" + fmt(apply((k, 0, 0, -k, 0, 100), outline(ch)), 0)
+        out[ch] = f"{round(glyphs[cmap[ord(ch)]].width * k)}|" + fmt(apply((k, 0, 0, -k, 0, 100), outline(ch)))
     return {"name": name, "glyphs": out}
 
 
@@ -715,11 +715,11 @@ def across(top, low, sides):
 
 
 YOKES = {
-    "shoulders": ("Shoulders", poly((0, 0), (138, 0), (138, 17), (0, 17)), poly((0, 0), (60, 0), (60, 13), (0, 13))),
-    "deep": ("Deep yoke", poly((0, 0), (138, 0), (138, 25), (0, 25)), poly((0, 0), (60, 0), (60, 20), (0, 20))),
-    "point": ("Pointed yoke", across(0, 31, 13), poly((0, 0), (60, 0), (60, 8), (0, 8))),
+    "shoulders": ("Shoulders", poly((0, 0), (138, 0), (138, 17), (0, 17)), poly((0, 0), (60, 0), (60, 21), (0, 21))),
+    "deep": ("Deep yoke", poly((0, 0), (138, 0), (138, 25), (0, 25)), poly((0, 0), (60, 0), (60, 26), (0, 26))),
+    "point": ("Pointed yoke", across(0, 31, 13), poly((0, 0), (60, 0), (60, 16), (0, 16))),
     "wings": ("Winged yoke", across(0, 11, 27), poly((0, 0), (60, 0), (60, 14), (30, 26), (0, 14))),
-    "western": ("Scalloped yoke", parse("M0 0H138V18C126 18 112 22 103.5 30C95 22 81 18 69 18C57 18 43 22 34.5 30C26 22 12 18 0 18Z"), poly((0, 0), (60, 0), (60, 12), (0, 12))),
+    "western": ("Scalloped yoke", parse("M0 0H138V18C126 18 112 22 103.5 30C95 22 81 18 69 18C57 18 43 22 34.5 30C26 22 12 18 0 18Z"), poly((0, 0), (60, 0), (60, 19), (0, 19))),
     "sleeves": ("Shoulders to cuffs", poly((0, 0), (138, 0), (138, 14), (0, 14)), poly((0, 0), (60, 0), (60, 62), (0, 62))),
     "sides": ("Side panels", poly((0, 20), (9, 20), (13, 80), (0, 80)) + poly((129, 20), (138, 20), (138, 80), (125, 80)) + poly((60, 20), (78, 20), (82, 80), (56, 80)), ""),
     "split": ("Split", poly((34.5, 0), (103.5, 0), (103.5, 80), (34.5, 80)), ""),

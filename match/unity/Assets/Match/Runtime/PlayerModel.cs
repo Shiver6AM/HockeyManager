@@ -557,8 +557,8 @@ namespace HockeyGM.Game
             "Helmet" => (new Color(0.12f, 0.12f, 0.13f), Shell),
             "Mask" => (new Color(0.92f, 0.92f, 0.92f), Shell),
             "Trim" => (new Color(0.92f, 0.92f, 0.90f), Hide),
-            "Jersey" => (Color.white, new Stuff(0.08f, fuzz: 0.45f, weave: () => Feel.Knit, size: 0.020f, deep: 0.00055f, fold: 0.55f, creased: 0.0125f)),
-            "Socks" => (Color.white, new Stuff(0.10f, fuzz: 0.6f, weave: () => Feel.Rib, size: 0.024f, deep: 0.0008f, fold: 0.30f, creased: 0.0025f)),
+            "Jersey" => (Color.white, new Stuff(0.10f, fuzz: 0.40f, weave: () => Feel.Knit, size: 0.0112f, deep: 0.00034f, fold: 0.55f, creased: 0.0125f)),
+            "Socks" => (Color.white, new Stuff(0.10f, fuzz: 0.6f, weave: () => Feel.Rib, size: 0.019f, deep: 0.0006f, fold: 0.30f, creased: 0.0025f)),
             "Pants" => (Color.white, new Stuff(0.28f, fuzz: 0.25f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.00035f, fold: 0.62f, creased: 0.0032f)),
             "Pads" => (Color.white, new Stuff(0.45f, coat: 0.12f, weave: () => Feel.Leather, size: 0.07f, deep: 0.0005f, fold: 0.45f, creased: 0.0025f)),
             _ => (new Color(0.92f, 0.92f, 0.90f), Hide), // gloves, cuffs and rolls, blocker, trapper
@@ -594,7 +594,11 @@ namespace HockeyGM.Game
                 m.SetFloat("_FoldSize", w.Fold);
                 m.SetFloat("_FoldDeep", w.Creased);
             }
-            if (piece == "Jersey") m.SetFloat("_Sewn", 0.0011f);
+            if (piece == "Jersey")
+            {
+                m.SetTexture("_Twill", Feel.Twill);
+                m.SetFloat("_TwillSize", 0.0072f);
+            }
             if (piece == "Skates" || piece == "Holders") m.SetFloat("_Snow", 0.13f);
             if (piece == "Pads" || piece == "Socks") m.SetFloat("_Snow", piece == "Pads" ? 0.12f : 0);
             // You can see up a sleeve.

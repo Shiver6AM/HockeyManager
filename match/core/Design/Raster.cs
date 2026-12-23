@@ -71,19 +71,24 @@ namespace HockeyGM.Match.Design
             _fill = new float[w + 1];
         }
 
+        /// <summary>What each pixel is made of and how high it's sewn, if somebody wants to know (<see cref="Needle"/>).</summary>
+        public byte[]? Cloth;
+
         public Raster Copy()
         {
             var r = new Raster(W, H);
+            if (Cloth != null) r.Cloth = (byte[])Cloth.Clone();
             Buffer.BlockCopy(Pixels, 0, r.Pixels, 0, Pixels.Length);
             return r;
         }
 
         /// <summary>Paint a drawing so its sheet fills the rectangle at (x, y), w by h pixels, and <paramref name="over"/> pixels round it.</summary>
-        public void Draw(Drawing d, double x, double y, double w, double h, int over = 0)
+        /// <param name="left">Nothing is painted left of this column, or from <paramref name="right"/> on.</param>
+        public void Draw(Drawing d, double x, double y, double w, double h, int over = 0, int left = 0, int right = int.MaxValue)
         {
             double sx = w / d.W, sy = h / d.H;
-            int x0 = Math.Max(0, (int)Math.Floor(x) - over), y0 = Math.Max(0, (int)Math.Floor(y) - over);
-            int x1 = Math.Min(W, (int)Math.Ceiling(x + w) + over), y1 = Math.Min(H, (int)Math.Ceiling(y + h) + over);
+            int x0 = Math.Max(left, (int)Math.Floor(x) - over), y0 = Math.Max(0, (int)Math.Floor(y) - over);
+            int x1 = Math.Min(Math.Min(W, right), (int)Math.Ceiling(x + w) + over), y1 = Math.Min(H, (int)Math.Ceiling(y + h) + over);
             foreach (var i in d.Items) Item(i, x, y, sx, sy, x0, y0, x1, y1);
         }
 
@@ -153,6 +158,10 @@ namespace HockeyGM.Match.Design
                         (r, g, bl) = ((fr * af + r * under) / alpha, (fg * af + g * under) / alpha, (fb * af + bl * under) / alpha);
                     }
                     Blend((row * W + col) * 4, r, g, bl, alpha * item.Opacity);
+                    if (Cloth == null) continue;
+                    ref var made = ref Cloth[row * W + col];
+                    if (item.SewnLine >= 0 && cl > 0) made = (byte)(made + (item.SewnLine * 255 - made) * cl + 0.5);
+                    if (item.Sewn >= 0 && cf > 0) made = (byte)(made + (item.Sewn * 255 - made) * cf + 0.5);
                 }
                 _line[W] = _fill[W] = 0;
             }
