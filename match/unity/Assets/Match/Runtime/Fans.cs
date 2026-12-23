@@ -158,7 +158,7 @@ namespace HockeyGM.Game
             var skin = SkinOdds[rng.Next(SkinOdds.Length)];
             var hair = figure == 11 ? Hairs[6] : skin >= 3 ? Hairs[rng.Next(2)] : Of(Hairs);
             var (has, kid) = (R(), figure == 8);
-            var held = has < 0.13f ? kid ? Popcorn : Cup : has < 0.19f ? Phone : has < 0.24f ? Popcorn : has < (kid ? 0.42f : 0.262f) ? Finger : has < 0.27f ? Sign : 0;
+            var held = has < 0.13f ? kid ? Popcorn : Cup : has < 0.19f ? Phone : has < 0.24f ? Popcorn : has < (kid ? 0.42f : 0.262f) ? Finger : has < 0.2645f ? Sign : 0;
             if (visitor && held == Sign) held = 0;
             _fans.Add(new Fan
             {

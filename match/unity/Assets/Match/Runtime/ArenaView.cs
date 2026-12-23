@@ -354,6 +354,12 @@ namespace HockeyGM.Game
                 }
             }
             if (s.Sections != 4 || s.Out.z > 0) return;
+            // A man on the door in each penalty box.
+            foreach (var (from, to) in new[] { RinkGeometry.HomePenaltyBox, RinkGeometry.AwayPenaltyBox })
+            {
+                var (inner, outer) = Math.Abs(from) < Math.Abs(to) ? (from, to) : (to, from);
+                fans.Official(new Vector3((float)(inner + Math.Sign(outer - inner) * 0.42), 0.34f, -(float)(RinkGeometry.HalfWidth + 1.45)), Vector3.forward, rng);
+            }
             // The scorers, at a table between the penalty boxes.
             var (middle, back) = s.Place(0.5f, 0.75f);
             var wide = new Vector3(back.z, 0, -back.x);

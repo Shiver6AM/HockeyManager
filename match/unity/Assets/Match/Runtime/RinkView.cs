@@ -467,7 +467,7 @@ namespace HockeyGM.Game
             {
                 double x = (range.From + range.To) / 2, wide = range.To - range.From, w = RinkGeometry.HalfWidth;
                 Block(name, floor, x, side * (w + 1.25), 0.17f, wide, 2.1f, 0.34f);
-                Block(name + " seat", wood, x, side * (w + 1.42), 0.76f, wide - 0.3, 0.34f, 0.06f);
+                Block(name + " seat", wood, x, side * (w + 1.42), 0.77f, wide - 0.3, 0.32f, 0.04f);
                 Block(name + " back", wall, x, side * (w + 2.32), 0.75f, wide, 0.08f, 1.5f);
                 Block(name + " rail", steel, x, side * (w + 2.30), 1.53f, wide, 0.12f, 0.05f);
                 foreach (var end in new[] { range.From, range.To }) Block(name + " end", wall, end, side * (w + 1.25), 0.75f, 0.07, 2.1f, 1.5f);
