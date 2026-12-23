@@ -84,7 +84,8 @@ Shader "HockeyGM/Hair"
             }
             void Lit(Light l, inout float3 sum, Seen s)
             {
-                float3 lamp = l.color * l.distanceAttenuation * l.shadowAttenuation;
+                // Light gets in among hairs: a lock's shadow on the ones below is soft and full of light, or fair hair looks blotched with black.
+                float3 lamp = l.color * l.distanceAttenuation * lerp(0.45, 1, l.shadowAttenuation);
                 float b = dot(s.n, l.direction);
                 float lit = saturate((b + 0.35) / 1.35);
                 sum += s.albedo * lit * lamp * s.open;

@@ -116,8 +116,13 @@ Shader "HockeyGM/Skin"
                 float centre = saturate(1 - abs(i.uv.x - 0.5) * 7);
                 skin = lerp(skin, skin * float3(1.12, 0.82, 0.80), _Flush * saturate(1 - abs(i.uv.y - 0.55) * 8) * centre);
                 // Hair under the skin is seen through it, bluish on fair skin.
+                // Short hairs darken the skin more than they colour it: painted in the hair's own colour, a fair man's stubble looks like mud.
+                // Under a real beard (above 2) it is all his hair's colour, so no skin shows between the hairs.
+                float under = step(2, _Stubble), grown = step(0.7, _Stubble) * (1 - under);
                 float beard = saturate(mask.r * _Stubble);
-                skin = lerp(skin, lerp(_BeardColour.rgb * 0.9, skin * float3(0.42, 0.46, 0.52), 0.45 * step(_Stubble, 0.7)), beard * lerp(0.80, 1, step(0.7, _Stubble)));
+                beard = lerp(beard, smoothstep(0.18, 0.95, beard) * 0.74, grown);
+                float3 shaved = skin * float3(0.42, 0.46, 0.52);
+                skin = lerp(skin, lerp(_BeardColour.rgb * 0.9, shaved, 0.45 * (1 - under) + 0.20 * grown), beard * lerp(0.80, 1, max(under, grown)));
                 skin = lerp(skin, _BeardColour.rgb * 0.9, saturate(mask.g * _Brows));
                 skin = lerp(skin, _HairColour.rgb * 0.8, saturate(mask.a * 1.25) * _Scalp);
                 float hair = saturate(beard + mask.g * _Brows + mask.a * _Scalp);

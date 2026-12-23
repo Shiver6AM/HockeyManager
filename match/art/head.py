@@ -299,7 +299,7 @@ def beard_zone(p, f=Face()):
     zl = -72.5 - f.long * .5
     # The top edge runs from the sideburn along the cheek to the corner of the lip.
     top = along(x, [0, 10, 26, 38, 52, 60, 66], [-51, -52, -58, -50, -40, -18, 6])
-    cheek = step(4, -9, z - top)
+    cheek = step(8, -13, z - top - 3.5 * cells([p[0], 0 * y, z], 7, 31) - 2.5 * cells([p[0], 0 * y, z], 2.5, 32))  # it thins out: no line across his cheek
     throat = step(-150, -122, z + np.maximum(0, (30 - y)) * .35)
     front = step(6, 24, y + np.maximum(0, -40 - z) * .55)
     lip = step(.6, 2.6, np.sqrt((x / 4.6) ** 2 + ((z - zl) * .42) ** 2) - 3.6) * 1.0

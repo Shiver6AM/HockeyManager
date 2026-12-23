@@ -381,7 +381,11 @@ def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, cu
             r = np.hypot(q[:, 0], q[:, 1])
             least = cloth.at(q) + 3 + 5 * kind
             under = (r < least) & (q[:, 2] < (np.minimum(-118, walls[0].low(q) - 3) if walls else -118))
-            q[under, :2] *= (least[under] / np.maximum(r[under], 1))[:, None]
+            # Where the shoulder spreads out below him it lands and piles up, rather than run out flat along it.
+            push = least - r
+            lands = under & (push > 7)
+            q[under, :2] *= ((r + np.minimum(push, 7))[under] / np.maximum(r[under], 1))[:, None]
+            q[lands, 2] = at[-1][lands, 2] - .06 * h[lands, 0]
         at.append(q.copy())
         d = unit(at[-1] - at[-2]) * .75 + d * .25
     at = np.stack(at, 1)
@@ -420,7 +424,7 @@ def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.3
     # Deep inside it's dark: how much of the hair is further out than this.
     depth = Near.far(flat).reshape(n, m)
     outside = np.clip(depth / np.maximum(np.percentile(depth, 80), 1.5), 0, 1)
-    shade = .35 + .65 * outside ** .7
+    shade = .60 + .40 * outside ** .7
     c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.broadcast_to(np.clip(np.linalg.norm(np.diff(strands, axis=1), axis=-1).sum(1) / 400, .01, 1)[:, None], (n, m))], -1)  # the last: how long it is
     c = np.repeat(c[:, :, None], 2, 2).reshape(-1, 4)
     along = np.repeat(d[:, :, None], 2, 2).reshape(-1, 3)
@@ -484,27 +488,44 @@ def hair_and_beards(out):
         """long(turn, p): how long by the way round. Grown bare-headed, then again inside a helmet and a mask."""
         columns, thin, roll, lift = how.pop("columns", (0, 4)), how.pop("thin", .35), how.pop("roll", 28), how.pop("up", .5)
         comb0, zone_, tame, loose = how.pop("comb"), how.pop("zone", zone), how.pop("tame", {}), how.pop("loose", .25)
+        fringe = how.pop("fringe", 700)
         for kind, wall in (("", None), ("Helmet", helmet), ("Mask", mask)):
             rng = np.random.default_rng(seed)
             p = roots(zone_, count, rng)
             length = long(turned(p), p) * rng.uniform(.8, 1.12, len(p))
             n = Near.out(p)
             use = dict(how)
+            wide = np.full(len(p), width, f32)
+            if wall is None and fringe:
+                # The front edge, thick with short fine hair: you look straight in at the roots there.
+                front = roots(lambda q: zone_(q) * edge(np.stack(q, -1), 20), fringe, rng)
+                p = np.concatenate([p, front])
+                whole = long(turned(front), front)
+                length = np.concatenate([length, np.minimum(rng.uniform(14, 34, fringe) + np.clip(whole - 60, 0, 150) * rng.uniform(.15, .75, fringe), whole)])  # long hair's front goes back with the rest
+                wide = np.concatenate([wide, np.full(fringe, 3.2, f32)])
+                n = Near.out(p)
             if wall is not None:
                 use.update(tame)
                 use["lie"] = min(use.get("lie", 4), 5)
-            s = grow(p, n * (lift if wall is None else .1) + comb0(p, 0), length, steps, rng, comb=lambda q, t: comb0(q, t), cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
+            up_ = np.where(wide > 3.3, lift, .35)[:, None] if wall is None else .1
+            s = grow(p, n * up_ + comb0(p, 0), length, steps, rng, comb=lambda q, t: comb0(q, t), cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
             # Nothing hangs in front of his eyes.
             across = ((s[..., 1] > 58) & (s[..., 2] < 50) & (np.abs(s[..., 0]) < 62)).any(1)
-            s = s[~across]
+            s, wide = s[~across], wide[~across]
             if wall is not None:
                 s = out_from(s, wall)
                 if len(s) < 25:
                     print("  nothing of", name, "shows under", kind)
                     continue
-            ribbons("Hair" + name + kind, out, s, width, rng, columns, thin=thin, roll=roll, loose=loose)
+            ribbons("Hair" + name + kind, out, s, wide if wall is None else width, rng, columns, thin=thin, roll=roll, loose=loose)
 
-    back = lambda p: np.stack([.10 * np.sign(p[:, 0]), np.full(len(p), -1.0), 0 * p[:, 0]], -1)
+    def edge(p, deep):
+        """1 along the front of his hairline, nought this far (mm) behind it and round the sides."""
+        a = turned(p)
+        return H.step(deep, deep * .4, p[:, 2] - H.hairline(a)) * H.step(72, 50, a)
+
+    # Up off the forehead first: combed straight back from the temples it would lie along the hairline, across his brow.
+    back = lambda p: np.stack([.10 * np.clip(p[:, 0] / 20, -1, 1), np.full(len(p), -1.0), 1.3 * edge(p, 26)], -1)
     down = lambda p, k=1.0: np.stack([0 * p[:, 0], 0 * p[:, 0], np.full(len(p), -k)], -1)
     upper = lambda p: H.step(35, 80, p[:, 2])[:, None]
 
