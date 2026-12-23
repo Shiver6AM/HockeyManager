@@ -529,6 +529,7 @@ From the owner's fifth playtest: the shooting was "completely janked". Seen fram
   slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, change its table.
 - **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
   Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
+- **The blade stays level** through a slap shot or one-timer (`Shots.Level`), and his palms stay over the shaft (`SkaterMotion.Held`). It used to take its angle from the way the shaft leaned, so it turned right over as the stick came up past level.
 - **A puck already drawn back** used to be shot on the same tick, with no swing at all. Now the swing itself is always left (`ActionSpec.Swing`: 8 ticks for a slap shot, 4 for the rest), and held back long enough the stick goes up for a slap shot before he lets go.
 - `ShotTests.cs` checks the shape: side on, hips before shoulders, weight onto the front foot, blade on the puck as it leaves, a held finish, and nothing that jumps. `HockeyGM > Pose gallery` shows every shot in twelve frames from the side and in front.
 

@@ -13,24 +13,25 @@ namespace HockeyGM.Game.Tests
         private sealed class Seen
         {
             public float At, HipTurn, ChestTurn, Gap;
-            public Vector3 Blade, Front, Back, Hips, Knob;
+            public Vector3 Blade, Front, Back, Hips, Knob, Shaft, Toe, LowOver, TopOver;
         }
 
         private static readonly Vector3 PuckAt = new Vector3(-0.78f, 0, 0.72f);
 
         /// <summary>One shot by a left shot facing the net, a sixtieth of a second at a time, from before it to well after.</summary>
-        private static List<Seen> Take(ActionKind kind, float pace, int after = 40)
+        private static List<Seen> Take(ActionKind kind, float pace, int after = 40, int hand = 1)
         {
+            var puck = new Vector3(PuckAt.x * hand, 0, PuckAt.z);
             var man = new GameObject("Shooter").transform;
             try
             {
-                var fig = new SkaterFigure("Shooter", false, 1, 1.85f, 0.4f, man, null);
+                var fig = new SkaterFigure("Shooter", false, hand, 1.85f, 0.4f, man, null);
                 var spec = ActionSpec.Of(kind);
                 var seen = new List<Seen>();
                 float Turn(Bone b) => -Mathf.DeltaAngle(0, (Quaternion.Inverse(fig.Model.Root.rotation) * fig.Model.Facing(b)).eulerAngles.y);
                 for (var t = -40; t < spec.Total + after; t++)
                 {
-                    var i = new MotionInput { Velocity = new Vector3(0, 0, pace), Blade = PuckAt, Dt = 1 / 60f, Cocked = kind == ActionKind.OneTimer && t < 0, Carrying = kind != ActionKind.OneTimer && t < spec.Windup, Watch = new Vector3(0, 0, 9) };
+                    var i = new MotionInput { Velocity = new Vector3(0, 0, pace), Blade = puck, Dt = 1 / 60f, Cocked = kind == ActionKind.OneTimer && t < 0, Carrying = kind != ActionKind.OneTimer && t < spec.Windup, Watch = new Vector3(0, 0, 9) };
                     if (t >= 0 && t < spec.Total)
                     {
                         i.Action = kind;
@@ -38,8 +39,13 @@ namespace HockeyGM.Game.Tests
                         i.Struck = t >= spec.Windup;
                     }
                     fig.Draw(Vector3.zero, Math.PI / 2, i);
+                    var stick = fig.Model.Stick;
+                    var shaft = stick.localRotation * Vector3.forward;
+                    // From the shaft to a wrist: up when that hand is over the stick.
+                    Vector3 Over(Bone b) => Vector3.ProjectOnPlane(fig.Model.At(b) - stick.localPosition, shaft);
                     seen.Add(new Seen
                     {
+                        Shaft = shaft, Toe = stick.localRotation * Vector3.left, LowOver = Over(hand > 0 ? Bone.HandL : Bone.HandR), TopOver = Over(hand > 0 ? Bone.HandR : Bone.HandL),
                         At = (t - spec.Windup) / 60f, HipTurn = Turn(Bone.Hips), ChestTurn = Turn(Bone.Chest), Gap = fig.Motion.HandGap, Blade = fig.Motion.BladeAt,
                         Front = fig.Model.At(Bone.FootR), Back = fig.Model.At(Bone.FootL), Hips = fig.Model.At(Bone.Hips), Knob = fig.Model.At(Bone.HandR),
                     });
@@ -99,6 +105,30 @@ namespace HockeyGM.Game.Tests
             Assert.That(top.Blade.z, Is.LessThan(-0.4f), "behind him");
             Assert.That(Vector3.Distance(When(s, 0.2f).Blade, When(s, 0.4f).Blade), Is.LessThan(0.25f), "he holds his finish");
             Assert.That(s[s.Count - 1].Blade.y, Is.LessThan(0.25f), "then the stick comes back down to the ice");
+        }
+
+        [TestCase(ActionKind.SlapShot, 1)]
+        [TestCase(ActionKind.SlapShot, -1)]
+        [TestCase(ActionKind.OneTimer, 1)]
+        [TestCase(ActionKind.OneTimer, -1)]
+        public void TheBladeStaysLevelAndHisWristsDontTurnOver(ActionKind kind, int hand)
+        {
+            var s = Take(kind, 0, hand: hand);
+            var lie = Shots.Lie * Mathf.Deg2Rad;
+            for (var k = 1; k < s.Count; k++)
+            {
+                var (was, now) = (s[k - 1], s[k]);
+                var up = Mathf.Asin(now.Shaft.y) * Mathf.Rad2Deg;
+                var blade = Mathf.Sin(lie) * now.Toe + Mathf.Cos(lie) * now.Shaft;
+                if (up > -20 && now.At < 0.45f) Assert.That(Mathf.Abs(Mathf.Asin(blade.y)) * Mathf.Rad2Deg, Is.LessThan(8), $"the blade is level with the ice at {now.At:0.00} s");
+                // How far the blade turns about the shaft, apart from going where the shaft goes.
+                var roll = Vector3.Angle(Quaternion.FromToRotation(was.Shaft, now.Shaft) * was.Toe, now.Toe);
+                Assert.That(roll, Is.LessThan(now.At < -0.1f ? 20 : 60), $"the blade turns over at {now.At:0.00} s");
+                if (now.At > -0.08f || up < -10) continue;
+                Assert.That(-hand * blade.x, Is.GreaterThan(0.5f), $"the toe is out in front of him at {now.At:0.00} s");
+                Assert.That(now.LowOver.y, Is.GreaterThan(0), $"his low hand is over the shaft, not under it, at {now.At:0.00} s");
+                Assert.That(now.TopOver.y, Is.GreaterThan(0), $"his top hand is over the shaft at {now.At:0.00} s");
+            }
         }
 
         [Test]
