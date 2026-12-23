@@ -70,7 +70,7 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Dress the building: the crowd mostly in the home team's colours, some in the visitors', and the home team's words and crest about it.</summary>
-        public void Dress(Color home, Color homeTrim, Color away, TeamDesign? design = null, Texture? words = null)
+        public void Dress(Color home, Color homeTrim, Color away, TeamDesign? design = null, Texture? words = null, TeamDesign? visitors = null)
         {
             Paint(home, homeTrim, away);
             if (words != null)
@@ -80,6 +80,7 @@ namespace HockeyGM.Game
             }
             _banner?.SetColor("_BaseColor", home * 0.8f);
             if (design != null) _crest?.SetTexture("_BaseMap", Designs.Logo(design));
+            GetComponentInChildren<Fans>()?.Dress(design != null ? Designs.Logo(design) : null, visitors != null ? Designs.Logo(visitors) : null);
         }
 
         private static void Paint(Color home, Color trim, Color away)
@@ -299,7 +300,7 @@ namespace HockeyGM.Game
                 }
                 build.Spawn("Stands " + part, transform, m);
             }
-            fans.Ready(Dim * 1.7f);
+            fans.Ready(Dim * 2.0f);
             People = fans.Count;
             halls.Spawn("Ways out", transform, 0.75f, 7, false);
             way.Spawn("Stair lights", transform, Mats.Glow(new Color(1f, 0.82f, 0.55f), 0.55f));
@@ -353,6 +354,12 @@ namespace HockeyGM.Game
                 }
             }
             if (s.Sections != 4 || s.Out.z > 0) return;
+            // A man on the door in each penalty box.
+            foreach (var (from, to) in new[] { RinkGeometry.HomePenaltyBox, RinkGeometry.AwayPenaltyBox })
+            {
+                var (inner, outer) = Math.Abs(from) < Math.Abs(to) ? (from, to) : (to, from);
+                fans.Official(new Vector3((float)(inner + Math.Sign(outer - inner) * 0.42), 0.34f, -(float)(RinkGeometry.HalfWidth + 1.45)), Vector3.forward, rng);
+            }
             // The scorers, at a table between the penalty boxes.
             var (middle, back) = s.Place(0.5f, 0.75f);
             var wide = new Vector3(back.z, 0, -back.x);

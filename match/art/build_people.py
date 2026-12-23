@@ -256,7 +256,7 @@ def eyes(out):
     away = np.cross(at[tris[:, 1]] - at[tris[:, 0]], at[tris[:, 2]] - at[tris[:, 0]])
     wrong = (away * normal[tris].sum(1)).sum(1) < 0
     tris[wrong] = tris[wrong][:, ::-1]
-    out.add("Eyes", at, normal, np.array(uv), np.array(c), np.tile([1.0, 0, 0], (len(at), 1)), tris)
+    out.add("Eyes", at, normal, np.array(uv), np.array(c), np.tile([1.0, 0, 0], (len(at), 1)), tris, bent(at.astype(f32), normal.astype(f32), ["Apart"]))
 
 
 # ---------------------------------------------------------------- what hair has to stay inside, and outside
@@ -546,7 +546,7 @@ def hair_and_beards(out):
     def any_way(p, t):
         return unit(p - np.array([0, -8, 10])) * .55
 
-    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 4.4, comb=crop, columns=(4, 6), up=.55, stiff=.7, clear=.6, lie=5, frizz=.18, roll=40, thin=.3)
+    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 3.5, comb=crop, columns=(4, 6), up=.62, stiff=.7, clear=.6, lie=5, frizz=.20, roll=40, thin=.25, fringe=1200)
     later(style, "Swept", 2, 2300, lambda a, p: 24 + 46 * H.step(30, 85, p[:, 2]), 6, 8.0, comb=swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
     later(style, "Flow", 3, 2000, lambda a, p: 78 + 70 * H.step(-40, 80, p[:, 2]) + 20 * H.step(100, 150, a), 11, 10.0, comb=wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
     later(style, "Long", 4, 1900, lambda a, p: 230 + 80 * H.step(-40, 80, p[:, 2]), 16, 12.0, comb=fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
@@ -604,14 +604,14 @@ def hair_and_beards(out):
     def brows(p):
         x, z = np.abs(p[0]), p[2]
         mid = H.brow_at(x)
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.7, 3.6, 3.1, 2.1, .8])
+        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
         return H.step(1.1, .55, np.abs(z - mid) / tall) * H.step(6, 9, x) * H.step(55, 51, x) * (p[1] > 45)
-    p = roots(brows, 520, rng)
+    p = roots(brows, 640, rng)
     s_ = np.sign(p[:, 0])
     slope = np.where(np.abs(p[:, 0]) < 38, .32, -.35)
     way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .3 * H.step(20, 8, np.abs(p[:, 0]))], -1)
     s = grow(p, Near.out(p) * .35 + way, rng.uniform(5, 8, len(p)), 3, rng, comb=lambda q, t: way * .5, stiff=.5, clear=.35, lie=1.4)
-    ribbons("Brows", out, s, 1.5, rng, (6, 8), shapes=face, thin=.6, roll=25)
+    ribbons("Brows", out, s, 1.15, rng, (6, 8), shapes=face, thin=.5, roll=25)
     lashes = []
     for m in (1, -1):
         for upper_ in (True, False):
@@ -673,9 +673,9 @@ def pictures(folder):
         H.head(k, eyes=False, parts=parts)
         colour = H.paint(k, H.Face(), parts)
         zl = -72.5
-        lips = H.step(1.2, .1, parts["lips"]) * H.step(79, 85, q[:, 1]) * H.step(32, 28, np.abs(q[:, 0]))
+        lips = H.step(2.6, .9, parts["lips"]) * H.step(76, 82, q[:, 1]) * H.step(29, 25.5, np.abs(q[:, 0]))
         x = np.abs(q[:, 0])
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.7, 3.6, 3.1, 2.1, .8])
+        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
         brow = H.step(1.25, .4, np.abs(q[:, 2] - H.brow_at(x)) / tall) * H.step(5, 10, x) * H.step(56, 49, x) * (q[:, 1] > 45)
         scalp = H.scalp_zone(k) * H.step(.5, 3, parts["ear"])
         beard = H.beard_zone(k) * H.step(.5, 2.5, parts["ear"])
@@ -698,7 +698,7 @@ def pictures(folder):
         net = 1 - np.abs(H.cells(k, 1.9, 22))
         lump = H.cells(k, 5, 23)
         oily = np.maximum(H.gauss(k, (0, 104, -36), (22, 30, 22)), H.gauss(k, (30, 80, -30), (20, 30, 18)))
-        h = .11 * pore * (.55 + oily) + .028 * net + .16 * lump + .35 * H.cells(k, 14, 27)
+        h = .15 * pore * (.55 + oily) + .040 * net + .16 * lump + .35 * H.cells(k, 14, 27)
         # creases: across the forehead, out from the eyes, down from the nose, and round the neck
         ax = np.abs(x)
         for z0, deep in ((38, .05), (50, .06), (61, .035)):
@@ -707,7 +707,7 @@ def pictures(folder):
             h = h - .05 * np.exp(-((z + 1 - (ax - 50) * tilt) / .8) ** 2) * H.step(49, 52, ax) * H.step(68, 58, ax) * (y > 20)
         for z0 in (-138, -158):
             h = h - .14 * np.exp(-((z - z0 - .10 * y) / 1.6) ** 2) * H.step(-20, 10, y)
-        lip = H.step(1.0, 0, near[rows, :, 1]) * H.step(79, 85, y) * H.step(29, 25, ax)
+        lip = H.step(2.2, 1.0, near[rows, :, 1]) * H.step(76, 82, y) * H.step(29, 25, ax)
         groove = H.cells([x * 1.0, 0 * y, z * .12], .9, 25)
         return h * (1 - lip) + lip * .09 * groove
     height = by_rows(texture)

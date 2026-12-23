@@ -34,7 +34,7 @@ namespace HockeyGM.Game
         private readonly float _size;
         private readonly bool _goalie;
         private Vector3 _push;
-        private float _face, _spin;
+        private float _face, _spin, _blink = 2;
         private bool _was;
 
         public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font)
@@ -135,6 +135,7 @@ namespace HockeyGM.Game
             if (i.Catch is Vector3 puck) i.Catch = home * puck / _size;
             if (i.Offer is Vector3 offer) i.Offer = home * offer / _size;
             Motion.Step(i);
+            Alive(i, jumped);
 
             SkatesAcross = 0;
             if (speed > 0.8f)
@@ -142,6 +143,21 @@ namespace HockeyGM.Game
                 var off = Vector3.Angle(Quaternion.Euler(0, Motion.Along, 0) * Root.forward, velocity);
                 SkatesAcross = off > 90 ? 180 - off : off;
             }
+        }
+
+        /// <summary>What his face, hair and beard do: his eyes stay on the puck, he blinks (as they get past him, mostly), and what hangs swings.</summary>
+        private void Alive(in MotionInput i, bool jumped)
+        {
+            var head = Model.Head;
+            head.Swing(jumped ? 0 : i.Dt);
+            var way = Quaternion.Inverse(Model.Facing(Bone.Head)) * (Model.Root.TransformPoint(i.Watch) - Model[Bone.Head].position - Vector3.up * 0.1f);
+            var (round, up) = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg);
+            if (i.Official && i.Watch == Vector3.zero || Mathf.Abs(round) > 100) (round, up) = (0, 0); // behind him: he isn't looking at it
+            head.LookAt(round, up, i.Dt);
+            if ((_blink -= i.Dt) < 0) _blink = Random.Range(1.6f, 5.5f);
+            var shut = i.Down ? 0.8f : _blink < 0.15f ? Mathf.Sin(_blink / 0.15f * Mathf.PI) : 0;
+            head.Blink(Mathf.Max(0.14f + 0.18f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
+            head.Smile(i.Joy);
         }
 
         /// <summary>The name, flat to the screen and just up it from him.</summary>

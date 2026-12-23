@@ -130,7 +130,7 @@ namespace HockeyGM.Match.Tests
         {
             var count = new int[5];
             var gate = new object();
-            System.Threading.Tasks.Parallel.For(0, 4, k =>
+            System.Threading.Tasks.Parallel.For(0, 8, k =>
             {
                 var setup = Fixtures.Setup(Fixtures.Regular);
                 setup.Seed += (uint)k * 7919;
@@ -146,10 +146,10 @@ namespace HockeyGM.Match.Tests
                         if (p.OnIce && p.Knock.Kind != KnockKind.None && p.Knock.Ticks == 0) lock (gate) count[(int)p.Knock.Kind]++;
                 }
             });
-            _out.WriteLine($"in 4 games: {count[1]} bumps, {count[2]} stumbles, {count[3]} falls, {count[4]} flattened");
+            _out.WriteLine($"in 8 games: {count[1]} bumps, {count[2]} stumbles, {count[3]} falls, {count[4]} flattened");
             Assert.True(count[1] + count[2] > count[3] * 2, "most men stay up");
-            Assert.InRange(count[3], 16, 110);
-            Assert.InRange(count[4], 1, 28);
+            Assert.InRange(count[3], 32, 220);
+            Assert.InRange(count[4], 1, 56);
         }
     }
 }

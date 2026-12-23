@@ -275,9 +275,13 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>Seconds before he moves for a shot he sees clean: the slowest, and what the best reflexes take off.</summary>
-        public const double ReactSlow = 0.172, ReactQuick = 0.08;
+        public const double ReactSlow = 0.120, ReactQuick = 0.08;
         /// <summary>How far off he first reads where it's going (metres): the worst, and what the best positioning takes off.</summary>
-        public const double MisreadMost = 0.15, MisreadLess = 0.17;
+        public const double MisreadMost = 0.23, MisreadLess = 0.15;
+        /// <summary>What each body in his eyes, and being on the move, add to how long he takes and how far off he reads it. This is what a power play is after: he stops most of what he sees clean.</summary>
+        public const double ScreenSlows = 1.0, ScreenFools = 1.3, MovingSlows = 0.6, MovingFools = 0.8;
+        /// <summary>Three a side there's room to pick a spot, and he's facing it alone.</summary>
+        public const double OpenIceSlows = 1.25, OpenIceFools = 1.7;
         /// <summary>His first read is this far put right each this many seconds he sees it.</summary>
         public const double ReadTime = 0.16;
 
@@ -293,14 +297,15 @@ namespace HockeyGM.Match.Sim
             var reads = ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - nerves);
             var screens = Math.Min(2, Screens(Puck.Position.XY, net, p));
             var moving = Math.Min(1, g.Velocity.Length / 3);
-            var react = (ReactSlow - ReactQuick * reflex) * (1 + 0.45 * screens + 0.25 * moving);
-            var off = (MisreadMost - MisreadLess * reads) * blur * (1 + 0.55 * screens + 0.35 * moving) * Setup.Rules.Sliders.Scoring;
+            var react = (ReactSlow - ReactQuick * reflex) * (1 + ScreenSlows * screens + MovingSlows * moving);
+            var off = (MisreadMost - MisreadLess * reads) * blur * (1 + ScreenFools * screens + MovingFools * moving) * Setup.Rules.Sliders.Scoring;
             off *= 0.85 + 0.3 * ActionSpec.Scale(p.Setup.Skater?.Shooting ?? 50); // a good release hides where it's going
-            off *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeIce * Setup.Rules.Sliders.HomeIce;
+            off *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeRead * Setup.Rules.Sliders.HomeIce;
             // Alone in a shootout the shooter has his move and picks his moment.
             // A big windup gives it away, if he can see it.
             if (screens == 0 && blur <= 1) react *= p.Action == ActionKind.SlapShot ? 0.6 : p.Action == ActionKind.OneTimer ? 0.9 : 0.8;
             if (InShootout) (react, off) = (react * 1.25, off * 1.6);
+            else if (IsOvertime && SkatersFor(p.Side) == 3 && SkatersFor(g.Side) == 3) (react, off) = (react * OpenIceSlows, off * OpenIceFools);
             return (react, off * Spread(), off * 0.8 * Spread());
         }
 

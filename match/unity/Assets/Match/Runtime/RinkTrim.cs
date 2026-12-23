@@ -61,10 +61,13 @@ namespace HockeyGM.Game
             var t = go.AddComponent<RinkTrim>();
             t.Panels();
             t.Benches();
+            t._gear = BenchTrim.Build(go.transform);
             t.Lamps();
             t.Scoreboards();
             return t;
         }
+
+        private BenchTrim? _gear;
 
         // ------------------------------------------------------------------ the boards
 
@@ -406,6 +409,7 @@ namespace HockeyGM.Game
             {
                 if (_dressed[s] is PlayerModel man) kits[s].Dress(man, "", "");
                 _logos[s]?.SetTexture("_BaseMap", Designs.Logo(kits[s].Design));
+                _gear?.Dress(s, kits[s].Cloth);
                 foreach (var g in _boxed[s]) g.SetActive(false);
                 _lamps[s].Left = 0;
             }

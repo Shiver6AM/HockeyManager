@@ -515,6 +515,20 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Closer to a real broadcast (stage 15.21, core 0.28.0)
+
+- **Faces.** Ten more ways to differ (mouth corners, folds, eye spacing and tilt, eyebrow arch, tilt and thickness...), eyebrows of his
+  hair's colour, a hairline that thins out instead of starting at a line, and skin that lets light through (`Skin.shader`). His eyes follow the
+  puck, he blinks, and he smiles when he scores (`SkaterFigure.Alive`). Long hair and big beards swing (`Sway.cs`).
+- **The heads are unpacked on another thread** from the moment the game starts (`People.Warm`): the first figure used to stop it for half a second.
+- **The crowd** (`match/art/build_crowd.py`, `Fans.cs`): sixteen figures in the teams' colours and crests, holding cups, phones, signs and foam fingers.
+- **Benches and boxes** (`BenchTrim.cs`): doors, bottles, towels, tape, stick racks, padded seats, the officials' puck pail.
+- **The scoreboard** (`HudView.cs`): one thin strip, with every other panel to match.
+- **Numbers.** What costs a goalie now is bodies in his eyes and having to move; he stops more of what he sees clean. A power play carries it
+  over the line, goes and gets loose pucks, and keeps in some of a hurried kill's clears. A team that's ahead late, or level and playing for the
+  point, clogs the middle (`TeamBrain.Shape`). The other side's touch only ends the assists once they really have it.
+  To look at overtime by itself, play setups whose periods are 40 seconds long.
+
 ## Looks, and the team editor by gamepad (stage 15.20, core 0.27.0)
 
 A player's face, hair, beard, skin and eyes follow from his id and age (`core/Design/Look.cs`) until somebody chooses them. A choice

@@ -131,7 +131,13 @@ namespace HockeyGM.Match.AI
         /// <summary>What losing the puck costs a power play on top of that: the kill clears it and twenty seconds go with it.</summary>
         public const double PowerPlayLoss = 0.03;
         /// <summary>On the power play a shot from outside the slot has to beat keeping the puck: a miss is thirty seconds getting set up again.</summary>
-        public const double PowerPlayShotCost = -0.010;
+        public const double PowerPlayShotCost = 0;
+        /// <summary>On the power play a man with room skates it up and over the line rather than passing it along out there: worth this much from here (attack frame u) to just inside, until he's pressed this hard.</summary>
+        public const double PowerPlayEntry = 0.12, EntryFrom = -14, EntryPress = 1.4;
+        /// <summary>In overtime the puck is worth keeping: a shot from outside the slot has to beat holding on to it.</summary>
+        public const double OvertimeShotCost = 0.025;
+        /// <summary>How often a killer with a man right on him doesn't get all of his clear, and the least of it he gets: it goes up the wall and the points can keep it in.</summary>
+        public const double ClearMuffed = 1.4, ClearMuffedPower = 0.3;
 
         /// <summary>What losing the puck costs, by where it's lost (attack frame u): most in our own end.</summary>
         public static double TurnoverCost(double u) => u < -RinkGeometry.BlueLineX ? 0.08 : u < RinkGeometry.BlueLineX ? 0.025 : 0.012;
@@ -422,6 +428,7 @@ namespace HockeyGM.Match.AI
             var held = patient ? holdSeconds * 0.35 : holdSeconds;
             carry *= DetMath.Exp(-held / 10); // the longer he's had it, the more he should do something
             if (powerPlay) carry -= (1 - keep) * PowerPlayLoss;
+            if (powerPlay && u > EntryFrom && u < RinkGeometry.BlueLineX + 3 && pressure < EntryPress) carry += PowerPlayEntry * (1 - pressure / EntryPress);
             carry -= slot * SlotHoldCost * (0.5 + holdSeconds);
             carry -= HoldCost * held; // and standing on it gets worse, not just less good
             scratch.Add(new PuckOption { Action = ActionKind.None, Value = carry, To = -1, Label = "carry" });
@@ -449,6 +456,7 @@ namespace HockeyGM.Match.AI
                 // From out there it's for the traffic: a way through the first bodies, and somebody in the goalie's eyes.
                 if (dist > PointDistance) value += ((p.Setup.Pos == "D" ? PointShot : 0) + TrafficShot * Math.Min(2, Traffic(m, p))) * Math.Max(0, Math.Min(1, (lane - PointLane) / (0.8 - PointLane)));
                 value -= slot * SlotShotCost;
+                if (m.IsOvertime) value -= (1 - slot) * OvertimeShotCost;
                 if (powerPlay) value -= (1 - slot) * PowerPlayShotCost;
                 var (aim, loft) = ShotTarget(m, p, kind, rng);
                 scratch.Add(new PuckOption { Action = kind, Aim = aim, Loft = loft, To = -1, Value = value, Label = "shoot" });
@@ -520,7 +528,10 @@ namespace HockeyGM.Match.AI
             if (shortHanded && u < RinkGeometry.BlueLineX && pressure > (u < 0 ? 0.55 : 0.15))
             {
                 var deep = f.At(RinkGeometry.GoalLineX + 2, (p.Position.Y >= 0 ? -1 : 1) * 8);
-                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (deep - p.Blade).Normalized(), Loft = 0.2, To = -1, Value = 0.02 + 0.006 * pressure, Label = "clear" });
+                var clear = (deep - p.Blade).Normalized();
+                if (u < 0 && rng.Chance(ClearMuffed * pressure * (1.2 - 0.5 * ActionSpec.Scale(r?.Handling ?? 50))))
+                    clear = (f.At(u + 9, (p.Position.Y >= 0 ? 1 : -1) * RinkGeometry.HalfWidth) - p.Blade).Normalized() * (ClearMuffedPower + 0.25 * rng.Next());
+                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = clear, Loft = 0.2, To = -1, Value = 0.02 + 0.006 * pressure, Label = "clear" });
             }
             // Off the glass and out: in our own end under pressure.
             if (u < -RinkGeometry.BlueLineX && pressure > 0.55)

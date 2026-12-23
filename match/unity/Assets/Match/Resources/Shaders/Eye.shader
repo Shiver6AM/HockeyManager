@@ -68,7 +68,7 @@ Shader "HockeyGM/Eye"
                 iris = lerp(iris, iris * float3(1.5, 1.15, 0.65), smoothstep(0.72, 0.42, k) * 0.7);
                 iris *= 1 - 0.80 * smoothstep(0.80, 1.0, k);
                 iris *= smoothstep(_Pupil / IRIS - 0.02, _Pupil / IRIS + 0.05, k);
-                float3 white = lerp(float3(0.40, 0.365, 0.34), float3(0.35, 0.21, 0.18), saturate(pow(abs(i.uv.x - 0.5) * 2, 3) * 0.8));
+                float3 white = lerp(float3(0.33, 0.295, 0.27), float3(0.29, 0.16, 0.135), saturate(pow(abs(i.uv.x - 0.5) * 2, 3) * 0.8));
                 white *= 0.94 + 0.06 * Fibre(a * 3, 60);
                 Seen s;
                 s.iris = 1 - smoothstep(IRIS - edge, IRIS + edge, r);
@@ -80,7 +80,7 @@ Shader "HockeyGM/Eye"
                 s.ndv = saturate(dot(n, s.view)) + 1e-3;
                 // His lids and lashes shade the ball, the upper most.
                 float y = (i.uv.y - 0.5) * 2;
-                s.open = (1 - 0.72 * smoothstep(0.10, 0.44, y)) * (1 - 0.35 * smoothstep(-0.18, -0.42, y)) * (1 - 0.35 * smoothstep(0.6, 1.0, abs(i.uv.x - 0.5) * 2));
+                s.open = (1 - 0.80 * smoothstep(-0.02, 0.42, y)) * (1 - 0.35 * smoothstep(-0.18, -0.42, y)) * (1 - 0.35 * smoothstep(0.6, 1.0, abs(i.uv.x - 0.5) * 2));
                 float3 sum = 0;
                 LAMPS(d, s, sum)
                 sum += 0.70 * s.albedo * SampleSH(n) * s.open; // in the shade of the brow

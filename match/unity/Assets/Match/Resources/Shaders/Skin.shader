@@ -24,7 +24,7 @@ Shader "HockeyGM/Skin"
         HLSLINCLUDE
         #include "Lamps.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        half4 _BaseColor, _HairColour, _BeardColour;
+        half4 _BaseColor, _HairColour, _BeardColour, _BrowColour;
         half _Even, _Stubble, _Scalp, _Brows, _Deep, _Sweat, _Flush;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -90,7 +90,7 @@ Shader "HockeyGM/Skin"
                 float3 hard = saturate(float3(b, b, b));
                 float3 dark = l.shadowAttenuation;
                 dark = lerp(dark, sqrt(dark), float3(0.55, 0.12, 0.05));
-                sum += s.albedo * lerp(hard, soft, 0.85) * lamp * dark;
+                sum += s.albedo * lerp(hard, soft, 0.72) * lamp * dark;
                 // from behind, through ears
                 sum += s.albedo * float3(0.75, 0.16, 0.07) * s.thin * s.thin * 0.45 * saturate(-a * 0.8 + 0.1) * lamp * lerp(l.shadowAttenuation, 1, 0.4);
                 float ndl = saturate(b);
@@ -123,7 +123,7 @@ Shader "HockeyGM/Skin"
                 beard = lerp(beard, smoothstep(0.18, 0.95, beard) * 0.74, grown);
                 float3 shaved = skin * float3(0.42, 0.46, 0.52);
                 skin = lerp(skin, lerp(_BeardColour.rgb * 0.9, shaved, 0.45 * (1 - under) + 0.20 * grown), beard * lerp(0.80, 1, max(under, grown)));
-                skin = lerp(skin, _BeardColour.rgb * 0.9, saturate(mask.g * _Brows));
+                skin = lerp(skin, _BrowColour.rgb * 0.9, saturate(mask.g * _Brows));
                 skin = lerp(skin, _HairColour.rgb * 0.8, saturate(mask.a * 1.25) * _Scalp);
                 float hair = saturate(beard + mask.g * _Brows + mask.a * _Scalp);
 
@@ -138,8 +138,8 @@ Shader "HockeyGM/Skin"
                 s.thin = saturate(0.25 + ear);
                 float tzone = centre * smoothstep(0.42, 0.5, i.uv.y);
                 s.rough = lerp(0.66, 0.40, saturate(0.35 * tzone + 0.75 * _Sweat));
-                s.rough = lerp(lerp(s.rough, 0.42, mask.b), 0.85, hair * 0.7);
-                s.shine = (0.40 + 0.4 * mask.b + 0.9 * _Sweat) * i.open * (1 - 0.95 * hair);
+                s.rough = lerp(lerp(s.rough, 0.50, mask.b), 0.85, hair * 0.7);
+                s.shine = (0.55 + 0.1 * mask.b + 0.9 * _Sweat) * i.open * (1 - 0.95 * hair);
                 s.open = i.open;
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                 s.open *= GetScreenSpaceAmbientOcclusion(d.normalizedScreenSpaceUV).indirectAmbientOcclusion;

@@ -50,7 +50,7 @@ namespace HockeyGM.Match.AI
         public Role CarrierSlot { get; private set; }
         /// <summary>The tactics in force: a short-handed team doesn't forecheck hard, whatever its system.</summary>
         public Contract.Tactics? Tactics { get; private set; }
-        private Contract.Tactics? _shortTactics;
+        private Contract.Tactics? _shape;
         private int _skaters = 5;
 
         public TeamBrain(Side side, int players)
@@ -126,7 +126,7 @@ namespace HockeyGM.Match.AI
             if (special == SpecialPlay.PowerPlay && Special != SpecialPlay.PowerPlay) PowerPlaySide = StrongSide;
             Special = special;
             _skaters = skaters.Count;
-            Tactics = mine < theirs ? ShortHanded(m.Team(Side).Setup.Tactics) : m.Team(Side).Setup.Tactics;
+            Tactics = Shape(m, m.Team(Side).Setup.Tactics, mine, theirs);
 
             var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
                 : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
@@ -489,11 +489,28 @@ namespace HockeyGM.Match.AI
             return RinkGeometry.ClampInside(at + (goalSide + puckSide * MarkShade).Normalized() * MarkGap, 1.0);
         }
 
-        private Contract.Tactics ShortHanded(Contract.Tactics t)
+        /// <summary>From this long before the end of the last period (minutes of a full one) the score decides how a team that's ahead, or level and happy with a point, plays it.</summary>
+        public const double SitOnLead = 20, PlayForPoint = 20;
+
+        /// <summary>
+        /// How they forecheck now. A kill sits back and a power play goes and gets the puck. Late in a game the score decides: a
+        /// team that's ahead, or level and playing for the point, clogs the middle.
+        /// </summary>
+        private Contract.Tactics Shape(Sim.Match m, Contract.Tactics t, int mine, int theirs)
         {
-            if (_shortTactics == null)
-                _shortTactics = new Contract.Tactics { Forecheck = "trap", Offense = t.Offense, Pp = t.Pp, Pk = t.Pk, FUsage = t.FUsage, DUsage = t.DUsage };
-            return _shortTactics;
+            var forecheck = t.Forecheck;
+            if (mine < theirs) forecheck = "trap";
+            else if (mine > theirs) forecheck = "aggressive";
+            else if (!m.IsOvertime && m.Period == m.Setup.Rules.Periods)
+            {
+                var left = 20 * (1 - m.PeriodTicks / (double)m.PeriodLengthTicks);
+                var up = m.Team(Side).Score - m.Opponent(Side).Score;
+                if (up > 0 && left < SitOnLead || up == 0 && left < PlayForPoint) forecheck = "trap";
+            }
+            if (forecheck == t.Forecheck) return t;
+            if (_shape == null || _shape.Forecheck != forecheck)
+                _shape = new Contract.Tactics { Forecheck = forecheck, Offense = t.Offense, Pp = t.Pp, Pk = t.Pk, FUsage = t.FUsage, DUsage = t.DUsage };
+            return _shape;
         }
 
         /// <summary>

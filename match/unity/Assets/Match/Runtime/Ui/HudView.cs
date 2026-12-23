@@ -11,28 +11,30 @@ using CoreMatch = HockeyGM.Match.Sim.Match;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// What's on screen during play: the score bug, the man you have, shot power, the skill stick, and banners for
+    /// What's on screen during play: one thin strip with the score, the man you have, shot power, the skill stick, and banners for
     /// goals, penalties and whistles. It sits beside the rink in the overhead view, so it never covers the ice you need.
     /// </summary>
     public sealed class HudView
     {
         private sealed class TeamRow
         {
-            public readonly VisualElement Strip;
+            private readonly VisualElement _crest, _colour;
             public readonly Label Abbr, Score, Shots;
 
             public TeamRow(VisualElement parent)
             {
                 var row = parent.Box("bug-team");
-                Strip = row.Box("bug-strip");
+                _colour = row.Box("bug-colour");
+                _crest = row.Box("bug-crest");
                 Abbr = row.Text("", "bug-abbr");
-                Shots = row.Text("", "bug-shots");
                 Score = row.Text("0", "bug-score");
+                Shots = row.Text("", "bug-shots");
             }
 
             public void Set(TeamSetup t)
             {
-                Strip.style.backgroundColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
+                _colour.style.backgroundColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
+                _crest.style.backgroundImage = Background.FromTexture2D(Designs.Logo(Designs.For(t)));
                 Abbr.text = t.Abbr;
             }
         }
@@ -42,7 +44,7 @@ namespace HockeyGM.Game
         private readonly VisualElement _skip, _keys;
         private readonly Label _drawHow;
         private readonly VisualElement[] _drawKeys = new VisualElement[4];
-        private readonly VisualElement _bug, _strength, _player, _energy, _power, _powerFill, _stick, _dot, _banner, _bannerStrip, _toast;
+        private readonly VisualElement _bug, _strength, _player, _energy, _power, _powerFill, _stick, _dot, _banner, _bannerStrip, _bannerCrest, _toast;
         private readonly TeamRow _away, _home;
         private readonly Label _period, _clock, _strengthText, _name, _pos, _hint, _powerText, _bannerTitle, _bannerMain, _bannerSub, _toastText;
 
@@ -62,9 +64,10 @@ namespace HockeyGM.Game
         {
             Root = parent.Box("hud");
             _bug = Root.Box("bug");
-            _away = new TeamRow(_bug);
-            _home = new TeamRow(_bug);
-            var time = _bug.Box("bug-time");
+            var line = _bug.Box("bug-line");
+            _away = new TeamRow(line);
+            _home = new TeamRow(line);
+            var time = line.Box("bug-time");
             _period = time.Text("1st", "bug-period");
             _clock = time.Text("20:00", "bug-clock");
             _strength = _bug.Box("bug-strength");
@@ -86,6 +89,7 @@ namespace HockeyGM.Game
 
             _banner = Root.Box("banner");
             _bannerStrip = _banner.Box("banner-strip");
+            _bannerCrest = _bannerStrip.Box("banner-crest");
             var words = _banner.Box("banner-words");
             _bannerTitle = words.Text("", "banner-title");
             _bannerMain = words.Text("", "banner-main");
@@ -107,12 +111,11 @@ namespace HockeyGM.Game
             _drawHow = _draw.Text("", "draw-how");
 
             _tag = Root.Box("replay-tag");
-            _tag.Box("replay-dot");
-            _tag.Text("REPLAY", "replay-word");
+            _tag.Text("Replay", "replay-word");
             _card = Root.Box("card");
             _cardAway = _card.Box("card-side");
-            _card.Text("AT", "card-at");
-            _cardHome = _card.Box("card-side");
+            _card.Text("at", "card-at");
+            _cardHome = _card.Box("card-side home");
             _skip = Root.Box("skip");
             Redevice();
         }
@@ -154,12 +157,13 @@ namespace HockeyGM.Game
         {
             side.Clear();
             var t = team.Setup;
-            side.style.borderTopColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
-            side.Badge(t);
-            side.Text(t.City.ToUpperInvariant(), "team-city");
-            side.Text(t.Name.ToUpperInvariant(), "team-name");
+            side.style.borderBottomColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
+            side.Badge(t, "card-crest");
+            var words = side.Box("card-words");
+            words.Text(t.City, "card-city");
+            words.Text(t.Name, "card-name");
             var g = m.Players[team.Goalie].Setup;
-            side.Text($"In goal: {g.FirstName} {g.LastName}", "card-goalie");
+            words.Text($"{g.FirstName} {g.LastName} in goal", "card-goalie");
         }
 
         /// <summary>What a replay or the opening puts on screen.</summary>
@@ -191,10 +195,11 @@ namespace HockeyGM.Game
 
             _away.Score.text = f.AwayScore.ToString();
             _home.Score.text = f.HomeScore.ToString();
-            _away.Shots.text = $"{m.Away.Shots} SH";
-            _home.Shots.text = $"{m.Home.Shots} SH";
+            _away.Shots.text = Shots(m.Away.Shots);
+            _home.Shots.text = Shots(m.Home.Shots);
             _period.text = Hud.Period(f.Period, m.InShootout);
-            _clock.text = f.Phase == MatchPhase.Final ? "FINAL" : m.InShootout ? "" : Hud.Clock(f.ClockLeft);
+            _clock.text = f.Phase == MatchPhase.Final ? "Final" : m.InShootout ? "" : Hud.Clock(f.ClockLeft);
+            _period.Show(f.Phase != MatchPhase.Final);
             ShowStrength(m);
             ShowPlayer(app, m);
             News(m, f);
@@ -207,6 +212,8 @@ namespace HockeyGM.Game
             _toast.EnableInClassList("up", _toastLeft > 0 && _bannerLeft <= 0);
             _keys.Show(app.Current == MatchApp.Mode.Live && Prefs.Hints && !ShowsReplay && !ShowsCard);
         }
+
+        private static string Shots(int n) => n == 1 ? "1 shot" : $"{n} shots";
 
         private void Begin(CoreMatch m, MatchFrame f)
         {
@@ -230,20 +237,20 @@ namespace HockeyGM.Game
                 var left = less.Box.Where(b => b.Counts).Select(b => b.TicksLeft).DefaultIfEmpty(0).Min();
                 up = more.Setup;
                 var (x, y) = (System.Math.Max(h, a), System.Math.Min(h, a));
-                text = less.Box.Any(b => b.Counts) ? x == 5 && y == 4 ? "POWER PLAY" : $"{x} ON {y}" : "EXTRA ATTACKER";
-                if (left > 0) time = "  " + Hud.Clock((left + CoreInfo.TickRate - 1) / CoreInfo.TickRate);
+                text = less.Box.Any(b => b.Counts) ? x == 5 && y == 4 ? $"{more.Setup.City} power play" : $"{more.Setup.City} power play, {x} on {y}" : $"{more.Setup.City} extra attacker";
+                if (left > 0) time = " for " + Hud.Clock((left + CoreInfo.TickRate - 1) / CoreInfo.TickRate);
             }
-            else if (m.Home.GoaliePulled || m.Away.GoaliePulled) text = "GOALIE PULLED";
-            else if (h < 5 && !m.InShootout) text = $"{h} ON {a}";
+            else if (m.Home.GoaliePulled || m.Away.GoaliePulled) text = "Goalie pulled";
+            else if (h < 5 && !m.InShootout) text = $"{h} on {a}";
             if (m.DelayedPenalty is Side against)
             {
-                text = "DELAYED PENALTY";
+                text = "Delayed penalty";
                 time = "";
                 up = m.Opponent(against).Setup;
             }
             _strength.Show(text != "" && !m.IsOver);
             _strengthText.text = text + time;
-            var c = up != null ? Ui.Colour(up, 0, Color.gray) : new Color(0.11f, 0.165f, 0.267f);
+            var c = up != null ? Ui.Colour(up, 0, Color.gray) : new Color(0.16f, 0.22f, 0.35f);
             _strength.style.backgroundColor = c;
             _strengthText.style.color = Ui.Ink(c);
         }
@@ -255,16 +262,18 @@ namespace HockeyGM.Game
             _stick.Show(i >= 0 && app.Reader.StickMode);
             if (i < 0) return;
             var me = m.Players[i];
-            var number = me.Setup.Number is int n ? $"#{n} " : "";
-            _name.text = number + me.Setup.LastName.ToUpperInvariant();
-            _pos.text = me.Setup.Pos;
+            var number = me.Setup.Number is int n ? $"{n} " : "";
+            _name.text = number + me.Setup.LastName;
+            var team = m.Team(me.Side);
+            var on = (me.Setup.Pos.Contains("D") ? team.DefenceShiftTicks : team.ForwardShiftTicks) / CoreInfo.TickRate;
+            _pos.text = me.IsGoalie || m.InShootout ? me.Setup.Pos : $"{on} s on the ice";
             _energy.style.width = Length.Percent((float)me.Energy);
             _energy.EnableInClassList("low", me.Energy < 40);
 
             var mine = m.Puck.Carrier == i;
             var charge = (float)app.Person.Pad.Charge;
             var hint = "";
-            if (app.Person.OneTimerCalled) hint = "ONE-TIMER READY";
+            if (app.Person.OneTimerCalled) hint = "One-timer ready";
             else if (app.Person.Receiving) hint = Device.Pad ? "Pass coming: right stick up for a one-timer" : "Pass coming: shoot for a one-timer";
             else if (mine)
             {
@@ -275,7 +284,7 @@ namespace HockeyGM.Game
             _hint.EnableInClassList("hot", app.Person.OneTimerCalled);
             _power.Show(mine && charge > 0);
             var slap = charge >= 1;
-            _powerText.text = slap ? "SLAP SHOT" : "WRIST SHOT";
+            _powerText.text = slap ? "Slap shot" : "Wrist shot";
             _powerFill.style.width = Length.Percent(charge * 100);
             _powerFill.EnableInClassList("full", slap);
 
@@ -316,18 +325,18 @@ namespace HockeyGM.Game
             if (taking)
             {
                 var him = m.DrawMan(side == Side.Home ? Side.Away : Side.Home);
-                _drawTitle.text = mine.SwungAt >= 0 ? d.Timed(mine.SwungAt) > 0 || mine.SwungAt >= d.DropTick ? "..." : "TOO SOON" : mine.Pick == DrawMove.None ? "PICK YOUR DRAW" : d.Dropped ? "GO AS IT LANDS" : "WAIT FOR IT";
+                _drawTitle.text = mine.SwungAt >= 0 ? d.Timed(mine.SwungAt) > 0 || mine.SwungAt >= d.DropTick ? "..." : "Too soon" : mine.Pick == DrawMove.None ? "Pick your draw" : d.Dropped ? "Go as it lands" : "Wait for it";
                 _drawNote.text = $"{him.Setup.LastName} likes to {DrawState.Favourite(him) switch { DrawMove.Pull => "pull it back", DrawMove.TieUp => "tie up", _ => "sweep it" }}";
                 return;
             }
-            _drawTitle.text = d.Winner == side ? "WON THE DRAW" : "LOST THE DRAW";
+            _drawTitle.text = d.Winner == side ? "Won the draw" : "Lost the draw";
             var met = DrawState.Beats(mine.Pick, theirs.Pick);
             var read = mine.Pick == DrawMove.None ? "you didn't pick a draw"
                 : met > 0 ? $"your {Word(mine.Pick)} beat a {Word(theirs.Pick)}" : met < 0 ? $"your {Word(mine.Pick)} lost to a {Word(theirs.Pick)}" : $"both went for a {Word(mine.Pick)}";
             _drawNote.text = $"{When(mine, d)}; {read}";
         }
 
-        private static string Title(DrawMove m) => m switch { DrawMove.Pull => "PULL BACK", DrawMove.TieUp => "TIE UP", _ => "SWEEP" };
+        private static string Title(DrawMove m) => m switch { DrawMove.Pull => "Pull back", DrawMove.TieUp => "Tie up", _ => "Sweep" };
         private static string Word(DrawMove m) => m switch { DrawMove.Pull => "pull back", DrawMove.TieUp => "tie-up", _ => "sweep" };
 
         /// <summary>How he timed it, in words.</summary>
@@ -345,19 +354,19 @@ namespace HockeyGM.Game
             if (m.GoalEvents.Count == _goals + 1) Goal(m, m.GoalEvents[^1]);
             else if (m.PenaltyEvents.Count == _penalties + 1) Penalty(m, m.PenaltyEvents[^1]);
             else if (f.Phase == MatchPhase.Stoppage && _phase != MatchPhase.Stoppage && f.Stoppage != StoppageReason.None && f.Stoppage != StoppageReason.Penalty) Say(Whistle(f.Stoppage));
-            else if (f.Phase == MatchPhase.Shootout && _phase != MatchPhase.Shootout) Say("SHOOTOUT");
-            else if (f.Period != _periodSeen && f.Period == _periodSeen + 1) Say(f.Period > m.Setup.Rules.Periods ? "OVERTIME" : $"{Hud.Period(f.Period, false)} PERIOD");
+            else if (f.Phase == MatchPhase.Shootout && _phase != MatchPhase.Shootout) Say("Shootout");
+            else if (f.Period != _periodSeen && f.Period == _periodSeen + 1) Say(f.Period > m.Setup.Rules.Periods ? "Overtime" : $"{Hud.Period(f.Period, false)} period");
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
         }
 
         public static string Whistle(StoppageReason r) => r switch
         {
-            StoppageReason.Offside => "OFFSIDE",
-            StoppageReason.Icing => "ICING",
-            StoppageReason.Frozen => "GOALIE COVERS",
-            StoppageReason.OutOfPlay => "OUT OF PLAY",
-            StoppageReason.NetOff => "NET OFF ITS PEGS",
-            _ => "WHISTLE",
+            StoppageReason.Offside => "Offside",
+            StoppageReason.Icing => "Icing",
+            StoppageReason.Frozen => "Goalie covers it",
+            StoppageReason.OutOfPlay => "Out of play",
+            StoppageReason.NetOff => "The net is off",
+            _ => "Whistle",
         };
 
         private void Say(string text)
@@ -369,16 +378,16 @@ namespace HockeyGM.Game
         private void Goal(CoreMatch m, GoalEvent g)
         {
             var team = g.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
-            var tag = g.Strength switch { "PP" => "POWER-PLAY GOAL", "SH" => "SHORT-HANDED GOAL", "EN" => "EMPTY-NET GOAL", _ => "GOAL" };
+            var tag = g.Strength switch { "PP" => "power-play goal", "SH" => "short-handed goal", "EN" => "empty-net goal", _ => "goal" };
             var total = m.GoalEvents.Count(o => o.Scorer == g.Scorer);
             var sub = g.Assists.Count == 0 ? "Unassisted" : "From " + string.Join(" and ", g.Assists.Select(id => Name(m, id)));
-            Raise(team, $"{team.Name.ToUpperInvariant()} {tag}", total == 3 ? $"{Name(m, g.Scorer)}: hat trick!" : total > 1 ? $"{Name(m, g.Scorer)} ({total})" : Name(m, g.Scorer), sub, 4.5f);
+            Raise(team, $"{team.City} {tag}", total == 3 ? $"{Name(m, g.Scorer)}: hat trick!" : total > 1 ? $"{Name(m, g.Scorer)} ({total})" : Name(m, g.Scorer), sub, 4.5f);
         }
 
         private void Penalty(CoreMatch m, PenaltyEvent p)
         {
             var team = p.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
-            Raise(team, $"{team.Name.ToUpperInvariant()} PENALTY", Name(m, p.PlayerId), $"{p.Minutes} minutes, {p.Infraction.ToLowerInvariant()}", 3.2f);
+            Raise(team, $"{team.City} penalty", Name(m, p.PlayerId), $"{p.Minutes} minutes, {p.Infraction.ToLowerInvariant()}", 3.2f);
         }
 
         private void Raise(TeamSetup team, string title, string main, string sub, float seconds)
@@ -386,7 +395,7 @@ namespace HockeyGM.Game
             (_bannerTitle.text, _bannerMain.text, _bannerSub.text) = (title, main, sub);
             var c = Ui.Colour(team, 0, Color.gray);
             _bannerStrip.style.backgroundColor = c;
-            _bannerTitle.style.color = Ui.OnDark(c);
+            _bannerCrest.style.backgroundImage = Background.FromTexture2D(Designs.Logo(Designs.For(team)));
             _bannerLeft = seconds;
         }
 

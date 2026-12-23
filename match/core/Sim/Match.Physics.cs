@@ -737,7 +737,7 @@ namespace HockeyGM.Match.Sim
             Puck.Position = new Vec3(p.IsGoalie ? p.Position + Vec2.FromAngle(p.Facing) * 0.5 : p.Blade, 0);
             Puck.Velocity = new Vec3(p.Velocity, 0);
             Touched(p);
-            if (p.IsGoalie || (from >= 0 && from != p.Index && _players[from].Side == p.Side)) Controls(p); // a pass completed
+            if (p.IsGoalie) Controls(p);
         }
 
         private void ResetPuck(Vec3 at)

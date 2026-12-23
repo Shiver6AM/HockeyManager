@@ -24,8 +24,8 @@ namespace HockeyGM.Game
         private static readonly (string Shape, string Name)[] Dials =
         {
             ("Long", "Face length"), ("Wide", "Head width"), ("Full", "Fullness"), ("Cheek", "Cheekbones"), ("Jaw", "Jaw"), ("Chin", "Chin"), ("ChinWide", "Chin width"),
-            ("Slope", "Forehead"), ("Brow", "Brow"), ("BrowHigh", "Eyebrow height"), ("Lids", "Eyelids"), ("Nose", "Nose"), ("NoseWide", "Nose width"), ("NoseLong", "Nose length"),
-            ("Bridge", "Nose bridge"), ("Bent", "Broken nose"), ("Mouth", "Mouth width"), ("Lips", "Lips"), ("Ears", "Ears"),
+            ("Slope", "Forehead"), ("Brow", "Brow"), ("BrowHigh", "Eyebrow height"), ("BrowArch", "Eyebrow arch"), ("BrowInner", "Eyebrow tilt"), ("BrowThick", "Eyebrow thickness"), ("Lids", "Eyelids"), ("Apart", "Eye spacing"), ("Tilt", "Eye tilt"), ("Bags", "Under the eyes"), ("Nose", "Nose"), ("NoseWide", "Nose width"), ("NoseLong", "Nose length"),
+            ("Tip", "Nose tip"), ("Bridge", "Nose bridge"), ("Bent", "Broken nose"), ("Mouth", "Mouth width"), ("Lips", "Lips"), ("Corners", "Mouth corners"), ("MouthLow", "Mouth height"), ("Fold", "Smile folds"), ("Ears", "Ears"),
         };
 
         /// <summary>Who's in front of the camera.</summary>
