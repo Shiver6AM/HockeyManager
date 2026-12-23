@@ -158,6 +158,15 @@ namespace HockeyGM.Match.Sim
             w.Write(_froze);
             w.Write(Tips);
             w.Write(KnockDowns);
+            foreach (var k in NetKnocked)
+            {
+                w.Write(k.X);
+                w.Write(k.Y);
+            }
+            w.Write(_netOffTicks);
+            w.Write(_netByAttack);
+            w.Write(Trips);
+            w.Write(NetsOff);
             foreach (var side in _touches) foreach (var t in side) w.Write(t);
         }
 
@@ -168,6 +177,11 @@ namespace HockeyGM.Match.Sim
             _froze = r.ReadBoolean();
             Tips = r.ReadInt32();
             KnockDowns = r.ReadInt32();
+            for (var k = 0; k < NetKnocked.Length; k++) NetKnocked[k] = new Vec2(r.ReadDouble(), r.ReadDouble());
+            _netOffTicks = r.ReadInt32();
+            _netByAttack = r.ReadBoolean();
+            Trips = r.ReadInt32();
+            NetsOff = r.ReadInt32();
             foreach (var side in _touches) for (var i = 0; i < side.Length; i++) side[i] = r.ReadInt32();
         }
 
@@ -341,7 +355,7 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>What playing at home adds to a shot's chance, and takes off the visitors', at the league's normal setting.</summary>
-        public const double HomeIce = 0.04;
+        public const double HomeIce = 0.05;
 
         /// <summary>The chance a shot from <paramref name="p"/> beats <paramref name="goalie"/>, as things stand.</summary>
         public double Chance(PlayerState p, PlayerState goalie, Vec2? from = null, double? speed = null)

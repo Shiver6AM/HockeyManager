@@ -64,6 +64,10 @@ namespace HockeyGM.Match.Sim
         public int StumbleTicks;
         /// <summary>The last knock he took.</summary>
         public Knock Knock;
+        /// <summary>How rocked he is from the last bump or two, 0 (steady) to 1: slower off the mark, easier to knock over and wilder with his shot.</summary>
+        public double Rocked;
+        /// <summary>How fast he went into the boards this tick, m/s, or 0.</summary>
+        public double WallHit;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
         /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
@@ -138,6 +142,8 @@ namespace HockeyGM.Match.Sim
             w.Write(DownTicks);
             w.Write(StumbleTicks);
             Knock.Write(w);
+            w.Write(Rocked);
+            w.Write(WallHit);
             w.Write(LiftedTicks);
             w.Write(HandOff);
             w.Write(GripWait);
@@ -193,6 +199,8 @@ namespace HockeyGM.Match.Sim
             DownTicks = r.ReadInt32();
             StumbleTicks = r.ReadInt32();
             Knock = Knock.Read(r);
+            Rocked = r.ReadDouble();
+            WallHit = r.ReadDouble();
             LiftedTicks = r.ReadInt32();
             HandOff = r.ReadInt32();
             GripWait = r.ReadInt32();

@@ -10,6 +10,7 @@ using HockeyGM.Match.Maths;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Sound;
 using HockeyGM.Match.View;
 using HockeyGM.Season;
@@ -488,6 +489,7 @@ namespace HockeyGM.Game
                     if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, GameCamera.ControlledPull);
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
+                _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);
                 _trim?.Show(_replay.Frame ?? _curr, Match, Time.deltaTime);
                 _lens?.Focus(Replaying && !_free.enabled ? Vector3.Distance(_camera.transform.position, _view.Puck.position) : 0);
             }
@@ -528,6 +530,7 @@ namespace HockeyGM.Game
                 switch (c.Sound)
                 {
                     case Sfx.Hit or Sfx.Crash when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
+                    case Sfx.Bump when near && (me.Knock.Ticks < 3 || me.WallHit > 0): Rumble.Kick(0.15f + 0.6f * hard, 0.1f + 0.3f * hard, 0.07f + 0.1f * hard); break;
                     case Sfx.Block when near: Rumble.Kick(0.4f, 0.3f, 0.14f); break;
                     case Sfx.SlapShot when near: Rumble.Kick(0.25f, 0.6f, 0.12f); break;
                     case Sfx.WristShot when near: Rumble.Kick(0, 0.4f, 0.08f); break;
@@ -577,6 +580,7 @@ namespace HockeyGM.Game
         private void Listen(CoreMatch m)
         {
             _cues.Read(m, _heard);
+            Shaken(m);
             var was = _phaseHeard;
             _phaseHeard = m.Phase;
             if (!_hurrying) Feel(m);
@@ -586,6 +590,20 @@ namespace HockeyGM.Game
             // The puck drops and the music stops; now and then the organ plays before it does.
             if (m.Phase == MatchPhase.Play) Booth.Quiet();
             else if (m.Phase == MatchPhase.Stoppage && m.Stoppage != StoppageReason.InNet && UnityEngine.Random.value < 0.22f) Booth.Music(Sfx.OrganUp, 0.7f);
+        }
+
+        /// <summary>The boards and glass take what goes into them, and a knock your own man takes just reaches the camera.</summary>
+        private void Shaken(CoreMatch m)
+        {
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce) continue;
+                if (p.WallHit > 2.5) _rink?.Shake(Coords.ToUnity(p.Position), Mathf.Clamp01((float)p.WallHit / 9));
+                if (p.Index == Controlled && Current == Mode.Live && p.Knock.Kind != KnockKind.None && p.Knock.Ticks == 0) _broadcast.Jolt(Coords.ToUnity(p.Knock.Push));
+            }
+            foreach (var c in _heard)
+                if (c.Sound == Sfx.Glass || c.Sound == Sfx.Boards) _rink?.Shake(Coords.ToUnity(c.At), 0.35f * (float)c.Level);
+                else if (c.Sound == Sfx.Crash) _rink?.Shake(Coords.ToUnity(c.At), 0.4f + 0.6f * (float)c.Level);
         }
 
         private float _alpha = 1;

@@ -80,7 +80,7 @@ namespace HockeyGM.Match.Sim
         // ------------------------------------------------------------------ playing the puck
 
         /// <summary>His speed when he leaves the crease for a puck.</summary>
-        public const double GoalieSkate = 5.0, GoaliePush = 14;
+        public const double GoalieSkate = 5.6, GoaliePush = 17;
         private readonly List<Vec3> _goaliePath = new List<Vec3>();
 
         /// <summary>The trapezoid behind the net: the only place behind the goal line a goalie may play the puck.</summary>

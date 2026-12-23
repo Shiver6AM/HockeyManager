@@ -62,7 +62,7 @@ namespace HockeyGM.Game.Tests
             try
             {
                 var booth = SoundBooth.Build(root.transform);
-                Assert.That(Work.Waiting, Is.EqualTo(SoundBank.All.Length));
+                Assert.That(Work.Waiting, Is.InRange(1, SoundBank.All.Length)); // (the recorded ones needn't be made)
                 booth.CollectAll();
                 Assert.That(Work.Waiting, Is.Zero);
 

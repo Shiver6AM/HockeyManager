@@ -121,6 +121,89 @@ namespace HockeyGM.Match.AI
             return push;
         }
 
+        /// <summary>How far ahead a skater sees that he and another man are about to run into each other, seconds, and the daylight he leaves between them, metres.</summary>
+        public const double SeesAhead = 1.5, Daylight = 0.45;
+        /// <summary>The ways he considers, radians off the way he wants to go.</summary>
+        private static readonly Vec2[] Ways = Array.ConvertAll(new[] { 0, -0.3, 0.3, -0.6, 0.6, -1.0, 1.0 }, Vec2.FromAngle);
+        private static readonly double[] Bends = { 0, 0.10, 0.10, 0.26, 0.26, 0.55, 0.55 };
+
+        /// <summary>
+        /// The same move, bent to pass round anybody he's about to skate into: of a few ways he could go, the nearest to what he wants
+        /// that keeps clear. Not the carrier he's checking, nor a man he's racing to a puck (there he goes shoulder to shoulder).
+        /// </summary>
+        /// <param name="round">Which way round he's going (-1, 0, 1) and since when: having picked a side he sticks to it.</param>
+        public static SkaterIntent RoundMen(Sim.Match m, PlayerState p, SkaterIntent intent, ref (int side, int at) round)
+        {
+            if (p.Action == ActionKind.BodyCheck || intent.Action == ActionKind.BodyCheck) return intent;
+            var len = intent.Move.Length;
+            var still = len < 0.15;
+            var clear = Trouble(m, p, still ? p.Velocity * 0.6 : Soon(p, intent.Move));
+            if (clear < (still ? 0.8 : 0.05))
+            {
+                // Having stepped out of somebody's way he doesn't dart straight back to his spot: he lets it come to him.
+                var back = m.Tick - round.at < SticksFor && len < 0.75 && Vec2.Dot(intent.Move, p.Intent.Move) < 0;
+                return back ? intent.WithMove(Vec2.Zero) : intent;
+            }
+            var want = still ? (p.Velocity.Length > 0.5 ? p.Velocity.Normalized() : Vec2.FromAngle(p.Facing)) : intent.Move / len;
+            var effort = still ? 0.45 : len;
+            var (best, least, side) = (intent.Move, clear, 0);
+            var decided = m.Tick - round.at < SticksFor ? round.side : 0;
+            var now = p.Intent.Move;
+            for (var k = 1; k < Ways.Length; k++)
+            {
+                var w = Ways[k];
+                var way = new Vec2(want.X * w.X - want.Y * w.Y, want.X * w.Y + want.Y * w.X) * effort;
+                var turn = k % 2 == 1 ? -1 : 1;
+                // Not back the way he came, nor the other side of a man he's already going round.
+                var cost = Trouble(m, p, Soon(p, way)) + Bends[k] + (turn == -decided ? OtherSide : 0) + BackAgain * Math.Max(0, -Vec2.Dot(way, now));
+                if (cost < least) (best, least, side) = (way, cost, turn);
+            }
+            if (!still)
+            {
+                // Or let the other man through.
+                var ease = Trouble(m, p, Soon(p, intent.Move * 0.35)) + 0.35;
+                if (ease < least) return intent.WithMove(intent.Move * 0.35);
+            }
+            if (side != 0) round = (side, m.Tick);
+            return side == 0 ? intent : intent.WithMove(best);
+        }
+
+        /// <summary>Ticks he remembers which way round he was going, and what changing his mind costs beside a collision (about 1).</summary>
+        private const int SticksFor = 50;
+        private const double OtherSide = 1.5, BackAgain = 1.0;
+
+        /// <summary>How he'll be going a third of a second into a move.</summary>
+        private static Vec2 Soon(PlayerState p, Vec2 move) => p.Velocity + (move * p.Skating.TopSpeed - p.Velocity).ClampLength(0.35 * p.Skating.Acceleration + 1.2);
+
+        /// <summary>How much of a collision there is ahead of him going that way: 0 is none.</summary>
+        private static double Trouble(Sim.Match m, PlayerState p, Vec2 going)
+        {
+            var loose = m.Puck.Carrier < 0 && Vec2.Distance(p.Position, m.Puck.Position.XY) < 3.5;
+            var sum = 0.0;
+            foreach (var q in m.Players)
+            {
+                if (q == p || !q.OnIce) continue;
+                if (q.Side != p.Side && (loose || q.Index == m.Puck.Carrier || p.Index == m.Puck.Carrier)) continue; // the carrier has his own ways past a man
+                var d = q.Position - p.Position;
+                if (d.LengthSquared > 400) continue;
+                var u = going - q.Velocity;
+                var uu = u.LengthSquared;
+                if (uu < 0.5) continue;
+                var t = Vec2.Dot(d, u) / uu;
+                if (t <= 0 || t > SeesAhead) continue;
+                var by = (d - u * t).Length;
+                var room = p.Radius + q.Radius + Daylight;
+                if (by < room) sum += (1.2 + (1 - by / room)) * (1.3 - t / SeesAhead) * Math.Min(1.5, Math.Sqrt(uu) / 4);
+            }
+            // Off the boards isn't a way round.
+            if (sum > 0 || going.Length > 1)
+            {
+                var out_ = RinkGeometry.BoardDistance(p.Position + going * 0.6) + p.Radius;
+                if (out_ > 0) sum += Math.Min(1, out_);
+            }
+            return sum;
+        }
+
         /// <summary>How much room a man leaves himself going round a goal frame.</summary>
         public const double NetBerth = 0.4;
 

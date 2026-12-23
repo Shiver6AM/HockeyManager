@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Sound
         private Vec2[] _velocity = Array.Empty<Vec2>();
         private int[] _quiet = Array.Empty<int>();
         private int[] _stride = Array.Empty<int>();
-        private int _bounceQuiet;
+        private int _bounceQuiet, _nets;
 
         /// <summary>How much noise there is in the seats, 0 to 1.</summary>
         public double Buzz { get; private set; } = 0.2;
@@ -46,6 +46,7 @@ namespace HockeyGM.Match.Sound
         {
             if (m != _match) (Buzz, Cheer, _hush, SinceHomeGoal) = (0.2, 0, 0, int.MaxValue / 2);
             _match = m;
+            _nets = m.NetsOff;
             if (_velocity.Length != m.Players.Count) (_velocity, _quiet, _stride) = (new Vec2[m.Players.Count], new int[m.Players.Count], new int[m.Players.Count]);
             Remember(m);
         }
@@ -196,6 +197,20 @@ namespace HockeyGM.Match.Sound
                     Buzz = Math.Min(1, Buzz + 0.25);
                 }
             }
+
+            // Shoulders, the boards and a goal frame, by how hard. (A check has had its own sound.)
+            double brush = 0, wall = 0;
+            Vec2 brushAt = default, wallAt = default;
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce) continue;
+                if (p.WallHit > Sim.Match.BoardsAt && p.WallHit > wall) (wall, wallAt) = (p.WallHit, p.Position);
+                else if (p.Knock.Kind == KnockKind.Bump && p.Knock.Ticks == 0 && p.Knock.Push.Length > brush) (brush, brushAt) = (p.Knock.Push.Length, p.Position);
+            }
+            if (wall > 0) into.Add(new Cue(wall > 4.5 ? Sfx.Crash : Sfx.Bump, wallAt, wall > 4.5 ? 0.2 + wall / 16 : 0.15 + wall / 12));
+            if (brush > 0) into.Add(new Cue(Sfx.Bump, brushAt, 0.08 + brush / 7));
+            if (m.NetsOff > _nets) into.Add(new Cue(Sfx.Post, at, 0.35));
+            _nets = m.NetsOff;
 
             for (var i = 0; i < _velocity.Length; i++)
             {

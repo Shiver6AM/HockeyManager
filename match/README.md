@@ -515,6 +515,45 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Bumps, boards and nets (stage 15.18, core 0.26.0)
+
+Before this only a body check did anything to anybody. Measured over whole games, men skated through or into each other about
+1,200 times a game without either noticing, and into the boards at more than 5 m/s some 150 times. Now contact counts, whoever meant it
+(`Sim/Match.Bumps.cs`):
+
+| What | What happens |
+| --- | --- |
+| Two men touch at `BumpAt` (0.8 m/s) or more | each takes his share of it by weight: a shove off his line, his shoulders turned, a sound, a rumble |
+| Again before he's gathered himself | `PlayerState.Rocked` (0 to 1, gone in about half a second) makes him slower, looser with a pass or a shot, and easier to knock over |
+| Into the boards | they give a little back; from `BoardsAt` it's a knock, and the glass there shivers |
+| Over a man lying on the ice | from `TripAt` he may go over him |
+| Into a goal frame hard enough (`PegsHold`) | it comes off its pegs and slides, play is blown dead, and the draw goes outside if the attackers did it |
+
+- **They look where they're going.** `Steering.RoundMen` has the AI pick, of a few ways round a man in the way, the nearest to where it was
+  going, stick to the side it picked, or ease up to let him through. It doesn't avoid the puck carrier, nor give way in a race for a loose puck.
+- **What you see:** `SkaterMotion.Knocked` sways him with the knock and turns his shoulders, `RinkView.Shake` moves the panes, `RinkView.Nets` draws
+  a net where it was shoved to, and the camera gives a few centimetres when it's your man.
+- **Hands** only move fast when there's a puck or a play near them. Before, the blade could cross a man's body in a frame or two with the puck at
+  the other end.
+- `match-harness hits` counts bumps, men into the boards, trips and nets off (about one in three games).
+
+**Calibration**, 1,200 games. It had drifted over the 15.x stages (the first column is 0.25.0), so it was set again:
+
+| | Before | Now | NHL |
+| --- | --- | --- | --- |
+| Goals a team | 3.74 | 3.13 | 3.05 |
+| Shots on goal a team | 29.5 | 27.9 | 28.8 |
+| Attempts a team | 70 | 59.8 | 57 |
+| Save % | .877 | .893 | .901 |
+| Hits a team | 25.4 | 22.9 | 22 |
+| Blocks a team | 18.1 | 14.1 | 14 |
+| Penalty minutes a team | 6.8 | 7.1 | 7.5 |
+| Power-play % | 18.8 | 15.1 | 21 |
+| Games to overtime | 13.3% | 13.7% | 23% |
+
+Eleven of the fifteen measures are inside tolerance. The power play is the one to work on next: it spends nearly half its time breaking out and only a
+fifth of it set up in the zone.
+
 ## The toe drag (stage 15.17, core 0.25.0)
 
 Rolling the stick around the bottom used to slide the puck back on a flat blade, and pausing there wound up a slap shot. Now it's a toe drag, done one of two ways:
