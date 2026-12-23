@@ -473,6 +473,7 @@
 
 /* ---------------------------------------------------------------- the shots, frame by frame (Ui/ShotStudio.cs) */
 
+.shots.by-pad { padding-bottom: 50px; }
 .shots .looks-side { width: 640px; }
 .shots .looks-tab { font-size: 25px; }
 .shots-view { flex-grow: 1; background-size: cover; background-position: center; overflow: hidden; }

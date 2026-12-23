@@ -329,6 +329,7 @@ namespace HockeyGM.Game
 
         public void Update(float dt)
         {
+            EnableInClassList("by-pad", Device.Pad); // room for the buttons' names along the bottom
             if (_playing)
             {
                 _run += dt * _speed / ShotRig.Frame;
