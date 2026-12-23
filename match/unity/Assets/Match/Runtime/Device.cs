@@ -107,6 +107,7 @@ namespace HockeyGM.Game
             PadKeys.Right => "D-pad right",
             PadKeys.Left | PadKeys.Right => "D-pad",
             PadKeys.LB | PadKeys.RB => Sony ? "L1 R1" : "LB RB",
+            PadKeys.LT | PadKeys.RT => Sony ? "L2 R2" : "LT RT",
             PadKeys.Start => Sony ? "Options" : "Menu",
             PadKeys.Select => Sony ? "Share" : "View",
             _ => "",

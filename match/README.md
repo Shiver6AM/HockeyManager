@@ -465,7 +465,7 @@ Recordings made with 0.12.1 or earlier don't replay in this version.
 ## League games (stage 13, core 0.14.0)
 
 A manager plays his team's next scheduled game, and it counts. Since stage 15 that happens in the browser (next section). The
-Windows build can still do it, for checking: **League game**, the website's address, and a one-time code from `play.code`.
+Windows build can still do it, for checking: **Website league**, the website's address, and a one-time code from `play.code`.
 
 - **Opening a game holds the league.** Nobody can sim until the result is in or the time is up (3 hours unless the
   commissioner changes it); then the game is simmed as usual. Scheduled and all-ready advances wait and run afterwards,

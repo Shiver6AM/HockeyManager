@@ -50,6 +50,14 @@ namespace HockeyGM.Game
         /// <summary>Your team wears its third jersey.</summary>
         public static bool Third { get => Get("third", 0, 1) == 1; set => Set("third", value ? 1 : 0); }
 
+        public static readonly string[] TextNames = { "Small", "Normal", "Large", "Largest" };
+        private static readonly float[] TextScales = { 0.88f, 1, 1.15f, 1.3f };
+        /// <summary>How large a league's pages are, as one of <see cref="TextNames"/>.</summary>
+        public static int TextSize { get => _textSize ?? Get("text", 1, 3); set => Set("text", (int)(_textSize = value)); }
+        /// <summary>(Remembered here too, so that a test or a build checking itself can change it without keeping it.)</summary>
+        private static int? _textSize;
+        public static float TextScale => TextScales[TextSize];
+
         private static int Get(string key, int fallback, int most) => Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 0, most);
 
         private static void Set(string key, int value)

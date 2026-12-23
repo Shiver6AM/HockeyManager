@@ -12,6 +12,7 @@ using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.Sound;
 using HockeyGM.Match.View;
+using HockeyGM.Season;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using CoreMatch = HockeyGM.Match.Sim.Match;
@@ -52,6 +53,17 @@ namespace HockeyGM.Game
         public Side You = Side.Home;
         /// <summary>The game to play next; without one, the file at <see cref="SetupPath"/>.</summary>
         public MatchSetup? NextSetup;
+        /// <summary>A screen covers everything, so nothing behind it needs drawing.</summary>
+        public bool Hidden
+        {
+            set
+            {
+                _hidden = value;
+                _camera.cullingMask = value ? 0 : ~0;
+            }
+        }
+        private bool _hidden;
+
         /// <summary>Nothing moves while a screen is up.</summary>
         public bool Paused
         {
@@ -217,7 +229,8 @@ namespace HockeyGM.Game
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
-            var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin));
+            var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
+                Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
         }
 
@@ -430,7 +443,7 @@ namespace HockeyGM.Game
             if ((Opening || Replaying) && !Paused && (Opening ? Game.Opening.Seconds - _opening : _replay.Age) > 0.35f && SkipPressed()) EndShow();
             switch (Current)
             {
-                case Mode.Menu when Match != null:
+                case Mode.Menu when Match != null && !_hidden:
                     alpha = DemoUpdate(Time.deltaTime);
                     break;
                 case Mode.Live or Mode.Replay when Paused:

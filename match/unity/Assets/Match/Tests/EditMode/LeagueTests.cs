@@ -259,7 +259,7 @@ namespace HockeyGM.Game.Tests
                 ui.Screens.Go(Screens.Page.Final);
                 ui.Tick(0.1f);
                 StringAssert.Contains("not sent yet", ui.Root.Q<Label>(className: "league-note").text);
-                Assert.That(ui.Root.Q<Button>("League games"), Is.Not.Null);
+                Assert.That(ui.Root.Q<Button>("Website league"), Is.Not.Null);
                 ui.Screens.Leave();
                 Assert.That(app.League, Is.Null);
                 StringAssert.Contains("still to be sent", ui.Root.Q<Label>(className: "menu-status").text);

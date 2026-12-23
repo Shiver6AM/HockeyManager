@@ -3,6 +3,7 @@
     "rootNamespace": "HockeyGM.Game",
     "references": [
         "HockeyGM.Match",
+        "HockeyGM.Season",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],
