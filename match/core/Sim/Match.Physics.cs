@@ -139,8 +139,6 @@ namespace HockeyGM.Match.Sim
             var power = Math.Min(1, p.ActionAim.Length);
             var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
             if (spec.IsShot && spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
-            // A skill-stick shot is as hard as the stroke: a lazy push is a soft one.
-            if (spec.IsShot && p.Intent.Has(IntentButtons.Stick)) speed *= 0.8 + 0.2 * Math.Min(1, p.BladeVelocity.Length / FullStroke);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
             var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1);

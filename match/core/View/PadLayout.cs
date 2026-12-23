@@ -136,8 +136,8 @@ namespace HockeyGM.Match.View
         }
 
         /// <summary>
-        /// While a pass is on its way to him, a fresh push of the right stick asks for the one-timer. Call it every frame with
-        /// how far the stick is pushed.
+        /// While a pass is on its way to him, a fresh push of the right stick asks for the one-timer: up, or back to wind up for it (to
+        /// the side is only handling). Call it every frame with how far up or back the stick is.
         /// </summary>
         public bool Swings(double push, bool receiving)
         {
