@@ -90,7 +90,7 @@ Shader "HockeyGM/Skin"
                 float3 hard = saturate(float3(b, b, b));
                 float3 dark = l.shadowAttenuation;
                 dark = lerp(dark, sqrt(dark), float3(0.55, 0.12, 0.05));
-                sum += s.albedo * lerp(hard, soft, 0.85) * lamp * dark;
+                sum += s.albedo * lerp(hard, soft, 0.72) * lamp * dark;
                 // from behind, through ears
                 sum += s.albedo * float3(0.75, 0.16, 0.07) * s.thin * s.thin * 0.45 * saturate(-a * 0.8 + 0.1) * lamp * lerp(l.shadowAttenuation, 1, 0.4);
                 float ndl = saturate(b);
@@ -138,8 +138,8 @@ Shader "HockeyGM/Skin"
                 s.thin = saturate(0.25 + ear);
                 float tzone = centre * smoothstep(0.42, 0.5, i.uv.y);
                 s.rough = lerp(0.66, 0.40, saturate(0.35 * tzone + 0.75 * _Sweat));
-                s.rough = lerp(lerp(s.rough, 0.42, mask.b), 0.85, hair * 0.7);
-                s.shine = (0.40 + 0.4 * mask.b + 0.9 * _Sweat) * i.open * (1 - 0.95 * hair);
+                s.rough = lerp(lerp(s.rough, 0.50, mask.b), 0.85, hair * 0.7);
+                s.shine = (0.55 + 0.1 * mask.b + 0.9 * _Sweat) * i.open * (1 - 0.95 * hair);
                 s.open = i.open;
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                 s.open *= GetScreenSpaceAmbientOcclusion(d.normalizedScreenSpaceUV).indirectAmbientOcclusion;

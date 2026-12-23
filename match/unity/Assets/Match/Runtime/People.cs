@@ -134,14 +134,14 @@ namespace HockeyGM.Game
                 }
             var weights = new BoneWeight[at.Length];
             var skin = name.StartsWith("Head");
-            for (var i = 0; i < at.Length; i++) weights[i] = skin ? OnNeck(at[i]) : name.StartsWith("Hair") || name.StartsWith("Beard") ? Hanging(at[i]) : new BoneWeight { boneIndex0 = 0, weight0 = 1 };
+            for (var i = 0; i < at.Length; i++) weights[i] = skin ? OnNeck(at[i]) : name.StartsWith("Hair") ? Hanging(at[i], 3) : name.StartsWith("Beard") ? Hanging(at[i], 4) : new BoneWeight { boneIndex0 = 0, weight0 = 1 };
             mesh.boneWeights = weights;
             mesh.bindposes = binds;
             mesh.RecalculateBounds();
             return Meshes[(name, lite)] = mesh;
         }
 
-        // Bones: 0 his head, 1 his neck, 2 his chest.
+        // Bones: 0 his head, 1 his neck, 2 his chest, 3 what swings his hair and 4 his beard (Sway).
         private static BoneWeight OnNeck(Vector3 p)
         {
             // The chin stays with the head; the throat under it goes with the neck, and the collar end of it with the chest.
@@ -151,11 +151,11 @@ namespace HockeyGM.Game
             return new BoneWeight { boneIndex0 = 0, weight0 = head, boneIndex1 = 1, weight1 = 1 - head - chest, boneIndex2 = 2, weight2 = chest };
         }
 
-        private static BoneWeight Hanging(Vector3 p)
+        private static BoneWeight Hanging(Vector3 p, int sway)
         {
-            // What hangs down over his collar lies on his chest and back, and goes partly with them.
-            var chest = 0.75f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.63f, 1.46f, p.y));
-            return new BoneWeight { boneIndex0 = 0, weight0 = 1 - chest, boneIndex1 = 2, weight1 = chest };
+            // What hangs down over his collar lies on his chest and back: it goes partly with them, and swings.
+            var low = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.65f, 1.46f, p.y));
+            return new BoneWeight { boneIndex0 = 0, weight0 = 1 - 0.95f * low, boneIndex1 = sway, weight1 = 0.72f * low, boneIndex2 = 2, weight2 = 0.23f * low };
         }
 
         public static Color Of(string hex)
@@ -173,6 +173,10 @@ namespace HockeyGM.Game
             private readonly Transform[] _bones;
             private readonly Matrix4x4[] _binds;
             private readonly bool _goalie;
+            private readonly Sway _hairSway, _beardSway;
+            private bool _hairHangs, _beardHangs;
+            private float _shut = -1, _glad;
+            private Vector2 _gaze;
             private readonly Dictionary<string, SkinnedMeshRenderer> _parts = new Dictionary<string, SkinnedMeshRenderer>();
             private readonly Material _skin, _eyes, _hair, _beard, _lashes;
             /// <summary>What he looks like, and what he has on his head.</summary>
@@ -181,6 +185,8 @@ namespace HockeyGM.Game
 
             public Head(Transform on, Transform[] bones, bool goalie)
             {
+                (_hairSway, _beardSway) = (new Sway("HairSway", on, bones[0], bones[2], new Vector3(0, 1.665f, -0.055f), 0.20f, -1), new Sway("BeardSway", on, bones[0], bones[2], new Vector3(0, 1.655f, 0.075f), 0.18f, 1));
+                bones = new[] { bones[0], bones[1], bones[2], _hairSway.Bone, _beardSway.Bone };
                 (_on, _bones, _goalie) = (on, bones, goalie);
                 _binds = Array.ConvertAll(bones, b => b.worldToLocalMatrix * on.localToWorldMatrix);
                 Material Of(string shader) => Mats.Of(shader) ?? new Material(Resources.Load<Material>("Materials/Solid"));
@@ -208,7 +214,7 @@ namespace HockeyGM.Game
             /// <summary>What shows up close, and what stands in for it from a distance.</summary>
             public (List<Renderer> Near, List<Renderer> Far) Wear(Look look, Hat hat)
             {
-                (Look, Under) = (look, hat);
+                (Look, Under, _shut, _glad) = (look, hat, -1, 0);
                 var (near, far) = (new List<Renderer>(), new List<Renderer>());
                 var keep = new HashSet<string>();
                 SkinnedMeshRenderer Part(string slot, string mesh, bool lite, Material m)
@@ -244,6 +250,7 @@ namespace HockeyGM.Game
                     far.Add(Part(model + " far", model, true, m));
                 }
                 var (hair, beard) = (Design(Match.Design.Look.Hairs, look.Hair), Design(Match.Design.Look.Beards, look.Beard));
+                (_hairHangs, _beardHangs) = (hair is "Flow" or "Long" or "Mullet" or "Wild", beard is "Big" or "Mountain");
                 if (hair != "") Grown("Hair" + hair + (hat == Hat.None ? "" : hat.ToString()), _hair);
                 if (beard != "") Grown("Beard" + beard + (hat == Hat.Mask ? "Mask" : ""), _beard);
                 foreach (var (slot, r) in _parts) if (!keep.Contains(slot)) r.gameObject.SetActive(false);
@@ -271,7 +278,7 @@ namespace HockeyGM.Game
                 var skin = Pick(Match.Design.Look.Skins, look.Skin);
                 var dark = Mathf.InverseLerp(3, 9, look.Skin);
                 _skin.SetColor("_BaseColor", skin);
-                _skin.SetFloat("_Even", Mathf.Lerp(1, 0.62f, dark));
+                _skin.SetFloat("_Even", look.Skin < 3 ? 1.45f - 0.15f * look.Skin : Mathf.Lerp(1, 0.62f, dark)); // the fairer he is, the more of what's under it shows
                 _skin.SetFloat("_Flush", Mathf.Lerp(0.45f, 0.1f, dark));
                 var (top, face) = (Pick(Match.Design.Look.HairColours, look.HairColour), Pick(Match.Design.Look.HairColours, look.BeardColour));
                 _skin.SetColor("_HairColour", top);
@@ -296,8 +303,33 @@ namespace HockeyGM.Game
             /// <summary>His lids: 0 open, 1 shut.</summary>
             public void Blink(float shut)
             {
+                if (Mathf.Abs(shut - _shut) < 0.01f) return;
+                _shut = shut;
                 foreach (var slot in new[] { "Face", "Lashes" })
                     if (_parts.TryGetValue(slot, out var r) && r.sharedMesh.GetBlendShapeIndex("Blink") is >= 0 and var k) r.SetBlendShapeWeight(k, shut * 100);
+            }
+
+            /// <summary>0 as he is, 1 as glad as he gets: his cheeks up and his eyes narrowed over a grin.</summary>
+            public void Smile(float how)
+            {
+                if (Look == null || Mathf.Abs(how - _glad) < 0.02f || !_parts.TryGetValue("Face", out var r)) return;
+                _glad = how;
+                foreach (var (shape, by) in new[] { ("Corners", 1.5f), ("Mouth", 0.9f), ("Fold", 0.9f), ("Cheek", 0.35f), ("Lips", -0.4f) })
+                    if (r.sharedMesh.GetBlendShapeIndex(shape) is >= 0 and var k) r.SetBlendShapeWeight(k, 100 * ((float)Look.Face[Array.IndexOf(Match.Design.Look.Shapes, shape)] + by * how));
+            }
+
+            /// <summary>His neck and chest have been put where they go: let what hangs from his head catch up by this long.</summary>
+            public void Swing(float dt)
+            {
+                if (_hairHangs) _hairSway.Tick(dt);
+                if (_beardHangs) _beardSway.Tick(dt);
+            }
+
+            /// <summary>Turn his eyes to something: how far it is round and up from the way his head points, in degrees.</summary>
+            public void LookAt(float round, float up, float dt)
+            {
+                _gaze = Vector2.Lerp(_gaze, new Vector2(Mathf.Clamp(round / 40, -1, 1), Mathf.Clamp(up / 30, -1, 1)), 1 - Mathf.Exp(-22 * dt));
+                Gaze(_gaze);
             }
 
             /// <summary>Where he's looking, from straight ahead: across and up, -1 to 1.</summary>

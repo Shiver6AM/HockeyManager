@@ -156,13 +156,13 @@ def ear(p, f):
     rim = rope(q, [(3, .5, 6, 2.2), (0.5, 2.6, 16, 2.6), (6, 4.2, 28.5, 3.0), (17, 5.2, 31.5, 3.2), (27, 5.4, 22, 3.2), (29.5, 5.0, 8, 2.9), (26, 4.2, -8, 2.6), (19, 3.2, -20, 2.8)], 22)
     inner = rope(q, [(12, 3.0, 22, 1.6), (19, 4.6, 14, 2.6), (20.5, 5.4, 2, 2.9), (16.5, 5.2, -10, 2.8), (10.5, 5.0, -14.5, 2.9)], 14)
     lobe = ellipsoid(q, (10.0, 2.4, -22.5), (7.8, 3.2, 8.0))
-    tragus = ellipsoid(q, (1.0, 4.4, -5), (3.4, 2.7, 5.6))
+    tragus = rope(q, [(-3.5, .8, -1, 2.6), (0.2, 3.0, -4.5, 2.7), (-1.5, 1.4, -10, 2.4)], 10)
     d = smooth_min(plate, rim, 2.0)
     d = smooth_min(d, inner, 2.4)
     d = smooth_min(d, lobe, 5.0)
     bowl = ellipsoid(q, (8.8, 6.0, -3), (8.8, 5.0, 11.5))
     d = smooth_max(d, -bowl, 2.0)
-    d = smooth_min(d, tragus, 2.0)
+    d = smooth_min(d, tragus, 3.6)
     d = smooth_max(d, -ellipsoid(q, (24.4, 6.2, 9), (1.6, 2.4, 14)), 1.5)
     return d
 
@@ -194,9 +194,9 @@ def head(p, f=Face(), eyes=True, parts=None):
     # temples, a little hollow; the line the jaw makes; the hollow under the cheekbone
     d = smooth_max(d, -ellipsoid(q, (88 * f.wide, 62, 26), (21, 44, 40)), 28)
     d = smooth_min(d, rod(q, (51 * f.wide * f.jaw, 10, -66), (25 * f.jaw, 63, -101 - low), 7, 8), 22)
-    d = smooth_min(d, rod(q, (57 * f.wide, 10, -24), (50.5 * f.wide * f.jaw, 12, -68), 7, 7), 20)  # and the muscle up from its corner
+    d = smooth_min(d, rod(q, (57 * f.wide, 10, -24), (50.5 * f.wide * f.jaw, 12, -68), 6.5, 6.5), 28)  # and the muscle up from its corner
     d = smooth_min(d, rope(q, [(36 * f.wide, 70, -27, 7 * f.cheek), (49 * f.wide, 57.5, -22, 7.5 * f.cheek), (59 * f.wide, 38, -18, 6), (63 * f.wide, 16, -17, 5)], 10), 16)
-    d = smooth_max(d, -ellipsoid(q, (95 * f.wide, 72, -60), (28 - f.full, 50, 40)), 30)
+    d = smooth_max(d, -ellipsoid(q, (97 * f.wide, 74, -58), (27 - f.full, 52, 46)), 36)
     # the brow, heavier over the outside of the eye
     d = smooth_min(d, rope(q, [(4, 86.0, 15.5, 6.0), (17, 87.0, 17, 6.6 * f.brow), (32, 83.5, 18.5, 6.8 * f.brow), (44, 73.5, 15.5, 5.8 * f.brow), (50, 63.5, 7, 4.2)], 12), 9)
     # the sockets
@@ -236,13 +236,16 @@ def head(p, f=Face(), eyes=True, parts=None):
     zl = -72.5 - low * .5
     d = smooth_max(d, -rod(q, (0, 101.6, -54 - nl * .5), (0, 100.0, zl + 9.5), 2.3, 3.2), 3.5)  # under the nose
     full = f.lips * .78
-    top = rope(q, [(24.5 * m, 79.5, zl - 2.2, 1.0), (18.5 * m, 86.6, zl + .8, 2.9 * full), (9 * m, 92.4, zl + 3.6, 4.1 * full), (4.5, 94.3, zl + 4.8, 4.5 * full), (0, 94.3, zl + 3.2, 4.6 * full)], 14)
-    bottom = rope(q, [(24.0 * m, 79.5, zl - 3.0, 1.0), (17.5 * m, 86.0, zl - 4.4, 3.2 * full), (8 * m, 91.0, zl - 6.4, 5.2 * full), (0, 92.2, zl - 7.0, 5.7 * full)], 14)
+    # (The muzzle is round: a lip has to keep outside it all the way to the corner, or only its middle shows and he's blowing a kiss.)
+    top = rope(q, [(26.0 * m, 83.4, zl - 1.6, 1.2), (19.5 * m, 87.6, zl + .6, 3.1 * full), (11 * m, 91.6, zl + 2.7, 3.9 * full), (4.5, 93.4, zl + 3.9, 4.1 * full), (0, 93.3, zl + 2.9, 4.2 * full)], 14)
+    bottom = rope(q, [(25.5 * m, 83.0, zl - 2.4, 1.2), (18.5 * m, 86.8, zl - 4.0, 3.5 * full), (9 * m, 90.8, zl - 6.0, 5.2 * full), (0, 91.8, zl - 6.6, 5.6 * full)], 14)
     d = smooth_min(d, top, 3.4)
     d = smooth_min(d, bottom, 4.2)
-    seam = rope(q, [(24.5 * m, 85.5, zl - 2.6, .2), (18 * m, 91.8, zl - .6, .5), (10 * m, 97.0, zl - .5, .8), (4, 98.8, zl - 1.4, .9), (0, 98.6, zl - 2.0, .9)], 14)
+    seam = rope(q, [(27.0 * m, 86.0, zl - 1.8, .3), (19 * m, 91.6, zl - .8, .5), (10 * m, 96.2, zl - .9, .7), (4, 97.9, zl - 1.5, .8), (0, 97.7, zl - 1.9, .8)], 14)
     d = smooth_max(d, -seam, 2.2)
-    d = smooth_max(d, -ellipsoid(q, (27.0 * m, 92.0, zl - 3.0), (2.4, 3.4, 3.2)), 8)  # the corners, tucked in
+    d = smooth_max(d, -ellipsoid(q, (28.5 * m, 90.5, zl - 2.2), (1.9, 2.6, 2.4)), 6)  # the corners, tucked in
+    # the fold from the wing of the nose out past the corner of the mouth
+    d = smooth_max(d, -rope(q, [(22.5 * w, 90.0, -46 - nl, .2), (26, 88.0, -54, .5), (31, 84.0, -63, .7), (34.5, 79.5, -73, .3)], 10), 5.5)
 
     # ---- the eyes
     ex, ey, ez = EYE
@@ -318,7 +321,7 @@ def paint(p, f, parts):
         nonlocal c
         c = c * (1 - how[..., None]) + np.array(to, np.float32) * how[..., None]
     red = (.60, .22, .15)
-    tint(red, .22 * np.exp(-((x - 40) / 17) ** 2 - ((z + 34) / 15) ** 2) * step(20, 50, y))
+    tint(red, .30 * np.exp(-((x - 40) / 18) ** 2 - ((z + 34) / 16) ** 2) * step(20, 50, y) * (1 + .8 * cells(p, 7, 8)).clip(0, 2))
     tint(red, .30 * np.exp(-(x / 15) ** 2 - ((z + 38) / 12) ** 2) * step(92, 104, y))
     tint(red, .32 * step(3, -.5, parts["ear"]))
     tint(red, .20 * np.exp(-(x / 16) ** 2 - ((z + 104) / 10) ** 2) * step(70, 85, y))
@@ -326,11 +329,14 @@ def paint(p, f, parts):
     tint((.40, .20, .17), .45 * np.exp(-((x - 30) / 14) ** 2 - ((z + 11) / 5.5) ** 2) * step(66, 78, y))  # under the eyes
     tint((.42, .19, .15), .40 * step(4, .5, parts["lids"]) * step(60, 75, y))
     zl = -72.5 - f.long * .5
-    lip = step(1.5, .2, parts["lips"]) * step(79, 85, y) * step(26 * f.mouth, 21 * f.mouth, x)
-    tint((.42, .135, .115), .72 * lip)
+    lip = step(2.6, .9, parts["lips"]) * step(76, 82, y) * step(27.5 * f.mouth, 24 * f.mouth, x)
+    tint((.43, .185, .145), .60 * lip)
     tint((.16, .035, .03), .75 * lip * bump((z - zl + 1.0) / 2.0))
     tint((.20, .05, .04), .8 * step(1.0, -2.0, parts["hole"]))
     blot = .5 * cells(p, 14, 1) + .3 * cells(p, 6, 2) + .2 * cells(p, 2.5, 3)
+    # blood near the surface comes and goes over a few millimetres, and more over the cheeks, chin and throat than the brow
+    flush = .6 * cells(p, 9, 5) + .4 * cells(p, 3.2, 6)
+    c = c * (1 - .20 * (np.clip(flush, -.2, 1) * step(45, -5, z))[..., None] * np.array([.10, 1.0, .95], np.float32))
     c = c * (1 + .17 * blot[..., None] * np.array([.6, 1.1, 1.2], np.float32))
     return np.clip(c, 0, 1)
 
@@ -373,6 +379,12 @@ def _blink(p):
     return np.stack([0 * x, y * c + z * s - y, -y * s + z * c - z], -1)
 
 
+def _socket(p):
+    """1 at the eyeball and its lids, all moving as one, fading out by the bridge of the nose and the temple."""
+    r = np.sqrt((np.abs(p[0]) - EYE[0]) ** 2 + (p[1] - EYE[1]) ** 2 * .5 + (p[2] - EYE[2]) ** 2)
+    return step(38, 17, r) * step(3, 14, np.abs(p[0]))
+
+
 def _low(p):
     return step(-48, -112, p[2]) * step(-40, 20, p[1])
 
@@ -389,7 +401,7 @@ SHAPES = {
     "Bridge": lambda p: _y(p, gauss(p, (0, 100, -13), (9, 16, 12)) * 5.6),
     "Bent": lambda p: np.stack([gauss(p, (0, 104, -22), (15, 18, 20)) * 4, 0 * p[0], 0 * p[0]], -1),
     "Brow": lambda p: _y(p, gauss(p, (24, 90, 17), (24, 20, 9)) * 5.6),
-    "Lips": lambda p: _y(p, gauss(p, (0, 98, -72.5), (19, 14, 9)) * 3.0) + _z(p, gauss(p, (0, 98, -65), (19, 12, 6)) * 1.6 - gauss(p, (0, 96, -81), (18, 12, 6)) * 1.8),
+    "Lips": lambda p: _y(p, gauss(p, (0, 94, -73), (27, 16, 9)) * 2.2) + _z(p, gauss(p, (0, 94, -66.5), (24, 14, 5)) * 1.7 - gauss(p, (0, 94, -81), (23, 14, 6)) * 1.9),
     "Mouth": lambda p: _x(p, gauss(p, (24, 88, -73), (15, 16, 10)) * 5.5),
     "Cheek": lambda p: _x(p, gauss(p, (54, 48, -22), (22, 30, 15)) * 6.5) + _y(p, gauss(p, (46, 62, -22), (20, 24, 14)) * 2.5),
     "Full": lambda p: _x(p, gauss(p, (52, 48, -62), (26, 34, 28)) * 7.5) + _y(p, gauss(p, (18, 60, -122), (34, 34, 18)) * 7) + _z(p, gauss(p, (10, 45, -122), (34, 34, 16)) * -5),
@@ -397,6 +409,13 @@ SHAPES = {
     "Lids": lambda p: _blink(p) * .17,
     "BrowHigh": lambda p: _z(p, gauss(p, (28, 88, 21), (34, 20, 13)) * 4.0),
     "Slope": lambda p: _y(p, gauss(p, (0, 78, 62), (60, 34, 26)) * -6),
+    "Apart": lambda p: _x(p, _socket(p) * 2.6),
+    "Tilt": lambda p: _z(p, _socket(p) * np.clip(np.abs(p[0]) - EYE[0], -18, 18) * .11 * step(74, 84, p[1])),
+    "Corners": lambda p: _z(p, gauss(p, (27, 86, -75), (10, 16, 10)) * 2.6),
+    "MouthLow": lambda p: _z(p, gauss(p, (0, 94, -74), (36, 34, 16)) * -3.2),
+    "Fold": lambda p: _y(p, gauss(p, (27, 88, -57), (5, 14, 15)) * -1.7 + gauss(p, (36, 76, -44), (11, 18, 14)) * 1.8),
+    "Tip": lambda p: _z(p, gauss(p, (0, 107, -40), (13, 15, 13)) * 4.0),
+    "Bags": lambda p: _y(p, gauss(p, (31, 86, -14.5), (12, 12, 3.6)) * 1.5 - gauss(p, (31, 86, -21), (13, 12, 3.4)) * .9),
     "Blink": _blink,
 }
 

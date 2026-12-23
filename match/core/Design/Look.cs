@@ -16,7 +16,7 @@ namespace HockeyGM.Match.Design
         /// <summary>Skin from the fairest to the darkest.</summary>
         public static readonly (string Name, string Hex)[] Skins =
         {
-            ("Porcelain", "#DDB7A4"), ("Fair", "#D1A58D"), ("Ruddy", "#C9967E"), ("Light", "#C09071"), ("Tan", "#B08160"),
+            ("Porcelain", "#D3AB97"), ("Fair", "#CB9E86"), ("Ruddy", "#C9967E"), ("Light", "#C09071"), ("Tan", "#B08160"),
             ("Olive", "#AB7E5C"), ("Brown", "#8D6146"), ("Deep brown", "#775039"), ("Dark", "#634231"), ("Ebony", "#523629"),
         };
         public static readonly (string Name, string Hex)[] HairColours =
@@ -42,6 +42,7 @@ namespace HockeyGM.Match.Design
         public static readonly string[] Shapes =
         {
             "Wide", "Jaw", "Chin", "ChinWide", "Long", "Nose", "NoseWide", "NoseLong", "Bridge", "Bent", "Brow", "Lips", "Mouth", "Cheek", "Full", "Ears", "Lids", "BrowHigh", "Slope",
+            "Apart", "Tilt", "Corners", "MouthLow", "Fold", "Tip", "Bags",
         };
 
         public int Skin { get; set; }
@@ -152,6 +153,12 @@ namespace HockeyGM.Match.Design
             var (mouth, lips) = (Array.IndexOf(Shapes, "Mouth"), Array.IndexOf(Shapes, "Lips"));
             look.Face[mouth] = Math.Max(look.Face[mouth], -0.25);
             look.Face[lips] = Math.Min(look.Face[lips], look.Face[mouth] < 0.1 ? 0.1 : 0.7);
+            // Folds and bags come with the years.
+            foreach (var (shape, by) in new[] { ("Fold", 0.9), ("Bags", 0.8), ("Lids", -0.25) })
+            {
+                var i = Array.IndexOf(Shapes, shape);
+                look.Face[i] = Math.Round(Math.Clamp(look.Face[i] * 0.6 + by * (old * 1.3 - 0.25), -1, 1), 2);
+            }
             // Broken noses come with the job.
             look.Face[Array.IndexOf(Shapes, "Bent")] = d.Next() < 0.18 ? Math.Round((d.Next() < 0.5 ? -1 : 1) * (0.4 + 0.6 * d.Next()), 2) : 0;
             return look;

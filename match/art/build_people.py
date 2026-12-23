@@ -256,7 +256,7 @@ def eyes(out):
     away = np.cross(at[tris[:, 1]] - at[tris[:, 0]], at[tris[:, 2]] - at[tris[:, 0]])
     wrong = (away * normal[tris].sum(1)).sum(1) < 0
     tris[wrong] = tris[wrong][:, ::-1]
-    out.add("Eyes", at, normal, np.array(uv), np.array(c), np.tile([1.0, 0, 0], (len(at), 1)), tris)
+    out.add("Eyes", at, normal, np.array(uv), np.array(c), np.tile([1.0, 0, 0], (len(at), 1)), tris, bent(at.astype(f32), normal.astype(f32), ["Apart"]))
 
 
 # ---------------------------------------------------------------- what hair has to stay inside, and outside
@@ -673,7 +673,7 @@ def pictures(folder):
         H.head(k, eyes=False, parts=parts)
         colour = H.paint(k, H.Face(), parts)
         zl = -72.5
-        lips = H.step(1.2, .1, parts["lips"]) * H.step(79, 85, q[:, 1]) * H.step(32, 28, np.abs(q[:, 0]))
+        lips = H.step(2.6, .9, parts["lips"]) * H.step(76, 82, q[:, 1]) * H.step(29, 25.5, np.abs(q[:, 0]))
         x = np.abs(q[:, 0])
         tall = H.along(x, [7, 14, 30, 46, 55], [2.7, 3.6, 3.1, 2.1, .8])
         brow = H.step(1.25, .4, np.abs(q[:, 2] - H.brow_at(x)) / tall) * H.step(5, 10, x) * H.step(56, 49, x) * (q[:, 1] > 45)
@@ -698,7 +698,7 @@ def pictures(folder):
         net = 1 - np.abs(H.cells(k, 1.9, 22))
         lump = H.cells(k, 5, 23)
         oily = np.maximum(H.gauss(k, (0, 104, -36), (22, 30, 22)), H.gauss(k, (30, 80, -30), (20, 30, 18)))
-        h = .11 * pore * (.55 + oily) + .028 * net + .16 * lump + .35 * H.cells(k, 14, 27)
+        h = .15 * pore * (.55 + oily) + .040 * net + .16 * lump + .35 * H.cells(k, 14, 27)
         # creases: across the forehead, out from the eyes, down from the nose, and round the neck
         ax = np.abs(x)
         for z0, deep in ((38, .05), (50, .06), (61, .035)):
@@ -707,7 +707,7 @@ def pictures(folder):
             h = h - .05 * np.exp(-((z + 1 - (ax - 50) * tilt) / .8) ** 2) * H.step(49, 52, ax) * H.step(68, 58, ax) * (y > 20)
         for z0 in (-138, -158):
             h = h - .14 * np.exp(-((z - z0 - .10 * y) / 1.6) ** 2) * H.step(-20, 10, y)
-        lip = H.step(1.0, 0, near[rows, :, 1]) * H.step(79, 85, y) * H.step(29, 25, ax)
+        lip = H.step(2.2, 1.0, near[rows, :, 1]) * H.step(76, 82, y) * H.step(29, 25, ax)
         groove = H.cells([x * 1.0, 0 * y, z * .12], .9, 25)
         return h * (1 - lip) + lip * .09 * groove
     height = by_rows(texture)
