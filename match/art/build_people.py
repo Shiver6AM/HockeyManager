@@ -41,6 +41,21 @@ def unit(v):
 
 # ---------------------------------------------------------------- the head
 
+def stout(at):
+    """A hockey player's neck: an eighth thicker than those of the men who were scanned, from under the jaw and the ears down, and
+    thicker still at the sides toward the collar, where it runs out into his shoulders."""
+    x, y, z = at[:, 0], at[:, 1] + 14, at[:, 2]
+    # Under the chin it starts lower than behind his ears.
+    top = -92 - 26 * ease(10, -55, y)
+    w = ease(top, top - 34, z)
+    low = ease(-128, -190, z)
+    side = np.abs(np.sin(np.arctan2(x, y)))
+    out = at.copy()
+    out[:, 0] = x * (1 + w * (.13 + .20 * low * side))
+    out[:, 1] = y * (1 + w * (.09 + .10 * low)) - 14
+    return out.astype(at.dtype)
+
+
 def shouldered(at, faces):
     """The scan's neck ends in a ragged edge, inside a collar wider than it. Spread the last three centimetres out and down to his shoulders,
     under the shirt, so that looking down his collar there's no end to him."""
@@ -66,7 +81,7 @@ class Skull:
     grid = d["far"].reshape(n).astype(f32) / 100
     area = np.linalg.norm(np.cross(at[faces[:, 1]] - at[faces[:, 0]], at[faces[:, 2]] - at[faces[:, 0]]), axis=1) / 2
     fit = np.linalg.lstsq(np.concatenate([at, np.ones((len(at), 1))], 1)[::7], neutral[::7], rcond=None)[0]
-    at = shouldered(at, faces)
+    at = shouldered(stout(at), faces)
     tree = BVHTree.FromPolygons([Vector(p) for p in at.tolist()], faces.tolist())
 
     @classmethod
