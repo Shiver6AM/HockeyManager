@@ -31,6 +31,13 @@ namespace HockeyGM.Season
     /// </summary>
     public static class Calendar
     {
+        /// <summary>The date of a day of the season: the first is the first Tuesday of October.</summary>
+        public static DateTime DateOf(double season, double day)
+        {
+            var october = new DateTime((int)season, 10, 1);
+            return october.AddDays((2 - (int)october.DayOfWeek + 7) % 7 + (int)day);
+        }
+
         /// <summary>"Regular season · deadline in 3d", "Free agency · day 4 of 10".</summary>
         public static string Label(League league, double now)
         {

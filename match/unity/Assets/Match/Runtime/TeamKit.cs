@@ -109,17 +109,23 @@ namespace HockeyGM.Game
             return Logos[key] = Picture(LogoSheet(d, alt && d.Alt != null ? d.Alt : d.Logo, 256, "#f4f6fa"), "Logo");
         }
 
-        public static Raster LogoSheet(TeamDesign d, List<DesignLayer> layers, int size, string? edge)
+        public static Raster LogoSheet(TeamDesign d, List<DesignLayer> layers, int size, string? edge) => LogoPainter(d, layers, size, edge)();
+
+        /// <summary>A logo drawn, and still to be painted: that part takes longer, and can be done on another thread.</summary>
+        public static Func<Raster> LogoPainter(TeamDesign d, List<DesignLayer> layers, int size, string? edge)
         {
             var artist = new Artist(Parts, d.Palette);
             var logo = artist.Logo(layers);
             var sheet = new Drawing(100, 100);
             if (edge != null) sheet.Items.AddRange(artist.Around(logo.Items, new DesignLine { Color = edge, Width = 1.5 }));
             sheet.Items.AddRange(logo.Items);
-            var r = new Raster(size, size);
-            var margin = size * 0.035;
-            r.Draw(sheet, margin, margin, size - 2 * margin, size - 2 * margin, (int)Math.Ceiling(margin));
-            return r;
+            return () =>
+            {
+                var r = new Raster(size, size);
+                var margin = size * 0.035;
+                r.Draw(sheet, margin, margin, size - 2 * margin, size - 2 * margin, (int)Math.Ceiling(margin));
+                return r;
+            };
         }
 
         /// <summary>To the graphics card: rows bottom up, smaller copies for the distance.</summary>

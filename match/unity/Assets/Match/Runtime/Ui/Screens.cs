@@ -3,12 +3,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using HockeyGM.Game.Gm;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Design;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.Sound;
 using HockeyGM.Match.View;
+using HockeyGM.Season;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace HockeyGM.Game
@@ -23,6 +27,8 @@ namespace HockeyGM.Game
         {
             None,
             Main,
+            Leagues,
+            Season,
             Matchup,
             League,
             Design,
@@ -45,6 +51,12 @@ namespace HockeyGM.Game
         /// <summary>Where the final screen says how sending a league's result is going.</summary>
         private Label? _sending;
         private Studio? _studio;
+        /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
+        private readonly SaveFolder? _saves;
+        private LeaguesScreen? _leagues;
+        /// <summary>The last league that was open, being saved.</summary>
+        private Task _closing = Task.CompletedTask;
+        private LocalLeague? _league;
         private readonly Stack<Page> _back = new Stack<Page>();
         private readonly List<(Button Button, float Speed)> _speeds = new List<(Button, float)>();
         private readonly Label _time;
@@ -53,8 +65,9 @@ namespace HockeyGM.Game
 
         public Page Open { get; private set; } = Page.None;
 
-        public Screens(VisualElement parent, MatchApp app, Teams teams, LeagueAccount account)
+        public Screens(VisualElement parent, MatchApp app, Teams teams, LeagueAccount account, SaveFolder? saves = null)
         {
+            _saves = saves;
             _account = account;
             _app = app;
             _teams = teams;
@@ -98,8 +111,25 @@ namespace HockeyGM.Game
             if (by == Vector2.zero || by.y == 0 && from.parent.ClassListContains("segments")) return; // (a setting changes its own)
             e.StopPropagation();
             _root.focusController?.IgnoreEvent(e);
-            Next(from.worldBound, _root.Query<Button>().Where(b => b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
-                .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList(), by)?.Focus();
+            var others = Scope.Query<Button>().Where(b => b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
+                .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList();
+            (Open == Page.Season ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
+        }
+
+        /// <summary>What the arrows go round: the screen, or what's open on top of a league's page.</summary>
+        private VisualElement Scope => Open == Page.Season && Season != null ? Season.Scope : _root;
+
+        /// <summary>
+        /// The button a step lands on where there are columns side by side: the nearest that way in line with this one, and
+        /// only then the nearest of the rest that way.
+        /// </summary>
+        public static T? Across<T>(Rect from, IReadOnlyList<(T Button, Rect At, bool Main)> others, Vector2 by) where T : class
+        {
+            var side = by.y == 0;
+            float Gap(Rect r) => side ? by.x > 0 ? r.xMin - from.xMax : from.xMin - r.xMax : by.y > 0 ? r.yMin - from.yMax : from.yMin - r.yMax;
+            float Off(Rect r) => side ? Mathf.Max(0, r.yMin - from.yMax, from.yMin - r.yMax) : Mathf.Max(0, r.xMin - from.xMax, from.xMin - r.xMax);
+            return others.Where(o => Gap(o.At) > -2).OrderBy(o => Off(o.At) > 0 ? 1 : 0).ThenBy(o => Gap(o.At) + 2 * Off(o.At))
+                .ThenBy(o => (o.At.center - from.center).sqrMagnitude).FirstOrDefault().Button;
         }
 
         /// <summary>The button a step from here lands on, if there's one that way. Up and down go round from the last row to the first.</summary>
@@ -121,6 +151,7 @@ namespace HockeyGM.Game
         {
             _prompted = "";
             if (Open == Page.Controls || Open == Page.Settings) Draw(Open); // they say what the buttons do
+            if (Open == Page.Season) Season?.Redevice();
         }
 
         /// <summary>
@@ -130,19 +161,31 @@ namespace HockeyGM.Game
         public bool PadIn(float scroll, float dt)
         {
             if (Open == Page.None) return false;
-            if (Mathf.Abs(scroll) > 0.2f && _root.Q<ScrollView>() is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
+            if (Mathf.Abs(scroll) > 0.2f && (Open == Page.Season ? Season?.Scrolls : _root.Q<ScrollView>()) is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
             if (Time.unscaledTime < _settle) return false;
-            if (_studio == null && _root.focusController is { } focus && !(focus.focusedElement is VisualElement on && _root.Contains(on))) FocusFirst();
+            if (_studio == null && _root.focusController is { } focus && !(focus.focusedElement is VisualElement on && Scope.Contains(on))) FocusFirst();
             return true;
         }
 
-        private void FocusFirst(string? name = null) => ((name == null ? null : _root.Q<Button>(name)) ?? _root.Q<Button>(className: "first") ?? _root.Q<Button>())?.Focus();
+        private void FocusFirst(string? name = null)
+        {
+            if (Open == Page.Season && Season is { Drawn: false }) return; // (it finds its own place when it's there)
+            // (On a league's page, that's the page's own first thing, not the bar over it.)
+            if (name == null && Open == Page.Season && (Season!.Main?.Query<Button>(className: "first").Where(b => b.focusable).First() ?? Season.Main?.Query<Button>().Where(b => b.focusable).First()) is { } main)
+            {
+                main.Focus();
+                return;
+            }
+            var at = Scope;
+            ((name == null ? null : at.Q<Button>(name)) ?? at.Query<Button>(className: "first").Where(b => b.focusable).First() ?? at.Query<Button>().Where(b => b.focusable).First())?.Focus();
+        }
 
         /// <summary>The row of buttons along the bottom, for whoever has a gamepad.</summary>
         private void Prompts()
         {
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
-            var what = Device.Pad && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony}" : "none";
+            // (A league's pages have a bar of their own.)
+            var what = Device.Pad && Open != Page.Season && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony}" : "none";
             if (what == _prompted) return;
             _prompted = what;
             _prompts.Clear();
@@ -175,6 +218,8 @@ namespace HockeyGM.Game
         public void Update(float dt)
         {
             _studio?.Update(dt);
+            _leagues?.Update();
+            if (Open == Page.Season) Season?.Update(dt);
             Prompts();
             if (_sending != null)
             {
@@ -200,6 +245,11 @@ namespace HockeyGM.Game
                     Go(Page.Pause);
                     break;
                 case Page.Main:
+                    break;
+                case Page.Leagues when _leagues!.Escape():
+                    break;
+                case Page.Season when Season != null:
+                    Season.Escape();
                     break;
                 case Page.Pause:
                     Close();
@@ -266,13 +316,17 @@ namespace HockeyGM.Game
             }
             Open = page;
             _sending = null;
+            _leagues = null;
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
-            _app.Paused = page == Page.Design || (page != Page.None && _app.Current != MatchApp.Mode.Menu);
+            _app.Hidden = page == Page.Season;
+            _app.Paused = page is Page.Design or Page.Season || (page != Page.None && _app.Current != MatchApp.Mode.Menu);
             switch (page)
             {
                 case Page.Main: Main(); break;
+                case Page.Leagues: _leagues = new LeaguesScreen(Panel("LEAGUES", "panel wide"), _saves!, _closing, Enter, Back); break;
+                case Page.Season: _root.Add(Season!.Root); break;
                 case Page.Matchup: Matchup(); break;
                 case Page.League: _ = new LeagueScreen(Panel("LEAGUE GAME", "panel wide"), _app, _account, Back, Close); break;
                 case Page.Design: DesignTeam(); break;
@@ -287,7 +341,7 @@ namespace HockeyGM.Game
             // So the keyboard and a pad can work it at once.
             var waits = Device.Pad && page is Page.Intermission or Page.Final;
             _settle = waits ? Time.unscaledTime + 0.8f : 0;
-            _root.schedule.Execute(() => FocusFirst(at)).ExecuteLater(waits ? 800 : 0);
+            if (page is not (Page.Leagues or Page.Season)) _root.schedule.Execute(() => FocusFirst(at)).ExecuteLater(waits ? 800 : 0);
         }
 
         private VisualElement Panel(string title, string classes = "panel")
@@ -303,9 +357,15 @@ namespace HockeyGM.Game
         {
             var p = _root.Box("menu");
             p.Text("HOCKEY GM", "logo");
-            p.Text("Playable match", "logo-sub");
-            p.Press("Play a game", () => Go(Page.Matchup), "menu-button first");
-            p.Press("League game", () => Go(Page.League), "menu-button");
+            p.Text("Run a team. Play its games.", "logo-sub");
+            var first = " first";
+            if (_saves != null)
+            {
+                p.Press("Leagues", () => Go(Page.Leagues), "menu-button first");
+                first = "";
+            }
+            p.Press("Play a game", () => Go(Page.Matchup), "menu-button" + first);
+            p.Press("Website league", () => Go(Page.League), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
@@ -314,7 +374,62 @@ namespace HockeyGM.Game
             if (Site.Here != null) p.Press("Back to the website", Site.Leave, "menu-button");
             else if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
-            else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open League game to send it.", "menu-status");
+            else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open Website league to send it.", "menu-status");
+        }
+
+        // ------------------------------------------------------------------ a solo league
+
+        /// <summary>The league that's open, with its pages. It stays open while its games are played.</summary>
+        public LeagueView? Season { get; private set; }
+
+        /// <summary>Into a league: its first page, or choosing a team if it has none yet.</summary>
+        public void Enter(LocalLeague league)
+        {
+            _league = league;
+            Season = new LeagueView(league, Exit, () => Go(Page.Settings));
+            _back.Clear();
+            _back.Push(Page.Main);
+            Draw(Page.Season);
+        }
+
+        /// <summary>Close the league that's open and go back to the list of them. It saves on the way.</summary>
+        public void Exit()
+        {
+            Shut();
+            _back.Clear();
+            _back.Push(Page.Main);
+            Draw(Page.Leagues);
+        }
+
+        private void Shut()
+        {
+            Season?.Close();
+            Season = null;
+            if (_league != null) _closing = _league.Close();
+            _league = null;
+        }
+
+        /// <summary>The game is closing: see the league safely onto the disk first.</summary>
+        public void Quit()
+        {
+            Shut();
+            try
+            {
+                _closing.Wait(10000);
+            }
+            catch (AggregateException e)
+            {
+                Debug.LogException(e.GetBaseException());
+            }
+        }
+
+        /// <summary>How large the league's screens are drawn: the text size in the settings.</summary>
+        public float Scale => Open is Page.Leagues or Page.Season or Page.Settings ? Prefs.TextScale : 1;
+
+        /// <summary>A gamepad's shortcuts and the keyboard's, where there are any.</summary>
+        public void Shortcuts(Gamepad? pad, Keyboard? keys)
+        {
+            if (Open == Page.Season) Season?.Keys(pad, keys);
         }
 
         /// <summary>Start the game the settings ask for.</summary>
@@ -426,7 +541,9 @@ namespace HockeyGM.Game
 
         private void Settings()
         {
-            var p = Panel("SETTINGS");
+            var panel = Panel("SETTINGS");
+            var p = panel.Add(new ScrollView(ScrollViewMode.Vertical), "list settings").contentContainer;
+            if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);
             p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i => _app.View = (GameView)i);
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Mouse skill stick", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
@@ -454,7 +571,7 @@ namespace HockeyGM.Game
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
                 });
             p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
-            p.Box("foot").Press("Back", Back, "button first");
+            panel.Box("foot").Press("Back", Back, "button first");
         }
 
         public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };
@@ -580,7 +697,7 @@ namespace HockeyGM.Game
             });
             if (league && Site.Here != null) foot.Press("Back to the league", Site.Leave, "button main first");
             else if (league)
-                foot.Press("League games", () =>
+                foot.Press("Website league", () =>
                 {
                     Leave();
                     Go(Page.League);

@@ -23,6 +23,13 @@ namespace HockeyGM.Season
         Task<LeagueOverview> Overview();
         Task<List<TeamListing>> Teams();
 
+        Task<HomePage> Home();
+        Task<TeamPage> Team(string teamId);
+        /// <summary>Null if there's no such player (he's retired).</summary>
+        Task<PlayerInfo?> Player(string playerId);
+        /// <summary>Teams and players by name.</summary>
+        Task<SearchResults> Search(string text, int most = 12);
+
         /// <summary>Become a team's manager.</summary>
         Task ClaimTeam(string teamId);
         /// <summary>Hand the team back to the AI.</summary>

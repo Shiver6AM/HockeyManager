@@ -14,6 +14,9 @@ namespace HockeyGM.Game
     public static class Device
     {
         public static bool Pad { get; private set; }
+        /// <summary>The gamepad being played on, of all those plugged in.</summary>
+        public static Gamepad? Held { get; private set; }
+        public static Gamepad? Current => Held is { added: true } ? Held : Gamepad.current;
         /// <summary>A PlayStation pad: the same buttons in the same places, with other names.</summary>
         public static bool Sony { get; private set; }
         /// <summary>The pad in use was unplugged, or its batteries died. Whoever acts on it clears it.</summary>
@@ -40,7 +43,19 @@ namespace HockeyGM.Game
         {
             if (_frame == Time.frameCount) return;
             _frame = Time.frameCount;
-            var pad = Gamepad.current;
+            if (Held is { added: false })
+            {
+                // The one in his hands went. Another that's plugged in doesn't take over until someone picks it up.
+                Held = null;
+                if (Pad)
+                {
+                    Lost = true;
+                    Use(false);
+                }
+            }
+            // With two plugged in, the one being pressed is the one in use: some send a stream of tilts just lying there.
+            foreach (var g in Gamepad.all) if (Touched(g)) Held = g;
+            var pad = Held ?? Gamepad.current;
             if (!_begun) Use(pad != null, pad is DualShockGamepad);
             if (pad == null)
             {
@@ -49,8 +64,9 @@ namespace HockeyGM.Game
                 Use(false);
                 return;
             }
-            if (Keys(pad) != PadKeys.None || pad.leftStick.ReadValue().magnitude > 0.4f || pad.rightStick.ReadValue().magnitude > 0.4f)
+            if (Touched(pad))
             {
+                Held = pad;
                 Use(true, pad is DualShockGamepad);
                 return;
             }
@@ -60,6 +76,8 @@ namespace HockeyGM.Game
             if (Keyboard.current?.anyKey.wasPressedThisFrame == true || _nudged > Nudge
                 || mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.middleButton.wasPressedThisFrame)) Use(false);
         }
+
+        private static bool Touched(Gamepad p) => Keys(p) != PadKeys.None || p.leftStick.ReadValue().magnitude > 0.4f || p.rightStick.ReadValue().magnitude > 0.4f;
 
         /// <summary>The buttons that are down.</summary>
         public static PadKeys Keys(Gamepad p)
@@ -107,6 +125,7 @@ namespace HockeyGM.Game
             PadKeys.Right => "D-pad right",
             PadKeys.Left | PadKeys.Right => "D-pad",
             PadKeys.LB | PadKeys.RB => Sony ? "L1 R1" : "LB RB",
+            PadKeys.LT | PadKeys.RT => Sony ? "L2 R2" : "LT RT",
             PadKeys.Start => Sony ? "Options" : "Menu",
             PadKeys.Select => Sony ? "Share" : "View",
             _ => "",
@@ -125,7 +144,7 @@ namespace HockeyGM.Game
             if (!Device.Pad || !Prefs.Vibration) return;
             if (_left > 0) (low, high, seconds) = (Mathf.Max(low, _low), Mathf.Max(high, _high), Mathf.Max(seconds, _left));
             (_low, _high, _left) = (Mathf.Clamp01(low), Mathf.Clamp01(high), seconds);
-            _on = Gamepad.current;
+            _on = Device.Current;
             _on?.SetMotorSpeeds(_low, _high);
         }
 

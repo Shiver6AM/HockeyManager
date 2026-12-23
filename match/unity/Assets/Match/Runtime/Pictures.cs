@@ -182,7 +182,10 @@ namespace HockeyGM.Game
         public static bool CanChoose => true;
 
         /// <summary>Ask for a PNG or SVG file; null if they think better of it.</summary>
-        public static string? Choose()
+        public static string? Choose() => Choose("Pictures (PNG, SVG)\0*.png;*.svg\0\0", "Choose a picture for the mask");
+
+        /// <summary>Ask for a file, of the kinds in Windows' own list of them ("Name\0*.a;*.b\0\0").</summary>
+        public static string? Choose(string kinds, string title)
         {
             const int most = 2048;
             var name = Marshal.AllocHGlobal(most * 2);
@@ -191,7 +194,7 @@ namespace HockeyGM.Game
                 Marshal.WriteInt16(name, 0);
                 var o = new OpenFileName
                 {
-                    Owner = GetActiveWindow(), Filter = "Pictures (PNG, SVG)\0*.png;*.svg\0\0", File = name, MaxFile = most, Title = "Choose a picture for the mask",
+                    Owner = GetActiveWindow(), Filter = kinds, File = name, MaxFile = most, Title = title,
                     Flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x00000004, // Explorer's, the file and path must exist, stay in this folder, no read-only box
                 };
                 o.Size = Marshal.SizeOf(o);
@@ -205,6 +208,7 @@ namespace HockeyGM.Game
 #else
         public static bool CanChoose => false;
         public static string? Choose() => null;
+        public static string? Choose(string kinds, string title) => null;
 #endif
     }
 }

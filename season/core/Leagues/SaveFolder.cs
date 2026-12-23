@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace HockeyGM.Season
 {
@@ -31,6 +33,28 @@ namespace HockeyGM.Season
         {
             _path = path;
             _clock = clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+
+        /// <summary>
+        /// Do something slow with the folder (make a league, open one) on another thread. A league opened this way still raises
+        /// its events on the caller's thread.
+        /// </summary>
+        public Task<T> Away<T>(Func<SaveFolder, T> work)
+        {
+            var home = SynchronizationContext.Current;
+            return Task.Run(() =>
+            {
+                var here = SynchronizationContext.Current;
+                SynchronizationContext.SetSynchronizationContext(home);
+                try
+                {
+                    return work(this);
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(here);
+                }
+            });
         }
 
         /// <summary>Every league, the last one played first.</summary>
@@ -128,7 +152,7 @@ namespace HockeyGM.Season
             {
                 // A league that can't be kept isn't started: better to say so now than after an evening's play.
                 opened.WriteFirst();
-                System.Threading.Tasks.Task.Run(opened.Flush).GetAwaiter().GetResult();
+                Task.Run(opened.Flush).GetAwaiter().GetResult();
                 return opened;
             }
             catch

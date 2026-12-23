@@ -370,6 +370,15 @@ namespace HockeyGM.Season
             };
         });
 
+        public Task<HomePage> Home() => Read(league => HomePage.Of(league, Mine(league)));
+
+        public Task<TeamPage> Team(string teamId) => Read(league =>
+            TeamPage.Of(league, league.Teams.TryGet(teamId, out var team) ? team : throw new InvalidOperationException("No such team"), Mine(league)));
+
+        public Task<PlayerInfo?> Player(string playerId) => Read(league => league.Players.TryGet(playerId, out var p) ? Memo.Within(() => PlayerInfo.Seen(league, p, Mine(league))) : null);
+
+        public Task<SearchResults> Search(string text, int most = 12) => Read(league => SearchResults.Of(league, text, Mine(league), most));
+
         /// <summary>A game's box score. Null if it hasn't been played, or was played before the league was brought from the website.</summary>
         public Task<BoxScore?> BoxScore(double season, double gameId) => Held(() =>
         {

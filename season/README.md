@@ -100,3 +100,31 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   the AI takes any other that had a manager. The site's box scores stay behind.
 - **`Notices` and `Calendar`** are the server's `advance.ts` notices and `stageLabel`, and are compared with them, step by
   step, in `ReferenceYears`.
+
+**S5, the frame and the first two screens.** In `match/unity/Assets/Match/Runtime/Gm`, styled by `Resources/UI/League.uss`.
+
+- **What a page shows** comes from `core/Leagues/Pages.cs`: `ILeague.Home`, `Team`, `Player` and `Search` give copies, worked out
+  on another thread. Nothing hidden goes in them. A ceiling is the player's own scouts' read, and a draft prospect they haven't
+  watched has no ratings at all (`Scouted`). `npm run season:check` compares what's shown for every player with the website's.
+- **`LeagueView`** is the frame: the rail of pages, a bar along the bottom (a gamepad's buttons and what they do, or things to press
+  with a mouse: moving the league on, the inbox, search), a player's card at the side, and where you've been, for Back. Pages still
+  to come are faint in the rail.
+- **`Room`** is the club's own dressing room behind the pages: its colour, its crest on the carpet, its sweaters with their names and
+  numbers, and who's next on the screen. `match/art/build_room.py` built and lit it once in Blender, in layers; `Room` paints what a
+  club changes on another thread and `Room.shader` adds the layers up, about half a second for one it hasn't shown yet. A page asks
+  for one with `LeaguePage.Room`. **`Faceoff`** takes the two players' pictures for the day of a game. **`Numbers`** is who wears what.
+- **A page** is a `LeaguePage`: it asks for its data, and draws it, full width, in a column beside the room, or over the whole
+  screen (`Shape`). `HomeScreen` and `TeamScreen` are the two the design is agreed
+  on; `PickTeamScreen` is the choice of a team. To add one, give it a line in `LeagueView.Rail`.
+- **`DataTable`** is every table: columns that sort, drop out when it's narrow, and rows that open something. A team is three of them
+  joined, forwards, defence and goalies, and everyone on the main roster is on one screen.
+- **The look:** flat dark panels and plain type (Barlow Condensed, open licence, beside the font) on the room, one light bar for what's
+  chosen, and amber only for what needs seeing to: someone hurt, a contract in its last year, a team over the cap.
+- **Mouse, keyboard or gamepad.** A step keeps to its column (`Screens.Across`), the shoulder buttons go from page to page, the
+  triggers from view to view, the right stick sorts a table (across by another column, pressed the other way up), Y moves the league
+  on and X opens the inbox. Ctrl+F searches. Settings has four text sizes.
+- **`LeaguesScreen`** lists the leagues on this computer: new, open, rename, copy, delete, and bring one from the website. New
+  leagues start on opening night until the summer has its pages (S7).
+
+**Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
+play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

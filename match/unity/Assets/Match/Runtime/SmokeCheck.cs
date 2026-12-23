@@ -50,7 +50,7 @@ namespace HockeyGM.Game
             Directory.CreateDirectory(_dir);
             _app.RecordTo = _dir;
             yield return new WaitForSeconds(2);
-            yield return Click("League game");
+            yield return Click("Website league");
             Expect(_ui.Screens.Open == Screens.Page.League, "the league screen");
             yield return Picture("league-sign-in");
             _ui.Root.Q<TextField>("website").value = website;
@@ -283,6 +283,57 @@ namespace HockeyGM.Game
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the gamepad's game");
         }
 
+        /// <summary>A league of one's own: made, a team taken over, looked round, moved on, and thrown away again.</summary>
+        private IEnumerator Manage()
+        {
+            IEnumerator Until(Func<bool> done, string what, float most = 60)
+            {
+                for (var t = 0f; t < most && !done(); t += Time.unscaledDeltaTime) yield return null;
+                Expect(done(), what);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            Gm.LeagueView? Season() => _ui.Screens.Season;
+            yield return Click("Leagues");
+            Expect(_ui.Screens.Open == Screens.Page.Leagues, "the leagues");
+            yield return Click("New league");
+            yield return Click("Make the league");
+            yield return Until(() => _ui.Root.Q<Button>("pick HAL") != null, "a choice of team in the new league");
+            yield return Picture("gm-choose");
+            yield return Click("pick HAL");
+            yield return Until(() => _ui.Root.Q<Button>("Manage this team") != null, "the team's page");
+            yield return Click("Manage this team");
+            yield return Until(() => Season()?.Overview?.MyTeam != null && Season()!.Page is Gm.HomeScreen, "the home page of a team of one's own");
+            yield return Picture("gm-home");
+            yield return Click("Sim 1 day");
+            yield return Until(() => Season()!.Overview!.Day > 0 && Season()!.League.Progress is not { Running: true }, "a day to be played");
+            yield return Click("My team");
+            yield return Until(() => _ui.Root.Q<Button>("Contracts") != null, "the team's players");
+            var size = Prefs.TextSize;
+            for (var i = 0; i < Prefs.TextNames.Length; i++)
+            {
+                Prefs.TextSize = i;
+                yield return Picture($"gm-team-{i}");
+            }
+            Prefs.TextSize = size;
+            yield return new WaitForSecondsRealtime(0.4f); // (the tables fit themselves to it)
+            var best = _ui.Root.Query<Button>(className: "opens").ToList().FirstOrDefault(b => b.ClassListContains("first"));
+            Expect(best != null, "a player to press");
+            if (best != null) yield return Click(best.name);
+            yield return Until(() => _ui.Root.Q<Button>("player after") != null, "the player's card");
+            yield return Picture("gm-player");
+            yield return Click("Close");
+            yield return Click("Leave league");
+            Expect(_ui.Screens.Open == Screens.Page.Leagues, "the leagues again");
+            string Named(string start) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name.StartsWith(start, StringComparison.Ordinal))?.name ?? start;
+            yield return Until(() => Named("open ") != "open ", "the league to be kept");
+            yield return Picture("gm-leagues");
+            yield return Click(Named("ask to delete "));
+            yield return Click(Named("delete "));
+            yield return Until(() => Named("open ") == "open ", "the league to be gone");
+            yield return Click("Back");
+            Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the leagues");
+        }
+
         private bool Mine() => _app.Match is { Phase: MatchPhase.Play } m && _app.Controlled >= 0 && m.Puck.Carrier == _app.Controlled;
 
         private void Expect(bool ok, string what)
@@ -393,6 +444,7 @@ namespace HockeyGM.Game
                 Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu");
             }
             yield return ByGamepad();
+            yield return Manage();
             yield return Design();
             yield return Click("Play a game");
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup");

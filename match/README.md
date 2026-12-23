@@ -460,7 +460,7 @@ Recordings made with 0.12.1 or earlier don't replay in this version.
 ## League games (stage 13, core 0.14.0)
 
 A manager plays his team's next scheduled game, and it counts. Since stage 15 that happens in the browser (next section). The
-Windows build can still do it, for checking: **League game**, the website's address, and a one-time code from `play.code`.
+Windows build can still do it, for checking: **Website league**, the website's address, and a one-time code from `play.code`.
 
 - **Opening a game holds the league.** Nobody can sim until the result is in or the time is up (3 hours unless the
   commissioner changes it); then the game is simmed as usual. Scheduled and all-ready advances wait and run afterwards,
@@ -566,7 +566,8 @@ From the owner's fifth playtest: the shooting was "completely janked". Seen fram
 
 ## Light, ice, cloth and the building (stage 15.14)
 
-Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files.
+Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files here (the only ones are the
+dressing room's, behind a league's pages: `match/art/room_pictures.py` and `build_room.py`, which say how to make them again).
 
 - **Shaders** (`Assets/Match/Resources/Shaders`, there so a build keeps them; `Mats.Of(name)`): `Gear` for anything worn and most hard things, `Ice`, `Crowd`, `Glass`. `Gear.MadeOf` in
   `PlayerModel.cs` is the table of what each piece is made of. Weaves, grain, folds and skate marks are worked out in `Feel.cs`. They're laid on in the rest pose, which `Editor/PlayerModels.cs`
