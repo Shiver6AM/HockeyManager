@@ -248,7 +248,8 @@ and tested headless (`core.tests/ControlTests`).
 | Left button | pass to the teammate nearest the cursor, or into space if nobody is near it; hold for a saucer | poke check; **held, the stick stays out in one hand** (stage 15.7) |
 | Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
 | **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
-| Space / Left Shift / Left Ctrl | body check / protect the puck / skate backward (now X, stage 15) | |
+| Space / Z / X | body check / protect the puck / skate backward | |
+| Left Shift (left stick click) | skate all out; it tires you (stage 15.13) | the same |
 | Q / E or Tab | call for the puck / switch player | |
 | C / B / R / F | stick lift / block / saucer pass / poke | |
 
@@ -270,7 +271,7 @@ right stick does the same (stage 15.12 has what else it does, and the gamepad's 
   or more it's a slap shot; a stroke from the backhand side is a backhand. The stroke's speed sets
   the shot's speed (80 to 100% of what he can do) and lift; a stroke toward the net goes where its
   line crosses the goal line, kept inside the posts. A slow sweep or a pull back never shoots.
-- *Protecting* (Shift): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
+- *Protecting* (Z): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
   For everyone, a poke can't reach a puck through the carrier's body: the stick catches the man.
 - *Calling for the puck* (Q): the AI carrier rethinks at once and values a pass to you a little
   more (`Decisions.CallBonus`). Over 12 test games a call gets the pass far more often than none.
@@ -520,6 +521,29 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Goalies who can be beaten, and players who look like players (stage 15.13, core 0.22.0)
+
+From the owner's fourth playtest: goalies turned round to look behind their net and slid along a rail, and players handled the puck as if nursing a wound.
+What the video and the reading showed, with links, is in `docs/hockey-motion-notes.md`.
+
+**Goalies** (`Match.Goalie.cs`, `Match.Saves.cs`, `GoalieGear.cs`; `npm run match -- goalies <setups> --goals` says where each goal went in and what he was doing)
+
+- **Puck behind the net:** he's against the post, facing the ice, and follows it with his head. He changes posts when it has clearly gone to the other side.
+- **Nothing is decided beforehand.** He sees a shot after a moment and reads it a little wrong; reflexes and positioning are how soon and how wrong. Then the puck hits him or it doesn't.
+- **A save costs him.** A leg kicked out has to be gathered before he can push or get up, and a push he has started he sees through, wherever the puck goes meanwhile.
+  So rebounds, passes across and fakes find him down, or off his spot.
+- **Alone with him** (`AI/Breakaway.cs`) a man shoots, or shows it on one side and takes it to the other.
+
+**Skaters** (`SkaterMotion.cs`)
+
+- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back.
+- **Hands.** The top hand has the knob, held like a sword; the bottom hand is halfway down, or swings. Two hands are the rule: one comes off for skating all out, or in his own end
+  to put his stick in a passing lane (`Physics/Grip.cs`). Pokes, shielding the puck and gloving one down are one-handed too. When an arm can't get to the shaft the hand slides up it.
+- **On the puck:** standing, a wide base with weight and hands going with it; at speed it's pushed out ahead with few touches. Without it he stands taller and looks around.
+- **Shots:** standing, drawn from behind the back foot, the top hand pushed away from the body so the stick bends, and finished with the stick level at the net. In stride he never stops
+  skating, and it's short and low. A one-timer waits with the blade up (`IntentButtons.Cocked`, for the picture only).
+- `HockeyGM > Pose gallery` has a strip for each.
+
 ## Built for a controller (stage 15.12, core 0.21.0)
 
 Matches are meant for a gamepad; the mouse and keyboard still work, and are what the manager's side of the game (and the team editor) is made for.
@@ -645,6 +669,8 @@ them, *Copy code* leaves them out, and the website's checks refuse them. The mas
 Skaters used to keep both hands on the stick all game. Coaches teach the opposite: only the top hand most of the time (faster, better balanced), and the
 second hand back on when he's in the play. `core/Physics/Grip.cs` decides it each tick, the same way for the AI and for people:
 
+*(The rule itself was changed in stage 15.13: two hands unless he's skating all out or reaching into a lane in his own end. What follows is how it was.)*
+
 - **Two hands:** near a loose puck, within 15 m of a teammate who has it (a pass may come), body to body or battling in front of his own net, handling the
   puck in traffic, and for every shot, pass, check, lift and faceoff.
 - **One hand:** poking; checking the carrier from a stick's length away or more, the blade held in the lane toward the puck; backchecking, covering and
@@ -728,7 +754,7 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Looking at it:** the menu HockeyGM > Pose gallery (or `-executeMethod HockeyGM.Game.Editor.PoseGallery.Shoot
   -gallery <folder>`) photographs every motion as a strip of moments.
 - **The check** (`PlayersMoveSmoothlyWithTheStickWhereTheCoreHasIt`, a minute of AI hockey): blade never off the
-  core's by 12 cm, a hand off the shaft in under 2% of frames (0.8%), no skate through the ice, and joints faster
+  core's by 12 cm (18 while the blade hops over a puck he's handling; not counted while he carries the stick his own way), a hand off the shaft in under 2% of frames, no skate through the ice, and joints faster
   than 12 m/s in under 0.05%.
 
 ## Interface and arena (stage 9.5)

@@ -84,6 +84,7 @@ namespace HockeyGM.Game
                 FlickHits = _now.FlickHits,
                 Backskate = On(PadActs.Backskate),
                 Protect = On(PadActs.Protect),
+                Hustle = On(PadActs.Hustle),
                 CallForPuck = On(PadActs.Call),
                 Shoot = On(PadActs.Shoot),
                 Pass = On(PadActs.Pass),
@@ -111,6 +112,9 @@ namespace HockeyGM.Game
             var r = new RawPad { Move = Vector2.ClampMagnitude(pad.leftStick.ReadValue(), 1), FlickHits = Layout.FlickHits };
             r.Acts = Layout.Read(Device.Keys(pad), Puck, out var pressed);
             SwitchPressed |= (pressed & PadActs.Switch) != 0;
+            // One click and he skates all out until the stick is eased off.
+            r.Acts &= ~PadActs.Hustle;
+            if (Layout.Hustles((pressed & PadActs.Hustle) != 0, r.Move.magnitude)) r.Acts |= PadActs.Hustle;
             var stick = Vector2.ClampMagnitude(pad.rightStick.ReadValue(), 1);
             if (Layout.Swings(stick.magnitude, Receiving)) r.Acts |= PadActs.Shoot;
             else if (stick.magnitude > 0.15f) (r.StickMode, r.Stick) = (true, stick);
@@ -135,7 +139,8 @@ namespace HockeyGM.Game
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) k.x -= 1;
                 if (k.sqrMagnitude > 0) r.Move = k.normalized;
                 Add(kb.spaceKey.isPressed, PadActs.Check);
-                Add(kb.leftShiftKey.isPressed, PadActs.Protect);
+                Add(kb.leftShiftKey.isPressed, PadActs.Hustle);
+                Add(kb.zKey.isPressed, PadActs.Protect);
                 // (Not Ctrl in a browser: Ctrl and W closes the page.)
                 Add(kb.xKey.isPressed || (Site.Here == null && kb.leftCtrlKey.isPressed), PadActs.Backskate);
                 Add(kb.qKey.isPressed, PadActs.Call);

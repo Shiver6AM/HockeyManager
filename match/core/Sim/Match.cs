@@ -193,7 +193,7 @@ namespace HockeyGM.Match.Sim
                     StepAction(p);
                     Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
                     p.IceTicks++;
-                    p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Setup.Skater?.Endurance ?? 60) / 200.0));
+                    p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Setup.Skater?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain));
                 }
                 else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * 1.0);
             }
@@ -214,7 +214,7 @@ namespace HockeyGM.Match.Sim
             {
                 if (!p.OnIce) continue;
                 Grip.Step(this, p);
-                Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) || !Reacted(p) ? null : loose, Puck.Carrier == p.Index, Puck.Velocity.XY, ReadsAhead(p), Grip.InTheLane(this, p));
+                Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) || !Reacted(p) ? null : loose, Puck.Carrier == p.Index, Puck.Velocity.XY, ReadsAhead(p), Grip.InTheLane(this, p), Puck.Carrier == p.Index ? Busy(p) : 0);
                 Sweep(p);
             }
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff

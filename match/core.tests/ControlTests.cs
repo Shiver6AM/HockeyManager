@@ -67,9 +67,17 @@ namespace HockeyGM.Match.Tests
             Assert.True(Vec2.Dot(off, f) > -0.5 * p.Reach, "not far behind him");
             Assert.True(off.Length >= Stick.BodyClearance - 0.01, "not through his body");
 
-            // Let go of the stick: back to the ready spot ahead on the forehand.
-            Drive(m, pad, p, new PadState(), 30);
-            Assert.True(Vec2.Distance(p.Blade, Stick.Target(p)) < 0.05);
+            // Let go of the stick: back in front of him, handling the puck from side to side.
+            var across = new System.Collections.Generic.List<double>();
+            for (var t = 0; t < 120; t++)
+            {
+                Drive(m, pad, p, new PadState(), 1);
+                off = p.Blade - p.Position;
+                if (t < 30) continue;
+                Assert.InRange(Vec2.Dot(off, f), 0.4 * p.Reach, 0.9 * p.Reach);
+                across.Add(Vec2.Dot(off, fore));
+            }
+            Assert.InRange(across.Max() - across.Min(), 0.10, 1.0);
         }
 
         [Fact]

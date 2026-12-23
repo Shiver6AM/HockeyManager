@@ -29,6 +29,18 @@ motions join. Where a line has no source it's marked as our own choice.
 - **Wrist shot.** The more the trunk first turns away from the net, the faster the shot
   ([Robbins et al.](https://informahealthcare.com/doi/abs/10.1080/02640414.2020.1853336)). So the shoulders wind and
   unwind; it isn't only the arms.
+- **What six situations look like on video** (stage 15.13):
+  - *Handling it standing still:* feet about twice shoulder width; trunk, hands and weight go with the puck; quick taps broken by one long reach
+    ([4 Stickhandling Drills](https://www.youtube.com/watch?v=lmXxo56t_8o)).
+  - *Handling it at speed:* mostly a quiet glide with the blade far out in front, and few touches ([NHL Super Slow Mo](https://www.youtube.com/watch?v=RS5MJt3-STQ)).
+  - *In the zone without it:* fairly upright, gliding, stick low to one side, head turning ([Crosby's First Shift](https://www.youtube.com/watch?v=9-NwFZhj5sw)).
+  - *Shooting standing still:* starts behind the back foot and ends with arms and stick level at the target, back leg stretched out behind
+    ([Wrist + Snap Shot demos](https://www.youtube.com/watch?v=7Odr0W21kLM)).
+  - *One-timer:* a wide base, the blade up above his head before the puck comes, a high finish ([Like Laine](https://www.youtube.com/watch?v=mNpCAwfhVPg)).
+  - *Shooting in stride:* no stop, a short low finish, and he keeps gliding ([Tim Turk](https://www.youtube.com/watch?v=iEivZGkDEgE)).
+  - Skating clips ([Skate Like McDavid](https://www.youtube.com/watch?v=Gv3FjI69mHU)) show all-out speed. Most of a shift isn't skated like that, so it's a motion of its own.
+- **Hands on the stick** (the owner): the top hand always has the knob, held like a sword. The bottom hand is halfway down the shaft to shoot, handle or await the puck, and comes
+  off for skating as hard as he can, or in the defensive zone to cut off a passing lane.
 - We found no phase times in milliseconds. Ours are `ActionSpec`'s windup, release and recovery.
 
 ## The goalie
@@ -43,6 +55,8 @@ motions join. Where a line has no source it's marked as our own choice.
 - **Pads in the butterfly.** The pad is a stiff board hung loosely on the leg: strapped at the calf and knee, tied by a toe lace, never fastened
   to the thigh. When he drops, the leg turns inside it, the pad rolls onto its inner edge and lies flat with its face to the shooter
   ([Goalie Monkey on strapping](https://www.goaliemonkey.com/learn/goalie-strapping-guide)).
+- **Behind the net.** He seals the post and follows the puck with his head, chest to the ice ([NHL.com](https://www.nhl.com/news/rvh-goalie-technique-under-microscope-318463586)).
+- **After a kick save** he brings the leg back under him before he can push or stand ([InGoal](https://ingoalmag.com/2020/04/06/pro-drills-tallas-luongo-and-reimer-proper-leg-recovery-moving-forward/)).
 - **RVH.** The post-side pad lies along the ice with the skate or shin on the post, the other leg is up on its edge to push, and he leans into the
   post with the short side sealed. It's for pucks below the goal line and tight to the net
   ([Goalie Monkey](https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal), [InGoal](https://ingoalmag.com/2018/06/29/how-sweden-invented-the-rvh/)).

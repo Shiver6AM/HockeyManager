@@ -30,6 +30,12 @@ namespace HockeyGM.Match.View
         public float HandOff;
         /// <summary>He has a hand up at a puck in the air.</summary>
         public bool Glove;
+        /// <summary>He's skating all out.</summary>
+        public bool Hustle;
+        /// <summary>His stick is held out in one hand for the puck, not just carried.</summary>
+        public bool Reaching;
+        /// <summary>Stick up behind him, waiting for a pass to hit first time.</summary>
+        public bool Cocked;
         /// <summary>He's shielding the puck.</summary>
         public bool Protecting;
         /// <summary>Goalies: stance, hands and edges.</summary>
@@ -109,6 +115,9 @@ namespace HockeyGM.Match.View
                     Glove = p.GloveTicks > 0,
                     Protecting = m.Puck.Carrier == i && p.Intent.Has(IntentButtons.Protect),
                     Keeper = p.Keeper,
+                    Hustle = Sim.Match.Hustling(p),
+                    Cocked = p.Action == ActionKind.None && p.DownTicks == 0 && p.Intent.Has(IntentButtons.Cocked),
+                    Reaching = p.Intent.Has(IntentButtons.Reach) || Grip.InTheLane(m, p) != null,
                 };
             }
         }

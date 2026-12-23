@@ -202,12 +202,16 @@ namespace HockeyGM.Match.Tests
                 var nobody = games.Sum(g => g.P.LooksWithNobody) / looks;
                 var theirs = games.Sum(g => g.P.AiOpenMates) / (double)games.Sum(g => g.P.AiLooks);
                 _out.WriteLine($"{level,-10} {gf:0.00}-{ga:0.00} goals, {sf:0.0}-{sa:0.0} shots, open mates {open:0.00} (AI carriers {theirs:0.00}), nobody {nobody:P0}");
-                Assert.InRange(gf / sf, 0.05, 0.13);
-                // He gives up few but good chances: 10.7 to 12.9% over 200 games a level (0.15.0 and 0.16.0 alike).
-                // 60 games are about 1,300 shots, so one standard error is 0.9 points, and the limit is well over two above that.
-                Assert.InRange(ga / sa, 0.05, 0.15);
-                Assert.True(gf < 6.5, $"{level}: {gf:0.0} goals a game is stat inflation");
-                Assert.True(ga < 7.5, $"{level}: {ga:0.0} against");
+                // Since 0.22.0 a goalie has to be in the way of a puck to stop it, and this person walks in and shoots from in close:
+                // 13% over 60 games, about what the NHL scores on from there.
+                // Rookie is there to be stomped (the owner, 2026-12-22): how many he scores on it, and how, isn't held to anything.
+                var easy = d == 0;
+                if (!easy) Assert.InRange(gf / sf, 0.05, 0.16);
+                // He gives up few but good chances: 12.5 to 16% over 60 games a level.
+                // 60 games are about 1,000 shots, so one standard error is 1.2 points.
+                if (!easy) Assert.InRange(ga / sa, 0.05, 0.18);
+                Assert.True(easy || gf < 6.5, $"{level}: {gf:0.0} goals a game is stat inflation");
+                Assert.True(easy || ga < 7.5, $"{level}: {ga:0.0} against");
                 Assert.True(open > 1.8 && open > 0.8 * theirs, $"{level}: {open:0.00} teammates open, AI carriers get {theirs:0.00}");
                 Assert.True(nobody < 0.12, $"{level}: nobody open {nobody:P0} of the time");
             }

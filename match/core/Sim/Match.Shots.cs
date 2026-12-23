@@ -34,8 +34,10 @@ namespace HockeyGM.Match.Sim
         public bool OnNet;
         /// <summary>Where it would cross the goal line: across (y) and up (z).</summary>
         public double TargetY, TargetZ;
-        /// <summary>Decided at release from quality and ratings: it beats the goalie.</summary>
-        public bool Beats;
+        /// <summary>The tick the goalie last had to start reading it from: its release, or a tip.</summary>
+        public int ReadFrom;
+        /// <summary>Seconds before he moves for it, and how far off he first reads it (across and up, metres). He corrects as it comes.</summary>
+        public double React, MisreadY, MisreadZ;
         public SaveKind Save;
         public bool Rebound;
         /// <summary>Chance it goes in, from <see cref="ShotQuality"/>.</summary>
@@ -57,7 +59,10 @@ namespace HockeyGM.Match.Sim
             w.Write(OnNet);
             w.Write(TargetY);
             w.Write(TargetZ);
-            w.Write(Beats);
+            w.Write(ReadFrom);
+            w.Write(React);
+            w.Write(MisreadY);
+            w.Write(MisreadZ);
             w.Write((byte)Save);
             w.Write(Rebound);
             w.Write(Chance);
@@ -76,7 +81,10 @@ namespace HockeyGM.Match.Sim
             OnNet = r.ReadBoolean();
             TargetY = r.ReadDouble();
             TargetZ = r.ReadDouble();
-            Beats = r.ReadBoolean();
+            ReadFrom = r.ReadInt32();
+            React = r.ReadDouble();
+            MisreadY = r.ReadDouble();
+            MisreadZ = r.ReadDouble();
             Save = (SaveKind)r.ReadByte();
             Rebound = r.ReadBoolean();
             Chance = r.ReadDouble();
@@ -107,7 +115,7 @@ namespace HockeyGM.Match.Sim
         {
             var q = Scale * (0.03 + 0.42 * DetMath.Exp(-distance / 4.5));
             q *= DetMath.Pow(Math.Max(0.25, DetMath.Cos(angle)), 0.7);
-            q *= DetMath.Pow(Math.Max(10, speed) / 36.0, 1.2);
+            q *= DetMath.Pow(Math.Max(10, speed) / 31.0, 1.2);
             q *= 1 + FirstScreen * Math.Min(1, screens) + SecondScreen * Math.Max(0, Math.Min(1, screens - 1));
             q *= 1 + Lateral * Math.Min(1, goalieOff / 1.2);
             if (rebound) q *= 1.8;
@@ -219,8 +227,11 @@ namespace HockeyGM.Match.Sim
             Judge(p, 1);
         }
 
-        /// <summary>Where the puck is heading now: on net or not, and if it is, does it beat the goalie?</summary>
-        private void Judge(PlayerState p, double better)
+        /// <summary>
+        /// Where the puck is heading now, and what the goalie makes of it: how soon he moves, and how well he reads where it's
+        /// going. Nothing here says whether it goes in. That's up to where he is, and what the puck hits.
+        /// </summary>
+        private void Judge(PlayerState p, double blur)
         {
             var net = NetAttackedBy(p.Side);
             // Where would it cross the goal line with nobody in the way?
@@ -242,23 +253,11 @@ namespace HockeyGM.Match.Sim
             }
 
             var goalie = GoalieFacing(p.Side);
-            if (!Shot.OnNet)
-            {
-                Shot.Beats = false;
-                Shot.Chance = 0;
-                return;
-            }
-            if (goalie == null)
-            {
-                Shot.Beats = true;
-                Shot.Chance = 1;
-                return;
-            }
-            var across = Crossing(goalie);
-            var (y, z) = across is (double, double, double) way ? (way.Item1, way.Item2) : (0.3, 0.3);
-            Shot.Chance = Math.Min(0.8, Chance(p, goalie) * better * Opening(GoalieGear.Gap(goalie, y, z)));
-            Shot.Beats = _rng.Chance(Shot.Chance);
-            Shot.Save = Shot.Beats ? SaveKind.None : SaveFor(y, z);
+            Shot.ReadFrom = Tick;
+            Shot.Save = SaveKind.None;
+            Shot.Chance = !Shot.OnNet ? 0 : goalie == null ? 1 : Chance(p, goalie);
+            if (goalie == null) return;
+            (Shot.React, Shot.MisreadY, Shot.MisreadZ) = ReadShot(p, goalie, blur);
         }
 
         // ------------------------------------------------------------------ tips
@@ -273,7 +272,7 @@ namespace HockeyGM.Match.Sim
         public const double TipWithin = 7;
         /// <summary>How often the worst hands get a piece of it, and what the best add.</summary>
         public const double TipBase = 0.12, TipHands = 0.36;
-        /// <summary>The goalie was set for the first shot: how much better the chance is than a clean one from there.</summary>
+        /// <summary>The goalie was set for the first shot: how much worse he reads one that changes direction in front of him.</summary>
         public const double TipSurprise = 1.7;
 
         /// <summary>How likely this man is to tip a shot going by: his hands and his eye for the play, better if he lives in front of the net, worse with a man on him.</summary>
@@ -360,8 +359,7 @@ namespace HockeyGM.Match.Sim
             chance *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeIce * Setup.Rules.Sliders.HomeIce;
             // Caught out of his net, he isn't stopping it.
             if (off > 2) chance = Math.Max(chance, Math.Min(0.95, (off - 2) * 0.6));
-            // Alone in a shootout he picks his moment and his move (the dekes and fakes the physics doesn't play):
-            // about a 30% attempt for an average shooter, as in the NHL, still ordered by the shot's quality
+            // Alone in a shootout he picks his moment and his move: about a 30% attempt for an average shooter, as in the NHL, still ordered by the shot's quality
             // (measured against the overall level, so a scoring slider doesn't change shootouts).
             return InShootout ? Math.Min(0.6, ShootoutBase + ShootoutScale * chance / ShotQuality.Scale) : chance;
         }
@@ -398,13 +396,10 @@ namespace HockeyGM.Match.Sim
             var n = net.GoalCentre;
             var d = puck - n;
             var u = Vec2.Dot(d, net.Facing);
-            if (u < 0.3)
-            {
-                // Behind or on the goal line: hug the post on that side.
-                return PostSpot(net, puck);
-            }
+            if (u < 0.3) return PostSpot(net, PostFor(g, net, puck)); // behind or on the goal line: hug the post on that side
             var dist = d.Length;
-            var depth = dist < 4 ? 0.4 + 0.1 * dist : dist < 15 ? 0.8 + 0.04 * (dist - 4) : 1.25 - 0.015 * Math.Min(20, dist - 15);
+            // Out to the top of his crease for a man in the slot, to take the net away; back on his line only for one right on top of him.
+            var depth = dist < 3.5 ? 0.30 + 0.20 * dist : dist < 16 ? 1.0 + 0.035 * (dist - 3.5) : 1.44 - 0.02 * Math.Min(20, dist - 16);
             return n + d / dist * depth;
         }
 
@@ -426,17 +421,6 @@ namespace HockeyGM.Match.Sim
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
                     Shot.Active = false;
                     return;
-                }
-            }
-            if (Shot.OnNet && !Shot.Beats && !Puck.InNet)
-            {
-                var g = GoalieFacing(Shot.Side);
-                if (g != null)
-                {
-                    // His gear has met it by the time it's level with his skates; if it slipped by, he gets a piece of it here.
-                    var net = RinkGeometry.Net(-AttackSign(g.Side));
-                    var at = Puck.Position.XY;
-                    if (Vec2.Dot(at - g.Position, Vec2.FromAngle(g.Facing)) < 0.05 || Vec2.Dot(at - net.GoalCentre, net.Facing) < 0.15) MakeSave(g);
                 }
             }
         }

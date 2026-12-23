@@ -40,6 +40,8 @@ namespace HockeyGM.Match.View
         public bool Lift;
         public bool Block;
         public bool Backskate;
+        /// <summary>Skate all out.</summary>
+        public bool Hustle;
         /// <summary>Shield the puck: slower, tighter, harder to poke.</summary>
         public bool Protect;
         /// <summary>Ask the AI carrier on your team to pass to you.</summary>
@@ -103,6 +105,7 @@ namespace HockeyGM.Match.View
             var hasPuck = m.Puck.Carrier == player;
             var buttons = IntentButtons.Direct;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;
+            if (pad.Hustle) buttons |= IntentButtons.Hustle;
             if (pad.Protect && hasPuck) buttons |= IntentButtons.Protect;
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
             if (pad.Shoot && hasPuck) buttons |= IntentButtons.Shoot;
@@ -168,6 +171,7 @@ namespace HockeyGM.Match.View
                 }
             }
             if (!pad.Shoot) _shootHeld = 0;
+            if (_swing > 0 && !hasPuck && Incoming(m, me)) buttons |= IntentButtons.Cocked;
 
             // Pass: fires on release, the hold picks a saucer. Without the puck the pass button pokes.
             if (pad.Pass) _passHeld++;
@@ -214,7 +218,7 @@ namespace HockeyGM.Match.View
             var s = stick.ClampLength(1);
             var f = Vec2.FromAngle(me.Facing);
             var side = new Vec2(-f.Y, f.X) * me.Hand;
-            var ready = new Vec2(0.55, 0.3);
+            var ready = new Vec2(Physics.Stick.ReadyAhead, Physics.Stick.ReadySide);
             var dir = new Vec2(Vec2.Dot(s, f), Vec2.Dot(s, side));
             return ready * (1 - s.Length) + dir;
         }

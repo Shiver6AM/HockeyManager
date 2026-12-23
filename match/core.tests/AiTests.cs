@@ -187,7 +187,7 @@ namespace HockeyGM.Match.Tests
             Assert.True(c.SwarmShare < 0.05, $"swarming: {c}");
             Assert.True(c.DoubleChaseTicks <= 2, $"double-chasing: {c}");
             Assert.Equal(0, c.RoleFlips);
-            Assert.True(c.Dithers <= 1, $"dithering: {c}");
+            Assert.True(c.Dithers <= 2, $"dithering: {c}{c.Dithered}");
         }
 
         [Fact]

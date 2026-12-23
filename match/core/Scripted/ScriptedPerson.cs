@@ -190,6 +190,7 @@ namespace HockeyGM.Match.Scripted
                 break;
             }
             _state.Move = way;
+            _state.Hustle = dist > 12 && space > 4;
             _state.Protect = space < 1.8;
         }
 
@@ -230,6 +231,7 @@ namespace HockeyGM.Match.Scripted
             else to = Ai.Brain(Side).Anchor(m, Ai.RoleOf(me.Index, Side), Ai.Loose, me);
             var d = to - me.Position;
             _state.Move = d.Length < 0.7 ? Vec2.Zero : d.Normalized() * Math.Min(1, d.Length / 3);
+            _state.Hustle = d.Length > 5 && me.Energy > 30 && (carrier == null || carrier.Side != Side);
         }
     }
 }

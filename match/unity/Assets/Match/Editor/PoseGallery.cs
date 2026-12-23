@@ -17,6 +17,8 @@ namespace HockeyGM.Game.Editor
     /// </summary>
     public static class PoseGallery
     {
+        /// <summary>Only the strips whose names have one of these words in them; all of them if there are none.</summary>
+        public static string[] Only = Array.Empty<string>();
         private const int Frames = 6, Wide = 300, High = 340;
 
         [MenuItem("HockeyGM/Pose gallery")]
@@ -41,8 +43,23 @@ namespace HockeyGM.Game.Editor
             cam.backgroundColor = new Color(0.6f, 0.65f, 0.7f);
             cam.fieldOfView = 30;
 
-            var ready = new Vector3(-0.42f, 0, 0.78f);
+            var ready = new Vector3(-(float)Stick.ReadySide, 0, (float)Stick.ReadyAhead) * 1.6f; // an ordinary reach
             MotionInput Skate(Vector3 v, Vector3 push, bool drive = true) => new MotionInput { Velocity = v, Push = push, Driving = drive, Blade = ready };
+            // Standing about with one hand on it, waiting for a pass with both, and moving the puck.
+            MotionInput Free(MotionInput i, bool all = false) { i.HandOff = 1; i.Hustle = all; return i; }
+            MotionInput Puck(MotionInput i, float t, float wide) { i.Carrying = true; i.Blade = new Vector3(-0.28f * 1.6f + wide * Mathf.Sin(t * 8.5f), 0, ready.z - 0.05f); return i; }
+            Strip(dir, "stand-easy", cam, false, 0.1f, _ => Free(Skate(Vector3.zero, Vector3.zero, false)));
+            Strip(dir, "stand-ready", cam, false, 0.1f, _ => Skate(Vector3.zero, Vector3.zero, false));
+            Strip(dir, "stand-handling", cam, false, 0.12f, t => Puck(Skate(Vector3.zero, Vector3.zero, false), t, 0.42f));
+            // His hands, close to, from in front and from the side of the one on the knob.
+            Strip(dir, "hands-easy", cam, false, 0.1f, _ => Free(Skate(Vector3.zero, Vector3.zero, false)), near: true);
+            Strip(dir, "hands-handling", cam, false, 0.12f, t => Puck(Skate(Vector3.zero, Vector3.zero, false), t, 0.42f), near: true);
+            Strip(dir, "skate-easy", cam, false, 0.25f, _ => Free(Skate(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 0.4f))));
+            Strip(dir, "skate-ready", cam, false, 0.25f, _ => Skate(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 0.4f)));
+            Strip(dir, "skate-handling", cam, false, 0.12f, t => { var i = Puck(Skate(new Vector3(0, 0, 5.5f), new Vector3(0, 0, 0.4f)), t * 0.7f, 0.2f); i.Blade.z += 0.12f; return i; });
+            Strip(dir, "sprint", cam, false, 0.12f, _ => Free(Skate(new Vector3(0, 0, 9), new Vector3(0, 0, 1.5f)), true));
+            Strip(dir, "sprint-start", cam, false, 0.10f, _ => Free(Skate(new Vector3(0, 0, 3), new Vector3(0, 0, 6)), true));
+            Strip(dir, "sprint-puck", cam, false, 0.12f, t => { var i = Puck(Free(Skate(new Vector3(0, 0, 8.5f), new Vector3(0, 0, 1.2f)), true), t * 0.4f, 0.1f); i.Blade.z += 0.35f; return i; });
             Strip(dir, "glide", cam, false, 0.1f, _ => Skate(new Vector3(0, 0, 6), Vector3.zero, false));
             Strip(dir, "stride-start", cam, false, 0.1f, _ => Skate(new Vector3(0, 0, 3), new Vector3(0, 0, 6)));
             Strip(dir, "stride-speed", cam, false, 0.13f, _ => Skate(new Vector3(0, 0, 8.5f), new Vector3(0, 0, 0.5f)));
@@ -54,6 +71,15 @@ namespace HockeyGM.Game.Editor
             Strip(dir, "wrist-shot", cam, false, 0, _ => default, 0.5f, ActionKind.WristShot);
             Strip(dir, "one-timer", cam, false, 0, _ => default, 0.5f, ActionKind.OneTimer);
             Strip(dir, "pass", cam, false, 0, _ => default, 0.5f, ActionKind.ForehandPass);
+            // The same shots from a standstill and at full stride: he sets his feet for one and skates through the other.
+            foreach (var (tag, pace) in new[] { ("standing", 0f), ("in-stride", 7.5f) })
+            {
+                Strip(dir, "wrist-shot-" + tag, cam, false, 0, _ => default, 0.5f, ActionKind.WristShot, pace: pace);
+                Strip(dir, "snap-shot-" + tag, cam, false, 0, _ => default, 0.5f, ActionKind.SnapShot, pace: pace);
+            }
+            Strip(dir, "one-timer-standing", cam, false, 0, _ => default, 0.5f, ActionKind.OneTimer, pace: 0);
+            // About the zone without the puck: drifting, looking for it, a push now and then.
+            Strip(dir, "zone-watching", cam, false, 0.3f, t => { var i = Skate(new Vector3(1.2f * Mathf.Sin(t * 1.3f), 0, 2.8f), new Vector3(1.5f * Mathf.Cos(t * 1.3f), 0, 0.2f)); i.Watch = Quaternion.Euler(0, 95 * Mathf.Sin(t * 1.7f), 0) * new Vector3(0, 0, 8); return i; });
             Strip(dir, "body-check", cam, false, 0, _ => default, 0.5f, ActionKind.BodyCheck);
             Strip(dir, "shot-block", cam, false, 0, _ => default, 0.5f, ActionKind.ShotBlock);
             Strip(dir, "poke", cam, false, 0, _ => default, 0.5f, ActionKind.PokeCheck);
@@ -102,6 +128,9 @@ namespace HockeyGM.Game.Editor
             Strip(dir, "goalie-recover", cam, true, 0.1f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(1 - t / 0.55f), move: GoalieMove.Recover), 0.0f);
             Strip(dir, "goalie-rvh-left", cam, true, 0.06f, t => Goalie(GoalieStance.Rvh, Mathf.Clamp01(t / 0.2f), 1), 0.0f);
             Strip(dir, "goalie-rvh-right", cam, true, 0.06f, t => Goalie(GoalieStance.Rvh, Mathf.Clamp01(t / 0.2f), -1), 0.0f);
+            // The puck behind the net: he stays on his post, square to the ice, and looks back over that shoulder.
+            foreach (var p in new[] { 1, -1 })
+                Strip(dir, p > 0 ? "goalie-behind-left" : "goalie-behind-right", cam, true, 0.12f, t => { var i = Goalie(GoalieStance.Rvh, Mathf.Clamp01(t / 0.2f), p); i.Watch = new Vector3(-p * 2.2f + p * 2.6f * t, 0, -1.4f); return i; }, 0.0f);
             Strip(dir, "goalie-vh", cam, true, 0.06f, t => Goalie(GoalieStance.Vh, Mathf.Clamp01(t / 0.2f), 1), 0.0f);
             Strip(dir, "goalie-glove", cam, true, 0.05f, t => Goalie(GoalieStance.Stand, 0, glove: new Vec3(0.34, 0.46 + 0.3 * Mathf.Clamp01(t / 0.15f), 0.8 + 0.25 * Mathf.Clamp01(t / 0.15f))), 0.0f);
             Strip(dir, "goalie-swallow", cam, true, 0.05f, t => Goalie(GoalieStance.Butterfly, Mathf.Clamp01(t / 0.2f), glove: new Vec3(0.34, 0.12, 0.42), hold: HoldKind.Body), 0.0f);
@@ -110,8 +139,9 @@ namespace HockeyGM.Game.Editor
         }
 
         /// <param name="settle">Seconds of the motion before the first picture.</param>
-        private static void Strip(string dir, string name, Camera cam, bool goalie, float every, Func<float, MotionInput> at, float settle = 1.2f, ActionKind action = ActionKind.None)
+        private static void Strip(string dir, string name, Camera cam, bool goalie, float every, Func<float, MotionInput> at, float settle = 1.2f, ActionKind action = ActionKind.None, bool near = false, float pace = 4)
         {
+            if (Only.Length > 0 && !Array.Exists(Only, name.Contains)) return;
             var sheet = new Texture2D(Wide * Frames, High * 2, TextureFormat.RGB24, false);
             var fig = new SkaterFigure(name, goalie, 1, 1.85f, 0.4f, new GameObject("Men").transform, null);
             var design = Designs.Parts.Default("REG", new[] { "#c8102e", "#0033a0" });
@@ -123,7 +153,7 @@ namespace HockeyGM.Game.Editor
             var tick = 0;
             void Run(float dt)
             {
-                var i = action == ActionKind.None ? at(clock) : new MotionInput { Velocity = new Vector3(0, 0, 4), Blade = Acting(action, tick, spec), HandOff = action == ActionKind.PokeCheck ? Mathf.Clamp01(tick / 9f) : 0 };
+                var i = action == ActionKind.None ? at(clock) : new MotionInput { Velocity = new Vector3(0, 0, pace), Driving = pace > 5, Push = new Vector3(0, 0, pace > 5 ? 0.6f : 0), Cocked = action == ActionKind.OneTimer && tick == 0 && clock > settle - 0.4f, Blade = Acting(action, tick, spec, pace), HandOff = action == ActionKind.PokeCheck ? Mathf.Clamp01(tick / 9f) : 0 };
                 if (action != ActionKind.None && clock >= settle)
                 {
                     var n = spec.Windup + spec.Release + spec.Recovery;
@@ -159,6 +189,11 @@ namespace HockeyGM.Game.Editor
                 {
                     cam.transform.position = v == 0 ? new Vector3(-3.0f, 1.7f, 3.4f) : new Vector3(0.6f, 6.0f, -3.6f);
                     cam.transform.LookAt(new Vector3(0, v == 0 ? 0.85f : 0.6f, 0.15f));
+                    if (near)
+                    {
+                        cam.transform.position = v == 0 ? new Vector3(-0.6f, 1.5f, 2.3f) : new Vector3(2.3f, 1.4f, 0.5f);
+                        cam.transform.LookAt(new Vector3(0, 0.95f, 0.3f));
+                    }
                     var rt = RenderTexture.GetTemporary(Wide, High, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, 4);
                     cam.targetTexture = rt;
                     cam.Render();
@@ -176,8 +211,9 @@ namespace HockeyGM.Game.Editor
         }
 
         /// <summary>About where the core puts the blade during an action.</summary>
-        private static Vector3 Acting(ActionKind a, int tick, ActionSpec spec) =>
+        private static Vector3 Acting(ActionKind a, int tick, ActionSpec spec, float pace) =>
             a == ActionKind.PokeCheck && tick >= spec.Windup && tick < spec.Windup + spec.Release ? new Vector3(0, 0, 2.0f)
+            : a == ActionKind.WristShot && pace < Stick.SetFeet && tick > 0 && tick < spec.Windup ? new Vector3(-0.75f, 0, tick < 0.55f * spec.Windup ? Mathf.Lerp(0.65f, 0.15f, tick / 6f) : Mathf.Lerp(0.15f, 0.9f, (tick - 6) / 6f))
             : a == ActionKind.ShotBlock ? new Vector3(0, 0, 0.7f) : new Vector3(-0.6f, 0, 0.65f);
     }
 }

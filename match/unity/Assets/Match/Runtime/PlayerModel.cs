@@ -191,6 +191,9 @@ namespace HockeyGM.Game
             return Quaternion.LookRotation(to, side) * Quaternion.Inverse(Quaternion.LookRotation(rest, Vector3.ProjectOnPlane(Vector3.forward, rest)));
         }
 
+        /// <summary>The length the skater's stick is modelled at.</summary>
+        private const float StickMade = 1.36f;
+
         /// <summary>
         /// Lay the stick from the butt end to the heel of the blade; the blade runs on from the heel the way the
         /// shaft is leaning. <paramref name="hand"/>: +1 shoots left, -1 right (which way the blade curves).
@@ -204,7 +207,53 @@ namespace HockeyGM.Game
             // The model's shaft runs along +z and its blade toward -x.
             Stick.localRotation = Quaternion.LookRotation(shaft, Vector3.Cross(shaft, -toe));
             Stick.localPosition = butt;
-            Stick.localScale = new Vector3(1, hand, 1);
+            Stick.localScale = new Vector3(1, hand, Goalie ? 1 : SkaterMotion.StickLength / StickMade);
+        }
+
+        private sealed class Bent
+        {
+            public MeshFilter On = null!;
+            public Mesh Straight = null!, Own = null!;
+            public Vector3[] At = null!, Now = null!;
+            /// <summary>How far down the shaft each point is, as its share of the bend.</summary>
+            public float[] Share = null!;
+        }
+
+        private Bent[]? _bent;
+        private bool _bowed;
+
+        /// <summary>The share of the bend at this part of the way from the butt to the heel: none at either end.</summary>
+        public static float BowAt(float along) => along <= 0 || along >= 1 ? 0 : Mathf.Pow(Mathf.Sin(along * Mathf.PI), 1.4f);
+
+        /// <summary>Bend the shaft: its middle this far out of line (in his own space), the butt and the blade where they are.</summary>
+        public void Bow(Vector3 bow)
+        {
+            var bowed = bow.sqrMagnitude > 1e-5f;
+            if (!bowed && !_bowed) return;
+            _bowed = bowed;
+            if (_bent == null)
+            {
+                var all = new List<Bent>();
+                foreach (var f in Stick.GetComponentsInChildren<MeshFilter>())
+                {
+                    var b = new Bent { On = f, Straight = f.sharedMesh, Own = UnityEngine.Object.Instantiate(f.sharedMesh) };
+                    b.Own.MarkDynamic();
+                    b.At = b.Straight.vertices;
+                    b.Now = new Vector3[b.At.Length];
+                    b.Share = new float[b.At.Length];
+                    for (var i = 0; i < b.At.Length; i++) b.Share[i] = BowAt(Stick.InverseTransformPoint(f.transform.TransformPoint(b.At[i])).z / StickMade);
+                    all.Add(b);
+                }
+                _bent = all.ToArray();
+            }
+            foreach (var b in _bent)
+            {
+                b.On.sharedMesh = bowed ? b.Own : b.Straight;
+                if (!bowed) continue;
+                var by = b.On.transform.InverseTransformVector(Root.TransformVector(bow));
+                for (var i = 0; i < b.At.Length; i++) b.Now[i] = b.At[i] + by * b.Share[i];
+                b.Own.vertices = b.Now;
+            }
         }
     }
 

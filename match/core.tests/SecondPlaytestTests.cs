@@ -148,7 +148,7 @@ namespace HockeyGM.Match.Tests
             var home = m.OnIce(Side.Home).Where(p => !p.IsGoalie).ToList();
             foreach (var near in home)
             {
-                for (var k = 0; k < home.Count; k++) Place(home[k], new Vec2(-4 + 4 * k, k % 2 == 0 ? 9 : -9));
+                for (var k = 0; k < home.Count; k++) Place(home[k], new Vec2(-12 + 4 * k, k % 2 == 0 ? 9 : -9));
                 foreach (var p in m.OnIce(Side.Away).Where(p => !p.IsGoalie)) Place(p, new Vec2(-22, 3 * (p.Index % 5) - 6));
                 (m.Puck.Carrier, m.Puck.Velocity, m.Puck.Position) = (-1, Vec3.Zero, new Vec3(new Vec2(0, 0), 0));
                 for (var t = 0; t < 20; t++) Step();
@@ -159,7 +159,7 @@ namespace HockeyGM.Match.Tests
                 m.Puck.Position = new Vec3(near.Position + new Vec2(0, near.Position.Y > 0 ? 3 : -3), 0);
                 near.Velocity = Vec2.Zero;
                 for (var t = 0; t < 24; t++) Step();
-                Assert.True(ai.IsChasing(near.Index) || m.Puck.Carrier == near.Index, $"{near.Setup.Pos} at {near.Position} left it");
+                Assert.True(ai.IsChasing(near.Index) || m.Puck.Carrier == near.Index, $"{near.Setup.Pos} {near.Index} at {near.Position} left it at {m.Puck.Position} (carrier {m.Puck.Carrier}): " + string.Join(", ", home.Select(h => $"{h.Index} {h.Setup.Pos} {h.Position} chasing {ai.IsChasing(h.Index)}")));
             }
         }
 

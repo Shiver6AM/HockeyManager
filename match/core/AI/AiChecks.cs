@@ -25,6 +25,8 @@ namespace HockeyGM.Match.AI
         public double NearestMateSum;
         public long NearestMateSamples;
         public int RoleChanges, RoleFlips, Reversals, Dithers;
+        /// <summary>Who dithered, when and where, for a failing test to show.</summary>
+        public string Dithered { get; private set; } = "";
         // Stage 6: puck play.
         public int Passes, PassesCompleted, Possessions, CornerTicks;
         public long PossessionTicks;
@@ -103,7 +105,11 @@ namespace HockeyGM.Match.AI
                     if (_dir[p.Index].LengthSquared > 0 && Vec2.Dot(d, _dir[p.Index]) < -0.5)
                     {
                         Reversals++;
-                        if (m.Tick - _reversedAt[p.Index] < DitherTicks && _puckMoved < _reversedAt[p.Index]) Dithers++;
+                        if (m.Tick - _reversedAt[p.Index] < DitherTicks && _puckMoved < _reversedAt[p.Index])
+                        {
+                            Dithers++;
+                            Dithered = $"{Dithered} {m.Tick}: {p.Side} {p.Index} {r} at {p.Position} to {ai.TargetOf(p.Index)};";
+                        }
                         _reversedAt[p.Index] = m.Tick;
                     }
                     _dir[p.Index] = d;
