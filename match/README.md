@@ -797,8 +797,12 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Sound, replays and the building (stage 14)
 
-- **Every sound is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): no recordings and no borrowed tunes. The horn, whistle,
-  slap shot and post are takes H1, W1, S1 and P1 of the owner's Sound Board. `npm run match -- sounds <folder>` writes them all as .wav files.
+- **Recordings** (`Resources/Sounds`, 44 short takes, 1.4 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
+  crowd, cut by `art/build_sounds.py` from recordings given to the public domain (CC0) on freesound.org. `Credits.txt` beside them lists every
+  one. A knock starts within 4 ms of being played, and the same take is never heard twice in a row. The originals aren't in the repo.
+- **The rest is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): pads, glove, net, buzzer, blocks and the tunes. It can make all of them,
+  and stands in for a recording that's missing. `npm run match -- sounds <folder>` writes them as .wav files.
+- **`Ceiling`** sits with the ears and keeps a goal's horn, roar and crowd from crackling.
 - **What to play** is worked out in the core (`core/Sound/Cues.cs`) from the match, one tick at a time: shots, saves, posts, boards, hits,
   skates, whistles, and how the crowd feels (`Buzz`, `Cheer`). It only reads, so live games and recordings sound the same and a game
   plays out the same with nobody listening. `SoundBooth` plays it; Settings has a volume each for effects, crowd and music.

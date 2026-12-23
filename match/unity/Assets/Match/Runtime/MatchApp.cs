@@ -221,7 +221,9 @@ namespace HockeyGM.Game
             }
             if (!Application.isPlaying) return;
             Showtime = true;
-            if (FindAnyObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+            var ears = FindAnyObjectByType<AudioListener>();
+            if (ears == null) ears = cam.gameObject.AddComponent<AudioListener>();
+            if (!ears.TryGetComponent<Ceiling>(out _)) ears.gameObject.AddComponent<Ceiling>();
             Booth = SoundBooth.Build(transform);
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
@@ -525,7 +527,7 @@ namespace HockeyGM.Game
                 var hard = (float)c.Level;
                 switch (c.Sound)
                 {
-                    case Sfx.Hit when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
+                    case Sfx.Hit or Sfx.Crash when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
                     case Sfx.Block when near: Rumble.Kick(0.4f, 0.3f, 0.14f); break;
                     case Sfx.SlapShot when near: Rumble.Kick(0.25f, 0.6f, 0.12f); break;
                     case Sfx.WristShot when near: Rumble.Kick(0, 0.4f, 0.08f); break;

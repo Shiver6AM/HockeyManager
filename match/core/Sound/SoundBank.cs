@@ -16,6 +16,8 @@ namespace HockeyGM.Match.Sound
         Glass,
         Net,
         Hit,
+        /// <summary>A hit that puts him into the boards.</summary>
+        Crash,
         Block,
         Stop,
         Stride,
@@ -28,6 +30,9 @@ namespace HockeyGM.Match.Sound
         Cheer,
         Ooh,
         Groan,
+        /// <summary>The building, when the home side scores.</summary>
+        Roar,
+        Boo,
         GoalSong,
         OrganUp,
         OrganWalk,
@@ -43,8 +48,9 @@ namespace HockeyGM.Match.Sound
     }
 
     /// <summary>
-    /// Every sound in the game, made from nothing (<see cref="Synth"/>): no recordings, nothing borrowed. The horn, whistle,
-    /// slap shot and post are takes H1, W1, S1 and P1 of the owner's Sound Board; the tunes were written for this.
+    /// Every sound in the game, made from nothing (<see cref="Synth"/>). The tunes were written for this, and the pads, glove,
+    /// net and buzzer are heard as they are here; most others have recordings now (Unity's <c>Resources/Sounds</c>, cut by
+    /// <c>match/art/build_sounds.py</c>), and these stand in where there are none.
     /// </summary>
     public static class SoundBank
     {
@@ -54,7 +60,7 @@ namespace HockeyGM.Match.Sound
 
         public static SoundGroup Group(Sfx s) => s switch
         {
-            Sfx.Murmur or Sfx.Cheer or Sfx.Ooh or Sfx.Groan => SoundGroup.Crowd,
+            Sfx.Murmur or Sfx.Cheer or Sfx.Ooh or Sfx.Groan or Sfx.Roar or Sfx.Boo => SoundGroup.Crowd,
             Sfx.GoalSong or Sfx.OrganUp or Sfx.OrganWalk => SoundGroup.Music,
             _ => SoundGroup.Rink,
         };
@@ -77,6 +83,12 @@ namespace HockeyGM.Match.Sound
                 case Sfx.Glass: return Glass().Echo(0.26).Finish(0.75);
                 case Sfx.Net: return NetSound().Echo(0.12).Finish(0.45);
                 case Sfx.Hit: return Hit().Echo(0.26).Finish(0.9);
+                case Sfx.Crash:
+                {
+                    var crash = Hit();
+                    crash.Mix(Boards(1), 0.02);
+                    return crash.Echo(0.3).Finish(0.95);
+                }
                 case Sfx.Block: return Thud(120, 0.09, 600, 0.05).Echo(0.18).Finish(0.65);
                 case Sfx.Stop: return Scrape(0.34, 4200, 0.03).Echo(0.1).Finish(0.5);
                 case Sfx.Stride: return Scrape(0.17, 3000, 0.05).Echo(0.06).Finish(0.25);
@@ -88,6 +100,8 @@ namespace HockeyGM.Match.Sound
                 case Sfx.Cheer: return Cheer().Loop(1.2).Finish2(0.8);
                 case Sfx.Ooh: return Crowd(1.7, 70, 150, 330, Oo, (t, u) => 1 + 0.16 * Math.Sin(Math.PI * Math.Min(1, u * 1.3)) - 0.10 * u, 0.12, 0.9).Echo(0.3).Finish(0.7);
                 case Sfx.Groan: return Crowd(2.0, 70, 130, 290, Aw, (t, u) => 1.12 - 0.34 * u, 0.10, 1.2).Echo(0.3).Finish(0.65);
+                case Sfx.Roar: return Crowd(3.2, 90, 170, 380, Aw, (t, u) => 1 + 0.12 * Math.Sin(Math.PI * u), 0.2, 1).Echo(0.3).Finish(0.85);
+                case Sfx.Boo: return Crowd(2.6, 60, 110, 220, Oo, (t, u) => 1 - 0.12 * u, 0.2, 1).Echo(0.3).Finish(0.55);
                 case Sfx.GoalSong: return Song().Echo(0.16).Finish(0.85);
                 case Sfx.OrganUp: return Organ(OrganUpNotes, 0.15).Echo(0.32).Finish(0.6);
                 case Sfx.OrganWalk: return Organ(OrganWalkNotes, 0.21).Echo(0.32).Finish(0.6);

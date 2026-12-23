@@ -107,7 +107,7 @@ namespace HockeyGM.Match.Sound
                     // As loud as it was hard, and the building likes a big one.
                     var hit = e.Other != null ? m.IndexOf(e.Other) : -1;
                     var force = hit >= 0 && m.Players[hit].Knock.Ticks == 0 ? Math.Min(1, m.Players[hit].Knock.Force / BodyContact.RagdollAt) : 0.3;
-                    into.Add(new Cue(Sfx.Hit, at, Math.Min(1, 0.35 + 0.6 * force + (NearBoards(at) ? 0.25 : 0))));
+                    into.Add(NearBoards(at) && force > 0.25 ? new Cue(Sfx.Crash, at, 0.3 + 0.7 * force) : new Cue(Sfx.Hit, at, 0.35 + 0.6 * force));
                     Buzz = Math.Min(1, Buzz + (home ? 0.08 + 0.25 * force : 0.06));
                     if (home && force >= 1) Cheer = Math.Max(Cheer, 0.4);
                 }
@@ -116,7 +116,7 @@ namespace HockeyGM.Match.Sound
                     Cheer = Math.Max(Cheer, 0.7);
                     break;
                 case "penalty":
-                    if (home) into.Add(new Cue(Sfx.Groan, Vec2.Zero, 0.45));
+                    if (home) into.Add(new Cue(Sfx.Boo, Vec2.Zero, 0.6)); // it's never a penalty
                     else Cheer = Math.Max(Cheer, 0.3);
                     break;
                 case "goal":
@@ -124,6 +124,7 @@ namespace HockeyGM.Match.Sound
                     if (home)
                     {
                         into.Add(new Cue(Sfx.Horn, m.Puck.Position.XY, 1));
+                        into.Add(new Cue(Sfx.Roar, Vec2.Zero, 1));
                         (Cheer, Buzz, SinceHomeGoal, _hush) = (1, 1, 0, 0);
                     }
                     else
@@ -133,7 +134,11 @@ namespace HockeyGM.Match.Sound
                     }
                     break;
                 case "shootout" when i >= 0:
-                    if (home == (e.Text == "scores")) Cheer = Math.Max(Cheer, 0.75);
+                    if (home == (e.Text == "scores"))
+                    {
+                        Cheer = Math.Max(Cheer, 0.75);
+                        into.Add(new Cue(Sfx.Roar, Vec2.Zero, 0.6));
+                    }
                     else into.Add(new Cue(Sfx.Groan, Vec2.Zero, 0.7));
                     break;
                 case "period-end":
