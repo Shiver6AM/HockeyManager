@@ -216,7 +216,9 @@ namespace HockeyGM.Game
         {
             _started = false;
             _doll.Drop();
-            (_limp, _sway, _swaying, _knocked) = (0, Vector3.zero, Vector3.zero, int.MaxValue);
+            (_limp, _sway, _swaying, _shoved, _knocked) = (0, Vector3.zero, Vector3.zero, Vector3.zero, int.MaxValue);
+            (_twist, _twisting, _wrung) = (0, 0, 0);
+            (_feet[0], _feet[1], _held) = (null, null, null);
             (_sprint, _pump, _play, _hop, _side, _headYaw, _idle) = (0, 0, 0, 0, 0, 0, 0);
             (_stride, _cross, _back, _stop, _drive, _fall, _butterfly, _shuffle, _lean, _along, _hips, _chest, _work) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             _push = Vector3.zero;
@@ -343,6 +345,9 @@ namespace HockeyGM.Game
 
         // ------------------------------------------------------------------ skaters
 
+        private readonly Vector3?[] _feet = new Vector3?[2];
+        private const float FootSpeed = 7.5f;
+
         private void Body(in MotionInput i, Quaternion lean, float speed, float dt)
         {
             // Legs: glide, mixed with the stride, the crossover and the C-cut on one clock, then the stop.
@@ -391,6 +396,9 @@ namespace HockeyGM.Game
                 feet[k] = frame * new Vector3(side * legs[k].Side, 0, legs[k].Fore) - shift * 0.45f;
                 // Knocked, he steps out the way he's going, with the foot on that side.
                 if (_sway.sqrMagnitude > 1e-5f) feet[k] += _sway * (Vector3.Dot(feet[k], _sway) > 0 ? 1.9f : 0.5f);
+                // However suddenly the move changes, a foot has to get there: no quicker than it comes through in a sprint.
+                if (_feet[k] is Vector3 was) feet[k] = Vector3.MoveTowards(was, feet[k], FootSpeed * Mathf.Max(dt, 1 / 240f));
+                _feet[k] = feet[k];
                 load += legs[k].Load;
                 over += legs[k].Load * side * legs[k].Side;
             }
@@ -424,6 +432,7 @@ namespace HockeyGM.Game
                 hipTurn = Quaternion.Slerp(hipTurn, Quaternion.Slerp(Quaternion.identity, toNet, 0.6f) * Quaternion.Euler(0, -_hand * _pose.HipTurn, 0) * Quaternion.Euler(_pose.Bend * 0.5f, 0, 0), _shot);
                 chestTurn = Quaternion.Slerp(chestTurn, toNet * Quaternion.Euler(0, -_hand * _pose.ChestTurn, 0) * Quaternion.Euler(_pose.Bend, 0, 0), _shot);
             }
+            chestTurn = Quaternion.Euler(0, _twist, 0) * chestTurn;
             _m.MoveHips(hips);
             _m.Turn(Bone.Hips, hipTurn);
             _m.Turn(Bone.Spine, Quaternion.Slerp(hipTurn, chestTurn, 0.5f));
@@ -435,6 +444,7 @@ namespace HockeyGM.Game
             yaw_ *= 1 - _shot; // shooting, he looks where it's going, over his front shoulder
             _headYaw = Ease(_headYaw, Mathf.Clamp(yaw_ * 0.8f, -68, 68) * (1 - _fall), 7, dt);
             var look = Quaternion.Slerp(Quaternion.identity, lean, 0.3f) * Quaternion.Euler(0, _headYaw, 0) * Quaternion.Euler(Mathf.Lerp(5, 11, _work) + 25 * _fall, 0, 0);
+            if (_swaying.sqrMagnitude > 1e-4f) look = Quaternion.FromToRotation(Vector3.up, Vector3.up - Vector3.ClampMagnitude(_swaying, 2) * 0.16f) * look;
             _m.Turn(Bone.Neck, Quaternion.Slerp(chestTurn, look, 0.45f));
             _m.Turn(Bone.Head, look);
 
@@ -620,7 +630,10 @@ namespace HockeyGM.Game
             // A jab is quick, but a hand is only so quick: the stick comes a frame or two behind the core's.
             if (_held is Vector3 held)
             {
-                var late = Vector3.ClampMagnitude(_grip - held, HandSpeed * (1 + 0.15f * _shot) * Mathf.Max(i.Dt, 1 / 240f)) + held - _grip;
+                // With no puck near and nothing on, there's no hurry about it at all.
+                var urgent = i.Carrying || i.Reaching || i.Taking || i.Action != ActionKind.None || new Vector2(i.Watch.x - i.Blade.x, i.Watch.z - i.Blade.z).magnitude < 2.2f;
+                _quick = Ease(_quick, urgent ? 1 : 0, urgent ? 25 : 4, i.Dt);
+                var late = Vector3.ClampMagnitude(_grip - held, Mathf.Lerp(LazySpeed, HandSpeed, _quick) * (1 + 0.28f * _shot) * Mathf.Max(i.Dt, 1 / 240f)) + held - _grip;
                 (_grip, heel) = (_grip + late, heel + late);
             }
             _held = _grip;
@@ -730,6 +743,9 @@ namespace HockeyGM.Game
         public Ragdoll Doll => _doll;
         public float Limp => _limp;
         public Vector3 Sway => _sway;
+        /// <summary>How far a knock has turned his shoulders, degrees, and how fast.</summary>
+        private float _twist, _twisting, _wrung;
+        private Vector3 _shoved;
 
         /// <summary>A knock since the last frame: off his feet the ragdoll takes him, on them he sways with it.</summary>
         private void Knocked(in MotionInput i, float dt)
@@ -741,13 +757,26 @@ namespace HockeyGM.Game
                 _doll.Launch(_m, BladeAt + Vector3.up * 0.045f, _hand > 0 ? 1 : 0, i.Velocity, i.KnockPush, (float)i.Knock.Lift, (float)i.Knock.Spin, i.Knock.Kind == KnockKind.Fall ? 0.7f : 0.08f);
                 _limp = 1;
             }
-            else if (fresh) _swaying += Vector3.ClampMagnitude(i.KnockPush, 7) * 0.42f;
+            else if (fresh)
+            {
+                // A shoulder takes it: he's moved off his line, turned a little, and his head comes after.
+                _shoved = Vector3.ClampMagnitude(i.KnockPush, 7) * (i.Knock.Kind == KnockKind.Bump ? 0.56f : 0.46f);
+                _wrung = Mathf.Clamp(i.KnockPush.x * 60 + (float)i.Knock.Spin * 22, -240, 240) * (1 - _shot);
+            }
             // He pulls himself back over his skates.
             for (var left = Mathf.Min(dt, 0.1f); left > 0; left -= 1 / 120f)
             {
                 var h = Mathf.Min(left, 1 / 120f);
+                // Pads and muscle take it over a twentieth of a second; nothing about a body starts at once.
+                var give = 1 - Mathf.Exp(-24 * h);
+                _swaying += _shoved * give;
+                _twisting += _wrung * give;
+                _shoved *= 1 - give;
+                _wrung *= 1 - give;
                 _swaying += (-_sway * 62 - _swaying * 9.5f) * h;
                 _sway += _swaying * h;
+                _twisting += (-_twist * 95 - _twisting * 11) * h;
+                _twist += _twisting * h;
             }
             if (!i.Down) _limp = Mathf.MoveTowards(_limp, 0, dt / 0.15f);
             else if (_doll.Live) _limp = Mathf.Min(_limp, Mathf.SmoothStep(0, 1, (i.DownLeft - 0.25f) / (Rising - 0.25f)));
@@ -801,7 +830,8 @@ namespace HockeyGM.Game
         private Vector3 _against = Vector3.forward * 0.4f;
         /// <summary>Where his top hand was, and how fast it can go (m/s, past his body).</summary>
         private Vector3? _held;
-        private const float HandSpeed = 10.5f;
+        private const float HandSpeed = 9.5f, LazySpeed = 3.2f;
+        private float _quick;
 
         /// <summary>The place a stick's length from the heel where his top hand is most comfortable: a coarse look round, then a fine one.</summary>
         private Vector3 HoldIt(Vector3 heel, Vector3 easy, float whole, Vector3 shoulder, Vector3 trunk, Quaternion chest, Vector3 other, float both)

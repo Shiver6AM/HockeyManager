@@ -16,6 +16,8 @@ namespace HockeyGM.Match.Sound
         Glass,
         Net,
         Hit,
+        /// <summary>Pads and shoulders brushing: two men who ran into each other.</summary>
+        Bump,
         /// <summary>A hit that puts him into the boards.</summary>
         Crash,
         Block,
@@ -83,6 +85,7 @@ namespace HockeyGM.Match.Sound
                 case Sfx.Glass: return Glass().Echo(0.26).Finish(0.75);
                 case Sfx.Net: return NetSound().Echo(0.12).Finish(0.45);
                 case Sfx.Hit: return Hit().Echo(0.26).Finish(0.9);
+                case Sfx.Bump: return Thud(105, 0.07, 520, 0.05).Echo(0.12).Finish(0.5);
                 case Sfx.Crash:
                 {
                     var crash = Hit();

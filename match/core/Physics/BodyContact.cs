@@ -126,6 +126,7 @@ namespace HockeyGM.Match.Physics
             // Flying, it takes less.
             hold *= 1.08 - 0.016 * Math.Min(10, p.Velocity.Length);
             if (p.StumbleTicks > 0) hold *= 0.7;
+            else hold *= 1 - 0.2 * p.Rocked; // still finding his feet from the last one
             return hold;
         }
 

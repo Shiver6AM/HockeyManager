@@ -37,6 +37,8 @@ namespace HockeyGM.Match.Sim
         Penalty = 6,
         /// <summary>The puck was pinned in a scrum, or sat dead with nobody near.</summary>
         Scrum = 7,
+        /// <summary>Somebody knocked a goal off its pegs.</summary>
+        NetOff = 8,
     }
 
     /// <summary>
@@ -253,6 +255,7 @@ namespace HockeyGM.Match.Sim
             _icingSide = -1;
             _delayedOffside = -1;
             _cleanRelease = -1;
+            NetsBack();
             foreach (var p in _players)
             {
                 ResetBody(p);

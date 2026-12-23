@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A puck nobody can dig out of a scrum this long is whistled dead.</summary>
         public const int ScrumTicks = 4 * CoreInfo.TickRate;
         /// <summary>Overall rate of fouls (tuned so a team takes about three minors a game, as in the NHL).</summary>
-        public const double FoulScale = 0.40;
+        public const double FoulScale = 0.53;
 
         public IReadOnlyList<PenaltyEvent> PenaltyEvents => _penaltyEvents;
         /// <summary>Where the next faceoff will be.</summary>
@@ -175,6 +175,8 @@ namespace HockeyGM.Match.Sim
             DelayedPenaltyTick();
             if (Phase != MatchPhase.Play) return;
             Scrum();
+            if (Phase != MatchPhase.Play) return;
+            NetOff();
         }
 
         private void Offside()

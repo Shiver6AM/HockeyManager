@@ -355,6 +355,7 @@ namespace HockeyGM.Game
             StoppageReason.Icing => "ICING",
             StoppageReason.Frozen => "GOALIE COVERS",
             StoppageReason.OutOfPlay => "OUT OF PLAY",
+            StoppageReason.NetOff => "NET OFF ITS PEGS",
             _ => "WHISTLE",
         };
 

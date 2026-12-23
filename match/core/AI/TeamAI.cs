@@ -27,6 +27,7 @@ namespace HockeyGM.Match.AI
         private readonly int[] _human = { -1, -1 };
         private readonly LooseRead _loose;
         private readonly Vec2[] _target;
+        private readonly (int side, int at)[] _round;
         private readonly bool[] _chasing;
         /// <summary>Skating all out until this tick at least: nobody goes in and out of a sprint.</summary>
         private readonly int[] _hustleUntil = new int[64];
@@ -85,6 +86,7 @@ namespace HockeyGM.Match.AI
             _controls = new[] { sides.Length == 0 || sides.Contains(Side.Home), sides.Length == 0 || sides.Contains(Side.Away) };
             _loose = new LooseRead(players);
             _target = new Vec2[players];
+            _round = new (int, int)[players];
             _chasing = new bool[players];
             _eased = new Vec2[players];
             _easedFor = new Role[players];
@@ -163,7 +165,7 @@ namespace HockeyGM.Match.AI
             {
                 if (!Plays(p) || p.Index == _human[(int)p.Side]) continue;
                 if (!restart && !carrierChanged && (m.Tick + p.Index) % SteerTicks != 0) continue;
-                var intent = Steering.RoundNet(p, Steer(m, p), _target[p.Index]);
+                var intent = Steering.RoundNet(p, Steering.RoundMen(m, p, Steer(m, p), ref _round[p.Index]), _target[p.Index]);
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
         }
@@ -597,7 +599,7 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.50 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.56 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());

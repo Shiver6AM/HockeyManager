@@ -12,7 +12,7 @@ using HockeyGM.Match.Sim;
 sealed class Hits
 {
     private readonly List<(bool Check, KnockKind Kind, double Force, double Jolt, double Weight, bool Seen, bool Puck, bool Lost)> _knocks = new();
-    private int _hits, _hitterDown;
+    private int _hits, _hitterDown, _trips, _nets, _walls, _wallsHard;
 
     public static Hits Play(string json, uint k)
     {
@@ -34,8 +34,10 @@ sealed class Hits
             var hits = new Dictionary<int, int>();
             for (; seen < m.Events.Count; seen++)
                 if (m.Events[seen].Type == "hit") { hits[m.IndexOf(m.Events[seen].Other!)] = m.IndexOf(m.Events[seen].Player!); h._hits++; }
+            if (m.Phase != MatchPhase.Play) continue;
             foreach (var p in m.Players)
             {
+                if (p.OnIce && p.WallHit > Match.BoardsAt) { h._walls++; if (p.WallHit > 5) h._wallsHard++; }
                 if (p.Knock.Kind == KnockKind.None || p.Knock.Ticks != 0 || !p.OnIce) continue;
                 var by = hits.TryGetValue(p.Index, out var who) ? m.Players[who] : null;
                 if (by == null && hits.ContainsValue(p.Index)) { if (p.DownTicks > 0) h._hitterDown++; continue; }
@@ -44,6 +46,7 @@ sealed class Hits
                     Math.Abs(Skating.AngleBetween(Vec2.FromAngle(facing[p.Index]), way)) < (carrier == p.Index ? 1.25 : 1.85), carrier == p.Index, carrier == p.Index && m.Puck.Carrier != p.Index));
             }
         }
+        (h._trips, h._nets) = (m.Trips, m.NetsOff);
         return h;
     }
 
@@ -52,6 +55,7 @@ sealed class Hits
         double n = games.Count;
         var all = games.SelectMany(g => g._knocks).ToList();
         Console.WriteLine($"{n} games. Per game, both teams: {games.Sum(g => g._hits) / n:0.0} hits; the hitter went down himself {games.Sum(g => g._hitterDown) / n:0.00} times");
+        Console.WriteLine($"  into the boards {games.Sum(g => g._walls) / n:0.0} times, hard {games.Sum(g => g._wallsHard) / n:0.0}; over a man lying down {games.Sum(g => g._trips) / n:0.00}; nets off {games.Sum(g => g._nets) / n:0.00}");
         foreach (var check in new[] { true, false })
         {
             var some = all.Where(x => x.Check == check).ToList();

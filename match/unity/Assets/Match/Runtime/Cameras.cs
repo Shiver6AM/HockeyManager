@@ -48,6 +48,21 @@ namespace HockeyGM.Game
         private Vector3 _look;
         private int _attack = 1;
 
+        private Vector3 _jolt, _jolting;
+
+        /// <summary>Your man took a knock: the picture gives a few centimetres the same way, and settles.</summary>
+        public void Jolt(Vector3 push) => _jolting += Vector3.ClampMagnitude(push, 7) * 0.32f;
+
+        private void Settle(float dt)
+        {
+            for (var left = Mathf.Min(dt, 0.1f); left > 0; left -= 1 / 120f)
+            {
+                var h = Mathf.Min(left, 1 / 120f);
+                _jolting += (-_jolt * 380 - _jolting * 24) * h;
+                _jolt += _jolting * h;
+            }
+        }
+
         /// <param name="attack">+1 if your team attacks the +x net now, -1 if the other.</param>
         public void Snap(Vector3 puck, int attack = 1)
         {
@@ -65,6 +80,7 @@ namespace HockeyGM.Game
                 Snap(puck, attack); // the teams changed ends
                 return;
             }
+            Settle(dt);
             var k = 1 - Mathf.Exp(-(View == GameView.Broadcast ? Follow : Follow * 1.8f) * dt);
             _x = Mathf.Lerp(_x, Mathf.Clamp(puck.x * 0.85f, -24f, 24f), k);
             _look = Vector3.Lerp(_look, Focus(puck), k);
@@ -88,13 +104,13 @@ namespace HockeyGM.Game
             if (View == GameView.Broadcast)
             {
                 transform.position = new Vector3(_x, Height, -(float)RinkGeometry.HalfWidth - Back);
-                transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z));
+                transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z) + _jolt * 0.6f);
                 if (cam != null) cam.fieldOfView = _fov;
                 return;
             }
             var turn = Quaternion.Euler(View == GameView.TopDown ? 90 : OverheadTilt, _attack > 0 ? 90 : -90, 0);
             var away = OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
-            transform.SetPositionAndRotation(_look - turn * Vector3.forward * away, turn);
+            transform.SetPositionAndRotation(_look + _jolt - turn * Vector3.forward * away, turn);
             if (cam != null) cam.fieldOfView = OverheadFov;
         }
 

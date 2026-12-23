@@ -17,7 +17,7 @@ namespace HockeyGM.Match.Sim
         // ------------------------------------------------------------------ moving
 
         /// <summary>Speed (m/s) and push (m/s²) of short side steps: square, with no glide.</summary>
-        public const double ShuffleSpeed = 1.8, ShufflePush = 11;
+        public const double ShuffleSpeed = 2.15, ShufflePush = 13;
         /// <summary>A move at least this long (metres) is a T-push.</summary>
         public const double PushFrom = 0.38;
         /// <summary>How hard he stops on his edges, and how his pads slow on the ice.</summary>
@@ -275,9 +275,9 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>Seconds before he moves for a shot he sees clean: the slowest, and what the best reflexes take off.</summary>
-        public const double ReactSlow = 0.20, ReactQuick = 0.08;
+        public const double ReactSlow = 0.172, ReactQuick = 0.08;
         /// <summary>How far off he first reads where it's going (metres): the worst, and what the best positioning takes off.</summary>
-        public const double MisreadMost = 0.22, MisreadLess = 0.17;
+        public const double MisreadMost = 0.15, MisreadLess = 0.17;
         /// <summary>His first read is this far put right each this many seconds he sees it.</summary>
         public const double ReadTime = 0.16;
 

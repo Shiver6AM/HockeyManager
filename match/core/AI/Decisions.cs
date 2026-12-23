@@ -45,13 +45,13 @@ namespace HockeyGM.Match.AI
         public const double HoldCost = 0.002;
 
         /// <summary>What a shot costs in possession given up (most shots end the possession).</summary>
-        public const double ShotGivesUp = 0.0145;
+        public const double ShotGivesUp = 0.0176;
 
         /// <summary>
         /// What taking the shot now costs over and above that: he'd rather carry it closer than shoot
         /// from where he is (a spot's worth still counts the shot he could take there at the lower cost).
         /// </summary>
-        public const double ShootNowCost = 0.018;
+        public const double ShootNowCost = 0.021;
 
         // The slot (from the owner's playtest: carriers skated in between the hashmarks, stopped, and passed
         // it off). There's nowhere better to carry it to, so the shot is the play, and at once.
@@ -73,7 +73,7 @@ namespace HockeyGM.Match.AI
         /// <summary>A defenceman out past this (metres) puts it on net for the tip and the rebound...</summary>
         public const double PointDistance = 11;
         /// <summary>...which is worth this much over the shot itself.</summary>
-        public const double PointShot = 0.016;
+        public const double PointShot = 0.014;
         /// <summary>...and this much more for each teammate in front of the goalie, who can't see it and may have it tipped past him.</summary>
         public const double TrafficShot = 0.010;
         /// <summary>With less of a way through than this, the point shot only hits shin pads.</summary>
@@ -129,9 +129,9 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>What losing the puck costs a power play on top of that: the kill clears it and twenty seconds go with it.</summary>
-        public const double PowerPlayLoss = 0.045;
+        public const double PowerPlayLoss = 0.03;
         /// <summary>On the power play a shot from outside the slot has to beat keeping the puck: a miss is thirty seconds getting set up again.</summary>
-        public const double PowerPlayShotCost = 0.004;
+        public const double PowerPlayShotCost = -0.010;
 
         /// <summary>What losing the puck costs, by where it's lost (attack frame u): most in our own end.</summary>
         public static double TurnoverCost(double u) => u < -RinkGeometry.BlueLineX ? 0.08 : u < RinkGeometry.BlueLineX ? 0.025 : 0.012;
@@ -241,7 +241,7 @@ namespace HockeyGM.Match.AI
         /// <summary>A one-timer is on when it's at least this good a chance: a quick shot before the goalie is set.</summary>
         public const double OneTimerWorth = 0.07;
         /// <summary>At even strength there's less time and a miss goes the other way: only from closer in.</summary>
-        public const double OneTimerWorthEven = 0.10;
+        public const double OneTimerWorthEven = 0.115;
 
         /// <summary>The chance (at the level choices are judged at) of a one-timer from here, now, with the goalie still coming across.</summary>
         public static double OneTimerValue(Sim.Match m, PlayerState p)

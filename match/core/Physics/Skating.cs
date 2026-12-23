@@ -133,13 +133,14 @@ namespace HockeyGM.Match.Physics
                 }
             }
 
+            p.WallHit = 0;
+            if (!direct && p.DownTicks == 0) MindTheBoards(p, lim.Braking * f, dt);
             var next = p.Position + p.Velocity * dt;
             if (!RinkGeometry.Contains(next, p.Radius))
             {
                 var n = RinkGeometry.InwardNormal(next);
                 next = RinkGeometry.ClampInside(next, p.Radius);
-                var into = Vec2.Dot(p.Velocity, n);
-                if (into < 0) p.Velocity -= n * into;
+                OffTheBoards(p, n);
             }
             p.Position = next;
 
@@ -159,7 +160,58 @@ namespace HockeyGM.Match.Physics
                 p.Facing = Normalize(TurnToward(p.Facing, (at - p.Position).Angle, lim.Pivot * 0.6 * dt)); // standing still, he turns to watch the puck
             if (p.DownTicks > 0) p.DownTicks--;
             if (p.StumbleTicks > 0) p.StumbleTicks--;
+            Settle(p, dt);
+        }
+
+        /// <summary>A knock wears off.</summary>
+        public static void Settle(PlayerState p, double dt)
+        {
+            p.Rocked = p.Rocked < 0.01 ? 0 : p.Rocked * (1 - dt / Settles);
             if (p.Knock.Kind != KnockKind.None && p.Knock.Ticks < 600) p.Knock.Ticks++;
+        }
+
+        /// <summary>How long a man takes to get most of his balance back after a bump, seconds.</summary>
+        public const double Settles = 0.55;
+        /// <summary>The boards give a little: how much of his speed into them he comes off with, if it was enough to flex them.</summary>
+        public const double BoardsGive = 0.18, BoardsFlex = 1.5;
+
+        /// <summary>
+        /// Nobody skates flat out into the boards: coming up on them he digs in, so that he gets there no faster than he can take with
+        /// his hands. Finishing a check, or already off balance, he doesn't. (A person skates where he likes.)
+        /// </summary>
+        private static void MindTheBoards(PlayerState p, double braking, double dt)
+        {
+            if (p.StumbleTicks > 0 || p.Action == ActionKind.BodyCheck) return;
+            var room = -RinkGeometry.BoardDistance(p.Position) - p.Radius;
+            var net = RinkGeometry.Net(p.Position.X > 0 ? 1 : -1);
+            if (net.Near(p.Position, 3))
+            {
+                // A goal frame's the same.
+                var off = Vec2.Distance(net.KeepOut(p.Position, 3, out var way), p.Position); // how far short of three metres off he is
+                Slow(p, way, 3 - off - Sim.Match.NetRoom, braking, dt);
+            }
+            if (room > 6) return;
+            var n = RinkGeometry.InwardNormal(p.Position);
+            Slow(p, n, room, braking, dt);
+        }
+
+        private static void Slow(PlayerState p, Vec2 off, double room, double braking, double dt)
+        {
+            var into = -Vec2.Dot(p.Velocity, off);
+            var most = Math.Sqrt(HandsOn * HandsOn + 2 * 0.8 * braking * Math.Max(0, room));
+            if (into > most) p.Velocity += off * Math.Min(into - most, braking * 1.5 * dt);
+        }
+
+        /// <summary>How fast into the boards a man is happy to arrive, m/s.</summary>
+        public const double HandsOn = 2.2;
+
+        /// <summary>Stop him going through the boards; hard into them, he comes off them again.</summary>
+        public static void OffTheBoards(PlayerState p, Vec2 inward)
+        {
+            var into = -Vec2.Dot(p.Velocity, inward);
+            if (into <= 0) return;
+            p.WallHit = Math.Max(p.WallHit, into);
+            p.Velocity += inward * (into > BoardsFlex ? into * (1 + BoardsGive) : into);
         }
 
         public static double AngleBetween(Vec2 a, Vec2 b) => DetMath.Atan2(a.X * b.Y - a.Y * b.X, Vec2.Dot(a, b));

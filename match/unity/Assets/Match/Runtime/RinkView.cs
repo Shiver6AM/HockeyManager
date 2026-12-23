@@ -5,6 +5,7 @@ using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
+using HockeyGM.Match.View;
 using UnityEngine;
 
 namespace HockeyGM.Game
@@ -253,10 +254,54 @@ namespace HockeyGM.Game
             glass.Spawn("Glass", transform, pane ?? Mats.Clear(new Color(0.80f, 0.90f, 1f, 0.05f)));
         }
 
+        private readonly Transform?[] _nets = new Transform?[2];
+        private readonly float[] _off = new float[2];
+
+        /// <summary>Each net where it is: on its pegs, or shoved off them and turned a little.</summary>
+        public void Nets(MatchFrame f, float dt)
+        {
+            for (var k = 0; k < 2; k++)
+            {
+                var root = _nets[k];
+                if (root == null) continue;
+                var at = Coords.ToUnity(k == 0 ? f.NetMinus : f.NetPlus);
+                if (at == Vector3.zero)
+                {
+                    if (_off[k] > 0) root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    _off[k] = 0;
+                    continue;
+                }
+                // Steel sliding on ice: off quickly and slowing. It turns about its own middle, away from the side that was hit.
+                _off[k] = Mathf.Lerp(_off[k], 1, 1 - Mathf.Exp(-7 * dt));
+                var middle = Coords.ToUnity(RinkGeometry.Net(k == 0 ? -1 : 1).GoalCentre);
+                var turn = Quaternion.Euler(0, (14 * at.z / at.magnitude + 5) * _off[k], 0);
+                root.SetLocalPositionAndRotation(middle + at * _off[k] - turn * middle, turn);
+            }
+        }
+
+        private readonly Vector4[] _hits = new Vector4[4];
+        private readonly float[] _hard = new float[4];
+        private int _hit;
+
+        /// <summary>Something went into the boards or the glass there: the panes shiver for a second.</summary>
+        public void Shake(Vector3 at, float hard)
+        {
+            if (hard < 0.08f) return;
+            // The same knock a tick later isn't another one.
+            var last = (_hit + 3) % 4;
+            if (Time.time - _hits[last].w < 0.12f && ((Vector3)_hits[last] - at).sqrMagnitude < 4 && _hard[last] >= hard) return;
+            _hits[_hit] = new Vector4(at.x, at.y, at.z, Time.time);
+            _hard[_hit] = hard;
+            _hit = (_hit + 1) % 4;
+            Shader.SetGlobalVectorArray("_GlassHits", _hits);
+            Shader.SetGlobalFloatArray("_GlassHard", _hard);
+        }
+
         private void Net(NetGeometry net)
         {
             var root = new GameObject(net.Sign > 0 ? "Net +x" : "Net -x").transform;
             root.SetParent(transform, false);
+            _nets[net.Sign > 0 ? 1 : 0] = root;
             var red = Mats.Hard(new Color(0.74f, 0.05f, 0.07f), 0.62f, 0, 0.6f);
             var white = Mats.Hard(new Color(0.88f, 0.89f, 0.9f), 0.4f);
             const double pr = NetGeometry.PostRadius, h = NetGeometry.Height;

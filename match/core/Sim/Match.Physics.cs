@@ -30,12 +30,16 @@ namespace HockeyGM.Match.Sim
         /// <summary>Top speed while he gets his feet back under him.</summary>
         public const double StumbleSpeed = 0.55;
 
+        /// <summary>How much of his speed a man rocked by a bump goes without, at most.</summary>
+        public const double RockedSpeed = 0.35;
+
         private double SpeedScale(PlayerState p)
         {
             var carrying = Puck.Carrier == p.Index;
             var scale = carrying ? 0.95 : 1.0;
             if (carrying && p.Intent.Has(IntentButtons.Protect)) scale *= ProtectSpeed; // shielding it, low and slow
             if (p.StumbleTicks > 0) scale *= StumbleSpeed;
+            else scale *= 1 - RockedSpeed * p.Rocked;
             if (p.Action == ActionKind.None) return carrying && p.Intent.Has(IntentButtons.Shoot) ? scale * 0.85 : scale;
             var spec = ActionSpec.Of(p.Action);
             switch (p.Action)
@@ -141,7 +145,7 @@ namespace HockeyGM.Match.Sim
             if (spec.IsShot && spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
-            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1);
+            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1) * (1 + 0.8 * p.Rocked);
             if (assisted) err *= AssistCone;
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
@@ -296,6 +300,12 @@ namespace HockeyGM.Match.Sim
 
         private void Collide()
         {
+            foreach (var t in new[] { Home, Away })
+            {
+                var g = _players[t.Goalie];
+                g.WallHit = 0;
+                Skating.Settle(g, CoreInfo.Dt);
+            }
             for (var i = 0; i < _players.Count; i++)
             {
                 var a = _players[i];
@@ -305,18 +315,24 @@ namespace HockeyGM.Match.Sim
                     var b = _players[j];
                     if (!b.OnIce) continue;
                     if (Vec2.Distance(a.Position, b.Position) >= a.Radius + b.Radius) continue;
+                    if (a.DownTicks > 0 != b.DownTicks > 0 && (a.DownTicks > 0 ? Trip(b, a) : Trip(a, b))) continue;
                     // What each can stand up to is what he had when they met, not after.
                     var n = (b.Position - a.Position).Normalized();
                     var (holdA, holdB) = (BodyContact.Hold(a, n, Puck.Carrier == a.Index), BodyContact.Hold(b, -n, Puck.Carrier == b.Index));
                     var (sawA, sawB) = (BodyContact.Sees(a, n, Puck.Carrier == a.Index), BodyContact.Sees(b, -n, Puck.Carrier == b.Index));
                     var opponents = a.Side != b.Side;
                     var (hitA, hitB) = (opponents && BodyContact.Hitting(a), opponents && BodyContact.Hitting(b));
-                    if (!BodyContact.Resolve(a, b, opponents, out var met) || !opponents) continue;
+                    if (!BodyContact.Resolve(a, b, opponents, out var met)) continue;
                     if (hitA) a.ActionLanded = true;
                     if (hitB) b.ActionLanded = true;
-                    if (a.IsGoalie || b.IsGoalie) continue;
+                    if (!opponents || a.IsGoalie || b.IsGoalie)
+                    {
+                        Brush(a, b, met, holdA, holdB, opponents);
+                        continue;
+                    }
                     var downB = TakeKnock(b, a, met.N, met, holdB, sawB, hitA);
                     var downA = TakeKnock(a, b, -met.N, met, holdA, sawA, hitB);
+                    if (!hitA && !hitB && !downA && !downB && a.StumbleTicks == 0 && b.StumbleTicks == 0) Brush(a, b, met, holdA, holdB, true);
                     if (hitA) LandHit(a, b, met.Closing, downB);
                     if (hitB) LandHit(b, a, met.Closing, downA);
                 }
@@ -325,11 +341,13 @@ namespace HockeyGM.Match.Sim
             {
                 if (!p.OnIce) continue;
                 OffTheNet(p);
-                if (RinkGeometry.Contains(p.Position, p.Radius)) continue;
-                var n = RinkGeometry.InwardNormal(p.Position);
-                p.Position = RinkGeometry.ClampInside(p.Position, p.Radius);
-                var into = Vec2.Dot(p.Velocity, n);
-                if (into < 0) p.Velocity -= n * into;
+                if (!RinkGeometry.Contains(p.Position, p.Radius))
+                {
+                    var n = RinkGeometry.InwardNormal(p.Position);
+                    p.Position = RinkGeometry.ClampInside(p.Position, p.Radius);
+                    Skating.OffTheBoards(p, n);
+                }
+                if (p.WallHit > 0) IntoTheBoards(p);
             }
         }
 
@@ -337,12 +355,14 @@ namespace HockeyGM.Match.Sim
         public const double NetRoom = 0.25;
 
         /// <summary>A skater can't go through a goal frame: he's turned along it. The goalie finds his own way round (<see cref="GoalieWay"/>).</summary>
-        private static void OffTheNet(PlayerState p)
+        private void OffTheNet(PlayerState p)
         {
             if (p.IsGoalie) return;
             p.Position = RinkGeometry.Net(p.Position.X > 0 ? 1 : -1).KeepOut(p.Position, NetRoom, out var way);
             var into = Vec2.Dot(p.Velocity, way);
-            if (into < 0) p.Velocity -= way * into;
+            if (into >= 0) return;
+            p.Velocity -= way * into;
+            if (into < -1) IntoTheNet(p, p.Position.X > 0 ? 1 : 0, -way, -into);
         }
 
         /// <summary>What meeting another man does to him: nothing much, off balance, or off his feet, and the puck off his stick. True if he went down.</summary>
@@ -516,7 +536,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>How much wilder a shot is than a pass by the same hands.</summary>
         public const double ShotError = 1.5;
         /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
-        public const double ShotBodyWidth = 1.32;
+        public const double ShotBodyWidth = 1.7;
 
         /// <summary>His own side's shot he gets out of the way of: he's there to be seen past, not to block it.</summary>
         public const double OwnShotWidth = 0.45;
@@ -739,6 +759,7 @@ namespace HockeyGM.Match.Sim
             p.ActionTicks = 0;
             p.DownTicks = 0;
             p.StumbleTicks = 0;
+            (p.Rocked, p.WallHit) = (0, 0);
             p.Knock = default;
             p.LiftedTicks = 0;
             p.GloveTicks = 0;
