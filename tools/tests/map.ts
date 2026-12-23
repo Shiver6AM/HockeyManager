@@ -66,8 +66,10 @@ for (const suite of suites) {
       found[t] = Object.fromEntries(Object.entries(files).map(([f, l]) => [f, ranges(l)]));
     });
   }
+  // A test that failed here (measuring slows them down) may have stopped early, so what it ran says too little.
+  for (const t of Object.keys(found)) if (failed.some((f) => f === t || f.includes(t))) found[t] = { [ALL]: '' };
   map.suites[suite] = Object.fromEntries(Object.entries(found).sort());
-  console.log(`${suite}: ${Object.keys(found).length} of ${tests(suite).length} measured in ${Math.round((Date.now() - began) / 1000)} s${failed.length ? `, FAILED: ${failed.join(', ')}` : ''}${slow.length ? `; too slow to measure, so run on any change: ${slow.join(', ')}` : ''}`);
+  console.log(`${suite}: ${Object.keys(found).length} of ${tests(suite).length} measured in ${Math.round((Date.now() - began) / 1000)} s${failed.length ? `, FAILED here, so run on any change: ${failed.join(', ')}` : ''}${slow.length ? `; too slow to measure, so run on any change: ${slow.join(', ')}` : ''}`);
   writeFileSync(MAP, gzipSync(JSON.stringify(map), { level: 9 }));
 }
 rmSync(tmp, { recursive: true, force: true });
