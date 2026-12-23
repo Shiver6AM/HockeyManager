@@ -267,6 +267,34 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>The camera's angle is set on a slider under the view it belongs to. Straight down has none.</summary>
+        [Test]
+        public void TheCameraAngleIsASliderForEachView()
+        {
+            Dial Slider() => _ui.Root.Query<Dial>().ToList().SingleOrDefault(d => d.name == "Camera angle");
+            void Choose(string view)
+            {
+                var b = _ui.Root.Query<Button>().ToList().First(x => x.text == view);
+                typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null });
+            }
+            var (view, tilt) = (_app.View, 0f);
+            _app.View = GameView.Overhead;
+            tilt = _app.Tilt;
+            _ui.Screens.Go(Screens.Page.Settings);
+            Assert.That(Slider().Value, Is.EqualTo(Mathf.Round(tilt)));
+            _app.Tilt = 54;
+            Choose("Broadcast");
+            Assert.That(_app.View, Is.EqualTo(GameView.Broadcast));
+            Assert.That(Slider().Value, Is.EqualTo(Mathf.Round(_app.Tilt)));
+            Assert.That(_app.Tilt, Is.LessThan(54));
+            Choose("Top-down");
+            Assert.That(Slider(), Is.Null);
+            Choose("Overhead");
+            Assert.That(Slider().Value, Is.EqualTo(54), "it kept its own");
+            _app.Tilt = tilt;
+            _app.View = view;
+        }
+
         /// <summary>Your draw: the panel names what each key does in this view, the ring closes as the puck falls, and you're told why you won or lost.</summary>
         [Test]
         public void YourFaceoffIsTimedAndExplained()

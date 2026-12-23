@@ -61,6 +61,40 @@ namespace HockeyGM.Game.Tests
             Assert.That(right.X, Is.GreaterThan(0.99));
         }
 
+        /// <summary>Overhead and Broadcast can be set to look down more or less, each on its own; wherever they're set, the puck stays in the picture and W still skates up it.</summary>
+        [Test]
+        public void EachViewKeepsItsOwnAngle([Values(GameView.Overhead, GameView.Broadcast)] GameView view, [Values(0f, 0.5f, 1f)] float along)
+        {
+            _root = new GameObject("cam");
+            var cam = _root.AddComponent<Camera>();
+            cam.aspect = 16f / 9;
+            var game = _root.AddComponent<GameCamera>();
+            var other = view == GameView.Overhead ? GameView.Broadcast : GameView.Overhead;
+            var was = game.Tilt(other);
+            game.View = view;
+            game.Snap(Vector3.zero);
+            var (least, most) = GameCamera.Tilts(view);
+            var to = Mathf.Lerp(least, most, along);
+            game.Tilt(view, to); // without waiting for the next frame: a paused game shows it
+            Assert.That(cam.transform.eulerAngles.x, Is.EqualTo(to).Within(0.5f));
+            Assert.That(game.Tilt(other), Is.EqualTo(was));
+            foreach (var x in new[] { -28f, 0f, 28f })
+                foreach (var z in new[] { -12f, 0f, 12f })
+                {
+                    game.Snap(new Vector3(x, 0, z));
+                    var at = cam.WorldToViewportPoint(new Vector3(x, 0, z));
+                    Assert.That(at.z, Is.GreaterThan(0));
+                    Assert.That(at.x, Is.InRange(0.02f, 0.98f), $"puck at {x}, {z}");
+                    Assert.That(at.y, Is.InRange(0.02f, 0.98f), $"puck at {x}, {z}");
+                }
+            var up = Coords.StickToRink(Vector2.up, cam.transform);
+            Assert.That(view == GameView.Overhead ? up.X : up.Y, Is.GreaterThan(0.99));
+            game.Tilt(view, 200);
+            Assert.That(game.Tilt(view), Is.EqualTo(most));
+            game.Tilt(GameView.TopDown, 40);
+            Assert.That(game.Tilt(GameView.TopDown), Is.EqualTo(90));
+        }
+
         /// <summary>From above your team attacks up the screen whichever way that is, and W skates that way.</summary>
         [Test]
         public void FromAboveYourTeamAttacksUpTheScreen([Values(GameView.Overhead, GameView.TopDown)] GameView view, [Values(1, -1)] int attack)

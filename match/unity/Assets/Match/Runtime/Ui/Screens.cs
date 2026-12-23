@@ -596,7 +596,22 @@ namespace HockeyGM.Game
             var panel = Panel("SETTINGS");
             var p = panel.Add(new ScrollView(ScrollViewMode.Vertical), "list settings").contentContainer;
             if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);
-            p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i => _app.View = (GameView)i);
+            VisualElement angle = null!;
+            p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i =>
+            {
+                _app.View = (GameView)i;
+                Angle();
+            });
+            angle = p.Box("angle");
+            Angle();
+
+            // Each view keeps its own angle; straight down has none.
+            void Angle()
+            {
+                angle.Clear();
+                var (least, most) = GameCamera.Tilts(_app.View);
+                if (least < most) angle.Add(new Dial("Camera angle", least, most, Math.Round(_app.Tilt), 1, v => _app.Tilt = (float)v, v => $"{v:0}\u00b0"));
+            }
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Mouse skill stick", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
             p.Pick("Effects", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Rink), i => Prefs.Loudness(SoundGroup.Rink, i));
