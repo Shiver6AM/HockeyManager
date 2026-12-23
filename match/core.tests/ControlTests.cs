@@ -81,7 +81,7 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
-        public void AFlickOffTheDrawbackShootsAtOnceAndALongDrawbackIsASlapShot()
+        public void AFlickOffTheDrawbackHasOnlyTheSwingLeftAndALongDrawbackIsASlapShot()
         {
             foreach (var (hold, expected) in new[] { (6, ActionKind.WristShot), (40, ActionKind.SlapShot) })
             {
@@ -93,7 +93,7 @@ namespace HockeyGM.Match.Tests
                 Assert.True(p.Drawback > 0, "drawn back");
                 var seen = ActionKind.None;
                 var released = -1;
-                foreach (var (k, t) in new[] { (-0.5, 0), (0.0, 1), (0.5, 2), (1.0, 3), (1.0, 4), (1.0, 5), (1.0, 6) })
+                foreach (var (k, t) in new[] { (-0.5, 0), (0.0, 1), (0.5, 2), (1.0, 3), (1.0, 4), (1.0, 5), (1.0, 6), (1.0, 7), (1.0, 8), (1.0, 9), (1.0, 10), (1.0, 11), (1.0, 12) })
                 {
                     var intent = pad.Produce(m, p.Index, new PadState { StickMode = true, Stick = f * k });
                     if (intent.Action != ActionKind.None && seen == ActionKind.None) seen = intent.Action;
@@ -103,7 +103,7 @@ namespace HockeyGM.Match.Tests
                     if (released < 0 && m.Puck.Carrier < 0) released = t;
                 }
                 Assert.Equal(expected, seen);
-                Assert.InRange(released, 0, 6); // the windup was the drawback
+                Assert.InRange(released, 3, ActionSpec.Of(expected).Swing + 3); // the windup was the drawback
                 var v = m.Puck.Velocity.XY;
                 Assert.True(v.X * sign > 15, $"toward the net, {v.X * sign:F1} m/s");
             }
@@ -138,7 +138,7 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
-        public void HoldingShootDrawsThePuckBackSoALongHoldFiresAtOnce()
+        public void HoldingShootDrawsThePuckBackSoALongHoldHasOnlyTheSwingLeft()
         {
             var (m, p, _) = Carrier(new Vec2(15, 0));
             var pad = new PadControl();
@@ -151,7 +151,9 @@ namespace HockeyGM.Match.Tests
             var input = new TickInput();
             input.SetIntent(p.Index, release);
             m.Step(input);
-            Assert.True(m.Puck.Carrier < 0, "a slap shot with its windup already done leaves at once");
+            var gone = 1;
+            for (; gone < 30 && m.Puck.Carrier >= 0; gone++) m.Step(new TickInput());
+            Assert.InRange(gone, ActionSpec.Of(ActionKind.SlapShot).Swing - 2, ActionSpec.Of(ActionKind.SlapShot).Swing + 2); // the windup's done: just the downswing, a tenth of a second or so
         }
 
         [Fact]

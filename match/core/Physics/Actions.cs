@@ -61,6 +61,12 @@ namespace HockeyGM.Match.Sim
 
         public int Total => Windup + Release + Recovery;
 
+        /// <summary>The swing itself, in ticks: with the puck already drawn back, this much of the windup is still to come.</summary>
+        public int Swing => Kind == ActionKind.SlapShot ? 8 : 4;
+
+        /// <summary>Ticks from the start of this action to the puck leaving, with the puck drawn back for that long already.</summary>
+        public int Until(int drawback) => IsShot && NeedsPuck ? Math.Max(Swing, Windup - drawback) : Windup;
+
         private ActionSpec(ActionKind kind, int windup, int release, int recovery, bool needsPuck = false, double minSpeed = 0, double maxSpeed = 0,
             double maxLift = 0, double minLift = 0, double spread = 0, bool shot = false, bool pass = false)
         {

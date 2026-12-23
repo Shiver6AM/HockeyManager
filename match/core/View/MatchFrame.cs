@@ -36,6 +36,8 @@ namespace HockeyGM.Match.View
         public bool Reaching;
         /// <summary>Stick up behind him, waiting for a pass to hit first time.</summary>
         public bool Cocked;
+        /// <summary>His shot has met the puck: a one-timer's swing waits for it.</summary>
+        public bool Struck;
         /// <summary>He's shielding the puck.</summary>
         public bool Protecting;
         /// <summary>Goalies: stance, hands and edges.</summary>
@@ -110,6 +112,7 @@ namespace HockeyGM.Match.View
                     ActionPhase = p.ActionPhase,
                     ActionTicks = p.ActionTicks,
                     Drawback = p.Drawback,
+                    Struck = p.Action != ActionKind.None && p.ActionLanded,
                     Move = p.Intent.Move,
                     HandOff = p.HandOff / (float)Grip.HandTicks,
                     Glove = p.GloveTicks > 0,
