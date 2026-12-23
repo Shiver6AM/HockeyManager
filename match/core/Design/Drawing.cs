@@ -255,9 +255,11 @@ namespace HockeyGM.Match.Design
         public bool EvenOdd;
         /// <summary>Corners of the line come to a point, up to this many times its width; 0 rounds them.</summary>
         public double Miter;
+        /// <summary>What the fill and the line are on a jersey and how high they sit on it (<see cref="Needle"/>); less than 0: only a colour in whatever is there already.</summary>
+        public double Sewn = -1, SewnLine = -1;
 
         public DrawItem Mapped(in Affine m) =>
-            new DrawItem { Path = Path.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity, EvenOdd = EvenOdd, Miter = Miter };
+            new DrawItem { Path = Path.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity, EvenOdd = EvenOdd, Miter = Miter, Sewn = Sewn, SewnLine = SewnLine };
 
         /// <summary>One line of text; the web app's renderer must come to the same (design.test.ts).</summary>
         public override string ToString() =>

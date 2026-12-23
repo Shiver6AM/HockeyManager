@@ -517,6 +517,15 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Sewn jerseys and real gear (stage 15.24)
+
+- **Jerseys** are sewn, not printed. `match/core/Design/Needle.cs` turns a drawing into needlework: numbers, names and crests are layers of tackle twill held down by zigzag stitches,
+  small parts are embroidered, stripes and yokes are panels with twin-needle seams. What each spot is made of and how high it sits is painted in a plane of its own (`Raster.Cloth`), which
+  `TeamKit` puts in the picture's alpha and `Gear.shader` reads. The back, a sleeve and the crest have close-up pictures (`Kit.BackX` and so on); the shader's `_Close` must name the same windows.
+- **Gear** is in `match/art/build_models.py`, from product photographs of current pro gear: flat-panelled gloves, skates with eyelets and a felt tongue, a helmet with vents, webbing and buckles,
+  and for goalies a catcher with a break and a laced T, a blocker bent back at the top, pads with an outer roll. The mark on it, HGM, is made up; no real brand is used.
+- Pads, blocker, catcher and pants go through `Needle.Sew` too, so their colours meet at stitched seams.
+
 ## Arms that are arms (stage 15.23)
 
 The owner: "the shooting animations and stick handling look crazy". Measured in a live match, the old arms broke the rules of a body most of the time, because hands were worked back from

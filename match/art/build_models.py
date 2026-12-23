@@ -34,7 +34,7 @@ COLOURS = {
     "Steel": (0.7, 0.72, 0.75), "Trim": (0.85, 0.85, 0.85), "Pads": (0.85, 0.85, 0.85), "Blocker": (0.85, 0.85, 0.85),
     "Trapper": (0.85, 0.85, 0.85), "Mask": (0.85, 0.85, 0.85), "Cage": (0.6, 0.62, 0.65), "Stick": (0.05, 0.05, 0.05),
     "Tape": (0.8, 0.8, 0.78), "Holders": (0.85, 0.85, 0.85), "Cuffs": (0.62, 0.03, 0.05), "Rolls": (0.03, 0.05, 0.16), "Palm": (0.05, 0.05, 0.055),
-    "Eyes": (0.85, 0.85, 0.84), "Straps": (0.80, 0.75, 0.62),
+    "Eyes": (0.85, 0.85, 0.84), "Dark": (0.04, 0.04, 0.045), "Straps": (0.80, 0.75, 0.62),
 }
 
 
@@ -200,6 +200,9 @@ class Body:
             me.materials.append(material(m))
         for g in self.groups:
             ob.vertex_groups.new(name=g)
+        # a flat face stays flat right up to its round edges
+        flat = ob.modifiers.new("Flat", "WEIGHTED_NORMAL")
+        flat.weight = 60
         if rig:
             ob.parent = rig
             mod = ob.modifiers.new("Armature", "ARMATURE")
@@ -511,7 +514,7 @@ def legs(b):
     """Socks over shin pads: a round cap on the knee, a flat hard front below it, the calf full behind, tucked into the boot."""
     for s, m in (("L", 1), ("R", -1)):
         prof = [(0.700, 0.080, 0.082, 0.000, 0.0), (0.640, 0.081, 0.088, 0.008, 0.2), (0.600, 0.079, 0.094, 0.016, 0.42), (0.560, 0.077, 0.096, 0.020, 0.62), (0.520, 0.073, 0.090, 0.015, 0.85), (0.485, 0.0715, 0.084, 0.007, 0.95),
-                (0.430, 0.0725, 0.084, 0.000, 1.0), (0.370, 0.0695, 0.080, -0.003, 1.0), (0.310, 0.0620, 0.073, -0.005, 1.0), (0.268, 0.0550, 0.065, -0.008, 1.0), (0.228, 0.0440, 0.056, -0.016, 1.0)]
+                (0.430, 0.0725, 0.084, 0.000, 1.0), (0.370, 0.0695, 0.080, -0.003, 1.0), (0.310, 0.0590, 0.068, -0.008, 1.0), (0.268, 0.0490, 0.057, -0.014, 1.0), (0.228, 0.0400, 0.048, -0.019, 1.0)]
         rings = [((m * 0.115, -y, z), X * m, F, w, d, 0.18, {"Thigh." + s: 1 - k, "Shin." + s: k}) for z, w, d, y, k in resample(prof, 20)]
         rings.reverse()
 
@@ -573,13 +576,34 @@ def skates(b, goalie=False):
                 hit, nn, _, _ = tree.find_nearest(at + Vector((a * 0.027, p.y, p.z + up * a * 0.0045)))
                 nn = nn if nn.dot(Vector((0, -1, 0.8))) > 0 else -nn
                 line.append(hit + nn * (0.0042 if abs(a) < 1 else 0.0022))
-            b.tube(line, 0.0027, "Eyes", ankle(Vector((0, p.y, p.z))), n=5, squash=0.8)
-        # the tongue, standing up out of it, and the guard over the tendon
+            hold = ankle(Vector((0, p.y, p.z)))
+            b.tube(line, 0.0036, "Eyes", hold, n=5, squash=0.45)
+            if not FAR:
+                # the eyelets it goes through, just behind the facing on each side
+                for q in (1, -1):
+                    hit, nn, _, _ = tree.find_nearest(at + Vector((q * 0.036, p.y + .012, p.z + .004)))
+                    nn = nn if nn.dot(Vector((q, -.4, .4))) > 0 else -nn
+                    b.tube([hit, hit + nn * .0012, hit + nn * .0019], [.0048, .0044, .0026], "Eyes", hold, n=8)
+                    b.tube([hit + nn * .0017, hit + nn * .0021], .0021, "Palm", hold, n=6)
+        if not FAR:
+            # the panels of the quarter: a bright flash from the heel up to the ankle, the edge of the toe cap's guard, and the maker's mark
+            for q in (1, -1):
+                for line, wide in (([(.080, .108), (.058, .122), (.034, .148), (.016, .182), (.010, .216)], .0070), ([(.082, .121), (.063, .134), (.042, .158), (.027, .188), (.022, .216)], .0028),
+                                   ([(-.110, .0845), (-.070, .0825), (-.030, .0845), (.020, .0905), (.050, .0965)], .0026)):
+                    hits = [tree.find_nearest(at + Vector((q * .06, p.y, p.z))) for p in curved([(0, y, z) for y, z in line], 3)]
+                    band(b, [h[0] for h in hits], [h[1] if h[1].x * q > 0 else -h[1] for h in hits], wide, .0008, "Steel", foot)
+
+            def side_of(a, c):
+                a, c = a * .97 - c * .24, c * .97 + a * .24
+                hit, nn, _, _ = tree.find_nearest(at + Vector((m * .06, -.026 + m * a, .1075 + c * 1.0)) if m > 0 else at + Vector((m * .06, -.026 + m * a, .1075 + c - 2 * a * .24)))
+                return hit, nn if nn.x * m > 0 else -nn
+            embroider(b, "HGM", side_of, .056, .017, "Eyes", foot, thread=.0030)
+        # the tongue, standing up out of it with its felt showing round the edge, and the guard over the tendon
         shin = {"Foot." + s: 0.5, "Shin." + s: 0.5}
-        for inside, mat in ((0.0, "Skates"), (0.0075, "Palm")):
+        for inside, mat, more in ((0.0, "Skates", 0.0), (0.0062, "Straps", 0.0045)):
             rows = []
-            for y, z, wide in ((-.049, .200, .028), (-.056, .235, .034), (-.066, .268, .036), (-.077, .294, .031), (-.081, .3005, .020)):
-                rows.append([(q * wide, y + inside + 0.018 * abs(q) ** 2, z - 0.006 * abs(q) ** 3) for q in (0, .35, .7, 1)])
+            for y, z, wide in ((-.050, .200, .028), (-.058, .235, .036), (-.070, .268, .040), (-.082, .296, .036), (-.087, .304, .024)):
+                rows.append([(q * (wide + more), y + inside + 0.018 * abs(q) ** 2, z + (more if z > .29 else 0) - 0.006 * abs(q) ** 3) for q in (0, .35, .7, 1)])
             moulded(b, [list(r) for r in zip(*rows)][::1], mat, shin, (0, .05, .25), levels=1, shift=at)
         if not goalie:
             rows = []
@@ -590,9 +614,10 @@ def skates(b, goalie=False):
         for spots in (((-.116, .062, .030, .058), (-.117, .053, .021, .058), (-.121, .044, .0125, .062), (-.126, .034, .0085, .071), (-.126, .024, .0070, .071)),
                       ((.044, .080, .026, .036), (.045, .068, .020, .037), (.045, .054, .0125, .040), (.044, .040, .0090, .047), (.043, .024, .0070, .051))):
             b.loft([(at + Vector((0, y, z)), X * m, F, wx, wy, 0.5, foot) for y, z, wx, wy in reversed(spots)], "Holders", n=14)
-        b.loft([(at + Vector((0, y, z)), X * m, Z, wx, wz, 0.5, foot) for y, z, wx, wz in ((-.197, .031, .006, .005), (-.188, .029, .0072, .0085), (-.05, .0285, .0072, .0065), (.075, .0285, .0072, .0080), (.092, .031, .006, .005))], "Holders", n=10)
+        b.loft([(at + Vector((0, y, z)), X * m, Z, wx, wz, 0.5, foot) for y, z, wx, wz in ((-.197, .031, .006, .005), (-.188, .029, .0072, .0085), (-.05, .0300, .0072, .0072), (.075, .0295, .0072, .0085), (.092, .031, .006, .005))], "Holders", n=10)
         b.tube([at + Vector((0, -.062, .056)), at + Vector((0, -.020, .057)), at + Vector((0, .012, .068))], [.012, .009, .012], "Holders", foot, n=8, squash=0.5)
-        b.tube([at + Vector((0, -.045, .054)), at + Vector((0, -.028, .032))], .0068, "Holders", foot, n=8, squash=0.8)
+        for (ya, za), (yb, zb) in (((-.068, .036), (-.040, .056)), ((-.040, .056), (-.016, .034)), ((-.016, .034), (.012, .062))):  # the truss between them
+            b.tube([at + Vector((0, ya, za)), at + Vector((0, yb, zb))], .0052, "Holders", foot, n=6, squash=0.8)
         steel = []
         for k in range(17):
             a = -1 + k / 8
@@ -684,31 +709,69 @@ def bare_helmet(b, w):
         for shape in ([(-.137, 1.8475), (-.098, 1.8490), (-.070, 1.8480), (-.073, 1.8425), (-.100, 1.8425), (-.137, 1.8415)],  # slots in the band
                       [(-.139, 1.8330), (-.098, 1.8340), (-.078, 1.8330), (-.081, 1.8275), (-.100, 1.8275), (-.138, 1.8270)],
                       [(.082, 1.8400), (.0980, 1.8000), (.0880, 1.8060), (.074, 1.8320)]):  # and at the back
-            patch(b, tree, [at(m, y, z) for y, z in shape], w)
+            hole(b, tree, [at(m, y, z) for y, z in shape], w)
         # the vents in the crown: three long ones either side of the raised panel, and two pairs in it
         for shape in ([(.064, -.098, 1.880), (.054, -.066, 1.906), (.061, -.060, 1.904), (.072, -.090, 1.876)],
                       [(.056, -.046, 1.915), (.050, -.012, 1.924), (.057, -.008, 1.920), (.065, -.040, 1.908)],
                       [(.050, .016, 1.920), (.046, .052, 1.908), (.053, .056, 1.902), (.060, .022, 1.912)],
                       [(.014, -.108, 1.893), (.011, -.078, 1.912), (.019, -.076, 1.912), (.025, -.104, 1.893)],
                       [(.010, .022, 1.931), (.010, .056, 1.918), (.018, .054, 1.918), (.020, .022, 1.930)]):
-            patch(b, tree, [(m * x, y, z) for x, y, z in shape], w)
-        # where the two halves of the shell meet
-        seam = [tree.find_nearest(p)[0] for p in curved([(0, -.030, 1.94), (m * .030, -.032, 1.935), (m * .058, -.034, 1.918), (m * .080, -.036, 1.895), (m * .095, -.037, 1.870)], 5)]
-        b.tube(seam, 0.0013, "Palm", w, n=4)
-        for y, z in ((-.0625, 1.7830), (-.0625, 1.7640), (.0600, 1.7680)):  # screws
+            hole(b, tree, [(m * x, y, z) for x, y, z in shape], w)
+        # where the two halves of the shell slide over each other: across the crown and down in front of the ear
+        seam = [tree.find_nearest(p)[0] for p in curved([(0, -.030, 1.94), (m * .030, -.032, 1.935), (m * .058, -.034, 1.918), (m * .080, -.036, 1.895), (m * .095, -.037, 1.870), (m * .103, -.034, 1.850), (m * .104, -.026, 1.820), (m * .104, -.022, 1.796)], 5)]
+        b.tube(seam, 0.0010, "Dark", w, n=4)
+        for y, z in ((-.0625, 1.7830), (-.0625, 1.7640), (.0600, 1.7680), (.0470, 1.7560)):  # screws, each in its own dimple
             q, out = on_shell(tree, m, y, z, 0.0)
-            b.tube([q, q + out * 0.0022], [0.0042, 0.0034], "Palm", w, n=8)
-        # the clear loop round the ear
-        loop = [(-.032, 1.779), (-.012, 1.791), (.014, 1.789), (.030, 1.770), (.024, 1.735), (-.004, 1.722), (-.030, 1.738)]
-        for grow, thick in ((1.0, 0.0045), (0.72, 0.0030)):
-            c = Vector((m * .098, 0, 1.759))
-            b.tube([c + (Vector((m * .098, y, z)) - c) * grow for y, z in loop + loop[:1]], thick, "Visor", w, n=6)
-        # its straps, down to the chin
-        b.tube([(m * .0930, -.0600, 1.7440), (m * .0830, -.0580, 1.7100), (m * .0700, -.0600, 1.6760), (m * .0520, -.0680, 1.6480), (m * .0300, -.0740, 1.6340), (0, -.0770, 1.6290)], 0.0050, "Palm", w, n=6, squash=0.4)
-        b.tube([(m * .0920, .0460, 1.7340), (m * .0830, .0120, 1.7050), (m * .0710, -.0560, 1.6790)], 0.0050, "Palm", w, n=6, squash=0.4)
+            b.tube([q, q + out * 0.0010, q + out * 0.0022], [0.0052, 0.0050, 0.0036], "Dark", w, n=8)
+            b.tube([q + out * 0.0018, q + out * 0.0027], [0.0021, 0.0017], "Steel", w, n=6)
+        if not FAR:
+            # the plate over the adjuster, with the maker's mark on it
+            plate = [(.012, 1.836), (.074, 1.828), (.070, 1.800), (.012, 1.806)]
+            line = [on_shell(tree, m, y, z, 0.0) for y, z in [tuple(p.yz) for p in curved([(0, y, z) for y, z in plate + plate[:1]], 1)]]
+            fine = [on_shell(tree, m, a[0] + (c[0] - a[0]) * k / 6, a[1] + (c[1] - a[1]) * k / 6, 0.0)[0] for a, c in zip(plate, plate[1:] + plate[:1]) for k in range(6)]
+            b.tube(fine + fine[:1], .0011, "Helmet", w, n=5)
+            embroider(b, "HGM", lambda x, up: on_shell(tree, m, .042 + m * x, 1.8175 + up - .10 * m * x, 0.0), .040, .0115, "Steel", w, thread=.0024)
+        # the clear guard round the ear: a plate with a hole in it, thicker at its edges
+        loop = curved([(0, y, z) for y, z in ((-.034, 1.782), (-.012, 1.794), (.016, 1.791), (.033, 1.770), (.026, 1.733), (-.004, 1.719), (-.032, 1.736), (-.034, 1.782))], 2)[:-1]
+        c = Vector((0, -.001, 1.757))
+        rings = [[b.vert(Vector((m * (.0990 + lift), 0, 0)) + c + (p - c) * grow, w) for p in loop] for grow, lift in ((1.0, 0), (.80, .0035), (.60, .0020))]
+        for one, two in zip(rings, rings[1:]):
+            for k in range(len(loop)):
+                j = (k + 1) % len(loop)
+                q = [one[k], one[j], two[j], two[k]]
+                b.face(q if m > 0 else q[::-1], [(0, 0)] * 4, "Visor")
+        for grow, lift, thick in ((1.0, 0, .0030), (.60, .0020, .0022)):
+            line = [Vector((m * (.0990 + lift), 0, 0)) + c + (p - c) * grow for p in loop]
+            b.tube(line[-1:] + line + line[:2], thick, "Visor", w, n=6)
+        # its straps: flat webbing down to the chin, joined under the ear, with a buckle
+        front = curved([(m * .0950, -.0620, 1.7480), (m * .0860, -.0585, 1.7100), (m * .0730, -.0600, 1.6760), (m * .0540, -.0680, 1.6480), (m * .0300, -.0740, 1.6330), (0, -.0770, 1.6280)], 3)
+        back = curved([(m * .0945, .0460, 1.7380), (m * .0880, .0120, 1.7080), (m * .0760, -.0540, 1.6830)], 3)
+        for line, wide in ((front, .0125), (back, .0110)):
+            band(b, line, [Vector((p.x, (p.y + .015) * .6, (p.z - 1.70) * 1.4 if p.z < 1.69 else 0)).normalized() for p in line], wide, .0016, "Dark", w)
+        if not FAR:
+            p, way = front[len(front) // 2 - 1], (front[len(front) // 2] - front[len(front) // 2 - 2]).normalized()
+            out = Vector((p.x, p.y + .015, 0)).normalized()
+            block(b, p + out * .0010, (.0175, .0065, .0190), "Dark", w, (way.cross(out).normalized(), out, way), r=.002)
+            p = Vector((m * .0760, -.0560, 1.6830))
+            block(b, p, (.0160, .0050, .0110), "Dark", w, (way.cross(out).normalized(), out, way), r=.002)
     for x in (-.036, .036):
         hit = tree.find_nearest(Vector((x, -.145, 1.812)))[0]
-        b.tube([hit, hit + F * 0.0022], [0.0040, 0.0032], "Palm", w, n=8)
+        b.tube([hit, hit + F * 0.0010, hit + F * 0.0022], [0.0050, 0.0048, 0.0034], "Dark", w, n=8)
+
+    def brow(x, up):
+        hit, nn, _, _ = tree.find_nearest(Vector((x, -.150, 1.839 + up)))
+        return hit, nn if nn.y < 0 else -nn
+    embroider(b, "HGM", brow, .050, .0135, "Steel", w, thread=.0028)
+
+
+def hole(b, tree, points, w):
+    """A vent: dark inside, with the shell turned in round its edge."""
+    patch(b, tree, points, w, "Dark", lift=.0007)
+    if FAR:
+        return
+    pts = [Vector(p) for p in points]
+    line = [tree.find_nearest(a.lerp(c, k / 4))[0] for a, c in zip(pts, pts[1:] + pts[:1]) for k in range(4)]
+    b.tube(line + line[:1], .0013, "Helmet", w, n=5)
 
 
 def visor(b, w):
@@ -744,8 +807,28 @@ def hand_axes(m):
 GRIP = 0.075  # where the shaft crosses the palm, out from the wrist (SkaterMotion.Palm)
 
 
+LETTERS = {"H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, .5), (1, .5)]], "M": [[(0, 0), (0, 1), (.5, .35), (1, 1), (1, 0)]],
+           "G": [[(1, .80), (.80, 1), (.20, 1), (0, .80), (0, .20), (.20, 0), (.80, 0), (1, .20), (1, .48), (.55, .48)]]}
+
+
+def embroider(b, words, spot, wide, tall, mat, w, thread=.0050, slant=.22):
+    """Letters sewn on a surface: spot(across, up) gives where, and which way is out, with 0, 0 in the middle, in metres."""
+    if FAR:
+        return
+    each = wide / (len(words) * 1.30 - .30)
+    for i, ch in enumerate(words):
+        for line in LETTERS[ch]:
+            pts = [((i * 1.30 + x) * each - wide / 2 + slant * (y - .5) * tall, (y - .5) * tall) for x, y in line]
+            fine = [pts[0]]
+            for p, q in zip(pts, pts[1:]):
+                fine += [(p[0] + (q[0] - p[0]) * k / 2, p[1] + (q[1] - p[1]) * k / 2) for k in (1, 2)]
+            at = [spot(x, y) for x, y in fine]
+            band(b, [p - n * .0004 for p, n in at], [n for _, n in at], thread, .0016, mat, w)
+
+
 def gloves(b, sides=("L", "R"), under=False):
-    """A fist closed round a shaft that runs along F: a flared cuff, a roll at the wrist, padded back, and each finger in three blocks.
+    """A fist closed round a shaft that runs along F, after a pro glove of today: a flared cuff bound at its edge, a wide roll with the
+    maker's mark over the wrist, flat panels sewn close together over the back, each finger in three, a stiff thumb and a suede palm.
     under: the plain glove sewn inside a goalie's blocker."""
     for s in sides:
         m = 1 if s == "L" else -1
@@ -756,34 +839,60 @@ def gloves(b, sides=("L", "R"), under=False):
 
         def at(t, f, h):
             return o + d * t + F * f + up * h
-        # the cuff, wide and square, open at the arm
+        # the cuff, wide and square, open at the arm, with a binding round its edge
         rings = [(at(t, f, h), F, up, rf, rh, 0.45, k) for t, f, h, rf, rh, k in
-                 ((-.100, 0, .004, .066, .058, cuff), (-.108, 0, .005, .072, .064, cuff), (-.100, 0, .006, .077, .069, cuff), (-.060, 0, .004, .072, .062, cuff), (-.036, 0, .003, .067, .055, cuff), (-.018, 0, .002, .062, .050, neck), (.004, 0, .002, .058, .045, w))]
+                 ((-.094, 0, .004, .060, .051, cuff), (-.102, 0, .004, .0665, .057, cuff), (-.098, 0, .004, .0705, .0610, cuff), (-.075, 0, .004, .0715, .0620, cuff), (-.050, 0, .004, .0700, .0600, cuff), (-.030, 0, .003, .066, .055, cuff), (-.014, 0, .002, .062, .050, neck), (.004, 0, .002, .058, .045, w))]
         b.loft(rings, "Cuffs", n=20, cap=(False, False))
         b.loft([(at(-.092, 0, .004), F, up, .065, .057, 0.45, cuff), (at(-.090, 0, .004), F, up, .064, .056, 0.45, cuff)], "Palm", n=20, cap=(False, True))
+        if not FAR:
+            ring = lambda t, rf, rh, h: [at(t, rf * math.copysign(abs(math.cos(q)) ** .60, math.cos(q)), h + rh * math.copysign(abs(math.sin(q)) ** .60, math.sin(q))) for q in (k * math.pi / 14 for k in range(29))]
+            b.tube(ring(-.1005, .0690, .0592, .004), .0020, "Straps", cuff, n=5)
         # the back of the hand over the shaft, and the palm under it
-        b.loft([(at(t, f, h), F, up, rf, rh, 0.45, w) for t, f, h, rf, rh in ((-.004, 0, .004, .057, .042), (.020, -.004, .012, .058, .038), (.050, -.007, .020, .060, .030), (.082, -.008, .022, .058, .024), (.094, -.008, .018, .054, .015))], "Gloves", n=18)
-        pad(b, at(.026, -.006, -.026), (.092, .026, .070), "Palm", w, (F, up, d))
+        b.loft([(at(t, f, h), F, up, rf, rh, 0.45, w) for t, f, h, rf, rh in ((-.004, 0, .004, .057, .042), (.020, -.004, .012, .058, .034), (.050, -.007, .020, .060, .026), (.082, -.008, .022, .058, .021), (.094, -.008, .018, .054, .013))], "Gloves", n=18)
+        pad(b, at(.026, -.006, -.026), (.092, .026, .070), "Palm" if under else "Straps", w, (F, up, d))
         axes = (F, up, d)
         if under:
             b.loft([(at(t, 0, .012), F, up, rf, .040, 0.5, cuff) for t, rf in ((-.09, .060), (-.02, .058))], "Palm", n=12)
-        pad(b, at(-.034, 0, .055), (.132, .030, .050), "Cuffs", cuff, (F, (up + d * 0.18).normalized(), (d - up * 0.18).normalized()), n=14)
-        for f, wide in () if under else ((.030, .050), (-.030, .062)):
-            pad(b, at(.012, f, .050), (wide, .028, .036), "Rolls", w, axes)
-        for f, wide in () if under else ((.034, .040), (-.006, .036), (-.045, .038)):
-            pad(b, at(.050, f, .050), (wide, .026, .036), "Rolls", w, axes)
+        # the roll over the wrist: it goes round the back of the cuff from side to side
+        def over(q, t, lift):
+            c, n = math.cos(q), math.sin(q)
+            p = at(t, .069 * math.copysign(abs(c) ** .62, c), .003 + .061 * n ** .62)
+            out = (F * (c / .069) + up * (n / .061) * 1.15 + d * -.10).normalized()
+            return p + out * lift, out
+        turns = [math.radians(8 + 164 * k / (6 if FAR else 16)) for k in range(7 if FAR else 17)]
+        rows = []
+        for i, q in enumerate(turns):
+            end = min(i, len(turns) - 1 - i)
+            fat = 1 if end > 1 else (.45, .85)[end]
+            p, out = over(q, -.040, .006)
+            rows.append([b.vert(p + d * x + out * y, cuff) for x, y in rounded(.052 * (.86 + .14 * fat), .030 * fat, .011 * fat, 1 if FAR else 3)])
+        for a, c in zip(rows, rows[1:]):
+            for k in range(len(a)):
+                b.face([a[k], a[(k + 1) % len(a)], c[(k + 1) % len(a)], c[k]], [(0, 0)] * 4, "Cuffs")
+        for r in (rows[0], rows[-1]):
+            b.face(r, [(0, 0)] * len(r), "Cuffs")
+        if not under:
+            # it reads right way up with the arm hanging down
+            right = up.cross(d)
+            turn = 1 if right.dot(F) < 0 else -1  # going round by q runs from +F to -F
+            embroider(b, "HGM", lambda x, y: over(math.pi / 2 + turn * x / .072, -.040 - y, .0212), .082, .027, "Straps", cuff)
+            # the panels over the back: two by the wrist, three behind the knuckles, one down the outside of the hand
+            for t, f, h, size in ((.0085, .0300, .0440, (.0600, .026, .0440)), (.0085, -.0330, .0440, (.0640, .026, .0440)),
+                                  (.0525, .0385, .0455, (.0330, .024, .0410)), (.0525, .0045, .0465, (.0330, .024, .0410)), (.0525, -.0365, .0450, (.0470, .024, .0410))):
+                block(b, at(t, f, h), size, "Rolls", w, (F, (up - d * .06).normalized(), (d + up * .06).normalized()), r=.0075, dome=.0022)
+            block(b, at(.034, -.0670, .0170), (.050, .015, .078), "Rolls", w, (up, -F, d), r=.006, dome=.0015)
         # the fingers, from the index on the thumb's side to the little one
-        for f, big in ((.0355, 1.0), (.0070, 1.04), (-.0215, 1.0), (-.0485, 0.90)):
+        for f, big in ((.0370, 1.0), (.0078, 1.04), (-.0218, 1.0), (-.0500, 0.92)):
             reach = 0.004 * (big - 0.95) / 0.05
-            pad(b, at(.090 + reach, f, .036), (.0275, .029 * big, .040), "Rolls", w, (F, (up + d * 0.55).normalized(), (d - up * 0.55).normalized()))
-            pad(b, at(.1155 + reach, f, .003), (.0270, .028 * big, .042), "Gloves", w, (F, (d + up * 0.10).normalized(), (-up + d * 0.10).normalized()))
-            pad(b, at(.0945 + reach, f, -.0275), (.0260, .025 * big, .038), "Gloves", w, (F, (-up + d * 0.45).normalized(), (-d - up * 0.30).normalized()))
-        # the thumb: one stiff piece from the wrist, lying along the shaft's near side and closing under it
+            block(b, at(.0905 + reach, f, .0355), (.0288 * big, .0290 * big, .0400), "Rolls", w, (F, (up + d * 0.55).normalized(), (d - up * 0.55).normalized()), r=.0070, dome=.0018)
+            block(b, at(.1160 + reach, f, .0020), (.0284 * big, .0270 * big, .0400), "Gloves", w, (F, (d + up * 0.10).normalized(), (-up + d * 0.10).normalized()), r=.0070, dome=.0018)
+            block(b, at(.0945 + reach, f, -.0275), (.0272 * big, .0250 * big, .0380), "Gloves", w, (F, (-up + d * 0.45).normalized(), (-d - up * 0.30).normalized()), r=.0080, dome=.0014)
+        # the thumb: one stiff piece from the wrist, lying along the shaft's near side and closing under it, with its own flat shield
         t_axes = lambda bend: ((up - F * 0.25).normalized(), (F + up * 0.25).normalized(), (d - up * bend).normalized())
-        pad(b, at(.026, .057, .004), (.044, .034, .066), "Gloves", w, t_axes(0.1), n=14)
-        pad(b, at(.024, .0735, .009), (.036, .014, .056), "Rolls", w, t_axes(0.1))
-        pad(b, at(.074, .058, -.012), (.038, .032, .058), "Gloves", w, t_axes(0.5), n=14)
-        pad(b, at(.073, .0735, -.008), (.030, .012, .044), "Rolls", w, t_axes(0.5))
+        block(b, at(.022, .0585, .004), (.046, .030, .064), "Gloves", w, t_axes(0.1), r=.011, dome=.001)
+        block(b, at(.023, .0735, .008), (.042, .011, .058), "Rolls", w, t_axes(0.1), r=.0045, dome=.0025)
+        block(b, at(.0735, .0590, -.012), (.041, .028, .052), "Gloves", w, t_axes(0.5), r=.012, dome=.001)
+        block(b, at(.0735, .0730, -.0075), (.037, .010, .046), "Rolls", w, t_axes(0.5), r=.0045, dome=.0025)
 
 
 def stick(name, goalie=False):
@@ -798,6 +907,15 @@ def stick(name, goalie=False):
         # rings all the way down: the game bends the shaft when he leans on a shot
         shaft = [(k * 0.06, 0.0100, 0.0148) for k in range(16)] + [(0.96, 0.0099, 0.0149), (1.02, 0.0098, 0.0151), (1.08, 0.0097, 0.0152), (1.14, 0.0096, 0.0154), (1.20, 0.0095, 0.0155), (1.25, 0.0088, 0.0167), (1.30, 0.0080, 0.0180), (long, 0.0068, 0.0215)]
         b.loft([((0, -y, 0), X, Z, w, d, 0.9, none) for y, w, d in shaft], "Stick", n=12)
+    # the maker's mark on both sides, and a bright band above and below it
+    for q in (1, -1):
+        if goalie:
+            embroider(b, "HGM", lambda x, y: (Vector((y, -.90 - q * x, q * .0107)), Z * q), .17, .034, "Steel", none, thread=.0060)
+        else:
+            embroider(b, "HGM", lambda x, y: (Vector((q * .0100, -.86 + q * x, y)), X * q), .105, .0150, "Steel", none, thread=.0030)
+    for y in (0.75, 0.97) if not goalie else (0.73, 1.07):
+        wide, deep = (.0102, .0151) if not goalie else (.0448, .0108)
+        b.loft([((0, -y - k, 0), X, Z, wide, deep, 0.9, none) for k in (0, .012)], "Steel", n=12 if not goalie else 16)
     # a knob of tape on the butt, then a few turns down the shaft
     b.loft([((0, -y, 0), X, Z, w * 0.9, w * 1.15, 0.5, none) for y, w in ((-0.014, 0.010), (-0.012, 0.0175), (0.004, 0.0195), (0.016, 0.0180), (0.021, 0.0148), (0.150, 0.0146), (0.152, 0.0135))], "Tape", n=12)
     size = 0.31 if not goalie else 0.39
@@ -829,9 +947,9 @@ def goalie_gear(b):
 
 
 # A leg pad from the side (Vaughn, CCM): how far forward its middle is, how high, half its width, half its thickness, and how much it goes with the shin.
-PAD = [(0.266, 0.050, 0.118, 0.018, "foot"), (0.258, 0.062, 0.130, 0.024, "foot"), (0.222, 0.112, 0.136, 0.026, "foot"), (0.176, 0.168, 0.139, 0.027, "foot"), (0.151, 0.210, 0.140, 0.027, 1), (0.139, 0.250, 0.140, 0.027, 1),
-       (0.139, 0.350, 0.140, 0.027, 1), (0.143, 0.440, 0.140, 0.027, 1), (0.146, 0.468, 0.140, 0.0275, 1), (0.146, 0.476, 0.140, 0.0245, 1), (0.147, 0.484, 0.140, 0.0275, 1), (0.152, 0.560, 0.140, 0.0275, 0.95),
-       (0.155, 0.618, 0.1395, 0.0270, 0.85), (0.156, 0.626, 0.1390, 0.0240, 0.85), (0.157, 0.634, 0.1385, 0.0268, 0.8), (0.166, 0.720, 0.134, 0.0250, 0.6), (0.186, 0.790, 0.128, 0.0215, 0.5), (0.193, 0.822, 0.122, 0.0185, 0.5), (0.195, 0.836, 0.112, 0.0120, 0.5)]
+PAD = [(0.280, 0.050, 0.118, 0.018, "foot"), (0.272, 0.062, 0.130, 0.024, "foot"), (0.236, 0.112, 0.136, 0.026, "foot"), (0.187, 0.168, 0.139, 0.027, "foot"), (0.151, 0.210, 0.140, 0.027, 1), (0.139, 0.250, 0.140, 0.027, 1),
+       (0.139, 0.350, 0.140, 0.027, 1), (0.143, 0.440, 0.140, 0.027, 1), (0.146, 0.468, 0.140, 0.0275, 1), (0.146, 0.476, 0.140, 0.0205, 1), (0.147, 0.484, 0.140, 0.0275, 1), (0.152, 0.560, 0.140, 0.0275, 0.95),
+       (0.155, 0.618, 0.1395, 0.0270, 0.85), (0.156, 0.626, 0.1390, 0.0200, 0.85), (0.157, 0.634, 0.1385, 0.0268, 0.8), (0.166, 0.720, 0.134, 0.0250, 0.6), (0.186, 0.790, 0.128, 0.0215, 0.5), (0.193, 0.822, 0.122, 0.0185, 0.5), (0.195, 0.836, 0.112, 0.0120, 0.5)]
 
 
 def leg_pads(b):
@@ -850,10 +968,46 @@ def leg_pads(b):
             face = face if face.y < 0 else -face
             front.append(face)
             rings.append((at[i], X * m, face, w, t, 0.86, goes(k)))
+        whole = len(b.bm.faces)
         b.loft(rings, "Pads", n=32, mid="front", bump=lambda t, v: 0.0045 * max(0.0, math.sin(t)) ** 6 * math.sin(math.pi * v))
-        # the seams of the binding down both edges, and the roll on the outside
-        for q in (1, -1):
-            b.tube([at[i] + X * (q * (PAD[i][2] - 0.0025)) + front[i] * (PAD[i][3] - 0.002) for i in range(1, len(PAD) - 1)], 0.0042, "Trim", [goes(PAD[i][4]) for i in range(1, len(PAD) - 1)], n=5)
+        # the outer roll: it stands up from the face down the outside of the pad, broken at the boot and the knee, with the maker's name on it
+        b.bm.faces.ensure_lookup_table()
+        far = max((c for f in b.bm.faces[whole:] for c in f.loops if f.normal.y < 0 or c.vert.co.y < -.12), key=lambda c: c.vert.co.x)
+        turn = 1 if far[b.uv].uv.x > .5 else -1
+        run = [0.0]
+        for a, c in zip(at, at[1:]):
+            run.append(run[-1] + (c - a).length)
+        for first, last in ((1, 4), (4, 8), (10, 13), (13, 16)):
+            roll, along = [], []
+            for i in range(first, last + 1):
+                end = i in (first, last)
+                roll.append((i, 1.0, 0.0) if not end else (i, .80, .006 if i == first else -.006))
+                if end:
+                    roll.insert(len(roll) if i == last else len(roll) - 1, (i, .30, .002 if i == first else -.002))
+            made = []
+            for i, k, off in roll:
+                z_ = (at[min(i + 1, len(at) - 1)] - at[max(i - 1, 0)]).normalized()
+                made.append((at[i] + X * (m * (PAD[i][2] - .0285)) + front[i] * (PAD[i][3] + .001) + z_ * off, X * m, front[i], .0265, .0105 * k, .62, shin))
+                along.append((run[i] + off) / run[-1])
+            start = len(b.bm.faces)
+            b.loft(made, "Pads", n=16, cap=(True, True))
+            b.bm.faces.ensure_lookup_table()
+            for f in b.bm.faces[start:]:
+                for c in f.loops:
+                    p = c.vert.co
+                    near_ = min(range(len(made)), key=lambda q: (made[q][0] - p).length)
+                    c[b.uv].uv = (.5 + turn * (p.x - x) / .78, along[near_])
+
+        def on_roll(a, c):
+            h = .345 + a * m * -1
+            i = next(q for q in range(len(PAD) - 1) if PAD[q + 1][1] >= h)
+            k = (h - PAD[i][1]) / (PAD[i + 1][1] - PAD[i][1])
+            return at[i].lerp(at[i + 1], k) + X * (m * (.1115) + c * m) + front[i] * (PAD[i][3] + .0118), front[i]
+        embroider(b, "HGM", on_roll, .150, .030, "Cuffs", shin, thread=.0065)
+        # one binding round its face, down both edges and over the top
+        half = lambda i: at[i] + front[i] * (PAD[i][3] - 0.002)
+        ways = list(range(1, len(PAD) - 2))
+        b.tube([half(i) - X * (PAD[i][2] - .0025) for i in ways] + [at[-2] + front[-2] * (PAD[-2][3] + .0005) + X * (PAD[-2][2] * q) for q in (-.86, -.5, 0, .5, .86)] + [half(i) + X * (PAD[i][2] - .0025) for i in reversed(ways)], 0.0040, "Trim", shin, n=6)
         # behind: a wrap each side of the calf, the block he kneels on inside the knee, and a smaller one outside
         for q in (1, -1):
             inner = q == -1
@@ -863,8 +1017,12 @@ def leg_pads(b):
             b.loft([(Vector((x + m * q * (0.094 if inner else 0.104), -(0.120 - d), z)), X, F, w * 0.92, d, 0.72, shin) for z, d, w in top], "Pads" if inner else "Trim", n=14, area=(0.02, 0.02, 0.06, 0.06))
         for z, back in ((0.235, 0.078), (0.330, 0.092), (0.425, 0.090), (0.540, 0.080)):
             strap = [(m * 0.128, 0.004), (m * 0.112, back * 0.55), (m * 0.060, back), (0, back + 0.006), (-m * 0.060, back), (-m * 0.112, back * 0.55), (-m * 0.128, 0.004)]
-            b.tube(curved([(x + h, y, z + 0.012 * h / 0.12 * m) for h, y in strap], 3), 0.0115, "Palm", shin, n=6, squash=0.22, tall=True)
-            b.loft([(Vector((x + m * 0.104, back * 0.72 + 0.010 * k, z + 0.012)), X, Z, 0.016 - 0.004 * abs(k), 0.014 - 0.004 * abs(k), 0.6, shin) for k in (-0.6, 0.6)], "Steel", n=8)
+            line = curved([(x + h, y, z + 0.012 * h / 0.12 * m) for h, y in strap], 3)
+            flat = [Z.cross((line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]).normalized()) for i in range(len(line))]
+            flat = [q if q.y > 0 or abs(q.y) < .3 and q.x * (line[i].x - x) > 0 else -q for i, q in enumerate(flat)]
+            band(b, line, flat, .030, .0030, "Dark", shin)
+            # the end of it, folded back on itself and held with Velcro
+            band(b, [p + q * .003 for p, q in zip(line[1:6], flat[1:6])], flat[1:6], .026, .0030, "Dark", shin)
         # the lace that ties its toe to the skate
         b.tube([(x - m * 0.020, -.236, .062), (m * .115, -.196, .046), (x + m * 0.020, -.236, .062)], 0.004, "Straps", {"Foot." + s: 0.5, "Pad." + s: 0.5}, n=5)
 
@@ -874,7 +1032,7 @@ def blocker(b):
     side, d, up = hand_axes(-1)
     at = side(WRIST)
     w = arm = {"Hand.R": 1}
-    board = lambda t: at + d * t + up * (0.093 + 0.95 * max(0.0, abs(t - 0.01) - 0.075) ** 2 * (1.5 if t > 0 else 0.9))
+    board = lambda t: at + d * t + up * (0.093 + max(0.0, abs(t - 0.01) - 0.070) ** 2 * (2.1 if t > 0 else 0.30))
     spots = [-.192, -.188, -.178, -.140, -.095, -.050, 0, .050, .095, .140, .178, .188, .192]
     rings = []
     for i, t in enumerate(spots):
@@ -883,8 +1041,9 @@ def blocker(b):
         end = 0.80 if i in (0, 12) else 0.95 if i in (1, 11) else 1
         rings.append((board(t), F, out, 0.1015 * (0.93 + 0.07 * end if end < 1 else 1), 0.0165 * end * (0.7 if i in (0, 12) else 1), 0.82, w))
     b.loft(rings, "Blocker", n=28, mid="front", bump=lambda t, v: 0.003 * max(0.0, math.sin(t)) ** 6 * math.sin(math.pi * v))
-    for q in (1, -1):
-        b.tube([board(t) + F * (q * 0.0990) + up * 0.0135 for t in spots[2:-2]], 0.0038, "Trim", w, n=5)
+    run_ = spots[2:-2]
+    lip = lambda t, q: board(t) + F * (q * .0985) + up * .0140
+    b.tube([lip(t, 1) for t in run_] + [board(.186) + F * (.0880 * q) + up * .0150 for q in (.9, .45, 0, -.45, -.9)] + [lip(t, -1) for t in reversed(run_)] + [board(-.186) + F * (.0880 * q) + up * .0150 for q in (-.9, -.45, 0, .45, .9)] + [lip(run_[0], 1)], 0.0038, "Trim", w, n=6)
     # the shield: tall over the thumb, cut away to the fingers and the cuff
     outline = [(-.178, .008), (-.150, .040), (-.112, .086), (-.096, .095), (.000, .108), (.036, .110), (.056, .104), (.112, .058), (.150, .026), (.174, .008)]
     rows = []
@@ -902,13 +1061,16 @@ def blocker(b):
     gloves(b, ("R",), under=True)
 
 
-# The catcher seen from in front, fingers up: across toward the thumb, up from the wrist, and how far its rim curls forward.
-CATCHER = [(.092, -.010, .046), (.128, .040, .058), (.146, .100, .066), (.150, .158, .070), (.138, .214, .070), (.104, .258, .066), (.056, .284, .064), (.000, .294, .066), (-.056, .284, .070),
-           (-.106, .254, .074), (-.142, .206, .076), (-.158, .146, .074), (-.152, .086, .068), (-.128, .032, .058), (-.088, -.008, .046), (0, -.024, .038)]
+# The catcher seen from in front with the fingers up, measured off photographs of pro gloves: across toward the thumb, up from the
+# wrist, and how far its edge curls forward. From the thumb up to the corner of the T, over the top, down the fingers and round the heel.
+CATCHER = [(.110, .030, .050), (.134, .085, .062), (.153, .150, .072), (.168, .215, .078), (.165, .256, .079), (.132, .272, .077), (.082, .277, .075), (.026, .271, .073), (-.032, .254, .070), (-.084, .221, .067),
+           (-.125, .174, .064), (-.152, .116, .059), (-.162, .058, .051), (-.151, .006, .042), (-.122, -.030, .033), (-.072, -.048, .026), (0, -.052, .022), (.056, -.042, .026), (.092, -.010, .038)]
+NET = ((.078, .178), .054, .080, math.radians(-13))  # the pocket's opening: its middle, half its width and height, and how it leans
 
 
 def trapper(b):
-    """A catching glove: a deep dish curling forward round a laced pocket between thumb and fingers, and the thumb and cuff in one stiff piece."""
+    """A catching glove: a flat cuff and thumb in one stiff piece, a break, then a padded palm dished back to a laced pocket under the T,
+    its edge bound and whipped with lace."""
     side, d, up = hand_axes(1)
     at = side(WRIST)
     w = cuff = {"Hand.L": 1}
@@ -917,72 +1079,111 @@ def trapper(b):
     def uv(v):  # laid flat, as you look at the back of the glove, with the fingers at the top
         p = v.co - at
         return (0.5 - p.dot(up) / 0.36, 0.40 + p.dot(d) / 0.52)
-    rim = [Vector(p) for p in curved(CATCHER + CATCHER[:1], 2)][:-1]
+    rim = [Vector(p) for p in curved(CATCHER + CATCHER[:1], 1 if FAR else 3)][:-1]
     n = len(rim)
-    mid = Vector((.012, .130, 0))
-    steps = (1.0, .985, .90, .74, .55, .32, .0)
-    pocket = Vector((.060, .195, 0))
+    (nh, nt), rw, rh, lean = NET
+    ax, ay = Vector((math.cos(lean), math.sin(lean))), Vector((-math.sin(lean), math.cos(lean)))
+    hole = lambda x, y: Vector((nh, nt)) + ax * (rw * x) + ay * (rh * y)
 
-    def dish(p, k, off):
-        """A point k of the way out to the rim: deepest under the pocket."""
-        q = mid.lerp(p, k)
-        deep = 0.088 * (1 - k ** 3.2) * (0.80 + 0.35 * math.exp(-((q.x - pocket.x) ** 2 + (q.y - pocket.y) ** 2) / 0.010))
-        return spot(q.x * (1 - off * 0.4) + mid.x * off * 0.4, q.y * (1 - off * 0.4) + mid.y * off * 0.4, p.z * k ** 2.2 - deep + off * 0.19)
-    # the pocket is the gap between the thumb and the first finger, from the rim in to the palm
-    gap = [k for k in range(n) if math.radians(26) < math.atan2(rim[k].y + rim[(k + 1) % n].y - 2 * mid.y, rim[k].x + rim[(k + 1) % n].x - 2 * mid.x) < math.radians(104)]
-    shells = []
-    for off, mat in ((0.0, "Trapper"), (0.075, "Trapper")):
-        rows = [[b.vert(dish(p, k, off), w) for p in rim] for k in steps[:-1]]
-        middle = b.vert(dish(rim[0], 0, off), w)
-        shells.append(rows)
-        for i in range(len(rows) - 1):
+    def dish(h, t, off=0.0):
+        """How far forward the glove is here: deep in the middle and deepest in the pocket, curling up to its edge."""
+        far, high = 9.0, 0.0
+        for q0, q1 in zip(rim, rim[1:] + rim[:1]):
+            vx, vy = q1.x - q0.x, q1.y - q0.y
+            u = max(0.0, min(1.0, ((h - q0.x) * vx + (t - q0.y) * vy) / max(1e-9, vx * vx + vy * vy)))
+            away = math.hypot(q0.x + vx * u - h, q0.y + vy * u - t)
+            if away < far:
+                far, high = away, q0.z + (q1.z - q0.z) * u
+        k = min(1.0, far / .115)
+        q = Vector((h, t)) - Vector((nh, nt))
+        pocket = math.exp(-((q.dot(ax) / rw) ** 2 + (q.dot(ay) / rh) ** 2) * 1.1)
+        return high * (1 - k) ** 1.8 - .078 * (1 - (1 - k) ** 2.4) - .030 * pocket * min(1, far / .03) - off
+    # the palm: rings from the pocket's edge out to the glove's
+    steps = (0, .5, 1) if FAR else (0, .07, .16, .27, .39, .51, .63, .74, .84, .93, 1)
+    lines = []
+    for p in rim:
+        q = Vector((p.x, p.y)) - Vector((nh, nt))
+        ang = math.atan2(q.dot(ay) / rh, q.dot(ax) / rw)
+        lines.append((hole(math.cos(ang), math.sin(ang)), Vector((p.x, p.y))))
+    began, facing = len(b.bm.faces), set()
+    for off in (0.0, .017):
+        rows = []
+        for k in steps:
+            row = []
+            for inner, outer in lines:
+                q = inner.lerp(outer, k)
+                row.append(b.vert(spot(q.x, q.y, dish(q.x, q.y, off * (1 - .55 * (k == 1)))), w))
+            rows.append(row)
+        for one, two in zip(rows, rows[1:]):
             for k in range(n):
-                if k in gap and i in (1, 2, 3, 4):
-                    continue
-                q = [rows[i][k], rows[i][(k + 1) % n], rows[i + 1][(k + 1) % n], rows[i + 1][k]]
-                q = q if off == 0 else q[::-1]
-                b.face(q, [uv(v) for v in q], mat)
-        for k in range(n):
-            q = [rows[-1][k], rows[-1][(k + 1) % n], middle]
-            q = q if off == 0 else q[::-1]
-            b.face(q, [uv(v) for v in q], mat)
-    # the web: two bars down the pocket and laces across
-    wall = lambda k, f: dish(rim[int(k) % n].lerp(rim[(int(k) + 1) % n], k - int(k)), f, 0.035)
-    first, last = gap[0], gap[-1] + 1
-    for k in range(first, last + 1):
-        thick = k in (first, last)
-        b.tube([wall(k, f) for f in (.97, .86, .74, .62, .48, .31)], 0.0050 if thick else 0.0095 if (k - first) % 3 == 1 else 0.0024, "Cuffs" if not thick and (k - first) % 3 == 1 else "Straps", w, n=5, squash=0.6)
-    for f in (.40, .48, .56, .64, .72, .80, .88):
-        b.tube([wall(first + (last - first) * q / 8, f) for q in range(9)], 0.0024, "Straps", w, n=4)
-    # the rolled edge and its lacing
-    loop = [dish(p, 1.0, 0.037) for p in rim]
-    b.tube(loop + loop[:1], 0.0165, "Cuffs", w, n=8)
-    centre = sum(loop, Vector()) / n
+                q = [one[k], one[(k + 1) % n], two[(k + 1) % n], two[k]]
+                q = q if off else q[::-1]
+                b.face(q, [uv(v) for v in q], "Trapper")
+        if not off:
+            facing = {v for row in rows for v in row}
+    b.bm.faces.ensure_lookup_table()
+    from mathutils.bvhtree import BVHTree
+    front = [f for f in b.bm.faces[began:] if all(v in facing for v in f.verts)]
+    hide = BVHTree.FromPolygons([v.co.copy() for f in front for v in f.verts], [tuple(range(i, i + 4)) for i in range(0, 4 * len(front), 4)])
+
+    def on(h, t, lift=0.0):
+        """On the leather itself, if there's any here."""
+        hit = hide.ray_cast(spot(h, t, .2), -F)[0]
+        return (hit if hit is not None else spot(h, t, dish(h, t))) + F * lift
+    # the pocket: a strip of leather down the middle, and lace woven crosswise either side of it
+    edge = [hole(math.cos(q), math.sin(q)) for q in (2 * math.pi * k / 28 for k in range(29))]
+    sag = lambda x, y: on(*hole(x, y), -.020 * (1 - min(1, math.hypot(x, y)) ** 2))
+    b.tube([on(p.x, p.y, .001) for p in edge], .0062, "Trim", w, n=6)
+    if not FAR:
+        for k in range(0, 28):
+            p, q = edge[k], hole(math.cos(2 * math.pi * (k + .5) / 28) * 1.16, math.sin(2 * math.pi * (k + .5) / 28) * 1.12)
+            b.tube([on(p.x, p.y, .0085), on(q.x, q.y, .0030)], .0017, "Straps", w, n=4)
+    for x in ((-.02,) if FAR else (-.13, .13)):
+        b.tube([sag(x, y) for y in (-.99, -.7, -.35, 0, .35, .7, .99)], .0085, "Cuffs", w, n=6, squash=0.42)
+    for c in ((-.6, 0, .6) if FAR else (-1.15, -.86, -.57, -.28, 0, .28, .57, .86, 1.15)):
+        half = math.sqrt(max(0, 1 - c * c / 2))
+        for m in (1, -1):
+            pts = [(c / 2 + half * k / 4 * .7071, m * (c / 2 - half * k / 4 * .7071)) for k in range(-4, 5)]
+            b.tube([sag(x, y) + F * (.0012 * m * (1 if i % 2 else -1)) for i, (x, y) in enumerate(pts)], .0020, "Straps", w, n=4)
+    # the binding round its edge, and the lace that whips it on
+    loop = [spot(p.x, p.y, p.z - .006) for p in rim]
+    b.tube(loop[-1:] + loop + loop[:2], .0125, "Cuffs", w, n=8)
+    mid = Vector((.0, .115))
+    low = min(range(n), key=lambda k: (rim[k].x - .165) ** 2 + (rim[k].y - .256) ** 2)
     for k in range(0 if FAR else n):
+        if (k - low) % 2 or not (rim[k].x < .10):
+            continue
+        p = Vector((rim[k].x, rim[k].y))
+        in_ = (mid - p).normalized()
         run = (loop[(k + 1) % n] - loop[k - 1]).normalized()
-        out = (loop[k] - centre).normalized()
-        over = run.cross(out).normalized()
-        b.tube([loop[k] + (out * math.cos(a) + over * math.sin(a)) * 0.0175 + run * 0.006 * math.sin(a / 2 + 0.4) for a in (-1.7, -0.85, 0, 0.85, 1.7)], 0.0021, "Straps", w, n=4)
-    # thumb and cuff in one slab in front, running up beside the pocket
-    line = [(-.004, -.168, .092, .096, cuff), (-.004, -.160, .092, .102, cuff), (-.002, -.080, .088, .103, cuff), (.006, -.025, .082, .098, cuff), (.034, .020, .080, .076, w), (.070, .062, .082, .056, w), (.100, .110, .086, .044, w), (.120, .160, .088, .036, w), (.126, .200, .086, .025, w)]
-    rings = []
-    for i, (h, t, f, half, k) in enumerate(line):
-        run = (spot(*line[min(i + 1, 8)][:3]) - spot(*line[max(i - 1, 0)][:3])).normalized()
-        across = (up - run * up.dot(run)).normalized()
-        front = run.cross(across).normalized()
-        front = front if front.dot(F) > 0 else -front
-        rings.append((spot(h, t, f), across, front, half, 0.016 if 0 < i < 8 else 0.009, 0.72, k))
+        q, far = p + in_ * .0215, p - in_ * .0105
+        b.tube([on(q.x, q.y, .0015), spot(p.x + in_.x * .006, p.y + in_.y * .006, rim[k].z + .0065) + run * .002, spot(far.x, far.y, rim[k].z + .001) + run * .004, spot(far.x, far.y, rim[k].z - .014) + run * .006], .0023, "Straps", w, n=5)
+    if not FAR:
+        # the line the palm is sewn along, in from its edge
+        inset = [Vector((p.x, p.y)) + (mid - Vector((p.x, p.y))).normalized() * .030 for p in rim if p.x < .02 and p.y > -.045]
+        b.tube([on(p.x, p.y, .0010) for p in inset], .0016, "Straps", w, n=4)
+    # the cuff and the thumb: one board in front of all that, cut off slantwise at the break and running up beside the pocket to the T
+    board = [(-.172, -.090, .104, .092, .55), (-.166, -.097, .110, .0925, 1), (-.120, -.099, .101, .092, 1), (-.062, -.104, .101, .090, 1), (-.026, -.106, .107, .088, 1), (.004, -.092, .115, .0865, 1), (.034, -.052, .125, .0860, 1),
+             (.066, -.008, .137, .0860, 1), (.100, .040, .150, .0870, 1), (.140, .088, .162, .0885, 1), (.180, .122, .172, .0905, 1), (.222, .142, .178, .0920, 1), (.250, .150, .176, .0925, .9), (.260, .156, .170, .0925, .5)]
     first_face = len(b.bm.faces)
-    b.loft(rings, "Trapper", n=20)
-    layer = b.uv
+    b.loft([(spot((lo + hi) / 2, t, f - .012), up, F, (hi - lo) / 2, .0140 * k, 0.86, w) for t, lo, hi, f, k in board], "Trapper", n=24)
     b.bm.faces.ensure_lookup_table()
     for face in b.bm.faces[first_face:]:
         for corner in face.loops:
-            corner[layer].uv = uv(corner.vert)
-    b.tube([spot(h + q * (half - .004), t, f + .015) for q, part in ((1, line[1:-1]),) for h, t, f, half, _ in part], 0.0036, "Trim", w, n=5)
+            corner[b.uv].uv = uv(corner.vert)
+    # it's bound all the way round, and laced to the palm along the break
+    round_ = [(t, lo + .0015, f) for t, lo, hi, f, k in board[1:-1]] + [(t, hi - .0015, f) for t, lo, hi, f, k in reversed(board[1:-1])]
+    b.tube([spot(h, t, f - .0015) for t, h, f in round_ + round_[:1]], .0036, "Trim", w, n=6)
+    if not FAR:
+        for t0, h0, t1, h1 in ((.010, -.080, .010, -.112), (.036, -.044, .040, -.078), (.064, -.006, .072, -.040), (.094, .034, .106, .002)):
+            b.tube([spot(h0, t0, .0880), spot((h0 + h1) / 2, (t0 + t1) / 2, .080), on(h1, t1, .003)], .0024, "Straps", w, n=5)
+        embroider(b, "HGM", lambda x, y: (spot(.018 - .74 * x - .67 * y, .010 - .67 * x + .74 * y, .0888), F), .100, .024, "Cuffs", w, thread=.0050)
     # the cuff goes round the arm behind it
     pad(b, spot(-.004, -.075, -.090), (.130, .022, .060), "Trim", cuff, (up, F, d), n=12)
-    b.loft([(spot(-.004, t, f), up, F, rh, rf, 0.55, cuff) for t, f, rh, rf in ((-.150, -.010, .082, .070), (-.166, -.010, .088, .076), (-.160, -.010, .098, .081), (-.080, -.010, .098, .080), (-.015, -.012, .092, .066), (.022, -.074, .078, .036), (.065, -.098, .052, .020), (.095, -.102, .026, .008))], "Cuffs", n=22, cap=(False, True))
+    b.loft([(spot(-.004, t, f), up, F, rh, rf, 0.55, cuff) for t, f, rh, rf in ((-.146, -.010, .080, .068), (-.162, -.010, .086, .074), (-.156, -.010, .094, .079), (-.080, -.010, .096, .078), (-.040, -.012, .092, .070), (-.008, -.056, .088, .034), (.022, -.104, .078, .018), (.065, -.116, .056, .015), (.095, -.118, .030, .008))], "Cuffs", n=22, cap=(False, True))
+    for t in (-.120, -.060):
+        q = [math.pi * (1.06 + .88 * k / 14) for k in range(15)]
+        band(b, [spot(-.004 + .0975 * math.copysign(abs(math.cos(a)) ** .62, math.cos(a)), t, -.010 - .0805 * abs(math.sin(a)) ** .62) for a in q], [(up * math.cos(a) + F * math.sin(a)).normalized() for a in q], .026, .003, "Dark", cuff)
 
 
 # The goalie's mask: a fibreglass shell open at the back, a back plate held on by straps, and a wire cage bolted on outside.
@@ -1114,6 +1315,41 @@ def pad(b, centre, size, mat, w, axes, soft=0.72, n=12):
     b.loft([(Vector(centre) + up * (sz * t), side, front, sx * k, sy * k, 0.45, w) for t, k in ((-1, 0.50), (-0.5 - soft / 2, 0.86), (-soft + 0.12, 0.98), (soft - 0.12, 0.98), (0.5 + soft / 2, 0.86), (1, 0.50))], mat, n=n)
 
 
+def rounded(wide, deep, r, steps=2, dome=0.0):
+    """The outline of a slab end on: flat sides and round corners; its outer face may stand up a little in the middle."""
+    hx, hy = wide / 2, deep / 2
+    r = min(r, hx * .98, hy * .98)
+    out = []
+    for cx, cy, a0 in ((1, -1, -90), (1, 1, 0), (-1, 1, 90), (-1, -1, 180)):
+        out += [(cx * (hx - r) + r * math.cos(math.radians(a0 + 90 * k / steps)), cy * (hy - r) + r * math.sin(math.radians(a0 + 90 * k / steps))) for k in range(steps + 1)]
+        if (cx, cy) == (1, 1):
+            out.append((0, hy + dome))
+    return out
+
+
+def block(b, centre, size, mat, w, axes, r=.006, dome=0.0):
+    """A panel of foam sewn into cloth: flat faces, round edges, a little fuller in the middle. axes: side, out, along."""
+    side, out, along = (Vector(a) for a in axes)
+    centre = Vector(centre)
+    sx, sy, sz = size
+    steps = 1 if FAR else 2
+    r = min(r, sx * .49, sy * .49, sz * .49)
+    rows = []
+    turns = ([(-1, 0), (-1, 1)] if FAR else [(-1, .30), (-1, .80), (-1, 1), (0, 1)])
+    turns += [(-k, q) for k, q in reversed(turns) if k]
+    for k, q in turns:
+        inset = r * (1 - math.sqrt(max(0, 1 - (1 - q) ** 2)))  # how far in the sides are, at this height of the round end
+        rise = r * (1 - q)
+        z = k * (sz / 2 - r + rise) if k else 0
+        rows.append([b.vert(centre + side * x + out * y + along * z, w) for x, y in rounded(sx - 2 * inset, sy - 2 * inset, max(.0012, r - inset), steps, dome * (1.0 if not k else .55 if q == 1 else 0))])
+    for a, c in zip(rows, rows[1:]):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            b.face([a[i], a[j], c[j], c[i]], [(0, 0)] * 4, mat)
+    for row in (rows[0], rows[-1]):
+        b.face(row, [(0, 0)] * len(row), mat)
+
+
 def patch(b, tree, points, w, mat="Palm", lift=0.0014, about=(0, 0, 1.77)):
     """A flat shape laid on a surface: a vent, a badge."""
     def lay(p):
@@ -1123,8 +1359,9 @@ def patch(b, tree, points, w, mat="Palm", lift=0.0014, about=(0, 0, 1.77)):
     fine = 1 if FAR else 4
     edge = [a.lerp(c, i / fine) for a, c in zip(pts, pts[1:] + pts[:1]) for i in range(fine)]
     c = sum(pts, Vector()) / len(pts)
-    mid = b.vert(lay(c), w)
-    rings = [[b.vert(lay(c.lerp(p, f)), w) for p in edge] for f in (0.5, 1.0)]
+    vert = lambda p: b.vert(p, w(p) if callable(w) else w)
+    mid = vert(lay(c))
+    rings = [[vert(lay(c.lerp(p, f))) for p in edge] for f in (0.5, 1.0)]
     for k in range(len(edge)):
         q = (k + 1) % len(edge)
         b.face([mid, rings[0][k], rings[0][q]], [(0, 0)] * 3, mat)
@@ -1354,6 +1591,10 @@ def mask(b):
     tree = shell(b, w)
     plate = back_plate(b, w)
     cage(b, tree, w)
+
+    def elastic(points, normals, wide):
+        """A strap laid smoothly through these points."""
+        band(b, curved(points, 1 if FAR else 4), [n.normalized() for n in curved(normals, 1 if FAR else 4)], wide, 0.0026, "Dark", w)
     for m in (1, -1):
         for at, size, turn in (((m * .045, -.068, 1.915), (.0105, .0060), 0), ((m * .080, .0065, 1.912), (.0105, .0075), 0), ((m * .098, -.0405, 1.868), (.0105, .0085), 0),
                                ((m * .13, .034, 1.812), (.0105, .0105), 0), ((m * .13, .0215, 1.762), (.0105, .0105), 0), ((m * .075, -.065, 1.664), (.0100, .0100), 0),
@@ -1362,18 +1603,19 @@ def mask(b):
         # straps: from the temple and from the jaw back to the plate, each through a buckle
         for spots, off in ((((-.020, 1.862), (.000, 1.865), (.022, 1.867), (.046, 1.868)), 0.0012), (((-.058, 1.690), (-.038, 1.689), (-.014, 1.690), (.014, 1.693)), 0.0045)):
             pts, ns = zip(*[on_shell(tree, m, y, z, off) for y, z in spots])
-            band(b, list(pts), list(ns), 0.028, 0.003, "Straps", w)
+            elastic(list(pts), list(ns), 0.021)
             q, qn = on_shell(tree, m, (spots[1][0] + spots[2][0]) / 2, (spots[1][1] + spots[2][1]) / 2, off + 0.0028)
-            band(b, [q + Vector((0, -0.011, 0)), q + Vector((0, -0.0085, 0))], [qn, qn], 0.035, 0.0022, "Eyes", w)
-            band(b, [q + Vector((0, 0.0085, 0)), q + Vector((0, 0.011, 0))], [qn, qn], 0.035, 0.0022, "Eyes", w)
-        band(b, [Vector((m * .090, .066, 1.858)), Vector((m * .088, .088, 1.850)), Vector((m * .060, .122, 1.822)), Vector((0, .1310, 1.798))], [Vector((m, .3, 0)), Vector((m, 1, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.028, 0.003, "Straps", w)
-        band(b, [Vector((m * .092, .040, 1.694)), Vector((m * .088, .064, 1.698)), Vector((m * .062, .106, 1.708)), Vector((0, .1270, 1.716))], [Vector((m, 0, 0)), Vector((m, .5, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.026, 0.003, "Straps", w)
+            band(b, [q + Vector((0, -0.011, 0)), q + Vector((0, -0.0085, 0))], [qn, qn], 0.026, 0.0018, "Steel", w)
+            band(b, [q + Vector((0, 0.0085, 0)), q + Vector((0, 0.011, 0))], [qn, qn], 0.026, 0.0018, "Steel", w)
+        elastic([Vector((m * .090, .066, 1.858)), Vector((m * .088, .088, 1.850)), Vector((m * .060, .122, 1.822)), Vector((0, .1310, 1.798))], [Vector((m, .3, 0)), Vector((m, 1, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.022)
+        elastic([Vector((m * .092, .040, 1.694)), Vector((m * .088, .064, 1.698)), Vector((m * .062, .106, 1.708)), Vector((0, .1270, 1.716))], [Vector((m, 0, 0)), Vector((m, .5, 0)), Vector((m * .5, 1, 0)), Vector((0, 1, 0))], 0.021)
     # the strap over the top, down the middle of the plate
-    top = [Vector(p) for p in ((0, .016, 1.9470), (0, .046, 1.9465), (0, .076, 1.9440), (0, .096, 1.9150), (0, .125, 1.860), (0, .1315, 1.798), (0, .1275, 1.716))]
-    band(b, top, [Vector((0, .1, 1)), Vector((0, .1, 1)), Vector((0, .6, 1)), Vector((0, 1, .8)), Vector((0, 1, .3)), Vector((0, 1, 0)), Vector((0, 1, -.1))], 0.030, 0.003, "Straps", w)
-    b.box((0, .028, 1.9515), (0.038, 0.013, 0.006), "Eyes", w)
+    crest = lambda y: tree.ray_cast(Vector((0, y, 2.1)), -Z)[0] + Z * .0006
+    top = [crest(.012), crest(.040), crest(.066)] + [Vector(p) for p in ((0, .078, 1.9400), (0, .096, 1.9150), (0, .125, 1.860), (0, .1315, 1.798), (0, .1275, 1.716))]
+    elastic(top, [Vector((0, 0, 1)), Vector((0, 0, 1)), Vector((0, .1, 1)), Vector((0, .6, 1)), Vector((0, 1, .8)), Vector((0, 1, .3)), Vector((0, 1, 0)), Vector((0, 1, -.1))], 0.022)
+    b.box(crest(.020) + Z * .0030, (0.030, 0.009, 0.0045), "Steel", w)
     # a chin strap
-    b.tube([(-.062, -.055, 1.668), (-.050, -.058, 1.636), (0, -.062, 1.618), (.050, -.058, 1.636), (.062, -.055, 1.668)], 0.006, "Palm", w, n=6, squash=0.4)
+    b.tube([(-.062, -.055, 1.668), (-.050, -.058, 1.636), (0, -.062, 1.618), (.050, -.058, 1.636), (.062, -.055, 1.668)], 0.006, "Dark", w, n=6, squash=0.4)
 
 
 # ---------------------------------------------------------------- putting them together
