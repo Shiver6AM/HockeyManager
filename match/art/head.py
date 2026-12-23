@@ -293,7 +293,7 @@ def cells(p, size, seed=0):
 
 def brow_at(x, f=Face()):
     """How high the middle of an eyebrow is, this far out."""
-    return along(x, [6, 14, 24, 34, 44, 54], [14.2, 15.2, 17.4, 19.3, 18.8, 14.8])
+    return along(x, [6, 14, 24, 34, 44, 54], [15.7, 16.4, 17.8, 19.1, 18.4, 14.9])
 
 
 def beard_zone(p, f=Face()):
@@ -416,6 +416,9 @@ SHAPES = {
     "Fold": lambda p: _y(p, gauss(p, (27, 88, -57), (5, 14, 15)) * -1.7 + gauss(p, (36, 76, -44), (11, 18, 14)) * 1.8),
     "Tip": lambda p: _z(p, gauss(p, (0, 107, -40), (13, 15, 13)) * 4.0),
     "Bags": lambda p: _y(p, gauss(p, (31, 86, -14.5), (12, 12, 3.6)) * 1.5 - gauss(p, (31, 86, -21), (13, 12, 3.4)) * .9),
+    "BrowArch": lambda p: _z(p, gauss(p, (40, 82, 19), (14, 20, 10)) * 3.0),
+    "BrowInner": lambda p: _z(p, gauss(p, (13, 92, 16), (12, 20, 10)) * 2.6),
+    "BrowThick": lambda p: _z(p, (p[2] - brow_at(np.abs(p[0]))) * .42 * np.exp(-((p[2] - 18) / 7) ** 2) * step(50, 70, p[1]) * step(62, 54, np.abs(p[0]))),
     "Blink": _blink,
 }
 
@@ -425,11 +428,13 @@ SHAPES = {
 def hairline(turn):
     """How low hair grows, by the way round his head: 0 is his face, 180 the back (degrees)."""
     return along(np.abs(turn), [0, 12, 24, 34, 42, 50, 57, 64, 71, 80, 87, 96, 108, 118, 132, 150, 180],
-                 [64, 66, 70, 69, 58, 41, 27, 12, -8, -16, 18, 27, 18, -16, -58, -74, -80])
+                 [65, 67, 71, 73, 70, 60, 45, 26, -2, -14, 16, 27, 18, -16, -58, -74, -80])
 
 
 def scalp_zone(p):
     x, y, z = p
     turn = np.degrees(np.arctan2(np.abs(x), y))
     wander = 2.6 * cells([x, y, 0 * z], 9, 5) + 2.4 * cells([x, y, 0 * z], 3, 6)
-    return step(-5, 9, z - hairline(turn) - wander)
+    # It thins out toward the edge: nobody's hair starts at a line, and at the temples it starts gradually.
+    side = np.exp(-((turn - 46) / 20) ** 2)
+    return step(-6 - 5 * side, 11 + 8 * side, z - hairline(turn) - wander * (1 + .6 * side))

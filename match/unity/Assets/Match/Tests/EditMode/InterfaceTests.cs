@@ -280,10 +280,10 @@ namespace HockeyGM.Game.Tests
             _app.StepLive(m, new PadState());
             _ui.Hud.Update(_app, 1 / 60f);
             Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("Pick your draw"));
-            CollectionAssert.AreEquivalent(new[] { "PULL BACK", "TIE UP", "SWEEP", "SWEEP" }, Words("draw-name").Split('\n'));
+            CollectionAssert.AreEquivalent(new[] { "Pull back", "Tie up", "Sweep", "Sweep" }, Words("draw-name").Split('\n'));
             // From above, you attack up the screen: W goes at him and S pulls it back.
-            Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("TIE UP"));
-            Assert.That(Words("draw-name").Split('\n')[2], Is.EqualTo("PULL BACK"));
+            Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("Tie up"));
+            Assert.That(Words("draw-name").Split('\n')[2], Is.EqualTo("Pull back"));
             while (m.Phase == MatchPhase.Faceoff)
             {
                 _app.StepLive(m, Pad());

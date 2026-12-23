@@ -546,7 +546,7 @@ def hair_and_beards(out):
     def any_way(p, t):
         return unit(p - np.array([0, -8, 10])) * .55
 
-    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 4.4, comb=crop, columns=(4, 6), up=.55, stiff=.7, clear=.6, lie=5, frizz=.18, roll=40, thin=.3)
+    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 3.5, comb=crop, columns=(4, 6), up=.62, stiff=.7, clear=.6, lie=5, frizz=.20, roll=40, thin=.25, fringe=1200)
     later(style, "Swept", 2, 2300, lambda a, p: 24 + 46 * H.step(30, 85, p[:, 2]), 6, 8.0, comb=swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
     later(style, "Flow", 3, 2000, lambda a, p: 78 + 70 * H.step(-40, 80, p[:, 2]) + 20 * H.step(100, 150, a), 11, 10.0, comb=wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
     later(style, "Long", 4, 1900, lambda a, p: 230 + 80 * H.step(-40, 80, p[:, 2]), 16, 12.0, comb=fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
@@ -604,14 +604,14 @@ def hair_and_beards(out):
     def brows(p):
         x, z = np.abs(p[0]), p[2]
         mid = H.brow_at(x)
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.7, 3.6, 3.1, 2.1, .8])
+        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
         return H.step(1.1, .55, np.abs(z - mid) / tall) * H.step(6, 9, x) * H.step(55, 51, x) * (p[1] > 45)
-    p = roots(brows, 520, rng)
+    p = roots(brows, 640, rng)
     s_ = np.sign(p[:, 0])
     slope = np.where(np.abs(p[:, 0]) < 38, .32, -.35)
     way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .3 * H.step(20, 8, np.abs(p[:, 0]))], -1)
     s = grow(p, Near.out(p) * .35 + way, rng.uniform(5, 8, len(p)), 3, rng, comb=lambda q, t: way * .5, stiff=.5, clear=.35, lie=1.4)
-    ribbons("Brows", out, s, 1.5, rng, (6, 8), shapes=face, thin=.6, roll=25)
+    ribbons("Brows", out, s, 1.15, rng, (6, 8), shapes=face, thin=.5, roll=25)
     lashes = []
     for m in (1, -1):
         for upper_ in (True, False):
@@ -675,7 +675,7 @@ def pictures(folder):
         zl = -72.5
         lips = H.step(2.6, .9, parts["lips"]) * H.step(76, 82, q[:, 1]) * H.step(29, 25.5, np.abs(q[:, 0]))
         x = np.abs(q[:, 0])
-        tall = H.along(x, [7, 14, 30, 46, 55], [2.7, 3.6, 3.1, 2.1, .8])
+        tall = H.along(x, [7, 14, 30, 46, 55], [2.2, 3.1, 2.9, 2.0, .7])
         brow = H.step(1.25, .4, np.abs(q[:, 2] - H.brow_at(x)) / tall) * H.step(5, 10, x) * H.step(56, 49, x) * (q[:, 1] > 45)
         scalp = H.scalp_zone(k) * H.step(.5, 3, parts["ear"])
         beard = H.beard_zone(k) * H.step(.5, 2.5, parts["ear"])

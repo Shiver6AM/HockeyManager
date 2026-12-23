@@ -42,7 +42,7 @@ namespace HockeyGM.Match.Design
         public static readonly string[] Shapes =
         {
             "Wide", "Jaw", "Chin", "ChinWide", "Long", "Nose", "NoseWide", "NoseLong", "Bridge", "Bent", "Brow", "Lips", "Mouth", "Cheek", "Full", "Ears", "Lids", "BrowHigh", "Slope",
-            "Apart", "Tilt", "Corners", "MouthLow", "Fold", "Tip", "Bags",
+            "Apart", "Tilt", "Corners", "MouthLow", "Fold", "Tip", "Bags", "BrowArch", "BrowInner", "BrowThick",
         };
 
         public int Skin { get; set; }
@@ -153,6 +153,9 @@ namespace HockeyGM.Match.Design
             var (mouth, lips) = (Array.IndexOf(Shapes, "Mouth"), Array.IndexOf(Shapes, "Lips"));
             look.Face[mouth] = Math.Max(look.Face[mouth], -0.25);
             look.Face[lips] = Math.Min(look.Face[lips], look.Face[mouth] < 0.1 ? 0.1 : 0.7);
+            // Raised in the middle he looks worried, and hockey players mostly don't.
+            var inner = Array.IndexOf(Shapes, "BrowInner");
+            look.Face[inner] = Math.Round(Math.Clamp(look.Face[inner] * 0.7 - 0.3, -1, 1), 2);
             // Folds and bags come with the years.
             foreach (var (shape, by) in new[] { ("Fold", 0.9), ("Bags", 0.8), ("Lids", -0.25) })
             {

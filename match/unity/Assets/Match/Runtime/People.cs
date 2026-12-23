@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Threading.Tasks;
 using HockeyGM.Match.Design;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -32,53 +33,78 @@ namespace HockeyGM.Game
         private static Dictionary<string, Raw>? _raw;
         private static readonly Dictionary<(string, bool), Mesh> Meshes = new Dictionary<(string, bool), Mesh>();
 
+        private static Task<Dictionary<string, Raw>>? _reading;
+
+        /// <summary>
+        /// Start unpacking them behind the scenes: it takes the best part of half a second, and nobody should see the game stop for it.
+        /// Whoever needs one before it's done waits for what's left.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        public static void Warm()
+        {
+            if (_raw != null || _reading != null) return;
+            var file = Resources.Load<TextAsset>("People/People");
+            if (file == null) throw new InvalidOperationException("No Resources/People/People.bytes: run match/art/build_people.py");
+            var bytes = file.bytes;
+            Resources.UnloadAsset(file);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _raw = Read(bytes); // a browser build has no other thread to give it to
+#else
+            _reading = Task.Run(() => Read(bytes));
+#endif
+        }
+
         private static Dictionary<string, Raw> All
         {
             get
             {
                 if (_raw != null) return _raw;
-                var file = Resources.Load<TextAsset>("People/People");
-                if (file == null) throw new InvalidOperationException("No Resources/People/People.bytes: run match/art/build_people.py");
-                using var zip = new GZipStream(new MemoryStream(file.bytes), CompressionMode.Decompress);
-                using var all = new MemoryStream();
-                zip.CopyTo(all);
-                all.Position = 0;
-                var r = new BinaryReader(all);
-                T[] Many<T>(int n, Func<T> one)
-                {
-                    var a = new T[n];
-                    for (var i = 0; i < n; i++) a[i] = one();
-                    return a;
-                }
-                Vector3 V() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                Vector3 Small() => new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 127f;
-                string Word() => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
-                r.ReadInt32();
-                var count = r.ReadInt32();
-                var found = new Dictionary<string, Raw>();
-                for (var k = 0; k < count; k++)
-                {
-                    var name = Word();
-                    var (corners, tris, shapes) = (r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
-                    var (low, size) = (V(), V() / 65535f);
-                    var m = new Raw
-                    {
-                        At = Many(corners, () => low + new Vector3(r.ReadUInt16() * size.x, r.ReadUInt16() * size.y, r.ReadUInt16() * size.z)), Normal = Many(corners, Small),
-                        Uv = Many(corners, () => new Vector2(r.ReadUInt16() / 32768f, r.ReadUInt16() / 32768f)),
-                        Colour = Many(corners, () => new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte())),
-                        Tangent = Many(corners, () => { var t = Small(); return new Vector4(t.x, t.y, t.z, 1); }), Tris = Many(tris * 3, r.ReadInt32),
-                    };
-                    for (var s = 0; s < shapes; s++)
-                    {
-                        var shape = Word();
-                        var n = r.ReadInt32();
-                        m.Shapes.Add((shape, Many(n, r.ReadInt32), Many(n, () => new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) * 1e-6f), Many(n, Small)));
-                    }
-                    found[name] = m;
-                }
-                Resources.UnloadAsset(file);
-                return _raw = found;
+                Warm();
+                if (_reading != null) (_raw, _reading) = (_reading.GetAwaiter().GetResult(), null);
+                return _raw!;
             }
+        }
+
+        private static Dictionary<string, Raw> Read(byte[] bytes)
+        {
+            using var zip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+            using var all = new MemoryStream();
+            zip.CopyTo(all);
+            all.Position = 0;
+            var r = new BinaryReader(all);
+            T[] Many<T>(int n, Func<T> one)
+            {
+                var a = new T[n];
+                for (var i = 0; i < n; i++) a[i] = one();
+                return a;
+            }
+            Vector3 V() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Vector3 Small() => new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()) / 127f;
+            string Word() => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
+            r.ReadInt32();
+            var count = r.ReadInt32();
+            var found = new Dictionary<string, Raw>();
+            for (var k = 0; k < count; k++)
+            {
+                var name = Word();
+                var (corners, tris, shapes) = (r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+                var (low, size) = (V(), V() / 65535f);
+                var m = new Raw
+                {
+                    At = Many(corners, () => low + new Vector3(r.ReadUInt16() * size.x, r.ReadUInt16() * size.y, r.ReadUInt16() * size.z)), Normal = Many(corners, Small),
+                    Uv = Many(corners, () => new Vector2(r.ReadUInt16() / 32768f, r.ReadUInt16() / 32768f)),
+                    Colour = Many(corners, () => new Color32(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte())),
+                    Tangent = Many(corners, () => { var t = Small(); return new Vector4(t.x, t.y, t.z, 1); }), Tris = Many(tris * 3, r.ReadInt32),
+                };
+                for (var s = 0; s < shapes; s++)
+                {
+                    var shape = Word();
+                    var n = r.ReadInt32();
+                    m.Shapes.Add((shape, Many(n, r.ReadInt32), Many(n, () => new Vector3(r.ReadInt16(), r.ReadInt16(), r.ReadInt16()) * 1e-6f), Many(n, Small)));
+                }
+                found[name] = m;
+            }
+            return found;
         }
 
         public static bool Has(string mesh) => All.ContainsKey(mesh);
@@ -178,7 +204,7 @@ namespace HockeyGM.Game
             private float _shut = -1, _glad;
             private Vector2 _gaze;
             private readonly Dictionary<string, SkinnedMeshRenderer> _parts = new Dictionary<string, SkinnedMeshRenderer>();
-            private readonly Material _skin, _eyes, _hair, _beard, _lashes;
+            private readonly Material _skin, _eyes, _hair, _beard, _lashes, _brows;
             /// <summary>What he looks like, and what he has on his head.</summary>
             public Look? Look { get; private set; }
             public Hat Under { get; private set; }
@@ -190,11 +216,11 @@ namespace HockeyGM.Game
                 (_on, _bones, _goalie) = (on, bones, goalie);
                 _binds = Array.ConvertAll(bones, b => b.worldToLocalMatrix * on.localToWorldMatrix);
                 Material Of(string shader) => Mats.Of(shader) ?? new Material(Resources.Load<Material>("Materials/Solid"));
-                (_skin, _eyes, _hair, _beard, _lashes) = (Of("Skin"), Of("Eye"), Of("Hair"), Of("Hair"), Of("Hair"));
+                (_skin, _eyes, _hair, _beard, _lashes, _brows) = (Of("Skin"), Of("Eye"), Of("Hair"), Of("Hair"), Of("Hair"), Of("Hair"));
                 _skin.SetTexture("_BaseMap", Sheet("Face"));
                 _skin.SetTexture("_Mask", Sheet("FaceMask"));
                 _skin.SetTexture("_Bump", Sheet("FaceBump"));
-                foreach (var m in new[] { _hair, _beard, _lashes }) m.SetTexture("_BaseMap", Sheet("Strands"));
+                foreach (var m in new[] { _hair, _beard, _lashes, _brows }) m.SetTexture("_BaseMap", Sheet("Strands"));
                 _lashes.SetColor("_BaseColor", new Color(0.05f, 0.035f, 0.03f));
                 _lashes.SetColor("_Tip", new Color(0.05f, 0.035f, 0.03f));
                 _lashes.SetFloat("_Shine", 0.2f);
@@ -240,7 +266,7 @@ namespace HockeyGM.Game
                 var eyes = Part("Eyeballs", "Eyes", false, _eyes);
                 near.Add(eyes);
                 far.Add(Part("Eyeballs far", "Eyes", false, _eyes));
-                near.Add(Part("Brows", "Brows", false, _beard));
+                near.Add(Part("Brows", "Brows", false, _brows));
                 near.Add(Part("Lashes", "Lashes", false, _lashes));
                 // Each haircut and beard is drawn by its own: one that changed its mesh could be asked for a picture before the engine had caught up.
                 void Grown(string model, Material m)
@@ -286,13 +312,16 @@ namespace HockeyGM.Game
                 // Under a beard the skin is hidden by it; clean shaven, a dark man still has a shadow.
                 _skin.SetFloat("_Stubble", beard is "Short" or "Full" or "Big" or "Mountain" ? 2.4f : beard != "" ? 0.35f : look.Beard switch { 0 => 0.10f + 0.12f * (1 - top.grayscale), 1 => 0.42f, _ => 1.35f * (1 - 0.6f * face.grayscale) });
                 _skin.SetFloat("_Scalp", hair != "" ? 0.92f : look.Hair == 0 ? 0.22f : 0.80f * (1 - 0.45f * top.grayscale));
-                _skin.SetFloat("_Brows", 0.75f);
+                // Eyebrows go with his hair, not his beard, and a fair man's are darker than it.
+                var brow = Color.Lerp(top, new Color(0.16f, 0.11f, 0.08f), top.grayscale > 0.14f ? 0.40f : 0.12f);
+                _skin.SetColor("_BrowColour", brow);
+                _skin.SetFloat("_Brows", 0.55f);
                 Color.RGBToHSV(top, out _, out _, out var bright);
-                foreach (var (m, c) in new[] { (_hair, top), (_beard, face) })
+                foreach (var (m, c) in new[] { (_hair, top), (_beard, face), (_brows, brow) })
                 {
                     m.SetColor("_BaseColor", c * 0.85f);
                     m.SetColor("_Tip", Color.Lerp(c * 1.25f, new Color(0.55f, 0.42f, 0.28f), 0.10f * (1 - bright)));
-                    m.SetFloat("_Grey", (float)look.Grey * (m == _beard ? 1 : 0.7f));
+                    m.SetFloat("_Grey", (float)look.Grey * (m == _beard ? 1 : m == _brows ? 0.35f : 0.7f));
                 }
                 _eyes.SetColor("_BaseColor", Pick(Match.Design.Look.EyeColours, look.Eyes));
             }

@@ -24,7 +24,7 @@ Shader "HockeyGM/Skin"
         HLSLINCLUDE
         #include "Lamps.hlsl"
         CBUFFER_START(UnityPerMaterial)
-        half4 _BaseColor, _HairColour, _BeardColour;
+        half4 _BaseColor, _HairColour, _BeardColour, _BrowColour;
         half _Even, _Stubble, _Scalp, _Brows, _Deep, _Sweat, _Flush;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -123,7 +123,7 @@ Shader "HockeyGM/Skin"
                 beard = lerp(beard, smoothstep(0.18, 0.95, beard) * 0.74, grown);
                 float3 shaved = skin * float3(0.42, 0.46, 0.52);
                 skin = lerp(skin, lerp(_BeardColour.rgb * 0.9, shaved, 0.45 * (1 - under) + 0.20 * grown), beard * lerp(0.80, 1, max(under, grown)));
-                skin = lerp(skin, _BeardColour.rgb * 0.9, saturate(mask.g * _Brows));
+                skin = lerp(skin, _BrowColour.rgb * 0.9, saturate(mask.g * _Brows));
                 skin = lerp(skin, _HairColour.rgb * 0.8, saturate(mask.a * 1.25) * _Scalp);
                 float hair = saturate(beard + mask.g * _Brows + mask.a * _Scalp);
 
