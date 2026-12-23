@@ -9,16 +9,19 @@ using UnityEngine;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// Plays what the core heard (<see cref="Cues"/>). The sounds are made on other threads as the app starts; until one
-    /// is ready it's simply not heard. How loud each kind is comes from the settings.
+    /// Plays what the core heard (<see cref="Cues"/>): recordings (Resources/Sounds, a few takes of each so that no two slap
+    /// shots in a row are the same) and, for what has none, sounds made on other threads as the app starts; until one is
+    /// ready it's simply not heard. How loud each kind is comes from the settings.
     /// </summary>
     public sealed class SoundBooth : MonoBehaviour
     {
-        private const int Voices = 20;
+        private const int Voices = 28;
         /// <summary>The horn has the building to itself this long before the song.</summary>
-        private const float SongAfter = 2.4f;
+        private const float SongAfter = 4.4f;
 
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
+        private readonly Dictionary<Sfx, AudioClip[]> _takes = new Dictionary<Sfx, AudioClip[]>();
+        private readonly Dictionary<Sfx, int> _last = new Dictionary<Sfx, int>();
         private readonly List<(Sfx Sound, Task<float[]> Made)> _making = new List<(Sfx, Task<float[]>)>();
         private AudioSource[] _voices = Array.Empty<AudioSource>();
         private AudioSource _murmur = null!, _cheer = null!, _music = null!;
@@ -28,7 +31,9 @@ namespace HockeyGM.Game
         /// <summary>The whole mix: down behind the menu and while paused.</summary>
         public float Master = 1;
         /// <summary>How many of the sounds are ready to play.</summary>
-        public int Ready => _clips.Count;
+        public int Ready => _clips.Count + _takes.Count;
+        /// <summary>How many of them are recordings.</summary>
+        public int Recorded => _takes.Count;
         /// <summary>How many have been played.</summary>
         public int Started { get; private set; }
 
@@ -53,9 +58,14 @@ namespace HockeyGM.Game
             _murmur = Source(true);
             _cheer = Source(true);
             _music = Source(false);
+            foreach (var takes in Resources.LoadAll<AudioClip>("Sounds").GroupBy(c => c.name.Split(' ')[0]))
+                if (Enum.TryParse(takes.Key, out Sfx of)) _takes[of] = takes.OrderBy(c => c.name).ToArray();
+            if (_takes.TryGetValue(Sfx.Murmur, out var murmur)) Round(_murmur, murmur[0]);
+            if (_takes.TryGetValue(Sfx.Cheer, out var cheer)) Round(_cheer, cheer[0]);
             foreach (var s in SoundBank.All)
             {
                 var sound = s;
+                if (_takes.ContainsKey(sound)) continue;
                 _making.Add((sound, Work.Run(() => SoundBank.Make(sound), patient: true)));
             }
         }
@@ -108,7 +118,7 @@ namespace HockeyGM.Game
                 switch (c.Sound)
                 {
                     case Sfx.Horn:
-                        Say(c.Sound, 1);
+                        Say(c.Sound, 0.8f);
                         _songIn = SongAfter;
                         break;
                     case Sfx.Stride: Say(c.Sound, level * 0.55f, side, 0.08f, spare: true); break;
@@ -118,12 +128,22 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>A take of it: any but the one heard last.</summary>
+        private bool Take(Sfx sound, out AudioClip clip)
+        {
+            if (!_takes.TryGetValue(sound, out var takes)) return _clips.TryGetValue(sound, out clip);
+            var i = UnityEngine.Random.Range(0, takes.Length);
+            if (takes.Length > 1 && _last.TryGetValue(sound, out var last) && i == last) i = (i + UnityEngine.Random.Range(1, takes.Length)) % takes.Length;
+            clip = takes[_last[sound] = i];
+            return true;
+        }
+
         /// <param name="vary">How much its pitch may differ from time to time.</param>
         /// <param name="spare">Not worth stopping another sound for.</param>
         public void Say(Sfx sound, float level, float side = 0, float vary = 0, bool spare = false)
         {
             level *= Prefs.Volume(SoundBank.Group(sound)) * Master;
-            if (level <= 0.004f || !_clips.TryGetValue(sound, out var clip)) return;
+            if (level <= 0.004f || !Take(sound, out var clip)) return;
             var voice = _voices.FirstOrDefault(v => !v.isPlaying);
             if (voice == null)
             {
