@@ -588,7 +588,7 @@ def hair_and_beards(out):
     p = roots(brows, 520, rng)
     s_ = np.sign(p[:, 0])
     slope = np.where(np.abs(p[:, 0]) < 38, .32, -.35)
-    way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .8 * H.step(24, 8, np.abs(p[:, 0]))], -1)
+    way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .3 * H.step(20, 8, np.abs(p[:, 0]))], -1)
     s = grow(p, Near.out(p) * .35 + way, rng.uniform(5, 8, len(p)), 3, rng, comb=lambda q, t: way * .5, stiff=.5, clear=.35, lie=1.4)
     ribbons("Brows", out, s, 1.5, rng, (6, 8), shapes=face, thin=.6, roll=25)
     lashes = []
@@ -722,7 +722,7 @@ def pictures(folder):
                     np.maximum.at(got, (i[ok], j[ok] % m), (w * wide * (1 - soft * s))[ok].astype(f32))
         return np.clip(got, 0, 1)
     sgn = lambda a: np.where(a[:, 0] >= 0, 1.0, -1.0)
-    brow = strokes(masks[..., 1], 3400, 5.5, lambda a: np.stack([sgn(a) * (.3 + H.step(8, 26, np.abs(a[:, 0]))), .9 * H.step(30, 8, np.abs(a[:, 0])) - .25 * H.step(36, 48, np.abs(a[:, 0])) + .25], -1))
+    brow = strokes(masks[..., 1], 3400, 5.5, lambda a: np.stack([sgn(a) * (.3 + H.step(8, 26, np.abs(a[:, 0]))), .45 * H.step(26, 8, np.abs(a[:, 0])) - .25 * H.step(36, 48, np.abs(a[:, 0])) + .25], -1))
     shave = strokes(masks[..., 0], 60000, .55, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
     scalp = strokes(masks[..., 3], 90000, .8, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
     packed = np.stack([masks[..., 0] * (.38 + .62 * shave), masks[..., 1] * .35 + .65 * brow * H.step(0, .3, masks[..., 1]), masks[..., 2], masks[..., 3] * (.72 + .28 * scalp)], -1)

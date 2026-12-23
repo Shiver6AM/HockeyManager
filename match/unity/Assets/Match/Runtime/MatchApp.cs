@@ -180,13 +180,15 @@ namespace HockeyGM.Game
             _rink = RinkView.Build(transform);
             _arena = ArenaView.Build(transform);
             _trim = RinkTrim.Build(transform);
-            if (FindAnyObjectByType<Light>() == null)
+            // The one that stands for the building's lamps. (Not just any light: the goal lights are here by now, and with one of those for
+            // a sun every goal at its end burned the ice white.)
+            var lamp = Array.Find(FindObjectsByType<Light>(FindObjectsSortMode.None), l => l.type == LightType.Directional);
+            if (lamp == null)
             {
-                var sun = new GameObject("Sun").AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.transform.SetParent(transform, false);
+                lamp = new GameObject("Sun").AddComponent<Light>();
+                lamp.type = LightType.Directional;
+                lamp.transform.SetParent(transform, false);
             }
-            var lamp = FindAnyObjectByType<Light>();
             var cam = Camera.main;
             if (cam == null)
             {

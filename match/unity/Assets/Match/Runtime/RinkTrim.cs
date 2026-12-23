@@ -150,9 +150,9 @@ namespace HockeyGM.Game
             {
                 var left = s < 0;
                 m.Reach(left ? Bone.ThighL : Bone.ThighR, left ? Bone.ShinL : Bone.ShinR, left ? Bone.FootL : Bone.FootR, new Vector3(s * (sitting ? 0.17f : 0.13f), 0.17f, sitting ? 0.44f : 0), new Vector3(s * 0.15f, 0.4f, 1));
-                // On his knees; or, on his feet, folded across his chest.
-                var hand = sitting ? new Vector3(s * (0.13f + hands * 0.05f), 0.70f + hands * 0.05f, 0.40f + 0.04f * s * hands) : new Vector3(-s * 0.09f, 1.22f + 0.05f * s, 0.27f);
-                m.Reach(left ? Bone.UpperArmL : Bone.UpperArmR, left ? Bone.ForearmL : Bone.ForearmR, left ? Bone.HandL : Bone.HandR, hand, new Vector3(s, -0.3f, -0.4f));
+                // On his knees; or, on his feet, clasped behind him.
+                var hand = sitting ? new Vector3(s * (0.13f + hands * 0.05f), 0.70f + hands * 0.05f, 0.40f + 0.04f * s * hands) : new Vector3(s * 0.05f, 0.98f + 0.02f * s, -0.24f);
+                m.Reach(left ? Bone.UpperArmL : Bone.UpperArmR, left ? Bone.ForearmL : Bone.ForearmR, left ? Bone.HandL : Bone.HandR, hand, sitting ? new Vector3(s, -0.3f, -0.4f) : new Vector3(s, 0, -0.6f));
             }
             return Baked(m, Far(m));
         }

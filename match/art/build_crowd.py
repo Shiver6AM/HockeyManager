@@ -235,7 +235,8 @@ class Fig:
             light = light * np.where(at["torso"] & (ax < 5) & (y > 0), .35, 1)
             trim = np.maximum(trim, at["torso"] * band(z, 395, 440, 3) * .9 + at["sleeve"] * band(t, .2, .32, .02) * .9).astype(np.float32)
         if self.top == "hoodie":
-            trim = np.maximum(trim, at["torso"] * (y > 30) * step(4, -4, np.maximum(ax - 92, np.abs(z - 330) - 24)) * (.5 + .5 * np.sign(np.sin(x / 9.)))).astype(np.float32)
+            ring = np.sqrt(x ** 2 + (z - 335) ** 2)  # a plain crest: letters this small only make dashes
+            trim = np.maximum(trim, at["torso"] * (y > 30) * step(78, 74, ring) * np.maximum(step(60, 64, ring), step(46, 42, np.abs(x) + np.abs(z - 335)))).astype(np.float32)
             light = light * np.where(at["torso"] & (np.abs(ax - 24) < 3.5) & (y > 0) & (z > 380) & (z < 520), 1.6, 1)
         if self.top == "tee":
             ring = np.sqrt(x ** 2 + (z - 320) ** 2)

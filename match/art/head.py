@@ -290,7 +290,7 @@ def cells(p, size, seed=0):
 
 def brow_at(x, f=Face()):
     """How high the middle of an eyebrow is, this far out."""
-    return along(x, [6, 14, 24, 34, 44, 54], [16.2, 16.8, 18.0, 19.0, 17.8, 13.2])
+    return along(x, [6, 14, 24, 34, 44, 54], [14.2, 15.2, 17.4, 19.3, 18.8, 14.8])
 
 
 def beard_zone(p, f=Face()):

@@ -17,7 +17,7 @@ namespace HockeyGM.Match.Design
         public static readonly (string Name, string Hex)[] Skins =
         {
             ("Porcelain", "#DDB7A4"), ("Fair", "#D1A58D"), ("Ruddy", "#C9967E"), ("Light", "#C09071"), ("Tan", "#B08160"),
-            ("Olive", "#AB7E5C"), ("Brown", "#8D6146"), ("Deep brown", "#6E4935"), ("Dark", "#533629"), ("Ebony", "#3E2921"),
+            ("Olive", "#AB7E5C"), ("Brown", "#8D6146"), ("Deep brown", "#775039"), ("Dark", "#634231"), ("Ebony", "#523629"),
         };
         public static readonly (string Name, string Hex)[] HairColours =
         {
