@@ -12,7 +12,7 @@ namespace HockeyGM.Game.Gm
     public sealed class PickTeamScreen : LeaguePage<List<TeamListing>>
     {
         public override string Title => "Choose a team";
-        public override string Sub => "The number is how strong its lineup is";
+        public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts => new[] { ("", "The number is how strong its lineup is", false) };
         public override string Tab => "My team";
         protected override Task<List<TeamListing>> Read(ILeague league) => league.Teams();
 
@@ -23,7 +23,7 @@ namespace HockeyGM.Game.Gm
             foreach (var division in Data.GroupBy(t => (t.Team.Conference, t.Team.Division)))
             {
                 var col = all.Box("sheet pick-division");
-                col.Text($"{division.Key.Division.ToUpperInvariant()}, {division.Key.Conference.ToUpperInvariant()}", "section");
+                col.Text($"{division.Key.Division}, {division.Key.Conference}", "section");
                 foreach (var t in division)
                 {
                     var row = col.Press("", () => Frame.OpenTeam(t.Team.Id), "line opens tall");
@@ -33,7 +33,7 @@ namespace HockeyGM.Game.Gm
                     words.Text(t.Team.City, "line-name");
                     words.Text(t.Team.Name, "dim small");
                     var place = strong.IndexOf(t);
-                    row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "line-big " + (place < 8 ? "tone-top" : place < 16 ? "tone-good" : place < 24 ? "tone-fair" : "tone-low"));
+                    row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "line-big" + (place < 8 ? "" : place < 24 ? " soft" : " dim"));
                 }
             }
         }

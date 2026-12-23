@@ -12,8 +12,8 @@ using UnityEngine.UIElements;
 namespace HockeyGM.Game.Gm
 {
     /// <summary>
-    /// A league that's open, and the frame around every page of it: the rail of pages, the date, search, the inbox and moving
-    /// the league on. It keeps where you've been, so Back works as in a browser. Everything it shows comes from
+    /// A league that's open, and the frame around every page of it: the club's dressing room behind it, the rail of pages, and a
+    /// bar along the bottom with moving the league on, the inbox and search (or a gamepad's buttons for them). It keeps where you've been, so Back works as in a browser. Everything it shows comes from
     /// <see cref="ILeague"/>, on another thread, so nothing here waits: <see cref="Update"/> takes answers as they arrive.
     /// </summary>
     public sealed class LeagueView
@@ -25,16 +25,16 @@ namespace HockeyGM.Game.Gm
         private static readonly (string Group, string Name, Func<LeagueView, LeaguePage>? Make)[] Rail =
         {
             ("", "Home", _ => new HomeScreen()),
-            ("TEAM", "My team", v => new TeamScreen(v.Overview!.MyTeam!.Id)),
-            ("TEAM", "Lineup", null),
-            ("TEAM", "Staff", null),
-            ("LEAGUE", "Standings", null),
-            ("LEAGUE", "Schedule", null),
-            ("LEAGUE", "Players", null),
-            ("LEAGUE", "News", null),
-            ("MOVES", "Trades", null),
-            ("MOVES", "Free agents", null),
-            ("MOVES", "Draft", null),
+            ("Team", "My team", v => new TeamScreen(v.Overview!.MyTeam!.Id)),
+            ("Team", "Lineup", null),
+            ("Team", "Staff", null),
+            ("League", "Standings", null),
+            ("League", "Schedule", null),
+            ("League", "Players", null),
+            ("League", "News", null),
+            ("Moves", "Trades", null),
+            ("Moves", "Free agents", null),
+            ("Moves", "Draft", null),
         };
 
         public readonly ILeague League;
@@ -47,12 +47,16 @@ namespace HockeyGM.Game.Gm
         private readonly Action _leave, _settings;
         private readonly List<LeaguePage> _back = new List<LeaguePage>();
         private readonly List<(Task Task, Action? Then)> _doing = new List<(Task, Action?)>();
-        private readonly VisualElement _rail, _brand, _strip, _fill, _over, _tip;
-        private readonly Label _title, _sub, _date, _stage, _stripText, _say, _tipText;
+        private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _strip, _fill, _foot, _hints, _over, _tip;
+        private readonly Label _title, _date, _stripText, _say, _tipText;
         private readonly Button _goBack, _inbox, _sim, _more;
         private readonly TextField _search;
         private readonly ScrollView _content;
         private readonly Dictionary<string, Button> _tabs = new Dictionary<string, Button>();
+        private readonly Room _room = new Room();
+        /// <summary>The two teams' best men, for a page about their game.</summary>
+        internal readonly Faceoff Faceoff = new Faceoff();
+        private string _footed = "";
 
         private Task<LeagueOverview>? _asking;
         private Task? _askingPage;
@@ -75,6 +79,8 @@ namespace HockeyGM.Game.Gm
         {
             (League, _leave, _settings) = (league, leave, settings);
             Root.AddToClassList("gm");
+            _picture = Root.Box("room-picture");
+            _behind = Root.Box("behind");
             _rail = Root.Box("rail");
             _brand = _rail.Box("rail-brand");
             // (Its pages scroll if the text is too large for all of them.)
@@ -95,25 +101,25 @@ namespace HockeyGM.Game.Gm
             Railed(_rail, "Leave league", leave);
 
             var main = Root.Box("gm-main");
-            var top = main.Box("top");
-            _goBack = top.Press("‹", () => Escape(), "top-back");
-            var words = top.Box("top-words");
-            _title = words.Text("", "top-title");
-            _sub = words.Text("", "top-sub");
-            _search = top.Add(new TextField(), "top-search");
-            _search.textEdition.placeholder = "Search players and teams";
-            _search.RegisterValueChangedCallback(_ => _typed = 0.12f);
-            _search.RegisterCallback<KeyDownEvent>(Typing, TrickleDown.TrickleDown);
-            var when = top.Box("top-when");
-            _date = when.Text("", "top-date");
-            _stage = when.Text("", "top-stage");
-            _inbox = top.Press("Inbox", () => Toggle("inbox", OpenInbox), "top-button inbox");
-            _sim = top.Press("Sim 1 day", Quick, "top-button go");
-            _more = top.Press("More", () => Toggle("sim", OpenSim), "top-button go more");
+            _top = main.Box("top");
+            _goBack = _top.Press("‹", () => Escape(), "top-back");
+            _title = _top.Text("", "top-title");
+            _facts = _top.Box("top-facts");
+            _date = _top.Text("", "top-date");
+            _content = main.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "gm-page");
             _strip = main.Box("strip");
             _fill = _strip.Box("strip-fill");
             _stripText = _strip.Text("", "strip-text");
-            _content = main.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "gm-page");
+            _foot = main.Box("foot-bar");
+            _hints = _foot.Box("foot-hints");
+            _sim = _foot.Press("Sim 1 day", Quick, "foot-button go");
+            _more = _foot.Press("More", () => Toggle("sim", OpenSim), "foot-button more");
+            _inbox = _foot.Press("Inbox", () => Toggle("inbox", OpenInbox), "foot-button inbox");
+            _foot.Box("apart");
+            _search = _foot.Add(new TextField(), "foot-search");
+            _search.textEdition.placeholder = "Search players and teams";
+            _search.RegisterValueChangedCallback(_ => _typed = 0.12f);
+            _search.RegisterCallback<KeyDownEvent>(Typing, TrickleDown.TrickleDown);
             _over = Root.Box("over");
             _say = Root.Text("", "say");
             _tip = Root.Box("tip");
@@ -123,8 +129,8 @@ namespace HockeyGM.Game.Gm
             _say.Show(false);
             _tip.Show(false);
 
-            // (Large text leaves less room down the side.)
-            Root.RegisterCallback<GeometryChangedEvent>(_ => _rail.EnableInClassList("short", Root.layout.height < 885));
+            // (Large text leaves less room: then the pages take what the picture had.)
+            Root.RegisterCallback<GeometryChangedEvent>(_ => Root.EnableInClassList("snug", Root.layout.height < 1000));
             Root.RegisterCallback<PointerOverEvent>(e => Tip(e.target as VisualElement));
             Root.RegisterCallback<PointerLeaveEvent>(_ => Tip(null));
             Root.RegisterCallback<FocusInEvent>(e => Tip(Device.Pad ? e.target as VisualElement : null));
@@ -142,7 +148,12 @@ namespace HockeyGM.Game.Gm
         private void Stale() => _stale = true;
 
         /// <summary>Stop looking at the league. (Closing it is up to whoever opened it.)</summary>
-        public void Close() => League.Changed -= Stale;
+        public void Close()
+        {
+            League.Changed -= Stale;
+            _room.Dispose();
+            Faceoff.Dispose();
+        }
 
         // ------------------------------------------------------------------ from page to page
 
@@ -199,6 +210,7 @@ namespace HockeyGM.Game.Gm
         public void Escape()
         {
             if (Over != "") Shut();
+            else if (Page.Within != null && Drawn) Page.Out();
             else if (_back.Count > 0)
             {
                 var to = _back[^1];
@@ -235,23 +247,56 @@ namespace HockeyGM.Game.Gm
                 Tab(tabs[(tabs.IndexOf(Page.Tab) + by + tabs.Count) % tabs.Count]);
             }
             else if (turn != 0) Page.Turn(turn);
+            else if (Page.Sorts && pad.rightStickButton.wasPressedThisFrame) Page.Sort(0);
+            else if (Page.Sorts && Mathf.Abs(pad.rightStick.y.ReadValue()) < 0.5f)
+            {
+                if (pad.rightStick.right.wasPressedThisFrame) Page.Sort(1);
+                else if (pad.rightStick.left.wasPressedThisFrame) Page.Sort(-1);
+            }
         }
 
-        /// <summary>What the prompts along the bottom say, as one word that changes when they do.</summary>
-        public string Prompted => $"{Over} {Page.Turns} {_back.Count > 0}";
-
-        public void Prompts(VisualElement bar)
+        /// <summary>The bar along the bottom: a gamepad's buttons and what they do, or things to press with a mouse.</summary>
+        private void Foot()
         {
-            bar.Hint(PadKeys.A, "Select");
-            if (Over == "player") bar.Hint(PadKeys.LB | PadKeys.RB, "Next player");
+            var (o, running) = (Overview, _shown is { Running: true });
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
+            if (what == _footed) return;
+            _footed = what;
+            foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
+            _hints.Clear();
+            _hints.Show(Device.Pad);
+            var news = o?.UnreadNotices > 0 ? $"Inbox, {o.UnreadNotices} new" : "Inbox";
+            if (!Device.Pad)
+            {
+                _sim.text = running ? "Stop" : o?.Phase == "offseason" ? "Next step" : "Sim 1 day";
+                _sim.SetEnabled(o is { CanAdvance: true });
+                _more.Show(!running);
+                _inbox.text = news;
+                return;
+            }
+            if (Over == "") _hints.Hint(PadKeys.A, Drawn ? Page.Press : "Select");
+            else _hints.Hint(PadKeys.A, "Select");
+            if (Over == "player") _hints.Hint(PadKeys.LB | PadKeys.RB, "Next player");
             else if (Over == "")
             {
-                bar.Hint(PadKeys.LB | PadKeys.RB, "Page");
-                if (Page.Turns) bar.Hint(PadKeys.LT | PadKeys.RT, "View");
-                bar.Hint(PadKeys.Y, "Move the league on");
-                bar.Hint(PadKeys.X, "Inbox");
+                if (Drawn && Page.Turns) _hints.Hint(PadKeys.LT | PadKeys.RT, "View");
+                if (Drawn && Page.Sorts)
+                {
+                    _hints.Text(Device.Sony ? "R" : "RS", "cap");
+                    _hints.Text("Sort by", "hint-words");
+                }
+                _hints.Hint(PadKeys.LB | PadKeys.RB, "Section");
+                _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
+                _hints.Hint(PadKeys.X, news);
             }
-            bar.Hint(PadKeys.B, Over != "" ? "Close" : _back.Count > 0 ? "Back" : "Leave league");
+            _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
+        }
+
+        /// <summary>A gamepad has been picked up, or put down.</summary>
+        internal void Redevice()
+        {
+            if (Drawn) DrawFrame();
+            Redraw();
         }
 
         // ------------------------------------------------------------------ keeping up
@@ -259,6 +304,9 @@ namespace HockeyGM.Game.Gm
         public void Update(float dt)
         {
             Logos.Tick();
+            if (_room.Step()) Hang();
+            if (Faceoff.Step()) Backdrop();
+            Foot();
             // (Asked of the mouse itself: a button being pressed keeps the release of it from everything round it.)
             _held = Mouse.current is { } mouse && mouse.leftButton.isPressed ? 3 : Math.Max(0, _held - 1);
             for (var i = _doing.Count - 1; i >= 0; i--)
@@ -338,26 +386,51 @@ namespace HockeyGM.Game.Gm
             if (o.MyTeam != null)
             {
                 _brand.Logo(o.MyTeam, "crest-rail");
-                _brand.Text(o.MyTeam.City, "rail-city");
-                _brand.Text(o.MyTeam.Name, "rail-name");
+                var words = _brand.Box("rail-words");
+                words.Text(o.MyTeam.City, "rail-city");
+                words.Text(o.MyTeam.Name, "rail-name");
             }
-            _brand.Text(o.Name, "rail-league");
-            _rail.style.borderTopColor = o.MyTeam == null ? new Color(0.24f, 0.31f, 0.47f) : Paint(o.MyTeam);
+            else _brand.Text(o.Name, "rail-league");
             foreach (var (name, b) in _tabs) b.EnableInClassList("on", Page.Tab == name);
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             _title.text = Page.Title;
-            _sub.text = Page.Sub;
-            _sub.Show(Page.Sub != "");
-            _goBack.Show(_back.Count > 0);
-            _date.text = o.Phase == "offseason" ? $"Summer {Words.N(o.Season + 1)}" : Words.Date(o.Season, o.Day);
-            _stage.text = o.StageLabel;
-            _inbox.text = o.UnreadNotices > 0 ? $"Inbox {o.UnreadNotices}" : "Inbox";
-            _inbox.EnableInClassList("news", o.UnreadNotices > 0);
-            var running = _shown is { Running: true };
-            _sim.text = running ? "Stop" : o.Phase == "offseason" ? "Next step" : "Sim 1 day";
-            _sim.EnableInClassList("stop", running);
-            _more.Show(!running);
-            _sim.SetEnabled(o.CanAdvance);
+            _facts.Clear();
+            foreach (var (strong, soft, warn) in Page.Facts)
+            {
+                var f = _facts.Box("top-fact");
+                if (strong != "") f.Text(strong, "top-strong" + (warn ? " warn" : ""));
+                f.Text(soft, "top-soft");
+            }
+            _goBack.Show(!Device.Pad && _back.Count > 0 && Page.Tab == "");
+            _date.text = o.Phase == "offseason" ? o.StageLabel : Words.Date(o.Season, o.Day);
+            foreach (var shape in new[] { "aside", "centre" }) Root.EnableInClassList(shape, Page.Shape == shape);
+            // (The days go by too fast to paint each one.)
+            if (!Running || !_picture.ClassListContains("there")) _room.Want(Page.Room);
+            Hang();
+            Backdrop();
+        }
+
+        /// <summary>
+        /// Put up the picture of the room the page wants. While it's being painted the last one stays, if it's this club's from
+        /// the same place, or it's dark.
+        /// </summary>
+        private void Hang()
+        {
+            var want = Page.Room;
+            var place = want == null ? "" : $"{want.From} {want.Team.Id}";
+            if (_room.Picture is RenderTexture p)
+            {
+                _picture.style.backgroundImage = Background.FromRenderTexture(p);
+                _picture.EnableInClassList("higher", want!.From == "team");
+                _picture.userData = place;
+            }
+            _picture.EnableInClassList("there", want != null && _picture.userData as string == place);
+        }
+
+        private void Backdrop()
+        {
+            _behind.Clear();
+            if (Page.Room == null) Page.Behind(_behind);
         }
 
         private void DrawPage()
@@ -380,6 +453,17 @@ namespace HockeyGM.Game.Gm
                 if (to != null && (same || Device.Pad)) to.Focus();
                 _content.scrollOffset = page.Scroll;
             });
+        }
+
+        /// <summary>The league is being moved on.</summary>
+        internal bool Running => _shown is { Running: true };
+
+        /// <summary>The page has changed how it's laid out, or what's behind it.</summary>
+        internal void Reframe()
+        {
+            DrawFrame();
+            _content.contentContainer.Clear();
+            DrawPage();
         }
 
         /// <summary>The page has changed what it shows without needing anything more from the league.</summary>
@@ -427,7 +511,7 @@ namespace HockeyGM.Game.Gm
             Do(_advancing);
         }
 
-        private void OpenSim()
+        internal void OpenSim()
         {
             if (_shown is { Running: true })
             {
@@ -436,7 +520,7 @@ namespace HockeyGM.Game.Gm
             }
             if (Overview is not { CanAdvance: true } o) return;
             var p = Lay("sim", "pop pop-sim");
-            p.Text("MOVE THE LEAGUE ON", "section");
+            p.Text("Move the league on", "section");
             foreach (var (words, to) in Targets(o)) p.Press(words, () => Advance(to), "pop-item" + (p.childCount == 1 ? " first" : ""));
             Land();
         }
@@ -449,7 +533,7 @@ namespace HockeyGM.Game.Gm
             _fill.style.width = Length.Percent((float)p.Fraction * 100);
             _stripText.text = p.Running ? $"Simming to {p.Label}  ·  {(p.Phase == "offseason" ? "off-season" : Words.Date(p.Season, p.Day))}  ·  {p.Games} games played" : LeagueTrouble ?? "";
             if (p.Status == "failed") Say($"That didn't work, and the league is back as it was last saved. ({p.Error})");
-            if (was?.Running != p.Running && Overview != null) DrawFrame();
+            if (was?.Running != p.Running && Overview != null && _content.contentContainer.childCount > 0) Reframe();
         }
 
         private string? LeagueTrouble => (League as LocalLeague)?.SaveProblem is { } why ? $"The league isn't being saved: {why}" : null;
@@ -539,7 +623,7 @@ namespace HockeyGM.Game.Gm
         private void OpenInbox()
         {
             var p = Lay("inbox", "drawer");
-            p.Text("INBOX", "title");
+            p.Text("Inbox", "title");
             var asked = League.Notices(60);
             Do(asked, () =>
             {
@@ -603,7 +687,7 @@ namespace HockeyGM.Game.Gm
                 if (Over != "search")
                 {
                     Lay("search", "pop pop-search");
-                    _over.Q(className: "scrim").AddToClassList("below-top"); // (so there's still a way to type)
+                    _over.Q(className: "scrim").AddToClassList("over-foot"); // (so there's still a way to type)
                 }
                 var p = _panel!;
                 p.Clear();

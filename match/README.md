@@ -566,7 +566,8 @@ From the owner's fifth playtest: the shooting was "completely janked". Seen fram
 
 ## Light, ice, cloth and the building (stage 15.14)
 
-Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files.
+Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files here (the only ones are the
+dressing room's, behind a league's pages: `match/art/room_pictures.py` and `build_room.py`, which say how to make them again).
 
 - **Shaders** (`Assets/Match/Resources/Shaders`, there so a build keeps them; `Mats.Of(name)`): `Gear` for anything worn and most hard things, `Ice`, `Crowd`, `Glass`. `Gear.MadeOf` in
   `PlayerModel.cs` is the table of what each piece is made of. Weaves, grain, folds and skate marks are worked out in `Feel.cs`. They're laid on in the rest pose, which `Editor/PlayerModels.cs`

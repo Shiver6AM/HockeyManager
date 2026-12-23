@@ -38,6 +38,16 @@ namespace HockeyGM.Game.Gm
         /// <summary>"Sat, Oct 10"</summary>
         public static string Date(double season, double day) => Calendar.DateOf(season, day).ToString("ddd, MMM d", C);
 
+        /// <summary>"Saturday"</summary>
+        public static string Weekday(double season, double day) => Calendar.DateOf(season, day).ToString("dddd", C);
+
+        /// <summary>A day still to come, from where the league is: "tonight", "tomorrow", "Saturday", "Sat, Nov 28".</summary>
+        public static string When(LeagueOverview o, double day) => (day - o.Day) switch { <= 0 => "tonight", 1 => "tomorrow", < 7 => Weekday(o.Season, day), _ => Date(o.Season, day) };
+
+        /// <summary>One that has been: "Wed", or "Nov 12" when that's more than a week ago.</summary>
+        public static string Since(LeagueOverview o, double season, double day) =>
+            season != o.Season || o.Phase == "offseason" ? Season(season) : Calendar.DateOf(season, day).ToString(o.Day - day < 7 ? "ddd" : "MMM d", C);
+
         /// <summary>"2026-27"</summary>
         public static string Season(double year) => $"{N(year)}-{((int)year + 1) % 100:00}";
 
@@ -57,9 +67,10 @@ namespace HockeyGM.Game.Gm
         /// <summary>"Out 12 days", "Day to day".</summary>
         public static string Out(PlayerInfo p) => p.DayToDay ? "Day to day" : p.DaysOut == 1 ? "Out 1 day" : $"Out {N(p.DaysOut)} days";
 
-        public static readonly string[] SkaterShort = { "SKT", "SHT", "PAS", "HND", "OIQ", "DIQ", "CHK", "FO", "DIS", "END" };
+        /// <summary>Over a column, where there isn't room for more.</summary>
+        public static readonly string[] SkaterHeads = { "Skating", "Shot", "Passing", "Hands", "Offence", "Defence", "Checking", "Faceoffs", "Discipline", "Stamina" };
         public static readonly string[] SkaterLong = { "Skating", "Shooting", "Passing", "Puck handling", "Offensive sense", "Defensive sense", "Checking", "Faceoffs", "Discipline", "Endurance" };
-        public static readonly string[] GoalieShort = { "REF", "POS", "REB", "MEN" };
+        public static readonly string[] GoalieHeads = { "Reflexes", "Position", "Rebounds", "Mental" };
         public static readonly string[] GoalieLong = { "Reflexes", "Positioning", "Rebound control", "Mental game" };
     }
 }

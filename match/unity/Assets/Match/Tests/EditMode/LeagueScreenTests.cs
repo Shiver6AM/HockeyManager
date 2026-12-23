@@ -93,20 +93,27 @@ namespace HockeyGM.Game.Tests
         public IEnumerator ALeagueIsMadeATeamTakenOverAndTheDaysGoBy()
         {
             yield return Opened();
-            StringAssert.Contains("NEXT GAME", Words("section").Replace("TODAY", "NEXT GAME"));
-            StringAssert.Contains("OPENING NIGHT", Words("section"));
+            // The day of a game is about the game; the room is a step back from it, and then says when the next one is.
+            if (Words("tonight-when") != "")
+            {
+                Assert.That(Find("Sim it"), Is.Not.Null);
+                StringAssert.Contains("In goal", Words("compare-what"));
+                _ui.Screens.Escape();
+                Assert.That(Season.Page is HomeScreen, Is.True, "back in the room, not out of the league");
+            }
+            StringAssert.Contains("Next game", Words("home-when"));
+            StringAssert.Contains(" game", Find("main").text);
             Assert.That(Words("top-date"), Is.EqualTo("Tue, Oct 6"));
             Assert.That(Words("rail-item later").Split('\n').Length, Is.GreaterThan(0));
 
             Press(Find("Sim 1 day"));
             yield return Until(() => Season.Overview.Day == 1 && Season.League.Progress is not { Running: true }, "a day");
-            yield return Until(() => Words("section").Contains("RESULTS"), "the results");
             Assert.That(Words("top-date"), Is.EqualTo("Wed, Oct 7"));
 
             // Everyone on the team, a view at a time.
             Press(Find("My team"));
             yield return Until(() => Season.Page is TeamScreen && Find("Contracts") != null, "the team");
-            foreach (var (view, heading) in new[] { ("Season", "sort SOG"), ("Ratings", "sort SKT"), ("Contracts", "sort Years"), ("Overview", "sort Style") })
+            foreach (var (view, heading) in new[] { ("Season", "sort PPG"), ("Ratings", "sort Skating"), ("Contracts", "sort Years"), ("Overview", "sort Style") })
             {
                 Press(Find(view));
                 yield return Until(() => _ui.Root.Q(heading) != null, view);
@@ -174,7 +181,7 @@ namespace HockeyGM.Game.Tests
             var rows = new[] { R("Bo", 2), R("al", 3), R("Cy", 2) };
             var table = new DataTable<Row>("test " + Guid.NewGuid(), new[]
             {
-                new Column<Row> { Title = "Name", Wide = true, ByName = r => r.Name, Text = r => r.Name },
+                new Column<Row> { Title = "Name", Left = true, ByName = r => r.Name, Text = r => r.Name },
                 new Column<Row> { Title = "A", By = r => r.A, Text = r => r.A.ToString() },
             }, rows, r => r.Name, null);
             string Order() => string.Join(" ", table.Shown.Select(r => r.Name));

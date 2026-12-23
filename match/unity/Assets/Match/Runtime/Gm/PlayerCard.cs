@@ -40,7 +40,7 @@ namespace HockeyGM.Game.Gm
             }
             else line.Text(p.Prospect ? "Draft prospect" : "Free agent", "soft");
 
-            body.Text("CONTRACT", "section");
+            body.Text("Contract", "section");
             var then = p.ExpiresAs == "UFA" ? "an unrestricted free agent" : "a restricted free agent";
             body.Text(p.Salary is not double s ? "No contract"
                 : p.YearsLeft == 1 ? $"{Words.Money(s)}, up after this season, when he's {then}"
@@ -48,35 +48,35 @@ namespace HockeyGM.Game.Gm
             if (p.NextSalary is double next) body.Text($"Signed on for {Words.N(p.NextYears)} more at {Words.Money(next)}", "who-text");
             if (p.EntryLevel || p.TwoWay) body.Text(p.EntryLevel ? "Entry-level deal" : "Two-way deal: paid less while he's on the farm", "dim");
 
-            body.Text("THIS SEASON", "section");
+            body.Text("This season", "section");
             var facts = body.Box("facts");
             if (p.Skater is { Gp: > 0 } k)
             {
                 foreach (var (value, label) in new[]
                          {
-                             (Words.N(k.Gp), "GP"), (Words.N(k.G), "G"), (Words.N(k.A), "A"), (Words.N(k.P), "P"), (Words.Signed(k.Pm), "+/−"), (Words.N(k.Hits), "HIT"), (Words.N(k.Blk), "BLK"), (Words.Time(k.PerGame), "TOI"),
-                         }) HomeScreen.Fact(facts, value, label);
+                             (Words.N(k.Gp), "GP"), (Words.N(k.G), "G"), (Words.N(k.A), "A"), (Words.N(k.P), "P"), (Words.Signed(k.Pm), "+/−"), (Words.N(k.Hits), "Hits"), (Words.N(k.Blk), "Blocks"), (Words.Time(k.PerGame), "Ice time"),
+                         }) Fact(facts, value, label);
             }
             else if (p.GoalieStats is { Gp: > 0 } g)
             {
                 foreach (var (value, label) in new[]
                          {
                              (Words.N(g.Gp), "GP"), ($"{Words.N(g.W)}-{Words.N(g.L)}-{Words.N(g.Otl)}", "W-L-OTL"), (Words.Pct(g.SavePct), "SV%"), (Words.Average(g.Average), "GAA"), (Words.N(g.So), "SO"),
-                         }) HomeScreen.Fact(facts, value, label);
+                         }) Fact(facts, value, label);
             }
             else facts.Text(p.MinorGames > 0 ? $"{Words.N(p.MinorGames)} games on the farm{(p.Goalie ? "" : $": {Words.N(p.MinorGoals)} goals, {Words.N(p.MinorAssists)} assists")}" : "Hasn't played yet", "dim");
 
-            if (p.Ratings.Length > 0) body.Text("RATINGS", "section");
+            if (p.Ratings.Length > 0) body.Text("Ratings", "section");
             var grid = body.Box("skills");
             var names = p.Goalie ? Words.GoalieLong : Words.SkaterLong;
             for (var i = 0; i < p.Ratings.Length; i++) Skill(grid, names[i], p.Ratings[i]);
             if (p.Roles.Length > 0)
             {
-                body.Text("AT HIS BEST", "section");
+                body.Text("At his best", "section");
                 var roles = body.Box("skills");
                 foreach (var (value, i) in p.Roles.Select((v, i) => (v, i)).OrderByDescending(r => r.v).Take(4)) Skill(roles, Systems.RoleLabels[i], value);
             }
-            if (p.Traits.Count > 0) body.Text("TRAITS", "section");
+            if (p.Traits.Count > 0) body.Text("Traits", "section");
             foreach (var t in p.Traits)
             {
                 var row = body.Box("who-trait");
@@ -93,6 +93,13 @@ namespace HockeyGM.Game.Gm
                 foot.Press("›", () => frame.Beside(1), "button slim").name = "player after";
             }
             foot.Press("Close", () => frame.Shut(), "button first");
+        }
+
+        private static void Fact(VisualElement facts, string value, string label)
+        {
+            var f = facts.Box("fact");
+            f.Text(value, "fact-value");
+            f.Text(label, "fact-label");
         }
 
         private static void Skill(VisualElement grid, string name, double value)

@@ -151,6 +151,7 @@ namespace HockeyGM.Game
         {
             _prompted = "";
             if (Open == Page.Controls || Open == Page.Settings) Draw(Open); // they say what the buttons do
+            if (Open == Page.Season) Season?.Redevice();
         }
 
         /// <summary>
@@ -183,7 +184,8 @@ namespace HockeyGM.Game
         private void Prompts()
         {
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
-            var what = Device.Pad && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony} {(Open == Page.Season ? Season?.Prompted : "")}" : "none";
+            // (A league's pages have a bar of their own.)
+            var what = Device.Pad && Open != Page.Season && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony}" : "none";
             if (what == _prompted) return;
             _prompted = what;
             _prompts.Clear();
@@ -197,11 +199,6 @@ namespace HockeyGM.Game
                 _prompts.Hint(PadKeys.Left | PadKeys.Right, "Back and forward");
                 _prompts.Hint(PadKeys.Up, "Camera");
                 _prompts.Hint(PadKeys.Start, "Menu");
-                return;
-            }
-            if (Open == Page.Season && Season != null)
-            {
-                Season.Prompts(_prompts);
                 return;
             }
             if (Open == Page.Design) _prompts.Text("The team editor is made for a mouse", "hint-words");

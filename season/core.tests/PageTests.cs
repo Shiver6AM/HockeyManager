@@ -26,6 +26,7 @@ public sealed class PageTests : IDisposable
         Assert.Equal(("HAL", 0d, 0), (first.Mine!.Team.Id, first.Mine.Gp, first.Results.Count));
         Assert.Null(first.ResultsDay);
         Assert.True(first.Next!.Has("HAL"));
+        Assert.NotNull(first.Us!.Star); // (nobody has scored yet: the best skater)
         Assert.Equal(8, first.Division.Count);
         Assert.All(first.Today, g => Assert.Equal((0d, false), (g.Day, g.Played)));
 
@@ -40,6 +41,15 @@ public sealed class PageTests : IDisposable
         Assert.All(home.Recent, g => Assert.True(g.Played && g.Has("HAL")));
         Assert.True(home.Recent[^1].Day < home.Next!.Day && home.Next.Day >= day);
         Assert.Equal(home.Opponent!.Team.Id, home.Next.Home.Id == "HAL" ? home.Next.Away.Id : home.Next.Home.Id);
+        // Who the next game leans on, on each side.
+        foreach (var (side, team) in new[] { (home.Us!, "HAL"), (home.Them!, home.Opponent.Team.Id) })
+        {
+            var men = (await league.Team(team)).Players.Where(p => !p.Farm).ToList();
+            Assert.Equal(men.Select(p => p.Id).OrderBy(id => id), side.Men.Select(m => m.Id).OrderBy(id => id));
+            Assert.Equal(side.Men.Select(m => m.Pos == "G" ? 2 : m.Pos == "D" ? 1 : 0).OrderBy(k => k), side.Men.Select(m => m.Pos == "G" ? 2 : m.Pos == "D" ? 1 : 0));
+            Assert.Equal(men.Where(p => !p.Goalie && p.Injury == null).Max(p => p.Skater?.P ?? 0), side.Star!.Skater!.P);
+            Assert.True(side.Goalie is { Goalie: true, Injury: null });
+        }
         Assert.InRange(home.ResultsDay!.Value, day - 3, day - 1);
         Assert.All(home.Results, g => Assert.True(g.Played && g.HomeScore != g.AwayScore));
         foreach (var games in new[] { home.Today, home.Results })

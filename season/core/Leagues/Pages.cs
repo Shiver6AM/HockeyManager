@@ -10,7 +10,7 @@ namespace HockeyGM.Season
     /// <summary>A person named somewhere, to go to.</summary>
     public sealed class PlayerRef
     {
-        public string Id = "", Name = "", Pos = "";
+        public string Id = "", Name = "", LastName = "", Pos = "";
         public string? TeamId;
     }
 
@@ -256,6 +256,32 @@ namespace HockeyGM.Season
         public bool? Won;
     }
 
+    /// <summary>One side of the next game: who it leans on, and everyone with the team.</summary>
+    public sealed class SideInfo
+    {
+        /// <summary>Its top scorer, or before anyone has scored, its best skater. Hurt players don't count.</summary>
+        public PlayerInfo? Star;
+        /// <summary>Its starter.</summary>
+        public PlayerInfo? Goalie;
+        /// <summary>The main roster: forwards, defencemen, goalies, the best of each first.</summary>
+        public List<PlayerRef> Men = new List<PlayerRef>();
+
+        internal static SideInfo Of(League league, Team team, Team? viewer)
+        {
+            var men = team.Roster.Select(id => league.Players[id]).Where(p => p.Farm != true).ToList();
+            var fit = men.Where(p => p.Injury == null).ToList();
+            double Points(Player p) => league.SkaterStats.TryGet(p.Id, out var s) ? s.G + s.A : 0;
+            var star = fit.Where(p => p.Pos != "G").OrderByDescending(Points).ThenByDescending(p => Ratings.Overall(p)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
+            var goalie = team.Lines.Goalies.Select(id => fit.Find(p => p.Id == id)).FirstOrDefault(p => p != null) ?? fit.Where(p => p.Pos == "G").OrderByDescending(p => Ratings.Overall(p)).FirstOrDefault();
+            return new SideInfo
+            {
+                Star = star == null ? null : PlayerInfo.Of(league, star, viewer),
+                Goalie = goalie == null ? null : PlayerInfo.Of(league, goalie, viewer),
+                Men = men.OrderBy(p => p.Pos == "G" ? 2 : p.Pos == "D" ? 1 : 0).ThenByDescending(p => Ratings.Overall(p)).ThenBy(p => p.Id, StringComparer.Ordinal).Select(p => HomePage.Named(league, p.Id)).ToList(),
+            };
+        }
+    }
+
     /// <summary>The first page of a league.</summary>
     public sealed class HomePage
     {
@@ -264,6 +290,8 @@ namespace HockeyGM.Season
         /// <summary>Its next game, and how the other team is doing.</summary>
         public GameInfo? Next;
         public RecordInfo? Opponent;
+        /// <summary>The player's team, and the other one if there's a next game or a series.</summary>
+        public SideInfo? Us, Them;
         /// <summary>In the play-offs, its latest series. Null for a team that missed them.</summary>
         public SeriesInfo? Series;
         /// <summary>Its last games, the latest last.</summary>
@@ -309,6 +337,8 @@ namespace HockeyGM.Season
                     page.Series = new SeriesInfo { Round = series.Round, Wins = high ? series.HighWins : series.LowWins, Losses = high ? series.LowWins : series.HighWins, Won = series.Winner == null ? (bool?)null : series.Winner == mine.Id };
                     page.Opponent = table.Find(r => r.Team.Id == (high ? series.Low : series.High));
                 }
+                page.Us = SideInfo.Of(league, mine, mine);
+                if (page.Opponent != null) page.Them = SideInfo.Of(league, league.Teams[page.Opponent.Team.Id], mine);
                 page.Injured = mine.Roster.Select(id => league.Players[id]).Where(p => p.Injury != null).Select(p => PlayerInfo.Of(league, p, mine)).OrderByDescending(p => p.Overall).ToList();
                 page.CapRoom = Contracts.CapRoom(league, mine);
             }
@@ -329,7 +359,7 @@ namespace HockeyGM.Season
 
         internal static PlayerRef Named(League league, string id)
         {
-            if (league.Players.TryGet(id, out var p)) return new PlayerRef { Id = id, Name = $"{p.FirstName} {p.LastName}", Pos = p.Pos, TeamId = p.TeamId ?? p.ProspectOf };
+            if (league.Players.TryGet(id, out var p)) return new PlayerRef { Id = id, Name = $"{p.FirstName} {p.LastName}", LastName = p.LastName, Pos = p.Pos, TeamId = p.TeamId ?? p.ProspectOf };
             return new PlayerRef { Id = id, Name = league.Retired != null && league.Retired.TryGet(id, out var r) ? r.Name : id };
         }
     }
