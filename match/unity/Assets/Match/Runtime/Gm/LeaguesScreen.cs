@@ -125,7 +125,7 @@ namespace HockeyGM.Game.Gm
             if (_renaming == s.Id && a != null)
             {
                 var field = words.Add(new TextField { value = a.Name, maxLength = 60 }, "league-field");
-                field.schedule.Execute(field.Focus);
+                if (!Device.Pad) field.schedule.Execute(field.Focus);
                 void Rename()
                 {
                     var name = field.value;
@@ -136,6 +136,7 @@ namespace HockeyGM.Game.Gm
                 {
                     if (e.keyCode is KeyCode.Return or KeyCode.KeypadEnter) Rename();
                 }, TrickleDown.TrickleDown);
+                LetterBoard.Beside(field, "League name");
                 card.Press("Save name", Rename, "small-button main first");
                 return;
             }
@@ -175,6 +176,7 @@ namespace HockeyGM.Game.Gm
             var row = list.Box("setting");
             row.Text("Name", "setting-label");
             var name = row.Add(new TextField { value = "Continental Hockey League", maxLength = 60 }, "league-field");
+            LetterBoard.Beside(name, "League name");
             list.Text("It begins on opening night, with full rosters. You choose your team once you've seen them.", "dim wrap note");
             _foot.Press("Back", () => Escape());
             _foot.Press("Make the league", () =>

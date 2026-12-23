@@ -281,7 +281,7 @@ def spine(z):
 def jersey(b, wide=1.0, deep=1.0):
     # hem to collar: height, half width, half depth, how far forward, squareness
     prof = [
-        (0.835, 0.240, 0.198, -0.006, 0.25), (0.850, 0.254, 0.212, -0.006, 0.25), (0.92, 0.248, 0.203, -0.002, 0.25),
+        (0.835, 0.246, 0.202, -0.006, 0.44), (0.850, 0.259, 0.215, -0.006, 0.44), (0.92, 0.250, 0.205, -0.002, 0.38), # (square at the front corners, where the pants are)
         (1.00, 0.226, 0.176, 0.006, 0.25), (1.10, 0.224, 0.172, 0.010, 0.25), (1.20, 0.232, 0.174, 0.012, 0.28),
         (1.30, 0.245, 0.178, 0.012, 0.32), (1.40, 0.262, 0.180, 0.008, 0.38), (1.47, 0.268, 0.172, 0.004, 0.36),
         (1.525, 0.264, 0.157, 0.000, 0.28), (1.560, 0.228, 0.136, -0.004, 0.16), (1.580, 0.172, 0.118, -0.003, 0.05), (1.590, 0.130, 0.108, -0.001, 0.0),
@@ -296,7 +296,7 @@ def jersey(b, wide=1.0, deep=1.0):
     rings[-1] = rings[-1][:2] + (rings[-2][2],) + rings[-1][3:]
     # the hem hangs with the legs a little, so a bent hip doesn't cut through it
     for i, (z, *_) in enumerate(prof):
-        share = 0.38 * max(0.0, min(1.0, (0.955 - z) / 0.105))
+        share = 0.46 * max(0.0, min(1.0, (0.955 - z) / 0.105))
         if share > 0:
             c, s, f, w, d, sq, _ = rings[i]
             rings[i] = (c, s, f, w, d, sq, {"Hips": 1 - share, "Thigh.L": share / 2, "Thigh.R": share / 2})

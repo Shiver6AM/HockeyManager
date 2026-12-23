@@ -113,11 +113,11 @@ namespace HockeyGM.Game
             _root.focusController?.IgnoreEvent(e);
             var others = Scope.Query<VisualElement>().Where(b => b is Button or LayerCanvas && b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
                 .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList();
-            (Open == Page.Season || _studio != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
+            (Open == Page.Season || _studio != null || LetterBoard.Open != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
         }
 
         /// <summary>What the arrows go round: the screen, or what's open on top of a league's page.</summary>
-        private VisualElement Scope => _studio != null ? _studio.Scope : Open == Page.Season && Season != null ? Season.Scope : _root;
+        private VisualElement Scope => LetterBoard.Open is { } board ? board : _studio != null ? _studio.Scope : Open == Page.Season && Season != null ? Season.Scope : _root;
 
         /// <summary>
         /// The button a step lands on where there are columns side by side: the nearest that way in line with this one, and
@@ -172,6 +172,11 @@ namespace HockeyGM.Game
 
         private void FocusFirst(string? name = null)
         {
+            if (LetterBoard.Open is { } board)
+            {
+                board.Land();
+                return;
+            }
             if (_studio != null)
             {
                 _studio.Land();
@@ -193,7 +198,7 @@ namespace HockeyGM.Game
         {
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             // (A league's pages have a bar of their own.)
-            var what = Device.Pad && Open != Page.Season && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony} {_studio?.Mode}" : "none";
+            var what = Device.Pad && Open != Page.Season && LetterBoard.Open == null && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony} {_studio?.Mode}" : "none";
             if (what == _prompted) return;
             _prompted = what;
             _prompts.Clear();
@@ -251,6 +256,11 @@ namespace HockeyGM.Game
         /// <summary>Esc, or Start or B on a pad.</summary>
         public void Escape()
         {
+            if (LetterBoard.Open is { } board)
+            {
+                board.Close(true);
+                return;
+            }
             switch (Open)
             {
                 case Page.None:
@@ -443,6 +453,11 @@ namespace HockeyGM.Game
         /// <summary>A gamepad's shortcuts and the keyboard's, where there are any.</summary>
         public void Shortcuts(Gamepad? pad, Keyboard? keys)
         {
+            if (LetterBoard.Open is { } board)
+            {
+                if (pad != null && Device.Pad) board.Keys(pad);
+                return;
+            }
             if (Open == Page.Season) Season?.Keys(pad, keys);
             if (_studio != null && pad != null && Device.Pad) _studio.Keys(pad, Time.unscaledDeltaTime);
         }

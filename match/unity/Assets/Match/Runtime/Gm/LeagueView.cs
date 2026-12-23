@@ -254,6 +254,7 @@ namespace HockeyGM.Game.Gm
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
+            else if (pad.selectButton.wasPressedThisFrame) Ask();
             else if (by != 0)
             {
                 var tabs = _tabs.Keys.ToList();
@@ -306,6 +307,7 @@ namespace HockeyGM.Game.Gm
                 _hints.Hint(PadKeys.LB | PadKeys.RB, "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
                 _hints.Hint(PadKeys.X, news);
+                _hints.Hint(PadKeys.Select, "Search");
             }
             _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
         }
@@ -742,6 +744,13 @@ namespace HockeyGM.Game.Gm
         {
             _search.SetValueWithoutNotify(text);
             Look();
+        }
+
+        /// <summary>Search with a gamepad: letters on the left, whoever they find on the right.</summary>
+        private void Ask()
+        {
+            _search.SetValueWithoutNotify("");
+            LetterBoard.Over(Root.parent, _search, "Search players and teams", () => _panel?.Q<Button>()?.Focus(), "searching");
         }
 
         private void Look()

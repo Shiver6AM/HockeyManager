@@ -342,6 +342,16 @@
 .man-number { width: 38px; font-size: 19px; color: #8a9bb4; }
 .man-name { flex-grow: 1; flex-shrink: 1; font-size: 20px; overflow: hidden; }
 .man-place { font-size: 17px; color: #8a9bb4; }
+.type-button { display: none; }
+.with-pad .type-button { display: flex; }
+.letter-board { position: absolute; left: 50%; bottom: 90px; width: 760px; translate: -50% 0; padding: 22px 26px 18px 26px; border-radius: 8px; background-color: #0a1428; }
+.letter-board.searching { left: 60px; bottom: 60px; translate: 0 0; }
+.letters-title { font-size: 21px; color: #9fb0c8; }
+.letters-row, .letters-foot, .letters-hints { flex-direction: row; }
+.letter-board .letter { height: 58px; flex-grow: 1; flex-basis: 0; margin: 0 3px 6px 3px; }
+.letter-board .wide { flex-grow: 2; font-size: 21px; }
+.letter-board .widest { flex-grow: 4; font-size: 21px; }
+.letters-hints { align-items: center; margin-top: 8px; justify-content: flex-end; }
 .letters { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
 .letters-now { font-size: 34px; height: 54px; color: #f5f8fc; -unity-font-definition: url("Oswald-Bold.ttf"); }
 .letter { width: 52px; height: 52px; margin: 0 6px 6px 0; padding: 0; border-width: 0; border-radius: 6px; font-size: 24px; background-color: #1c2a44; color: #e6edf6; -unity-text-align: middle-center; }

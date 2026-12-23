@@ -398,6 +398,33 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>Writing without a keyboard: the letters go into the field, a capital first, and it can be undone.</summary>
+        [Test]
+        public void NamesAreWrittenWithABoardOfLetters()
+        {
+            var screen = new VisualElement();
+            screen.AddToClassList("screen");
+            var field = new TextField { maxLength = 6 };
+            var changes = 0;
+            field.RegisterValueChangedCallback(_ => changes++);
+            screen.Add(field);
+            var done = 0;
+            var board = LetterBoard.Over(screen, field, "Name", () => done++);
+            Assert.That(LetterBoard.Open, Is.SameAs(board));
+            void Tap(string name)
+            {
+                var b = board.Q<Button>(name);
+                Assert.That(b, Is.Not.Null, name);
+                typeof(Clickable).GetMethod("SimulateSingleClick", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null, 0 });
+            }
+            foreach (var k in new[] { "key B", "key O", "Space", "key J", "key 9", "key A", "key A" }) Tap(k);
+            Assert.That(field.value, Is.EqualTo("Bo J9a"), "capitals to begin a word, and no more than it holds");
+            Tap("Delete");
+            Assert.That(field.value, Is.EqualTo("Bo J9"));
+            Tap("OK");
+            Assert.That((LetterBoard.Open, done), Is.EqualTo(((LetterBoard)null, 1)));
+        }
+
         /// <summary>What a team's players look like is chosen in the team editor, kept, and seen in a game.</summary>
         [Test]
         public void ALookIsChosenKeptAndWorn()

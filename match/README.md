@@ -536,6 +536,10 @@ The team editor is worked from a gamepad as well as a mouse (`Ui/StudioPad.cs`):
 | X, right stick pressed | undo, redo |
 | B | puts down, closes, then leaves |
 
+Anything to be written (a league's name, the website's address and code, a search) opens `Ui/LetterBoard.cs`, letters to press; Select on
+a league's page searches. The game-day pictures (`Gm/Faceoff.cs`) are brought down to the screen's range by `Shaders/Tone.shader`, which
+keeps what's see-through in them; the camera's own grading doesn't.
+
 Sliders are `Ui/Dial.cs`, the same with a mouse and a gamepad. Colours have three of them under the square, and letters have a board to
 press. After a change the controls are drawn again, and `Kept` puts the gamepad back on the one it was on.
 
