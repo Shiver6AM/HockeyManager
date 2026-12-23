@@ -66,11 +66,96 @@ namespace HockeyGM.Game
                 e.StopPropagation();
                 focusController?.IgnoreEvent(e);
             });
+            RegisterCallback<NavigationSubmitEvent>(_ =>
+            {
+                if (Device.Pad) Hold(!Held);
+            });
+            RegisterCallback<FocusOutEvent>(_ => Held = false);
             RegisterCallback<DetachFromPanelEvent>(_ =>
             {
                 if (_picture != null) UnityEngine.Object.Destroy(_picture);
                 _picture = null;
             });
+        }
+
+        // ---------------------------------------------------------------- with a gamepad
+
+        /// <summary>What's picked is in his hands: the sticks move it.</summary>
+        public bool Held
+        {
+            get => _held;
+            private set
+            {
+                _held = value;
+                EnableInClassList("held", value);
+                _marks.MarkDirtyRepaint();
+            }
+        }
+        private bool _held;
+        private Vector2 _rest;
+        private float _turned;
+
+        public void Hold(bool on)
+        {
+            if (on && _bench.Picked.Count == 0)
+            {
+                DesignLayer? top = null;
+                foreach (var l in _bench.Shown) top = l;
+                if (top == null) return;
+                _bench.Pick(top, false);
+                _picked();
+            }
+            var was = Held;
+            Held = on;
+            if (was && !on)
+            {
+                _changed("");
+                _picked();
+            }
+        }
+
+        /// <summary>One frame of the sticks: one moves it, gently or right across; the other turns it (left and right) and sizes it (up and down).</summary>
+        public void Steer(Vector2 move, Vector2 shape, float dt)
+        {
+            static float Eased(float v) => Mathf.Abs(v) < 0.15f ? 0 : Mathf.Sign(v) * Mathf.Pow((Mathf.Abs(v) - 0.15f) / 0.85f, 1.8f);
+            if (!(_bench.Box is LayerBench.Frame f)) return;
+            var did = false;
+            var by = move.magnitude < 0.15f ? Vector2.zero : move.normalized * Eased(move.magnitude);
+            _rest += new Vector2(by.x, -by.y) * ((float)Math.Max(_w, _h) * 0.55f * dt);
+            if (_rest.magnitude > 0.03f)
+            {
+                _bench.Begin();
+                _bench.DragBy(_rest.x, _rest.y);
+                _rest = Vector2.zero;
+                did = true;
+            }
+            // Mostly one or the other: a thumb is never quite straight.
+            var (turn, size) = Mathf.Abs(shape.x) > Mathf.Abs(shape.y) ? (Eased(shape.x), 0f) : (0f, Eased(shape.y));
+            _turned += turn * 120 * dt;
+            if (Mathf.Abs(_turned) >= 1)
+            {
+                var whole = Mathf.Round(_turned);
+                _bench.Begin();
+                _bench.DragTurn(whole);
+                _turned -= whole;
+                did = true;
+            }
+            if (size != 0)
+            {
+                var k = 1 + size * 1.1f * dt;
+                var (x, y) = f.At(2 * k - 1, 2 * k - 1);
+                _bench.Begin();
+                _bench.DragHandle(1, 1, x, y, false);
+                if (_bench.Box is LayerBench.Frame now)
+                {
+                    _bench.Begin();
+                    _bench.DragBy(f.X - now.X, f.Y - now.Y);
+                }
+                did = true;
+            }
+            if (!did) return;
+            _changed("drag");
+            Refresh();
         }
 
         public Color Back { set => style.backgroundColor = value; }
@@ -249,7 +334,7 @@ namespace HockeyGM.Game
             if (_bench.Picked.Count > 1)
                 foreach (var l in _bench.Picked) Frame(LayerBench.Around(l), new Color(1, 1, 1, 0.45f), 1.5f);
             Frame(box, new Color(0, 0, 0, 0.6f), 4);
-            Frame(box, gold, 2);
+            Frame(box, gold, Held ? 5 : 2);
             void Dot(Vector2 at, bool round)
             {
                 p.fillColor = Color.white;

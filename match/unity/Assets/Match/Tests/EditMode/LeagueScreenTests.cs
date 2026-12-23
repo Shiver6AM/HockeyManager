@@ -143,6 +143,20 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator APageStillBeingAskedForIsLeftAlone()
+        {
+            yield return Opened();
+            // The days start and stop going by, and the page is asked to draw itself, before the league has answered.
+            Press(Find("My team"));
+            Assert.That(Season.Page, Is.InstanceOf<TeamScreen>());
+            void Call(string name, params object[] with) => typeof(LeagueView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Season, with);
+            foreach (var status in new[] { "running", "done" }) Call("Strip", new AdvanceProgress { Status = status, Season = Season.Overview.Season, Phase = "regular-season" });
+            Call("Redraw");
+            typeof(LeagueView).GetField("_shown", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(Season, null); // (the league itself never moved)
+            yield return Until(() => Find("Contracts") != null, "the team");
+        }
+
+        [UnityTest]
         public IEnumerator PlayersAreFoundOpenedAndGoneThrough()
         {
             yield return Opened("QUE");

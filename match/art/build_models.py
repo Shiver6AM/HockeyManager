@@ -99,6 +99,7 @@ class Body:
         """rings: (centre, side axis, front axis, half width, half depth, squareness, weights).
         u starts at the +side and follows the ring by its real length, turned round if need be so that writing on it
         reads from outside. mid: "front" or "side" (+side) puts that in the middle of the area.
+        weights may also be worked out from where a point is.
         bump: how far the surface stands out at (angle from +side toward the front, how far along 0-1): folds in cloth."""
         u0, v0, u1, v1 = area
         if FAR:
@@ -119,7 +120,7 @@ class Body:
                 out = side * (rx * x) + front * (ry * y)
                 if bump:
                     out += out.normalized() * bump(t, length[i] / length[-1])
-                row.append(self.vert(c + out, w))
+                row.append(self.vert(c + out, w(c + out) if callable(w) else w))
             loops.append(row)
         total = length[-1]
         arcs = []
@@ -281,7 +282,7 @@ def spine(z):
 def jersey(b, wide=1.0, deep=1.0):
     # hem to collar: height, half width, half depth, how far forward, squareness
     prof = [
-        (0.835, 0.240, 0.198, -0.006, 0.25), (0.850, 0.254, 0.212, -0.006, 0.25), (0.92, 0.248, 0.203, -0.002, 0.25),
+        (0.835, 0.246, 0.202, -0.006, 0.44), (0.850, 0.259, 0.215, -0.006, 0.44), (0.92, 0.250, 0.205, -0.002, 0.38), # (square at the front corners, where the pants are)
         (1.00, 0.226, 0.176, 0.006, 0.25), (1.10, 0.224, 0.172, 0.010, 0.25), (1.20, 0.232, 0.174, 0.012, 0.28),
         (1.30, 0.245, 0.178, 0.012, 0.32), (1.40, 0.262, 0.180, 0.008, 0.38), (1.47, 0.268, 0.172, 0.004, 0.36),
         (1.525, 0.264, 0.157, 0.000, 0.28), (1.560, 0.228, 0.136, -0.004, 0.16), (1.580, 0.172, 0.118, -0.003, 0.05), (1.590, 0.130, 0.108, -0.001, 0.0),
@@ -294,12 +295,16 @@ def jersey(b, wide=1.0, deep=1.0):
     tilt = lambda z: math.radians(21) * step(1.535, 1.592, z)
     rings = [((0, -y, z), X, Vector((0, -math.cos(tilt(z)), -math.sin(tilt(z)))), w * wide, d * deep, sq, spine(z)) for z, w, d, y, sq in prof]
     rings[-1] = rings[-1][:2] + (rings[-2][2],) + rings[-1][3:]
-    # the hem hangs with the legs a little, so a bent hip doesn't cut through it
+    # the hem hangs with the legs, each side with its own: with the two averaged, the leg behind pushed its pants through the back of it
     for i, (z, *_) in enumerate(prof):
-        share = 0.38 * max(0.0, min(1.0, (0.955 - z) / 0.105))
+        share = max(0.0, min(1.0, (0.955 - z) / 0.105))
         if share > 0:
             c, s, f, w, d, sq, _ = rings[i]
-            rings[i] = (c, s, f, w, d, sq, {"Hips": 1 - share, "Thigh.L": share / 2, "Thigh.R": share / 2})
+            def hang(p, share=share):
+                left = step(-0.08, 0.08, p.x)
+                own = share * (0.55 - 0.27 * step(-0.05, 0.12, p.y))  # in front it rides up on the thigh; behind, more than this pulls it into the seat of his pants when he bends
+                return {"Hips": 1 - own, "Thigh.L": own * left, "Thigh.R": own * (1 - left)}
+            rings[i] = (c, s, f, w, d, sq, hang)
     along = [(z - 0.835) / (1.630 - 0.835) for z, *_ in prof[:-7]] + [0.9667, 0.9700, 0.9840, 0.9970, 1.0, 0.9990, 0.9800]
 
     def drape(t, v):
@@ -308,7 +313,8 @@ def jersey(b, wide=1.0, deep=1.0):
         side = abs(math.cos(t)) ** 2
         hem = 0.0065 * low ** 1.3 * math.sin(9 * t + 0.8 * math.sin(3 * t))
         pull = 0.0050 * side * math.sin(34 * v + 3.0 * math.sin(t)) * max(0.0, 1 - abs(v - 0.42) / 0.30)
-        return hem + pull
+        seat = 0.016 * max(0.0, -math.sin(t)) ** 0.7 * max(0.0, 1 - v / 0.16)  # room for the leg that's behind him
+        return hem + pull + seat
     b.loft(rings, "Jersey", area=(0, 0, 1, 0.6), cap=(False, False), along=along, n=48, bump=drape)
     # what he wears under it, close round his neck
     lean = Vector((0, -math.cos(math.radians(21)), -math.sin(math.radians(21))))

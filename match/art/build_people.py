@@ -182,9 +182,9 @@ def head_mesh(out):
     p = p.reshape(-1, 3) * 1000
     # Keep more of it where it matters: eyes, nose, mouth, ears; less over the top and down the neck.
     q = [p[:, k] for k in range(3)]
-    care = .10 + .9 * np.maximum.reduce([H.gauss(q, (32, 84, 0), (20, 22, 13)), H.gauss(q, (0, 104, -38), (22, 26, 20)), H.gauss(q, (0, 94, -73), (34, 26, 15)), .75 * H.gauss(q, (82, -16, -18), (20, 26, 40))])
+    care = .17 + .83 * np.maximum.reduce([H.gauss(q, (32, 84, 0), (20, 22, 13)), H.gauss(q, (0, 104, -38), (22, 26, 20)), H.gauss(q, (0, 94, -73), (34, 26, 15)), .75 * H.gauss(q, (82, -16, -18), (20, 26, 40))])
     care = np.maximum(care, .30 * H.gauss(q, (0, 70, -50), (75, 60, 75), False))
-    for name, size in (("Head", 13000), ("HeadFar", 1300)):
+    for name, size in (("Head", 20000), ("HeadFar", 1300)):
         o = fine.copy()
         o.data = fine.data.copy()
         bpy.context.scene.collection.objects.link(o)
@@ -381,7 +381,11 @@ def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, cu
             r = np.hypot(q[:, 0], q[:, 1])
             least = cloth.at(q) + 3 + 5 * kind
             under = (r < least) & (q[:, 2] < (np.minimum(-118, walls[0].low(q) - 3) if walls else -118))
-            q[under, :2] *= (least[under] / np.maximum(r[under], 1))[:, None]
+            # Where the shoulder spreads out below him it lands and piles up, rather than run out flat along it.
+            push = least - r
+            lands = under & (push > 7)
+            q[under, :2] *= ((r + np.minimum(push, 7))[under] / np.maximum(r[under], 1))[:, None]
+            q[lands, 2] = at[-1][lands, 2] - .06 * h[lands, 0]
         at.append(q.copy())
         d = unit(at[-1] - at[-2]) * .75 + d * .25
     at = np.stack(at, 1)
@@ -394,7 +398,7 @@ def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, cu
     return at
 
 
-def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.35, roll=30, tint=0.0, loose=.25):
+def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.35, roll=30, loose=.25):
     """Strands as ribbons lying along the head, each with a lock of hairs from one column of the picture."""
     n, m, _ = strands.shape
     width = np.broadcast_to(width, n)
@@ -420,8 +424,8 @@ def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.3
     # Deep inside it's dark: how much of the hair is further out than this.
     depth = Near.far(flat).reshape(n, m)
     outside = np.clip(depth / np.maximum(np.percentile(depth, 80), 1.5), 0, 1)
-    shade = .35 + .65 * outside ** .7
-    c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.full((n, m), tint)], -1)
+    shade = .60 + .40 * outside ** .7
+    c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.broadcast_to(np.clip(np.linalg.norm(np.diff(strands, axis=1), axis=-1).sum(1) / 400, .01, 1)[:, None], (n, m))], -1)  # the last: how long it is
     c = np.repeat(c[:, :, None], 2, 2).reshape(-1, 4)
     along = np.repeat(d[:, :, None], 2, 2).reshape(-1, 3)
     i = (np.arange(n)[:, None] * m + np.arange(m - 1)[None]).ravel() * 2
@@ -484,27 +488,44 @@ def hair_and_beards(out):
         """long(turn, p): how long by the way round. Grown bare-headed, then again inside a helmet and a mask."""
         columns, thin, roll, lift = how.pop("columns", (0, 4)), how.pop("thin", .35), how.pop("roll", 28), how.pop("up", .5)
         comb0, zone_, tame, loose = how.pop("comb"), how.pop("zone", zone), how.pop("tame", {}), how.pop("loose", .25)
+        fringe = how.pop("fringe", 700)
         for kind, wall in (("", None), ("Helmet", helmet), ("Mask", mask)):
             rng = np.random.default_rng(seed)
             p = roots(zone_, count, rng)
             length = long(turned(p), p) * rng.uniform(.8, 1.12, len(p))
             n = Near.out(p)
             use = dict(how)
+            wide = np.full(len(p), width, f32)
+            if wall is None and fringe:
+                # The front edge, thick with short fine hair: you look straight in at the roots there.
+                front = roots(lambda q: zone_(q) * edge(np.stack(q, -1), 20), fringe, rng)
+                p = np.concatenate([p, front])
+                whole = long(turned(front), front)
+                length = np.concatenate([length, np.minimum(rng.uniform(14, 34, fringe) + np.clip(whole - 60, 0, 150) * rng.uniform(.15, .75, fringe), whole)])  # long hair's front goes back with the rest
+                wide = np.concatenate([wide, np.full(fringe, 3.2, f32)])
+                n = Near.out(p)
             if wall is not None:
                 use.update(tame)
                 use["lie"] = min(use.get("lie", 4), 5)
-            s = grow(p, n * (lift if wall is None else .1) + comb0(p, 0), length, steps, rng, comb=lambda q, t: comb0(q, t), cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
+            up_ = np.where(wide > 3.3, lift, .35)[:, None] if wall is None else .1
+            s = grow(p, n * up_ + comb0(p, 0), length, steps, rng, comb=lambda q, t: comb0(q, t), cloth=big_shirt if wall is mask else shirt, walls=(wall,) if wall else (), **use)
             # Nothing hangs in front of his eyes.
             across = ((s[..., 1] > 58) & (s[..., 2] < 50) & (np.abs(s[..., 0]) < 62)).any(1)
-            s = s[~across]
+            s, wide = s[~across], wide[~across]
             if wall is not None:
                 s = out_from(s, wall)
                 if len(s) < 25:
                     print("  nothing of", name, "shows under", kind)
                     continue
-            ribbons("Hair" + name + kind, out, s, width, rng, columns, thin=thin, roll=roll, loose=loose)
+            ribbons("Hair" + name + kind, out, s, wide if wall is None else width, rng, columns, thin=thin, roll=roll, loose=loose)
 
-    back = lambda p: np.stack([.10 * np.sign(p[:, 0]), np.full(len(p), -1.0), 0 * p[:, 0]], -1)
+    def edge(p, deep):
+        """1 along the front of his hairline, nought this far (mm) behind it and round the sides."""
+        a = turned(p)
+        return H.step(deep, deep * .4, p[:, 2] - H.hairline(a)) * H.step(72, 50, a)
+
+    # Up off the forehead first: combed straight back from the temples it would lie along the hairline, across his brow.
+    back = lambda p: np.stack([.10 * np.clip(p[:, 0] / 20, -1, 1), np.full(len(p), -1.0), 1.3 * edge(p, 26)], -1)
     down = lambda p, k=1.0: np.stack([0 * p[:, 0], 0 * p[:, 0], np.full(len(p), -k)], -1)
     upper = lambda p: H.step(35, 80, p[:, 2])[:, None]
 
@@ -525,7 +546,7 @@ def hair_and_beards(out):
     def any_way(p, t):
         return unit(p - np.array([0, -8, 10])) * .55
 
-    later(style, "Crop", 1, 4200, lambda a, p: 9 + 11 * H.step(30, 85, p[:, 2]), 3, 4.2, comb=crop, columns=(6, 8), up=1.1, stiff=.8, clear=.6, lie=5, frizz=.15, roll=45, thin=.3)
+    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 4.4, comb=crop, columns=(4, 6), up=.55, stiff=.7, clear=.6, lie=5, frizz=.18, roll=40, thin=.3)
     later(style, "Swept", 2, 2300, lambda a, p: 24 + 46 * H.step(30, 85, p[:, 2]), 6, 8.0, comb=swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
     later(style, "Flow", 3, 2000, lambda a, p: 78 + 70 * H.step(-40, 80, p[:, 2]) + 20 * H.step(100, 150, a), 11, 10.0, comb=wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
     later(style, "Long", 4, 1900, lambda a, p: 230 + 80 * H.step(-40, 80, p[:, 2]), 16, 12.0, comb=fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
@@ -568,7 +589,7 @@ def hair_and_beards(out):
     only_lip = lambda p: lip(p) * 1.0
     goat = lambda p: np.maximum(lip(p), H.step(30, 22, np.abs(p[:, 0])) * (p[:, 1] > 55)) * 1.0
     chops = lambda p: np.maximum(H.step(26, 34, np.abs(p[:, 0])), 0) * H.step(-118, -100, p[:, 2])
-    later(face_hair, "Short", 11, 4600, lambda p: 6 + 5 * chin(p), 2, 3.6, hang=.3, curl=(0, 40), lie=2, clump=0, roll=55, thin=.3, columns=(6, 8))
+    later(face_hair, "Short", 11, 6500, lambda p: 6 + 5 * chin(p), 3, 3.4, hang=.3, curl=(0, 40), lie=2, clump=0, roll=45, thin=.3, columns=(4, 6))
     later(face_hair, "Full", 12, 4200, lambda p: 15 + 24 * chin(p), 5, 5.4, columns=(5, 8), lie=7)
     later(face_hair, "Big", 13, 2500, lambda p: 32 + 78 * chin(p), 9, 9.0, lie=16, curl=(3, 55), frizz=.13, forward=.35, gather=.30)
     later(face_hair, "Mountain", 14, 2700, lambda p: 52 + 175 * chin(p), 13, 12.0, lie=26, curl=(5, 75), frizz=.15, hang=.65, forward=.45, clump=.30, gather=.42)
@@ -588,24 +609,24 @@ def hair_and_beards(out):
     p = roots(brows, 520, rng)
     s_ = np.sign(p[:, 0])
     slope = np.where(np.abs(p[:, 0]) < 38, .32, -.35)
-    way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .8 * H.step(24, 8, np.abs(p[:, 0]))], -1)
+    way = np.stack([s_ * (.35 + .65 * H.step(8, 26, np.abs(p[:, 0]))), 0 * s_, slope + .3 * H.step(20, 8, np.abs(p[:, 0]))], -1)
     s = grow(p, Near.out(p) * .35 + way, rng.uniform(5, 8, len(p)), 3, rng, comb=lambda q, t: way * .5, stiff=.5, clear=.35, lie=1.4)
     ribbons("Brows", out, s, 1.5, rng, (6, 8), shapes=face, thin=.6, roll=25)
     lashes = []
     for m in (1, -1):
         for upper_ in (True, False):
-            for u in np.linspace(-.90, .97, 36 if upper_ else 18):
+            for u in np.linspace(-.90, .97, 44 if upper_ else 22):
                 x = H.EYE[0] + .6 + 15.2 * u
                 up, dn, _ = H.lid_lines(np.array([x]), H.Face())
                 z = (up if upper_ else dn)[0]
                 r = H.BALL + 1.7
                 y = H.EYE[1] + math.sqrt(max(0, r * r - (x - H.EYE[0]) ** 2 - z * z))
-                l = (5.6 if upper_ else 3.0) * (.75 + .25 * u)
+                l = (5.4 if upper_ else 2.2) * (.75 + .25 * u)
                 k = rng.normal(0, .12)
                 rise = 1 if upper_ else -1
                 pts = [(x, y, z), (x + l * .22 * (u + k), y + l * .50, z - rise * l * .02), (x + l * .42 * (u + k), y + l * .82, z + rise * l * .24), (x + l * .55 * (u + k), y + l * .92, z + rise * l * .52)]
                 lashes.append([(m * a, b, c) for a, b, c in pts])
-    ribbons("Lashes", out, np.array(lashes, f32), .9, rng, (6, 8), shapes=[k for k in H.SHAPES], thin=.7, roll=5)
+    ribbons("Lashes", out, np.array(lashes, f32), np.tile(np.repeat([.75, .35], [44, 22]), 2), rng, (6, 8), shapes=[k for k in H.SHAPES], thin=.7, roll=5)
     for w in waiting:
         w.result()
     print("hair", round(time.time() - t0, 1), "s")
@@ -722,7 +743,7 @@ def pictures(folder):
                     np.maximum.at(got, (i[ok], j[ok] % m), (w * wide * (1 - soft * s))[ok].astype(f32))
         return np.clip(got, 0, 1)
     sgn = lambda a: np.where(a[:, 0] >= 0, 1.0, -1.0)
-    brow = strokes(masks[..., 1], 3400, 5.5, lambda a: np.stack([sgn(a) * (.3 + H.step(8, 26, np.abs(a[:, 0]))), .9 * H.step(30, 8, np.abs(a[:, 0])) - .25 * H.step(36, 48, np.abs(a[:, 0])) + .25], -1))
+    brow = strokes(masks[..., 1], 3400, 5.5, lambda a: np.stack([sgn(a) * (.3 + H.step(8, 26, np.abs(a[:, 0]))), .45 * H.step(26, 8, np.abs(a[:, 0])) - .25 * H.step(36, 48, np.abs(a[:, 0])) + .25], -1))
     shave = strokes(masks[..., 0], 60000, .55, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
     scalp = strokes(masks[..., 3], 90000, .8, lambda a: np.stack([0 * a[:, 0], 0 * a[:, 0] - 1], -1), 1.0)
     packed = np.stack([masks[..., 0] * (.38 + .62 * shave), masks[..., 1] * .35 + .65 * brow * H.step(0, .3, masks[..., 1]), masks[..., 2], masks[..., 3] * (.72 + .28 * scalp)], -1)

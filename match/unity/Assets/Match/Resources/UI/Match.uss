@@ -325,6 +325,40 @@
 .studio-names { width: 260px; align-items: center; }
 .studio-names .team-city { font-size: 18px; margin-top: 0; margin-bottom: -6px; }
 .studio-name { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 34px; color: #f5f8fc; }
+.studio-tools { flex-direction: row; flex-shrink: 0; }
+.studio.players .studio-tools { display: none; }
+.with-pad .studio { padding-bottom: 60px; }
+.with-pad .mixer { bottom: 138px; }
+.studio .dial { height: 42px; padding: 0 4px; margin: 0; }
+.with-pad .studio .dial:focus { background-color: #2a3b5c; }
+.with-pad .studio .dial:focus Label { color: #fbbf24; }
+.studio .looks-tile { width: 164px; height: 186px; }
+.studio .dial-label { width: 132px; font-size: 19px; -unity-font-definition: url("Oswald-Medium.ttf"); color: #b4c2d6; flex-shrink: 0; }
+.studio .dial-number { width: 72px; font-size: 19px; -unity-font-definition: url("Oswald-Medium.ttf"); }
+.mixer .dial { height: 34px; }
+.mixer .dial-label { width: 84px; }
+.mixer .dial-number { width: 40px; }
+.part.man { flex-direction: row; align-items: center; padding-right: 12px; }
+.man-number { width: 38px; font-size: 19px; color: #8a9bb4; }
+.man-name { flex-grow: 1; flex-shrink: 1; font-size: 20px; overflow: hidden; }
+.man-place { font-size: 17px; color: #8a9bb4; }
+.type-button { display: none; }
+.with-pad .type-button { display: flex; }
+.letter-board { position: absolute; left: 50%; bottom: 90px; width: 760px; translate: -50% 0; padding: 22px 26px 18px 26px; border-radius: 8px; background-color: #0a1428; }
+.letter-board.searching { left: 60px; bottom: 60px; translate: 0 0; }
+.letters-title { font-size: 21px; color: #9fb0c8; }
+.letters-row, .letters-foot, .letters-hints { flex-direction: row; }
+.letter-board .letter { height: 58px; flex-grow: 1; flex-basis: 0; margin: 0 3px 6px 3px; }
+.letter-board .wide { flex-grow: 2; font-size: 21px; }
+.letter-board .widest { flex-grow: 4; font-size: 21px; }
+.letters-hints { align-items: center; margin-top: 8px; justify-content: flex-end; }
+.letters { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
+.letters-now { font-size: 34px; height: 54px; color: #f5f8fc; -unity-font-definition: url("Oswald-Bold.ttf"); }
+.letter { width: 52px; height: 52px; margin: 0 6px 6px 0; padding: 0; border-width: 0; border-radius: 6px; font-size: 24px; background-color: #1c2a44; color: #e6edf6; -unity-text-align: middle-center; }
+.letter:hover { background-color: #2a3b5c; }
+.with-pad .letter:focus, .with-pad .tile:focus, .with-pad .layer:focus, .with-pad .tool:focus, .with-pad .scheme:focus { background-color: #fbbf24; color: #0b1220; }
+.with-pad .tile:focus .tile-name, .with-pad .layer:focus Label, .with-pad .scheme:focus Label { color: #0b1220; }
+.with-pad .canvas:focus { border-width: 4px; border-color: #fbbf24; }
 .studio-gap { flex-grow: 1; }
 .arrow.small { font-size: 26px; width: 46px; height: 46px; border-radius: 23px; }
 .segment.tab { min-width: 130px; }
@@ -445,4 +479,6 @@
     background-color: #fbbf24; color: #0b1220;
 }
 .with-pad .menu-button:focus { border-left-color: #f5f8fc; }
-.with-pad .part:focus, .with-pad .swatch:focus { border-color: #fbbf24; }
+.with-pad .part:focus { border-left-color: #fbbf24; background-color: #fbbf24; color: #0b1220; }
+.with-pad .part:focus Label { color: #0b1220; }
+.with-pad .swatch:focus { border-color: #f5f8fc; scale: 1.25 1.25; }

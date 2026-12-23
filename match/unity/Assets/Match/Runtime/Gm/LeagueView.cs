@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HockeyGM.Match.Design;
 using HockeyGM.Match.View;
 using HockeyGM.Season;
 using UnityEngine;
@@ -56,6 +57,9 @@ namespace HockeyGM.Game.Gm
         private readonly Room _room = new Room();
         /// <summary>The two teams' best men, for a page about their game.</summary>
         internal readonly Faceoff Faceoff = new Faceoff();
+        private readonly Portraits _faces = new Portraits(320);
+        private (VisualElement On, Portraits.Sitter Who)? _portrait;
+        private LookEditor? _looks;
         private string _footed = "";
 
         private Task<LeagueOverview>? _asking;
@@ -68,7 +72,7 @@ namespace HockeyGM.Game.Gm
         private AdvanceProgress? _shown;
         private Task<AdvanceProgress>? _advancing;
 
-        /// <summary>What's open over the page: "", "sim", "player", "inbox" or "search".</summary>
+        /// <summary>What's open over the page: "", "sim", "player", "look", "inbox" or "search".</summary>
         public string Over { get; private set; } = "";
         private VisualElement? _panel;
         private Task<PlayerInfo?>? _askingPlayer;
@@ -153,6 +157,9 @@ namespace HockeyGM.Game.Gm
             League.Changed -= Stale;
             _room.Dispose();
             Faceoff.Dispose();
+            _faces.Dispose();
+            _looks?.Dispose();
+            _looks = null;
         }
 
         // ------------------------------------------------------------------ from page to page
@@ -209,7 +216,8 @@ namespace HockeyGM.Game.Gm
         /// <summary>Close what's open over the page, or go back a page. At the first one, leave the league.</summary>
         public void Escape()
         {
-            if (Over != "") Shut();
+            if (Over == "look") Looked();
+            else if (Over != "") Shut();
             else if (Page.Within != null && Drawn) Page.Out();
             else if (_back.Count > 0)
             {
@@ -224,7 +232,7 @@ namespace HockeyGM.Game.Gm
         public VisualElement Scope => _panel ?? Root;
         /// <summary>The page itself, unless something is open over it.</summary>
         public VisualElement? Main => _panel == null ? _content : null;
-        public ScrollView? Scrolls => _panel != null ? _panel.Q<ScrollView>() : _content;
+        public ScrollView? Scrolls => Over == "look" ? null : _panel != null ? _panel.Q<ScrollView>() : _content;
 
         /// <summary>The shortcuts on a gamepad, and Ctrl+F.</summary>
         public void Keys(Gamepad? pad, Keyboard? keys)
@@ -233,6 +241,11 @@ namespace HockeyGM.Game.Gm
             if (pad == null || !Device.Pad) return;
             var by = pad.rightShoulder.wasPressedThisFrame ? 1 : pad.leftShoulder.wasPressedThisFrame ? -1 : 0;
             var turn = pad.rightTrigger.wasPressedThisFrame ? 1 : pad.leftTrigger.wasPressedThisFrame ? -1 : 0;
+            if (_looks != null)
+            {
+                _looks.Keys(pad, Time.unscaledDeltaTime);
+                return;
+            }
             if (Over == "player")
             {
                 if (by + turn != 0) Beside(by != 0 ? by : turn);
@@ -241,6 +254,7 @@ namespace HockeyGM.Game.Gm
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
+            else if (pad.selectButton.wasPressedThisFrame) Ask();
             else if (by != 0)
             {
                 var tabs = _tabs.Keys.ToList();
@@ -274,6 +288,11 @@ namespace HockeyGM.Game.Gm
                 _inbox.text = news;
                 return;
             }
+            if (_looks != null)
+            {
+                _looks.Hints(_hints);
+                return;
+            }
             if (Over == "") _hints.Hint(PadKeys.A, Drawn ? Page.Press : "Select");
             else _hints.Hint(PadKeys.A, "Select");
             if (Over == "player") _hints.Hint(PadKeys.LB | PadKeys.RB, "Next player");
@@ -288,6 +307,7 @@ namespace HockeyGM.Game.Gm
                 _hints.Hint(PadKeys.LB | PadKeys.RB, "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
                 _hints.Hint(PadKeys.X, news);
+                _hints.Hint(PadKeys.Select, "Search");
             }
             _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
         }
@@ -307,6 +327,8 @@ namespace HockeyGM.Game.Gm
             if (_room.Step()) Hang();
             if (Faceoff.Step()) Backdrop();
             Foot();
+            _looks?.Tick(dt);
+            if (_looks == null && _faces.Step()) Portray();
             // (Asked of the mouse itself: a button being pressed keeps the release of it from everything round it.)
             _held = Mouse.current is { } mouse && mouse.leftButton.isPressed ? 3 : Math.Max(0, _held - 1);
             for (var i = _doing.Count - 1; i >= 0; i--)
@@ -464,6 +486,7 @@ namespace HockeyGM.Game.Gm
         internal void Reframe()
         {
             DrawFrame();
+            if (!Page.Has) return; // still being asked for: it's drawn when the league answers
             _content.contentContainer.Clear();
             DrawPage();
         }
@@ -471,7 +494,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>The page has changed what it shows without needing anything more from the league.</summary>
         internal void Redraw()
         {
-            if (_content.contentContainer.childCount > 0) DrawPage();
+            if (Page.Has && _content.contentContainer.childCount > 0) DrawPage();
         }
 
         // ------------------------------------------------------------------ moving the league on
@@ -577,6 +600,10 @@ namespace HockeyGM.Game.Gm
             Over = "";
             _panel = null;
             _askingPlayer = null;
+            _portrait = null;
+            _looks?.Dispose();
+            _looks = null;
+            Root.RemoveFromClassList("looking");
             _over.Clear();
             _over.Show(false);
             if (typed) _search.SetValueWithoutNotify("");
@@ -620,6 +647,53 @@ namespace HockeyGM.Game.Gm
             var at = Focused(_panel!)?.name;
             PlayerCard.Draw(_panel!, asked.Result, this, _beside.Count > 1);
             Land(at);
+        }
+
+        // ------------------------------------------------------------------ what he looks like
+
+        internal static Look LookOf(PlayerInfo p) => Match.Design.Look.Read(p.Look) ?? OwnLook(p);
+        private static Look OwnLook(PlayerInfo p) => Match.Design.Look.Of(p.Id, (int)p.Age);
+        private static HockeyGM.Match.Contract.TeamDesign Clothes(PlayerInfo p) => p.Team != null ? Room.DesignOf(p.Team) : Designs.Parts.Default("", new[] { "#1c2a44", "#b7c4da" });
+
+        /// <summary>His portrait goes here, once it's been taken.</summary>
+        internal void Portrait(VisualElement on, PlayerInfo p)
+        {
+            _portrait = (on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = 1.75f, Turn = 20 });
+            _faces.Drop();
+            Portray();
+        }
+
+        private void Portray()
+        {
+            if (_portrait is not { } p || _faces.Of(p.Who) is not { } picture) return;
+            p.On.style.backgroundImage = Background.FromRenderTexture(picture);
+            p.On.AddToClassList("there");
+        }
+
+        internal void OpenLook(PlayerInfo p)
+        {
+            var beside = _beside;
+            Shut(false);
+            _beside = beside;
+            Over = "look";
+            Root.AddToClassList("looking");
+            _over.Show(true);
+            _looks = new LookEditor(new LookEditor.Subject
+            {
+                First = p.FirstName, Last = p.LastName, Line = $"{p.Positions}, {Words.N(p.Age)}" + (p.Team == null ? "" : $", {p.Team.City}"), Team = p.Team?.Name ?? "",
+                Design = Clothes(p), Goalie = p.Goalie, Now = LookOf(p), Own = OwnLook(p),
+            }, look => Do(League.SetLook(p.Id, look)), Looked);
+            _over.Add(_looks);
+            _panel = _looks;
+        }
+
+        /// <summary>Done with his looks: keep them, and go back to his card.</summary>
+        private void Looked()
+        {
+            var (id, beside) = (_player, _beside);
+            _looks?.Keep();
+            Shut(false);
+            OpenPlayer(id, beside);
         }
 
         private void OpenInbox()
@@ -671,6 +745,13 @@ namespace HockeyGM.Game.Gm
         {
             _search.SetValueWithoutNotify(text);
             Look();
+        }
+
+        /// <summary>Search with a gamepad: letters on the left, whoever they find on the right.</summary>
+        private void Ask()
+        {
+            _search.SetValueWithoutNotify("");
+            LetterBoard.Over(Root.parent, _search, "Search players and teams", () => _panel?.Q<Button>()?.Focus(), "searching");
         }
 
         private void Look()

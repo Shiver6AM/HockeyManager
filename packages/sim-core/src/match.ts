@@ -133,6 +133,7 @@ function playerSetup(league: League, p: Player): PlayerSetup {
     out.roleSkills = roleSkills(p);
   }
   if (p.goalie) out.goalie = { ...p.goalie };
+  if (p.look) out.look = p.look;
   return out;
 }
 

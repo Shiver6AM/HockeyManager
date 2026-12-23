@@ -56,10 +56,10 @@ namespace HockeyGM.Game.Tests
                 foreach (var piece in man.Pieces)
                     Assert.That(man.Piece(piece)!.shader.name, Is.EqualTo(piece == "Visor" ? "HockeyGM/Glass" : "HockeyGM/Gear"), piece);
                 Assert.That(man.Piece("Jersey")!.GetFloat("_FoldDeep"), Is.GreaterThan(0));
-                Gear.Face(man, "Coleford");
+                man.Face(Match.Design.Look.Of("Coleford"));
                 var face = (man.Head.Look!.Hair, man.Head.Look.Beard, man.Head.Skin.GetColor("_BaseColor"));
-                Gear.Face(man, "Dunbury");
-                Gear.Face(man, "Coleford");
+                man.Face(Match.Design.Look.Of("Dunbury"));
+                man.Face(Match.Design.Look.Of("Coleford"));
                 Assert.That((man.Head.Look.Hair, man.Head.Look.Beard, man.Head.Skin.GetColor("_BaseColor")), Is.EqualTo(face), "a man keeps his face");
             }
         }

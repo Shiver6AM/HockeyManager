@@ -98,7 +98,9 @@ namespace HockeyGM.Game
         {
             var row = _body.Box("setting");
             row.Text(label, "setting-label");
-            return row.Add(new TextField { value = value, name = name, maxLength = most }, "league-field");
+            var field = row.Add(new TextField { value = value, name = name, maxLength = most }, "league-field");
+            LetterBoard.Beside(field, label);
+            return field;
         }
 
         private void Refresh() => Busy("Asking the website for your games...", async () =>

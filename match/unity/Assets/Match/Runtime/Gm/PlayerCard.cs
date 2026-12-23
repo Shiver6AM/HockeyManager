@@ -15,6 +15,7 @@ namespace HockeyGM.Game.Gm
             var head = panel.Box("who");
             head.style.borderTopColor = p.Team == null ? new Color(0.24f, 0.31f, 0.47f) : LeagueView.Paint(p.Team);
             if (p.Team != null) head.Logo(p.Team, "crest-ghost");
+            frame.Portrait(head.Box("who-face"), p);
             var words = head.Box("who-words");
             words.Text(p.FirstName, "hero-city");
             words.Text(p.LastName, "who-name");
@@ -92,6 +93,7 @@ namespace HockeyGM.Game.Gm
                 foot.Press("‹", () => frame.Beside(-1), "button slim").name = "player before";
                 foot.Press("›", () => frame.Beside(1), "button slim").name = "player after";
             }
+            foot.Press("His look", () => frame.OpenLook(p), "button");
             foot.Press("Close", () => frame.Shut(), "button first");
         }
 

@@ -320,6 +320,13 @@ namespace HockeyGM.Season
             league.Settings.Sim = Sliders.Clean(sim);
         });
 
+        public Task SetLook(string playerId, string? look) => Change(league =>
+        {
+            if (!league.Players.TryGet(playerId, out var p)) throw new InvalidOperationException("He has retired");
+            if (look is { Length: > 200 }) throw new InvalidOperationException("That isn't a look");
+            p.Look = string.IsNullOrEmpty(look) ? null : look;
+        });
+
         // ---- Looking at it ----
 
         public Task<List<TeamListing>> Teams() => Read(league =>

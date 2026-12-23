@@ -153,6 +153,10 @@ export interface PlayerSetup {
    */
   number: number | null;
   pos: Position;
+  /**
+   * What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id.
+   */
+  look?: string;
   altPos: Position[];
   /**
    * Skaters: the side of the stick blade. Goalies: the catching (glove) hand, as rosters list it.

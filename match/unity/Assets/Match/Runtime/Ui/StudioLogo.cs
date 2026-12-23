@@ -117,6 +117,7 @@ namespace HockeyGM.Game
             if (marks) Grid(list, parts.Marks.OrderBy(m => m.Value.Name, StringComparer.Ordinal).Select(m => ("mark." + m.Key, m.Value.Name, (Texture2D?)ShapeThumb("mark." + m.Key))), null, id => Put(id));
             else Kinds(list, kinds!);
             box.Press("Close", box.RemoveFromHierarchy, "small-button");
+            if (Device.Pad) Land();
         }
 
         /// <summary>Which shapes the library is showing: a group's name, or "All".</summary>
@@ -149,6 +150,7 @@ namespace HockeyGM.Game
             LayersChanged("");
             DrawSide();
             _canvas!.Focus();
+            if (Device.Pad) _canvas.Hold(true);
             return true;
         }
 
@@ -194,6 +196,13 @@ namespace HockeyGM.Game
                     _canvas!.Refresh();
                     DrawSide();
                 });
+                b.userData = l;
+                b.RegisterCallback<NavigationSubmitEvent>(_ =>
+                {
+                    bench.Pick(l, false);
+                    _canvas!.Refresh();
+                    DrawSide();
+                });
             }
             if (!bench.Shown.Any()) list.Text("Nothing here yet. Add a shape, a logo or some letters.", "dim wrap");
         }
@@ -202,6 +211,12 @@ namespace HockeyGM.Game
         private void LayerSide(VisualElement p)
         {
             var bench = _bench!;
+            if (bench.Picked.Count == 0 && Device.Pad)
+            {
+                Section(p, "Layers");
+                p.Text("Pick a layer from the list, or go to the picture and pick one up. One stick moves it, the other turns it and changes its size.", "dim wrap");
+                return;
+            }
             if (bench.Picked.Count == 0)
             {
                 Section(p, "Layers");
@@ -240,6 +255,7 @@ namespace HockeyGM.Game
                     Reword(l, () => l.Text = e.newValue);
                     Changed("letters");
                 });
+                words.Press("ABC", () => Letters(l, t), "small-button").name = "letter board";
                 Slide(p, "Size", 1, OnLogo ? 100 : 40, LetterSize(l), v => Resize(l, v), 1).Follow = () => LetterSize(l);
                 Bend(p, l);
                 Fonts(p, l.Font ?? "oswald", "Ab", f => Reword(l, () => l.Font = f));
@@ -256,7 +272,7 @@ namespace HockeyGM.Game
             if (!picture) Outline(p, "Outline", () => l.Line, v => l.Line = v, OnLogo ? 12 : 4, OnLogo ? 2 : 0.6);
             Section(p, "Place");
             if (l.Shape != "text" && !picture) Bend(p, l);
-            Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°");
+            Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°").Follow = () => l.R ?? 0;
             Slide(p, "Width", 1, OnLogo ? 150 : 80, l.W, v => l.W = v, 1).Follow = () => l.W;
             Slide(p, "Height", 1, OnLogo ? 150 : 80, l.H, v => l.H = v, 1).Follow = () => l.H;
         }

@@ -73,10 +73,10 @@ namespace HockeyGM.Game
             Track.sharedMaterial = Mats.Lines();
             Track.time = 1.4f;
             Track.minVertexDistance = 0.12f;
-            Track.startWidth = 0.1f;
-            Track.endWidth = 0.03f;
-            Track.startColor = new Color(0.5f, 0.64f, 0.8f, 0.75f);
-            Track.endColor = new Color(0.5f, 0.64f, 0.8f, 0f);
+            Track.startWidth = 0.035f;
+            Track.endWidth = 0.015f;
+            Track.startColor = new Color(0.55f, 0.66f, 0.78f, 0.55f);
+            Track.endColor = new Color(0.55f, 0.66f, 0.78f, 0f);
         }
 
         /// <summary>A flat ring on the ice around him, with an arrow the way he faces if asked.</summary>

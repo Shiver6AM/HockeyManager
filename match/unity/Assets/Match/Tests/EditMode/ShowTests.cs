@@ -41,6 +41,17 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
+        public void TheGoalLightsAreNeverTakenForTheBuildingsLamps()
+        {
+            var goals = _root.GetComponentsInChildren<Light>(true).Where(l => l.name == "Glow").ToArray();
+            Assert.That(goals.Length, Is.EqualTo(2));
+            Assert.That(goals.All(l => l.type == LightType.Point && !l.enabled), "a small red one behind each net, off until there's a goal");
+            Assert.That(goals.All(l => l.color.r > 0.9f && l.color.g < 0.2f));
+            var suns = Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type == LightType.Directional && l.enabled).ToArray();
+            Assert.That(suns.Any(l => l.intensity > 1.5f), "the lamps are up");
+        }
+
+        [Test]
         public void AGoalIsShownAgainAndTheGameWaits()
         {
             Assert.That(_app.Opening, "a game opens with its card");

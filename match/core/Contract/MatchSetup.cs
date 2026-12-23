@@ -151,6 +151,9 @@ namespace HockeyGM.Match.Contract
         public GoalieRatings? Goalie { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, double>? RoleSkills { get; set; }
+        /// <summary>What he looks like, if somebody chose it (Design.Look reads it). Without it his looks follow from his id.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Look { get; set; }
         /// <summary>Badges by id, tier 1-4.</summary>
         public Dictionary<string, int> Traits { get; set; } = new Dictionary<string, int>();
         public HiddenValues Hidden { get; set; } = new HiddenValues();

@@ -240,7 +240,8 @@ namespace HockeyGM.Game
 
         /// <summary>Dress a player. <paramref name="now"/>: paint his name and number before returning (tests, pictures).</summary>
         /// <param name="keep">He keeps the jersey he has on until the new one is ready.</param>
-        public void Dress(PlayerModel m, string name, string number, bool now = false, bool keep = false)
+        /// <param name="look">What he looks like; without it, it follows from his name.</param>
+        public void Dress(PlayerModel m, string name, string number, bool now = false, bool keep = false, Look? look = null)
         {
             void Wear(string piece, Texture2D t)
             {
@@ -250,7 +251,7 @@ namespace HockeyGM.Game
                 Gear.Colour(mat, Color.white);
             }
             var u = Uniform;
-            Gear.Face(m, name);
+            m.Face(look ?? Look.Of(name));
             if (!keep) Wear("Jersey", _pictures["Jersey"]);
             Wear("Socks", Sheet("Socks", _kit.Socks, 256, 256));
             // The legs fill the lower 70% of the pants' picture; the waist above them is plain.

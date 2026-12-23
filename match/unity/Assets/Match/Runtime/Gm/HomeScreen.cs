@@ -55,7 +55,7 @@ namespace HockeyGM.Game.Gm
         {
             base.Behind(back);
             if (!GameDay) return;
-            (string, string) Man(SideInfo s) => s.Star is { } p ? (p.LastName, Words.N(Numbers.Of(s.Men)[p.Id])) : ("", "");
+            (string, string, Match.Design.Look) Man(SideInfo s) => s.Star is { } p ? (p.LastName, Words.N(Numbers.Of(s.Men)[p.Id]), LeagueView.LookOf(p)) : ("", "", Match.Design.Look.Of(""));
             var f = Frame.Faceoff;
             f.Want(Data.Mine!.Team, Man(Data.Us!), Data.Opponent!.Team, Man(Data.Them!), Data.Next!.Home.Id == Data.Mine.Team.Id);
             foreach (var (picture, side) in new[] { (f.Us, "ours"), (f.Them, "theirs") })

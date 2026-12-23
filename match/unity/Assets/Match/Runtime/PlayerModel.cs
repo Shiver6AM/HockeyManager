@@ -141,6 +141,39 @@ namespace HockeyGM.Game
             _group.SetLODs(new[] { new LOD(CloseUp, near.ToArray()), new LOD(0, far.ToArray()) });
         }
 
+        private static readonly Dictionary<Mesh, Mesh> Hatless = new Dictionary<Mesh, Mesh>();
+        private Mesh? _hatted;
+
+        /// <summary>With his helmet or mask off, or on again. (Give him his face after: how his hair lies follows from it.)</summary>
+        public void Bare(bool off)
+        {
+            if (Skin == null || off == (_hatted != null)) return;
+            if (!off)
+            {
+                (Skin.sharedMesh, _hatted) = (_hatted, null);
+                return;
+            }
+            _hatted = Skin.sharedMesh;
+            if (!Hatless.TryGetValue(_hatted, out var bare) || bare == null)
+            {
+                // All that moves with his head is what he has on it: the head itself is somebody else's (People).
+                bare = UnityEngine.Object.Instantiate(_hatted);
+                bare.name = _hatted.name + " without a hat";
+                var (weights, bones) = (bare.boneWeights, Skin.bones);
+                var head = Array.IndexOf(bones, this[Bone.Head]);
+                for (var k = 0; k < bare.subMeshCount; k++)
+                {
+                    var t = bare.GetTriangles(k);
+                    var keep = new List<int>(t.Length);
+                    for (var q = 0; q < t.Length; q += 3)
+                        if (weights[t[q]].boneIndex0 != head) keep.AddRange(new[] { t[q], t[q + 1], t[q + 2] });
+                    if (keep.Count < t.Length) bare.SetTriangles(keep, k);
+                }
+                Hatless[_hatted] = bare;
+            }
+            Skin.sharedMesh = bare;
+        }
+
         /// <summary>The material of one piece ("Jersey", "Socks", "Pads"...), or null if he doesn't wear it.</summary>
         public Material? Piece(string name) => _materials.TryGetValue(name, out var m) ? m : null;
         public IEnumerable<string> Pieces => _materials.Keys;
@@ -389,8 +422,5 @@ namespace HockeyGM.Game
         }
 
         public static void Colour(Material m, Color c) => m.SetColor("_BaseColor", c);
-
-        /// <summary>A face of his own: the same man always has the same.</summary>
-        public static void Face(PlayerModel m, string name) => m.Face(Look.Of(name));
     }
 }

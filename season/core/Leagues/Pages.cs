@@ -50,6 +50,8 @@ namespace HockeyGM.Season
         /// <summary>Every position he plays, his own first: "C/RW".</summary>
         public string Positions = "";
         public TeamInfo? Team;
+        /// <summary>What he looks like, if somebody chose it.</summary>
+        public string? Look;
         public bool Goalie => Pos == "G";
         public string Name => $"{FirstName} {LastName}";
         /// <summary>In the summer, his age next season.</summary>
@@ -130,6 +132,7 @@ namespace HockeyGM.Season
                 Nationality = p.Nationality,
                 Archetype = p.Archetype,
                 Team = team != null && league.Teams.TryGet(team, out var t) ? new TeamInfo(t) : null,
+                Look = p.Look,
                 Age = Season.Ratings.Age(p, season),
                 Height = height,
                 Weight = weight,
