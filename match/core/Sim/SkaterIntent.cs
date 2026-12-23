@@ -46,6 +46,11 @@ namespace HockeyGM.Match.Sim
         Hustle = 1 << 13,
         /// <summary>He means to hit the pass on its way to him first time, so his stick goes up now (stage 15.13). Only for the picture: it changes nothing in the match.</summary>
         Cocked = 1 << 14,
+        /// <summary>
+        /// With <see cref="Stick"/>, a toe drag (stage 15.17): wrists rolled over, the toe of the blade hooked round the far side of
+        /// the puck, pulling it in. The blade comes in at <see cref="Physics.Stick.DragSpeed"/>, and it's no windup.
+        /// </summary>
+        Toe = 1 << 15,
     }
 
     /// <summary>

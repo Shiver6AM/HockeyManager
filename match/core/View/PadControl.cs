@@ -46,6 +46,8 @@ namespace HockeyGM.Match.View
         public bool Hustle;
         /// <summary>Shield the puck: slower, tighter, harder to poke.</summary>
         public bool Protect;
+        /// <summary>Pressed: the skill stick's next pull is a toe drag (<see cref="SkillStick"/>).</summary>
+        public bool Toe;
         /// <summary>Ask the AI carrier on your team to pass to you.</summary>
         public bool CallForPuck;
     }
@@ -129,10 +131,11 @@ namespace HockeyGM.Match.View
             // The skill stick: where the blade goes, and what the thumb has just asked for.
             var stickAim = Vec2.Zero;
             var up = pad.Up.Length > 0.1 ? pad.Up.Normalized() : new Vec2(m.AttackSign(me.Side), 0);
-            var shot = _skill.Read(me, pad.StickMode ? pad.Stick : Vec2.Zero, up, hasPuck);
+            var shot = _skill.Read(me, pad.StickMode ? pad.Stick : Vec2.Zero, up, hasPuck, pad.Toe);
             if (pad.StickMode)
             {
                 buttons |= IntentButtons.Stick;
+                if (_skill.Dragging) buttons |= IntentButtons.Toe;
                 stickAim = hasPuck ? _skill.Spot : BodyFrame(me, _skill.Own(me, pad.Stick, up));
                 Remember(pad.Stick);
                 if (hasPuck)

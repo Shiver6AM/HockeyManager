@@ -36,6 +36,8 @@ namespace HockeyGM.Match.View
         public bool Reaching;
         /// <summary>Stick up behind him, waiting for a pass to hit first time.</summary>
         public bool Cocked;
+        /// <summary>He's pulling the puck in with the toe of the blade.</summary>
+        public bool Toe;
         /// <summary>His shot has met the puck: a one-timer's swing waits for it.</summary>
         public bool Struck;
         /// <summary>He's shielding the puck.</summary>
@@ -120,6 +122,7 @@ namespace HockeyGM.Match.View
                     Keeper = p.Keeper,
                     Hustle = Sim.Match.Hustling(p),
                     Cocked = p.Action == ActionKind.None && p.DownTicks == 0 && p.Intent.Has(IntentButtons.Cocked),
+                    Toe = Physics.Stick.Dragging(p, m.Puck.Carrier == i),
                     Reaching = p.Intent.Has(IntentButtons.Reach) || Grip.InTheLane(m, p) != null,
                 };
             }

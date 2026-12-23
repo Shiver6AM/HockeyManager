@@ -448,6 +448,10 @@ From the fifth playtest. Every shot rebuilt as a whole-body motion from slow-mot
 
 From the sixth playtest. The right stick is relative to the player, not the screen: left and right handle the puck to his own left and right (the screen's, for the away team), up shoots, down then up is a slap shot, down and let go is a fake.
 
+### Stage 15.17: The toe drag (done)
+
+Asked for by the owner. The right stick rolled around the bottom from his forehand, or clicked in and pulled down, hooks the puck with the toe of the blade and pulls it in to his feet; up from there is a quick shot, never a slap shot.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

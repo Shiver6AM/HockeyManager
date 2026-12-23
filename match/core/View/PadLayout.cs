@@ -43,6 +43,8 @@ namespace HockeyGM.Match.View
         Call = 512,
         Switch = 1024,
         Hustle = 2048,
+        /// <summary>Hook the puck with the toe of the blade, to drag it in.</summary>
+        Toe = 4096,
     }
 
     public enum PadScheme
@@ -73,6 +75,7 @@ namespace HockeyGM.Match.View
                 (PadKeys.B, PadActs.None, PadActs.Block),
                 (PadKeys.Y, PadActs.Call, PadActs.Call),
                 (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
+                (PadKeys.RightStick, PadActs.Toe, PadActs.None),
             },
             new[]
             {

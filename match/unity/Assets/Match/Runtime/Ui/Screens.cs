@@ -468,7 +468,8 @@ namespace HockeyGM.Game
             ("Snap or wrist shot", "Middle button, mouse up", "Right stick up", PadActs.None),
             ("Slap shot", "Middle button, mouse down, then up", "Right stick down, then up", PadActs.None),
             ("Backhand", "Middle button, to his backhand, then up", "Right stick to his backhand, then up", PadActs.None),
-            ("Drag the puck across", "Middle button, around the bottom", "Roll the right stick around the bottom", PadActs.None),
+            ("Toe drag", "Middle button, forehand, roll it down", "Right stick to his forehand, roll it down", PadActs.None),
+            ("Toe drag and shoot", "The same, then up", "then down, then up", PadActs.Toe),
             ("Fake a shot", "Middle button, mouse down, let go", "Right stick down, then let go", PadActs.None),
             ("Shoot (hold: slap shot)", "Right button", "", PadActs.Shoot),
             ("One-timer", "Right button as the pass comes", "Right stick up as the pass comes", PadActs.None),
@@ -513,10 +514,11 @@ namespace HockeyGM.Game
                 head.Text("Mouse and keyboard", "cell key");
                 foreach (var (what, mouse, words, act) in Keys)
                 {
+                    var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
+                    if (act == PadActs.Toe && with == PadKeys.None) continue; // a layout with another use for that click
                     var row = table.Box("row");
                     row.Text(what, "cell wide");
                     var pad = row.Box("cell-pad");
-                    var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
                     if (act != PadActs.None && (with != PadKeys.None || without != PadKeys.None))
                     {
                         pad.Cap(with != PadKeys.None ? with : without);

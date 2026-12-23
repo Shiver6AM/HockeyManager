@@ -17,6 +17,8 @@ namespace HockeyGM.Game
         public bool Hustle, Carrying, Reaching;
         /// <summary>Stick up, waiting to hit a pass first time.</summary>
         public bool Cocked;
+        /// <summary>Pulling the puck in with the toe of the blade.</summary>
+        public bool Toe;
         public bool Down;
         /// <summary>Seconds until the match has him up again.</summary>
         public float DownLeft;
@@ -220,6 +222,7 @@ namespace HockeyGM.Game
             _push = Vector3.zero;
             _upper = default;
             (_fixed, _level, _shot, _shotSpeed, _shotAt, _shotFrom, _shotKind) = (0, 0, 0, 0, 0, 0, ActionKind.None);
+            (_toe, _roll, _tucked) = (0, 0, 0);
             _apart = -1;
             _swing = 0;
             (_free, _fend) = (0, 0);
@@ -547,7 +550,12 @@ namespace HockeyGM.Game
             var handling = i.Carrying && i.Action == ActionKind.None ? 1f : 0;
             if (Mathf.Abs(moved) > 0.12f && Mathf.Abs(moved) < 12) _side = Mathf.MoveTowards(_side, Mathf.Sign(moved), 9 * i.Dt);
             _hop = Ease(_hop, handling, 10, i.Dt);
-            blade += new Vector3(-0.055f * _side, 0.055f * (1 - _side * _side), 0) * (_hop * (1 - _shot));
+            // A toe drag: his wrists roll over, so the toe of the blade comes round the far side of the puck and pulls it in.
+            _toe = Mathf.MoveTowards(_toe, i.Toe ? 1 : 0, 8 * i.Dt);
+            var toed = Mathf.SmoothStep(0, 1, _toe) * (1 - _shot);
+            _roll = ToeRoll * toed;
+            _tucked = Mathf.MoveTowards(_tucked, i.Toe ? 1 : 0, (i.Toe ? 8 : 2.5f) * i.Dt); // his elbow stays in until that hand is down again
+            blade += new Vector3(-0.055f * _side, 0.055f * (1 - _side * _side), 0) * (_hop * (1 - _shot) * (1 - toed));
             var shoulder = _m.At(topArm);
             var chest = Quaternion.Inverse(_m.Root.rotation) * _m.Facing(Bone.Chest);
             var trunk = _m.At(Bone.Chest);
@@ -572,6 +580,8 @@ namespace HockeyGM.Game
             var easy = Vector3.Lerp(both, one, easyGoing);
             // A stick in the air is lifted by both hands: they come up with the blade.
             easy += new Vector3(0, 0.38f * _upper.Blade.y, 0.24f * Mathf.Clamp01(_upper.Blade.y));
+            // Rolling them over, his top hand comes up and out in front of him.
+            easy = Vector3.Lerp(easy, new Vector3(topSide * 0.26f, hip.y + 0.32f, hip.z + 0.46f), toed);
             // Shooting, his top hand goes out away from his body, against the low one: that bends the shaft.
             easy = Vector3.Lerp(easy, new Vector3(-_hand * _pose.Hand.x, _pose.Hand.y, _pose.Hand.z), _shot);
 
@@ -585,6 +595,14 @@ namespace HockeyGM.Game
             _level = Mathf.MoveTowards(_level, _shot > 0 && Shots.Swung(_shotKind) ? level : 0, 30 * i.Dt);
             if (_level > 0) flat = Vector3.Slerp(flat, Shots.Level((blade - easy).normalized, _hand), _level).normalized;
             var heel = blade - flat * 0.13f + Vector3.up * 0.045f;
+            if (toed > 0)
+            {
+                // Turned about the shaft like that the blade stands on its toe, heel in the air: the toe goes just past the puck.
+                var up = ((_held ?? easy) - blade).normalized;
+                var turned = Quaternion.AngleAxis(_roll * _hand, up) * PlayerModel.ToeOnIce(-up);
+                var along = (turned - up).normalized;
+                heel = Vector3.Lerp(heel, blade + flat * 0.05f - along * 0.20f + Vector3.up * 0.03f, toed);
+            }
             // The knob is always in his palm, so wherever the blade is his hand is a stick's length from it. Of the places
             // that leaves, he takes the one nearest to where he likes it, at belt height before anything else.
             const float whole = StickLength - Knob;
@@ -607,7 +625,12 @@ namespace HockeyGM.Game
             }
             _held = _grip;
             var toeAt = PlayerModel.ToeOnIce(-line);
-            if (_level > 0)
+            if (toed > 0)
+            {
+                toeAt = Quaternion.AngleAxis(_roll * _hand, line) * toeAt;
+                _m.LayStick(heel + line * StickLength, heel, _hand, toeAt);
+            }
+            else if (_level > 0)
             {
                 var toe = Vector3.Slerp(PlayerModel.ToeOnIce(-line), Vector3.ProjectOnPlane(Shots.Level(-line, _hand), line).normalized, _level);
                 _m.LayStick(heel + line * StickLength, heel, _hand, toe);
@@ -616,7 +639,7 @@ namespace HockeyGM.Game
             else _m.LayStick(heel + line * StickLength, heel, _hand);
             var bow = Vector3.ProjectOnPlane(Vector3.forward, line).normalized * (0.72f * _pose.Bow * _shot * (1 - _pose.Free));
             _m.Bow(bow);
-            BladeAt = heel + flat * 0.13f - Vector3.up * 0.045f;
+            BladeAt = Vector3.Lerp(heel + flat * 0.13f - Vector3.up * 0.045f, heel + (toeAt - line).normalized * 0.20f - flat * 0.05f - Vector3.up * 0.03f, toed);
 
             _fixed = Mathf.MoveTowards(_fixed, Shots.Swung(_shotKind) ? Mathf.SmoothStep(0, 1, 1.5f * _shot) : 0, 12 * i.Dt);
             (_over, _trunk) = (Quaternion.AngleAxis(-95 * _hand, -line) * toeAt, chest);
@@ -838,6 +861,10 @@ namespace HockeyGM.Game
         /// <summary>A hand on a swinging stick only turns this far round it, in degrees either way.</summary>
         private const float Regrip = 50;
 
+        /// <summary>How far he rolls the stick over to drag a puck in with the toe, in degrees; how far into it he is; and how far it's rolled now.</summary>
+        private const float ToeRoll = 105;
+        private float _toe, _roll, _tucked;
+
         private Vector3 Held(Vector3 out_) => _fixed <= 0 ? out_ : Vector3.Slerp(out_, Vector3.RotateTowards(_over, out_, Regrip * Mathf.Deg2Rad, 0), _fixed).normalized;
 
         private float Grip(Bone arm, Bone fore, Bone hand, Vector3 grip, Vector3 shaft, float side, float oblique, bool knob = false)
@@ -849,6 +876,11 @@ namespace HockeyGM.Game
             var elbow = knob ? new Vector3(side * 0.8f, 0.1f, -0.75f) : new Vector3(side * 0.75f, -0.8f, -0.45f);
             var palm = Vector3.ProjectOnPlane(new Vector3(-side, -0.35f, 0), shaft).normalized;
             var sword = side * Vector3.Cross(shaft, palm);
+            // Rolling the stick over is the top hand's work: it goes round with it, knuckles up, the elbow lifting. The low one lets the shaft turn in it.
+            var rolled = Quaternion.AngleAxis(-_roll * _hand * (knob ? 0.7f : 0.3f), shaft);
+            sword = rolled * sword;
+            if (knob) elbow = Vector3.Lerp(elbow, new Vector3(side * 0.9f, -0.55f, -0.25f), Mathf.SmoothStep(0, 1, _tucked));
+            else out_ = rolled * out_;
             if (knob) out_ = sword;
             // Palms over the shaft, his elbows are up and out from him.
             if (_fixed > 0) elbow = Vector3.Slerp(elbow.normalized, (_trunk * new Vector3(side * 0.8f, knob ? 0.1f : -0.1f, knob ? 0 : -0.3f)).normalized, _fixed);
