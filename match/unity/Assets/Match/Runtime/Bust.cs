@@ -73,7 +73,7 @@ namespace HockeyGM.Game
             {
                 if (_man != null) Gm.Room.Drop(_man.Root.gameObject);
                 _goalie = goalie;
-                _man = new SkaterFigure("Portrait", goalie, 1, 1.85f, 0.45f, _root.transform, null);
+                _man = new SkaterFigure("Portrait", goalie, 1, 1.85f, 0.45f, _root.transform, null, faced: false);
                 _man.Label.gameObject.SetActive(false);
                 _man.Root.Find("Shadow")?.gameObject.SetActive(false);
                 _man.Track.enabled = false;

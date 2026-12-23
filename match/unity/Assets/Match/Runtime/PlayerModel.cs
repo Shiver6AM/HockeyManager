@@ -52,7 +52,8 @@ namespace HockeyGM.Game
         public People.Head Head { get; }
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
 
-        public PlayerModel(bool goalie, Transform parent)
+        /// <param name="faced">With a face; if not, somebody gives him his own next.</param>
+        public PlayerModel(bool goalie, Transform parent, bool faced = true)
         {
             Goalie = goalie;
             Root = new GameObject("Model").transform;
@@ -105,7 +106,7 @@ namespace HockeyGM.Game
             OwnMaterials(body);
             OwnMaterials(stick);
             Head = new People.Head(Root, new[] { this[Bone.Head], this[Bone.Neck], this[Bone.Chest] }, goalie);
-            Face(new Look());
+            if (faced) Face(new Look());
         }
 
         private static GameObject Spawn(string name, Transform parent)
@@ -136,8 +137,22 @@ namespace HockeyGM.Game
         /// <summary>Give him this face, with the hair that shows under his helmet or mask.</summary>
         public void Face(Look look, People.Hat? hat = null)
         {
-            var (near, middle, far) = Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet));
+            Levels(Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet), Detail));
+        }
+
+        /// <summary>How finely his face is made.</summary>
+        public People.Detail Detail = People.Detail.All;
+
+        /// <summary>How much of the height of the picture he takes up, 0 to 1 (<see cref="People.Head.Nearer"/>).</summary>
+        public void Seen(float share)
+        {
+            if (Head.Changed || share * QualitySettings.lodBias > FaceToFace * 0.6f && Head.Nearer()) Levels(Head.Now());
+        }
+
+        private void Levels((System.Collections.Generic.List<Renderer> Near, System.Collections.Generic.List<Renderer> Middle, System.Collections.Generic.List<Renderer> Far) of)
+        {
             if (_group == null) return;
+            var (near, middle, far) = of;
             near.AddRange(_nearBody);
             middle.AddRange(_nearBody);
             far.AddRange(_farBody);

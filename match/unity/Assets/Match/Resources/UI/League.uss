@@ -271,7 +271,7 @@
 .looks-list { flex-grow: 1; flex-shrink: 1; }
 .looks-list > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 22px 26px 12px 26px; }
 .looks-grid { flex-direction: row; flex-wrap: wrap; margin-right: -12px; }
-.looks-tile { width: 177px; height: 196px; margin: 0 12px 12px 0; padding: 0; border-width: 3px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: #131e36; overflow: hidden; }
+.looks-tile { width: 170px; height: 192px; margin: 0 12px 12px 0; padding: 0; border-width: 3px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: #131e36; overflow: hidden; }
 .looks-tile:hover { border-color: #5f7090; }
 .looks-tile.on { border-color: #cbd6e8; }
 .looks-tile:focus { border-color: #f3f7fc; background-color: #f3f7fc; }
@@ -288,6 +288,18 @@
 .looks-swatch:hover { border-color: #5f7090; }
 .looks-swatch.on { border-color: #ffc24d; }
 .looks-swatch:focus { border-color: #f3f7fc; scale: 1.12 1.12; }
+.looks-two { flex-direction: row; margin-bottom: 6px; }
+.looks-one { flex-grow: 1; flex-basis: 0; height: 78px; margin: 0 10px 0 0; padding: 8px 16px; border-width: 0; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: rgba(183, 196, 218, 0.08); align-items: flex-start; }
+
+.looks-one-what { font-size: 20px; color: #b7c4da; }
+.looks-one-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 27px; color: #f3f7fc; margin-top: -4px; }
+.looks-one.on { border-color: #f3f7fc; background-color: rgba(183, 196, 218, 0.18); }
+.looks-one:hover { background-color: rgba(183, 196, 218, 0.24); }
+.looks-one:focus { background-color: #f3f7fc; }
+.looks-one:focus Label { color: #0a1a3a; }
+.looks-part { margin-bottom: 10px; }
+.looks-clear { height: 52px; margin: 8px 0 12px 0; border-width: 0; border-radius: 0; font-size: 24px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.looks-clear:hover, .looks-clear:focus { background-color: #f3f7fc; color: #0a1a3a; }
 .looks-foot { flex-direction: row; flex-shrink: 0; height: 78px; padding: 10px 26px; }
 .looks-foot .button { min-width: 0; margin: 0 8px 0 0; padding: 0 20px; border-width: 0; border-radius: 0; font-size: 24px; height: 52px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
 .looks-foot .button:hover, .looks-foot .button:focus { background-color: #f3f7fc; color: #0a1a3a; }

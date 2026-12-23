@@ -48,6 +48,14 @@ namespace HockeyGM.Match.Design
             "Long", "Wide", "Full", "Cheek", "Jaw", "Chin", "ChinWide", "ChinLong", "Slope", "Brow", "BrowHigh", "EyeOpen", "Apart", "EyeDeep", "Tilt", "Nose", "NoseWide", "NoseLong", "Tip",
             "Bridge", "BridgeWide", "Mouth", "Lips", "MouthLow", "Corners", "EarBig", "EarOut", "Neck", "Bent",
         };
+        /// <summary>Shapes that add up on the same part of a face, and how far they can go together (one alone always goes to 1).</summary>
+        private static readonly (double Most, string[] Of)[] Together =
+        {
+            (1.0, new[] { "Nose", "NoseLong", "Bridge", "Tip" }), (1.0, new[] { "NoseWide", "BridgeWide", "Bent" }), (1.15, new[] { "Jaw", "Full", "Wide", "Cheek", "Neck" }),
+            (1.0, new[] { "Chin", "ChinWide", "ChinLong", "Long" }), (1.1, new[] { "Brow", "BrowHigh", "EyeOpen", "Apart", "EyeDeep", "Tilt", "Slope" }), (1.0, new[] { "Mouth", "Lips", "MouthLow", "Corners" }),
+        };
+        /// <summary>And all of them.</summary>
+        private const double MostOfAll = 1.75;
         /// <summary>What they were in the first way of writing a look down.</summary>
         private static readonly string[] FirstShapes =
         {
@@ -81,6 +89,23 @@ namespace HockeyGM.Match.Design
             var copy = (Look)MemberwiseClone();
             copy.Face = (double[])Face.Clone();
             return copy;
+        }
+
+        /// <summary>
+        /// <see cref="Face"/> as it's drawn: a face can be changed as far as one real man differs from another, not that far in every
+        /// way at once, so what adds up to more is brought back in proportion.
+        /// </summary>
+        public double[] Drawn()
+        {
+            var f = (double[])Face.Clone();
+            void Hold(IEnumerable<int> which, double most)
+            {
+                var far = Math.Sqrt(which.Sum(i => f[i] * f[i]));
+                if (far > most) foreach (var i in which) f[i] *= most / far;
+            }
+            foreach (var (most, of) in Together) Hold(of.Select(n => Array.IndexOf(Shapes, n)).ToArray(), most);
+            Hold(Enumerable.Range(0, f.Length).ToArray(), MostOfAll);
+            return f;
         }
 
         private static int Part(double x) => (int)Math.Round(x * 100);

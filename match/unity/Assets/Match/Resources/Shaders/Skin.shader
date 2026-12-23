@@ -146,7 +146,7 @@ Shader "HockeyGM/Skin"
                 s.view = d.viewDirectionWS;
                 s.albedo = skin;
                 s.ndv = saturate(dot(n, s.view)) + 1e-3;
-                s.thin = saturate(0.25 + i.zone.g);
+                s.thin = saturate(0.25 + i.zone.g) * smoothstep(0.30, 0.75, i.zone.r); // (not up his nose)
                 float tzone = centre;
                 s.rough = lerp(0.66, 0.40, saturate(0.35 * tzone + 0.75 * _Sweat));
                 s.rough = lerp(lerp(s.rough, 0.50, mask.b), 0.85, hair * 0.7);
@@ -157,7 +157,7 @@ Shader "HockeyGM/Skin"
                 #endif
                 float3 sum = 0;
                 LAMPS(d, s, sum)
-                sum *= lerp(1, i.zone.r, 0.6);
+                sum *= lerp(1, i.zone.r, 0.6) * smoothstep(0.12, 0.55, i.zone.r);
                 // From all round: corners go red-brown, not grey.
                 float3 shut = pow(max(s.open, 0.02), float3(0.75, 1.15, 1.30));
                 sum += 1.30 * s.albedo * lerp(SampleSH(n), SampleSH(vn), float3(0.8, 0.5, 0.4)) * shut; // (the ice throws a lot of it back up)

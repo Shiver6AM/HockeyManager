@@ -41,7 +41,7 @@ def temple(p):
     here can has gone. It goes at the temples first."""
     x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
     turn = np.degrees(np.arctan2(x, z))
-    deep = (1.1 + 2.7 * np.exp(-((turn - 38) / 16) ** 2)) * ease(75, 55, turn)
+    deep = (1.1 + 2.7 * np.exp(-((turn - 38) / 16) ** 2)) * ease(75, 55, turn) + 1.5 * ease(95, 125, turn)  # (and at the nape it's clippered away to nothing)
     return np.clip((inside(p) + .5) / (2 * deep + .5), 0, 1)
 
 

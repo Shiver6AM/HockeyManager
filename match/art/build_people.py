@@ -41,6 +41,22 @@ def unit(v):
 
 # ---------------------------------------------------------------- the head
 
+def shouldered(at, faces):
+    """The scan's neck ends in a ragged edge, inside a collar wider than it. Spread the last three centimetres out and down to his shoulders,
+    under the shirt, so that looking down his collar there's no end to him."""
+    e = np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), 1)
+    pairs, uses = np.unique(e, axis=0, return_counts=True)
+    edge = np.unique(pairs[uses == 1])
+    edge = edge[at[edge, 2] < -140]
+    x, y = at[:, 0], at[:, 1] + 13
+    way = np.arctan2(x, y)
+    near = np.exp(-(np.angle(np.exp(1j * (way[:, None] - way[edge][None]))) / .25) ** 2)
+    end = (near * at[edge, 2]).sum(1) / near.sum(1)
+    w = ease(end + 32, end + 3, at[:, 2])[:, None]
+    # (Inside what he wears under his jersey: BM.jersey.)
+    return (at * (1 - w) + np.stack([98 * np.sin(way), 90 * np.cos(way) - 13, np.full(len(at), -228.0)], 1) * w).astype(at.dtype)
+
+
 class Skull:
     """The ordinary head: its points, and how far any spot is from its skin (off a grid)."""
     d = np.load(os.path.join(HERE, "scan", "scan.npz"))
@@ -49,8 +65,9 @@ class Skull:
     lo, mm, n = d["far_lo"], float(d["far_mm"]), d["far_n"]
     grid = d["far"].reshape(n).astype(f32) / 100
     area = np.linalg.norm(np.cross(at[faces[:, 1]] - at[faces[:, 0]], at[faces[:, 2]] - at[faces[:, 0]]), axis=1) / 2
-    tree = BVHTree.FromPolygons([Vector(p) for p in at.tolist()], faces.tolist())
     fit = np.linalg.lstsq(np.concatenate([at, np.ones((len(at), 1))], 1)[::7], neutral[::7], rcond=None)[0]
+    at = shouldered(at, faces)
+    tree = BVHTree.FromPolygons([Vector(p) for p in at.tolist()], faces.tolist())
 
     @classmethod
     def scan(cls, p):
@@ -191,7 +208,9 @@ class Out:
         b += struct.pack("<ii", len(d["men"]), len(d["names"]))
         for name in d["names"]:
             b += struct.pack("<i", len(name)) + name.encode()
-        for moves in (d["men"], d["men_eyes"], d["shapes"], d["shapes_eyes"]):  # in five-hundredths of a millimetre, x's then y's then z's
+        # Toward the collar everybody's neck comes to the same: the scans were cut off at all sorts of shoulders.
+        neck = ease(-122, -84, d["at"][:, 2])[None, :, None]
+        for moves in (d["men"] * neck, d["men_eyes"], d["shapes"] * neck, d["shapes_eyes"]):  # in five-hundredths of a millimetre, x's then y's then z's
             b += np.moveaxis(turned(moves), 2, 1).astype("<i2").tobytes()
         b += struct.pack("<iiffff", len(TURNS), len(HEIGHTS), TURNS[0], TURNS[1] - TURNS[0], HEIGHTS[0], HEIGHTS[1] - HEIGHTS[0])
         for w in walls:
@@ -501,7 +520,9 @@ def hair_and_beards(out, helmet, mask, shirt, big_shirt):
             q = Skull.scan(s)
             over_ = (np.abs(q[..., 0]) < 2.2) & (q[..., 1] < -3.15 - over * .1) & (q[..., 1] > -3.9) & (q[..., 2] > 8.5)
             keep = ~(over_.any(1) & m)
-            wide = np.where(m, np.minimum(width, 4.6), width) * (.45 + .55 * ease(.1, .8, Z.beard(s_)))
+            # Finer toward the edge: a few wide locks there would look like blots.
+            fine = min(.45, 2.0 / width)
+            wide = np.where(m, np.minimum(width, 4.6), width) * (fine + (1 - fine) * ease(.15, .95, Z.beard(s_)))
             out.ribbons("Beard" + name + kind, s[keep], wide[keep], rng, columns, thin=thin, roll=roll, loose=.3)
 
     x_ = lambda s: np.abs(s[:, 0])

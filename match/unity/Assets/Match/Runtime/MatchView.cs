@@ -75,12 +75,14 @@ namespace HockeyGM.Game
             _heights = new float[match.Players.Count];
             _goalies = new int[match.Players.Count];
             _sides = match.Players.Select(p => p.Side).ToArray();
+            People.Expect(match.Players.Select(p => (Match.Design.Look.Of(p.Setup), p.IsGoalie ? People.Hat.Mask : People.Hat.Helmet)));
             for (var i = 0; i < match.Players.Count; i++)
             {
                 var p = match.Players[i];
                 _heights[i] = (float)p.BodyHeight;
                 _goalies[i] = p.IsGoalie ? (int)p.Side : -1;
-                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), transform, font);
+                _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), transform, font, faced: false);
+                _figures[i].Model.Detail = People.Detail.Streamed;
                 (p.Side == Side.Home ? Home : Away).Dress(_figures[i].Model, p.Setup.LastName, numbers[(int)p.Side][p.Id].ToString(), look: Match.Design.Look.Of(p.Setup));
             }
 

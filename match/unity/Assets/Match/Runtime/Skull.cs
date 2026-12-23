@@ -196,11 +196,12 @@ namespace HockeyGM.Game
             }
             Both(l.From, 1 - (float)l.Blend);
             Both(l.Toward, (float)l.Blend);
+            var shaped = l.Drawn();
             for (var i = 0; i < Look.Shapes.Length; i++)
             {
                 if (!d.Shapes.TryGetValue(Look.Shapes[i], out var k)) continue;
-                Add(face.Moved, d.Moves, k, (float)l.Face[i]);
-                Add(face.Eyes, d.MovesEyes, k, (float)l.Face[i]);
+                Add(face.Moved, d.Moves, k, (float)shaped[i]);
+                Add(face.Eyes, d.MovesEyes, k, (float)shaped[i]);
             }
             for (var i = 0; i < face.At.Length; i++)
             {

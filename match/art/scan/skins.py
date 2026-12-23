@@ -122,8 +122,8 @@ def main(source, folder):
         grain = soften(r.normal(size=(H, W)).astype(f32), 5)[..., None] * 18
         # Its shaved head is painted on: plain skin there, for ours to grow on.
         plain = np.maximum(np.clip(Z.ease(-1.3, .1, Z.inside(P)) * 1.2, 0, 1), ease(8.8, 10.2, y))[..., None]
-        nape = ease(105, 120, np.degrees(np.arctan2(x, P[..., 2]))) * ease(-10, -8, y) * ease(8.0, 7.4, x)
-        plain = np.maximum(plain, nape[..., None])  # (its cropped hair goes down his neck)
+        nape = ease(105, 120, np.degrees(np.arctan2(x, P[..., 2]))) * ease(8.0, 7.4, x)
+        plain = np.maximum(plain, nape[..., None])  # (its cropped hair goes down his neck, and it was photographed in a shirt)
         far = (ease(.25, .7, D) * ease(-6.5, -8, y))[..., None]
         a = a * (1 - far) + (base * [.97, .93, .91] + grain * 2) * far
         a = a * (1 - plain) + (base * .985 + grain * 2.2) * plain

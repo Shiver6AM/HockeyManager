@@ -26,14 +26,140 @@ namespace HockeyGM.Game.Tests
             foreach (var (name, model) in Look.Beards) if (model != "") Assert.That(People.Has("Beard" + model) && People.Has("Beard" + model + "Mask"), name);
         }
 
+        private SkinnedMeshRenderer Part(string name) => _root.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == name);
+
+        /// <summary>Every slider, and every one of the faces to start from, makes another man of him.</summary>
         [Test]
-        public void EveryFaceShapeIsOnTheHead()
+        public void EveryShapeAndFaceChangesHim()
         {
             var man = new PlayerModel(false, _root.transform);
-            var face = _root.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Face");
-            foreach (var shape in Look.Shapes.Append("Blink")) Assert.That(face.sharedMesh.GetBlendShapeIndex(shape), Is.GreaterThanOrEqualTo(0), shape);
-            man.Head.Blink(1);
-            Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Blink")), Is.EqualTo(100));
+            Vector3[] With(Look l)
+            {
+                man.Face(l, People.Hat.None);
+                return Part("Face").sharedMesh.vertices;
+            }
+            var plain = With(new Look());
+            float Off(Vector3[] v) => v.Select((p, i) => (p - plain[i]).magnitude).Max();
+            for (var i = 0; i < Look.Shapes.Length; i++)
+            {
+                var look = new Look();
+                look.Face[i] = 1;
+                Assert.That(Off(With(look)), Is.InRange(0.001f, 0.03f), Look.Shapes[i]);
+            }
+            for (var i = 1; i < Look.Faces; i++) Assert.That(Off(With(new Look { From = i })), Is.InRange(0.003f, 0.06f), "face " + i);
+            // Half of each of two is between them.
+            var (one, two, half) = (With(new Look { From = 3 }), With(new Look { From = 9 }), With(new Look { From = 3, Toward = 9, Blend = 0.5 }));
+            Assert.That(half.Select((p, i) => (p - (one[i] + two[i]) / 2).magnitude).Max(), Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void HisFaceMovesAndIsPlainerFromAfar()
+        {
+            var man = new PlayerModel(false, _root.transform);
+            var face = Part("Face");
+            foreach (var (name, act) in new (string, System.Action<float>)[] { ("Blink", man.Head.Blink), ("Smile", man.Head.Smile), ("Scowl", man.Head.Scowl) })
+            {
+                act(1);
+                Assert.That(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex(name)), Is.EqualTo(100), name);
+            }
+            long Size(string part) => Part(part).sharedMesh.GetIndexCount(0) / 3;
+            Assert.That(Size("Face"), Is.InRange(12000, 22000));
+            Assert.That(Size("Face middle"), Is.InRange(3500, 7000));
+            Assert.That(Size("Face far"), Is.InRange(400, 900));
+            foreach (var (name, model) in Look.Beards)
+            {
+                if (model == "") continue;
+                man.Face(new Look { Beard = Look.Find(Look.Beards, name) });
+                Assert.That(Size("Beard" + model + " far"), Is.LessThan(7000), name);
+            }
+        }
+
+        /// <summary>However big a head somebody gives him, it and his hair fit in his helmet.</summary>
+        [Test]
+        public void TheBiggestHeadFitsItsHelmet()
+        {
+            var man = new PlayerModel(false, _root.transform);
+            var skin = man.Skin!;
+            var rest = new System.Collections.Generic.List<Vector3>();
+            skin.sharedMesh.GetUVs(2, rest);
+            // How far out the shell is, by the way round (ten degrees at a time) and the height (a centimetre).
+            (int, int) Place(Vector3 p) => (Mathf.RoundToInt(Mathf.Atan2(p.x, p.z - 0.015f) * Mathf.Rad2Deg / 10), Mathf.RoundToInt(p.y * 100));
+            float Out(Vector3 p) => new Vector2(p.x, p.z - 0.015f).magnitude;
+            var shell = skin.sharedMesh.GetTriangles(System.Array.FindIndex(skin.sharedMaterials, m => m.name == "Helmet")).Select(i => rest[i]).GroupBy(Place).ToDictionary(g => g.Key, g => g.Max(Out));
+            foreach (var hair in new[] { "Shaved", "Curls", "Wild" })
+            {
+                var look = new Look { Hair = Look.Find(Look.Hairs, hair), From = 1 };
+                foreach (var shape in new[] { "Long", "Wide", "Full", "Slope", "Brow" }) look.Face[System.Array.IndexOf(Look.Shapes, shape)] = 1;
+                man.Face(look);
+                var under = _root.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.name == "Face" || r.name.StartsWith("Hair") && !r.name.Contains(' '))
+                    .SelectMany(r => r.sharedMesh.vertices).Where(p => p.y > 1.80f && shell.ContainsKey(Place(p))).ToList();
+                Assert.That(under.Count, Is.GreaterThan(50), hair);
+                Assert.That(under.Max(p => Out(p) - shell[Place(p)]), Is.LessThan(0), hair);
+            }
+        }
+
+        /// <summary>Whatever happens to him, his hair and beard bend and never stretch, and come back to rest.</summary>
+        [Test]
+        public void HairSwingsAndNeverStretches()
+        {
+            var man = new PlayerModel(false, _root.transform);
+            man.Face(new Look { Hair = Look.Find(Look.Hairs, "Long"), Beard = Look.Find(Look.Beards, "Mountain man") }, People.Hat.None);
+            var links = _root.GetComponentsInChildren<Transform>().Where(t => t.name.EndsWith(" lock")).ToList();
+            Assert.That(links.Count, Is.EqualTo((5 + 3) * 3));
+            var pairs = Enumerable.Range(0, links.Count - 1).Where(i => i % 3 != 2).ToList();
+            float[] Long() => pairs.Select(i => (links[i + 1].position - links[i].position).magnitude).ToArray();
+            void For(float seconds)
+            {
+                for (var t = 0f; t < seconds; t += 1 / 60f) man.Head.Swing(1 / 60f, unseen: true);
+            }
+            For(2);
+            var (rest, still) = (Long(), links.Select(t => man.Root.InverseTransformPoint(t.position)).ToArray());
+            var rng = new System.Random(3);
+            float R() => (float)rng.NextDouble() * 2 - 1;
+            var moved = 0f;
+            for (var i = 0; i < 240; i++)
+            {
+                man.Root.position += new Vector3(R(), 0.3f * R(), R()) * 0.35f;
+                man.Root.rotation = Quaternion.Euler(20 * R(), 60 * R(), 20 * R()) * man.Root.rotation;
+                man.Head.Swing(1 / 60f, unseen: true);
+                var now = Long();
+                for (var k = 0; k < now.Length; k++) Assert.That(now[k], Is.EqualTo(rest[k]).Within(0.0005f));
+                moved = Mathf.Max(moved, links.Select((t, k) => (man.Root.InverseTransformPoint(t.position) - still[k]).magnitude).Max());
+            }
+            Assert.That(moved, Is.InRange(0.02f, 0.25f), "it does swing");
+            man.Root.rotation = Quaternion.identity;
+            For(4);
+            Assert.That(links.Select((t, k) => (man.Root.InverseTransformPoint(t.position) - still[k]).magnitude).Max(), Is.LessThan(0.004f), "and settles");
+        }
+
+        /// <summary>In a match nobody is made for close up until a camera is near him, and only the last ten keep that.</summary>
+        [Test]
+        public void CloseUpHeadsComeWhenTheyAreNeeded()
+        {
+            var men = Enumerable.Range(0, 11).Select(i =>
+            {
+                var m = new PlayerModel(false, new GameObject("Man").transform, faced: false) { Detail = People.Detail.Streamed };
+                m.Root.parent.SetParent(_root.transform);
+                m.Face(Look.Of("streamed " + i));
+                return m;
+            }).ToList();
+            bool Has(PlayerModel m) => m.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name == "Face");
+            foreach (var m in men)
+            {
+                Assert.That(!Has(m));
+                m.Seen(0.1f);
+                Assert.That(!Has(m), "from across the rink");
+                for (var i = 0; i < 400 && !Has(m) || m.Root.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.forceRenderingOff); i++)
+                {
+                    m.Seen(1);
+                    System.Threading.Thread.Sleep(2);
+                }
+                Assert.That(Has(m));
+                var lods = m.Root.GetComponentInChildren<LODGroup>().GetLODs();
+                Assert.That(lods[0].renderers.Any(r => r.name == "Face") && lods[1].renderers.All(r => r.name != "Face"));
+            }
+            Assert.That(men.Count(Has), Is.EqualTo(10));
+            Assert.That(!Has(men[0]), "the first has given his up");
         }
 
         /// <summary>A goalie's beard stays inside his mask, and a big one comes out below it.</summary>

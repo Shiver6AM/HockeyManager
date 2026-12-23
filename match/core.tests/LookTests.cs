@@ -99,4 +99,20 @@ public class LookTests
 
     [Fact]
     public void ANameThatIsntThereIsAnError() => Assert.Throws<ArgumentException>(() => Look.Find(Look.Hairs, "Mohawk"));
+
+    [Fact]
+    public void OneThingGoesAllTheWayAndEverythingAtOnceDoesNot()
+    {
+        foreach (var shape in Look.Shapes)
+        {
+            var one = new Look();
+            one.Face[Array.IndexOf(Look.Shapes, shape)] = -1;
+            Assert.Equal(one.Face, one.Drawn());
+        }
+        var all = new Look { Face = Look.Shapes.Select((_, i) => i % 2 == 0 ? 1.0 : -1).ToArray() };
+        Assert.InRange(Math.Sqrt(all.Drawn().Sum(x => x * x)), 1.5, 1.76);
+        // Nobody the game makes up is held back by much.
+        var held = Enumerable.Range(0, 400).Select(i => Look.Of("man " + i)).Average(l => Math.Sqrt(l.Drawn().Sum(x => x * x) / l.Face.Sum(x => x * x)));
+        Assert.InRange(held, 0.93, 1.0);
+    }
 }
