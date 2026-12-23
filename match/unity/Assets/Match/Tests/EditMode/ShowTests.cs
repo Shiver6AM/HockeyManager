@@ -163,7 +163,7 @@ namespace HockeyGM.Game.Tests
                 return Vector3.Distance(view.Figure(who).Model.At(Bone.HandL), view.Figure(who).Model.At(Bone.HandR));
             }
             var both = Apart(0);
-            Assert.That(both, Is.LessThan(0.5f));
+            Assert.That(both, Is.LessThan(0.58f), "the low one no more than halfway down the shaft");
             Assert.That(Apart(1), Is.GreaterThan(0.45f).And.GreaterThan(both + 0.1f));
             Assert.That(Apart(0), Is.EqualTo(both).Within(0.05f));
         }

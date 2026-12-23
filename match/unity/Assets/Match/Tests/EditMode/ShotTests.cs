@@ -67,13 +67,14 @@ namespace HockeyGM.Game.Tests
             var most = 0f;
             foreach (var x in s) if (x.At < 0) most = Mathf.Max(most, x.ChestTurn);
             var (hit, end) = (When(s, 0), When(s, 0.2f));
-            Assert.That(most, Is.GreaterThan(kind == ActionKind.SnapShot ? 38 : 50), "side on to the net first");
+            Assert.That(most, Is.GreaterThan(kind == ActionKind.SnapShot ? 32 : 50), "side on to the net first");
             Assert.That(hit.ChestTurn, Is.GreaterThan(hit.HipTurn + 3), "his hips open before his shoulders");
             Assert.That(end.ChestTurn, Is.LessThan(-12), "and his shoulders go on through");
             Assert.That(hit.Front.z - hit.Back.z, Is.GreaterThan(0.5f), "a stride at the net");
             Assert.That(end.Hips.z, Is.GreaterThan(When(s, -0.1f).Hips.z + 0.12f), "his weight goes forward");
             Assert.That(end.Back.y, Is.GreaterThan(end.Front.y + 0.05f), "the back skate comes up behind him");
-            Assert.That(end.Blade.z, Is.GreaterThan(1.4f), "the stick finishes out at the net");
+            Assert.That(end.Blade.z, Is.GreaterThan(end.Hips.z + 0.5f), "the stick finishes out in front of him");
+            Assert.That(end.Blade.y, Is.GreaterThan(kind == ActionKind.SnapShot ? 0.8f : 1.4f), "and up");
         }
 
         [TestCase(ActionKind.SlapShot, 0)]
@@ -96,14 +97,20 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>The owner's own slap shot, on video: the stick level at his waist going back, over it to hit it, and high after.</summary>
         [Test]
-        public void ASlapShotGoesUpBehindHimAndTheFinishIsHeld()
+        public void ASlapShotGoesBackLevelAtHisWaistAndFinishesHigh()
         {
             var s = Take(ActionKind.SlapShot, 0);
-            var top = When(s, -0.25f);
-            Assert.That(top.Blade.y, Is.GreaterThan(1.7f), "above his head");
+            var (top, hit, end) = (When(s, -0.2f), When(s, 0), When(s, 0.25f));
+            Assert.That(top.Blade.y, Is.InRange(0.8f, 1.4f), "no higher than his chest");
+            Assert.That(Mathf.Abs(top.Shaft.y), Is.LessThan(0.3f), "the stick level");
             Assert.That(top.Blade.z, Is.LessThan(-0.4f), "behind him");
-            Assert.That(Vector3.Distance(When(s, 0.2f).Blade, When(s, 0.4f).Blade), Is.LessThan(0.25f), "he holds his finish");
+            Assert.That(hit.Knob.y, Is.GreaterThan(top.Knob.y + 0.03f), "his top hand comes up over the puck");
+            Assert.That(hit.Knob.x, Is.GreaterThan(hit.Hips.x + 0.15f), "and out from his body");
+            Assert.That(end.Blade.y, Is.GreaterThan(1.9f), "the blade over his head");
+            Assert.That(end.Knob.y, Is.GreaterThan(1.15f), "his hands up with it");
+            Assert.That(Vector3.Distance(end.Blade, When(s, 0.4f).Blade), Is.LessThan(0.25f), "he holds his finish");
             Assert.That(s[s.Count - 1].Blade.y, Is.LessThan(0.25f), "then the stick comes back down to the ice");
         }
 
@@ -111,32 +118,31 @@ namespace HockeyGM.Game.Tests
         [TestCase(ActionKind.SlapShot, -1)]
         [TestCase(ActionKind.OneTimer, 1)]
         [TestCase(ActionKind.OneTimer, -1)]
-        public void TheBladeStaysLevelAndHisWristsDontTurnOver(ActionKind kind, int hand)
+        public void HeDoesntTurnTheStickOverInHisHands(ActionKind kind, int hand)
         {
             var s = Take(kind, 0, hand: hand);
-            var lie = Shots.Lie * Mathf.Deg2Rad;
-            for (var k = 1; k < s.Count; k++)
+            for (var k = 4; k < s.Count; k++) // he's only just been put on the ice before that
             {
                 var (was, now) = (s[k - 1], s[k]);
-                var up = Mathf.Asin(now.Shaft.y) * Mathf.Rad2Deg;
-                var blade = Mathf.Sin(lie) * now.Toe + Mathf.Cos(lie) * now.Shaft;
-                if (up > -20 && now.At < 0.45f) Assert.That(Mathf.Abs(Mathf.Asin(blade.y)) * Mathf.Rad2Deg, Is.LessThan(8), $"the blade is level with the ice at {now.At:0.00} s");
                 // How far the blade turns about the shaft, apart from going where the shaft goes.
                 var roll = Vector3.Angle(Quaternion.FromToRotation(was.Shaft, now.Shaft) * was.Toe, now.Toe);
-                Assert.That(roll, Is.LessThan(now.At < -0.1f ? 20 : 60), $"the blade turns over at {now.At:0.00} s");
-                if (now.At > -0.08f || up < -10) continue;
-                Assert.That(-hand * blade.x, Is.GreaterThan(0.5f), $"the toe is out in front of him at {now.At:0.00} s");
-                Assert.That(now.LowOver.y, Is.GreaterThan(0), $"his low hand is over the shaft, not under it, at {now.At:0.00} s");
-                Assert.That(now.TopOver.y, Is.GreaterThan(0), $"his top hand is over the shaft at {now.At:0.00} s");
+                Assert.That(roll, Is.LessThan(now.At < -0.1f ? 20 : 45), $"the blade turns over at {now.At:0.00} s");
+                // The narrow edge his thumbs lie along stays the top one, from the ice to over his head and through to the net.
+                Assert.That(now.Toe.y, Is.GreaterThan(0), $"the stick is upside down at {now.At:0.00} s");
             }
         }
 
         [Test]
-        public void TheBackhandGoesTheOtherWay()
+        public void TheBackhandGoesTheOtherWaySideOn()
         {
             var poses = (Before: Shots.Pose(ActionKind.Backhand, -0.12f, 0), After: Shots.Pose(ActionKind.Backhand, 0.14f, 0));
-            Assert.That(poses.Before.ChestTurn, Is.LessThan(-40));
-            Assert.That(poses.After.ChestTurn, Is.GreaterThan(20));
+            // His chest is over the puck to the end: it comes round toward the net, never square to it.
+            Assert.That(poses.Before.ChestTurn, Is.LessThan(-50));
+            Assert.That(poses.After.ChestTurn, Is.InRange(-55, -25));
+            Assert.That(poses.After.Hips.z, Is.GreaterThan(poses.Before.Hips.z + 0.35f), "on to his front foot");
+            var end = Shots.Pose(ActionKind.Backhand, 0.28f, 0);
+            Assert.That(end.Blade.y - end.Hand.y, Is.GreaterThan(0.4f), "the blade goes up past his other shoulder");
+            Assert.That(end.Hand.y, Is.LessThan(1.1f), "round the top hand, still at his hip");
         }
     }
 }

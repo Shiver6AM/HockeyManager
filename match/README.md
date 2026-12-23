@@ -515,6 +515,29 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Arms that are arms (stage 15.23)
+
+The owner: "the shooting animations and stick handling look crazy". Measured in a live match, the old arms broke the rules of a body most of the time, because hands were worked back from
+the stick with nothing to say what an arm can do. All of it is drawing but the backhand: the core (see 0.28.1 below) and its recordings are as they were.
+
+- **`Runtime/Arm.cs`** holds the stick with one arm. It picks how far round the shaft the hand sits, how the shaft lies in the palm and where the elbow hangs, by what's easiest for a forearm, a wrist, an elbow and a
+  trunk in the way. It starts from where the arm just was, so it moves there and doesn't jump. The shoulder comes forward with a long reach.
+- **`ShotMotion.cs`**: wrist, snap, slap and backhand are set again from video, with the hands always a real stick's length from the blade. A one-timer goes back the way a slap shot does.
+- **Waiting for a pass** he bends lower and has the stick in nearer than the core's blade; it goes out to the core's place as the puck comes within a few metres.
+- **The grip is fixed** (the owner: "There should be no taking the hand off the stick to grab it from the other side"). The top hand has the stick fast and turns it: it's never more than 15 degrees from its place on the
+  shaft. The low hand is a loose ring that steers it: handling the puck, the stick turns 44 degrees inside it while that forearm turns 5. `Arm.Wish.Round` is each hand's side and `Give` how far it may be from there.
+  Before this a hand went up to 167 degrees round the shaft in a slap shot.
+- **The shots follow the owner's own footage** of each with a real stick: a level wind-up at the waist, the top hand pushed out and up at contact, a high finish, and a backhand that ends up past the other shoulder.
+- **Core 0.28.1**: a backhand is let go at least 0.67 m out from him (it was 0.32), which is as near as arms can make one.
+- **Arms stay out of the body.** The solver keeps the whole arm, not only the elbow, outside an oval trunk, and the poses hold the hands further ahead. `ArmCheck.cs` measures it on the drawn model: a low forearm used
+  to sink about 15 cm into him in a slap shot's wind-up. The test allows 8 cm at the forearm and 14 by the armpit, where a sleeve and a jersey always meet.
+- **The shot studio** ("Shot studio" in the main menu: `Ui/ShotStudio.cs` over `ShotDesk.cs` and `ShotRig.cs`) is for changing a shot by hand. Pick a frame, drag the dots on his hands, elbows and blade, or turn the
+  dials for his body and skates. A frame that's changed becomes a moment (a yellow diamond), and he moves smoothly from one moment to the next. A red line says when an arm goes into him or a hand can't reach.
+  One-timers use the slap shot's moments. The grip isn't there to change: it's worked out.
+- **The poses are data now**: `Resources/Players/Shots.txt`, 28 numbers a moment, named at its top and read by `ShotSheet.cs`. What the studio changes is kept in `shots.txt` in the game's own data folder
+  (`%USERPROFILE%/AppData/LocalLow/DefaultCompany/Hockey Manager`) and used in matches on that computer. To make it everybody's, copy it over `Shots.txt`. Tests always use the built-in one.
+- **`ArmTests`** holds all of it to those limits, the grip included. `ShotStudioTests` covers the studio. The findings are in `docs/hockey-motion-notes.md`, "Hands and arms".
+
 ## Closer to a real broadcast (stage 15.21, core 0.28.0)
 
 - **Faces.** Ten more ways to differ (mouth corners, folds, eye spacing and tilt, eyebrow arch, tilt and thickness...), eyebrows of his
@@ -644,7 +667,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 From the owner's fifth playtest: the shooting was "completely janked". Seen frame by frame, he stood square to the net, feet side by side, and only his arms moved, between three poses with a stop at each.
 
 - **`ShotMotion.cs`** holds each shot as a list of whole-body moments (skates, hips, chest, hands, blade), timed in seconds from when the puck leaves, with one smooth curve through them. The numbers come from
-  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, change its table.
+  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, use the shot studio (stage 15.23) or its lines in `Resources/Players/Shots.txt`.
 - **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
   Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
 - **The blade stays level** through a slap shot or one-timer (`Shots.Level`), and his palms stay over the shaft (`SkaterMotion.Held`). It used to take its angle from the way the shaft leaned, so it turned right over as the stick came up past level.
