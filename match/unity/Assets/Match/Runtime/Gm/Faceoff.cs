@@ -30,6 +30,7 @@ namespace HockeyGM.Game.Gm
             public TeamDesign Design = null!;
             public Uniform Uniform = null!;
             public string Team = "", Name = "", Number = "";
+            public Look Look = null!;
             public float Turn;
             public Task<TeamKit.Woven> Cloth = null!;
         }
@@ -46,17 +47,18 @@ namespace HockeyGM.Game.Gm
         private (Color Sky, Color Side, Color Ground)? _was;
 
         /// <param name="home">Your team is at home: it wears its home uniform, and the other its road one.</param>
-        public void Want(TeamInfo us, (string Name, string Number) ours, TeamInfo them, (string Name, string Number) theirs, bool home)
+        public void Want(TeamInfo us, (string Name, string Number, Look Look) ours, TeamInfo them, (string Name, string Number, Look Look) theirs, bool home)
         {
             var (a, b) = (Room.DesignOf(us), Room.DesignOf(them));
-            var key = $"{home} {ContractJson.Write(a)} {ours} {ContractJson.Write(b)} {theirs}";
+            static string Of((string Name, string Number, Look Look) m) => $"{m.Name} {m.Number} {m.Look.Write()}";
+            var key = $"{home} {ContractJson.Write(a)} {Of(ours)} {ContractJson.Write(b)} {Of(theirs)}";
             if (key == _key) return;
             Clear();
             _key = key;
-            Man Make(TeamInfo t, TeamDesign d, (string Name, string Number) who, bool atHome, float turn)
+            Man Make(TeamInfo t, TeamDesign d, (string Name, string Number, Look Look) who, bool atHome, float turn)
             {
                 var u = atHome ? d.Home : d.Away;
-                return new Man { Design = d, Uniform = u, Team = t.Name, Name = who.Name, Number = who.Number, Turn = turn, Cloth = Work.Run(TeamKit.Weave(new Kit(Designs.Parts, d, u, t.Name))) };
+                return new Man { Design = d, Uniform = u, Team = t.Name, Name = who.Name, Number = who.Number, Look = who.Look, Turn = turn, Cloth = Work.Run(TeamKit.Weave(new Kit(Designs.Parts, d, u, t.Name))) };
             }
             _men = new List<Man> { Make(us, a, ours, home, 30), Make(them, b, theirs, !home, -30) };
         }
@@ -80,7 +82,7 @@ namespace HockeyGM.Game.Gm
                 _figure.Root.Find("Shadow")?.gameObject.SetActive(false);
                 _figure.Track.enabled = false;
                 _kit = new TeamKit(man.Design, man.Uniform, man.Team, man.Cloth.Result);
-                _kit.Dress(_figure.Model, man.Name, man.Number, now: true);
+                _kit.Dress(_figure.Model, man.Name, man.Number, now: true, look: man.Look);
                 for (var i = 0; i < 60; i++) Pose(man, 1 / 60f);
                 _frames = 0;
                 return false;

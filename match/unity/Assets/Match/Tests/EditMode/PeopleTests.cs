@@ -57,7 +57,7 @@ namespace HockeyGM.Game.Tests
             {
                 if (model == "") continue;
                 man.Face(new Look { Beard = Look.Find(Look.Beards, name) });
-                var beard = _root.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "Beard").sharedMesh.vertices;
+                var beard = _root.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name.StartsWith("Beard")).sharedMesh.vertices;
                 // In front of his face, above the chin of the mask, none of it is further out than the mask is.
                 var chin = mask.min.y + 0.05f;
                 Assert.That(beard.Where(p => p.y > chin).Max(p => p.z), Is.LessThan(mask.max.z), name);

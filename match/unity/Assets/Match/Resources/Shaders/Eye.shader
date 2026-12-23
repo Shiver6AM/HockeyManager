@@ -59,15 +59,16 @@ Shader "HockeyGM/Eye"
             half4 Frag(Varyings i) : SV_Target
             {
                 float2 p = (i.uv - 0.5) * 2 - _Gaze.xy;
+                half3 own = lerp(dot(_BaseColor.rgb, half3(0.3, 0.59, 0.11)).xxx, _BaseColor.rgb, 0.68) * 0.8;
                 float r = length(p), a = atan2(p.y, p.x), edge = fwidth(r) + 0.012;
                 const float IRIS = 0.485;
                 float k = r / IRIS;
                 float fibres = 0.55 * Fibre(a + 0.10 * sin(k * 9), 46) + 0.45 * Fibre(a + 3, 97);
-                float3 iris = _BaseColor.rgb * (0.45 + 0.95 * fibres * smoothstep(0.35, 0.7, k));
+                float3 iris = own * (0.45 + 0.95 * fibres * smoothstep(0.35, 0.7, k));
                 iris = lerp(iris, iris * float3(1.5, 1.15, 0.65), smoothstep(0.72, 0.42, k) * 0.7);
                 iris *= 1 - 0.80 * smoothstep(0.80, 1.0, k);
                 iris *= smoothstep(_Pupil / IRIS - 0.02, _Pupil / IRIS + 0.05, k);
-                float3 white = lerp(float3(0.56, 0.52, 0.48), float3(0.48, 0.28, 0.24), saturate(pow(abs(i.uv.x - 0.5) * 2, 3) * 0.8));
+                float3 white = lerp(float3(0.40, 0.365, 0.34), float3(0.35, 0.21, 0.18), saturate(pow(abs(i.uv.x - 0.5) * 2, 3) * 0.8));
                 white *= 0.94 + 0.06 * Fibre(a * 3, 60);
                 Seen s;
                 s.iris = 1 - smoothstep(IRIS - edge, IRIS + edge, r);

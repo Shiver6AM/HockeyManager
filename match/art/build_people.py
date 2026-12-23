@@ -182,9 +182,9 @@ def head_mesh(out):
     p = p.reshape(-1, 3) * 1000
     # Keep more of it where it matters: eyes, nose, mouth, ears; less over the top and down the neck.
     q = [p[:, k] for k in range(3)]
-    care = .10 + .9 * np.maximum.reduce([H.gauss(q, (32, 84, 0), (20, 22, 13)), H.gauss(q, (0, 104, -38), (22, 26, 20)), H.gauss(q, (0, 94, -73), (34, 26, 15)), .75 * H.gauss(q, (82, -16, -18), (20, 26, 40))])
+    care = .17 + .83 * np.maximum.reduce([H.gauss(q, (32, 84, 0), (20, 22, 13)), H.gauss(q, (0, 104, -38), (22, 26, 20)), H.gauss(q, (0, 94, -73), (34, 26, 15)), .75 * H.gauss(q, (82, -16, -18), (20, 26, 40))])
     care = np.maximum(care, .30 * H.gauss(q, (0, 70, -50), (75, 60, 75), False))
-    for name, size in (("Head", 13000), ("HeadFar", 1300)):
+    for name, size in (("Head", 20000), ("HeadFar", 1300)):
         o = fine.copy()
         o.data = fine.data.copy()
         bpy.context.scene.collection.objects.link(o)
@@ -394,7 +394,7 @@ def grow(p, way, length, steps, rng, hang=0.0, lift=0.0, stiff=.6, comb=None, cu
     return at
 
 
-def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.35, roll=30, tint=0.0, loose=.25):
+def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.35, roll=30, loose=.25):
     """Strands as ribbons lying along the head, each with a lock of hairs from one column of the picture."""
     n, m, _ = strands.shape
     width = np.broadcast_to(width, n)
@@ -421,7 +421,7 @@ def ribbons(name, out, strands, width, rng, columns=(0, 4), shapes=None, thin=.3
     depth = Near.far(flat).reshape(n, m)
     outside = np.clip(depth / np.maximum(np.percentile(depth, 80), 1.5), 0, 1)
     shade = .35 + .65 * outside ** .7
-    c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.full((n, m), tint)], -1)
+    c = np.stack([np.broadcast_to(rng.uniform(0, 1, n)[:, None], (n, m)), np.broadcast_to(v, (n, m)), shade, np.broadcast_to(np.clip(np.linalg.norm(np.diff(strands, axis=1), axis=-1).sum(1) / 400, .01, 1)[:, None], (n, m))], -1)  # the last: how long it is
     c = np.repeat(c[:, :, None], 2, 2).reshape(-1, 4)
     along = np.repeat(d[:, :, None], 2, 2).reshape(-1, 3)
     i = (np.arange(n)[:, None] * m + np.arange(m - 1)[None]).ravel() * 2
@@ -525,7 +525,7 @@ def hair_and_beards(out):
     def any_way(p, t):
         return unit(p - np.array([0, -8, 10])) * .55
 
-    later(style, "Crop", 1, 4200, lambda a, p: 9 + 11 * H.step(30, 85, p[:, 2]), 3, 4.2, comb=crop, columns=(6, 8), up=1.1, stiff=.8, clear=.6, lie=5, frizz=.15, roll=45, thin=.3)
+    later(style, "Crop", 1, 6800, lambda a, p: 8 + 12 * H.step(30, 85, p[:, 2]), 4, 4.4, comb=crop, columns=(4, 6), up=.55, stiff=.7, clear=.6, lie=5, frizz=.18, roll=40, thin=.3)
     later(style, "Swept", 2, 2300, lambda a, p: 24 + 46 * H.step(30, 85, p[:, 2]), 6, 8.0, comb=swept, up=.8, stiff=.75, hang=.05, clear=.8, lie=11, clump=.25, frizz=.10)
     later(style, "Flow", 3, 2000, lambda a, p: 78 + 70 * H.step(-40, 80, p[:, 2]) + 20 * H.step(100, 150, a), 11, 10.0, comb=wings, up=.55, stiff=.85, hang=.25, clear=1, lie=13, clump=.30, curl=(3.5, 95), frizz=.05)
     later(style, "Long", 4, 1900, lambda a, p: 230 + 80 * H.step(-40, 80, p[:, 2]), 16, 12.0, comb=fall, up=.5, stiff=.9, hang=.65, clear=1, lie=15, clump=.30, curl=(4, 130), frizz=.05)
@@ -568,7 +568,7 @@ def hair_and_beards(out):
     only_lip = lambda p: lip(p) * 1.0
     goat = lambda p: np.maximum(lip(p), H.step(30, 22, np.abs(p[:, 0])) * (p[:, 1] > 55)) * 1.0
     chops = lambda p: np.maximum(H.step(26, 34, np.abs(p[:, 0])), 0) * H.step(-118, -100, p[:, 2])
-    later(face_hair, "Short", 11, 4600, lambda p: 6 + 5 * chin(p), 2, 3.6, hang=.3, curl=(0, 40), lie=2, clump=0, roll=55, thin=.3, columns=(6, 8))
+    later(face_hair, "Short", 11, 6500, lambda p: 6 + 5 * chin(p), 3, 3.4, hang=.3, curl=(0, 40), lie=2, clump=0, roll=45, thin=.3, columns=(4, 6))
     later(face_hair, "Full", 12, 4200, lambda p: 15 + 24 * chin(p), 5, 5.4, columns=(5, 8), lie=7)
     later(face_hair, "Big", 13, 2500, lambda p: 32 + 78 * chin(p), 9, 9.0, lie=16, curl=(3, 55), frizz=.13, forward=.35, gather=.30)
     later(face_hair, "Mountain", 14, 2700, lambda p: 52 + 175 * chin(p), 13, 12.0, lie=26, curl=(5, 75), frizz=.15, hang=.65, forward=.45, clump=.30, gather=.42)
@@ -594,18 +594,18 @@ def hair_and_beards(out):
     lashes = []
     for m in (1, -1):
         for upper_ in (True, False):
-            for u in np.linspace(-.90, .97, 36 if upper_ else 18):
+            for u in np.linspace(-.90, .97, 44 if upper_ else 22):
                 x = H.EYE[0] + .6 + 15.2 * u
                 up, dn, _ = H.lid_lines(np.array([x]), H.Face())
                 z = (up if upper_ else dn)[0]
                 r = H.BALL + 1.7
                 y = H.EYE[1] + math.sqrt(max(0, r * r - (x - H.EYE[0]) ** 2 - z * z))
-                l = (5.6 if upper_ else 3.0) * (.75 + .25 * u)
+                l = (5.4 if upper_ else 2.2) * (.75 + .25 * u)
                 k = rng.normal(0, .12)
                 rise = 1 if upper_ else -1
                 pts = [(x, y, z), (x + l * .22 * (u + k), y + l * .50, z - rise * l * .02), (x + l * .42 * (u + k), y + l * .82, z + rise * l * .24), (x + l * .55 * (u + k), y + l * .92, z + rise * l * .52)]
                 lashes.append([(m * a, b, c) for a, b, c in pts])
-    ribbons("Lashes", out, np.array(lashes, f32), .9, rng, (6, 8), shapes=[k for k in H.SHAPES], thin=.7, roll=5)
+    ribbons("Lashes", out, np.array(lashes, f32), np.tile(np.repeat([.75, .35], [44, 22]), 2), rng, (6, 8), shapes=[k for k in H.SHAPES], thin=.7, roll=5)
     for w in waiting:
         w.result()
     print("hair", round(time.time() - t0, 1), "s")

@@ -1,7 +1,9 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using HockeyGM.Match.Contract;
 
 namespace HockeyGM.Match.Design
 {
@@ -20,7 +22,7 @@ namespace HockeyGM.Match.Design
         public static readonly (string Name, string Hex)[] HairColours =
         {
             ("Black", "#120E0C"), ("Espresso", "#22170F"), ("Dark brown", "#35241A"), ("Brown", "#4D3524"), ("Light brown", "#6E5138"),
-            ("Dirty blond", "#8F7149"), ("Blond", "#B89560"), ("Auburn", "#5A2A18"), ("Ginger", "#96481F"), ("Grey", "#7C7874"), ("White", "#C9C5BE"),
+            ("Dirty blond", "#8C6A45"), ("Blond", "#B88C5C"), ("Auburn", "#5A2A18"), ("Ginger", "#96481F"), ("Grey", "#7C7874"), ("White", "#C9C5BE"),
         };
         public static readonly (string Name, string Hex)[] EyeColours =
         {
@@ -52,6 +54,38 @@ namespace HockeyGM.Match.Design
         public double Grey { get; set; }
         /// <summary>One number for each of <see cref="Shapes"/>.</summary>
         public double[] Face { get; set; } = new double[Shapes.Length];
+
+        public Look Copy() => new Look { Skin = Skin, Hair = Hair, HairColour = HairColour, Beard = Beard, BeardColour = BeardColour, Eyes = Eyes, Grey = Grey, Face = (double[])Face.Clone() };
+
+        /// <summary>
+        /// In a line of text, to keep with the player: "1:" and then the numbers, in hundredths where they're parts of one. (So the
+        /// lists above can be added to at their ends, but not put in another order.)
+        /// </summary>
+        public string Write() => "1:" + string.Join(",", new[] { Skin, Hair, HairColour, Beard, BeardColour, Eyes, (int)Math.Round(Grey * 100) }.Concat(Face.Select(f => (int)Math.Round(f * 100))).Select(n => n.ToString(CultureInfo.InvariantCulture)));
+
+        /// <summary>One that was written down, or null if it isn't a look. Numbers past the ends of the lists are brought back inside them.</summary>
+        public static Look? Read(string? text)
+        {
+            if (text == null || text.Length > 200 || !text.StartsWith("1:", StringComparison.Ordinal)) return null;
+            var n = new List<int>();
+            foreach (var part in text.Substring(2).Split(','))
+            {
+                if (!int.TryParse(part, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k)) return null;
+                n.Add(k);
+            }
+            if (n.Count < 7) return null;
+            static int In(int k, int count) => Math.Clamp(k, 0, count - 1);
+            var look = new Look
+            {
+                Skin = In(n[0], Skins.Length), Hair = In(n[1], Hairs.Length), HairColour = In(n[2], HairColours.Length), Beard = In(n[3], Beards.Length), BeardColour = In(n[4], HairColours.Length),
+                Eyes = In(n[5], EyeColours.Length), Grey = Math.Clamp(n[6], 0, 100) / 100.0,
+            };
+            for (var i = 0; i < Shapes.Length && i + 7 < n.Count; i++) look.Face[i] = Math.Clamp(n[i + 7], -100, 100) / 100.0;
+            return look;
+        }
+
+        /// <summary>What a player looks like: as somebody chose, or as it follows from who he is.</summary>
+        public static Look Of(PlayerSetup p) => Read(p.Look) ?? Of(p.Id, p.Age);
 
         /// <summary>Which hair, beard and so on by the name the game shows.</summary>
         public static int Find((string Name, string)[] list, string name)

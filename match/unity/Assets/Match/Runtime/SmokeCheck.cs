@@ -236,6 +236,32 @@ namespace HockeyGM.Game
             yield return Picture("pad-controls");
             yield return Tap(GamepadButton.East);
             Expect(_ui.Screens.Open == Screens.Page.Main && Focused == "Controls", $"B to go back to where it was (it's on {Focused})");
+            // The team editor: pick the logo's top layer up, move it, put it down, take it back, and leave.
+            yield return Choose("Design a team", GamepadButton.DpadUp);
+            var studio = _ui.Screens.Studio;
+            Expect(studio != null, "the team editor, by gamepad");
+            if (studio != null)
+            {
+                yield return Tap(GamepadButton.LeftShoulder);
+                yield return Tap(GamepadButton.LeftShoulder);
+                yield return Tap(GamepadButton.South);
+                Expect(studio.Holding, "a layer to be picked up");
+                var top = studio.Design.Logo[studio.Design.Logo.Count - 1];
+                var x = top.X;
+                InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = new Vector2(1, 0) });
+                yield return new WaitForSeconds(0.4f);
+                InputSystem.QueueStateEvent(_pad, new GamepadState());
+                yield return null;
+                yield return null;
+                Expect(top.X > x + 3, $"the stick to move it (from {x} to {top.X})");
+                yield return Picture("pad-design");
+                yield return Tap(GamepadButton.East);
+                Expect(!studio.Holding && _ui.Screens.Studio == studio, "B to put it down first");
+                yield return Tap(GamepadButton.West);
+                Expect(Math.Abs(studio.Design.Logo[studio.Design.Logo.Count - 1].X - x) < 0.01, "X to undo it");
+                yield return Tap(GamepadButton.East);
+                Expect(_ui.Screens.Open == Screens.Page.Main, "B to leave the team editor");
+            }
             yield return Choose("Play a game", GamepadButton.DpadUp);
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup, by gamepad");
             for (var n = 0; n < 8 && !Focused.EndsWith(" min"); n++) yield return Tap(GamepadButton.DpadUp);
@@ -373,7 +399,7 @@ namespace HockeyGM.Game
             var l = studio.Design.Logo[0];
             Expect(l.X == 50 && Math.Abs(l.Y - 62) < 1.5, $"the shield to move down the middle (it's at {l.X}, {l.Y})");
             l.Bend = 70;
-            yield return Click("Fade");
+            yield return Click("Fill Fade");
             yield return Click("Shape");
             yield return Click("Wolf head");
             yield return Click("Letters");
@@ -418,13 +444,34 @@ namespace HockeyGM.Game
             yield return Picture("design-mixer");
             // Drag a slider and look for the longest frame: painting must not hold the editor up.
             yield return Click("Jersey stripes");
-            yield return Drag(_ui.Root.Q<Slider>(), new Vector2(0.1f, 0.5f), new Vector2(0.6f, 0.5f));
+            yield return Drag(_ui.Root.Q(className: "studio").Q<Dial>().Q(className: "dial-track"), new Vector2(0.1f, 0.5f), new Vector2(0.6f, 0.5f));
             for (var t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
             {
                 yield return null;
                 _slowest = Mathf.Max(_slowest, Time.unscaledDeltaTime * 1000);
             }
+            // And one of the men who wear it.
+            yield return Click("Players");
+            var man = _ui.Root.Query<Button>(className: "man").ToList();
+            Expect(man.Count > 15, "the team's players in the editor");
+            if (man.Count > 1) yield return Click(man[1].name);
+            var looks = _ui.Root.Q<LookEditor>();
+            Expect(looks != null, "a player's looks");
+            var chosen = "";
+            if (looks != null)
+            {
+                foreach (LookEditor.Tab tab in Enum.GetValues(typeof(LookEditor.Tab)))
+                {
+                    looks.Show(tab);
+                    yield return new WaitForSeconds(1.2f); // (the small pictures are taken one at a time)
+                    yield return Picture("design-looks-" + tab.ToString().ToLowerInvariant());
+                }
+                yield return Click("Randomize");
+                chosen = looks.Look.Write();
+                yield return Picture("design-looks-random");
+            }
             yield return Click("Done");
+            Expect(Teams.Load().All.Single(t => t.Abbr == "REG").Players.Any(p => p.Look == chosen), "the look to be kept");
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the team editor");
             Expect(Designs.Saved("REG")?.Logo.Count == 3, "the design to be kept");
         }

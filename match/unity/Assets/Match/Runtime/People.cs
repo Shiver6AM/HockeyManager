@@ -236,18 +236,20 @@ namespace HockeyGM.Game
                 far.Add(Part("Eyeballs far", "Eyes", false, _eyes));
                 near.Add(Part("Brows", "Brows", false, _beard));
                 near.Add(Part("Lashes", "Lashes", false, _lashes));
-                void Grown(string slot, string model, Material m)
+                // Each haircut and beard is drawn by its own: one that changed its mesh could be asked for a picture before the engine had caught up.
+                void Grown(string model, Material m)
                 {
                     if (model == "" || !Has(model)) return;
-                    near.Add(Part(slot, model, false, m));
-                    far.Add(Part(slot + " far", model, true, m));
+                    near.Add(Part(model, model, false, m));
+                    far.Add(Part(model + " far", model, true, m));
                 }
                 var (hair, beard) = (Design(Match.Design.Look.Hairs, look.Hair), Design(Match.Design.Look.Beards, look.Beard));
-                if (hair != "") Grown("Hair", "Hair" + hair + (hat == Hat.None ? "" : hat.ToString()), _hair);
-                if (beard != "") Grown("Beard", "Beard" + beard + (hat == Hat.Mask ? "Mask" : ""), _beard);
+                if (hair != "") Grown("Hair" + hair + (hat == Hat.None ? "" : hat.ToString()), _hair);
+                if (beard != "") Grown("Beard" + beard + (hat == Hat.Mask ? "Mask" : ""), _beard);
                 foreach (var (slot, r) in _parts) if (!keep.Contains(slot)) r.gameObject.SetActive(false);
-                foreach (var r in _parts.Values)
+                foreach (var (slot, r) in _parts)
                 {
+                    if (!keep.Contains(slot)) continue;
                     // A shadow from each hair would cost more than it shows.
                     r.shadowCastingMode = r.name is "Brows" or "Lashes" or "Eyeballs" or "Eyeballs far" ? ShadowCastingMode.Off : ShadowCastingMode.On;
                     if (r.sharedMesh.blendShapeCount == 0) continue;
@@ -275,8 +277,8 @@ namespace HockeyGM.Game
                 _skin.SetColor("_HairColour", top);
                 _skin.SetColor("_BeardColour", face);
                 // Under a beard the skin is hidden by it; clean shaven, a dark man still has a shadow.
-                _skin.SetFloat("_Stubble", beard != "" ? 0.9f : look.Beard switch { 0 => 0.10f + 0.12f * (1 - top.grayscale), 1 => 0.42f, _ => 0.85f });
-                _skin.SetFloat("_Scalp", hair != "" ? 0.92f : look.Hair == 0 ? 0.22f : 0.80f);
+                _skin.SetFloat("_Stubble", beard is "Short" or "Full" or "Big" or "Mountain" ? 2.4f : beard != "" ? 0.35f : look.Beard switch { 0 => 0.10f + 0.12f * (1 - top.grayscale), 1 => 0.42f, _ => 1.35f * (1 - 0.6f * face.grayscale) });
+                _skin.SetFloat("_Scalp", hair != "" ? 0.92f : look.Hair == 0 ? 0.22f : 0.80f * (1 - 0.45f * top.grayscale));
                 _skin.SetFloat("_Brows", 0.75f);
                 Color.RGBToHSV(top, out _, out _, out var bright);
                 foreach (var (m, c) in new[] { (_hair, top), (_beard, face) })
@@ -287,6 +289,9 @@ namespace HockeyGM.Game
                 }
                 _eyes.SetColor("_BaseColor", Pick(Match.Design.Look.EyeColours, look.Eyes));
             }
+
+            /// <summary>How much he shines with it: 0 fresh from the shower, 1 deep in the third.</summary>
+            public void Sweat(float how) => _skin.SetFloat("_Sweat", how);
 
             /// <summary>His lids: 0 open, 1 shut.</summary>
             public void Blink(float shut)

@@ -40,6 +40,7 @@ namespace HockeyGM.Game
                     if (t.All.Any(o => o.Abbr == team.Abbr)) continue;
                     t.All.Add(team);
                     Designs.Wear(team);
+                    Looks.Wear(team);
                     t._where.Add((t._files.Count - 1, home));
                 }
             }
@@ -80,6 +81,7 @@ namespace HockeyGM.Game
             {
                 var t = Fresh(i);
                 Designs.Wear(t);
+                Looks.Wear(t);
                 t.BackToBack = false;
                 return t;
             }

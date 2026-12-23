@@ -23,9 +23,10 @@ namespace HockeyGM.Game
             Home,
             Away,
             Third,
+            Players,
         }
 
-        private static readonly string[] TabNames = { "Logo", "Second logo", "Home", "Away", "Third" };
+        private static readonly string[] TabNames = { "Logo", "Second logo", "Home", "Away", "Third", "Players" };
         /// <summary>Paint the player this long after the last change (seconds).</summary>
         private const float Settle = 0.12f;
 
@@ -51,6 +52,7 @@ namespace HockeyGM.Game
         private TeamSetup Team => _teams.All[_team];
         private Uniform Kit => _tab == Tab.Away ? _design.Away : _tab == Tab.Third ? _design.Third : _design.Home;
         private bool OnLogo => _tab <= Tab.Alternate;
+        private bool OnKit => _tab > Tab.Alternate && _tab < Tab.Players;
 
         /// <summary>What's being designed now.</summary>
         public TeamDesign Design => _design;
@@ -65,15 +67,16 @@ namespace HockeyGM.Game
             var middle = _root.Box("studio-middle");
             _left = middle.Box("studio-left");
             _centre = middle.Box("studio-centre");
-            _right = middle.Add(new ScrollView(ScrollViewMode.Vertical), "studio-right");
+            _right = middle.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "studio-right");
             var foot = _root.Box("studio-foot");
             _palette = foot.Box("palette");
             _status = foot.Text("", "studio-status");
-            _undo = foot.Press("Undo", () => Restore(_history.Undo()), "small-button");
-            _redo = foot.Press("Redo", () => Restore(_history.Redo()), "small-button");
-            foot.Press("Copy code", CopyCode, "small-button");
-            foot.Press("Paste code", PasteCode, "small-button");
-            foot.Press("Start over", StartOver, "small-button");
+            var tools = foot.Box("studio-tools");
+            _undo = tools.Press("Undo", () => Restore(_history.Undo()), "small-button");
+            _redo = tools.Press("Redo", () => Restore(_history.Redo()), "small-button");
+            tools.Press("Copy code", CopyCode, "small-button");
+            tools.Press("Paste code", PasteCode, "small-button");
+            tools.Press("Start over", StartOver, "small-button");
             foot.Press("Done", done, "small-button main first");
             _mixer = _root.Box("mixer");
             _mixer.pickingMode = PickingMode.Position;
@@ -105,7 +108,9 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Everything again: another team, another tab, or a step back.</summary>
-        private void Draw()
+        private void Draw() => Kept(DrawAll);
+
+        private void DrawAll()
         {
             _artist = new Artist(Designs.Parts, _design.Palette);
             CloseMixer();
@@ -131,6 +136,7 @@ namespace HockeyGM.Game
         public void Show(Tab tab)
         {
             _tab = tab;
+            _said = ""; // (it was about the last one)
             _bench = null;
             if (tab == Tab.Alternate && _design.Alt == null)
             {
@@ -151,24 +157,33 @@ namespace HockeyGM.Game
         }
 
         /// <summary>The left list, the middle and the right-hand side for this tab.</summary>
-        private void DrawWork()
+        private void DrawWork() => Kept(Work_);
+
+        private void Work_()
         {
+            KeepLooks();
+            _root.EnableInClassList("players", _tab == Tab.Players);
+            _right.Show(_tab != Tab.Players);
             _left.Clear();
             _centre.Clear();
             _canvas = null;
+            _layers = null;
             if (OnLogo) DrawLogo();
+            else if (_tab == Tab.Players) DrawPlayers();
             else DrawKit();
             DrawSide();
         }
 
         /// <summary>The controls for what's picked.</summary>
-        private void DrawSide()
+        private void DrawSide() => Kept(Side_);
+
+        private void Side_()
         {
             var at = _right.scrollOffset;
             _right.contentContainer.Clear();
             _slides.Clear();
             if (_canvas != null) LayerSide(_right.contentContainer);
-            else KitSide(_right.contentContainer);
+            else if (OnKit) KitSide(_right.contentContainer);
             _right.scrollOffset = at;
             if (_canvas != null) DrawLayers();
         }
@@ -256,6 +271,7 @@ namespace HockeyGM.Game
         /// <summary>Save if anything was changed.</summary>
         public void Keep()
         {
+            KeepLooks();
             if (!_history.Changed) return;
             var errors = KitCheck.Errors(_design, Designs.Parts);
             if (errors.Count > 0)
@@ -276,11 +292,12 @@ namespace HockeyGM.Game
         public void Update(float dt)
         {
             _canvas?.Tick();
-            if (_stage != null && !OnLogo) _stage.Step(dt);
+            _looks?.Tick(dt);
+            if (_stage != null && OnKit) _stage.Step(dt);
             if (!_stale || (_wait -= dt) > 0) return;
             _stale = false;
             _history.Pause();
-            if (!OnLogo) _stage?.Wear(_design, Kit, Team.Name);
+            if (OnKit) _stage?.Wear(_design, Kit, Team.Name);
             _status.text = Warning();
             _status.EnableInClassList("warn", _status.text != _said);
         }
@@ -289,7 +306,7 @@ namespace HockeyGM.Game
         {
             var errors = KitCheck.Errors(_design, Designs.Parts);
             if (errors.Count > 0) return $"This can't be saved yet. {errors[0]}.";
-            if (OnLogo) return _said;
+            if (!OnKit) return _said;
             if (!KitCheck.NumberReads(Designs.Parts, _design, Kit)) return "The number is hard to read on this jersey, so it'll be white or black in a game.";
             if (_tab != Tab.Third && Tone.Apart(KitCheck.FromAfar(Designs.Parts, _design, _design.Home), KitCheck.FromAfar(Designs.Parts, _design, _design.Away)) < KitCheck.TooClose)
                 return "Home and away look alike. One of them should be light and the other dark.";
@@ -333,6 +350,7 @@ namespace HockeyGM.Game
             var open = _mixer.childCount > 0 && _mixer.ClassListContains("schemes");
             CloseMixer();
             if (open) return;
+            _opener = "Schemes";
             _mixer.Show(true);
             _mixer.AddToClassList("schemes");
             _mixer.Text("COLOUR SCHEMES", "section first");
@@ -352,6 +370,7 @@ namespace HockeyGM.Game
                 foreach (var c in s.Colors) chips.Box("scheme-chip").style.backgroundColor = Shapes.Parse(c, Color.gray);
                 b.Text(s.Name, "scheme-name");
             }
+            if (Device.Pad) list.Q<Button>()?.Focus();
         }
     }
 }

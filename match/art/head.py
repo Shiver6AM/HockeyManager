@@ -129,10 +129,10 @@ def face_front(p, f):
     Z = [-126, -119, -112, -104, -94, -84, -72, -58, -44, -30, -14, 0, 14, 26, 40, 56, 74, 92, 106, 116]
     front = along(zz, Z, [58, 74, 85, 90.5, 88.5, 89.5, 93, 94, 90, 86.5, 84.5, 84.5, 88, 92.0, 92.5, 88.5, 79, 62, 44, 34])
     front = front + f.chin * bump((zz + 106) / 24)
-    side = along(zz, Z, [18, 27, 34, 41, 48, 53, 58, 62, 64.8, 67, 68, 68, 67.5, 67, 66.5, 64.5, 58, 45, 31, 22])
+    side = along(zz, Z, [15, 22, 28.5, 35.5, 43, 49.5, 56, 61, 64.8, 67, 68, 68, 67.5, 67, 66.5, 64.5, 58, 45, 31, 22])
     side = side * f.wide + (f.jaw - 1) * 60 * bump((zz + 82) / 46) + f.full * bump((zz + 66) / 50)
     back = along(zz, Z, [22, 20, 17, 14, 11, 9, 7, 6, 5, 4, 4, 4, 4, 2, 0, -2, -3, -3, -3, -3])
-    n = along(zz, Z, [2.0, 2.0, 2.05, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.15, 2.2, 2.3, 2.4, 2.45, 2.4, 2.3, 2.15, 2.05, 2.0])
+    n = along(zz, Z, [2.0, 2.0, 2.05, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.1, 2.15, 2.2, 2.22, 2.25, 2.25, 2.25, 2.2, 2.1, 2.05, 2.0])
     u, v = np.abs(x) / side, np.maximum(y - back, 0) / (front - back)
     r = (u ** n + v ** n + 1e-9) ** (1 / n)
     # How far off, roughly: along the way out, less for how steeply the slices change.
@@ -144,8 +144,8 @@ def face_front(p, f):
 def ear(p, f):
     """Its own shape, then stood off the side of the head and tipped back."""
     x, y, z = p
-    out = np.radians(24 * f.ears + 4)
-    x0, y0, z0 = 71.5 * f.wide, -5.0, -20.0
+    out = np.radians(18 * f.ears + 3)
+    x0, y0, z0 = 71.0 * f.wide, -5.0, -17.0
     a, b, c = x - x0, y - y0, z - z0
     t = np.radians(-9)
     b, c = np.cos(t) * b + np.sin(t) * c, -np.sin(t) * b + np.cos(t) * c
@@ -155,7 +155,7 @@ def ear(p, f):
     plate = ellipsoid(q, (13, 1.0, 3), (17.5, 2.6, 27))
     rim = rope(q, [(3, .5, 6, 2.2), (0.5, 2.6, 16, 2.6), (6, 4.2, 28.5, 3.0), (17, 5.2, 31.5, 3.2), (27, 5.4, 22, 3.2), (29.5, 5.0, 8, 2.9), (26, 4.2, -8, 2.6), (19, 3.2, -20, 2.8)], 22)
     inner = rope(q, [(12, 3.0, 22, 1.6), (19, 4.6, 14, 2.6), (20.5, 5.4, 2, 2.9), (16.5, 5.2, -10, 2.8), (10.5, 5.0, -14.5, 2.9)], 14)
-    lobe = ellipsoid(q, (10.5, 2.6, -25), (8.4, 3.4, 9.5))
+    lobe = ellipsoid(q, (10.0, 2.4, -22.5), (7.8, 3.2, 8.0))
     tragus = ellipsoid(q, (1.0, 4.4, -5), (3.4, 2.7, 5.6))
     d = smooth_min(plate, rim, 2.0)
     d = smooth_min(d, inner, 2.4)
@@ -171,8 +171,8 @@ def lid_lines(x, f):
     """The upper and lower edges of the opening of the eye, by how far out from the middle of the ball."""
     u = np.clip((x - EYE[0] - .6) / 15.2, -1, 1)  # -1 the inner corner, 1 the outer
     tilt = 1.3 * u
-    up = 4.7 * f.lids * np.maximum(1 - np.abs(u + .08) ** 2.3, 0) ** .82
-    down = -4.4 * np.maximum(1 - np.abs(u - .12) ** 2.5, 0) ** .9
+    up = 4.2 * f.lids * np.maximum(1 - np.abs(u + .08) ** 2.3, 0) ** .82
+    down = -4.2 * np.maximum(1 - np.abs(u - .12) ** 2.5, 0) ** .9
     return up + tilt, down + tilt, u
 
 
@@ -192,18 +192,19 @@ def head(p, f=Face(), eyes=True, parts=None):
     d = smooth_min(d, ellipsoid(q, (0, 40, -112), (34, 34, 10)), 14) if f.full > 2 else d
     low = f.long
     # temples, a little hollow; the line the jaw makes; the hollow under the cheekbone
-    d = smooth_max(d, -ellipsoid(q, (86 * f.wide, 62, 26), (21, 42, 36)), 20)
-    d = smooth_min(d, rod(q, (50 * f.wide * f.jaw, 12, -68), (30 * f.jaw, 58, -100 - low), 8, 9), 22)
+    d = smooth_max(d, -ellipsoid(q, (88 * f.wide, 62, 26), (21, 44, 40)), 28)
+    d = smooth_min(d, rod(q, (51 * f.wide * f.jaw, 10, -66), (25 * f.jaw, 63, -101 - low), 7, 8), 22)
+    d = smooth_min(d, rod(q, (57 * f.wide, 10, -24), (50.5 * f.wide * f.jaw, 12, -68), 7, 7), 20)  # and the muscle up from its corner
     d = smooth_min(d, rope(q, [(36 * f.wide, 70, -27, 7 * f.cheek), (49 * f.wide, 57.5, -22, 7.5 * f.cheek), (59 * f.wide, 38, -18, 6), (63 * f.wide, 16, -17, 5)], 10), 16)
-    d = smooth_max(d, -ellipsoid(q, (90 * f.wide, 74, -54), (28 - f.full, 46, 36)), 26)
+    d = smooth_max(d, -ellipsoid(q, (95 * f.wide, 72, -60), (28 - f.full, 50, 40)), 30)
     # the brow, heavier over the outside of the eye
-    d = smooth_min(d, rope(q, [(4, 86.0, 17, 6.0), (17, 86.5, 19, 6.5 * f.brow), (32, 82.5, 21.5, 6.6 * f.brow), (44, 72.5, 18, 5.6 * f.brow), (49.5, 63, 10, 4.0)], 12), 9)
+    d = smooth_min(d, rope(q, [(4, 86.0, 15.5, 6.0), (17, 87.0, 17, 6.6 * f.brow), (32, 83.5, 18.5, 6.8 * f.brow), (44, 73.5, 15.5, 5.8 * f.brow), (50, 63.5, 7, 4.2)], 12), 9)
     # the sockets
     d = smooth_max(d, -ellipsoid(q, (31, 94, 3), (18.5, 15.5 + f.deep, 12.0)), 9)
     d = smooth_max(d, -ellipsoid(q, (17.5, 92, 3), (6.5, 9.5, 10)), 7)
     # the soft of the cheek, and the muscle round the mouth: the fold from the nose runs where they meet
-    cheeks = ellipsoid(q, (34, 62, -39), (23, 23, 25), ("y", -18))
-    d = smooth_min(d, cheeks, 16)
+    cheeks = ellipsoid(q, (33, 61, -37), (24, 22.5, 26), ("y", -18))
+    d = smooth_min(d, cheeks, 18)
     # and the flat of the cheek from there back to the corner of the jaw
     d = smooth_min(d, rod(q, (43, 50, -44), (42.5 * f.wide, 22, -72), 9.5, 9.5), 20)
     muzzle = ellipsoid(q, (0, 60, -70 - low * .6), (39, 33.5, 27))
@@ -219,29 +220,29 @@ def head(p, f=Face(), eyes=True, parts=None):
     tip = 84 + 23 * s
     ridge = [(0, 83.5, 14, 4.6), (0, 86.0 + 1.5 * s, 3, 5.0), (0, 84 + 11 * s + f.bridge, -12, 5.6), (0, 84 + 17.5 * s + f.bridge * .4, -24 - nl * .6, 6.4), (0, tip - 2.5, -35 - nl, 7.6)]
     nose = rope(n, ridge, 14)
-    nose = smooth_min(nose, rod(n, (7.5, 82, -12), (10 * w, 88, -36 - nl), 5.0, 7.0), 9)  # its sides
+    nose = smooth_min(nose, rod(n, (8.0, 80.5, -8), (11.5 * w, 86.5, -37 - nl), 6.0, 8.6), 10)  # its sides
     nose = smooth_min(nose, rod(n, (0, 78, 4), (0, 92, -38 - nl), 7.0, 10.5 * w), 6)
-    ball = ellipsoid(n, (3.0, tip, -38.5 - nl), (7.6 * w, 8.0, 7.8))
-    nose = smooth_min(nose, ball, 6)
-    wing = ellipsoid(n, (12.4 * w, 94.0, -42 - nl), (6.1, 10.2, 7.6), ("z", 16))
-    nose = smooth_min(nose, wing, 3.0)
+    ball = ellipsoid(n, (3.2, tip - .6, -38.0 - nl), (8.2 * w, 8.0, 7.8))
+    nose = smooth_min(nose, ball, 8)
+    wing = ellipsoid(n, (12.0 * w, 94.0, -42.5 - nl), (5.8, 10.4, 7.0), ("z", 16))
+    nose = smooth_min(nose, wing, 5.0)
     nose = smooth_min(nose, rod(n, (0, tip + 1, -44 - nl), (0, 92, -52 - nl * .5), 3.4, 4.0), 3.5)
-    d = smooth_min(d, nose, 4.2)
+    d = smooth_min(d, nose, 6.5)
     hole = ellipsoid(n, (7.0 * w, 98.0 + 3 * (s - 1), -49.5 - nl), (3.3, 6.0, 5.6), ("z", 20))
     d = smooth_max(d, -hole, 1.6)
 
     # ---- the mouth
-    m = f.mouth * 1.10
+    m = f.mouth * 1.0
     zl = -72.5 - low * .5
     d = smooth_max(d, -rod(q, (0, 101.6, -54 - nl * .5), (0, 100.0, zl + 9.5), 2.3, 3.2), 3.5)  # under the nose
-    full = f.lips * .76
-    top = rope(q, [(24.5 * m, 81.0, zl - .4, .6), (18 * m, 87.0, zl + 1.5, 2.6 * full), (9 * m, 92.4, zl + 3.6, 4.1 * full), (4.5, 94.3, zl + 4.8, 4.5 * full), (0, 94.3, zl + 3.2, 4.6 * full)], 14)
-    bottom = rope(q, [(23.5 * m, 81.0, zl - 1.6, .6), (17 * m, 86.2, zl - 3.6, 2.6 * full), (8 * m, 91.0, zl - 6.4, 5.2 * full), (0, 92.2, zl - 7.0, 5.7 * full)], 14)
+    full = f.lips * .92
+    top = rope(q, [(24.5 * m, 79.5, zl - 2.2, 1.0), (18.5 * m, 86.6, zl + .8, 2.9 * full), (9 * m, 92.4, zl + 3.6, 4.1 * full), (4.5, 94.3, zl + 4.8, 4.5 * full), (0, 94.3, zl + 3.2, 4.6 * full)], 14)
+    bottom = rope(q, [(24.0 * m, 79.5, zl - 3.0, 1.0), (17.5 * m, 86.0, zl - 4.4, 3.2 * full), (8 * m, 91.0, zl - 6.4, 5.2 * full), (0, 92.2, zl - 7.0, 5.7 * full)], 14)
     d = smooth_min(d, top, 3.4)
     d = smooth_min(d, bottom, 4.2)
-    seam = rope(q, [(25.5 * m, 84.0, zl - .9, .4), (18 * m, 91.6, zl - .5, .8), (9 * m, 97.0, zl - .9, 1.0), (4, 98.6, zl - 1.2, 1.0), (0, 98.4, zl - 1.9, 1.0)], 14)
-    d = smooth_max(d, -seam, 1.7)
-    d = smooth_max(d, -ellipsoid(q, (28.5 * m, 89.5, zl - 1.5), (3.0, 4.0, 3.5)), 6)  # the corners, tucked in
+    seam = rope(q, [(24.5 * m, 85.5, zl - 2.6, .2), (18 * m, 91.8, zl - .6, .5), (10 * m, 97.0, zl - .5, .8), (4, 98.8, zl - 1.4, .9), (0, 98.6, zl - 2.0, .9)], 14)
+    d = smooth_max(d, -seam, 2.2)
+    d = smooth_max(d, -ellipsoid(q, (27.0 * m, 92.0, zl - 3.0), (2.4, 3.4, 3.2)), 8)  # the corners, tucked in
 
     # ---- the eyes
     ex, ey, ez = EYE
@@ -251,6 +252,8 @@ def head(p, f=Face(), eyes=True, parts=None):
     lids = np.maximum(r - (BALL + 2.0), ey - 2 - y)
     d = smooth_min(d, lids, 3.2)
     d = smooth_min(d, rope(q, [(15.5, 80.5 - f.deep, -1.2, 1.6), (19, 82 - f.deep, -1.0, 1.4)], 3), 2.4)  # the inner corner
+    # the fold of skin that hangs from the brow over the outside of it
+    d = smooth_min(d, rope(q, [(27, 85.5 - f.deep, 12.6, 2.0), (33, 84.5 - f.deep, 12.2, 2.8), (40, 80.5 - f.deep, 10.0, 3.2), (49, 71.5 - f.deep, 4.0, 2.6)], 10), 5.5)
     # the crease over the upper lid, and the softer one under the lower
     d = smooth_max(d, -rope(q, [(18.5, 88 - f.deep, 4.6, .5), (25, 90.8 - f.deep, 8.4, .9), (33, 91.0 - f.deep, 9.6, 1.0), (41, 87.2 - f.deep, 8.0, .9), (48.5, 80 - f.deep, 3.0, .5)], 12), 2.6)
     d = smooth_max(d, -rope(q, [(20, 88.5 - f.deep, -7.6, .6), (28, 90.5 - f.deep, -10.6, .8), (38, 87.5 - f.deep, -10.4, .7), (46, 81 - f.deep, -6.6, .4)], 10), 4.0)
@@ -287,7 +290,7 @@ def cells(p, size, seed=0):
 
 def brow_at(x, f=Face()):
     """How high the middle of an eyebrow is, this far out."""
-    return along(x, [6, 14, 24, 34, 44, 54], [15.5, 17.0, 20.0, 22.5, 21.5, 15.5])
+    return along(x, [6, 14, 24, 34, 44, 54], [16.2, 16.8, 18.0, 19.0, 17.8, 13.2])
 
 
 def beard_zone(p, f=Face()):
@@ -300,7 +303,7 @@ def beard_zone(p, f=Face()):
     throat = step(-150, -122, z + np.maximum(0, (30 - y)) * .35)
     front = step(6, 24, y + np.maximum(0, -40 - z) * .55)
     lip = step(.6, 2.6, np.sqrt((x / 4.6) ** 2 + ((z - zl) * .42) ** 2) - 3.6) * 1.0
-    lip = np.where((y > 80) & (x < 31), step(5.6, 7.4, np.abs(z - zl + 1.5) + np.maximum(x - 12, 0) * .28), 1)
+    lip = np.where((y > 80) & (x < 27), step(5.6, 7.4, np.abs(z - zl + 1.5) + np.maximum(x - 12, 0) * .42), 1)
     under = 1 - .55 * bump((x - 15) / 7) * bump((z - zl + 16) / 7)
     return cheek * throat * front * lip * under
 
@@ -323,8 +326,8 @@ def paint(p, f, parts):
     tint((.40, .20, .17), .45 * np.exp(-((x - 30) / 14) ** 2 - ((z + 11) / 5.5) ** 2) * step(66, 78, y))  # under the eyes
     tint((.42, .19, .15), .40 * step(4, .5, parts["lids"]) * step(60, 75, y))
     zl = -72.5 - f.long * .5
-    lip = step(1.5, .2, parts["lips"]) * step(79, 85, y) * step(31 * f.mouth, 26.5 * f.mouth, x)
-    tint((.42, .135, .115), .62 * lip)
+    lip = step(1.5, .2, parts["lips"]) * step(79, 85, y) * step(26 * f.mouth, 21 * f.mouth, x)
+    tint((.42, .135, .115), .72 * lip)
     tint((.16, .035, .03), .75 * lip * bump((z - zl + 1.0) / 2.0))
     tint((.20, .05, .04), .8 * step(1.0, -2.0, parts["hole"]))
     blot = .5 * cells(p, 14, 1) + .3 * cells(p, 6, 2) + .2 * cells(p, 2.5, 3)
@@ -402,12 +405,12 @@ SHAPES = {
 
 def hairline(turn):
     """How low hair grows, by the way round his head: 0 is his face, 180 the back (degrees)."""
-    return along(np.abs(turn), [0, 14, 28, 40, 52, 62, 70, 80, 87, 96, 108, 118, 132, 150, 180],
-                 [67, 67, 65, 65, 52, 22, -12, -16, 18, 27, 18, -16, -58, -74, -80])
+    return along(np.abs(turn), [0, 12, 24, 34, 42, 50, 57, 64, 71, 80, 87, 96, 108, 118, 132, 150, 180],
+                 [64, 66, 70, 69, 58, 41, 27, 12, -8, -16, 18, 27, 18, -16, -58, -74, -80])
 
 
 def scalp_zone(p):
     x, y, z = p
     turn = np.degrees(np.arctan2(np.abs(x), y))
-    wander = 2.2 * cells([x, y, 0 * z], 9, 5) + 1.2 * cells([x, y, 0 * z], 3, 6)
-    return step(-3.5, 4.5, z - hairline(turn) - wander)
+    wander = 2.6 * cells([x, y, 0 * z], 9, 5) + 2.4 * cells([x, y, 0 * z], 3, 6)
+    return step(-5, 9, z - hairline(turn) - wander)

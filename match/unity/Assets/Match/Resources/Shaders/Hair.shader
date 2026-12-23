@@ -1,5 +1,5 @@
 // Hair and beards: ribbons with locks of hairs painted on them. Each hair shines along a band across it, twice: once white off its
-// surface, once in its own colour from inside. Colour R: this lock's own shade; G: how far from the root; B: how near the outside.
+// surface, once in its own colour from inside. Colour R: this lock's own shade; G: how far from the root; B: how near the outside; A: its length, 1 for 400 mm.
 Shader "HockeyGM/Hair"
 {
     Properties
@@ -100,6 +100,8 @@ Shader "HockeyGM/Hair"
                 float a = Cover(i.uv), mip = Mip(i.uv);
                 // The last of a lock thins out.
                 a *= saturate((1 - i.colour.g) * 4 + 0.15);
+                // Its hairs don't all start on one line.
+                a *= smoothstep(0, 1, (i.colour.g * i.colour.a * 400 - min(3.5, i.colour.a * 40) * lock.r) / min(1.5, i.colour.a * 30)); // (mm from the root)
                 float sharp = saturate((a - _Cut) / max(fwidth(a), 0.08) + 0.5);
                 // Once its hairs are finer than a pixel a lock is partly seen through, each in its own grain, not a solid leaf.
                 float grain = frac(52.9829189 * frac(dot(i.clip.xy + 37 * i.colour.r, float2(0.06711056, 0.00583715))));
@@ -113,7 +115,7 @@ Shader "HockeyGM/Hair"
                 float own = lock.r * 0.6 + i.colour.r * 0.4;
                 float3 c = lerp(_BaseColor.rgb, _Tip.rgb, saturate(i.colour.g * 0.9 + (own - 0.5) * 0.5)) * (0.55 + 0.8 * own);
                 float grey = step(1 - _Grey, frac(i.colour.r * 7.31 + floor(lock.r * 9) * 0.37));
-                c = lerp(c, c * 0.45 + float3(0.20, 0.195, 0.19) * (0.6 + 0.6 * own), grey * 0.8);
+                c = lerp(c, c * 0.5 + float3(0.135, 0.128, 0.12) * (0.6 + 0.6 * own), grey * 0.8);
                 s.albedo = c;
                 s.fine = lock.r;
                 s.shift = (lock.r - 0.5) * 0.30;

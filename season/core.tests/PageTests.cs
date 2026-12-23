@@ -59,6 +59,30 @@ public sealed class PageTests : IDisposable
         Assert.All(home.News, n => Assert.All(n.Players, p => Assert.Contains(p.Name, n.Headline)));
     }
 
+    /// <summary>A player's looks, once chosen, are kept with the league. No choice leaves no trace in the document.</summary>
+    [Fact]
+    public async Task ALookIsKeptWithTheLeague()
+    {
+        string id, name;
+        using (var league = Opening())
+        {
+            id = (await league.Team("HAL")).Players[0].Id;
+            name = league.Id;
+            Assert.Null((await league.Player(id))!.Look);
+            await league.SetLook(id, "chosen");
+            Assert.Equal("chosen", (await league.Player(id))!.Look);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetLook(id, new string('x', 201)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetLook("nobody", "chosen"));
+            Assert.Equal("chosen", (await league.Player(id))!.Look);
+        }
+        using (var again = _saves.Open(name))
+        {
+            Assert.Equal("chosen", (await again.Player(id))!.Look);
+            await again.SetLook(id, "");
+            Assert.Null((await again.Player(id))!.Look);
+        }
+    }
+
     [Fact]
     public async Task HomeAndTeamsCanBeSeenAtEveryStageOfAYear()
     {

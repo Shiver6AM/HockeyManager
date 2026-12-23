@@ -246,3 +246,62 @@
 .list.settings { max-height: 760px; flex-shrink: 1; }
 .settings .setting-label { width: 280px; }
 .small-button.keep { margin-left: 12px; margin-right: 0; }
+
+/* ---------------------------------------------------------------- what he looks like (Ui/LookEditor.cs) */
+
+.gm .who-face { width: 150px; height: 150px; margin: -20px 20px -16px -29px; flex-shrink: 0; background-size: cover; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.gm .who-face.there { opacity: 1; }
+
+.looks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: row; background-color: #0a1020; -unity-font-definition: url("BarlowCondensed-Regular.ttf"); font-size: 24px; color: #cbd6e8; }
+.gm .looks { bottom: 50px; }
+.gm.looking .rail { display: none; }
+.looks Label { margin: 0; padding: 0; }
+.looks .unity-button { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); }
+.looks-man { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+.looks-view { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-size: cover; background-position: center; }
+.looks-name { position: absolute; left: 48px; top: 36px; }
+.looks-first { font-size: 34px; color: #cbd6e8; }
+.looks-last { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 72px; color: #f3f7fc; margin-top: -14px; }
+.looks-line { font-size: 25px; color: #b7c4da; }
+.looks-side { width: 800px; flex-shrink: 0; background-color: #0a1428; }
+.looks-tabs { flex-direction: row; height: 72px; flex-shrink: 0; padding: 0 26px; }
+.looks-tab { flex-grow: 1; margin: 0; padding: 0; border-width: 0; border-bottom-width: 4px; border-color: rgba(183, 196, 218, 0.25); border-radius: 0; background-color: rgba(0, 0, 0, 0); font-size: 27px; color: #b7c4da; -unity-text-align: middle-center; }
+.looks-tab:hover { color: #f3f7fc; }
+.looks .looks-tab.on { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #f3f7fc; border-color: #f3f7fc; }
+.looks-list { flex-grow: 1; flex-shrink: 1; }
+.looks-list > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 22px 26px 12px 26px; }
+.looks-grid { flex-direction: row; flex-wrap: wrap; margin-right: -12px; }
+.looks-tile { width: 177px; height: 196px; margin: 0 12px 12px 0; padding: 0; border-width: 3px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: #131e36; overflow: hidden; }
+.looks-tile:hover { border-color: #5f7090; }
+.looks-tile.on { border-color: #cbd6e8; }
+.looks-tile:focus { border-color: #f3f7fc; background-color: #f3f7fc; }
+.looks-tile:focus Label { color: #0a1a3a; }
+.looks-picture { flex-grow: 1; background-size: cover; background-position: center; }
+.looks-tile-name { font-size: 21px; height: 32px; color: #cbd6e8; -unity-text-align: middle-center; }
+.looks-tile.on Label { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.looks-head { flex-direction: row; align-items: baseline; margin: 14px 0 6px 0; }
+.looks .looks-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 25px; color: #f3f7fc; margin-right: 14px; }
+.looks-now { font-size: 23px; color: #b7c4da; }
+.looks-swatches { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+.looks-swatch { width: 56px; height: 44px; margin: 0 8px 8px 0; padding: 0; border-width: 3px; border-color: rgba(0, 0, 0, 0); border-radius: 0; }
+.looks-swatches.large .looks-swatch { width: 100px; height: 78px; }
+.looks-swatch:hover { border-color: #5f7090; }
+.looks-swatch.on { border-color: #ffc24d; }
+.looks-swatch:focus { border-color: #f3f7fc; scale: 1.12 1.12; }
+.looks-foot { flex-direction: row; flex-shrink: 0; height: 78px; padding: 10px 26px; }
+.looks-foot .button { min-width: 0; margin: 0 8px 0 0; padding: 0 20px; border-width: 0; border-radius: 0; font-size: 24px; height: 52px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.looks-foot .button:hover, .looks-foot .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.looks-foot .button:disabled { opacity: 0.4; }
+.looks-foot .button.main { flex-grow: 1; margin-right: 0; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); background-color: #f3f7fc; color: #0a1a3a; }
+
+/* A number to set (Ui/Dial.cs). */
+.dial { flex-direction: row; align-items: center; height: 40px; margin: 0; padding: 0 10px; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); flex-shrink: 0; }
+.dial-label { width: 190px; -unity-text-align: middle-left; font-size: 24px; color: #cbd6e8; }
+.dial-track { flex-grow: 1; height: 40px; justify-content: center; }
+.dial-rail { height: 6px; background-color: rgba(183, 196, 218, 0.25); }
+.dial-fill { position: absolute; top: 0; bottom: 0; background-color: #cbd6e8; }
+.dial-knob { position: absolute; top: -7px; width: 12px; height: 20px; margin-left: -6px; background-color: #f3f7fc; }
+.dial-number { width: 84px; font-size: 24px; color: #f3f7fc; -unity-text-align: middle-right; }
+.dial:hover { background-color: rgba(183, 196, 218, 0.08); }
+.dial:focus { background-color: rgba(183, 196, 218, 0.2); }
+.dial:focus .dial-knob, .dial:focus .dial-fill { background-color: #ffc24d; }

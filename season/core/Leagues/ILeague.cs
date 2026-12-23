@@ -30,6 +30,9 @@ namespace HockeyGM.Season
         /// <summary>Teams and players by name.</summary>
         Task<SearchResults> Search(string text, int most = 12);
 
+        /// <summary>What a player looks like, as the match writes it (Look.Write); null for how he looks by himself.</summary>
+        Task SetLook(string playerId, string? look);
+
         /// <summary>Become a team's manager.</summary>
         Task ClaimTeam(string teamId);
         /// <summary>Hand the team back to the AI.</summary>

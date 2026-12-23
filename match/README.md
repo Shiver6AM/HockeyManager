@@ -515,6 +515,30 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Looks, and the team editor by gamepad (stage 15.20, core 0.27.0)
+
+A player's face, hair, beard, skin and eyes follow from his id and age (`core/Design/Look.cs`) until somebody chooses them. A choice
+is one short line of text, `PlayerSetup.look` in the contract and `Player.look` in a league's document; with no choice nothing is
+written, so results and old saves are what they were. `Runtime/Bust.cs` is the photographer's studio the portraits are taken in, a
+long way under the rink. `Ui/LookEditor.cs` is the editor: "His look" on a player's card in a league, and the Players tab of the team
+editor for the exhibition teams (kept in `looks.txt` beside the designs).
+
+The team editor is worked from a gamepad as well as a mouse (`Ui/StudioPad.cs`):
+
+| Press | What it does |
+|---|---|
+| Directions or left stick | from control to control; left and right move a slider |
+| LB, RB | tab |
+| LT, RT | piece of the uniform, layer of the logo, part of the face |
+| A on the picture | picks the layer up: left stick moves it, right stick turns it (across) and sizes it (up and down), directions nudge |
+| Right stick | turns the player, or comes closer |
+| Y | skater or goalie; copies a layer in hand; picks several from the list; randomizes a face |
+| X, right stick pressed | undo, redo |
+| B | puts down, closes, then leaves |
+
+Sliders are `Ui/Dial.cs`, the same with a mouse and a gamepad. Colours have three of them under the square, and letters have a board to
+press. After a change the controls are drawn again, and `Kept` puts the gamepad back on the one it was on.
+
 ## Edges (stage 15.19)
 
 The motions gone over against video from several sides (`docs/hockey-motion-notes.md`, "Edges, frame by frame"). His lean was capped at 26 degrees; players on

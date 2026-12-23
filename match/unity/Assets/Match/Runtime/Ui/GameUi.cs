@@ -77,6 +77,11 @@ namespace HockeyGM.Game
         /// <summary>A gamepad was picked up, or put down for the mouse: everything on screen says so.</summary>
         private void Redevice()
         {
+            if (this == null)
+            {
+                Device.Changed -= Redevice; // (the editor's tests put it away without telling it)
+                return;
+            }
             Root.EnableInClassList("with-pad", Device.Pad);
             Hud.Redevice();
             Screens.Redevice();

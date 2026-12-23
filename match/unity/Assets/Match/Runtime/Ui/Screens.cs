@@ -99,7 +99,7 @@ namespace HockeyGM.Game
         /// </summary>
         private void Step(NavigationMoveEvent e)
         {
-            if (_studio != null || e.target is not Button from) return;
+            if (e.target is not VisualElement from || !(from is Button or LayerCanvas) || _studio is { Holding: true }) return;
             var by = e.direction switch
             {
                 NavigationMoveEvent.Direction.Up => new Vector2(0, -1),
@@ -108,16 +108,16 @@ namespace HockeyGM.Game
                 NavigationMoveEvent.Direction.Right => new Vector2(1, 0),
                 _ => Vector2.zero,
             };
-            if (by == Vector2.zero || by.y == 0 && from.parent.ClassListContains("segments")) return; // (a setting changes its own)
+            if (by == Vector2.zero || by.y == 0 && (_studio == null && from.parent.ClassListContains("segments") || from is Dial)) return; // (a setting changes its own)
             e.StopPropagation();
             _root.focusController?.IgnoreEvent(e);
-            var others = Scope.Query<Button>().Where(b => b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
+            var others = Scope.Query<VisualElement>().Where(b => b is Button or LayerCanvas && b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
                 .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList();
-            (Open == Page.Season ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
+            (Open == Page.Season || _studio != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
         }
 
         /// <summary>What the arrows go round: the screen, or what's open on top of a league's page.</summary>
-        private VisualElement Scope => Open == Page.Season && Season != null ? Season.Scope : _root;
+        private VisualElement Scope => _studio != null ? _studio.Scope : Open == Page.Season && Season != null ? Season.Scope : _root;
 
         /// <summary>
         /// The button a step lands on where there are columns side by side: the nearest that way in line with this one, and
@@ -161,14 +161,22 @@ namespace HockeyGM.Game
         public bool PadIn(float scroll, float dt)
         {
             if (Open == Page.None) return false;
-            if (Mathf.Abs(scroll) > 0.2f && (Open == Page.Season ? Season?.Scrolls : _root.Q<ScrollView>()) is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
+            if (_studio == null && Mathf.Abs(scroll) > 0.2f && (Open == Page.Season ? Season?.Scrolls : _root.Q<ScrollView>()) is { } list) list.scrollOffset += new Vector2(0, -scroll * 1400 * dt);
             if (Time.unscaledTime < _settle) return false;
-            if (_studio == null && _root.focusController is { } focus && !(focus.focusedElement is VisualElement on && Scope.Contains(on))) FocusFirst();
+            if (_root.focusController is { } focus && !(focus.focusedElement is VisualElement on && Scope.Contains(on) && (_studio == null || on is Button or LayerCanvas or TextField)))
+            {
+                FocusFirst();
+            }
             return true;
         }
 
         private void FocusFirst(string? name = null)
         {
+            if (_studio != null)
+            {
+                _studio.Land();
+                return;
+            }
             if (Open == Page.Season && Season is { Drawn: false }) return; // (it finds its own place when it's there)
             // (On a league's page, that's the page's own first thing, not the bar over it.)
             if (name == null && Open == Page.Season && (Season!.Main?.Query<Button>(className: "first").Where(b => b.focusable).First() ?? Season.Main?.Query<Button>().Where(b => b.focusable).First()) is { } main)
@@ -185,7 +193,7 @@ namespace HockeyGM.Game
         {
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             // (A league's pages have a bar of their own.)
-            var what = Device.Pad && Open != Page.Season && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony}" : "none";
+            var what = Device.Pad && Open != Page.Season && (Open != Page.None || replay) ? $"{Open} {replay} {Device.Sony} {_studio?.Mode}" : "none";
             if (what == _prompted) return;
             _prompted = what;
             _prompts.Clear();
@@ -201,8 +209,12 @@ namespace HockeyGM.Game
                 _prompts.Hint(PadKeys.Start, "Menu");
                 return;
             }
-            if (Open == Page.Design) _prompts.Text("The team editor is made for a mouse", "hint-words");
-            else _prompts.Hint(PadKeys.A, "Select");
+            if (_studio != null)
+            {
+                _studio.Hints(_prompts);
+                return;
+            }
+            _prompts.Hint(PadKeys.A, "Select");
             if (Open is Page.Settings or Page.Matchup or Page.Controls) _prompts.Hint(PadKeys.Left | PadKeys.Right, "Change");
             if (Open is Page.Controls or Page.Box or Page.Replays or Page.Intermission or Page.Final)
             {
@@ -245,6 +257,8 @@ namespace HockeyGM.Game
                     Go(Page.Pause);
                     break;
                 case Page.Main:
+                    break;
+                case Page.Design when _studio!.Escape():
                     break;
                 case Page.Leagues when _leagues!.Escape():
                     break;
@@ -430,6 +444,7 @@ namespace HockeyGM.Game
         public void Shortcuts(Gamepad? pad, Keyboard? keys)
         {
             if (Open == Page.Season) Season?.Keys(pad, keys);
+            if (_studio != null && pad != null && Device.Pad) _studio.Keys(pad, Time.unscaledDeltaTime);
         }
 
         /// <summary>Start the game the settings ask for.</summary>

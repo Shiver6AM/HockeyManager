@@ -11,7 +11,7 @@ Shader "HockeyGM/Skin"
         _Even("How evenly dark skin is coloured", Range(0,1)) = 1
         _HairColour("His hair", Color) = (0.1, 0.07, 0.05, 1)
         _BeardColour("His beard", Color) = (0.1, 0.07, 0.05, 1)
-        _Stubble("Shadow of a beard", Range(0,1)) = 0.3
+        _Stubble("Shadow of a beard", Range(0,3)) = 0.3
         _Scalp("Hair under his hair", Range(0,1)) = 0.8
         _Brows("Brows", Range(0,1)) = 0.8
         _Deep("Bump", Range(0,2)) = 1
@@ -98,7 +98,7 @@ Shader "HockeyGM/Skin"
                 float3 h = SafeNormalize(l.direction + s.view);
                 float ndh = saturate(dot(s.n, h)), f = 0.028 + 0.972 * pow(1 - saturate(dot(l.direction, h)), 5);
                 float broad = Ggx(ndh, s.rough) * SmithOver4(ndl, s.ndv, s.rough), tight = Ggx(ndh, s.rough * 0.55) * SmithOver4(ndl, s.ndv, s.rough * 0.55);
-                sum += PI * f * lerp(broad, tight, 0.22) * s.shine * ndl * lamp * l.shadowAttenuation;
+                sum += PI * f * lerp(broad, tight, 0.12 + 0.25 * _Sweat) * s.shine * ndl * lamp * l.shadowAttenuation;
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -116,7 +116,7 @@ Shader "HockeyGM/Skin"
                 float centre = saturate(1 - abs(i.uv.x - 0.5) * 7);
                 skin = lerp(skin, skin * float3(1.12, 0.82, 0.80), _Flush * saturate(1 - abs(i.uv.y - 0.55) * 8) * centre);
                 // Hair under the skin is seen through it, bluish on fair skin.
-                float beard = mask.r * _Stubble;
+                float beard = saturate(mask.r * _Stubble);
                 skin = lerp(skin, lerp(_BeardColour.rgb * 0.9, skin * float3(0.42, 0.46, 0.52), 0.45 * step(_Stubble, 0.7)), beard * lerp(0.80, 1, step(0.7, _Stubble)));
                 skin = lerp(skin, _BeardColour.rgb * 0.9, saturate(mask.g * _Brows));
                 skin = lerp(skin, _HairColour.rgb * 0.8, saturate(mask.a * 1.25) * _Scalp);
@@ -132,9 +132,9 @@ Shader "HockeyGM/Skin"
                 float ear = smoothstep(0.30, 0.36, abs(i.uv.x - 0.5)) * smoothstep(0.42, 0.36, abs(i.uv.x - 0.5)) * smoothstep(0.44, 0.50, i.uv.y) * smoothstep(0.70, 0.66, i.uv.y);
                 s.thin = saturate(0.25 + ear);
                 float tzone = centre * smoothstep(0.42, 0.5, i.uv.y);
-                s.rough = lerp(0.62, 0.40, saturate(0.45 * tzone + 0.65 * _Sweat));
+                s.rough = lerp(0.66, 0.40, saturate(0.35 * tzone + 0.75 * _Sweat));
                 s.rough = lerp(lerp(s.rough, 0.42, mask.b), 0.85, hair * 0.7);
-                s.shine = (0.52 + 0.5 * mask.b + 0.7 * _Sweat) * i.open * (1 - 0.95 * hair);
+                s.shine = (0.40 + 0.4 * mask.b + 0.9 * _Sweat) * i.open * (1 - 0.95 * hair);
                 s.open = i.open;
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                 s.open *= GetScreenSpaceAmbientOcclusion(d.normalizedScreenSpaceUV).indirectAmbientOcclusion;

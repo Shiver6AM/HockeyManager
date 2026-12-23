@@ -81,7 +81,7 @@ namespace HockeyGM.Game
                 _heights[i] = (float)p.BodyHeight;
                 _goalies[i] = p.IsGoalie ? (int)p.Side : -1;
                 _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), transform, font);
-                (p.Side == Side.Home ? Home : Away).Dress(_figures[i].Model, p.Setup.LastName, numbers[(int)p.Side][p.Id].ToString());
+                (p.Side == Side.Home ? Home : Away).Dress(_figures[i].Model, p.Setup.LastName, numbers[(int)p.Side][p.Id].ToString(), look: Match.Design.Look.Of(p.Setup));
             }
 
             _puck = new GameObject("Puck").transform;
