@@ -34,7 +34,7 @@ namespace HockeyGM.Game.Tests
             foreach (var go in made) if (go != null) Object.DestroyImmediate(go);
         }
 
-        private static MatchSetup Setup() =>
+        internal static MatchSetup Setup() =>
             ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json")));
 
         [Test]
