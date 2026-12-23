@@ -154,7 +154,13 @@ namespace HockeyGM.Game
                 var hand = sitting ? new Vector3(s * (0.13f + hands * 0.05f), 0.70f + hands * 0.05f, 0.40f + 0.04f * s * hands) : new Vector3(-s * 0.09f, 1.22f + 0.05f * s, 0.27f);
                 m.Reach(left ? Bone.UpperArmL : Bone.UpperArmR, left ? Bone.ForearmL : Bone.ForearmR, left ? Bone.HandL : Bone.HandR, hand, new Vector3(s, -0.3f, -0.4f));
             }
-            var skin = Array.Find(m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith("Far")) ?? m.Skin!;
+            return Baked(m, Far(m));
+        }
+
+        private static SkinnedMeshRenderer Far(PlayerModel m) => Array.Find(m.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith("Far") && r.name != "Far") ?? m.Skin!;
+
+        private static Mesh Baked(PlayerModel m, SkinnedMeshRenderer skin)
+        {
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
             var at = m.Root.worldToLocalMatrix * skin.transform.localToWorldMatrix;
@@ -163,10 +169,34 @@ namespace HockeyGM.Game
             return mesh;
         }
 
+        /// <summary>One man's head, hair and beard, held as he holds it now.</summary>
+        private static List<(Mesh Part, Material Of)> HeadOf(PlayerModel m, Look look, People.Hat hat)
+        {
+            m.Face(look, hat);
+            var parts = new List<(Mesh, Material)>();
+            foreach (var r in m.Head.Distant) parts.Add((Baked(m, r), new Material(r.sharedMaterial)));
+            return parts;
+        }
+
+        /// <summary>The heads of the men who share a look, drawn together.</summary>
+        private void Heads(string name, List<(List<(Mesh Part, Material Of)> Head, Matrix4x4 At)> men, Transform on)
+        {
+            if (men.Count == 0) return;
+            for (var k = 0; k < men[0].Head.Count; k++)
+            {
+                var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.CombineMeshes(men.ConvertAll(h => new CombineInstance { mesh = h.Head[k].Part, transform = h.At }).ToArray(), true, true);
+                var go = new GameObject(name);
+                go.transform.SetParent(on, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = men[0].Head[k].Of;
+            }
+        }
+
         /// <summary>Several men in one mesh, each piece of gear still its own part, so they're drawn a piece at a time.</summary>
         private GameObject Together(string name, List<(Mesh Man, Matrix4x4 At)> men, PlayerModel dressed, Transform on, Predicate<string>? wears = null)
         {
-            var skin = Array.Find(dressed.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.EndsWith("Far")) ?? dressed.Skin!;
+            var skin = Far(dressed);
             var worn = new List<int>();
             for (var k = 0; k < skin.sharedMaterials.Length; k++)
                 if (wears == null || wears(skin.sharedMaterials[k].name)) worn.Add(k);
@@ -184,7 +214,15 @@ namespace HockeyGM.Game
                 man.GetUVs(3, own);
                 restNormal.AddRange(own);
                 for (var k = 0; k < worn.Count; k++)
-                    foreach (var i in man.GetTriangles(worn[k])) tris[k].Add(first + i);
+                {
+                    var t = man.GetTriangles(worn[k]);
+                    for (var i = 0; i < t.Length; i += 3)
+                    {
+                        // A bareheaded man hasn't the helmet's straps and padding either.
+                        if (wears != null && rest[first + t[i]].y > 1.645f) continue;
+                        for (var c = 0; c < 3; c++) tris[k].Add(first + t[i + c]);
+                    }
+                }
             }
             var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = worn.Count };
             mesh.SetVertices(v);
@@ -214,19 +252,35 @@ namespace HockeyGM.Game
             foreach (var piece in new[] { "Jersey", "Pants", "Socks", "Cuffs", "Rolls" }) coach.Paint(piece, new Color(0.075f, 0.085f, 0.12f));
             coach.Paint("Gloves", new Color(0.80f, 0.60f, 0.48f));
             var poses = new List<Mesh>();
-            for (var k = 0; k < 5; k++) poses.Add(Posed(_dressed[0]!, true, 14 * R(), 50 * (R() - 0.5f), 2 * R() - 1));
+            // Four faces to a bench are enough from out here, each on whoever sits the way it was baked.
+            var looks = Array.ConvertAll(new[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth" }, w => Look.Of("On the bench: " + w, 27));
+            var heads = new List<List<(Mesh, Material)>[]>();
+            for (var k = 0; k < 5; k++)
+            {
+                poses.Add(Posed(_dressed[0]!, true, 14 * R(), 50 * (R() - 0.5f), 2 * R() - 1));
+                heads.Add(Array.ConvertAll(looks, l => HeadOf(_dressed[0]!, l, People.Hat.Helmet)));
+            }
             var standing = Posed(coach, false, 0, 12, 0);
+            var bosses = Array.ConvertAll(new[] { "Head coach", "Assistant", "Trainer" }, w => HeadOf(coach, Look.Of(w, 52), People.Hat.None));
             for (var s = 0; s < 2; s++)
             {
                 var (from, to) = s == 0 ? RinkGeometry.HomeBench : RinkGeometry.AwayBench;
                 var men = new List<(Mesh, Matrix4x4)>();
                 const int seats = 13;
+                var faces = Array.ConvertAll(new int[4], _ => new List<(List<(Mesh, Material)>, Matrix4x4)>());
                 for (var k = 0; k < seats; k++)
+                {
                     men.Add((poses[(k * 3 + s) % poses.Count], Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, (k + 0.5f) / seats), floor, z), Quaternion.Euler(0, 180 + 16 * (R() - 0.5f), 0), Vector3.one * (0.97f + 0.06f * R()))));
-                Together("Bench " + s, men, _dressed[s]!, transform);
+                    faces[k % 4].Add((heads[(k * 3 + s) % poses.Count][k % 4 + 4 * s], men[k].Item2));
+                }
+                var bench = Together("Bench " + s, men, _dressed[s]!, transform);
+                foreach (var f in faces) Heads("Faces", f, bench.transform);
                 var coaches = new List<(Mesh, Matrix4x4)>();
                 foreach (var t in new[] { 0.32f, 0.55f, 0.72f }) // on their feet behind
+                {
                     coaches.Add((standing, Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, t), floor, z + 0.62f), Quaternion.Euler(0, 180 + 50 * (R() - 0.5f), 0), Vector3.one * (0.93f + 0.06f * R()))));
+                    Heads("Face", new List<(List<(Mesh, Material)>, Matrix4x4)> { (bosses[coaches.Count - 1], coaches[^1].Item2) }, transform);
+                }
                 Together("Coaches " + s, coaches, coach, transform, w => w != "Helmet" && w != "Visor" && w != "Straps" && w != "Steel" && w != "Holders");
 
                 (from, to) = s == 0 ? RinkGeometry.HomePenaltyBox : RinkGeometry.AwayPenaltyBox;
@@ -235,11 +289,14 @@ namespace HockeyGM.Game
                 {
                     var at = Matrix4x4.TRS(new Vector3(Mathf.Lerp((float)from, (float)to, 0.36f + 0.28f * k), floor, -z), Quaternion.Euler(0, 10 - 20 * k, 0), Vector3.one);
                     _boxed[s][k] = Together($"In the box {s} {k}", new List<(Mesh, Matrix4x4)> { (poses[k + 1], at) }, _dressed[s]!, transform);
+                    Heads("Face", new List<(List<(Mesh, Material)>, Matrix4x4)> { (heads[k + 1][k + 4 * s], at) }, _boxed[s][k].transform);
                     _boxed[s][k].SetActive(false);
                 }
             }
             poses.ForEach(Remove);
             Remove(standing);
+            foreach (var pose in heads) foreach (var h in pose) h.ForEach(p => Remove(p.Item1));
+            foreach (var h in bosses) h.ForEach(p => Remove(p.Item1));
             store.gameObject.SetActive(false);
         }
 

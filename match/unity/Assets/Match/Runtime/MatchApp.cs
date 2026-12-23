@@ -565,6 +565,7 @@ namespace HockeyGM.Game
         private void Sounds(float dt)
         {
             _arena?.Cheer((float)_cues.Cheer, dt);
+            if (_view != null) ArenaView.Watch(_view.Puck.position);
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
             Booth.Tick(_cues.Buzz, _cues.Cheer, dt);

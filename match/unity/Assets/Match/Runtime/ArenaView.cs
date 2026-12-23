@@ -31,27 +31,21 @@ namespace HockeyGM.Game
         /// <summary>Light in the stands, of what falls on the ice.</summary>
         private const float Dim = 0.42f;
 
-        private static readonly int Colours = Shader.PropertyToID("_CrowdColours"), Mood = Shader.PropertyToID("_CrowdMood"), Slide = Shader.PropertyToID("_BaseMap_ST");
+        private static readonly int Colours = Shader.PropertyToID("_CrowdColours"), Mood = Shader.PropertyToID("_CrowdMood"), Slide = Shader.PropertyToID("_BaseMap_ST"), Watched = Shader.PropertyToID("_CrowdWatch");
 
         // Coats and shirts for everyone not in a team's.
         private static readonly Color[] Neutral =
         {
             new Color(0.75f, 0.75f, 0.78f), new Color(0.10f, 0.11f, 0.14f), new Color(0.30f, 0.34f, 0.42f), new Color(0.48f, 0.38f, 0.30f),
         };
-        private static readonly Color[] Skins =
-        {
-            new Color(0.88f, 0.69f, 0.58f), new Color(0.80f, 0.59f, 0.46f), new Color(0.62f, 0.43f, 0.32f), new Color(0.40f, 0.27f, 0.20f),
-        };
-        private static readonly Color[] Hairs =
-        {
-            new Color(0.10f, 0.08f, 0.07f), new Color(0.24f, 0.16f, 0.10f), new Color(0.48f, 0.34f, 0.18f), new Color(0.55f, 0.54f, 0.53f), new Color(0.13f, 0.13f, 0.15f),
-        };
-
         private Material? _ribbon, _banner, _crest;
         private float _time, _up;
 
         /// <summary>How many people came.</summary>
         public int People { get; private set; }
+
+        /// <summary>What everybody's watching.</summary>
+        public static void Watch(Vector3 puck) => Shader.SetGlobalVector(Watched, puck);
 
         /// <summary>The home crowd on its feet: 0 sits, 1 jumps.</summary>
         public void Cheer(float cheer, float dt)
@@ -97,22 +91,20 @@ namespace HockeyGM.Game
             Shader.SetGlobalVectorArray(Colours, c);
         }
 
-        // ------------------------------------------------------------------ shapes with the crowd's extra numbers
+        // ------------------------------------------------------------------ shapes
 
-        /// <summary>A mesh for the crowd shader: every corner with its normal, its colour, and whose it is.</summary>
+        /// <summary>A mesh for the crowd shader: every corner with its normal and its colour.</summary>
         private sealed class Heap
         {
             private readonly List<Vector3> _v = new List<Vector3>(), _n = new List<Vector3>();
             private readonly List<Color> _c = new List<Color>();
-            private readonly List<Vector4> _who = new List<Vector4>();
             private readonly List<int> _t = new List<int>();
 
-            public int Put(Vector3 at, Vector3 normal, Color c, Vector4 who)
+            public int Put(Vector3 at, Vector3 normal, Color c)
             {
                 _v.Add(at);
                 _n.Add(normal);
                 _c.Add(c);
-                _who.Add(who);
                 return _v.Count - 1;
             }
 
@@ -135,10 +127,8 @@ namespace HockeyGM.Game
             public void Flat(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Color colour)
             {
                 colour.a = 0;
-                Quad(Put(a, normal, colour, Fixed), Put(b, normal, colour, Fixed), Put(c, normal, colour, Fixed), Put(d, normal, colour, Fixed));
+                Quad(Put(a, normal, colour), Put(b, normal, colour), Put(c, normal, colour), Put(d, normal, colour));
             }
-
-            public static readonly Vector4 Fixed = new Vector4(9, 0, 0, 0);
 
             /// <summary>A block standing on <paramref name="at"/>, seen from above and all round.</summary>
             public void Block(Vector3 at, Vector3 side, Vector3 back, float tall, Color colour)
@@ -157,11 +147,7 @@ namespace HockeyGM.Game
                 mesh.SetVertices(_v);
                 mesh.SetNormals(_n);
                 mesh.SetColors(_c);
-                mesh.SetUVs(0, _who);
                 mesh.SetTriangles(_t, 0);
-                var b = mesh.bounds;
-                b.Expand(2.5f); // room to jump
-                mesh.bounds = b;
                 var go = new GameObject(name);
                 go.transform.SetParent(parent, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -170,6 +156,44 @@ namespace HockeyGM.Game
                 r.shadowCastingMode = ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 mesh.UploadMeshData(true);
+            }
+        }
+
+        /// <summary>Flat faces with a lit room behind each: see Rooms.shader.</summary>
+        private sealed class Rooms
+        {
+            private readonly List<Vector3> _v = new List<Vector3>(), _n = new List<Vector3>();
+            private readonly List<Vector2> _uv = new List<Vector2>();
+
+            /// <summary>From one bottom corner to the other, and up by <paramref name="tall"/>.</summary>
+            public void Put(Vector3 a, Vector3 b, float tall, Vector3 faces)
+            {
+                _v.AddRange(new[] { a, b, b + Y * tall, a + Y * tall });
+                _uv.AddRange(new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up });
+                for (var i = 0; i < 4; i++) _n.Add(faces.normalized);
+            }
+
+            public void Spawn(string name, Transform parent, float light, float deep, bool window)
+            {
+                var mesh = new Mesh { name = name };
+                mesh.SetVertices(_v);
+                mesh.SetNormals(_n);
+                mesh.SetUVs(0, _uv);
+                var t = new int[_v.Count / 4 * 6];
+                for (var i = 0; i < _v.Count / 4; i++)
+                    for (var k = 0; k < 6; k++) t[i * 6 + k] = i * 4 + new[] { 0, 1, 2, 0, 2, 3 }[k];
+                mesh.SetTriangles(t, 0);
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                var m = Mats.Of("Rooms");
+                if (m == null) return;
+                m.SetFloat("_Light", light);
+                m.SetFloat("_Deep", deep);
+                m.SetFloat("_Bar", window ? 1 : 0);
+                r.sharedMaterial = m;
             }
         }
 
@@ -200,6 +224,9 @@ namespace HockeyGM.Game
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                 return (Centre + dir * ((float)RinkGeometry.CornerRadius + out_), dir);
             }
+
+            /// <summary>The way out, for a straight one.</summary>
+            public Vector3 Out => Place(0.5f, 0).Out;
 
             public float Length(float out_) => Corner ? ((float)RinkGeometry.CornerRadius + out_) * Mathf.PI / 2 : Vector3.Distance(From, To);
         }
@@ -246,17 +273,20 @@ namespace HockeyGM.Game
             m?.SetFloat("_Dim", Dim);
             var rng = new System.Random(20260703);
             var part = 0;
+            var fans = new GameObject("Fans").AddComponent<Fans>();
+            fans.transform.SetParent(transform, false);
             var way = new MeshBuilder(); // lights on the stairs
+            var halls = new Rooms();
             foreach (var s in Sides())
             {
                 part++;
                 var build = new Heap();
                 // The walkway round the boards, and the wall in front of the first row.
                 Band(build, s, 0.05f, -0.02f, Lower.Out, -0.02f, Riser);
+                Ringside(build, fans, s, rng);
                 Band(build, s, Lower.Out, -0.02f, Lower.Out, Lower.Up, Dark, true);
                 foreach (var d in new[] { Lower, Upper })
                 {
-                    var people = new Heap();
                     var up = d.Up == Upper.Up;
                     if (up) Band(build, s, d.Out - 0.12f, d.Up - 0.3f, d.Out - 0.12f, d.Up + 0.75f, Dark, true); // the rail in front
                     for (var row = 0; row < d.Rows; row++)
@@ -264,16 +294,79 @@ namespace HockeyGM.Game
                         float r = d.Out + row * d.Deep, y = d.Up + row * d.Rise;
                         Band(build, s, r, y, r + d.Deep, y, Concrete);
                         Band(build, s, r + d.Deep, y, r + d.Deep, y + d.Rise, Riser, true);
-                        for (var k = 0; k < s.Sections; k++) Section(build, people, way, s, d, row, k, rng, up);
+                        for (var k = 0; k < s.Sections; k++) Section(build, fans, way, halls, s, d, row, k, rng, up);
                     }
-                    people.Spawn($"Crowd {part} {(up ? "up" : "down")}", transform, m);
                 }
                 build.Spawn("Stands " + part, transform, m);
             }
+            fans.Ready(Dim * 1.7f);
+            People = fans.Count;
+            halls.Spawn("Ways out", transform, 0.75f, 7, false);
             way.Spawn("Stair lights", transform, Mats.Glow(new Color(1f, 0.82f, 0.55f), 0.55f));
         }
 
-        private void Section(Heap build, Heap people, MeshBuilder lights, Side s, Deck d, int row, int k, System.Random rng, bool up)
+        /// <summary>
+        /// Two rows right up against the glass, wherever there's no bench or penalty box. The walkway round the boards would
+        /// otherwise be a black moat.
+        /// </summary>
+        private void Ringside(Heap build, Fans fans, Side s, System.Random rng)
+        {
+            var open = new List<(float A, float B)> { (0, 1) };
+            if (s.Sections == 4)
+            {
+                // Benches on one side, penalty boxes on the other, in metres along it.
+                var half = (float)(s.Out.z > 0 ? RinkGeometry.AwayBench.To : RinkGeometry.AwayPenaltyBox.To) + 0.5f;
+                var length = s.Length(0);
+                open = new List<(float, float)> { (0, 0.5f - half / length), (0.5f + half / length, 1) };
+            }
+            const float deep = 0.85f, first = 1.70f, rise = 0.33f;
+            foreach (var (a, b) in open)
+            {
+                var parts = s.Corner ? 12 : 1;
+                for (var i = 0; i < parts; i++)
+                {
+                    float u = Mathf.Lerp(a, b, i / (float)parts), v = Mathf.Lerp(a, b, (i + 1f) / parts);
+                    for (var row = 0; row < 2; row++)
+                    {
+                        float r0 = first + row * deep, y = 0.04f + row * rise;
+                        var (p0, o0) = s.Place(u, r0);
+                        var (p1, o1) = s.Place(v, r0);
+                        build.Flat(p0 + Y * y, p1 + Y * y, p1 + o1 * deep + Y * y, p0 + o0 * deep + Y * y, Y, Concrete);
+                        build.Flat(p0 + Y * (y - rise), p1 + Y * (y - rise), p1 + Y * y, p0 + Y * y, -(o0 + o1).normalized, Riser);
+                    }
+                }
+                for (var row = 0; row < 2; row++)
+                {
+                    float r = first + row * deep + 0.50f, y = 0.04f + row * rise, length = s.Length(r);
+                    var n = Mathf.FloorToInt(length * (b - a) / SeatWidth);
+                    for (var i = 0; i < n; i++)
+                    {
+                        // A gap to get in by, every so often.
+                        if (i % 18 == 0) continue;
+                        var (at, dir) = s.Place(Mathf.Lerp(a, b, (i + 0.5f) / n), r);
+                        at += Y * y;
+                        var side = new Vector3(dir.z, 0, -dir.x);
+                        var taken = rng.NextDouble() < 0.95;
+                        Chair(build, at, dir, side, taken);
+                        if (taken) fans.Seat(at + side * (float)(rng.NextDouble() * 0.06 - 0.03), -dir, rng);
+                    }
+                }
+            }
+            if (s.Sections != 4 || s.Out.z > 0) return;
+            // The scorers, at a table between the penalty boxes.
+            var (middle, back) = s.Place(0.5f, 0.75f);
+            var wide = new Vector3(back.z, 0, -back.x);
+            build.Block(middle + Y * 0.36f, wide * 1.45f, back * 0.26f, 0.44f, Step * 0.35f);
+            build.Block(middle + Y * 0.80f, wide * 1.55f, back * 0.34f, 0.035f, Step * 0.9f);
+            build.Block(middle + back * 0.95f + Y * 0.02f, wide * 1.7f, back * 0.75f, 0.32f, Riser);
+            for (var i = 0; i < 4; i++)
+            {
+                build.Block(middle + wide * (i * 0.72f - 1.08f) + Y * 0.835f - back * 0.05f, wide * 0.16f, back * 0.015f, 0.20f, Dark); // screens
+                fans.Official(middle + back * 0.62f + wide * (i * 0.72f - 1.08f) + Y * 0.34f, -back, rng);
+            }
+        }
+
+        private void Section(Heap build, Fans fans, MeshBuilder lights, Rooms halls, Side s, Deck d, int row, int k, System.Random rng, bool up)
         {
             float r = d.Out + row * d.Deep, y = d.Up + row * d.Rise;
             var length = s.Length(r + 0.45f);
@@ -293,7 +386,7 @@ namespace HockeyGM.Game
             {
                 // The way out to the concourse, at the stairs: a doorway in the seats with light coming from it.
                 a += 0.75f;
-                if (row == 8) Doorway(build, lights, s, d, from / length, r);
+                if (row == 8) Doorway(build, halls, s, d, from / length, r);
             }
             var n = Mathf.FloorToInt((b - a) / SeatWidth);
             for (var i = 0; i < n; i++)
@@ -303,21 +396,40 @@ namespace HockeyGM.Game
                 at += Y * y;
                 var side = new Vector3(dir.z, 0, -dir.x);
                 var taken = rng.NextDouble() < (up ? 0.86 : 0.93);
-                // A seat back shows between people; an empty seat is folded up.
-                build.Flat(at + dir * 0.20f - side * 0.23f + Y * 0.40f, at + dir * 0.20f + side * 0.23f + Y * 0.40f, at + dir * 0.27f + side * 0.22f + Y * 0.86f, at + dir * 0.27f - side * 0.22f + Y * 0.86f, -dir, Seat);
-                if (!taken)
-                {
-                    build.Flat(at + dir * 0.10f - side * 0.22f + Y * 0.42f, at + dir * 0.10f + side * 0.22f + Y * 0.42f, at + dir * 0.16f + side * 0.22f + Y * 0.80f, at + dir * 0.16f - side * 0.22f + Y * 0.80f, -dir, Seat * 1.5f);
-                    continue;
-                }
-                var pick = rng.NextDouble();
-                var shirt = pick < 0.26 ? 0 : pick < 0.47 ? 1 : pick < 0.58 ? 2 : pick < 0.64 ? 3 : 4 + rng.Next(Neutral.Length);
-                Person(people, at + dir * (float)(rng.NextDouble() * 0.06 - 0.03) + side * (float)(rng.NextDouble() * 0.08 - 0.04), dir, side, shirt, rng, !up);
-                People++;
+                Chair(build, at, dir, side, taken);
+                if (taken) fans.Seat(at + dir * (float)(rng.NextDouble() * 0.05 - 0.03) + side * (float)(rng.NextDouble() * 0.06 - 0.03), -dir, rng);
             }
         }
 
-        private static void Doorway(Heap build, MeshBuilder lights, Side s, Deck d, float along, float r)
+        /// <summary>A moulded seat with a rounded back; folded up when nobody's in it.</summary>
+        private static void Chair(Heap h, Vector3 at, Vector3 away, Vector3 side, bool taken)
+        {
+            Vector3 P(float x, float back, float y) => at + side * x + away * back + Y * y;
+            int Put(float x, float back, float y, Vector3 n, float light) => h.Put(P(x, back, y), n.normalized, new Color(Seat.r * light, Seat.g * light, Seat.b * light, 0));
+            // The back: hollowed, its top corners rounded off, with a lip along the edge.
+            var x = new[] { -0.235f, -0.13f, 0.13f, 0.235f };
+            var deep = new[] { 0.205f, 0.25f, 0.25f, 0.205f };
+            var top = new[] { 0.80f, 0.875f, 0.875f, 0.80f };
+            for (var i = 0; i < 3; i++)
+            {
+                var n = Vector3.Cross(P(x[i + 1], deep[i + 1], 0.5f) - P(x[i], deep[i], 0.5f), Y);
+                if (Vector3.Dot(n, away) > 0) n = -n;
+                h.Quad(Put(x[i], deep[i] - 0.03f, 0.42f, n, 0.45f), Put(x[i + 1], deep[i + 1] - 0.03f, 0.42f, n, 0.45f), Put(x[i + 1], deep[i + 1] + 0.03f, top[i + 1], n + Y * 0.3f, 1.1f), Put(x[i], deep[i] + 0.03f, top[i], n + Y * 0.3f, 1.1f));
+                h.Quad(Put(x[i], deep[i] + 0.03f, top[i], Y, 1.9f), Put(x[i + 1], deep[i + 1] + 0.03f, top[i + 1], Y, 1.9f), Put(x[i + 1], deep[i + 1] + 0.065f, top[i + 1] - 0.012f, Y + away, 1.3f), Put(x[i], deep[i] + 0.065f, top[i] - 0.012f, Y + away, 1.3f));
+                h.Quad(Put(x[i], deep[i] + 0.065f, top[i] - 0.012f, away, 0.9f), Put(x[i + 1], deep[i + 1] + 0.065f, top[i + 1] - 0.012f, away, 0.9f), Put(x[i + 1], deep[i + 1], 0.40f, away, 0.5f), Put(x[i], deep[i], 0.40f, away, 0.5f));
+            }
+            if (taken) return;
+            // The seat, tipped up.
+            for (var i = 0; i < 3; i++)
+            {
+                var w = 0.88f;
+                float lift = i == 1 ? 0.70f : 0.66f;
+                h.Quad(Put(x[i] * w, 0.12f, 0.43f, -away - Y * 0.4f, 0.7f), Put(x[i + 1] * w, 0.12f, 0.43f, -away - Y * 0.4f, 0.7f), Put(x[i + 1] * w, 0.13f, i == 2 ? 0.66f : 0.72f, -away + Y * 0.2f, 1.3f), Put(x[i] * w, 0.13f, i == 0 ? 0.66f : 0.72f, -away + Y * 0.2f, 1.3f));
+                h.Quad(Put(x[i] * w, 0.13f, i == 0 ? 0.66f : 0.72f, Y, 2.0f), Put(x[i + 1] * w, 0.13f, i == 2 ? 0.66f : 0.72f, Y, 2.0f), Put(x[i + 1] * w, 0.18f, lift, Y, 1.6f), Put(x[i] * w, 0.18f, lift, Y, 1.6f));
+            }
+        }
+
+        private static void Doorway(Heap build, Rooms halls, Side s, Deck d, float along, float r)
         {
             var (at, dir) = s.Place(along, r);
             var side = new Vector3(dir.z, 0, -dir.x);
@@ -331,106 +443,7 @@ namespace HockeyGM.Game
             }
             build.Flat(P(-1, 0, high - 0.6f), P(1, 0, high - 0.6f), P(1, deep, high), P(-1, deep, high), Y, Riser);
             build.Flat(P(-1, -0.02f, high - 1.0f), P(1, -0.02f, high - 1.0f), P(1, -0.02f, high - 0.6f), P(-1, -0.02f, high - 0.6f), -dir, Step);
-            lights.Face(P(-0.93f, 0.6f, low), P(0.93f, 0.6f, low), P(0.93f, 0.6f, high - 1.0f), P(-0.93f, 0.6f, high - 1.0f), -dir);
-        }
-
-        // ------------------------------------------------------------------ the people
-
-        private static void Person(Heap h, Vector3 at, Vector3 away, Vector3 side, int shirt, System.Random rng, bool near)
-        {
-            float R() => (float)rng.NextDouble();
-            var size = 0.92f + 0.16f * R();
-            var own = R();
-            var fan = shirt == 3 ? 1f : 0f; // the visitors' fans stay in their seats
-            var skin = Skins[Mathf.Min(rng.Next(6), 3)].linear;
-            var hair = Hairs[rng.Next(Hairs.Length)].linear;
-            var legs = L(0.10f + 0.08f * R(), 0.11f + 0.08f * R(), 0.15f + 0.12f * R());
-            var body = new Vector4(shirt, own, 0, fan);
-            var bare = new Vector4(9, own, 0, fan);
-            var white = Color.white;
-            // In a hat, some of them, in the team's colour.
-            var hat = R() < 0.22f;
-            var lean = (R() - 0.5f) * 0.12f - 0.05f;
-            const int round = 6;
-
-            int[] Ring(float y, float w, float deep, float fwd, Color c, Vector4 who, float tilt = 0.2f)
-            {
-                var ids = new int[round];
-                for (var i = 0; i < round; i++)
-                {
-                    var a = (i + 0.5f) * 2 * Mathf.PI / round;
-                    var n = side * Mathf.Cos(a) + away * Mathf.Sin(a);
-                    c.a = Mathf.Lerp(0.55f, 1, Mathf.InverseLerp(0.40f, 0.95f, y)); // darker down between the seats
-                    ids[i] = h.Put(at + side * (Mathf.Cos(a) * w * size) + away * (Mathf.Sin(a) * deep * size + fwd) + Y * (y * size), (n + Y * tilt).normalized, c, who);
-                }
-                return ids;
-            }
-            void Join(int[] a, int[] b)
-            {
-                for (var i = 0; i < round; i++) h.Quad(a[i], a[(i + 1) % round], b[(i + 1) % round], b[i]);
-            }
-
-            var hips = Ring(0.42f, 0.20f, 0.14f, 0.05f, white, body, 0);
-            var chest = Ring(0.84f, 0.225f, 0.140f, lean * 0.8f, white, body, 0.1f);
-            var yoke = Ring(0.965f, 0.185f, 0.105f, lean, white, body, 0.8f);
-            var neck = Ring(1.04f, 0.065f, 0.06f, lean, white, body, 1.2f);
-            Join(hips, chest);
-            Join(chest, yoke);
-            Join(yoke, neck);
-            // Head: a face in front, hair behind and on top, or a cap.
-            var fwd = lean - 0.02f;
-            var topper = hat ? new Vector4(2, own, 0, fan) : bare;
-            var chin = Ring(1.05f, 0.05f, 0.05f, fwd - 0.01f, skin, bare, -0.4f);
-            var brow = Ring(1.20f, 0.088f, 0.10f, fwd, skin, bare, 0.2f);
-            Join(chin, brow);
-            var cap = Ring(1.20f, 0.092f, 0.106f, fwd + 0.008f, hat ? white : hair, topper, 0.3f);
-            var dome = Ring(1.275f, 0.066f, 0.076f, fwd + 0.012f, hat ? white : hair, topper, 1f);
-            Join(cap, dome);
-            var crown = h.Put(at + away * (fwd + 0.012f) + Y * (1.302f * size), Y, hat ? white : hair, topper);
-            for (var i = 0; i < round; i++) h.Tri(dome[i], dome[(i + 1) % round], crown);
-            // The back of it, down to the collar.
-            for (var i = 0; i < 2; i++)
-            {
-                int a = cap[i], b = cap[i + 1];
-                var n = away;
-                var p = at + side * ((0.05f - 0.10f * i) * size) + away * (fwd + 0.095f * size) + Y * (1.09f * size);
-                var q = at + side * ((-0.05f) * size) + away * (fwd + 0.095f * size) + Y * (1.09f * size);
-                h.Quad(a, b, h.Put(i == 0 ? p - side * 0.05f * size : q, n, hair, bare), h.Put(p, n, hair, bare));
-            }
-            // Arms from the shoulder to the lap; the hands go up when the rest of him does.
-            foreach (var s in new[] { -1f, 1f })
-            {
-                Vector3 shoulder = at + side * (s * 0.185f * size) + away * lean + Y * (0.925f * size), elbow = at + side * (s * 0.245f * size) - away * 0.02f + Y * (0.66f * size),
-                    hand = at + side * (s * (0.06f + 0.09f * R()) * size) - away * 0.27f + Y * ((0.62f + 0.06f * R()) * size);
-                int[] Cuff(Vector3 c, float r, float lift, Color col, Vector4 who)
-                {
-                    var ids = new int[3];
-                    for (var i = 0; i < 3; i++)
-                    {
-                        var a = i * 2 * Mathf.PI / 3 + 0.5f;
-                        var n = (side * (s * Mathf.Cos(a)) + (Y - away).normalized * Mathf.Sin(a)).normalized;
-                        ids[i] = h.Put(c + n * r, n, col, new Vector4(who.x, who.y, lift, who.w));
-                    }
-                    return ids;
-                }
-                void Sleeve(int[] a, int[] b)
-                {
-                    for (var i = 0; i < 3; i++) h.Quad(a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i]);
-                }
-                var one = Cuff(shoulder, 0.062f, 0, white, body);
-                var two = Cuff(elbow, 0.052f, 0.45f, new Color(1, 1, 1, 0.8f), body);
-                Sleeve(one, two);
-                Sleeve(two, Cuff(hand, 0.04f, 1, skin, bare));
-            }
-            if (!near) return;
-            legs.a = 1;
-            var lap = new Vector4(9, own, 0, fan);
-            foreach (var s in new[] { -1f, 1f })
-            {
-                Vector3 a = at + side * (s * 0.10f) + Y * 0.50f, k = a - away * 0.42f, w = side * 0.075f;
-                h.Quad(h.Put(a - w, Y, legs, lap), h.Put(a + w, Y, legs, lap), h.Put(k + w, Y, legs, lap), h.Put(k - w, Y, legs, lap));
-                h.Quad(h.Put(k - w, -away, legs, Heap.Fixed), h.Put(k + w, -away, legs, Heap.Fixed), h.Put(k + w - Y * 0.48f, -away, legs, Heap.Fixed), h.Put(k - w - Y * 0.48f, -away, legs, Heap.Fixed));
-            }
+            halls.Put(P(-0.93f, 0.6f, low), P(0.93f, 0.6f, low), high - 1.0f - low, -dir);
         }
 
         // ------------------------------------------------------------------ between the decks
@@ -440,7 +453,8 @@ namespace HockeyGM.Game
             var wall = new Heap();
             float r = Lower.Back, y = Lower.Top, top = Upper.Up - 0.3f;
             var rng = new System.Random(8);
-            var windows = new[] { new MeshBuilder(), new MeshBuilder(), new MeshBuilder() };
+            var windows = new Rooms();
+            var frames = new Heap();
             var spots = new List<(Vector3 A, Vector3 B, float U0, float U1)>();
             const float high = 1.1f; // the ribbon hangs from the upper deck
             const float wide = 5 * high * 0.86f;  // what the picture on it covers
@@ -458,7 +472,13 @@ namespace HockeyGM.Game
                 {
                     var (a, oa) = s.Place((i + 0.06f) / n, r + 1.37f);
                     var (b, ob) = s.Place((i + 0.94f) / n, r + 1.37f);
-                    windows[rng.Next(3)].Face(a + Y * (y + 0.9f), b + Y * (y + 0.9f), b + Y * (top - high - 0.25f), a + Y * (top - high - 0.25f), -(oa + ob));
+                    float low = y + 0.9f, tall = top - high - 0.25f - low;
+                    if (rng.NextDouble() < 0.12) continue; // nobody's taken this one
+                    windows.Put(a + Y * low, b + Y * low, tall, -(oa + ob));
+                    // Its frame, and a post up the middle.
+                    var (way, o) = ((b - a).normalized, -(oa + ob).normalized);
+                    foreach (var at in new[] { a, (a + b) / 2, b }) frames.Block(at + o * 0.03f + Y * low, way * 0.035f, -o * 0.03f, tall, Step * 0.5f);
+                    frames.Block((a + b) / 2 + o * 0.05f + Y * (low - 0.06f), (b - a) / 2, -o * 0.05f, 0.07f, Step * 0.8f);
                 }
                 var parts = s.Corner ? 16 : 1; // as the wall behind it
                 for (var i = 0; i < parts; i++)
@@ -487,8 +507,8 @@ namespace HockeyGM.Game
             strip.SetTriangles(tri, 0);
             strip.RecalculateBounds();
             wall.Spawn("Suites", transform, Bare());
-            var warm = new Color(1f, 0.80f, 0.52f);
-            for (var i = 0; i < 3; i++) windows[i].Spawn("Suite windows " + i, transform, Mats.Glow(warm, new[] { 0.10f, 0.22f, 0.40f }[i]));
+            windows.Spawn("Suite windows", transform, 0.42f, 4.2f, true);
+            frames.Spawn("Suite frames", transform, Bare());
             _ribbon = Mats.Glow(Color.white, 1.15f, Texture2D.whiteTexture);
             var lit = new GameObject("Ribbon");
             lit.transform.SetParent(transform, false);
