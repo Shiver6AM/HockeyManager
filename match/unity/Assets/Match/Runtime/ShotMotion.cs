@@ -64,10 +64,10 @@ namespace HockeyGM.Game
         private static readonly float[][] Slap =
         {
             At(-0.50f, (40, -0.04f, 0.84f, -0.02f), (48, 20, 0), (-0.02f, 0.20f, 25), (0.00f, 0, -0.20f, 62, 0), (0.20f, 0.98f, 0.26f), (0.80f, 0.10f, 0.20f)),
-            At(-0.40f, (60, -0.05f, 0.86f, -0.06f), (74, 18, -2), (-0.02f, 0.18f, 35), (0.00f, 0, -0.22f, 72, 0), (0.30f, 1.04f, 0.18f), (0.92f, 0.95f, -0.80f), 0.62f),
-            At(-0.28f, (70, -0.05f, 0.88f, -0.08f), (88, 14, -3), (-0.02f, 0.20f, 42), (0.00f, 0, -0.24f, 78, 0), (0.36f, 1.12f, 0.16f), (0.62f, 2.05f, -0.86f), 0.66f),
-            At(-0.18f, (62, -0.05f, 0.86f, 0.02f), (86, 16, 4), (-0.02f, 0.42f, 38), (0.00f, 0, -0.28f, 76, 6), (0.38f, 1.14f, 0.26f), (0.68f, 2.05f, -0.80f), 0.66f),
-            At(-0.09f, (46, -0.04f, 0.82f, 0.12f), (70, 24, 9), (-0.02f, 0.50f, 32), (0.00f, 0, -0.32f, 66, 20), (0.36f, 1.10f, 0.42f), (0.96f, 1.05f, -0.85f), 0.64f),
+            At(-0.40f, (60, -0.05f, 0.86f, -0.06f), (74, 18, -2), (-0.02f, 0.18f, 35), (0.00f, 0, -0.22f, 72, 0), (0.33f, 1.02f, 0.06f), (0.92f, 0.95f, -0.95f), 0.62f),
+            At(-0.28f, (70, -0.05f, 0.88f, -0.08f), (88, 14, -3), (-0.02f, 0.20f, 42), (0.00f, 0, -0.24f, 78, 0), (0.40f, 1.06f, -0.06f), (0.70f, 1.92f, -1.14f), 0.66f),
+            At(-0.18f, (62, -0.05f, 0.86f, 0.02f), (86, 16, 4), (-0.02f, 0.42f, 38), (0.00f, 0, -0.28f, 76, 6), (0.42f, 1.07f, 0.02f), (0.74f, 1.93f, -1.06f), 0.66f),
+            At(-0.09f, (46, -0.04f, 0.82f, 0.12f), (70, 24, 9), (-0.02f, 0.50f, 32), (0.00f, 0, -0.32f, 66, 20), (0.40f, 1.05f, 0.24f), (0.96f, 1.05f, -0.98f), 0.64f),
             At(-0.035f, (30, -0.03f, 0.79f, 0.18f), (52, 30, 12), (-0.02f, 0.50f, 28), (0.00f, 0.02f, -0.38f, 56, 34), (0.30f, 1.02f, 0.56f), (0.92f, 0.12f, 0.02f), 0.64f, 0.05f),
             At(0.00f, (20, -0.02f, 0.78f, 0.22f), (34, 32, 13), (-0.02f, 0.50f, 26), (0.00f, 0.03f, -0.44f, 48, 42), (0.22f, 1.02f, 0.58f), null, 0.62f, 0.14f),
             At(0.035f, (8, 0.00f, 0.79f, 0.26f), (10, 30, 13), (-0.02f, 0.50f, 24), (0.00f, 0.05f, -0.50f, 40, 48), (0.13f, 1.06f, 0.56f), (0.52f, 0.18f, 1.56f), 0.58f, 0.06f),
@@ -122,6 +122,28 @@ namespace HockeyGM.Game
         {
             ActionKind.SlapShot => Slap, ActionKind.OneTimer => Slap, ActionKind.WristShot => Wrist, ActionKind.SnapShot => Snap, ActionKind.Backhand => Backhand, _ => null,
         };
+
+        /// <summary>The angle between the shaft and the blade.</summary>
+        public const float Lie = 48;
+
+        /// <summary>Shots that take the stick up behind him, where the blade has to be kept level.</summary>
+        public static bool Swung(ActionKind kind) => kind == ActionKind.SlapShot || kind == ActionKind.OneTimer;
+
+        /// <summary>
+        /// Which way the blade runs, heel to toe, with the shaft going this way (butt to heel) in a swing: level with the ice.
+        /// He doesn't roll his wrists going back, so the toe stays out in front of him and the face, square to the net at the
+        /// puck, looks down at the ice behind him. Through the puck the same swing takes the toe on round, face down again.
+        /// </summary>
+        /// <param name="hand">+1 shoots left, -1 right.</param>
+        public static Vector3 Level(Vector3 shaft, int hand)
+        {
+            var along = new Vector3(shaft.x, 0, shaft.z);
+            var flat = along.magnitude;
+            if (flat < 1e-3f) return new Vector3(-hand, 0, 0);
+            // Too upright for the blade to be level: the best he can do is run it the way the shaft leans, as on the ice.
+            var off = Mathf.Acos(Mathf.Min(1, Mathf.Cos(Lie * Mathf.Deg2Rad) / flat)) * Mathf.Rad2Deg;
+            return Quaternion.Euler(0, hand * off, 0) * (along / flat);
+        }
 
         public static bool Has(ActionKind kind) => Of(kind) != null;
 

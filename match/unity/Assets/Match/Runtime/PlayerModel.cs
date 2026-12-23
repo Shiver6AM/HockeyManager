@@ -196,14 +196,25 @@ namespace HockeyGM.Game
 
         /// <summary>
         /// Lay the stick from the butt end to the heel of the blade; the blade runs on from the heel the way the
-        /// shaft is leaning. <paramref name="hand"/>: +1 shoots left, -1 right (which way the blade curves).
+        /// shaft is leaning. That's right on the ice, but it turns the blade right over as the shaft comes up past level: for a
+        /// stick that goes up there, give <paramref name="toe"/>. <paramref name="hand"/>: +1 shoots left, -1 right (which way the blade curves).
         /// </summary>
-        public void LayStick(Vector3 butt, Vector3 heel, int hand)
+        public void LayStick(Vector3 butt, Vector3 heel, int hand, Vector3? toe = null)
         {
             var shaft = (heel - butt).normalized;
+            LayStick(butt, shaft, hand, toe is Vector3 t ? Vector3.ProjectOnPlane(t, shaft).normalized : ToeOnIce(shaft));
+        }
+
+        /// <summary>Which way the toe is off the shaft (square to it) with the blade on the ice.</summary>
+        public static Vector3 ToeOnIce(Vector3 shaft)
+        {
             var toe = Vector3.ProjectOnPlane(new Vector3(shaft.x, 0, shaft.z), shaft);
             if (toe.sqrMagnitude < 1e-6f) toe = Vector3.ProjectOnPlane(Vector3.forward, shaft);
-            toe.Normalize();
+            return toe.normalized;
+        }
+
+        private void LayStick(Vector3 butt, Vector3 shaft, int hand, Vector3 toe)
+        {
             // The model's shaft runs along +z and its blade toward -x.
             Stick.localRotation = Quaternion.LookRotation(shaft, Vector3.Cross(shaft, -toe));
             Stick.localPosition = butt;
