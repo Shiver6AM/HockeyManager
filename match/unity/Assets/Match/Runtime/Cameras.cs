@@ -20,7 +20,11 @@ namespace HockeyGM.Game
     /// <summary>The game camera: follows the puck, leaning toward the skater you control, in any <see cref="GameView"/>.</summary>
     public sealed class GameCamera : MonoBehaviour
     {
-        public const float OverheadTilt = 66f;
+        /// <summary>Degrees down from level that a view looks: 90 is straight down. What it starts at, and how far it can be set.</summary>
+        public const float OverheadTilt = 66f, MinOverhead = 40f, MaxOverhead = 80f;
+        public const float BroadcastTilt = 27f, MinBroadcast = 18f, MaxBroadcast = 50f;
+        /// <summary>From the stands, how far from the middle of the ice.</summary>
+        public const float BroadcastAway = 31.3f;
         public const float OverheadFov = 34f;
         /// <summary>Metres of ice up and down the screen from above, before zooming.</summary>
         public const float OverheadLength = 24f;
@@ -32,8 +36,6 @@ namespace HockeyGM.Game
         public const float ControlledPull = 0.3f;
         public const float MinZoom = 0.6f, MaxZoom = 1.6f;
 
-        public float Height = 14f;
-        public float Back = 15f;
         public float MinFov = 32f;
         public float MaxFov = 55f;
         /// <summary>How quickly the camera catches up (per second).</summary>
@@ -42,6 +44,26 @@ namespace HockeyGM.Game
         public GameView View = GameView.Overhead;
         /// <summary>From above: bigger is farther away.</summary>
         public float Zoom = 1f;
+        /// <summary>How far down each view looks; straight down is always straight down.</summary>
+        private float _overhead = OverheadTilt, _side = BroadcastTilt;
+
+        /// <summary>How far down this view looks, in degrees.</summary>
+        public float Tilt(GameView v) => v switch { GameView.Overhead => _overhead, GameView.Broadcast => _side, _ => 90 };
+
+        public void Tilt(GameView v, float degrees)
+        {
+            if (v == GameView.Overhead) _overhead = Mathf.Clamp(degrees, MinOverhead, MaxOverhead);
+            else if (v == GameView.Broadcast) _side = Mathf.Clamp(degrees, MinBroadcast, MaxBroadcast);
+            Place(GetComponent<Camera>()); // seen at once, in a paused game too
+        }
+
+        /// <summary>How far down a view can be set to look, and whether it can.</summary>
+        public static (float Least, float Most) Tilts(GameView v) => v switch
+        {
+            GameView.Overhead => (MinOverhead, MaxOverhead),
+            GameView.Broadcast => (MinBroadcast, MaxBroadcast),
+            _ => (90, 90),
+        };
 
         private float _x;
         private float _fov = 45f;
@@ -103,12 +125,13 @@ namespace HockeyGM.Game
         {
             if (View == GameView.Broadcast)
             {
-                transform.position = new Vector3(_x, Height, -(float)RinkGeometry.HalfWidth - Back);
+                var up = _side * Mathf.Deg2Rad;
+                transform.position = new Vector3(_x, BroadcastAway * Mathf.Sin(up), -BroadcastAway * Mathf.Cos(up));
                 transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z) + _jolt * 0.6f);
                 if (cam != null) cam.fieldOfView = _fov;
                 return;
             }
-            var turn = Quaternion.Euler(View == GameView.TopDown ? 90 : OverheadTilt, _attack > 0 ? 90 : -90, 0);
+            var turn = Quaternion.Euler(Tilt(View), _attack > 0 ? 90 : -90, 0);
             var away = OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
             transform.SetPositionAndRotation(_look + _jolt - turn * Vector3.forward * away, turn);
             if (cam != null) cam.fieldOfView = OverheadFov;

@@ -205,6 +205,10 @@
 
 .setting { flex-direction: row; align-items: center; height: 62px; flex-shrink: 0; }
 .setting-label { width: 250px; font-size: 24px; color: #b4c2d6; }
+.angle .dial { height: 62px; padding: 0 12px 0 0; }
+.angle .dial-label { width: 250px; color: #b4c2d6; flex-shrink: 0; }
+.settings .angle .dial-label { width: 280px; }
+.angle .dial-track { max-width: 420px; }
 .segments { flex-direction: row; background-color: #0f1829; border-radius: 8px; padding: 4px; }
 .segment { font-size: 22px; height: 44px; min-width: 104px; padding: 0 20px; border-radius: 6px; -unity-text-align: middle-center; color: #8a9bb4; }
 .segment:hover, .segment:focus { color: #f5f8fc; background-color: #1c2a44; }

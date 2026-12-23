@@ -110,6 +110,21 @@ namespace HockeyGM.Game
         }
 
         public static readonly string[] ViewNames = { "Overhead", "Top-down", "Broadcast" };
+        private static readonly string[] TiltKeys = { "tilt.overhead", "", "tilt.broadcast" };
+
+        /// <summary>How far down the camera looks in this view, in degrees. Overhead and Broadcast each keep their own between runs.</summary>
+        public float Tilt
+        {
+            get => _broadcast.Tilt(View);
+            set
+            {
+                if (View == GameView.TopDown) return;
+                _broadcast.Tilt(View, value);
+                if (!Application.isPlaying || Hands != null || Prefs.ReadOnly) return;
+                PlayerPrefs.SetFloat(TiltKeys[(int)View], _broadcast.Tilt(View));
+                Prefs.Keep();
+            }
+        }
 
         /// <summary>The way your team attacks now, +1 or -1 along the rink.</summary>
         private int Attack => Match?.AttackSign(Current == Mode.Live ? You : Side.Home) ?? 1;
@@ -208,6 +223,8 @@ namespace HockeyGM.Game
             {
                 _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
                 _broadcast.Zoom = Mathf.Clamp(PlayerPrefs.GetFloat("zoom", 1), GameCamera.MinZoom, GameCamera.MaxZoom);
+                foreach (var v in new[] { GameView.Overhead, GameView.Broadcast })
+                    _broadcast.Tilt(v, PlayerPrefs.GetFloat(TiltKeys[(int)v], _broadcast.Tilt(v)));
             }
             _lens = Lens.Build(transform, _camera, lamp);
             IceMirror.Build(transform, _camera);
