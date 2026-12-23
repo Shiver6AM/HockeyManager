@@ -515,6 +515,12 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Edges (stage 15.19)
+
+The motions gone over against video from several sides (`docs/hockey-motion-notes.md`, "Edges, frame by frame"). His lean was capped at 26 degrees; players on
+video go to twice that. Now stops, tight turns and backward skating sit down into the ice, checks drive off the back leg, passes finish where they went, and a hard
+stop throws a sheet of snow. The lean, the feet and the hands have momentum, so nothing flips over in a frame.
+
 ## Bumps, boards and nets (stage 15.18, core 0.26.0)
 
 Before this only a body check did anything to anybody. Measured over whole games, men skated through or into each other about

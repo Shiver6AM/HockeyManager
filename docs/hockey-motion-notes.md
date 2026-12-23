@@ -21,6 +21,20 @@ motions join. Where a line has no source it's marked as our own choice.
   inside skate on its outside edge. The deeper the knees, the quicker the stop
   ([Wikipedia](https://en.wikipedia.org/wiki/Hockey_stop), [How To Hockey](https://howtohockey.com/how-to-hockey-stop/)).
 
+### Edges, frame by frame (stage 15.19)
+
+Read off video from the front, the side and behind; angles are by eye.
+
+| Motion | What he's doing | Video |
+|---|---|---|
+| Hard stop | sits back 35 to 40 degrees with his skates out ahead of him, lead leg nearly straight, the other well bent, trunk folded a little forward; then rises as he slows. Snow goes out in a thick white sheet to about his hips | [Hockey Stop](https://www.youtube.com/watch?v=VEEyfIMEoiU) |
+| Tight turn at speed | legs 45 to 55 degrees over, both out to the side of him, hips low, trunk much more upright than his legs | [How to Tight Turn](https://www.youtube.com/watch?v=o7TrmZqMNLE) |
+| Backward | hips low, feet well apart, one long C-cut at a time out to nearly a leg's length | [Slo-Mo: Full Backward Crossovers](https://www.youtube.com/watch?v=CFgq-GNZOO4) |
+| Check | knees bent and wide, then up and through off the back leg with the shoulder; the push goes on through contact | [Delivering Huge Checks](https://www.youtube.com/watch?v=YwrKZ1Sbge0) |
+
+In `SkaterMotion` the lean comes from how hard the ice is pushing him (up to `MostLean`), and it has momentum: he swings over from one edge to the
+other through standing up. Feet and hands have a top speed of their own.
+
 ## Shots
 
 - **Slap shot.** Six phases: backswing, downswing, preload, load, release, follow-through. The stick hits

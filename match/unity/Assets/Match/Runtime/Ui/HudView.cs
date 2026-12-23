@@ -203,6 +203,7 @@ namespace HockeyGM.Game
             _bannerLeft -= dt;
             _toastLeft -= dt;
             _banner.EnableInClassList("up", _bannerLeft > 0);
+            _banner.EnableInClassList("low", ShowsReplay);
             _toast.EnableInClassList("up", _toastLeft > 0 && _bannerLeft <= 0);
             _keys.Show(app.Current == MatchApp.Mode.Live && Prefs.Hints && !ShowsReplay && !ShowsCard);
         }

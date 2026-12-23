@@ -102,7 +102,7 @@ namespace HockeyGM.Game
             _snow.transform.SetParent(transform, false);
             var main = _snow.main;
             main.playOnAwake = false;
-            main.maxParticles = 1500;
+            main.maxParticles = 5000;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 0.8f;
             var emission = _snow.emission;
@@ -110,7 +110,7 @@ namespace HockeyGM.Game
             var fade = _snow.sizeOverLifetime;
             fade.enabled = true;
             fade.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0.2f));
-            _snow.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Picture(Shapes.SoftSpot, 2, new Color(0.78f, 0.87f, 0.97f, 0.8f));
+            _snow.GetComponent<ParticleSystemRenderer>().sharedMaterial = Mats.Picture(Shapes.SoftSpot, 2, new Color(0.86f, 0.92f, 0.98f, 0.9f));
         }
 
         private void Update()
@@ -232,19 +232,29 @@ namespace HockeyGM.Game
         private void Spray(SkaterFigure f, Vector3 pos, Vector3 velocity, float dt)
         {
             if (f.Dig <= 0.05f || dt <= 0) return;
-            var expected = f.Dig * 160 * dt;
-            var n = (int)expected + (UnityEngine.Random.value < expected - (int)expected ? 1 : 0);
-            for (var k = 0; k < n; k++)
+            // Ice shaved off in a sheet: thick low down and out in front of the blades, rising to about his hips, with a fine mist hanging after it.
+            var hard = f.Dig * f.Dig;
+            var way = velocity.sqrMagnitude > 0.01f ? velocity.normalized : Vector3.forward;
+            Throw((60 + 460 * hard) * f.Dig * dt, false);
+            Throw(70 * hard * dt, true);
+
+            void Throw(float expected, bool mist)
             {
-                var r = UnityEngine.Random.insideUnitSphere;
-                _snow.Emit(new ParticleSystem.EmitParams
+                var n = (int)expected + (UnityEngine.Random.value < expected - (int)expected ? 1 : 0);
+                for (var k = 0; k < n; k++)
                 {
-                    position = pos + new Vector3(r.x * 0.3f, 0.05f, r.z * 0.3f),
-                    velocity = velocity * 0.75f + new Vector3(r.x * 1.6f, 1f + Mathf.Abs(r.y) * 1.6f, r.z * 1.6f),
-                    startSize = 0.07f + UnityEngine.Random.value * UnityEngine.Random.value * 0.22f,
-                    startLifetime = 0.35f + UnityEngine.Random.value * 0.35f,
-                    startColor = new Color(0.55f, 0.72f, 0.9f, 0.95f),
-                }, 1);
+                    var r = UnityEngine.Random.insideUnitSphere;
+                    var u = UnityEngine.Random.value;
+                    _snow.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = pos + way * (0.10f + 0.12f * u) + new Vector3(r.x * 0.28f, 0.04f, r.z * 0.28f),
+                        velocity = velocity * (0.45f + 0.55f * u) + new Vector3(r.x * 1.1f, (0.7f + 2.1f * u * hard) * (mist ? 0.9f : 1), r.z * 1.1f),
+                        startSize = mist ? 0.25f + 0.35f * u : 0.025f + 0.10f * u * u,
+                        startLifetime = mist ? 0.5f + 0.4f * u : 0.30f + 0.40f * u,
+                        startColor = mist ? new Color(0.90f, 0.95f, 1f, 0.10f) : new Color(0.93f, 0.97f, 1f, 0.85f),
+                        randomSeed = (uint)UnityEngine.Random.Range(1, int.MaxValue),
+                    }, 1);
+                }
             }
         }
     }
