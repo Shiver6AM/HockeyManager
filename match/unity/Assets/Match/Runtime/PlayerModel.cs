@@ -37,6 +37,11 @@ namespace HockeyGM.Game
         private readonly Transform[] _bones = new Transform[Enum.GetValues(typeof(Bone)).Length];
         private readonly Quaternion[] _restTurn;
         private readonly Vector3[] _rest;
+        // Which way each limb runs at rest, and what an elbow or knee is off straight there.
+        private readonly Vector3[] _along;
+        private readonly Quaternion[] _straight;
+        /// <summary>From how a bone's piece is made to how the body in it is turned: a catcher is modelled with its open face to the front, and that's his palm.</summary>
+        private readonly Quaternion[] _inside;
         private readonly Quaternion _stickRest;
         // A goalie's pads: left and right, each one stiff piece that turns round his leg.
         private readonly Transform?[] _pads = new Transform?[2];
@@ -70,6 +75,21 @@ namespace HockeyGM.Game
                 if (_bones[i] == null) throw new InvalidOperationException($"The {(goalie ? "goalie" : "skater")} model has no bone {(Bone)i}");
                 _restTurn[i] = Quaternion.Inverse(Root.rotation) * _bones[i].rotation;
                 _rest[i] = Root.InverseTransformPoint(_bones[i].position);
+            }
+            _along = new Vector3[_bones.Length];
+            _straight = new Quaternion[_bones.Length];
+            _inside = new Quaternion[_bones.Length];
+            for (var i = 0; i < _bones.Length; i++) (_along[i], _straight[i], _inside[i]) = (Vector3.up, Quaternion.identity, Quaternion.identity);
+            foreach (var (upper, lower, end) in Limbs)
+            {
+                var (a, c) = ((Rest(lower) - Rest(upper)).normalized, (Rest(end) - Rest(lower)).normalized);
+                (_along[(int)upper], _along[(int)lower], _along[(int)end]) = (a, c, end is Bone.HandL or Bone.HandR ? c : Vector3.up);
+                _straight[(int)lower] = Quaternion.LookRotation(a, Vector3.ProjectOnPlane(Vector3.forward, a)) * Quaternion.Inverse(Quaternion.LookRotation(c, Vector3.ProjectOnPlane(Vector3.forward, c)));
+            }
+            if (goalie)
+            {
+                var arm = _along[(int)Bone.HandL];
+                _inside[(int)Bone.HandL] = Quaternion.LookRotation(Vector3.forward, arm) * Quaternion.Inverse(Quaternion.LookRotation(Vector3.Cross(Vector3.forward, arm), arm));
             }
             foreach (var t in body.GetComponentsInChildren<Transform>())
             {
@@ -210,6 +230,13 @@ namespace HockeyGM.Game
 
         // ---- posing ----
 
+        /// <summary>Arms and legs, joint by joint.</summary>
+        public static readonly (Bone Upper, Bone Lower, Bone End)[] Limbs =
+        {
+            (Bone.UpperArmL, Bone.ForearmL, Bone.HandL), (Bone.UpperArmR, Bone.ForearmR, Bone.HandR),
+            (Bone.ThighL, Bone.ShinL, Bone.FootL), (Bone.ThighR, Bone.ShinR, Bone.FootR),
+        };
+
         /// <summary>Where a joint is in the rest pose, and where it is now, in his own space.</summary>
         public Vector3 Rest(Bone b) => _rest[(int)b];
         public Vector3 At(Bone b) => Root.InverseTransformPoint(_bones[(int)b].position);
@@ -217,9 +244,34 @@ namespace HockeyGM.Game
         public Quaternion Facing(Bone b) => _bones[(int)b].rotation * Quaternion.Inverse(_restTurn[(int)b]);
         public Transform this[Bone b] => _bones[(int)b];
 
-        /// <summary>Turn a bone (and all it carries) to <paramref name="turn"/> away from the rest pose. Set parents first.</summary>
+        /// <summary>A joint as he has it now, in the numbers it's judged by (<see cref="Joints.Read"/>).</summary>
+        public Vector3 Joint(Bone b) => Joints.Read(b, Quaternion.Inverse(Facing(Joints.Parent(b)) * _straight[(int)b]) * Facing(b) * _inside[(int)b], _along[(int)b]);
+
+        /// <summary>How far past what it can do a joint is as he stands there, degrees. It should never be anything (JointTests).</summary>
+        public float Past(Bone b) => b == Bone.Hips ? 0 : Joints.Past(b, Quaternion.Inverse(Facing(Joints.Parent(b)) * _straight[(int)b]) * Facing(b) * _inside[(int)b], _along[(int)b], Goalie);
+
+        /// <summary>For measuring what the animation asks of him: let every joint go wherever it's told.</summary>
+        public static bool Boneless;
+        /// <summary>How far past what it can do each joint was last asked to go, degrees.</summary>
+        public readonly float[] Asked = new float[Enum.GetValues(typeof(Bone)).Length];
+
+        /// <summary>How far a hand or a foot is from where it was put, for want of a joint that goes there, metres.</summary>
+        public readonly float[] Short = new float[Enum.GetValues(typeof(Bone)).Length];
+
+        /// <summary>
+        /// Turn a bone (and all it carries) to <paramref name="turn"/> away from the rest pose, or as near to it as that joint
+        /// goes (<see cref="Joints"/>). Set parents first.
+        /// </summary>
         public void Turn(Bone b, Quaternion turn)
         {
+            if (b != Bone.Hips)
+            {
+                var from = Quaternion.Inverse(Root.rotation) * Facing(Joints.Parent(b)) * _straight[(int)b];
+                var asked = Quaternion.Inverse(from) * turn * _inside[(int)b];
+                var can = Joints.Within(b, asked, _along[(int)b], Goalie);
+                Asked[(int)b] = Quaternion.Angle(asked, can);
+                if (!Boneless) turn = from * can * Quaternion.Inverse(_inside[(int)b]);
+            }
             _bones[(int)b].rotation = Root.rotation * turn * _restTurn[(int)b];
             if (b == Bone.UpperArmL) Sleeve(0, Bone.ShoulderL, b);
             if (b == Bone.UpperArmR) Sleeve(3, Bone.ShoulderR, b);
@@ -281,29 +333,108 @@ namespace HockeyGM.Game
         public void MoveHips(Vector3 at) => _bones[(int)Bone.Hips].position = Root.TransformPoint(at);
 
         /// <summary>
-        /// Bend a two-bone limb so its end reaches <paramref name="target"/>, the middle joint pushed toward
-        /// <paramref name="pole"/>. Short of reach it points straight at the target; returns where the end got to.
+        /// How far past what a shoulder does this would be, degrees: the upper arm that way, the elbow bent out <paramref name="bend"/>
+        /// from the line between shoulder and hand.
         /// </summary>
-        /// <param name="front">Which way the front of the limb looks (a pad's face), if not the way it bends.</param>
-        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Vector3? front = null)
+        public float Shoulder(Bone upper, Vector3 way, Vector3 bend, Quaternion outOfChest)
+        {
+            var along = _along[(int)upper];
+            return Joints.Past(upper, outOfChest * Aim(along, way, -bend, bend), along, Goalie);
+        }
+
+        /// <summary>How far round from where it was wanted each elbow and knee is, this frame and last, and how far it can swing in one.</summary>
+        private readonly float[] _swung = new float[4], _swungWas = new float[4];
+        private float _swingMost = 360;
+
+        /// <summary>A new frame: call it before posing him. Without a time he may be anywhere, as he is when he first appears.</summary>
+        public void Next(float dt = 0)
+        {
+            for (var k = 0; k < 4; k++) _swungWas[k] = dt > 0 ? _swung[k] : 0;
+            _swingMost = dt > 0 ? 540 * dt : 360;
+        }
+
+        /// <summary>
+        /// Bend a two-bone limb so its end reaches <paramref name="target"/>, the middle joint pushed toward
+        /// <paramref name="pole"/>. If a shoulder or a hip doesn't go that way, the elbow or knee swings round to the nearest place
+        /// where it does. Short of reach it points straight at the target; returns where the end got to.
+        /// </summary>
+        /// <param name="then">How the hand or foot will be turned, if that's known: he bends the limb so the wrist or ankle can do it.</param>
+        /// <param name="kept">The elbow's own place is remembered already (an <see cref="Arm"/> does): it starts from there, not from where it last had to swing to.</param>
+        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Quaternion? then = null, bool kept = false)
         {
             var a = At(upper);
             var l1 = (Rest(lower) - Rest(upper)).magnitude;
             var l2 = (Rest(end) - Rest(lower)).magnitude;
             var d = target - a;
-            var len = Mathf.Clamp(d.magnitude, Mathf.Abs(l1 - l2) + 0.03f, (l1 + l2) * 0.998f);
+            var knee = upper == Bone.ThighL || upper == Bone.ThighR;
+            // A joint only folds so far.
+            var least = Mathf.Sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Mathf.Cos((knee ? Joints.Knee : Joints.Elbow) * Mathf.Deg2Rad));
+            var len = Mathf.Clamp(d.magnitude, Mathf.Max(least, Mathf.Abs(l1 - l2) + 0.03f), (l1 + l2) * 0.998f);
             var dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.down;
             var bend = Vector3.ProjectOnPlane(pole, dir);
             bend = bend.sqrMagnitude > 1e-6f ? bend.normalized : Vector3.ProjectOnPlane(Vector3.forward + Vector3.up * 0.1f, dir).normalized;
             var along = (l1 * l1 - l2 * l2 + len * len) / (2 * len);
-            var middle = a + dir * along + bend * Mathf.Sqrt(Mathf.Max(0, l1 * l1 - along * along));
-            var tip = a + dir * len;
+            var out_ = Mathf.Sqrt(Mathf.Max(0, l1 * l1 - along * along));
+            var from = Quaternion.Inverse(Root.rotation) * Facing(Joints.Parent(upper));
+            var back = Quaternion.Inverse(from);
             // The limb's front: the outside of the bend for a knee, the inside of it for an elbow.
-            var knee = upper == Bone.ThighL || upper == Bone.ThighR;
-            var look = front ?? (knee ? bend : -bend);
-            Turn(upper, Aim(Rest(lower) - Rest(upper), middle - a, look, bend));
-            Turn(lower, Aim(Rest(end) - Rest(lower), tip - middle, look, bend));
-            return tip;
+            (Quaternion, Quaternion) Bent(Vector3 b)
+            {
+                var way = dir * along + b * out_;
+                var look = knee ? b : -b;
+                return (Aim(Rest(lower) - Rest(upper), way, look, b), Aim(Rest(end) - Rest(lower), dir * len - way, look, b));
+            }
+            float Strain(Vector3 b)
+            {
+                var (u, l) = Bent(b);
+                var past = Joints.Past(upper, back * u, _along[(int)upper], Goalie);
+                // A man whose hand is down in front of him doesn't have his elbow up over his head.
+                if (!knee && !kept) past += 250 * Mathf.Max(0, dir.y * along + b.y * out_ - Mathf.Max(0.04f, dir.y * len));
+                if (then is Quaternion t) past += 0.7f * Joints.Past(end, Quaternion.Inverse(l) * t * _inside[(int)end], _along[(int)end], Goalie);
+                return past;
+            }
+            var limb = end switch { Bone.HandL => 0, Bone.HandR => 1, Bone.FootL => 2, _ => 3 };
+            var was = kept ? 0 : _swungWas[limb];
+            var strain = Strain(bend);
+            var at = 0f;
+            if (strain > 0.01f && !Boneless)
+            {
+                // The nearest place round that suits him, and near where he had it; if none quite does, the one that comes closest.
+                float Far(float by) => 0.04f * Mathf.Abs(by) + 0.05f * Mathf.Abs(Mathf.DeltaAngle(by, was));
+                var best = strain + Far(0);
+                for (var step = 9f; step > 0.3f; step *= 0.4f)
+                {
+                    var middle = at;
+                    var n = step > 8 ? 20 : 3;
+                    for (var k = -n; k <= n; k++)
+                    {
+                        var by = middle + k * step;
+                        if (k == 0 || Mathf.Abs(by) > 180) continue;
+                        var cost = Strain(Quaternion.AngleAxis(by, dir) * bend) + Far(by);
+                        if (cost < best) (best, at) = (cost, by);
+                    }
+                }
+            }
+            // An elbow or a knee swings round there; it's never suddenly there.
+            if (!kept) at = was + Mathf.Clamp(Mathf.DeltaAngle(was, at), -_swingMost, _swingMost);
+            _swung[limb] = Mathf.DeltaAngle(0, at);
+            if (at != 0) bend = Quaternion.AngleAxis(at, dir) * bend;
+            var (up, low) = Bent(bend);
+            Turn(upper, up);
+            if (Asked[(int)upper] > 0.2f)
+            {
+                // The upper half stopped short of there: from where it is, the lower half goes for the target.
+                Turn(lower, low);
+                var off = (At(end) - target).sqrMagnitude;
+                var held = Quaternion.Inverse(Root.rotation) * Facing(lower);
+                var look = Quaternion.Inverse(Root.rotation) * Facing(upper) * Vector3.forward;
+                Turn(lower, Aim(Rest(end) - Rest(lower), target - At(lower), look, look));
+                if ((At(end) - target).sqrMagnitude > off) Turn(lower, held);
+            }
+            else Turn(lower, low);
+            var got = At(end);
+            Short[(int)end] = (got - (a + dir * len)).magnitude;
+            return got;
         }
 
         /// <summary>The turn that takes a limb's rest direction to <paramref name="to"/> with its front toward <paramref name="look"/>.</summary>

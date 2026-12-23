@@ -99,6 +99,7 @@ Read off stickhandling ([one](https://www.youtube.com/watch?v=JOz2qtbo2qs), [two
 ### The toe drag
 
 - It starts with the puck out wide on the forehand, arms reaching. The wrists roll over so the toe points down at the ice on the far side of the puck, heel up, and the face of the blade looks back at him.
+- A forearm alone doesn't turn that far: that elbow comes up over the hand, out to the side, and the shoulder does the rest. In the game that gives 75 degrees round the shaft, the most a real arm would there.
 - The top hand does the turning, out in front of his body; the low hand guides, and pulls the puck in toward his feet. It's pulled straight back, in a J, or in a wide U across his body.
 - Then the wrists roll back and he shoots at once from in close, or takes it on across. (howtohockey.com, hockeyshot.com and hockeymonkey.com all teach it this way.)
 
@@ -121,6 +122,34 @@ Read off stickhandling ([one](https://www.youtube.com/watch?v=JOz2qtbo2qs), [two
   ([Goalie Monkey](https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal), [InGoal](https://ingoalmag.com/2018/06/29/how-sweden-invented-the-rvh/)).
 - **VH.** The post-side pad stands up against the post and the other lies flat. It covers the top corner better at a dead angle, and he moves worse out of it
   ([InGoal](https://ingoalmag.com/2024/07/09/joseph-woll-explains-time-and-place-when-vh-might-save-rvh-fail/)).
+
+## What a body can do
+
+The owner's rule: nobody is ever drawn in a pose a person couldn't get into. `Joints.cs` has the range of every joint, and
+`PlayerModel.Turn`, the only line in the game that turns a bone, keeps to it, so it holds for a stride, a shot, a save, a fall,
+a man on the bench and a linesman alike. `JointTests` goes through all of them. Don't loosen a figure to get a pose to work: fix the pose.
+
+| Joint | Range used, degrees | Where from |
+| --- | --- | --- |
+| Shoulder | 160 up, 52 back, 50 across in front, 80 turned in, 60 to 95 out | tables, less for shoulder pads; the 50 across is a judgement (the shoulder blade comes round with it) |
+| Elbow | 0 to 145 | tables |
+| Forearm | 80 each way | tables |
+| Wrist | 65 to the palm or back, 22 to the thumb, 38 to the little finger | tables, less for a glove |
+| Hip | 122 forward, 22 back, 50 out (65 bent), 28 across, 45 in, 55 out | tables; a goalie 56 in, since the ice pushes him past what he could turn himself |
+| Knee | 0 to 150 | tables |
+| Trunk over hips | 50 turned, 70 forward, 25 back, 35 to the side | golf and pitching studies for the turn (41 to 45 is usual), judgement for the rest |
+| Neck | 75 turned, 50 forward, 60 back, 40 to the side | tables, the turn a little less for the collar |
+| Ankle in a skate | 35 down, 33 up, 20 tipped, 25 turned | judgement: a laced boot stops it well short of a bare one |
+
+Tables: [CDC](https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html), [WikEM](https://wikem.org/wiki/Joint_ROM_(Table)),
+[Australian DVA](https://clik.dva.gov.au/revocation-garp-4/medical-impairment/part-system-specific-assessment/chapter-3-impairment-spine-and-limbs/part-35-ranges-joint-movement/table-351-average-ranges-joint-movements),
+[hips](https://pmc.ncbi.nlm.nih.gov/articles/PMC8167346/table/table1-1941738120953418). Goalies' hips:
+[butterfly study](https://pubmed.ncbi.nlm.nih.gov/26122387). Trunk: [pitchers](https://pmc.ncbi.nlm.nih.gov/articles/PMC3418115),
+[golfers](https://www.mytpi.com/en/articles/swing/x-factor-why-more-isn't-always-better?search=Hip).
+
+Clamping alone would leave a hand short of the stick, so the animation is built to ask for what a body can do: hips sit back so the
+ankles can bend, a trunk that's twisted far takes the hips with it, shoulders come round to bring the low arm across, elbows and knees
+swing round to where the joint allows, and the low hand lets go when the blade is right at his feet.
 
 ## How the motions blend (our design)
 

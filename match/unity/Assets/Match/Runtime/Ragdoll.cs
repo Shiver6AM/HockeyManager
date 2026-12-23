@@ -279,6 +279,30 @@ namespace HockeyGM.Game
             return o.sqrMagnitude > 4e-4f ? o.normalized : (o * 30 + otherwise).normalized;
         }
 
+        /// <summary>
+        /// His joints only go so far (<see cref="Joints"/>), and the weights know nothing of that: where the body they're in had to
+        /// stop short of them, they come back to it, without going any faster for it.
+        /// </summary>
+        public void Settle(PlayerModel m, float dt)
+        {
+            var by = 1 - Mathf.Exp(-25 * dt);
+            void To(int j, Bone b)
+            {
+                var move = (m.At(b) - _at[j]) * by;
+                if (_at[j].y + move.y < Thick[j]) move.y = Mathf.Max(0, Thick[j] - _at[j].y);
+                _at[j] += move;
+                _was[j] += move;
+            }
+            for (var k = 0; k < 2; k++)
+            {
+                To(Shoulder + k, k == 0 ? Bone.UpperArmL : Bone.UpperArmR);
+                To(Elbow + k, k == 0 ? Bone.ForearmL : Bone.ForearmR);
+                if (k != _topHand) To(Hand + k, k == 0 ? Bone.HandL : Bone.HandR);
+                To(Knee + k, k == 0 ? Bone.ShinL : Bone.ShinR);
+                To(Foot + k, k == 0 ? Bone.FootL : Bone.FootR);
+            }
+        }
+
         /// <summary>His trunk, head and legs.</summary>
         public void Pose(PlayerModel m)
         {
@@ -304,6 +328,27 @@ namespace HockeyGM.Game
                 var shin = Quaternion.Inverse(m.Root.rotation) * m.Facing(k == 0 ? Bone.ShinL : Bone.ShinR);
                 m.Turn(k == 0 ? Bone.FootL : Bone.FootR, shin * Quaternion.Euler(18, 0, 0));
             }
+        }
+
+        private static readonly (Bone, float)[] Skin =
+        {
+            (Bone.ShinL, 0.07f), (Bone.ShinR, 0.07f), (Bone.FootL, 0.06f), (Bone.FootR, 0.06f), (Bone.HandL, 0.04f), (Bone.HandR, 0.04f),
+            (Bone.ForearmL, 0.05f), (Bone.ForearmR, 0.05f), (Bone.Hips, 0.12f), (Bone.Chest, 0.12f), (Bone.Head, 0.08f),
+        };
+
+        /// <summary>Whatever his joints made of it, none of him is under the ice or through the boards: returns how far he had to be moved.</summary>
+        public Vector3 Surface(PlayerModel m, Vector3 wall, float off)
+        {
+            float under = 0, through = 0;
+            foreach (var (bone, thick) in Skin)
+            {
+                var at = m.At(bone);
+                under = Mathf.Max(under, thick - at.y);
+                if (wall != Vector3.zero) through = Mathf.Max(through, thick - off - Vector3.Dot(at, wall));
+            }
+            var by = Vector3.up * under + wall * through;
+            if (by != Vector3.zero) m.MoveHips(m.At(Bone.Hips) + by);
+            return by;
         }
     }
 }

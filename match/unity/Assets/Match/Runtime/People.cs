@@ -58,7 +58,8 @@ namespace HockeyGM.Game
             // The chin stays with the head; the throat under it goes with the neck, and the collar end of it with the chest.
             var y = p.y + Mathf.Clamp(p.z, -0.06f, 0.09f) * 0.55f;
             var head = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.615f, 1.690f, y));
-            var chest = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.600f, 1.560f, p.y)) * (1 - head);
+            // (As much with the chest as the shirt that's round it there, or the side of his neck comes out through the collar when he looks round.)
+            var chest = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.682f, 1.584f, p.y)) * (1 - head);
             return new BoneWeight { boneIndex0 = 0, weight0 = head, boneIndex1 = 1, weight1 = 1 - head - chest, boneIndex2 = 2, weight2 = chest };
         }
 
