@@ -196,7 +196,9 @@ namespace HockeyGM.Match.Tests
                 }
             });
             _out.WriteLine(string.Join(", ", kinds.Select(kv => $"{kv.Key} {kv.Value}")) + $"; {loose} of {pads} pad saves loose, {caught} caught");
-            foreach (var kind in new[] { SaveKind.Glove, SaveKind.Blocker, SaveKind.Pad, SaveKind.Butterfly, SaveKind.Body }) Assert.True(kinds.TryGetValue(kind, out var n) && n > 3, $"{kind}");
+            foreach (var kind in new[] { SaveKind.Glove, SaveKind.Blocker, SaveKind.Butterfly, SaveKind.Body }) Assert.True(kinds.TryGetValue(kind, out var n) && n > 3, $"{kind}");
+            // Since 0.22.0 he goes down for anything low he can see coming, so a pad stops one standing up only now and then.
+            Assert.True(kinds.ContainsKey(SaveKind.Pad), "none standing up");
             Assert.True(loose > pads * 0.9, $"{loose} of {pads}");
             Assert.True(high > caught * 0.8, "a caught puck is in his glove, not on the ice");
         }

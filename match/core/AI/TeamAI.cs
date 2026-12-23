@@ -28,6 +28,8 @@ namespace HockeyGM.Match.AI
         private readonly LooseRead _loose;
         private readonly Vec2[] _target;
         private readonly bool[] _chasing;
+        /// <summary>Skating all out until this tick at least: nobody goes in and out of a sprint.</summary>
+        private readonly int[] _hustleUntil = new int[64];
         /// <summary>Each skater's spot, eased toward his role's anchor so a jumpy anchor doesn't make him zigzag.</summary>
         private readonly Vec2[] _eased;
         private readonly Role[] _easedFor;
@@ -138,6 +140,11 @@ namespace HockeyGM.Match.AI
             }
             var restart = _idle;
             _idle = false;
+            if (m.Phase == MatchPhase.Shootout)
+            {
+                Alone(m, into);
+                return;
+            }
             // A draw won clean is a pass: the man it's for knows it.
             if (restart && m.Phase == MatchPhase.Play && m.Draw.Winner is Side won && m.Draw.To >= 0 && m.Draw.To != m.Puck.LastTouch && m.Draw.Clean > 0.25) (_passFrom, _passTo, _passTick, _personsPass) = (m.Puck.LastTouch, m.Draw.To, m.Tick, false);
             var carrierChanged = m.Puck.Carrier != _lastCarrier;
@@ -159,6 +166,23 @@ namespace HockeyGM.Match.AI
                 var intent = Steering.RoundNet(p, Steer(m, p), _target[p.Index]);
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
+        }
+
+        private Breakaway _alone, _move;
+        private int _inAlone = -1, _inAloneAt;
+        private int _aloneSince = -1;
+
+        /// <summary>A shootout attempt: the shooter and the goalie, nobody else.</summary>
+        private void Alone(Sim.Match m, TickInput into)
+        {
+            if (m.ShootoutShooter < 0) return;
+            var p = m.Players[m.ShootoutShooter];
+            if (!Plays(p) || p.Index == _human[(int)p.Side]) return;
+            var attempt = m.ShootoutScore.HomeTaken * 1000 + m.ShootoutScore.AwayTaken;
+            if (attempt != _aloneSince) _alone.Reset();
+            _aloneSince = attempt;
+            var intent = m.Puck.Carrier == p.Index ? _alone.Play(m, p, _rng) : SkaterIntent.Skate(p.Velocity, 0.4);
+            if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
         }
 
         private readonly (int Tick, DrawMove Move)[] _draw = new (int, DrawMove)[2];
@@ -248,7 +272,7 @@ namespace HockeyGM.Match.AI
                 _chasing[p.Index] = false;
                 _decision[p.Index] = "line change";
                 v = Steering.Seek(p, target, 1.0);
-                return SkaterIntent.Skate(v, Math.Min(1, v.Length / top));
+                return SkaterIntent.Skate(v, 1, IntentButtons.Hustle);
             }
             switch (role)
             {
@@ -259,7 +283,7 @@ namespace HockeyGM.Match.AI
                     if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(p.Position) > Sim.Match.ZoneEdge - 16 && f.U(target) > Sim.Match.ZoneEdge - 3
                         && m.Players.Any(q => q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > Sim.Match.ZoneEdge - 1.0))
                         target = f.At(Sim.Match.ZoneEdge - (f.U(p.Position) > Sim.Match.ZoneEdge - 4 ? 6 : 3), target.Y);
-                    v = Steering.Arrive(p, target).ClampLength(top * 0.85);
+                    v = Steering.Arrive(p, target).ClampLength(top * 0.95);
                     v = Escape(m, p, v, top);
                     chase = true;
                     break;
@@ -362,7 +386,9 @@ namespace HockeyGM.Match.AI
                 var most = Math.Sqrt(2 * p.Skating.Braking * 0.35 * room);
                 if (f.U(v) > most) v = f.At(f.U(p.Velocity) > most ? -1.5 : most, v.Y);
             }
-            var effort = Math.Min(1, v.Length / top);
+            var hustle = Hustles(m, p, role, carrier, f, v, target);
+            // Not hustling, a full push of the stick is only his ordinary pace.
+            var effort = Math.Min(1, v.Length / (hustle ? top : top * Physics.Skating.Cruise));
             // At his spot he stands still, but still decides: a carrier at his spot passes or shoots, a defender on the carrier pokes.
             var still = effort < 0.05;
 
@@ -373,6 +399,7 @@ namespace HockeyGM.Match.AI
                 var toPuck = (m.Puck.Position.XY - p.Position).Normalized();
                 if (Vec2.Dot(v.Normalized(), toPuck) < -0.3) buttons |= IntentButtons.Backskate;
             }
+            if (hustle && (buttons & IntentButtons.Backskate) == 0) buttons |= IntentButtons.Hustle;
             var sharp = m.Level(p.Side).Sharp;
             if (sharp != SharpMen.Nobody && carrier != null && carrier.Side != p.Side && (sharp == SharpMen.Defending || Roles.Chases(role))
                 && (buttons & IntentButtons.Backskate) == 0) buttons |= IntentButtons.Direct;
@@ -383,6 +410,55 @@ namespace HockeyGM.Match.AI
             if (role == Role.Retrieve && PuckDecisions) return OneTimer(m, p, intent);
             return intent;
         }
+
+        /// <summary>
+        /// When it's worth skating all out: a race to a loose puck, open ice with the puck, and getting back when the
+        /// play has gone by him. The rest of a shift is skated at an ordinary pace, or he'd have nothing left for those.
+        /// </summary>
+        private bool Hustles(Sim.Match m, PlayerState p, Role role, PlayerState? carrier, AttackFrame f, Vec2 v, Vec2 target)
+        {
+            if (v.Length < Physics.Skating.Cruise * p.Skating.TopSpeed) return false; // he isn't trying to go that fast
+            if (m.Tick < _hustleUntil[p.Index]) return true;
+            var spent = p.Energy < SpentEnergy;
+            var mine = Vec2.Distance(p.Position, target);
+            bool go;
+            if (m.DelayedOffside == p.Side) go = mine > 3;
+            else if (carrier == p)
+            {
+                // Room to run and a reason to: nobody in front of him, or a man on his heels.
+                var (ahead, behind) = (30.0, 30.0);
+                foreach (var q in m.Players)
+                {
+                    if (!q.OnIce || q.IsGoalie || q.Side == p.Side) continue;
+                    var d = Vec2.Distance(q.Position, p.Position);
+                    if (f.U(q.Position) > f.U(p.Position) - 0.5) ahead = Math.Min(ahead, d);
+                    else behind = Math.Min(behind, d);
+                }
+                go = f.U(p.Position) < RinkGeometry.GoalLineX - 9 && ahead > (behind < 6 ? 6 : 9) && (behind < 10 || f.U(p.Position) > -RinkGeometry.BlueLineX);
+            }
+            else if (carrier == null)
+            {
+                // A race: somebody on the other team is about as near.
+                if (!Roles.Chases(role) || mine < 2) return false;
+                var theirs = 30.0;
+                foreach (var q in m.Players)
+                    if (q.OnIce && !q.IsGoalie && q.Side != p.Side) theirs = Math.Min(theirs, Vec2.Distance(q.Position, target));
+                go = theirs < mine + 5;
+            }
+            else if (carrier.Side != p.Side)
+            {
+                // Back into the play when it has gone by him, or closing on a man in our end with time to make a play.
+                var beaten = f.U(p.Position) > f.U(carrier.Position) + 1.5 && f.U(carrier.Position) < RinkGeometry.BlueLineX;
+                go = beaten && mine > 4 || role == Role.Pressure && mine > 6 && !spent;
+            }
+            else go = !spent && mine > 9 && f.U(target) > f.U(p.Position) + 6 && f.U(carrier.Position) > -4; // up with a rush
+            if (go) _hustleUntil[p.Index] = m.Tick + HustleTicks;
+            return go;
+        }
+
+        /// <summary>Once he goes he goes for at least this long; and this tired, he only does it when he has to.</summary>
+        private const int HustleTicks = 45;
+        private const double SpentEnergy = 35;
 
         /// <summary>
         /// With a man on him the carrier doesn't stop: he turns away from the pressure, up ice of it if he can, and keeps
@@ -454,6 +530,14 @@ namespace HockeyGM.Match.AI
         /// <summary>The carrier's choice, rethought 4-10 times a second by offIQ.</summary>
         private SkaterIntent Carry(Sim.Match m, PlayerState p, TeamBrain brain, SkaterIntent intent, Vec2 v, double top)
         {
+            // In alone on the goalie: his move, and he sees it through.
+            if (_inAlone != p.Index || m.Tick - _inAloneAt > 2 * SteerTicks) _move.Reset();
+            if (Breakaway.Alone(m, p))
+            {
+                (_inAlone, _inAloneAt) = (p.Index, m.Tick);
+                _decision[p.Index] = LastPick[p.Index] = "breakaway";
+                return _move.Play(m, p, _rng);
+            }
             // A person on his team calling for it: he looks for the pass now.
             var human = _human[(int)p.Side];
             var calling = human >= 0 && human != p.Index && m.Players[human].OnIce && m.Players[human].Intent.Has(IntentButtons.CallForPuck) ? human : -1;
@@ -531,6 +615,9 @@ namespace HockeyGM.Match.AI
             return intent;
         }
 
+        /// <summary>How long before the swing a man waiting on a pass has his stick up, in ticks.</summary>
+        private const int CockTicks = 30;
+
         /// <summary>A pass coming to a skater in a scoring spot: one-time it rather than settle it.</summary>
         private SkaterIntent OneTimer(Sim.Match m, PlayerState p, SkaterIntent intent)
         {
@@ -545,16 +632,23 @@ namespace HockeyGM.Match.AI
             // The swing takes a tenth of a second: start it so it meets the puck.
             var ticks = Vec2.Dot(toMe, rel) / rel.LengthSquared * CoreInfo.TickRate;
             var spec = ActionSpec.Of(ActionKind.OneTimer);
-            if (ticks < spec.Windup - 2 || ticks > spec.Windup + SteerTicks + 1) return intent;
+            if (ticks < spec.Windup - 2 || ticks > spec.Windup + CockTicks) return intent;
             if ((toMe - rel * (ticks / CoreInfo.TickRate)).Length > (asked ? 1.1 : 0.8) || m.Puck.Position.Z > Sim.Match.StickHeight) return intent;
+            // Too soon to swing. If he's going to, his stick goes up now.
+            var early = ticks > spec.Windup + SteerTicks + 1;
             if (asked)
             {
+                if (early) return intent.With(IntentButtons.Cocked);
                 var (at, lift) = View.PadControl.ShotAim(m, p, _shotAim[(int)p.Side].At, _shotAim[(int)p.Side].Move, ActionKind.OneTimer);
                 _decision[p.Index] = "one-timer (asked)";
                 return intent.WithAction(ActionKind.OneTimer, at, lift);
             }
+            // It has to come to his forehand side to be hit first time. Across his body he has to stop it first.
+            var goal = (RinkGeometry.Net(m.AttackSign(p.Side)).GoalCentre - p.Blade).Normalized();
+            if (Vec2.Dot(puck - p.Blade, new Vec2(-goal.Y, goal.X)) * p.Hand < 0.15 * toMe.Length) return intent;
             var worth = m.SkatersFor(p.Side) > m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home) ? Decisions.OneTimerWorth : Decisions.OneTimerWorthEven;
             if (Decisions.OneTimerValue(m, p) < worth) return intent;
+            if (early) return intent.With(IntentButtons.Cocked);
             var (aim, loft) = Decisions.ShotTarget(m, p, ActionKind.OneTimer, _rng);
             _decision[p.Index] = "one-timer";
             return intent.WithAction(ActionKind.OneTimer, aim, loft);

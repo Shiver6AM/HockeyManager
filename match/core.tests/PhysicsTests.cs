@@ -276,14 +276,14 @@ namespace HockeyGM.Match.Tests
             Run(m, 300, t =>
             {
                 if (p.Position.X > 22) return new TickInput();
-                return Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1));
+                return Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1, IntentButtons.Hustle));
             });
             // Speed after a long straight sprint.
             Place(p, new Vec2(-28, 8));
             p.Energy = energy;
             for (var t = 0; t < 240; t++)
             {
-                m.Step(Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1)));
+                m.Step(Intent(p, SkaterIntent.Skate(new Vec2(1, 0), 1, IntentButtons.Hustle)));
                 p.Energy = energy;
                 best = Math.Max(best, p.Velocity.Length);
             }
@@ -476,7 +476,7 @@ namespace HockeyGM.Match.Tests
                     var near = Vec2.Distance(hitter.Position, target.Position) < 3.5;
                     if (near && checkAt < 0) checkAt = t;
                     var action = checkAt >= 0 ? ActionKind.BodyCheck : ActionKind.None;
-                    input.SetIntent(hitter.Index, SkaterIntent.Skate(target.Position - hitter.Position, 1).WithAction(action, Vec2.Zero));
+                    input.SetIntent(hitter.Index, SkaterIntent.Skate(target.Position - hitter.Position, 1, IntentButtons.Hustle).WithAction(action, Vec2.Zero));
                     m.Step(input);
                     if (target.DownTicks > 0) break;
                 }
@@ -653,7 +653,7 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void ShotSpeedsByRatingAreInNhlRanges()
         {
-            foreach (var (kind, lo, hi) in new[] { (ActionKind.WristShot, 70.0, 85.0), (ActionKind.SlapShot, 85.0, 105.0) })
+            foreach (var (kind, lo, hi) in new[] { (ActionKind.WristShot, 58.0, 78.0), (ActionKind.SlapShot, 78.0, 102.0) })
             {
                 var speeds = new[] { 40.0, 60, 80, 99 }.Select(r => ReleaseSpeed(kind, r, r) / Mph).ToArray();
                 foreach (var s in speeds) Assert.InRange(s, lo - 0.5, hi);

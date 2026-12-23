@@ -35,9 +35,9 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
-        public void HeKeepsBothHandsOnWhenAPassMayComeAndOneWhenHesOutOfThePlay()
+        public void HeKeepsBothHandsOnUnlessHesSkatingAllOut()
         {
-            int HandOff(double away)
+            int HandOff(double away, bool all = false)
             {
                 var m = Ready();
                 var c = Skater(m, Side.Home);
@@ -48,12 +48,20 @@ namespace HockeyGM.Match.Tests
                 Place(c, mate, 0);
                 Place(p, at, Math.PI);
                 Give(m, c);
-                Hold(m, Long, (c, mate, 0, Vec2.Zero), (p, at, Math.PI, new Vec2(-5, 0)));
+                for (var t = 0; t < Long; t++)
+                {
+                    var input = new TickInput();
+                    input.SetIntent(p.Index, SkaterIntent.Skate(new Vec2(-1, 0), 1, all ? IntentButtons.Hustle : IntentButtons.None));
+                    m.Step(input);
+                    (c.Position, c.Facing, c.Velocity) = (mate, 0, Vec2.Zero);
+                    (p.Position, p.Facing, p.Velocity) = (at, Math.PI, new Vec2(-0.8 * p.Skating.TopSpeed, 0));
+                }
                 Assert.Equal(c.Index, m.Puck.Carrier);
                 return p.HandOff;
             }
             Assert.Equal(0, HandOff(8));
-            Assert.Equal(Grip.HandTicks, HandOff(20));
+            Assert.Equal(0, HandOff(20));
+            Assert.Equal(Grip.HandTicks, HandOff(20, all: true));
         }
 
         [Fact]
@@ -63,18 +71,26 @@ namespace HockeyGM.Match.Tests
             var c = Skater(m, Side.Home);
             var d = Skater(m, Side.Away);
             Clear(m, c, d);
+            // Out at centre he keeps both hands on. In his own end, his stick goes out.
             Place(c, new Vec2(0, 0), 0);
             Give(m, c);
             var at = new Vec2(5, 1);
             Place(d, at, Math.PI);
             Hold(m, Long, (c, Vec2.Zero, 0, Vec2.Zero), (d, at, Math.PI, Vec2.Zero));
+            Assert.Equal(0, d.HandOff);
+            var from = new Vec2(12, 0);
+            Place(c, from, 0);
+            Give(m, c);
+            at = from + new Vec2(5, 1);
+            Place(d, at, Math.PI);
+            Hold(m, Long, (c, from, 0, Vec2.Zero), (d, at, Math.PI, Vec2.Zero));
             Assert.Equal(Grip.HandTicks, d.HandOff);
             var toPuck = (m.Puck.Position.XY - d.Position).Normalized();
             Assert.True(Vec2.Dot((d.Blade - d.Position).Normalized(), toPuck) > 0.95, "his stick is in the lane");
             Assert.True(Vec2.Distance(d.Blade, d.Position) > 0.85 * d.Reach);
 
             at = m.Puck.Position.XY + new Vec2(0.9, 0);
-            Hold(m, Grip.HandTicks + 1, (c, Vec2.Zero, 0, Vec2.Zero), (d, at, Math.PI, Vec2.Zero));
+            Hold(m, Grip.HandTicks + 1, (c, from, 0, Vec2.Zero), (d, at, Math.PI, Vec2.Zero));
             Assert.Equal(0, d.HandOff);
         }
 
@@ -214,7 +230,7 @@ namespace HockeyGM.Match.Tests
             Assert.False(Caught(true));
         }
 
-        /// <summary>Over some real play, skaters away from the puck have a hand free much of the time, and men who may get a pass rarely.</summary>
+        /// <summary>Over some real play, two hands is the rule, and one is for skating hard and for lanes in his own end.</summary>
         [Fact]
         public void InPlayTheyUseBothWays()
         {
@@ -237,7 +253,7 @@ namespace HockeyGM.Match.Tests
                 }
             }
             var said = $"one hand {100.0 * one / all:0}% of the time; {100.0 * oneNear / near:0}% near a teammate with the puck; {100.0 * oneCarry / carry:0}% carrying it";
-            Assert.True(one > 0.2 * all && one < 0.75 * all, said);
+            Assert.True(one > 0.05 * all && one < 0.35 * all, said);
             Assert.True(oneNear < 0.15 * near, said);
             Assert.True(oneCarry < 0.5 * carry, said);
         }

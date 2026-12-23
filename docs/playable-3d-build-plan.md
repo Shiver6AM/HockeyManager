@@ -431,6 +431,11 @@ and players knock slow pucks out of the air. In the editor shapes bend like text
 The owner expects matches to be played on a gamepad, with mouse and keyboard for the manager's side of the game. A layout like other hockey games', prompts for the device in use,
 menus that work from the pad, and vibration. Mouse and keyboard stay as a second way to play.
 
+### Stage 15.13: Goalies who can be beaten, and players who look like players (done)
+
+From the fourth playtest. Goalies stay on the post facing out with the puck behind them, have to recover from a save, and can lose their net. Skaters have an easy stride and an all-out one,
+hold the stick as players do, and handle the puck and shoot (standing, in stride, first time) as in the clips in `hockey-motion-notes.md`. A hand comes off the stick only for skating all out or for a lane in his own end.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

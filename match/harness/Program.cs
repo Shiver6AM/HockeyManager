@@ -200,9 +200,47 @@ switch (args[0])
             Console.WriteLine(string.Join("\n", Goalies.Trace));
             return 0;
         }
+        Goalies.Person = args.Contains("--person");
+        if (args.Contains("--goals")) Goalies.Past = new List<string>();
         System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Goalies.Play(setups[k % setups.Count], (uint)k));
+        if (Goalies.Past != null) Console.WriteLine(string.Join("\n", Goalies.Past));
         Goalies.Print(rs);
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "shootout":
+    {
+        // How often a shootout attempt goes in (the NHL: just under a third), and how they end.
+        var n = int.Parse(Opt(args, "--games") ?? "60");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        var ends = new System.Collections.Concurrent.ConcurrentBag<string>();
+        System.Threading.Tasks.Parallel.For(0, n, k =>
+        {
+            var setup = ContractJson.ReadSetup(setups[k % setups.Count]);
+            setup.Seed = setup.Seed * 2654435761u + (uint)k * 40503u + 1;
+            var ai = new HockeyGM.Match.AI.TeamAI(setup);
+            var m = new HockeyGM.Match.Sim.Match(setup);
+            var input = new TickInput();
+            for (var t = 0; t < 600; t++) { input.Clear(); ai.Produce(m, input); m.Step(input); }
+            m.Home.Score = m.Away.Score = 0;
+            m.StartShootout();
+            var last = "";
+            var kind = "";
+            var seen = m.Events.Count;
+            while (!m.IsOver)
+            {
+                input.Clear();
+                ai.Produce(m, input);
+                m.Step(input);
+                for (; seen < m.Events.Count; seen++)
+                    if (m.Events[seen] is { Type: "shootout", Text: "scores" or "stopped" } e) { ends.Add(e.Text + " " + last + " " + kind); kind = ""; }
+                if (m.ShootoutShooter >= 0 && m.Players[m.ShootoutShooter].Action != ActionKind.None) kind = m.Players[m.ShootoutShooter].Action.ToString();
+                last = (m.Shot.Active ? m.Shot.OnNet ? "on net" : "wide" : "no shot") + (m.Puck.Carrier < 0 ? "" : m.Players[m.Puck.Carrier].IsGoalie ? ", goalie has it" : ", carried");
+            }
+        });
+        Console.WriteLine($"{ends.Count} attempts, {ends.Count(e => e.StartsWith("scores")) / (double)ends.Count:P0} in");
+        foreach (var g in ends.GroupBy(e => e.Substring(e.LastIndexOf(' ') + 1))) Console.WriteLine($"  {g.Key}: {g.Count(e => e.StartsWith("scores")) / (double)g.Count():P0} of {g.Count()} in");
+        foreach (var g in ends.GroupBy(e => e).OrderByDescending(g => g.Count())) Console.WriteLine($"  {g.Count(),4} {g.Key}");
         return 0;
     }
     case "pp":

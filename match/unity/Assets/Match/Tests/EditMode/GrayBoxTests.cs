@@ -151,7 +151,7 @@ namespace HockeyGM.Game.Tests
             b.Capture(m);
             var watched = new[] { Bone.Head, Bone.HandL, Bone.HandR, Bone.FootL, Bone.FootR, Bone.ShinL, Bone.ShinR };
             var last = new Dictionary<(int, Bone), Vector3>();
-            int frames = 0, off = 0, loose = 0, under = 0, jumps = 0;
+            int frames = 0, playing = 0, off = 0, loose = 0, under = 0, jumps = 0;
             float worst = 0;
             var fastest = "";
             var where = new Dictionary<string, int>();
@@ -179,7 +179,12 @@ namespace HockeyGM.Game.Tests
                     if (!p.IsGoalie && p.Action == ActionKind.None && p.DownTicks == 0)
                     {
                         var blade = f.Model.Root.TransformPoint(f.Motion.BladeAt);
-                        if (Vector3.Distance(blade, Coords.ToUnity(p.Blade)) > 0.12f) off++;
+                        // Handling it, the blade hops from one side of the puck to the other; with nothing to do, he carries the stick his own way.
+                        if (f.Motion.OwnStick < 0.05f)
+                        {
+                            playing++;
+                            if (Vector3.Distance(blade, Coords.ToUnity(p.Blade)) > (m.Puck.Carrier == p.Index ? 0.18f : 0.12f)) off++;
+                        }
                         if (f.Motion.HandGap > 0.06f) loose++;
                     }
                     foreach (var j in watched)
@@ -202,9 +207,10 @@ namespace HockeyGM.Game.Tests
                     }
                 }
             }
-            var line = $"{frames} frames: blade off {off}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}; jumps in {string.Join(", ", where.OrderByDescending(w => w.Value).Take(12).Select(w => $"{w.Key} x{w.Value}"))}";
+            var line = $"{frames} frames: blade off {off} of {playing}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}; jumps in {string.Join(", ", where.OrderByDescending(w => w.Value).Take(12).Select(w => $"{w.Key} x{w.Value}"))}";
             Debug.Log("MOTION " + line);
-            Assert.That(off, Is.LessThan(frames * 0.01), line);
+            Assert.That(playing, Is.GreaterThan(frames * 0.15), line);
+            Assert.That(off, Is.LessThan(playing * 0.03), line);
             Assert.That(loose, Is.LessThan(frames * 0.02), line);
             Assert.That(under, Is.LessThan(frames * 0.002), line);
             Assert.That(jumps, Is.LessThan(frames * 0.0005), line);

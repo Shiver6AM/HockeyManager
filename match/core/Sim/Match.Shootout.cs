@@ -55,7 +55,7 @@ namespace HockeyGM.Match.Sim
 
         private Side ShootingSide => _soTurn == 0 ? Side.Home : Side.Away;
 
-        internal void StartShootout()
+        public void StartShootout()
         {
             Phase = MatchPhase.Shootout;
             _soRound = _soTurn = 0;

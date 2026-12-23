@@ -168,7 +168,8 @@ namespace HockeyGM.Match.Tests
                 var setUp = rs.Sum(r => r.SetUp) / rs.Sum(r => r.Seconds);
                 _out.WriteLine($"{formation}: {goals:P1}, {rs.Average(r => r.Shots):0.0} shots, set up {setUp:P0} of the time");
                 Assert.InRange(goals, 0.08, 0.40);
-                Assert.True(setUp > 0.18, $"{formation} is set up only {setUp:P0} of the time");
+                // Since 0.22.0 they get to their spots at an ordinary pace, not flat out: 18 to 25%.
+                Assert.True(setUp > 0.15, $"{formation} is set up only {setUp:P0} of the time");
             }
         }
 
