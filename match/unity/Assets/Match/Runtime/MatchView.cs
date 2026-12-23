@@ -193,7 +193,7 @@ namespace HockeyGM.Game
                 Velocity = velocity, Push = push, Driving = p.Move.Length > 0.2, Down = p.Down, Blade = blade, Action = p.Action,
                 Progress = (int)p.ActionPhase + Mathf.Clamp01((p.ActionTicks + t) / Mathf.Max(1, ticks)),
                 Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt, HandOff = p.HandOff,
-                Hustle = p.Hustle, Carrying = b.Carrier == i, Reaching = p.Reaching, Cocked = p.Cocked, Struck = p.Struck, Watch = Coords.ToUnity(b.Puck),
+                Hustle = p.Hustle, Carrying = b.Carrier == i, Reaching = p.Reaching, Cocked = p.Cocked, Toe = p.Toe, Struck = p.Struck, Watch = Coords.ToUnity(b.Puck),
             };
             if (b.Scorer >= 0 && _sides[i] == _sides[b.Scorer] && !p.Down && _goalies[i] < 0) input.Joy = i == b.Scorer ? 1 : 0.45f + 0.12f * (i % 4);
             if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);

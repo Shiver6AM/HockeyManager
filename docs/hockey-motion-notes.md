@@ -62,6 +62,12 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
   ([Swarén et al. 2019](https://www.scitepress.org/publishedPapers/2019/83516/pdf/index.html), two professionals).
 - A wrist shot is the same body with the puck on the blade throughout: from beside the back foot, hands ahead of it, to out past the front one.
 
+### The toe drag
+
+- It starts with the puck out wide on the forehand, arms reaching. The wrists roll over so the toe points down at the ice on the far side of the puck, heel up, and the face of the blade looks back at him.
+- The top hand does the turning, out in front of his body; the low hand guides, and pulls the puck in toward his feet. It's pulled straight back, in a J, or in a wide U across his body.
+- Then the wrists roll back and he shoots at once from in close, or takes it on across. (howtohockey.com, hockeyshot.com and hockeymonkey.com all teach it this way.)
+
 ## The goalie
 
 - **T-push.** Head and eyes go first. The lead heel comes back toward the drive leg and the lead skate

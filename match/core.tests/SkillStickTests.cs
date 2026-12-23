@@ -31,13 +31,13 @@ namespace HockeyGM.Match.Tests
             }
 
             /// <summary>The thumb at x (right) and y (up) for some ticks, in a straight line from where it was.</summary>
-            public Rig To(double x, double y, int ticks, int hold = 0)
+            public Rig To(double x, double y, int ticks, int hold = 0, bool click = false)
             {
                 var from = _at;
                 for (var t = 1; t <= ticks + hold; t++)
                 {
                     _at = from + (new Vec2(x, y) - from) * Math.Min(1, t / (double)ticks);
-                    var intent = Pad.Produce(M, P.Index, new PadState { StickMode = _at.Length > 0.15, Stick = new Vec2(_at.Y, -_at.X), Up = Up });
+                    var intent = Pad.Produce(M, P.Index, new PadState { StickMode = _at.Length > 0.15, Stick = new Vec2(_at.Y, -_at.X), Up = Up, Toe = click });
                     if (intent.Action != ActionKind.None) Seen.Add(intent.Action);
                     var input = new TickInput();
                     input.SetIntent(P.Index, intent);
@@ -135,9 +135,60 @@ namespace HockeyGM.Match.Tests
                 nearest = Math.Min(nearest, Vec2.Dot(r.P.Blade - r.P.Position, f));
             }
             r.To(-1, 0, 1, 15);
-            Assert.True(nearest < 0.35 * r.P.Reach, $"pulled in to {nearest / r.P.Reach:0.00}");
+            Assert.True(nearest < 0.42 * r.P.Reach, $"pulled in to {nearest / r.P.Reach:0.00}");
             Assert.Empty(r.Seen);
             Assert.Equal(r.P.Index, r.M.Puck.Carrier);
+        }
+
+        /// <summary>Stage 15.17. The stick clicked in and pulled down, or rolled down from his forehand.</summary>
+        [Fact]
+        public void AToeDragHooksThePuckInToHisFeetAndNeverWindsUp()
+        {
+            foreach (var clicked in new[] { true, false })
+            foreach (var facing in new[] { 0, 2.0 })
+            {
+                var r = new Rig(facing);
+                var fore = -r.P.Hand;
+                r.To(fore, 0, 4, 15);
+                var f = Vec2.FromAngle(r.P.Facing);
+                double Ahead() => Vec2.Dot(r.P.Blade - r.P.Position, f) / r.P.Reach;
+                double Out() => r.Right * fore;
+                Assert.True(Out() > 0.8, "out wide first");
+                Assert.False(r.P.Intent.Has(IntentButtons.Toe));
+                if (clicked) r.To(0, 0, 3).To(0, 0, 2, click: true).To(0, -1, 3);
+                else for (var a = 1; a <= 6; a++) r.To(fore * Math.Cos(Math.PI / 2 * a / 6), -Math.Sin(Math.PI / 2 * a / 6), 1);
+                Assert.True(r.P.Intent.Has(IntentButtons.Toe), $"clicked {clicked}: hooked");
+                // Held there: in at his feet, in front of him, and still no slap shot coming.
+                r.To(0, -1, 1, 40);
+                Assert.True(r.P.Intent.Has(IntentButtons.Toe) && r.P.Drawback == 0 && r.Pad.Charge == 0, $"clicked {clicked}: {r.P.Drawback} drawn back, charge {r.Pad.Charge}");
+                Assert.InRange(Ahead(), 0.35, 0.6);
+                Assert.InRange(Out(), 0.0, 0.4);
+                Assert.Equal(r.P.Index, r.M.Puck.Carrier);
+                Assert.Empty(r.Seen);
+                Assert.Equal(ActionKind.SnapShot, r.To(0, 1, 4).Seen.Single());
+            }
+        }
+
+        [Fact]
+        public void AToeDragTakenAcrossIsABackhandAndAStraightPullIsStillAWindup()
+        {
+            var r = new Rig();
+            var fore = -r.P.Hand;
+            r.To(fore, 0, 4, 10);
+            for (var a = 1; a <= 12; a++) r.To(fore * Math.Cos(Math.PI * a / 12), -Math.Sin(Math.PI * a / 12), 1);
+            r.To(-fore, 0, 1, 8);
+            Assert.False(r.P.Intent.Has(IntentButtons.Toe));
+            Assert.True(r.Right * fore < -0.5, $"across him, {r.Right * fore:0.00}");
+            Assert.Equal(ActionKind.Backhand, r.To(0, 1, 4).Seen.Single());
+
+            // Out wide, back through the middle and down is a windup, not a drag.
+            r = new Rig().To(fore, 0, 4, 10).To(0, 0, 3).To(0, -1, 3, 12);
+            Assert.False(r.P.Intent.Has(IntentButtons.Toe));
+            Assert.Equal(ActionKind.SlapShot, r.To(0, 1, 4).Seen.Single());
+
+            // A click he does nothing with is forgotten.
+            r = new Rig().To(0, 0, 2, click: true).To(0, 0, 1, SkillStick.ClickWait + 2).To(0, -1, 3, 12);
+            Assert.Equal(ActionKind.SlapShot, r.To(0, 1, 4).Seen.Single());
         }
 
         [Fact]

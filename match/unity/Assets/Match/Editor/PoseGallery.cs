@@ -92,6 +92,15 @@ namespace HockeyGM.Game.Editor
             Strip(dir, "one-hand-fend", cam, false, 0.13f, _ => One(Skate(new Vector3(0, 0, 5), new Vector3(0, 0, 1)), null, new Vector3(-0.9f, 0, 0.2f)));
             Strip(dir, "hand-off-and-on", cam, false, 0.05f, t => { var i = Skate(new Vector3(0, 0, 6), Vector3.zero, false); i.HandOff = Mathf.PingPong(t * 6.6f, 1); return i; }, 0.0f);
             Strip(dir, "fall", cam, false, 0.08f, t => { var i = Skate(new Vector3(0, 0, 4), Vector3.zero, false); i.Down = t > 0.02f; return i; }, 0.0f);
+            // A toe drag: out wide, hooked and pulled in, held there, then taken across.
+            MotionInput Drag(float t)
+            {
+                var from = new Vector3(-1.28f, 0, 0.58f);
+                var feet = new Vector3(-0.35f, 0, 0.44f);
+                var at_ = t < 0.2f ? from : t < 0.5f ? Vector3.MoveTowards(from, feet, 6 * (t - 0.2f)) : Vector3.MoveTowards(feet, new Vector3(0.85f, 0, 0.62f), 6 * (t - 0.5f));
+                return new MotionInput { Velocity = new Vector3(0, 0, 4), Blade = at_, Carrying = true, Toe = t >= 0.2f && t < 0.55f, Watch = new Vector3(0, 0, 6) };
+            }
+            Strip(dir, "toe-drag", cam, false, 0.07f, Drag, 0.17f, near: true);
             // Knocks: swayed, off his feet, and flattened, from each side, then getting up.
             MotionInput Knock(float t, KnockKind kind, Vector3 push, float after, float lasts, Vector3 v, float lift = 0, float spin = 0, float wall = 20)
             {

@@ -183,6 +183,8 @@ namespace HockeyGM.Match.Physics
     {
         /// <summary>Fastest the blade moves relative to the body, m/s.</summary>
         public const double BladeSpeed = 14.0;
+        /// <summary>How fast a puck is pulled in with the toe of the blade, m/s: about a sixth of a second from out wide to his feet.</summary>
+        public const double DragSpeed = 6.0;
 
         /// <summary>+1 for a left shot (blade on the left of the body), -1 for a right shot.</summary>
         public static int Hand(PlayerSetup p) => p.Shoots == "R" ? -1 : 1;
@@ -338,7 +340,7 @@ namespace HockeyGM.Match.Physics
             var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
-            p.Blade = carried + (target - carried).ClampLength(BladeSpeed * dt);
+            p.Blade = carried + (target - carried).ClampLength((Dragging(p, carrying) ? DragSpeed : BladeSpeed) * dt);
             // It can't go through the boards or the netting.
             p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
             if (!p.IsGoalie) p.Blade = RinkGeometry.Net(p.Blade.X > 0 ? 1 : -1).KeepStickOut(p.Blade, PuckState.Radius);
@@ -346,7 +348,7 @@ namespace HockeyGM.Match.Physics
 
             // The drawback: the puck pulled back beside the skates is a shot's windup already done.
             var forward = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
-            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
+            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && !Dragging(p, carrying) && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
             {
                 p.Drawback = Math.Min(MaxDrawback, p.Drawback + 1);
                 p.DrawbackGrace = DrawbackGraceTicks;
@@ -354,6 +356,9 @@ namespace HockeyGM.Match.Physics
             else if (p.DrawbackGrace > 0) p.DrawbackGrace--;
             else p.Drawback = 0;
         }
+
+        /// <summary>Is he pulling the puck in with the toe of his blade?</summary>
+        public static bool Dragging(PlayerState p, bool carrying) => carrying && p.Action == ActionKind.None && p.DownTicks == 0 && p.Intent.Has(IntentButtons.Toe);
 
         /// <summary>The blade counts as drawn back behind this much of his reach ahead of his centre.</summary>
         public const double DrawbackLine = 0.1;

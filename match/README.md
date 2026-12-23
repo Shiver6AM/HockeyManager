@@ -515,6 +515,20 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## The toe drag (stage 15.17, core 0.25.0)
+
+Rolling the stick around the bottom used to slide the puck back on a flat blade, and pausing there wound up a slap shot. Now it's a toe drag, done one of two ways:
+
+- *Rolled:* the right stick out to his forehand, then around the bottom along its rim.
+- *Clicked:* the right stick clicked in and pulled down (within `SkillStick.ClickWait`, 0.4 s), from anywhere.
+
+The puck is hooked with the toe of the blade and pulled in at 6 m/s (`Stick.DragSpeed`) to just in front of his feet, where it stays as long as the stick is held down: no windup builds. From there, up is a snap shot from in
+close, on around to his backhand and up is a backhand, and back to the middle carries on handling it. Pulled straight down through the middle, without a click, is a slap shot as before. Rolled from the backhand side the puck comes
+in the same way, off the blade instead of the toe. The Buttons layout keeps protecting the puck on the click, so there it's only rolled. The AI doesn't use it.
+
+`IntentButtons.Toe` tells the core, `PlayerFrame.Toe` the animation. In `SkaterMotion` his wrists roll the stick 105 degrees over, so the blade stands on its toe with the heel up and its face looks back at him, the puck in front of
+it; the top hand comes up and out in front of his chest, elbow down. `ToeDragTests` checks that for both hands, and that nothing jumps going in, coming out or shooting.
+
 ## The skill stick, as hockey games have it (stage 15.16, core 0.24.0)
 
 From the sixth playtest: the skill stick was "broken", and should work as EA's NHL games have it. Ours moved the blade to wherever on the rink the stick pointed, so a push up only shot if he happened to be
@@ -527,7 +541,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 | Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s); a longer hold leaves less of the swing to come |
 | Out to his backhand, then up | a backhand |
 | Down, then let go | a fake |
-| Rolled around the bottom | pulls the puck in and drags it across |
+| Rolled around the bottom | a toe drag (stage 15.17) |
 
 - **It's relative to the player, never the screen** (the owner's call): right on the stick is his right even when he's coming down the screen at you, and up is ahead of him. `PadState.Up` says which way the camera had the stick, so that can be undone.
   Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
