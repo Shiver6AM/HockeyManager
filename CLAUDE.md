@@ -38,7 +38,9 @@ matters: don't add per-request work that writes the league or sends large payloa
 npm install
 npm run dev                          # API on 3001, web on 5173
 npm run typecheck
-npx vitest run packages/sim-core     # run the two halves separately: the full suite is slow
+npm run test:changed                 # only the tests your changes can affect, in every suite, one line each: use this
+npm run test:map                     # measure again which lines each test runs (all suites, editor open; commit first)
+npx vitest run packages/sim-core     # a whole suite, only when test:changed asks for it; the two halves separately
 npx vitest run packages/server
 npm run calibrate                    # 10 seasons vs NHL figures; `npm run calibrate -- 25` for 25
 npx tsx tools/dynasty.ts 10 7        # long-run stability
@@ -68,6 +70,9 @@ fixed that way.
   stages in `docs/playable-3d-build-plan.md` run on their own, one PR per stage, and Claude merges each
   stage's PR itself once every test passes. The same goes for the stages of the standalone port in
   `docs/unity-standalone-plan.md` (S1, S2...), up to S5, where the owner approves the first screens. (Merging `main` redeploys the live game on Render.)
+- Test with `npm run test:changed` and don't run whole suites for a change that can't reach them (the owner's rule). It goes by
+  the lines each test really ran (`tools/tests/map.json.gz`) and widens by itself for shared settings, fixtures and test helpers.
+  It prints only failures. Measure again with `test:map` after big moves of code, or when it says a lot is "not measured yet".
 - Keep tests passing and add a test file per feature (`packages/server/test/phaseNN.test.ts`).
 
 ## Never commit
