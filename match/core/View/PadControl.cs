@@ -23,8 +23,8 @@ namespace HockeyGM.Match.View
         /// <summary>The skill stick is in use (middle mouse held, or the right stick pushed).</summary>
         public bool StickMode;
         /// <summary>
-        /// The skill stick in rink directions, length up to 1. With the puck it's read as the thumb has it, by
-        /// <see cref="Up"/>: side to side handles the puck, back winds up, up shoots (<see cref="SkillStick"/>).
+        /// The skill stick in rink directions, length up to 1. <see cref="Up"/> turns it back into what the thumb did: left and
+        /// right are his own left and right, up is ahead of him (<see cref="SkillStick"/>). Only a hit goes the way it points on the ice.
         /// </summary>
         public Vec2 Stick;
         /// <summary>The way that's up on the skill stick, on the ice: away from the camera. Nothing: toward the net he attacks.</summary>
@@ -133,7 +133,7 @@ namespace HockeyGM.Match.View
             if (pad.StickMode)
             {
                 buttons |= IntentButtons.Stick;
-                stickAim = hasPuck ? _skill.Spot : BodyFrame(me, pad.Stick);
+                stickAim = hasPuck ? _skill.Spot : BodyFrame(me, _skill.Own(me, pad.Stick, up));
                 Remember(pad.Stick);
                 if (hasPuck)
                 {
@@ -152,7 +152,7 @@ namespace HockeyGM.Match.View
                     _swing = SwingWait;
                     _cooldown = FlickCooldown;
                 }
-                else if (Flick(me, pad) is var flick && flick.kind != ActionKind.None) (action, aim) = flick;
+                else if (Flick(me, pad, up) is var flick && flick.kind != ActionKind.None) (action, aim) = flick;
             }
             else _strokeCount = 0;
             // The pass button is the poke button without the puck, so kept down it holds the stick out as well.
@@ -279,7 +279,7 @@ namespace HockeyGM.Match.View
         }
 
         /// <summary>A quick stroke of the stick without the puck: a poke or a hit.</summary>
-        private (ActionKind kind, Vec2 aim) Flick(PlayerState me, PadState pad)
+        private (ActionKind kind, Vec2 aim) Flick(PlayerState me, PadState pad, Vec2 up)
         {
             if (!Stroke(out var dir, out var rate)) return (ActionKind.None, Vec2.Zero);
             var to = _strokes[0];
@@ -287,7 +287,8 @@ namespace HockeyGM.Match.View
             var hit = pad.FlickHits && !pad.Poke;
             // A hit goes out from the middle, any way but behind him. Letting the stick spring back isn't one.
             if (hit && (to.Length < 0.6 || Vec2.Dot(dir, to) < 0.4 || Vec2.Dot(dir, f) < -0.3)) return (ActionKind.None, Vec2.Zero);
-            // A poke is a stroke going forward-ish that ends ahead of him.
+            // A poke is his stick's: up is ahead of him. It's a stroke going forward-ish that ends ahead.
+            if (!hit) (dir, to) = (_skill.Own(me, dir, up), _skill.Own(me, to, up));
             if (!hit && (Vec2.Dot(dir, f) < 0.2 || Vec2.Dot(to, f) < -0.1)) return (ActionKind.None, Vec2.Zero);
             _cooldown = FlickCooldown;
             LastFlick = rate;

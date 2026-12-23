@@ -444,6 +444,10 @@ The art pass the owner asked for: ice that reflects, lamps and a television pict
 
 From the fifth playtest. Every shot rebuilt as a whole-body motion from slow-motion video: side on, a stride at the net, hips then shoulders then hands, and a held finish. A drawn-back puck still gets a real swing.
 
+### Stage 15.16: The skill stick, as hockey games have it (done)
+
+From the sixth playtest. The right stick is relative to the player, not the screen: left and right handle the puck to his own left and right (the screen's, for the away team), up shoots, down then up is a slap shot, down and let go is a fake.
+
 ### After stage 15: the whole game in Unity
 
 Asked for by the owner on 2026-12-22, separately and once the stages above are done: Hockey GM as a standalone Unity

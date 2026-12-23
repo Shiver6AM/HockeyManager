@@ -6,10 +6,11 @@ using HockeyGM.Match.Sim;
 namespace HockeyGM.Match.View
 {
     /// <summary>
-    /// The skill stick of a man with the puck, as hockey games have it: what counts is what the thumb does, not which way he
-    /// happens to be facing.
+    /// The skill stick of a man with the puck, as hockey games have it. It's his stick, not a pointer on the screen: left is his
+    /// left and right is his right whichever way he's facing, up is ahead of him and down is back. Playing the away team, left and
+    /// right match the screen instead (the owner's call): they change over when he turns to skate toward the camera.
     /// <list type="bullet">
-    /// <item>Left and right move the puck to that side of him, in front of him, as far as it's pushed.</item>
+    /// <item>Left and right move the puck to his left and right, in front of him, as far as it's pushed.</item>
     /// <item>Back draws it back beside him: the windup. Letting go from there is a fake.</item>
     /// <item>Up shoots, however fast it's pushed: a slap shot off a windup, a wrist shot off a short pull or from out wide, a
     /// snap shot straight from the middle, a backhand from the backhand side.</item>
@@ -28,7 +29,7 @@ namespace HockeyGM.Match.View
         /// <summary>A pull still counts this long after the stick has left the bottom.</summary>
         public const int BackGrace = 12;
 
-        private bool _rested, _turned, _begun, _pulled;
+        private bool _rested, _pulled, _turned, _begun;
         private int _sinceBack;
         private double _from;
 
@@ -49,12 +50,14 @@ namespace HockeyGM.Match.View
             stick = stick.ClampLength(1);
             var y = Vec2.Dot(stick, up);
             var right = Vec2.Dot(stick, new Vec2(up.Y, -up.X));
-            // Right on the stick is his right while he skates up the screen and his left while he comes down it, so the puck
-            // goes the way it's pushed. It never changes over while it's pushed to a side, or while he's only sideways on.
-            var facing = Vec2.Dot(Vec2.FromAngle(me.Facing), up);
-            if (!_begun) (_begun, _turned) = (true, facing < 0);
-            else if (Math.Abs(right) < 0.25 && Math.Abs(facing) > 0.3) _turned = facing < 0;
-            var fore = right * -me.Hand * (_turned ? -1 : 1);
+            if (me.Side == Side.Away)
+            {
+                // Never while it's pushed to a side, or while he's only sideways on: the puck would jump across him.
+                var facing = Vec2.Dot(Vec2.FromAngle(me.Facing), up);
+                if (!_begun) (_begun, _turned) = (true, facing < 0);
+                else if (Math.Abs(right) < 0.25 && Math.Abs(facing) > 0.3) _turned = facing < 0;
+            }
+            var fore = right * (_turned ? 1 : -1) * me.Hand; // his forehand is his right if he shoots right
             At = new Vec2(fore, y);
 
             if (y < RestAt)
@@ -81,6 +84,13 @@ namespace HockeyGM.Match.View
             var across = Vec2.Dot(me.Blade - me.Position, new Vec2(-f.Y, f.X) * me.Hand) / me.Reach;
             if (_from < -0.3 || across < -0.3) return ActionKind.Backhand;
             return pulled || _from > 0.4 ? ActionKind.WristShot : ActionKind.SnapShot;
+        }
+
+        /// <summary>The stick as he has it, on the ice: up is the way he's facing and right is his right (or the screen's, as above).</summary>
+        public Vec2 Own(PlayerState me, Vec2 stick, Vec2 up)
+        {
+            var f = Vec2.FromAngle(me.Facing);
+            return f * Vec2.Dot(stick, up) + new Vec2(f.Y, -f.X) * (Vec2.Dot(stick, new Vec2(up.Y, -up.X)) * (_turned ? -1 : 1));
         }
 
         /// <summary>The blade's spot for the stick there: the ready spot in the middle, his full reach out wide, beside his back foot all the way back.</summary>

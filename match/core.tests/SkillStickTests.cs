@@ -23,9 +23,9 @@ namespace HockeyGM.Match.Tests
             public readonly PadControl Pad = new PadControl();
             public readonly List<ActionKind> Seen = new List<ActionKind>();
 
-            public Rig(double facing = 0, bool puck = true)
+            public Rig(double facing = 0, bool puck = true, Side side = Side.Home)
             {
-                P = Skater(M, Side.Home);
+                P = Skater(M, side);
                 Place(P, new Vec2(0, 0), facing);
                 if (puck) Give(M, P);
             }
@@ -47,8 +47,8 @@ namespace HockeyGM.Match.Tests
             }
 
             private Vec2 _at;
-            /// <summary>Which side of him, across the screen, the blade is (right is positive), as a part of his reach.</summary>
-            public double Right => -(P.Blade - P.Position).Y / P.Reach;
+            /// <summary>How far to his own right the blade is (his left is negative), as a part of his reach.</summary>
+            public double Right => Vec2.Dot(P.Blade - P.Position, new Vec2(Math.Sin(P.Facing), -Math.Cos(P.Facing))) / P.Reach;
         }
 
         [Fact]
@@ -80,16 +80,42 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
-        public void ThePuckGoesToTheSideYouPushWhicheverWayHesSkating()
+        public void LeftIsHisLeftAndRightIsHisRightWhicheverWayHesFacing()
         {
-            foreach (var facing in new[] { 0, 0.9, -0.9, Math.PI, Math.PI - 0.9 })
+            for (var facing = -3.0; facing < 3.3; facing += 0.5)
             {
                 var r = new Rig(facing).To(1, 0, 4, 20);
-                var right = r.Right;
+                Assert.True(r.Right > 0.6, $"facing {facing:0.0}: right went {r.Right:0.00}");
                 r.To(-1, 0, 6, 20);
-                Assert.True(right - r.Right > 0.9, $"facing {facing:0.0}: right went {right:0.00}, left {r.Right:0.00}");
+                Assert.True(r.Right < -0.6, $"facing {facing:0.0}: left went {r.Right:0.00}");
                 Assert.Empty(r.Seen);
                 Assert.Equal(r.P.Index, r.M.Puck.Carrier);
+
+                // Without the puck his blade goes the same way.
+                r = new Rig(facing, puck: false).To(1, 0, 20, 20);
+                Assert.True(r.Right > 0.6, $"facing {facing:0.0}, no puck: right went {r.Right:0.00}");
+            }
+        }
+
+        /// <summary>The owner's call: playing the away team, left and right are the screen's, so they swap when he comes down it.</summary>
+        [Fact]
+        public void PlayingTheAwayTeamLeftAndRightMatchTheScreen()
+        {
+            foreach (var puck in new[] { true, false })
+            foreach (var (facing, screen) in new[] { (0.0, 1), (0.8, 1), (-0.8, 1), (Math.PI, -1), (Math.PI - 0.8, -1), (0.8 - Math.PI, -1) })
+            {
+                var r = new Rig(facing, puck, Side.Away).To(1, 0, puck ? 4 : 20, 20);
+                Assert.True(r.Right * screen > 0.6, $"facing {facing:0.0}, puck {puck}: right went {r.Right:0.00} to his right");
+                r.To(-1, 0, puck ? 6 : 30, 20);
+                Assert.True(r.Right * screen < -0.6, $"facing {facing:0.0}, puck {puck}: left went {r.Right:0.00} to his right");
+            }
+            // Turning while the puck is held out to a side doesn't throw it across him.
+            var turning = new Rig(0, true, Side.Away).To(1, 0, 4, 20);
+            for (var a = 0.0; a <= 3.1; a += 0.1)
+            {
+                turning.P.Facing = a;
+                turning.To(1, 0, 1, 2);
+                Assert.True(turning.Pad.Produce(turning.M, turning.P.Index, new PadState { StickMode = true, Stick = new Vec2(0, -1), Up = Up }).Aim.Y * -turning.P.Hand > 0, $"at {a:0.0} the blade changed sides");
             }
         }
 
@@ -120,7 +146,7 @@ namespace HockeyGM.Match.Tests
             foreach (var facing in new[] { 0, Math.PI })
             {
                 var fore = new Rig(facing);
-                var side = (facing == 0 ? 1 : -1) * -fore.P.Hand;
+                var side = -fore.P.Hand;
                 Assert.Equal(ActionKind.WristShot, fore.To(side, 0, 3, 12).To(0, 1, 4).Seen.Single());
                 Assert.Equal(ActionKind.Backhand, new Rig(facing).To(-side, 0, 3, 12).To(0, 1, 4).Seen.Single());
             }
