@@ -575,9 +575,26 @@ dressing room's, behind a league's pages: `match/art/room_pictures.py` and `buil
 - **Ice** reflects the rink: `IceMirror` films it from below at half size before each picture, with a renderer that has no corner shading (`Assets/Settings/Mirror_Renderer.asset`).
 - **Light** (`Lens.cs`): one shadow-casting light, four corner lamps, and one picture of the room for shiny things, taken again when the home team changes. The television look (`Resources/Look.asset`)
   is written by `HockeyGM > Make the look`; change the numbers in `Editor/LookMaker.cs`. Goal replays blur the stands (`Lens.Focus`).
-- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are a few meshes that the crowd shader moves. What hangs from the roof is on the layer
+- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are drawn by `Fans.cs` (see "The people"). What hangs from the roof is on the layer
   `Layers.Rafters`, which a camera above it doesn't draw. The benches and penalty boxes (`RinkTrim.cs`) seat real player models, posed once and drawn as one mesh each.
 - `ArtTests.cs` checks it. On the owner's computer (RTX 4070, 1600 x 900) the self-check went from 523 to 409 frames a second.
+
+## The people
+
+Heads, hair, beards and the crowd, made in Blender from formulas; nothing is downloaded or scanned.
+
+- **A head** is one formula (`art/head.py`: how far any point is from his skin), from the usual measurements of grown men. `art/build_heads.py`
+  turns formulas into meshes and takes looks at them; `art/build_people.py` grows the hair and beards out of it, paints the skin and writes
+  `Resources/People`. Takes about a minute and a half:
+  `blender -b -P match/art/build_people.py -- match/unity/Assets/Match/Resources/People`.
+- **A look** (`core/Design/Look.cs`): skin, eyes, hair, beard, their colours, grey, and nineteen ways a face can differ. `Look.Of(name, age)` gives
+  everyone the same face every time. Most men are clean-shaven or stubbled; one in twenty or so has a beard to be proud of.
+- **On the player** (`People.cs`): what hair shows depends on what's on his head. A goalie's beard hangs out under his mask, never through it.
+- **Shaders:** `Skin` (light gets into it and comes out redder), `Eye`, `Hair` (strands with their own shine), all lit through `Lamps.hlsl`.
+- **The crowd** (`Fans.cs`, `Fans.shader`): ten figures from `art/build_crowd.py` at three sizes, sixteen ways to sit, clap and jump up. The
+  graphics card bends each of about 9,800 people; what he wears comes from a list. They watch the puck. `Rooms.shader` works out the lit
+  rooms behind the suites' windows and the ways out. Needs a card with compute buffers: without one the seats are empty.
+- **A glove's cuff** has a bone of its own (`Cuff.L`, `Cuff.R`), which `PlayerModel.Turn` lines up with the forearm.
 
 ## Goalies who can be beaten, and players who look like players (stage 15.13, core 0.22.0)
 

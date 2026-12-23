@@ -22,7 +22,7 @@ namespace HockeyGM.Game.Tests
         [Test]
         public void EveryShaderIsThereAndWorks()
         {
-            foreach (var name in new[] { "Gear", "Ice", "Crowd", "Glass" })
+            foreach (var name in new[] { "Gear", "Ice", "Crowd", "Fans", "Rooms", "Glass", "Skin", "Eye", "Hair" })
             {
                 var m = Mats.Of(name);
                 Assert.That(m, Is.Not.Null, name);
@@ -57,10 +57,10 @@ namespace HockeyGM.Game.Tests
                     Assert.That(man.Piece(piece)!.shader.name, Is.EqualTo(piece == "Visor" ? "HockeyGM/Glass" : "HockeyGM/Gear"), piece);
                 Assert.That(man.Piece("Jersey")!.GetFloat("_FoldDeep"), Is.GreaterThan(0));
                 Gear.Face(man, "Coleford");
-                var face = man.Piece("Skin")!.GetColor("_BaseColor");
+                var face = (man.Head.Look!.Hair, man.Head.Look.Beard, man.Head.Skin.GetColor("_BaseColor"));
                 Gear.Face(man, "Dunbury");
                 Gear.Face(man, "Coleford");
-                Assert.That(man.Piece("Skin")!.GetColor("_BaseColor"), Is.EqualTo(face), "a man keeps his face");
+                Assert.That((man.Head.Look.Hair, man.Head.Look.Beard, man.Head.Skin.GetColor("_BaseColor")), Is.EqualTo(face), "a man keeps his face");
             }
         }
 

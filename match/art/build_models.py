@@ -248,6 +248,8 @@ def skeleton(name, pads=False):
         bone("UpperArm." + s, side(SHOULDER), side(ELBOW), "Shoulder." + s)
         bone("Forearm." + s, side(ELBOW), side(WRIST), "UpperArm." + s)
         bone("Hand." + s, side(WRIST), side(WRIST + ARM * 0.16), "Forearm." + s)
+        # a glove's cuff goes round the forearm more than it follows the hand: the game turns it part of the way
+        bone("Cuff." + s, side(WRIST), side(WRIST - ARM * 0.10), "Hand." + s)
         bone("Thigh." + s, side(HIP), side(KNEE), "Hips")
         bone("Shin." + s, side(KNEE), side(ANKLE), "Thigh." + s)
         bone("Foot." + s, side(ANKLE), side(TOE), "Shin." + s)
@@ -281,22 +283,24 @@ def jersey(b, wide=1.0, deep=1.0):
     prof = [
         (0.835, 0.240, 0.198, -0.006, 0.25), (0.850, 0.254, 0.212, -0.006, 0.25), (0.92, 0.248, 0.203, -0.002, 0.25),
         (1.00, 0.226, 0.176, 0.006, 0.25), (1.10, 0.224, 0.172, 0.010, 0.25), (1.20, 0.232, 0.174, 0.012, 0.28),
-        (1.30, 0.245, 0.178, 0.012, 0.32), (1.40, 0.256, 0.176, 0.008, 0.36), (1.47, 0.258, 0.166, 0.004, 0.34),
-        (1.525, 0.250, 0.150, 0.000, 0.26), (1.572, 0.200, 0.124, -0.004, 0.14), (1.598, 0.122, 0.099, -0.004, 0.0),
-        # a collar of ribbed knit stands up round the neck
-        (1.6035, 0.1035, 0.0925, -0.003, 0.0), (1.6060, 0.1035, 0.0925, -0.003, 0.0), (1.6170, 0.0985, 0.0900, -0.002, 0.0), (1.6290, 0.0930, 0.0870, -0.002, 0.0),
-        (1.6325, 0.0885, 0.0830, -0.002, 0.0), (1.6300, 0.0830, 0.0780, -0.002, 0.0), (1.6120, 0.0800, 0.0750, -0.002, 0.0),
+        (1.30, 0.245, 0.178, 0.012, 0.32), (1.40, 0.262, 0.180, 0.008, 0.38), (1.47, 0.268, 0.172, 0.004, 0.36),
+        (1.525, 0.264, 0.157, 0.000, 0.28), (1.560, 0.228, 0.136, -0.004, 0.16), (1.580, 0.172, 0.118, -0.003, 0.05), (1.590, 0.130, 0.108, -0.001, 0.0),
+        # a wide collar of ribbed knit lies round the root of the neck, lower in front than behind
+        (1.5945, 0.1120, 0.1010, 0.000, 0.0), (1.5985, 0.1110, 0.1005, 0.000, 0.0), (1.6060, 0.1020, 0.0940, 0.001, 0.0), (1.6130, 0.0930, 0.0870, 0.002, 0.0),
+        (1.6145, 0.0895, 0.0835, 0.002, 0.0), (1.6115, 0.0865, 0.0805, 0.002, 0.0), (1.5900, 0.0850, 0.0790, 0.002, 0.0),
     ]
     neck = prof[-7:]
     prof = resample(prof[:-7], 26) + neck
-    rings = [((0, -y, z), X, F, w * wide, d * deep, sq, spine(z)) for z, w, d, y, sq in prof]
+    tilt = lambda z: math.radians(21) * step(1.535, 1.592, z)
+    rings = [((0, -y, z), X, Vector((0, -math.cos(tilt(z)), -math.sin(tilt(z)))), w * wide, d * deep, sq, spine(z)) for z, w, d, y, sq in prof]
+    rings[-1] = rings[-1][:2] + (rings[-2][2],) + rings[-1][3:]
     # the hem hangs with the legs a little, so a bent hip doesn't cut through it
     for i, (z, *_) in enumerate(prof):
-        share = 0.22 * max(0.0, min(1.0, (0.955 - z) / 0.105))
+        share = 0.38 * max(0.0, min(1.0, (0.955 - z) / 0.105))
         if share > 0:
             c, s, f, w, d, sq, _ = rings[i]
             rings[i] = (c, s, f, w, d, sq, {"Hips": 1 - share, "Thigh.L": share / 2, "Thigh.R": share / 2})
-    along = [(z - 0.835) / (1.630 - 0.835) for z, *_ in prof]
+    along = [(z - 0.835) / (1.630 - 0.835) for z, *_ in prof[:-7]] + [0.9667, 0.9700, 0.9840, 0.9970, 1.0, 0.9990, 0.9800]
 
     def drape(t, v):
         """The body of a loose sweater: pleats that open toward the hem, and pulls from under the arms down to the waist."""
@@ -306,13 +310,16 @@ def jersey(b, wide=1.0, deep=1.0):
         pull = 0.0050 * side * math.sin(34 * v + 3.0 * math.sin(t)) * max(0.0, 1 - abs(v - 0.42) / 0.30)
         return hem + pull
     b.loft(rings, "Jersey", area=(0, 0, 1, 0.6), cap=(False, False), along=along, n=48, bump=drape)
+    # what he wears under it, close round his neck
+    lean = Vector((0, -math.cos(math.radians(21)), -math.sin(math.radians(21))))
+    b.loft([((0, -.002 + .003 * k, z), X, lean, w, d, 0, spine(z)) for k, (z, w, d) in enumerate(((1.560, .100 * wide, .092 * deep), (1.588, .0860, .0800), (1.603, .0740, .0720), (1.609, .0705, .0690), (1.607, .0680, .0665)))], "Palm", n=32, cap=(False, False))
 
     for s, m, u in (("L", 1, 0.0), ("R", -1, 0.5)):
         side = lambda p: Vector(p) if m > 0 else mirror(p)
         d = side(ARM)
         up = side(Vector((math.cos(math.radians(45)), 0, math.sin(math.radians(45)))))
         # distance down the arm, radius across, radius front to back: the shoulder cap, the elbow pad, then loose to the glove
-        prof = [(-0.12, 0.044, 0.078), (-0.07, 0.083, 0.108), (-0.02, 0.107, 0.122), (0.04, 0.113, 0.121), (0.10, 0.101, 0.108), (0.17, 0.095, 0.099), (0.24, 0.096, 0.100),
+        prof = [(-0.12, 0.046, 0.080), (-0.07, 0.089, 0.112), (-0.02, 0.114, 0.127), (0.04, 0.119, 0.126), (0.10, 0.108, 0.113), (0.17, 0.100, 0.104), (0.24, 0.100, 0.104),
                 (0.30, 0.101, 0.105), (0.35, 0.096, 0.099), (0.41, 0.089, 0.092), (0.455, 0.087, 0.091), (0.480, 0.0885, 0.0925)]
         prof = resample(prof, 24) + [(0.487, 0.087, 0.091), (0.480, 0.070, 0.074)]
         rings = []
@@ -325,7 +332,7 @@ def jersey(b, wide=1.0, deep=1.0):
                 w = blend((t - 0.20) / 0.20, "UpperArm." + s, "Forearm." + s)
             else:
                 w = {"Forearm." + s: 1}
-            lift = 0.006 * math.exp(-((t + 0.01) / 0.07) ** 2)  # the cap of the shoulder pad
+            lift = 0.013 * math.exp(-((t + 0.01) / 0.07) ** 2)  # the cap of the shoulder pad
             # a goalie's sleeves are fuller, but they still go inside his cuffs
             full = wide if wide == 1 else wide + (0.60 - wide) * max(0.0, min(1.0, (t - 0.30) / 0.10))
             rings.append((side(SHOULDER) + d * t + up * lift, up, F, r * full, q * full, 0.12, w))
@@ -349,10 +356,10 @@ def pants(b, wide=1.0):
     b.loft(rings, "Pants", area=(0, 0.7, 1, 1), n=28)
     for s, m in (("L", 1), ("R", -1)):
         prof = [(0.975, 0.086, 0.100, 0.0), (0.945, 0.104, 0.126, 0.05), (0.90, 0.119, 0.146, 0.25), (0.853, 0.126, 0.159, 0.5), (0.845, 0.1215, 0.154, 0.55), (0.837, 0.1265, 0.159, 0.6), (0.79, 0.1265, 0.156, 0.85),
-                (0.743, 0.1245, 0.151, 0.95), (0.735, 0.1200, 0.146, 1.0), (0.727, 0.1240, 0.150, 1.0), (0.68, 0.1210, 0.144, 1.0), (0.640, 0.1185, 0.139, 1.0), (0.624, 0.1165, 0.136, 1.0), (0.620, 0.110, 0.129, 1.0), (0.632, 0.096, 0.112, 1.0)]
-        rings = [((m * (0.103 + (0.99 - z) * 0.03) * wide, -0.006, z), X * m, F, w * wide, d * wide, 0.42, {"Hips": 1 - k, "Thigh." + s: k}) for z, w, d, k in prof]
+                (0.743, 0.1245, 0.151, 0.95), (0.735, 0.1200, 0.146, 1.0), (0.727, 0.1240, 0.150, 1.0), (0.68, 0.1200, 0.146, 1.0), (0.640, 0.1175, 0.143, 1.0), (0.605, 0.1150, 0.139, 1.0), (0.589, 0.1135, 0.1365, 1.0), (0.584, 0.108, 0.130, 1.0), (0.596, 0.095, 0.113, 1.0)]
+        rings = [((m * (0.103 + (0.99 - z) * 0.03) * wide, -0.006, z), X * m, F, w * wide, d * wide, 0.50, {"Hips": 1 - k, "Thigh." + s: k}) for z, w, d, k in prof]
         rings.reverse()
-        b.loft(rings, "Pants", area=(0, 0, 1, 0.7), n=24, mid="side", bump=lambda t, v: 0.0022 * math.cos(4 * t) * math.sin(math.pi * v))
+        b.loft(rings, "Pants", area=(0, 0, 1, 0.7), n=24, mid="side", bump=lambda t, v: 0.0012 * math.cos(4 * t) * math.sin(math.pi * v))
 
 
 def legs(b):
@@ -452,37 +459,9 @@ def skates(b, goalie=False):
 
 
 def head(b, goalie=False):
-    w = {"Head": 1}
-    b.loft([((0, 0.0, z), X, F, r, r, 0, k) for z, r, k in ((1.56, 0.066, {"Neck": 1}), (1.62, 0.060, {"Neck": 1}), (1.70, 0.058, w))], "Skin", n=16, cap=(False, False))
-    prof = [(1.655, 0.030, 0.036, 0.040), (1.665, 0.044, 0.056, 0.034), (1.69, 0.060, 0.080, 0.018), (1.73, 0.071, 0.092, 0.008), (1.78, 0.076, 0.096, 0.004), (1.83, 0.075, 0.094, 0.0), (1.88, 0.060, 0.075, -0.004), (1.905, 0.030, 0.038, -0.004)]
-    b.loft([((0, -0.012 - y, z), X, F, rx, ry, 0.08, w) for z, rx, ry, y in prof], "Skin", n=20)
-    b.loft([((0, y, z), X, F, rx, ry, 0.0, w) for z, y, rx, ry in ((1.7135, -0.100, 0.004, 0.004), (1.7165, -0.103, 0.013, 0.012), (1.7225, -0.106, 0.0155, 0.0165), (1.732, -0.106, 0.012, 0.0165), (1.750, -0.103, 0.008, 0.010), (1.772, -0.100, 0.0065, 0.004))], "Skin", n=12)
-    for m in (1, -1):
-        e = Vector((m * 0.031, -0.1015, 1.768))
-        out = Vector((m * 0.16, -1, 0)).normalized()
-        across = Vector((0, 0, 1)).cross(out).normalized()
-        for size, off, mat in ((0.0135, 0.0, "Eyes"), (0.0062, 0.0042, "Palm")):  # the white, then the iris
-            c = e + out * off
-            tall = size * (0.55 if mat == "Eyes" else 0.95)
-            b.loft([(c + Z * (tall * v), across, out, size * k, 0.0065 * k, 0.0, w) for v, k in ((-1, 0.05), (-0.7, 0.7), (0, 1), (0.7, 0.7), (1, 0.05))], mat, n=10)
-        b.tube([(m * 0.013, -0.1125, 1.7830), (m * 0.028, -0.1090, 1.7880), (m * 0.047, -0.0965, 1.7835)], [0.0024, 0.0038, 0.0020], "Hair", w, n=6)
-        b.tube([(m * 0.014, -0.1090, 1.7755), (m * 0.031, -0.1040, 1.7775), (m * 0.047, -0.0930, 1.7730)], [0.003, 0.0050, 0.002], "Skin", w, n=6)
-    b.tube([(-0.021, -0.1010, 1.6985), (0, -0.1060, 1.6975), (0.021, -0.1010, 1.6985)], [0.0020, 0.0046, 0.0020], "Lips", w, n=6)
-    b.tube([(-0.017, -0.1010, 1.6915), (0, -0.1060, 1.6900), (0.017, -0.1010, 1.6915)], [0.0018, 0.0044, 0.0018], "Lips", w, n=6)
-    if goalie:
-        return
-    for m in (1, -1):
-        b.loft([((m * (0.0755 + 0.004 * v), 0.004 - 0.004 * v, 1.764 + 0.030 * v), F, X * m, 0.017 * k, 0.010 * k, 0.0, w) for v, k in ((-1, 0.2), (-0.7, 0.62), (0, 0.9), (0.6, 1.0), (1, 0.35))], "Skin", n=10)
-    # Hair: cut short in front, down to the nape behind. The helmet covers most of it.
-    grown = [(z, rx, ry, y) for z, rx, ry, y in prof if z > 1.68]
-
-    def cut(t, v):
-        z = grown[0][0] + (grown[-1][0] - grown[0][0]) * v
-        front = math.sin(t)
-        line = 1.855 if front > 0.35 else 1.80 if front > 0.02 else 1.765 if front > -0.25 else 1.60
-        return 0.0065 if z > line else -0.012
-    b.loft([((0, -0.012 - y, z), X, F, rx, ry, 0.08, w) for z, rx, ry, y in resample(grown, 14)], "Hair", n=28, cap=(False, True), bump=cut)
-    helmet(b, w)
+    """Only what's on it: his head, hair and beard are build_people.py's."""
+    if not goalie:
+        helmet(b, {"Head": 1})
 
 
 # The helmet, measured off a Bauer Re-Akt from the side. Each row runs from the bottom edge up to the middle of the crown, the rows
@@ -504,7 +483,39 @@ def crown(y):
     return CROWN[-1][1]
 
 
+def step(a, c, x):
+    t = max(0.0, min(1.0, (x - a) / (c - a)))
+    return t * t * (3 - 2 * t)
+
+
+def fitted(p):
+    """The shell as measured was a size too big: this brings it in to the padding's thickness off the skull (22 mm in front and
+    behind, 29 over the crown), with a raised panel down the middle of the crown that narrows toward the back."""
+    x, y, z = p
+    on = step(1.66, 1.73, z)
+    y += on * ((-.0135 + (y + .0135) * .915) - y)
+    x += on * (x * .965 - x)
+    if z > 1.80:
+        z = 1.80 + (z - 1.80) * .84
+    if z > 1.845:
+        edge = .046 - .16 * (y + .05)
+        up = .0034 * step(1.848, 1.866, z) * step(edge + .006, edge - .003, abs(x)) * step(.085, .055, y)
+        out = Vector((x, y + .0135, (z - 1.80) * 1.2)).normalized() * up
+        x, y, z = x + out.x, y + out.y, z + out.z
+    return Vector((x, y, z))
+
+
 def helmet(b, w):
+    b.bm.verts.index_update()
+    before = set(b.bm.verts)
+    bare_helmet(b, w)
+    for v in b.bm.verts:
+        if v not in before:
+            v.co = fitted(v.co)
+    visor(b, w)
+
+
+def bare_helmet(b, w):
     rows = []
     for (ex, ey, ez), (px, py), top, inset, end in HELMET:
         edge, wide = Vector((ex, ey, ez)), Vector((px, py, 0))
@@ -529,8 +540,13 @@ def helmet(b, w):
                       [(-.139, 1.8330), (-.098, 1.8340), (-.078, 1.8330), (-.081, 1.8275), (-.100, 1.8275), (-.138, 1.8270)],
                       [(.082, 1.8400), (.0980, 1.8000), (.0880, 1.8060), (.074, 1.8320)]):  # and at the back
             patch(b, tree, [at(m, y, z) for y, z in shape], w)
-        patch(b, tree, [(m * .066, -.092, 1.888), (m * .052, -.064, 1.908), (m * .068, -.050, 1.902)], w)  # a wedge in the crown
-        patch(b, tree, [(m * .070, .030, 1.905), (m * .060, .062, 1.898), (m * .074, .050, 1.888)], w)
+        # the vents in the crown: three long ones either side of the raised panel, and two pairs in it
+        for shape in ([(.064, -.098, 1.880), (.054, -.066, 1.906), (.061, -.060, 1.904), (.072, -.090, 1.876)],
+                      [(.056, -.046, 1.915), (.050, -.012, 1.924), (.057, -.008, 1.920), (.065, -.040, 1.908)],
+                      [(.050, .016, 1.920), (.046, .052, 1.908), (.053, .056, 1.902), (.060, .022, 1.912)],
+                      [(.014, -.108, 1.893), (.011, -.078, 1.912), (.019, -.076, 1.912), (.025, -.104, 1.893)],
+                      [(.010, .022, 1.931), (.010, .056, 1.918), (.018, .054, 1.918), (.020, .022, 1.930)]):
+            patch(b, tree, [(m * x, y, z) for x, y, z in shape], w)
         # where the two halves of the shell meet
         seam = [tree.find_nearest(p)[0] for p in curved([(0, -.030, 1.94), (m * .030, -.032, 1.935), (m * .058, -.034, 1.918), (m * .080, -.036, 1.895), (m * .095, -.037, 1.870)], 5)]
         b.tube(seam, 0.0013, "Palm", w, n=4)
@@ -548,26 +564,29 @@ def helmet(b, w):
     for x in (-.036, .036):
         hit = tree.find_nearest(Vector((x, -.145, 1.812)))[0]
         b.tube([hit, hit + F * 0.0022], [0.0040, 0.0032], "Palm", w, n=8)
-    visor(b, w)
 
 
 def visor(b, w):
-    """A clear shield bolted to the temples: flat across the face, then swept back, its lower corners cut round."""
-    n, rows = 20, []
-    for v in range(6):
-        f = v / 5
+    """A clear shield bolted to the temples: it follows the brow of the helmet, leans out a little to clear his nose, and is cut
+    away toward the ears."""
+    n, rows = 32, []
+    for v in range(9):
+        f = v / 8
         row = []
         for k in range(n + 1):
             a = -1 + 2 * k / n
-            t = math.radians(88) * a
-            x = 0.1055 * math.copysign(abs(math.sin(t)) ** 0.80, a)
-            y = -0.066 - 0.0900 * abs(math.cos(t)) ** 0.72 - 0.004 * f * math.cos(t)
-            low = 1.7130 + 0.030 * abs(a) ** 4 + (0.026 if abs(a) > 0.93 else 0)
-            row.append(b.vert((x, y, 1.8130 + (low - 1.8130) * f), w))
+            t = math.radians(90) * a
+            x = (0.1008 - .0015 * f) * math.copysign(abs(math.sin(t)) ** 0.88, a)
+            y = -0.062 - (0.0815 + 0.0085 * f) * abs(math.cos(t)) ** 0.82
+            low = 1.7170 + 0.012 * abs(a) ** 3 + 0.044 * step(.80, 1.0, abs(a)) - 0.003 * math.cos(3 * t)
+            high = 1.8200 + 0.004 * abs(a)
+            row.append(b.vert((x, y, high + (low - high) * f), w))
         rows.append(row)
-    for i in range(5):
+    for i in range(8):
         for k in range(n):
             b.face([rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]], [(0, 0)] * 4, "Visor")
+    # its polished lower edge catches the light
+    b.tube([v.co.copy() for v in rows[-1]], 0.0011, "Visor", w, n=4)
 
 
 def hand_axes(m):
@@ -586,14 +605,15 @@ def gloves(b, sides=("L", "R"), under=False):
     for s in sides:
         m = 1 if s == "L" else -1
         side, d, up = hand_axes(m)
-        w = cuff = {"Hand." + s: 1}  # stiff to the end of its cuff: shared with the forearm it would wring when he turns his wrist
+        w, cuff = {"Hand." + s: 1}, {"Cuff." + s: 1}
+        neck = blend(.62, "Hand." + s, "Cuff." + s)
         o = side(WRIST)
 
         def at(t, f, h):
             return o + d * t + F * f + up * h
         # the cuff, wide and square, open at the arm
         rings = [(at(t, f, h), F, up, rf, rh, 0.45, k) for t, f, h, rf, rh, k in
-                 ((-.100, 0, .004, .066, .058, cuff), (-.108, 0, .005, .072, .064, cuff), (-.100, 0, .006, .077, .069, cuff), (-.060, 0, .004, .072, .062, cuff), (-.022, 0, .002, .063, .050, cuff), (.004, 0, .002, .057, .043, w))]
+                 ((-.100, 0, .004, .066, .058, cuff), (-.108, 0, .005, .072, .064, cuff), (-.100, 0, .006, .077, .069, cuff), (-.060, 0, .004, .072, .062, cuff), (-.036, 0, .003, .067, .055, cuff), (-.018, 0, .002, .062, .050, neck), (.004, 0, .002, .058, .045, w))]
         b.loft(rings, "Cuffs", n=20, cap=(False, False))
         b.loft([(at(-.092, 0, .004), F, up, .065, .057, 0.45, cuff), (at(-.090, 0, .004), F, up, .064, .056, 0.45, cuff)], "Palm", n=20, cap=(False, True))
         # the back of the hand over the shaft, and the palm under it

@@ -29,6 +29,7 @@ namespace HockeyGM.Game
             var black = new Color(0.03f, 0.03f, 0.035f);
             foreach (var piece in new[] { "Socks", "Pants", "Helmet", "Gloves", "Cuffs", "Rolls", "Skates" }) m.Paint(piece, black);
             m.Paint("Holders", Color.white);
+            m.Face(Match.Design.Look.Of("Linesman", 41));
             if (m.Piece("Jersey") is not Material jersey) return;
             jersey.SetTexture("_BaseMap", Stripes(black));
             jersey.SetTextureScale("_BaseMap", Vector2.one);

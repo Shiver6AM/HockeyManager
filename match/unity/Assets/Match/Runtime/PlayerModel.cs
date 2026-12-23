@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using HockeyGM.Match.Design;
 using UnityEngine;
 
 namespace HockeyGM.Game
@@ -38,9 +39,15 @@ namespace HockeyGM.Game
         // A goalie's pads: left and right, each one stiff piece that turns round his leg.
         private readonly Transform?[] _pads = new Transform?[2];
         private readonly Quaternion[] _padTurn = new Quaternion[2];
+        private readonly Transform?[] _cuffs = new Transform?[2];
+        private readonly Quaternion[] _cuffTurn = new Quaternion[2];
         private readonly Vector3[] _padRest = new Vector3[2];
         /// <summary>The middle of a pad as he stands upright (x is out from the middle of him).</summary>
         public static readonly Vector3 PadMiddle = new Vector3(0.125f, 0.43f, 0.15f);
+        private readonly LODGroup? _group;
+        private readonly Renderer[] _nearBody = Array.Empty<Renderer>(), _farBody = Array.Empty<Renderer>();
+        /// <summary>His head, hair and beard (<see cref="Face"/>).</summary>
+        public People.Head Head { get; }
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
 
         public PlayerModel(bool goalie, Transform parent)
@@ -61,7 +68,13 @@ namespace HockeyGM.Game
             }
             foreach (var t in body.GetComponentsInChildren<Transform>())
             {
-                var k = t.name.Replace(".", "").Replace("_", "") switch { "PadL" => 0, "PadR" => 1, _ => -1 };
+                var name = t.name.Replace(".", "").Replace("_", "");
+                if (name is "CuffL" or "CuffR")
+                {
+                    var c = name == "CuffL" ? 0 : 1;
+                    (_cuffs[c], _cuffTurn[c]) = (t, Quaternion.Inverse(Root.rotation) * t.rotation);
+                }
+                var k = name switch { "PadL" => 0, "PadR" => 1, _ => -1 };
                 if (k < 0) continue;
                 (_pads[k], _padTurn[k], _padRest[k]) = (t, Quaternion.Inverse(Root.rotation) * t.rotation, Root.InverseTransformPoint(t.position));
             }
@@ -77,8 +90,9 @@ namespace HockeyGM.Game
             if (Skin != null && far != null)
             {
                 // Every lace and finger up close; the lighter build of the same man once he's small on the screen.
-                var group = body.AddComponent<LODGroup>();
-                group.SetLODs(new[] { new LOD(CloseUp, new Renderer[] { Skin }), new LOD(0, new Renderer[] { far }) });
+                var group = _group = body.AddComponent<LODGroup>();
+                (_nearBody, _farBody) = (new Renderer[] { Skin }, new Renderer[] { far });
+                group.SetLODs(new[] { new LOD(CloseUp, _nearBody), new LOD(0, _farBody) });
                 group.localReferencePoint = body.transform.InverseTransformPoint(Root.TransformPoint(new Vector3(0, 0.9f, 0)));
                 group.size = 1.9f / Mathf.Max(1e-3f, body.transform.lossyScale.y);
             }
@@ -88,6 +102,8 @@ namespace HockeyGM.Game
             _stickRest = stick.transform.localRotation;
             OwnMaterials(body);
             OwnMaterials(stick);
+            Head = new People.Head(Root, new[] { this[Bone.Head], this[Bone.Neck], this[Bone.Chest] }, goalie);
+            Face(new Look());
         }
 
         private static GameObject Spawn(string name, Transform parent)
@@ -115,6 +131,16 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>Give him this face, with the hair that shows under his helmet or mask.</summary>
+        public void Face(Look look, People.Hat? hat = null)
+        {
+            var (near, far) = Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet));
+            if (_group == null) return;
+            near.AddRange(_nearBody);
+            far.AddRange(_farBody);
+            _group.SetLODs(new[] { new LOD(CloseUp, near.ToArray()), new LOD(0, far.ToArray()) });
+        }
+
         /// <summary>The material of one piece ("Jersey", "Socks", "Pads"...), or null if he doesn't wear it.</summary>
         public Material? Piece(string name) => _materials.TryGetValue(name, out var m) ? m : null;
         public IEnumerable<string> Pieces => _materials.Keys;
@@ -134,7 +160,22 @@ namespace HockeyGM.Game
         public Transform this[Bone b] => _bones[(int)b];
 
         /// <summary>Turn a bone (and all it carries) to <paramref name="turn"/> away from the rest pose. Set parents first.</summary>
-        public void Turn(Bone b, Quaternion turn) => _bones[(int)b].rotation = Root.rotation * turn * _restTurn[(int)b];
+        public void Turn(Bone b, Quaternion turn)
+        {
+            _bones[(int)b].rotation = Root.rotation * turn * _restTurn[(int)b];
+            if (b == Bone.HandL) Cuff(0, Bone.ForearmL, b);
+            if (b == Bone.HandR) Cuff(1, Bone.ForearmR, b);
+        }
+
+        /// <summary>The cuff of his glove goes round his forearm however his wrist is bent; it turns with the hand.</summary>
+        private void Cuff(int k, Bone fore, Bone hand)
+        {
+            if (!(_cuffs[k] is Transform c)) return;
+            var rest = Rest(hand) - Rest(fore);
+            var turn = Facing(hand);
+            var swing = Quaternion.FromToRotation(turn * rest, Facing(fore) * rest);
+            c.rotation = Quaternion.Slerp(Quaternion.identity, swing, 0.85f) * turn * _cuffTurn[k];
+        }
 
         /// <summary>Put a pad (0 left, 1 right) with its middle here, turned this way from upright and facing front.</summary>
         public void LayPad(int k, Vector3 middle, Quaternion turn)
@@ -290,9 +331,6 @@ namespace HockeyGM.Game
 
         private static (Color, Stuff) MadeOf(string piece) => piece switch
         {
-            "Skin" => (new Color(0.80f, 0.60f, 0.48f), new Stuff(0.42f, weave: () => Feel.Leather, size: 0.03f, deep: 0.00006f)),
-            "Hair" => (new Color(0.16f, 0.11f, 0.08f), new Stuff(0.35f, fuzz: 0.4f, weave: () => Feel.Rib, size: 0.012f, deep: 0.0011f)),
-            "Lips" => (new Color(0.62f, 0.38f, 0.32f), new Stuff(0.5f)),
             "Skates" => (new Color(0.05f, 0.05f, 0.06f), new Stuff(0.48f, coat: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0002f)),
             "Palm" => (new Color(0.06f, 0.05f, 0.05f), Hide),
             "Holders" => (new Color(0.92f, 0.92f, 0.92f), Plastic),
@@ -307,7 +345,7 @@ namespace HockeyGM.Game
             "Trim" => (new Color(0.92f, 0.92f, 0.90f), Hide),
             "Jersey" => (Color.white, new Stuff(0.08f, fuzz: 0.45f, weave: () => Feel.Knit, size: 0.020f, deep: 0.00055f, fold: 0.55f, creased: 0.0125f)),
             "Socks" => (Color.white, new Stuff(0.10f, fuzz: 0.6f, weave: () => Feel.Rib, size: 0.024f, deep: 0.0008f, fold: 0.30f, creased: 0.0025f)),
-            "Pants" => (Color.white, new Stuff(0.28f, fuzz: 0.25f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.00035f, fold: 0.50f, creased: 0.0085f)),
+            "Pants" => (Color.white, new Stuff(0.28f, fuzz: 0.25f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.00035f, fold: 0.62f, creased: 0.0032f)),
             "Pads" => (Color.white, new Stuff(0.45f, coat: 0.12f, weave: () => Feel.Leather, size: 0.07f, deep: 0.0005f, fold: 0.45f, creased: 0.0025f)),
             _ => (new Color(0.92f, 0.92f, 0.90f), Hide), // gloves, cuffs and rolls, blocker, trapper
         };
@@ -343,7 +381,6 @@ namespace HockeyGM.Game
                 m.SetFloat("_FoldDeep", w.Creased);
             }
             if (piece == "Jersey") m.SetFloat("_Sewn", 0.0011f);
-            if (piece == "Skin") m.SetFloat("_Through", 0.3f);
             if (piece == "Skates" || piece == "Holders") m.SetFloat("_Snow", 0.13f);
             if (piece == "Pads" || piece == "Socks") m.SetFloat("_Snow", piece == "Pads" ? 0.12f : 0);
             // You can see up a sleeve.
@@ -353,24 +390,7 @@ namespace HockeyGM.Game
 
         public static void Colour(Material m, Color c) => m.SetColor("_BaseColor", c);
 
-        private static readonly Color[] Skins =
-        {
-            new Color(0.86f, 0.66f, 0.55f), new Color(0.82f, 0.62f, 0.50f), new Color(0.88f, 0.70f, 0.60f), new Color(0.78f, 0.57f, 0.44f), new Color(0.84f, 0.65f, 0.52f), new Color(0.60f, 0.42f, 0.31f), new Color(0.42f, 0.28f, 0.21f),
-        };
-        private static readonly Color[] Hairs =
-        {
-            new Color(0.10f, 0.075f, 0.06f), new Color(0.20f, 0.135f, 0.09f), new Color(0.30f, 0.20f, 0.12f), new Color(0.50f, 0.36f, 0.20f), new Color(0.42f, 0.20f, 0.10f),
-        };
-
         /// <summary>A face of his own: the same man always has the same.</summary>
-        public static void Face(PlayerModel m, string name)
-        {
-            uint h = 2166136261;
-            foreach (var c in name) h = unchecked((h ^ c) * 16777619);
-            var skin = (int)(h % (uint)Skins.Length);
-            m.Paint("Skin", Skins[skin]);
-            m.Paint("Lips", Skins[skin] * new Color(0.80f, 0.60f, 0.60f));
-            m.Paint("Hair", skin > 4 ? Hairs[0] : Hairs[(h >> 8) % (uint)Hairs.Length]);
-        }
+        public static void Face(PlayerModel m, string name) => m.Face(Look.Of(name));
     }
 }
