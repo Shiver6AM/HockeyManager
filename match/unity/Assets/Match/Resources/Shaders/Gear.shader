@@ -205,8 +205,9 @@ Shader "HockeyGM/Gear"
                 // Snow off his own skates sticks to what's near the ice.
                 if (_Snow > 0)
                 {
-                    float speck = Laid(TEXTURE2D_ARGS(_Folds, sampler_Folds), i.rest, normalize(i.restNormal + 1e-5), 0.09).w;
-                    float snow = saturate((_Snow - i.rest.y) / _Snow) * smoothstep(0.05, 0.45, speck);
+                    float speck = Laid(TEXTURE2D_ARGS(_Folds, sampler_Folds), i.rest, normalize(i.restNormal + 1e-5), 0.016).w;
+                    float low = saturate((_Snow - i.rest.y) / _Snow);
+                    float snow = low * low * smoothstep(0.15, 0.6, speck + 0.35 * low);
                     s.albedo = lerp(s.albedo, 0.86, snow * 0.8);
                     s.smoothness = lerp(s.smoothness, 0.15, snow);
                 }

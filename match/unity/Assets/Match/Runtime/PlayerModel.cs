@@ -540,17 +540,19 @@ namespace HockeyGM.Game
                 (Smooth, Metal, Coat, Fuzz, Weave, Size, Deep, Fold, Creased) = (smooth, metal, coat, fuzz, weave, size, deep, fold, creased);
         }
 
-        private static readonly Stuff Hide = new Stuff(0.38f, fuzz: 0.1f, weave: () => Feel.Leather, size: 0.045f, deep: 0.00045f, fold: 0.35f, creased: 0.0022f),
+        private static readonly Stuff Hide = new Stuff(0.46f, coat: 0.10f, weave: () => Feel.Leather, size: 0.026f, deep: 0.00010f, fold: 0.35f, creased: 0.0014f),
             Shell = new Stuff(0.55f, coat: 0.85f), Plastic = new Stuff(0.5f, coat: 0.25f);
 
         private static (Color, Stuff) MadeOf(string piece) => piece switch
         {
-            "Skates" => (new Color(0.05f, 0.05f, 0.06f), new Stuff(0.48f, coat: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0002f)),
+            "Skates" => (new Color(0.05f, 0.05f, 0.06f), new Stuff(0.56f, coat: 0.7f, weave: () => Feel.Nylon, size: 0.009f, deep: 0.00008f)),
             "Palm" => (new Color(0.06f, 0.05f, 0.05f), Hide),
+            "Dark" => (new Color(0.035f, 0.035f, 0.04f), new Stuff(0.22f, weave: () => Feel.Nylon, size: 0.007f, deep: 0.0002f)), // webbing, screws, the inside of a vent
             "Holders" => (new Color(0.92f, 0.92f, 0.92f), Plastic),
             "Eyes" => (new Color(0.93f, 0.93f, 0.92f), new Stuff(0.7f, coat: 0.6f)),
-            "Straps" => (new Color(0.86f, 0.82f, 0.72f), new Stuff(0.15f, fuzz: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0005f)),
-            "Steel" => (new Color(0.80f, 0.82f, 0.85f), new Stuff(0.86f, 1)),
+            "Straps" => (new Color(0.88f, 0.85f, 0.77f), new Stuff(0.15f, fuzz: 0.2f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.0004f)),
+            "Gloves" or "Rolls" or "Cuffs" => (new Color(0.92f, 0.92f, 0.90f), new Stuff(0.30f, fuzz: 0.18f, weave: () => Feel.Nylon, size: 0.0062f, deep: 0.00016f, fold: 0.22f, creased: 0.0011f)),
+            "Steel" => (new Color(0.82f, 0.84f, 0.86f), new Stuff(0.74f, 0.9f)),
             "Cage" => (new Color(0.75f, 0.77f, 0.80f), new Stuff(0.74f, 0.9f)),
             "Stick" => (new Color(0.07f, 0.07f, 0.08f), new Stuff(0.5f, coat: 0.45f)),
             "Tape" => (new Color(0.90f, 0.90f, 0.88f), new Stuff(0.08f, fuzz: 0.3f, weave: () => Feel.Nylon, size: 0.010f, deep: 0.0005f)),
@@ -560,8 +562,8 @@ namespace HockeyGM.Game
             "Jersey" => (Color.white, new Stuff(0.10f, fuzz: 0.40f, weave: () => Feel.Knit, size: 0.0112f, deep: 0.00034f, fold: 0.55f, creased: 0.0125f)),
             "Socks" => (Color.white, new Stuff(0.10f, fuzz: 0.6f, weave: () => Feel.Rib, size: 0.019f, deep: 0.0006f, fold: 0.30f, creased: 0.0025f)),
             "Pants" => (Color.white, new Stuff(0.28f, fuzz: 0.25f, weave: () => Feel.Nylon, size: 0.012f, deep: 0.00035f, fold: 0.62f, creased: 0.0032f)),
-            "Pads" => (Color.white, new Stuff(0.45f, coat: 0.12f, weave: () => Feel.Leather, size: 0.07f, deep: 0.0005f, fold: 0.45f, creased: 0.0025f)),
-            _ => (new Color(0.92f, 0.92f, 0.90f), Hide), // gloves, cuffs and rolls, blocker, trapper
+            "Pads" => (Color.white, new Stuff(0.50f, coat: 0.14f, weave: () => Feel.Leather, size: 0.026f, deep: 0.00010f, fold: 0.45f, creased: 0.0018f)),
+            _ => (new Color(0.92f, 0.92f, 0.90f), Hide), // blocker, trapper
         };
 
         public static Material Make(string piece)
@@ -599,7 +601,7 @@ namespace HockeyGM.Game
                 m.SetTexture("_Twill", Feel.Twill);
                 m.SetFloat("_TwillSize", 0.0072f);
             }
-            if (piece == "Skates" || piece == "Holders") m.SetFloat("_Snow", 0.13f);
+            if (piece == "Skates" || piece == "Holders") m.SetFloat("_Snow", 0.085f);
             if (piece == "Pads" || piece == "Socks") m.SetFloat("_Snow", piece == "Pads" ? 0.12f : 0);
             // You can see up a sleeve.
             if (piece == "Jersey" || piece == "Pads" || piece == "Mask" || piece == "Helmet" || piece == "Trapper") m.SetFloat("_Cull", 0);

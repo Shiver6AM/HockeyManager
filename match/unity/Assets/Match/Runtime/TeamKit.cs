@@ -293,12 +293,12 @@ namespace HockeyGM.Game
             if (!keep) Sweater(m, null);
             Wear("Socks", Sheet("Socks", _kit.Socks, 256, 256));
             // The legs fill the lower 70% of the pants' picture; the waist above them is plain.
-            Wear("Pants", Sheet("Pants", PantsSheet, 256, 128));
+            Wear("Pants", Sheet("Pants", () => Needle.Sew(PantsSheet()), 1024, 512));
             if (m.Goalie)
             {
-                Wear("Pads", Sheet("Pads", _kit.Pad, 512, 512));
-                Wear("Blocker", Sheet("Blocker", _kit.Blocker, 256, 256));
-                Wear("Trapper", Sheet("Trapper", _kit.Glove, 256, 256));
+                Wear("Pads", Sheet("Pads", () => Needle.Sew(_kit.Pad()), 1024, 1024));
+                Wear("Blocker", Sheet("Blocker", () => Needle.Sew(_kit.Blocker()), 512, 512));
+                Wear("Trapper", Sheet("Trapper", () => Needle.Sew(_kit.Glove()), 512, 512));
                 Wear("Mask", _pictures["Mask"]);
                 m.Paint("Cage", Colour(u.Goalie.Cage));
                 m.Paint("Trim", Colour(u.Goalie.One));

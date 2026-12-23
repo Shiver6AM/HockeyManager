@@ -131,7 +131,7 @@ namespace HockeyGM.Match.Design
         {
             var d = new Drawing(PantsW, PantsH);
             Cover(d, _u.Pants.Base);
-            if (_u.Pants.Side != null) Rect(d, _u.Pants.Side, PantsW / 2, PantsH / 2, 6, PantsH + 4);
+            if (_u.Pants.Side != null) Rect(d, _u.Pants.Side, PantsW / 2, PantsH / 2, 6, PantsH + 4, Needle.Panel);
             return d;
         }
 
@@ -145,7 +145,7 @@ namespace HockeyGM.Match.Design
             Cover(d, DesignFill.Solid(_u.Goalie.Base));
             if (_artist.Parts.Pads.TryGetValue(_u.Goalie.Style, out var style))
                 foreach (var l in piece(style))
-                    d.Items.AddRange(_artist.Layer(new DesignLayer { Shape = l.Shape, X = l.X, Y = l.Y, W = l.W, H = l.H, R = l.R, Fill = DesignFill.Solid(l.C == "a" ? _u.Goalie.One : _u.Goalie.Two) }, w / 2));
+                    d.Items.AddRange(As(Needle.Panel, _artist.Layer(new DesignLayer { Shape = l.Shape, X = l.X, Y = l.Y, W = l.W, H = l.H, R = l.R, Fill = DesignFill.Solid(l.C == "a" ? _u.Goalie.One : _u.Goalie.Two) }, w / 2)));
             return d;
         }
 
