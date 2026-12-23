@@ -486,6 +486,7 @@ namespace HockeyGM.Game.Gm
         internal void Reframe()
         {
             DrawFrame();
+            if (!Page.Has) return; // still being asked for: it's drawn when the league answers
             _content.contentContainer.Clear();
             DrawPage();
         }
@@ -493,7 +494,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>The page has changed what it shows without needing anything more from the league.</summary>
         internal void Redraw()
         {
-            if (_content.contentContainer.childCount > 0) DrawPage();
+            if (Page.Has && _content.contentContainer.childCount > 0) DrawPage();
         }
 
         // ------------------------------------------------------------------ moving the league on

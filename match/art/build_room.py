@@ -2,7 +2,6 @@
 Builds the dressing room behind the league's pages in Blender, and lights it once for every club.
 
     python match/art/room_pictures.py <work dir>
-    blender -b -P match/art/build_room.py -- portraits <work dir>
     blender -b -P match/art/build_room.py -- <home|team|look> <work dir> match/unity/Assets/Match/Resources/Room [width samples sheet]
 
 A picture can't be painted for every club, and people design their own, so what a club changes is rendered apart. Light adds
@@ -272,38 +271,6 @@ if VIEW == "look":
     i.save_render(os.path.join(OUT, "look.png"), scene=scene)
     sys.exit()
 
-# ---------------------------------------------------------------- those who came before, in black and white
-
-if VIEW == "portraits":
-    film(480, 600, 200)
-    scene.view_settings.look = "AgX - Greyscale" if "AgX - Greyscale" in [k.name for k in scene.view_settings.bl_rna.properties["look"].enum_items] else "None"
-    world((.35, .35, .36), .35)
-    for power, at in ((420, (-2.4, -3.4, 3.2)), (420, (2.6, 1.6, 2.8)), (40, (3, -3, 1.6))):
-        l = bpy.data.lights.new("l", "AREA")
-        l.energy, l.size = power, 1.2
-        o = bpy.data.objects.new("l", l)
-        things.objects.link(o)
-        o.location = at
-        o.rotation_euler = (Vector((0, 0, 1.3)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
-    camera((0, -4.6, 1.35), (0, 0, 1.42), 118)
-    scene.view_settings.exposure = -1.1
-    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = "PNG", "BW"
-    for k in range(8):
-        across = dice.uniform(4, 14)
-        man, names = posed([("UpperArm.L", Y, 36 - across * .4), ("Forearm.L", X, dice.uniform(30, 80)), ("UpperArm.R", Y, -36 + across * .4), ("Forearm.R", X, dice.uniform(30, 80)), ("Head", Z, dice.uniform(-16, 16))])
-        for m in man.materials:
-            if m.name.startswith("Jersey"):
-                shader(m).inputs["Base Color"].default_value = (*(linear("#1a1b20") if k % 3 else linear("#c4c6ca")), 1)
-        o = bpy.data.objects.new("man", man)
-        things.objects.link(o)
-        o.rotation_euler = (0, 0, math.radians((26, -34, 8, -16, 40, -46, 18, -4)[k]))
-        s = o.modifiers.new("s", "SUBSURF")
-        s.levels = s.render_levels = 1
-        scene.render.filepath = os.path.join(WORK, f"portrait-{k}.png")
-        bpy.ops.render.render(write_still=True)
-        bpy.data.objects.remove(o)
-    sys.exit()
-
 # ---------------------------------------------------------------- the room's materials
 
 MAPLE_X, MAPLE_Y, MAPLE_Z = wood("Maple x", 0), wood("Maple y", 1), wood("Maple z", 2)
@@ -320,7 +287,7 @@ CARPET = mat("Carpet", rough=.96, bump=.3, scale=220, sheen=.2)
 SHIRT = mat("Sweater", rough=.85)
 cloth(SHIRT)
 TAG = mat("Name", rough=.4)
-PORTRAITS = [mat(f"Portrait {k}", rough=.3, img=f"portrait-{k}.png") for k in range(8)]
+PORTRAITS = [mat(f"Portrait {k}", rough=.3, img=os.path.join(HERE, "portraits", f"portrait-{k}.png")) for k in range(8)]  # those who came before, photographed in the game (Bust.cs)
 PLAQUES = [mat(f"Plaque {k}", rough=.35, metal=.3, img=f"plaque-{k}.png") for k in range(24)]
 paints["shelf"].append(SHELF)
 paints["shirt"] += [SHIRT, TAG]
