@@ -235,7 +235,7 @@ def head(p, f=Face(), eyes=True, parts=None):
     m = f.mouth * 1.0
     zl = -72.5 - low * .5
     d = smooth_max(d, -rod(q, (0, 101.6, -54 - nl * .5), (0, 100.0, zl + 9.5), 2.3, 3.2), 3.5)  # under the nose
-    full = f.lips * .92
+    full = f.lips * .78
     top = rope(q, [(24.5 * m, 79.5, zl - 2.2, 1.0), (18.5 * m, 86.6, zl + .8, 2.9 * full), (9 * m, 92.4, zl + 3.6, 4.1 * full), (4.5, 94.3, zl + 4.8, 4.5 * full), (0, 94.3, zl + 3.2, 4.6 * full)], 14)
     bottom = rope(q, [(24.0 * m, 79.5, zl - 3.0, 1.0), (17.5 * m, 86.0, zl - 4.4, 3.2 * full), (8 * m, 91.0, zl - 6.4, 5.2 * full), (0, 92.2, zl - 7.0, 5.7 * full)], 14)
     d = smooth_min(d, top, 3.4)
@@ -378,20 +378,20 @@ def _low(p):
 
 
 SHAPES = {
-    "Wide": lambda p: _x(p, .055 * np.abs(p[0]) * step(-150, -100, p[2])),
-    "Jaw": lambda p: _x(p, gauss(p, (52, 16, -76), (30, 34, 26)) * 6.5),
-    "Chin": lambda p: _y(p, gauss(p, (0, 90, -106), (24, 26, 17)) * 6),
+    "Wide": lambda p: _x(p, .072 * np.abs(p[0]) * step(-150, -100, p[2])),
+    "Jaw": lambda p: _x(p, gauss(p, (52, 16, -76), (30, 34, 26)) * 8.5),
+    "Chin": lambda p: _y(p, gauss(p, (0, 90, -106), (24, 26, 17)) * 8),
     "ChinWide": lambda p: _x(p, gauss(p, (15, 82, -106), (18, 30, 16)) * 5),
-    "Long": lambda p: _z(p, -8 * step(-46, -104, p[2]) * step(-30, 15, p[1]) * step(-190, -135, p[2])),
-    "Nose": lambda p: _y(p, gauss(p, (0, 112, -34), (13, 24, 24)) * 6),
-    "NoseWide": lambda p: _x(p, gauss(p, (12, 98, -40), (10, 16, 13)) * 3.6),
-    "NoseLong": lambda p: _z(p, gauss(p, (0, 106, -44), (17, 22, 17)) * -5),
-    "Bridge": lambda p: _y(p, gauss(p, (0, 100, -13), (9, 16, 12)) * 4.2),
+    "Long": lambda p: _z(p, -10 * step(-46, -104, p[2]) * step(-30, 15, p[1]) * step(-190, -135, p[2])),
+    "Nose": lambda p: _y(p, gauss(p, (0, 112, -34), (13, 24, 24)) * 8.5),
+    "NoseWide": lambda p: _x(p, gauss(p, (12, 98, -40), (10, 16, 13)) * 5),
+    "NoseLong": lambda p: _z(p, gauss(p, (0, 106, -44), (17, 22, 17)) * -7),
+    "Bridge": lambda p: _y(p, gauss(p, (0, 100, -13), (9, 16, 12)) * 5.6),
     "Bent": lambda p: np.stack([gauss(p, (0, 104, -22), (15, 18, 20)) * 4, 0 * p[0], 0 * p[0]], -1),
-    "Brow": lambda p: _y(p, gauss(p, (24, 90, 17), (24, 20, 9)) * 4.2),
-    "Lips": lambda p: _y(p, gauss(p, (0, 98, -72.5), (19, 14, 9)) * 2.4) + _z(p, gauss(p, (0, 98, -65), (19, 12, 6)) * 1.6 - gauss(p, (0, 96, -81), (18, 12, 6)) * 1.8),
-    "Mouth": lambda p: _x(p, gauss(p, (24, 88, -73), (15, 16, 10)) * 4),
-    "Cheek": lambda p: _x(p, gauss(p, (54, 48, -22), (22, 30, 15)) * 5) + _y(p, gauss(p, (46, 62, -22), (20, 24, 14)) * 2.5),
+    "Brow": lambda p: _y(p, gauss(p, (24, 90, 17), (24, 20, 9)) * 5.6),
+    "Lips": lambda p: _y(p, gauss(p, (0, 98, -72.5), (19, 14, 9)) * 3.0) + _z(p, gauss(p, (0, 98, -65), (19, 12, 6)) * 1.6 - gauss(p, (0, 96, -81), (18, 12, 6)) * 1.8),
+    "Mouth": lambda p: _x(p, gauss(p, (24, 88, -73), (15, 16, 10)) * 5.5),
+    "Cheek": lambda p: _x(p, gauss(p, (54, 48, -22), (22, 30, 15)) * 6.5) + _y(p, gauss(p, (46, 62, -22), (20, 24, 14)) * 2.5),
     "Full": lambda p: _x(p, gauss(p, (52, 48, -62), (26, 34, 28)) * 7.5) + _y(p, gauss(p, (18, 60, -122), (34, 34, 18)) * 7) + _z(p, gauss(p, (10, 45, -122), (34, 34, 16)) * -5),
     "Ears": lambda p: _x(p, step(66, 82, np.abs(p[0])) * gauss(p, (78, -16, -18), (40, 26, 40)) * 6),
     "Lids": lambda p: _blink(p) * .17,

@@ -136,7 +136,7 @@ namespace HockeyGM.Match.Design
             var skin = d.Pick(new double[] { 10, 24, 14, 20, 9, 5, 4, 4, 3, 2 });
             // The darker the skin the darker the hair and eyes, mostly.
             var hairs = skin < 3 ? new double[] { 4, 12, 22, 24, 15, 9, 6, 4, 4, 0, 0 } : skin < 5 ? new double[] { 18, 26, 26, 16, 7, 3, 1, 1, 0.5, 0, 0 } : new double[] { 70, 24, 5, 1, 0, 0, 0, 0, 0, 0, 0 };
-            var eyes = skin < 3 ? new double[] { 6, 20, 14, 12, 26, 14, 8 } : skin < 5 ? new double[] { 22, 38, 14, 8, 10, 4, 4 } : new double[] { 66, 30, 4, 0, 0, 0, 0 };
+            var eyes = skin < 3 ? new double[] { 8, 26, 18, 12, 21, 6, 9 } : skin < 5 ? new double[] { 22, 38, 14, 8, 10, 4, 4 } : new double[] { 66, 30, 4, 0, 0, 0, 0 };
             var old = Math.Clamp((age - 29) / 12.0, 0, 1);
             var hair = d.Pick(new[] { 2 + 7 * old, 8 + 5 * old, 26, 18, 20 - 6 * old, 6, 3, skin > 5 ? 12 : 5, 2.5 });
             var grown = Math.Clamp((age - 18) / 7.0, 0, 1);  // a boy of eighteen hasn't much to show
@@ -148,6 +148,10 @@ namespace HockeyGM.Match.Design
             var grey = d.Next();
             look.Grey = age < 30 ? 0 : Math.Round(Math.Clamp((age - 30) / 14.0, 0, 1) * grey * grey * 0.8, 2);
             for (var i = 0; i < Shapes.Length; i++) look.Face[i] = Math.Round(d.Lean(), 2);
+            // A mouth both small and full looks like a kiss. (Anybody may still choose one.)
+            var (mouth, lips) = (Array.IndexOf(Shapes, "Mouth"), Array.IndexOf(Shapes, "Lips"));
+            look.Face[mouth] = Math.Max(look.Face[mouth], -0.25);
+            look.Face[lips] = Math.Min(look.Face[lips], look.Face[mouth] < 0.1 ? 0.1 : 0.7);
             // Broken noses come with the job.
             look.Face[Array.IndexOf(Shapes, "Bent")] = d.Next() < 0.18 ? Math.Round((d.Next() < 0.5 ? -1 : 1) * (0.4 + 0.6 * d.Next()), 2) : 0;
             return look;
