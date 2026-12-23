@@ -261,10 +261,10 @@ namespace HockeyGM.Game
             _energy.EnableInClassList("low", me.Energy < 40);
 
             var mine = m.Puck.Carrier == i;
-            var held = app.Person.Pad.ShootHeld;
+            var charge = (float)app.Person.Pad.Charge;
             var hint = "";
             if (app.Person.OneTimerCalled) hint = "ONE-TIMER READY";
-            else if (app.Person.Receiving) hint = Device.Pad ? "Pass coming: push the right stick for a one-timer" : "Pass coming: shoot for a one-timer";
+            else if (app.Person.Receiving) hint = Device.Pad ? "Pass coming: right stick up for a one-timer" : "Pass coming: shoot for a one-timer";
             else if (mine)
             {
                 var to = app.PassTarget;
@@ -272,10 +272,10 @@ namespace HockeyGM.Game
             }
             _hint.text = hint;
             _hint.EnableInClassList("hot", app.Person.OneTimerCalled);
-            _power.Show(mine && held > 0);
-            var slap = held >= PadControl.SlapHoldTicks;
+            _power.Show(mine && charge > 0);
+            var slap = charge >= 1;
             _powerText.text = slap ? "SLAP SHOT" : "WRIST SHOT";
-            _powerFill.style.width = Length.Percent(Mathf.Clamp01(held / (float)PadControl.SlapHoldTicks) * 100);
+            _powerFill.style.width = Length.Percent(charge * 100);
             _powerFill.EnableInClassList("full", slap);
 
             var s = app.Reader.ScreenStick;

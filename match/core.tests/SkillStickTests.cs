@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HockeyGM.Match.Maths;
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Sim;
+using HockeyGM.Match.View;
+using Xunit;
+using static HockeyGM.Match.Tests.SkaterPhysicsTests;
+
+namespace HockeyGM.Match.Tests
+{
+    /// <summary>Stage 15.16: the skill stick as hockey games have it. Side to side handles, back winds up, up shoots.</summary>
+    public class SkillStickTests
+    {
+        /// <summary>Up the screen is toward +X here, so right on the stick is -Y.</summary>
+        private static readonly Vec2 Up = new Vec2(1, 0);
+
+        private sealed class Rig
+        {
+            public readonly Sim.Match M = Ready();
+            public readonly PlayerState P;
+            public readonly PadControl Pad = new PadControl();
+            public readonly List<ActionKind> Seen = new List<ActionKind>();
+
+            public Rig(double facing = 0, bool puck = true, Side side = Side.Home)
+            {
+                P = Skater(M, side);
+                Place(P, new Vec2(0, 0), facing);
+                if (puck) Give(M, P);
+            }
+
+            /// <summary>The thumb at x (right) and y (up) for some ticks, in a straight line from where it was.</summary>
+            public Rig To(double x, double y, int ticks, int hold = 0)
+            {
+                var from = _at;
+                for (var t = 1; t <= ticks + hold; t++)
+                {
+                    _at = from + (new Vec2(x, y) - from) * Math.Min(1, t / (double)ticks);
+                    var intent = Pad.Produce(M, P.Index, new PadState { StickMode = _at.Length > 0.15, Stick = new Vec2(_at.Y, -_at.X), Up = Up });
+                    if (intent.Action != ActionKind.None) Seen.Add(intent.Action);
+                    var input = new TickInput();
+                    input.SetIntent(P.Index, intent);
+                    M.Step(input);
+                }
+                return this;
+            }
+
+            private Vec2 _at;
+            /// <summary>How far to his own right the blade is (his left is negative), as a part of his reach.</summary>
+            public double Right => Vec2.Dot(P.Blade - P.Position, new Vec2(Math.Sin(P.Facing), -Math.Cos(P.Facing))) / P.Reach;
+        }
+
+        [Fact]
+        public void UpShootsWhicheverWayHesFacingAndHoweverSlowly()
+        {
+            foreach (var facing in new[] { 0, 0.8, 1.57, 2.4, Math.PI, -1.57 })
+            foreach (var ticks in new[] { 1, 4, 12, 40 })
+            {
+                var r = new Rig(facing).To(0, 0, 1, 10).To(0, 1, ticks, 10);
+                Assert.True(r.Seen.Count == 1 && ActionSpec.Of(r.Seen[0]).IsShot, $"facing {facing:0.0}, {ticks} ticks: {string.Join(" ", r.Seen)}");
+            }
+            Assert.Equal(ActionKind.SnapShot, new Rig().To(0, 0, 1, 10).To(0, 1, 3).Seen.Single());
+        }
+
+        [Fact]
+        public void BackThenUpIsASlapShotAShortPullAWristShotAndLettingGoAFake()
+        {
+            Assert.Equal(ActionKind.SlapShot, new Rig().To(0, -1, 3, 10).To(0, 1, 4).Seen.Single());
+            Assert.Equal(ActionKind.SlapShot, new Rig().To(0, -1, 3, 60).To(0, 1, 10).Seen.Single()); // no hurry
+            Assert.Equal(ActionKind.WristShot, new Rig().To(0, -0.8, 3, 1).To(0, 1, 4).Seen.Single());
+
+            var fake = new Rig().To(0, -1, 3, 25);
+            Assert.True(fake.P.Drawback > 0 && fake.Pad.Charge >= 1, "wound up");
+            fake.To(0, 0, 3, 40);
+            Assert.Empty(fake.Seen);
+            Assert.Equal(fake.P.Index, fake.M.Puck.Carrier);
+            Assert.Equal(0, fake.Pad.Charge);
+            Assert.Equal(ActionKind.SnapShot, fake.To(0, 1, 3).Seen.Single()); // the fake is forgotten
+        }
+
+        [Fact]
+        public void LeftIsHisLeftAndRightIsHisRightWhicheverWayHesFacing()
+        {
+            for (var facing = -3.0; facing < 3.3; facing += 0.5)
+            {
+                var r = new Rig(facing).To(1, 0, 4, 20);
+                Assert.True(r.Right > 0.6, $"facing {facing:0.0}: right went {r.Right:0.00}");
+                r.To(-1, 0, 6, 20);
+                Assert.True(r.Right < -0.6, $"facing {facing:0.0}: left went {r.Right:0.00}");
+                Assert.Empty(r.Seen);
+                Assert.Equal(r.P.Index, r.M.Puck.Carrier);
+
+                // Without the puck his blade goes the same way.
+                r = new Rig(facing, puck: false).To(1, 0, 20, 20);
+                Assert.True(r.Right > 0.6, $"facing {facing:0.0}, no puck: right went {r.Right:0.00}");
+            }
+        }
+
+        /// <summary>The owner's call: playing the away team, left and right are the screen's, so they swap when he comes down it.</summary>
+        [Fact]
+        public void PlayingTheAwayTeamLeftAndRightMatchTheScreen()
+        {
+            foreach (var puck in new[] { true, false })
+            foreach (var (facing, screen) in new[] { (0.0, 1), (0.8, 1), (-0.8, 1), (Math.PI, -1), (Math.PI - 0.8, -1), (0.8 - Math.PI, -1) })
+            {
+                var r = new Rig(facing, puck, Side.Away).To(1, 0, puck ? 4 : 20, 20);
+                Assert.True(r.Right * screen > 0.6, $"facing {facing:0.0}, puck {puck}: right went {r.Right:0.00} to his right");
+                r.To(-1, 0, puck ? 6 : 30, 20);
+                Assert.True(r.Right * screen < -0.6, $"facing {facing:0.0}, puck {puck}: left went {r.Right:0.00} to his right");
+            }
+            // Turning while the puck is held out to a side doesn't throw it across him.
+            var turning = new Rig(0, true, Side.Away).To(1, 0, 4, 20);
+            for (var a = 0.0; a <= 3.1; a += 0.1)
+            {
+                turning.P.Facing = a;
+                turning.To(1, 0, 1, 2);
+                Assert.True(turning.Pad.Produce(turning.M, turning.P.Index, new PadState { StickMode = true, Stick = new Vec2(0, -1), Up = Up }).Aim.Y * -turning.P.Hand > 0, $"at {a:0.0} the blade changed sides");
+            }
+        }
+
+        [Fact]
+        public void HandlingItInFrontOfHimAndDraggingItAcrossNeverShoots()
+        {
+            var r = new Rig();
+            for (var k = 0; k < 6; k++) r.To(k % 2 == 0 ? 1 : -1, 0.2, 6, 3);
+            var f = Vec2.FromAngle(r.P.Facing);
+            Assert.True(Vec2.Dot(r.P.Blade - r.P.Position, f) > 0.25 * r.P.Reach, "in front of him, not beside him");
+            // Around the bottom from one side to the other: pulled in close, then across.
+            r.To(1, 0, 4, 10);
+            var nearest = 9.0;
+            for (var a = 0; a <= 12; a++)
+            {
+                r.To(Math.Cos(Math.PI * a / 12), -Math.Sin(Math.PI * a / 12), 1);
+                nearest = Math.Min(nearest, Vec2.Dot(r.P.Blade - r.P.Position, f));
+            }
+            r.To(-1, 0, 1, 15);
+            Assert.True(nearest < 0.35 * r.P.Reach, $"pulled in to {nearest / r.P.Reach:0.00}");
+            Assert.Empty(r.Seen);
+            Assert.Equal(r.P.Index, r.M.Puck.Carrier);
+        }
+
+        [Fact]
+        public void ShotsFromTheSides()
+        {
+            foreach (var facing in new[] { 0, Math.PI })
+            {
+                var fore = new Rig(facing);
+                var side = -fore.P.Hand;
+                Assert.Equal(ActionKind.WristShot, fore.To(side, 0, 3, 12).To(0, 1, 4).Seen.Single());
+                Assert.Equal(ActionKind.Backhand, new Rig(facing).To(-side, 0, 3, 12).To(0, 1, 4).Seen.Single());
+            }
+        }
+
+        [Fact]
+        public void AStickAlreadyUpWhenThePuckArrivesDoesntShoot()
+        {
+            var r = new Rig(0, puck: false);
+            r.To(0, 1, 30, 10);
+            r.Seen.Clear();
+            Give(r.M, r.P);
+            r.To(0, 1, 1, 30);
+            Assert.Empty(r.Seen);
+            Assert.Single(r.To(0, 0, 2).To(0, 1, 3).Seen);
+        }
+
+        [Fact]
+        public void AGentlePushShootsAsHardAsAQuickOne()
+        {
+            double Speed(int ticks)
+            {
+                var r = new Rig().To(0, -1, 3, 40).To(0, 1, ticks);
+                for (var t = 0; t < 40 && r.M.Puck.Carrier >= 0; t++) r.To(0, 1, 1);
+                return r.M.Puck.Velocity.XY.Length;
+            }
+            Assert.InRange(Speed(14) / Speed(2), 0.95, 1.05);
+        }
+    }
+}

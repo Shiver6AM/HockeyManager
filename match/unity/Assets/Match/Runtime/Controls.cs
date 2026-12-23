@@ -12,9 +12,8 @@ namespace HockeyGM.Game
     /// <para>Mouse and keyboard: WASD skates (relative to the camera); the cursor on the ice aims passes,
     /// shots and checks. Left button passes (hold for a saucer) or, without the puck, pokes; right
     /// button shoots (hold to draw it back: a long hold is a slap shot) or, without the puck, takes a
-    /// one-timer. Hold the middle button for the skill stick: the cursor locks and the mouse moves the
-    /// blade around the skater (up the screen is away from the camera). Sweep it side to side to
-    /// deke, pull it back to wind up, flick it forward to shoot; without the puck a flick pokes.
+    /// one-timer. Hold the middle button for the skill stick: the cursor locks and the mouse moves it.
+    /// Side to side handles the puck, back winds up, up shoots; without the puck a flick pokes.
     /// Space body check, Left Shift protect the puck, X or Left Ctrl skate backward, Q call for the puck,
     /// E or Tab switch player, C stick lift, B block, R saucer pass, F poke. Either poke button held down keeps the stick out in one hand.</para>
     /// <para>Gamepad: the left stick skates and aims, the right one is the skill stick, and what the buttons do is in
@@ -81,6 +80,7 @@ namespace HockeyGM.Game
                 AimAt = _now.AimAt,
                 StickMode = _now.StickMode,
                 Stick = _now.StickMode ? Coords.StickToRink(_now.Stick, camera.transform) : Vec2.Zero,
+                Up = Coords.StickToRink(Vector2.up, camera.transform),
                 FlickHits = _now.FlickHits,
                 Backskate = On(PadActs.Backskate),
                 Protect = On(PadActs.Protect),
@@ -116,7 +116,7 @@ namespace HockeyGM.Game
             r.Acts &= ~PadActs.Hustle;
             if (Layout.Hustles((pressed & PadActs.Hustle) != 0, r.Move.magnitude)) r.Acts |= PadActs.Hustle;
             var stick = Vector2.ClampMagnitude(pad.rightStick.ReadValue(), 1);
-            if (Layout.Swings(stick.magnitude, Receiving)) r.Acts |= PadActs.Shoot;
+            if (Layout.Swings(Mathf.Abs(stick.y), Receiving)) r.Acts |= PadActs.Shoot;
             else if (stick.magnitude > 0.15f) (r.StickMode, r.Stick) = (true, stick);
             return r;
         }
