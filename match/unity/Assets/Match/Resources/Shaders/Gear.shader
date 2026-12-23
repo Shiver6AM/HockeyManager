@@ -146,6 +146,11 @@ Shader "HockeyGM/Gear"
                 s.metallic = _Metallic;
                 s.smoothness = _Smoothness;
                 s.occlusion = saturate(1 - 0.75 * hollow);
+                if (!front)
+                {
+                    s.albedo *= 0.4; // the inside of it: little light gets in
+                    s.occlusion *= 0.5;
+                }
                 s.albedo *= saturate(1 - 0.30 * hollow);
                 s.alpha = 1;
                 s.clearCoatMask = 0;

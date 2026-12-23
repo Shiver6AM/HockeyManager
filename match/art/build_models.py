@@ -159,7 +159,7 @@ class Body:
             ring = loops[end]
             c = rings[end]
             mid = self.vert(Vector(c[0]), c[6])
-            v = v0 if end == 0 else v1
+            v = v0 + (v1 - v0) * (0.02 if end == 0 else 0.98)  # (at the very edge of the picture it would run into the other edge)
             for k in range(n):
                 tri = [mid, ring[(k + 1) % n], ring[k]] if (end == 0) != flip else [mid, ring[k], ring[(k + 1) % n]]
                 uu = u0 + (u1 - u0) * (k + 0.5) / n

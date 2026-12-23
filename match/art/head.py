@@ -3,7 +3,7 @@ A man's head as one formula: how far any point is from his skin, in millimetres.
 
 The numbers are the usual ones for grown men (head 196 long, 153 wide, 230 from chin to crown, 139 across the cheekbones,
 33 between the inner corners of the eyes, a nose 36 wide and 53 long, a mouth 52 wide). `Face` holds what differs from man to
-man. build_heads.py turns it into meshes, and hair and beards use it to grow out of the skin and not through it.
+man. build_heads.py turns it into meshes. It's what the crowd have; players' heads come from scans (match/art/scan).
 
 x is out to his left (it's the same both sides), y the way he faces, z up; the middle is between his ears, level with his pupils.
 """
@@ -339,102 +339,3 @@ def paint(p, f, parts):
     c = c * (1 - .20 * (np.clip(flush, -.2, 1) * step(45, -5, z))[..., None] * np.array([.10, 1.0, .95], np.float32))
     c = c * (1 + .17 * blot[..., None] * np.array([.6, 1.1, 1.2], np.float32))
     return np.clip(c, 0, 1)
-
-
-# ---------------------------------------------------------------- what makes one man look different from the next
-
-def gauss(p, c, r, both=True):
-    """How near a point is to a spot: 1 there, fading over r (mm; one number or three)."""
-    r = np.broadcast_to(np.array(r, np.float32), 3)
-    x = np.abs(p[0]) if both else p[0]
-    return np.exp(-(((x - c[0]) / r[0]) ** 2 + ((p[1] - c[1]) / r[1]) ** 2 + ((p[2] - c[2]) / r[2]) ** 2))
-
-
-def spread(p, c, r, by):
-    """Pushed apart from (or into) the middle line round a spot."""
-    return gauss(p, c, r) * by
-
-
-def _x(p, v):
-    return np.stack([np.sign(p[0]) * np.minimum(1, np.abs(p[0]) / 4) * v, 0 * v, 0 * v], -1)
-
-
-def _y(p, v):
-    return np.stack([0 * v, v, 0 * v], -1)
-
-
-def _z(p, v):
-    return np.stack([0 * v, 0 * v, v], -1)
-
-
-def _blink(p):
-    """The upper lid drawn down over the ball."""
-    ex, ey, ez = EYE
-    x, y, z = np.abs(p[0]) - ex, p[1] - ey, p[2] - ez
-    r = np.sqrt(x * x + y * y + z * z)
-    near = step(BALL + 8.5, BALL + 3.4, r) * step(0, 5, y) * step(16.5, 13, np.abs(x))
-    a = np.degrees(np.arctan2(z, np.maximum(y, .1)))
-    turn = np.radians(np.where(a > -4, 38 * step(62, 24, a), 0) * near) * step(-6, 2, a)
-    c, s = np.cos(turn), np.sin(turn)
-    return np.stack([0 * x, y * c + z * s - y, -y * s + z * c - z], -1)
-
-
-def _socket(p):
-    """1 at the eyeball and its lids, all moving as one, fading out by the bridge of the nose and the temple."""
-    r = np.sqrt((np.abs(p[0]) - EYE[0]) ** 2 + (p[1] - EYE[1]) ** 2 * .5 + (p[2] - EYE[2]) ** 2)
-    return step(38, 17, r) * step(3, 14, np.abs(p[0]))
-
-
-def _low(p):
-    return step(-48, -112, p[2]) * step(-40, 20, p[1])
-
-
-SHAPES = {
-    "Wide": lambda p: _x(p, .072 * np.abs(p[0]) * step(-150, -100, p[2])),
-    "Jaw": lambda p: _x(p, gauss(p, (52, 16, -76), (30, 34, 26)) * 8.5),
-    "Chin": lambda p: _y(p, gauss(p, (0, 90, -106), (24, 26, 17)) * 8),
-    "ChinWide": lambda p: _x(p, gauss(p, (15, 82, -106), (18, 30, 16)) * 5),
-    "Long": lambda p: _z(p, -10 * step(-46, -104, p[2]) * step(-30, 15, p[1]) * step(-190, -135, p[2])),
-    "Nose": lambda p: _y(p, gauss(p, (0, 112, -34), (13, 24, 24)) * 8.5),
-    "NoseWide": lambda p: _x(p, gauss(p, (12, 98, -40), (10, 16, 13)) * 5),
-    "NoseLong": lambda p: _z(p, gauss(p, (0, 106, -44), (17, 22, 17)) * -7),
-    "Bridge": lambda p: _y(p, gauss(p, (0, 100, -13), (9, 16, 12)) * 5.6),
-    "Bent": lambda p: np.stack([gauss(p, (0, 104, -22), (15, 18, 20)) * 4, 0 * p[0], 0 * p[0]], -1),
-    "Brow": lambda p: _y(p, gauss(p, (24, 90, 17), (24, 20, 9)) * 5.6),
-    "Lips": lambda p: _y(p, gauss(p, (0, 94, -73), (27, 16, 9)) * 2.2) + _z(p, gauss(p, (0, 94, -66.5), (24, 14, 5)) * 1.7 - gauss(p, (0, 94, -81), (23, 14, 6)) * 1.9),
-    "Mouth": lambda p: _x(p, gauss(p, (24, 88, -73), (15, 16, 10)) * 5.5),
-    "Cheek": lambda p: _x(p, gauss(p, (54, 48, -22), (22, 30, 15)) * 6.5) + _y(p, gauss(p, (46, 62, -22), (20, 24, 14)) * 2.5),
-    "Full": lambda p: _x(p, gauss(p, (52, 48, -62), (26, 34, 28)) * 7.5) + _y(p, gauss(p, (18, 60, -122), (34, 34, 18)) * 7) + _z(p, gauss(p, (10, 45, -122), (34, 34, 16)) * -5),
-    "Ears": lambda p: _x(p, step(66, 82, np.abs(p[0])) * gauss(p, (78, -16, -18), (40, 26, 40)) * 6),
-    "Lids": lambda p: _blink(p) * .17,
-    "BrowHigh": lambda p: _z(p, gauss(p, (28, 88, 21), (34, 20, 13)) * 4.0),
-    "Slope": lambda p: _y(p, gauss(p, (0, 78, 62), (60, 34, 26)) * -6),
-    "Apart": lambda p: _x(p, _socket(p) * 2.6),
-    "Tilt": lambda p: _z(p, _socket(p) * np.clip(np.abs(p[0]) - EYE[0], -18, 18) * .11 * step(74, 84, p[1])),
-    "Corners": lambda p: _z(p, gauss(p, (27, 86, -75), (10, 16, 10)) * 2.6),
-    "MouthLow": lambda p: _z(p, gauss(p, (0, 94, -74), (36, 34, 16)) * -3.2),
-    "Fold": lambda p: _y(p, gauss(p, (27, 88, -57), (5, 14, 15)) * -1.7 + gauss(p, (36, 76, -44), (11, 18, 14)) * 1.8),
-    "Tip": lambda p: _z(p, gauss(p, (0, 107, -40), (13, 15, 13)) * 4.0),
-    "Bags": lambda p: _y(p, gauss(p, (31, 86, -14.5), (12, 12, 3.6)) * 1.5 - gauss(p, (31, 86, -21), (13, 12, 3.4)) * .9),
-    "BrowArch": lambda p: _z(p, gauss(p, (40, 82, 19), (14, 20, 10)) * 3.0),
-    "BrowInner": lambda p: _z(p, gauss(p, (13, 92, 16), (12, 20, 10)) * 2.6),
-    "BrowThick": lambda p: _z(p, (p[2] - brow_at(np.abs(p[0]))) * .42 * np.exp(-((p[2] - 18) / 7) ** 2) * step(50, 70, p[1]) * step(62, 54, np.abs(p[0]))),
-    "Blink": _blink,
-}
-
-
-# ---------------------------------------------------------------- where hair grows on top
-
-def hairline(turn):
-    """How low hair grows, by the way round his head: 0 is his face, 180 the back (degrees)."""
-    return along(np.abs(turn), [0, 12, 24, 34, 42, 50, 57, 64, 71, 80, 87, 96, 108, 118, 132, 150, 180],
-                 [65, 67, 71, 73, 70, 60, 45, 26, -2, -14, 16, 27, 18, -16, -58, -74, -80])
-
-
-def scalp_zone(p):
-    x, y, z = p
-    turn = np.degrees(np.arctan2(np.abs(x), y))
-    wander = 2.6 * cells([x, y, 0 * z], 9, 5) + 2.4 * cells([x, y, 0 * z], 3, 6)
-    # It thins out toward the edge: nobody's hair starts at a line, and at the temples it starts gradually.
-    side = np.exp(-((turn - 46) / 20) ** 2)
-    return step(-6 - 5 * side, 11 + 8 * side, z - hairline(turn) - wander * (1 + .6 * side))

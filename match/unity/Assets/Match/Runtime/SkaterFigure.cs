@@ -32,12 +32,15 @@ namespace HockeyGM.Game
 
         private static Material? _under;
         private readonly float _size;
+        private static int _eyeFrame = -1;
+        private static Camera? _eye;
         private readonly bool _goalie;
         private Vector3 _push;
         private float _face, _spin, _blink = 2;
         private bool _was;
 
-        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font)
+        /// <param name="faced">With a face; if not, somebody gives him his own next.</param>
+        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font, bool faced = true)
         {
             _goalie = goalie;
             _size = height / PlayerModel.Height;
@@ -49,7 +52,7 @@ namespace HockeyGM.Game
             under.transform.localRotation = Quaternion.Euler(90, 0, 0);
             under.transform.localScale = Vector3.one * (2 * radius + 0.75f);
             under.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Model = new PlayerModel(goalie, Root);
+            Model = new PlayerModel(goalie, Root, faced);
             Model.Root.localScale = Vector3.one * _size;
             Motion = new SkaterMotion(Model, hand);
 
@@ -150,13 +153,23 @@ namespace HockeyGM.Game
         {
             var head = Model.Head;
             head.Swing(jumped ? 0 : i.Dt);
+            if (Model.Detail == People.Detail.Streamed)
+            {
+                if (_eyeFrame != Time.frameCount) (_eyeFrame, _eye) = (Time.frameCount, Camera.main);
+                if (_eye != null)
+                {
+                    var to = Model.Root.position - _eye.transform.position;
+                    // (Behind the camera he may be about to be in front of it, but not yet.)
+                    if (Vector3.Dot(to, _eye.transform.forward) > 0) Model.Seen(PlayerModel.Height / (2 * to.magnitude * Mathf.Tan(_eye.fieldOfView * Mathf.Deg2Rad / 2)));
+                }
+            }
             var way = Quaternion.Inverse(Model.Facing(Bone.Head)) * (Model.Root.TransformPoint(i.Watch) - Model[Bone.Head].position - Vector3.up * 0.1f);
             var (round, up) = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg);
             if (i.Official && i.Watch == Vector3.zero || Mathf.Abs(round) > 100) (round, up) = (0, 0); // behind him: he isn't looking at it
             head.LookAt(round, up, i.Dt);
             if ((_blink -= i.Dt) < 0) _blink = Random.Range(1.6f, 5.5f);
             var shut = i.Down ? 0.8f : _blink < 0.15f ? Mathf.Sin(_blink / 0.15f * Mathf.PI) : 0;
-            head.Blink(Mathf.Max(0.14f + 0.18f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
+            head.Blink(Mathf.Max(0.22f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
             head.Smile(i.Joy);
         }
 

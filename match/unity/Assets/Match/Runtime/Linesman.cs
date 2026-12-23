@@ -22,7 +22,8 @@ namespace HockeyGM.Game
 
         public Linesman(Transform parent, Font? font)
         {
-            Figure = new SkaterFigure("Linesman", false, 1, 1.85f, 0.4f, parent, font);
+            Figure = new SkaterFigure("Linesman", false, 1, 1.85f, 0.4f, parent, font, faced: false);
+            Figure.Model.Detail = People.Detail.Streamed;
             Figure.Label.gameObject.SetActive(false);
             var m = Figure.Model;
             m.Stick.gameObject.SetActive(false);

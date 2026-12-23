@@ -668,17 +668,25 @@ dressing room's, behind a league's pages: `match/art/room_pictures.py` and `buil
 
 ## The people
 
-Heads, hair, beards and the crowd, made in Blender from formulas; nothing is downloaded or scanned.
+Players' heads come from scans of real people; their hair and beards are grown in Blender, and the crowd is made from formulas.
 
-- **A head** is one formula (`art/head.py`: how far any point is from his skin), from the usual measurements of grown men. `art/build_heads.py`
-  turns formulas into meshes and takes looks at them; `art/build_people.py` grows the hair and beards out of it, paints the skin and writes
-  `Resources/People`. Takes about a minute and a half:
-  `blender -b -P match/art/build_people.py -- match/unity/Assets/Match/Resources/People`.
-- **A look** (`core/Design/Look.cs`): skin, eyes, hair, beard, their colours, grey, and nineteen ways a face can differ. `Look.Of(name, age)` gives
-  everyone the same face every time. Most men are clean-shaven or stubbled; one in twenty or so has a beard to be proud of.
-- **On the player** (`People.cs`): what hair shows depends on what's on his head. A goalie's beard hangs out under his mask, never through it.
-- **Shaders:** `Skin` (light gets into it and comes out redder), `Eye`, `Hair` (strands with their own shine), all lit through `Lamps.hlsl`.
-- **The crowd** (`Fans.cs`, `Fans.shader`): ten figures from `art/build_crowd.py` at three sizes, sixteen ways to sit, clap and jump up. The
+- **The heads** (`art/scan`): ICT-FaceKit (USC, MIT licence: the notice is beside it, and in every Windows build) is what sets of real, scanned faces have in common and how they
+  differ. `prepare.py` makes one ordinary man of it, thirty-two men who differ from him as people do, twenty-nine sliders, and blinking, smiling and scowling, all in `scan.npz`, so the download
+  isn't needed again. `skins.py` makes the skins, young and older, from MakeHuman's (CC0). `zones.py` says where hair grows.
+- **Hair and beards** (`art/build_people.py`, about ten seconds): eleven haircuts, thirteen beards, brows and lashes, as strands grown over the skin, again inside a helmet and a mask. The file holds the middle line of
+  each strand and the bit of skin it's tied to, so they fit any face:
+  `blender -b --python-use-system-env -P match/art/build_people.py -- match/unity/Assets/Match/Resources/People`.
+- **A look** (`core/Design/Look.cs`): two of the faces and how much of each, the sliders, skin, eyes, hair, beard, their colours, grey, weathering, eyebrows and hairline. `Look.Of(name, age)` gives
+  everyone the same one every time. `Look.Drawn` keeps sliders that add up on the same part of a face from going further than people do. Looks written the first way ("1:") are still read.
+- **On the player** (`Skull.cs`, `People.cs`): a man's face is worked out once, into a plain mesh, and kept inside his helmet or mask. Three distances: under his nose, across the rink, and the seats, with
+  fewer triangles and fewer, wider locks each time; what a helmet hides isn't drawn. The first of these is most of what he takes to hold, so in a match it's made in the background when a camera comes
+  near him, and the last ten men keep theirs (`Head.Nearer`). The rest are made on every core before the teams come out (`People.Expect`).
+  On the owner's computer the self-check ran at 308 frames a second, against 267 for the build before it. Close the Unity editor before timing one: open for a day, it held 9 of the graphics card's 12 GB, and both ran at a third of that or less.
+- **What hangs swings** (`Sway.cs`): five guide chains for long hair and three for a big beard, which bend and can't stretch, after Müller, Kim and Chentanez,
+  [Fast Simulation of Inextensible Hair and Fur](https://matthias-research.github.io/pages/publications/FTLHairFur.pdf). Only worked out for whoever is seen close up.
+- **Shaders:** `Skin` (light gets into it and comes out redder; stubble and a shaved head are painted hair by hair), `Eye`, `Hair` (strands with their own shine), all lit through `Lamps.hlsl`.
+- **The customizer** (`LookEditor.cs`): a face to start from, one to mix in, sliders by the part of the face (he turns to show it), skin, hair and beard.
+- **The crowd** (`Fans.cs`, `Fans.shader`): ten figures from `art/build_crowd.py` (their heads are a formula, `art/head.py`) at three sizes, sixteen ways to sit, clap and jump up. The
   graphics card bends each of about 9,800 people; what he wears comes from a list. They watch the puck. `Rooms.shader` works out the lit
   rooms behind the suites' windows and the ways out. Needs a card with compute buffers: without one the seats are empty.
 - **A glove's cuff** has a bone of its own (`Cuff.L`, `Cuff.R`), which `PlayerModel.Turn` lines up with the forearm.

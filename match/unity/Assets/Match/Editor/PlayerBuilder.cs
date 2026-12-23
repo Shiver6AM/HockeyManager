@@ -82,6 +82,15 @@ namespace HockeyGM.Game.Editor
             Build(BuildTarget.WebGL, WebOutput);
         }
 
+        /// <summary>What other people made that's in the game goes out with their terms beside it.</summary>
+        private static void Licences(string beside)
+        {
+            var to = Directory.CreateDirectory(Path.Combine(beside, "Licences")).FullName;
+            foreach (var (from, pattern) in new[] { ("../art/scan", "LICENSE*"), ("../art/fonts", "LICENSE*"), ("Assets/Match/Resources/UI", "*LICENSE.txt") })
+                foreach (var f in Directory.GetFiles(from, pattern))
+                    File.Copy(f, Path.Combine(to, Path.GetFileNameWithoutExtension(f) + (from.EndsWith("fonts") ? "-fonts" : "") + ".txt"), true);
+        }
+
         private static void Build(BuildTarget target, string output)
         {
             MakeMaterials();
@@ -95,6 +104,7 @@ namespace HockeyGM.Game.Editor
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SceneBuilder.ScenePath }, locationPathName = output, target = target });
                 Debug.Log($"Build {report.summary.result}: {report.summary.outputPath}, {report.summary.totalErrors} errors");
                 if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("The build failed");
+                if (target == BuildTarget.StandaloneWindows64) Licences(Path.GetDirectoryName(output)!);
             }
             finally
             {

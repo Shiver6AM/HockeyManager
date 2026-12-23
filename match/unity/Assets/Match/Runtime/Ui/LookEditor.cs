@@ -17,15 +17,18 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class LookEditor : VisualElement, IDisposable
     {
-        public enum Tab { Hair, Beard, Skin, Face }
+        public enum Tab { Face, Shape, Skin, Hair, Beard }
 
-        private static readonly string[] TabNames = { "Hair", "Beard", "Skin and eyes", "Face" };
-        /// <summary>The face's numbers in the order they're offered, and what they're called.</summary>
-        private static readonly (string Shape, string Name)[] Dials =
+        private static readonly string[] TabNames = { "Face", "Shape", "Skin and eyes", "Hair", "Beard" };
+        /// <summary>The ways to shape a face, by the part of it they're about, and how he's best turned to see each.</summary>
+        private static readonly (string Part, float Turn, float Near, (string Shape, string Name)[] Dials)[] Parts =
         {
-            ("Long", "Face length"), ("Wide", "Head width"), ("Full", "Fullness"), ("Cheek", "Cheekbones"), ("Jaw", "Jaw"), ("Chin", "Chin"), ("ChinWide", "Chin width"),
-            ("Slope", "Forehead"), ("Brow", "Brow"), ("BrowHigh", "Eyebrow height"), ("BrowArch", "Eyebrow arch"), ("BrowInner", "Eyebrow tilt"), ("BrowThick", "Eyebrow thickness"), ("Lids", "Eyelids"), ("Apart", "Eye spacing"), ("Tilt", "Eye tilt"), ("Bags", "Under the eyes"), ("Nose", "Nose"), ("NoseWide", "Nose width"), ("NoseLong", "Nose length"),
-            ("Tip", "Nose tip"), ("Bridge", "Nose bridge"), ("Bent", "Broken nose"), ("Mouth", "Mouth width"), ("Lips", "Lips"), ("Corners", "Mouth corners"), ("MouthLow", "Mouth height"), ("Fold", "Smile folds"), ("Ears", "Ears"),
+            ("Head", 20, 1.45f, new[] { ("Long", "Face length"), ("Wide", "Head width"), ("Full", "Fullness"), ("Cheek", "Cheekbones"), ("Slope", "Forehead slope"), ("Neck", "Neck") }),
+            ("Jaw and chin", 38, 1.75f, new[] { ("Jaw", "Jaw width"), ("Chin", "Chin forward"), ("ChinWide", "Chin width"), ("ChinLong", "Chin length") }),
+            ("Brow and eyes", 12, 2.1f, new[] { ("Brow", "Brow ridge"), ("BrowHigh", "Eyebrow height"), ("EyeOpen", "Eyelids"), ("Apart", "Eye spacing"), ("EyeDeep", "Eye depth"), ("Tilt", "Eye tilt") }),
+            ("Nose", 48, 2.1f, new[] { ("Nose", "Size"), ("NoseWide", "Width"), ("NoseLong", "Length"), ("Tip", "Tip"), ("Bridge", "Bridge height"), ("BridgeWide", "Bridge width"), ("Bent", "Broken") }),
+            ("Mouth", 12, 2.1f, new[] { ("Mouth", "Width"), ("Lips", "Fullness"), ("Corners", "Corners"), ("MouthLow", "Height") }),
+            ("Ears", 8, 1.6f, new[] { ("EarBig", "Size"), ("EarOut", "Out from his head") }),
         };
 
         /// <summary>Who's in front of the camera.</summary>
@@ -52,7 +55,8 @@ namespace HockeyGM.Game
         private Look _look;
         private Tab _tab;
         private bool _quiet;
-        private bool _bare = true, _changed = true;
+        private bool _bare = true, _changed = true, _second;
+        private int _shown = -1;
         private string _what = "";
         private float _settle, _dt;
 
@@ -98,7 +102,7 @@ namespace HockeyGM.Game
             _bust.Dress(who.Design, who.Team, who.Goalie, who.Last, who.Number);
             (_bust.Turn, _bust.Near) = (18, 1);
             Hat(true);
-            Show(Tab.Hair);
+            Show(Tab.Face);
         }
 
         // ------------------------------------------------------------------ changing him
@@ -122,18 +126,21 @@ namespace HockeyGM.Game
             if (redraw) Draw();
         }
 
+        /// <summary>Somebody else: only another face, while it's his face that's being worked on.</summary>
         public void Randomize() => Set("", l =>
         {
             var r = Look.Of(Guid.NewGuid().ToString(), UnityEngine.Random.Range(19, 39));
-            Take(l, r);
+            if (_tab is Tab.Face or Tab.Shape) (l.From, l.Toward, l.Blend, l.Face) = (r.From, r.Toward, r.Blend, r.Face);
+            else Take(l, r);
         });
 
         public void Reset() => Set("", l => Take(l, _who.Own));
 
         private static void Take(Look to, Look from)
         {
-            (to.Skin, to.Hair, to.HairColour, to.Beard, to.BeardColour, to.Eyes, to.Grey) = (from.Skin, from.Hair, from.HairColour, from.Beard, from.BeardColour, from.Eyes, from.Grey);
-            to.Face = (double[])from.Face.Clone();
+            var c = from.Copy();
+            (to.Skin, to.Hair, to.HairColour, to.Beard, to.BeardColour, to.Eyes, to.Grey) = (c.Skin, c.Hair, c.HairColour, c.Beard, c.BeardColour, c.Eyes, c.Grey);
+            (to.Age, to.Recede, to.Brows, to.From, to.Toward, to.Blend, to.Face) = (c.Age, c.Recede, c.Brows, c.From, c.Toward, c.Blend, c.Face);
         }
 
         public void Undo()
@@ -167,7 +174,7 @@ namespace HockeyGM.Game
         {
             _tab = tab;
             _what = "";
-            _bust.Near = tab == Tab.Hair ? 1.15f : tab == Tab.Beard ? 1.35f : 1.55f;
+            (_bust.Near, _shown) = (tab == Tab.Hair ? 1.15f : tab == Tab.Beard ? 1.35f : 1.55f, -1);
             for (var i = 0; i < _tabs.childCount; i++) _tabs[i].EnableInClassList("on", i == (int)tab);
             _side.contentContainer.Clear();
             _side.scrollOffset = Vector2.zero;
@@ -194,38 +201,89 @@ namespace HockeyGM.Game
             switch (_tab)
             {
                 case Tab.Hair:
-                    Tiles(p, Look.Hairs, l => l.Hair, (l, i) => l.Hair = i, 1.75f);
+                    Tiles(p, Look.Hairs, l => l.Hair, (l, i) => l.Hair = i, 1.95f);
                     Swatches(p, "Colour", Look.HairColours, l => l.HairColour, (l, i) =>
                     {
                         if (l.BeardColour == l.HairColour) l.BeardColour = i;
                         l.HairColour = i;
                     });
+                    Part(p, "Hairline", () => _look.Recede, (l, v) => l.Recede = v);
                     Grey(p);
                     break;
                 case Tab.Beard:
-                    Tiles(p, Look.Beards, l => l.Beard, (l, i) => l.Beard = i, 1.95f);
+                    Tiles(p, Look.Beards, l => l.Beard, (l, i) => l.Beard = i, 2.15f);
                     Swatches(p, "Colour", Look.HairColours, l => l.BeardColour, (l, i) => l.BeardColour = i);
                     Grey(p);
                     break;
                 case Tab.Skin:
                     Swatches(p, "Skin", Look.Skins, l => l.Skin, (l, i) => l.Skin = i, "large");
                     Swatches(p, "Eyes", Look.EyeColours, l => l.Eyes, (l, i) => l.Eyes = i, "large");
+                    Part(p, "Weathering", () => _look.Age, (l, v) => l.Age = v);
+                    Part(p, "Eyebrows", () => _look.Brows, (l, v) => l.Brows = v);
+                    break;
+                case Tab.Face:
+                    // Two faces and how much of each: which of the two the pictures below are for is said at the top.
+                    var which = p.Box("looks-two");
+                    for (var i = 0; i < 2; i++)
+                    {
+                        var second = i == 1;
+                        var b = which.Press("", () =>
+                        {
+                            _second = second;
+                            Draw();
+                        }, "looks-one");
+                        b.name = second ? "Mixed with" : "Mostly";
+                        b.EnableInClassList("on", second == _second);
+                        b.Text(second ? "Mixed with" : "Starts from", "looks-one-what");
+                        b.Text(FaceName(second ? _look.Toward : _look.From), "looks-one-name");
+                    }
+                    Part(p, "Mix", () => _look.Blend, (l, v) => l.Blend = v);
+                    Tiles(p, FaceNames, l => _second ? l.Toward : l.From, (l, i) =>
+                    {
+                        if (!_second) l.From = i;
+                        else (l.Toward, l.Blend) = (i, l.Blend < 0.2 ? 0.5 : l.Blend);
+                    }, 2.7f, plain: true);
                     break;
                 default:
-                    foreach (var (shape, name) in Dials)
+                    for (var g = 0; g < Parts.Length; g++)
                     {
-                        var k = Array.IndexOf(Look.Shapes, shape);
-                        p.Add(new Dial(name, -100, 100, Math.Round(_look.Face[k] * 100), 5, v => Set(shape, l => l.Face[k] = v / 100), v => v == 0 ? "0" : v.ToString("+0;−0")));
+                        var (k, part) = (g, Parts[g]);
+                        var box = p.Box("looks-part");
+                        box.Box("looks-head").Text(part.Part, "looks-title");
+                        foreach (var (shape, name) in part.Dials)
+                        {
+                            var at_ = Array.IndexOf(Look.Shapes, shape);
+                            var dial = new Dial(name, -100, 100, Math.Round(_look.Face[at_] * 100), 5, v => Set(shape, l => l.Face[at_] = v / 100), v => v == 0 ? "0" : v.ToString("+0;−0"));
+                            dial.name = shape;
+                            dial.RegisterCallback<FocusInEvent>(_ => See(k));
+                            dial.RegisterCallback<PointerDownEvent>(_ => See(k), TrickleDown.TrickleDown);
+                            box.Add(dial);
+                        }
                     }
+                    p.Press("Take all the shaping off", () => Set("", l => Array.Clear(l.Face, 0, l.Face.Length)), "button looks-clear");
                     break;
             }
             _side.scrollOffset = scroll;
             if (at != null) p.Query<Button>().ToList().Find(b => b.name == at)?.Focus();
         }
 
+        /// <summary>Turn him so that what's being changed can be seen. He stays as he's been turned until another part of him is.</summary>
+        private void See(int part)
+        {
+            if (part == _shown) return;
+            _shown = part;
+            (_bust.Turn, _bust.Near) = (Parts[part].Turn, Parts[part].Near);
+        }
+
+        private static string FaceName(int i) => $"Face {i + 1}";
+        private static readonly (string Name, string Model)[] FaceNames = Enumerable.Range(0, Look.Faces).Select(i => (FaceName(i), "")).ToArray();
+
+        private void Part(VisualElement p, string name, Func<double> get, Action<Look, double> set) =>
+            p.Add(new Dial(name, 0, 100, Math.Round(get() * 100), 5, v => Set(name, l => set(l, v / 100)), v => $"{v:0}%"));
+
         private void Grey(VisualElement p) => p.Add(new Dial("Grey", 0, 100, Math.Round(_look.Grey * 100), 5, v => Set("Grey", l => l.Grey = v / 100), v => $"{v:0}%"));
 
-        private void Tiles(VisualElement p, (string Name, string Model)[] list, Func<Look, int> get, Action<Look, int> set, float near)
+        private void Tiles(VisualElement p, (string Name, string Model)[] list, Func<Look, int> get, Action<Look, int> set, float near, bool plain = false)
         {
             var grid = p.Box("looks-grid");
             for (var i = 0; i < list.Length; i++)
@@ -236,7 +294,9 @@ namespace HockeyGM.Game
                 b.EnableInClassList("on", get(_look) == i);
                 var him = _look.Copy();
                 set(him, i);
-                _tiles.Add((b.Box("looks-picture"), new Portraits.Sitter { Design = _who.Design, Team = _who.Team, Name = _who.Last, Number = _who.Number, Goalie = _who.Goalie, Look = him, Near = near, Turn = 30 }));
+                // A face as it is: without what's been done to his, or the hair and beard they'd have in common, one is easily told from another.
+                if (plain) (him.From, him.Blend, him.Hair, him.Beard, him.Recede, him.Face) = (i, 0, 1, 0, 0, new double[Look.Shapes.Length]);
+                _tiles.Add((b.Box("looks-picture"), new Portraits.Sitter { Design = _who.Design, Team = _who.Team, Name = _who.Last, Number = _who.Number, Goalie = _who.Goalie, Look = him, Near = near, Turn = plain ? 22 : 30 }));
                 b.Text(list[i].Name, "looks-tile-name");
             }
             Hang();
@@ -281,7 +341,7 @@ namespace HockeyGM.Game
                 _bust.Take(_picture, _dt);
                 _dt = 0;
             }
-            if (_settle > 0 && (_settle -= dt) <= 0 && _tab is Tab.Hair or Tab.Beard && _settle <= 0 && _tiles.Count > 0 && _what != "") Draw(); // (grey, once it's let go)
+            if (_settle > 0 && (_settle -= dt) <= 0 && _tab is Tab.Hair or Tab.Beard or Tab.Face && _settle <= 0 && _tiles.Count > 0 && _what != "") Draw(); // (grey, once it's let go)
             if (_small.Step()) Hang();
         }
 

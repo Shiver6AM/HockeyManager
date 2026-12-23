@@ -250,8 +250,8 @@ namespace HockeyGM.Game
             var z = (float)RinkGeometry.HalfWidth + 1.42f;
             var store = new GameObject("Dressing room").transform;
             store.SetParent(transform, false);
-            for (var s = 0; s < 2; s++) _dressed[s] = new PlayerModel(false, store);
-            var coach = new PlayerModel(false, store);
+            for (var s = 0; s < 2; s++) _dressed[s] = new PlayerModel(false, store, faced: false) { Detail = People.Detail.Far };
+            var coach = new PlayerModel(false, store, faced: false) { Detail = People.Detail.Far };
             foreach (var piece in new[] { "Jersey", "Pants", "Socks", "Cuffs", "Rolls" }) coach.Paint(piece, new Color(0.075f, 0.085f, 0.12f));
             coach.Paint("Gloves", new Color(0.80f, 0.60f, 0.48f));
             var poses = new List<Mesh>();
