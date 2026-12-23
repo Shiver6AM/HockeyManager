@@ -35,6 +35,8 @@ namespace HockeyGM.Game.Gm
         public virtual string Tab => "";
         internal abstract Task Ask(ILeague league);
         internal abstract void Take(Task asked);
+        /// <summary>The league has answered: before that there's nothing to draw.</summary>
+        internal abstract bool Has { get; }
         internal abstract void Draw(VisualElement into);
         /// <summary>It has several views, which the triggers go through.</summary>
         public virtual bool Turns => false;
@@ -52,7 +54,7 @@ namespace HockeyGM.Game.Gm
     public abstract class LeaguePage<T> : LeaguePage where T : class
     {
         protected T Data = null!;
-        internal bool Asked => Data != null;
+        internal override bool Has => Data != null;
         protected abstract Task<T> Read(ILeague league);
         internal override Task Ask(ILeague league) => Read(league);
         internal override void Take(Task asked) => Data = ((Task<T>)asked).Result;

@@ -395,7 +395,7 @@ namespace HockeyGM.Game.Gm
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             _title.text = Page.Title;
             _facts.Clear();
-            foreach (var (strong, soft, warn) in Page.Facts)
+            foreach (var (strong, soft, warn) in Page.Has ? Page.Facts : Array.Empty<(string, string, bool)>())
             {
                 var f = _facts.Box("top-fact");
                 if (strong != "") f.Text(strong, "top-strong" + (warn ? " warn" : ""));
@@ -405,7 +405,7 @@ namespace HockeyGM.Game.Gm
             _date.text = o.Phase == "offseason" ? o.StageLabel : Words.Date(o.Season, o.Day);
             foreach (var shape in new[] { "aside", "centre" }) Root.EnableInClassList(shape, Page.Shape == shape);
             // (The days go by too fast to paint each one.)
-            if (!Running || !_picture.ClassListContains("there")) _room.Want(Page.Room);
+            if (Page.Has && (!Running || !_picture.ClassListContains("there"))) _room.Want(Page.Room);
             Hang();
             Backdrop();
         }
@@ -416,6 +416,7 @@ namespace HockeyGM.Game.Gm
         /// </summary>
         private void Hang()
         {
+            if (!Page.Has) return; // still being asked for: what's up stays up
             var want = Page.Room;
             var place = want == null ? "" : $"{want.From} {want.Team.Id}";
             if (_room.Picture is RenderTexture p)
@@ -429,6 +430,7 @@ namespace HockeyGM.Game.Gm
 
         private void Backdrop()
         {
+            if (!Page.Has) return;
             _behind.Clear();
             if (Page.Room == null) Page.Behind(_behind);
         }
