@@ -100,6 +100,13 @@
     transition-property: opacity, translate; transition-duration: 0.22s;
 }
 .banner.up { opacity: 1; translate: 0 0; }
+/* Over a replay it's a lower third, in the corner: the picture is the thing. */
+.banner.low { left: 48px; top: auto; bottom: 36px; width: 640px; margin-left: 0; }
+.banner.low .banner-words { padding: 8px 24px 10px 20px; }
+.banner.low .banner-strip { width: 12px; }
+.banner.low .banner-title { font-size: 20px; }
+.banner.low .banner-main { font-size: 34px; }
+.banner.low .banner-sub { font-size: 20px; }
 .banner-strip { width: 22px; }
 .banner-words { padding: 16px 32px 20px 28px; flex-grow: 1; }
 .banner-title { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 26px; letter-spacing: 2px; }

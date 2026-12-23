@@ -130,7 +130,7 @@ namespace HockeyGM.Game.Tests
                 var f = view.Figure(p.Index);
                 (lean, across, dig) = (Mathf.Max(lean, f.LeanAngle), Mathf.Max(across, f.SkatesAcross), Mathf.Max(dig, f.Dig));
             }
-            Assert.That(lean, Is.GreaterThan(20f));
+            Assert.That(lean, Is.GreaterThan(30f)); // on video they sit back 35 to 40
             Assert.That(across, Is.GreaterThan(60f));
             Assert.That(dig, Is.GreaterThan(0.3f));
         }

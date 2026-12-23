@@ -79,20 +79,28 @@ namespace HockeyGM.Game
             if (_at >= _to) Stop();
         }
 
-        /// <summary>Two places to stand, turn about: over the glass behind the net, and low across from it.</summary>
+        /// <summary>Two places to stand, turn about: up over the glass behind the net, and by the glass at the half wall, across from the puck.
+        /// Both are inside it: nothing's in the way of the picture.</summary>
         private void Film(Vector3 puck, Vector3? scorer, Camera camera, float dt)
         {
-            var net = new Vector3(_end * (float)RinkGeometry.GoalLineX, 0.6f, 0);
-            var want = Vector3.Lerp(puck, net, 0.18f);
+            var net = new Vector3(_end * (float)RinkGeometry.GoalLineX, 0.7f, 0);
+            var want = Vector3.Lerp(puck, net, 0.25f);
             if (scorer is { } man) want = man + Vector3.up * 1.2f; // it's in: now the man who did it
+            if (_fresh) _side = puck.z > 0 ? -1 : 1;
             _look = _fresh ? want : Vector3.Lerp(_look, want, 1 - Mathf.Exp((scorer == null ? -11 : -3.5f) * dt));
             _fresh = false;
+            float wide = (float)RinkGeometry.HalfWidth, length = (float)RinkGeometry.HalfLength;
             var at = _shot % 2 == 0
-                ? new Vector3(_end * ((float)RinkGeometry.HalfLength + 3.3f), 5.8f, _look.z * 0.4f + 2f)
-                : new Vector3(_end * 16.5f, 4.6f, -(float)RinkGeometry.HalfWidth - 1.6f);
+                ? new Vector3(_end * (length - 0.35f), 3.7f, _side * 1.5f + _look.z * 0.25f)
+                : new Vector3(_end * 18.5f, 4.1f, _side * (wide - 0.6f));
+            // Not with somebody's back filling the picture.
+            var near = new Vector2(_look.x - at.x, _look.z - at.z).magnitude;
+            if (near < 5) at.y = Mathf.Lerp(at.y, 4.2f, 1 - near / 5);
             camera.transform.SetPositionAndRotation(at, Quaternion.LookRotation(_look - at, Vector3.up));
-            camera.fieldOfView = Mathf.Lerp(40, 46, Mathf.InverseLerp(4, 22, Mathf.Abs(want.x - net.x)));
+            camera.fieldOfView = Mathf.Lerp(52, 28, Mathf.InverseLerp(5, 22, (_look - at).magnitude));
         }
+
+        private float _side = 1;
     }
 
     /// <summary>Before the first faceoff: the camera comes down over the rink while the card shows who's playing.</summary>
