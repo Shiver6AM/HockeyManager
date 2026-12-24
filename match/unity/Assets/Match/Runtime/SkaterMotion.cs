@@ -606,7 +606,7 @@ namespace HockeyGM.Game
         /// <summary>Hips when he stands easy on his skates, knees just off straight.</summary>
         private float StandTall() => _m.Rest(Bone.Hips).y + SkateHeight - _m.Rest(Bone.FootL).y - 0.045f;
 
-        /// <summary>A skater standing for his picture: upright, arms clear of his sweater, the stick in one hand beside him.</summary>
+        /// <summary>A skater standing easy for his picture: upright, both arms hanging, the stick in one hand with its blade on the ice in front of him.</summary>
         public void Stand(float time)
         {
             var breath = Mathf.Sin(time * 1.6f);
@@ -622,14 +622,23 @@ namespace HockeyGM.Game
                 var shoulder = _m.At(arm);
                 if (k != top)
                 {
-                    _m.Reach(arm, fore, hand, shoulder + new Vector3(side * 0.23f, -0.47f, 0.05f), new Vector3(side * 0.6f, 0, -1));
+                    // It hangs by itself: a little bend in the elbow, his palm to his thigh.
+                    _m.Reach(arm, fore, hand, shoulder + new Vector3(side * 0.13f, -0.53f, 0.05f + 0.004f * breath), new Vector3(side * 0.35f, 0, -1));
+                    _m.Turn(hand, Quaternion.Inverse(_m.Root.rotation) * _m.Facing(fore));
                     continue;
                 }
-                var grip = shoulder + new Vector3(side * 0.30f, -0.30f, 0.22f);
-                var heel = new Vector3(grip.x + side * 0.10f, 0.045f, grip.z + 0.10f);
+                // The arm straight down, his hand near the top of the stick, and the rest of it out in front.
+                const float Below = 0.20f, Blade = 0.045f;
+                var grip = shoulder + new Vector3(side * 0.14f, -0.625f, 0.07f);
+                var reach = StickLength - Below;
+                var drop = grip.y - Blade;
+                var out_ = new Vector3(-side * 0.12f, 0, 1).normalized * Mathf.Sqrt(reach * reach - drop * drop);
+                var heel = new Vector3(grip.x, Blade, grip.z) + out_;
                 var line = (grip - heel).normalized;
                 _m.LayStick(heel + line * StickLength, heel, _hand);
-                _arms[k].Hold(grip, -line, trunk, Hanging(side, trunk), 1);
+                var easy = Hanging(side, trunk);
+                easy.Elbow = new Vector3(side * 0.4f, 0, -1);
+                _arms[k].Hold(grip, -line, trunk, easy, 1);
                 _arms[k].Forget();
             }
         }
