@@ -118,9 +118,9 @@ namespace HockeyGM.Game.Tests
                 Assert.That(cam.WorldToViewportPoint(new Vector3(0, 0, z * (float)RinkGeometry.HalfWidth)).x, Is.InRange(0f, 1f));
         }
 
-        /// <summary>The puck can be seen but isn't a beach ball (the owner has had it both ways): 7 to 12 pixels across on a 900-line screen, from every camera.</summary>
+        /// <summary>The puck is its real size (the owner, 2026-12-23) and its shadow is what you see: 18 to 30 pixels across on a 900-line screen, from every camera.</summary>
         [Test]
-        public void ThePuckIsBigEnoughToSee([Values] GameView view)
+        public void ThePuckIsItsRealSizeAndItsShadowShows([Values] GameView view)
         {
             var m = new CoreMatch(Setup());
             _root = new GameObject("cam");
@@ -133,9 +133,10 @@ namespace HockeyGM.Game.Tests
             var f = new MatchFrame();
             f.Capture(m);
             drawn.Apply(f, f, 1, camera: cam);
-            var side = cam.transform.right * drawn.PuckDrawn / 2;
+            Assert.That(drawn.PuckDrawn, Is.EqualTo((float)(2 * PuckState.Radius)).Within(1e-4f));
+            var side = cam.transform.right * drawn.ShadowDrawn / 2;
             var px = (cam.WorldToViewportPoint(drawn.Puck.position + side).x - cam.WorldToViewportPoint(drawn.Puck.position - side).x) * 1600;
-            Assert.That(px, Is.InRange(7f, 12f));
+            Assert.That(px, Is.InRange(18f, 30f));
         }
 
         /// <summary>Drawing a shot back puts the mark in the mouth of the net, where the stick aims it, and it goes when the shot does.</summary>

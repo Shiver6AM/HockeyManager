@@ -21,8 +21,13 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class MatchView : MonoBehaviour
     {
-        /// <summary>The puck is never drawn smaller than this share of the screen's height across: the real one, 7.6 cm, is two or three pixels from high up.</summary>
-        public const float PuckOnScreen = 0.0085f;
+        /// <summary>
+        /// The puck is drawn at its real size, which from the overhead camera is a few pixels. Its shadow is what you follow: never less
+        /// across than this share of the screen's height, soft edge and all.
+        /// </summary>
+        public const float ShadowOnScreen = 0.024f;
+        /// <summary>Close up, the shadow is this many pucks across.</summary>
+        private const float ShadowPucks = 2.4f;
 
         private SkaterFigure[] _figures = Array.Empty<SkaterFigure>();
         private float[] _heights = Array.Empty<float>();
@@ -50,8 +55,9 @@ namespace HockeyGM.Game
         public float RingAcross => _ring.Across;
 
         public Transform Puck => _puck;
-        /// <summary>How wide the puck is drawn, metres.</summary>
+        /// <summary>How wide the puck and its shadow are drawn, metres.</summary>
         public float PuckDrawn => _disc.localScale.x;
+        public float ShadowDrawn => _shadow.localScale.x;
         public int Count => _figures.Length;
         public Transform Player(int i) => _figures[i].Root;
         public SkaterFigure Figure(int i) => _figures[i];
@@ -100,7 +106,9 @@ namespace HockeyGM.Game
             _shade = _shadow.GetComponent<Renderer>();
             _shade.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _dim = new MaterialPropertyBlock();
-            SizePuck(0.25f);
+            // Its real size. (Unity's cylinder is two high, so half the thickness makes all of it.) Just clear of the shadow and the paint.
+            _disc.localScale = new Vector3((float)(2 * PuckState.Radius), (float)(PuckState.Thickness / 2), (float)(2 * PuckState.Radius));
+            _disc.localPosition = Vector3.up * (_disc.localScale.y + 0.02f);
             Linesman = new Linesman(transform, font);
             _ring = new DrawRing(transform);
             Aim = new AimMark(transform);
@@ -130,13 +138,6 @@ namespace HockeyGM.Game
         {
             Home?.Dispose();
             Away?.Dispose();
-        }
-
-        private void SizePuck(float across)
-        {
-            across = Mathf.Max(across, (float)(2 * PuckState.Radius));
-            _disc.localScale = new Vector3(across, Mathf.Max((float)(PuckState.Thickness / 2), across * 0.12f), across);
-            _disc.localPosition = Vector3.up * (_disc.localScale.y + 0.02f);
         }
 
         /// <summary>His number if he has one (HockeyManager doesn't assign them yet), else his last name.</summary>
@@ -179,16 +180,17 @@ namespace HockeyGM.Game
 
             var puck = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
             _puck.position = puck;
+            var shadow = _disc.localScale.x * ShadowPucks;
             if (camera != null)
             {
                 var far = Vector3.Distance(camera.transform.position, puck);
-                SizePuck(PuckOnScreen * 2 * far * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
+                shadow = Mathf.Max(shadow, ShadowOnScreen * 2 * far * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad / 2));
             }
             // The higher it is, the wider and fainter its shadow.
             var high = Mathf.Clamp01(puck.y / 3);
             _shadow.position = new Vector3(puck.x, 0.018f, puck.z);
-            _shadow.localScale = Vector3.one * (_disc.localScale.x * (2.1f + 1.2f * high));
-            _dim.SetColor("_BaseColor", new Color(0.02f, 0.05f, 0.1f, 0.6f - 0.3f * high));
+            _shadow.localScale = Vector3.one * (shadow * (1 + 0.5f * high));
+            _dim.SetColor("_BaseColor", new Color(0.02f, 0.05f, 0.1f, 0.85f - 0.35f * high));
             _shade.SetPropertyBlock(_dim);
         }
 
