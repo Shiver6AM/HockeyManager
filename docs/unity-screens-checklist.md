@@ -36,18 +36,18 @@ One scale for quality, five colours:
 
 ## Screens and tabs
 
-- [ ] **Home**: next game; a warning when a hurt man is in the lines; division table; last five; hurt; tonight's other
+- [x] **Home**: next game; a warning when a hurt man is in the lines; division table; last five; hurt; tonight's other
   games; last night's results; points leaders; news with a filter; dates to know.
-- [ ] **My team, Overview / Season / Ratings**: skaters and goalies, change beside overall, traits, earlier seasons, dead
+- [x] **My team, Overview / Season / Ratings**: skaters and goalies, change beside overall, traits, earlier seasons, dead
   money, number of contracts, league rank; extend, send down, call up, release.
-- [ ] **My team, Contracts**: every season of every deal, one-way or two-way, when he's a free agent and what kind, whether
+- [x] **My team, Contracts**: every season of every deal, one-way or two-way, when he's a free agent and what kind, whether
   he wants to stay; per season: men signed, salaries, money to men who've left, offers out, cap room. The farm team too.
-- [ ] **My team, Prospects**: unsigned ones and the farm, with where they play and when they were drafted.
-- [ ] **My team, Trends**: points against the playoff pace, goals for and against, power play, penalty kill.
-- [ ] **My team, Records**: all-time scoring, best seasons, goalies.
-- [ ] **Player, Overview**: ten ratings, contract, buyout cost, wants to stay, traits, trade value, season, last games.
-- [ ] **Player, Skills**: ten role skills, season against what's expected, what a skills coach could add, injuries, awards.
-- [ ] **Player, Career**: one row a season, with playoffs.
+- [x] **My team, Prospects**: unsigned ones and the farm, with where they play and when they were drafted.
+- [x] **My team, Trends**: points against the playoff pace, goals for and against, power play, penalty kill.
+- [x] **My team, Records**: all-time scoring, best seasons, goalies.
+- [x] **Player, Overview**: ten ratings, contract, buyout cost, wants to stay, traits, trade value, season, last games.
+- [x] **Player, Skills**: ten role skills, season against what's expected, what a skills coach could add, injuries, awards.
+- [x] **Player, Career**: one row a season, with playoffs.
 - [ ] **Lineup, Even strength**: chemistry for each line and pair and why, games together, each man's fit for the spot, both
   lines before and after a swap.
 - [ ] **Lineup, Power play**: fit and skill by spot, formation, how long each unit plays.
@@ -56,11 +56,11 @@ One scale for quality, five colours:
 - [ ] **Staff, Who works here**: rating, what each one gets you, pay, who could be hired.
 - [ ] **Staff, Skills coaching**: who each coach works with, on what, how close the next step is, coaches for hire.
 - [ ] **Staff, Owner and money**: goal, confidence, last review, crowd, income and costs, seasons before.
-- [ ] **Standings, Divisions / The race / League / Charts**, with points percentage, regulation wins, last ten, and the
+- [x] **Standings, Divisions / The race / League / Charts**, with points percentage, regulation wins, last ten, and the
   teams list (rating, best scorer, who runs it, take over).
-- [ ] **Schedule, Month / List / Whole league / Playoffs**, and watching a game live with shots, play by play and box score.
-- [ ] **Players, Skaters / Goalies / Rookies / Prospects / Teams / Awards**, with filters, seasons and search.
-- [ ] **News, All / My team / Inbox / History / The summer**, with every move around the league.
+- [x] **Schedule, Month / List / Whole league / Playoffs**, and watching a game live with shots, play by play and box score.
+- [x] **Players, Skaters / Goalies / Rookies / Prospects / Teams / Awards**, with filters, seasons and search.
+- [x] **News, All / My team / Inbox / History / The summer**, with every move around the league.
 - [ ] **Trades, The deal / Offers / Who wants what / Shop a player**: value of each man and of each side, salary kept,
   cap room and strength before and after, trade block, trades around the league.
 - [ ] **Free agents, Overview / Ratings / Size and traits / Restricted / Waivers / Your own**: last season's stats, what he
@@ -68,4 +68,4 @@ One scale for quality, five colours:
 - [ ] **Draft, The board / My list / Watching / Taken / Scouts**: size, league, grade, how sure, central ranking and the
   change in it; scouts' strengths, trips and hires; the fantasy draft.
 - [ ] **Settings, This league**: the sliders, playing your own games, deadline, a copy of the save, deleting it.
-- [ ] **After a game**: goals, team numbers, both line-ups, penalties, three stars.
+- [x] **After a game**: goals, team numbers, both line-ups, penalties, three stars.

@@ -465,7 +465,13 @@ namespace HockeyGM.Season
                     {
                         var p = Copy(_progress!);
                         var (season, phase) = (_league.Season, _league.Phase);
-                        if (phase == "offseason") p.Phases.Add(Offseason.Step(_league, true, _clock()).To);
+                        if (phase == "offseason")
+                        {
+                            // (The re-signing week and free agency take many days: each is news only once.)
+                            var stage = _league.Offseason?.Stage;
+                            var to = Offseason.Step(_league, true, _clock()).To;
+                            if (to != stage) p.Phases.Add(to);
+                        }
                         else
                         {
                             var day = LeagueYear.Days(_league, 1);

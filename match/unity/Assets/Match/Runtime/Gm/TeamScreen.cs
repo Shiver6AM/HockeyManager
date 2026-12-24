@@ -100,15 +100,7 @@ namespace HockeyGM.Game.Gm
         {
             var page = into.Box("two-sheets");
             var sheet = page.Box("roster");
-            var bar = sheet.Box("roster-bar");
-            if (Device.Pad) bar.Cap(PadKeys.LT);
-            for (var i = 0; i < Views.Length; i++)
-            {
-                var k = i;
-                bar.Press(Views[i], () => Show(k), "view" + (i == _view ? " on" : "")).focusable = !Device.Pad;
-            }
-            if (Device.Pad) bar.Cap(PadKeys.RT);
-            bar.Box("apart");
+            var bar = sheet.Views(Views, _view, Show);
             if (!Team.Mine && Frame.Overview!.MyTeam == null) bar.Press("Manage this team", () => Frame.Do(Frame.League.ClaimTeam(Id), () => Frame.Tab("Home")), "solid first");
             _sort = null;
             switch (_view)
@@ -366,7 +358,7 @@ namespace HockeyGM.Game.Gm
             var needed = last < 0 ? null : t.InLine[last];
             var behind = needed is double line ? t.Points[last]!.Value - line : (double?)null;
             var most = Scale(t.Points.Concat(t.Average).Concat(t.InLine), 10, 10);
-            Chart("Points", behind is not double b ? "Against the league's average." : b == 0 ? "Level with the last play-off spot's pace." : $"{Words.N(Math.Abs(b))} {(b > 0 ? "ahead of" : "behind")} the last play-off spot's pace.", 0, most.Hi, most.Step, Words.N,
+            Chart("Points", behind is not double b ? "Against the league's average." : b == 0 ? "Level with the last playoff spot's pace." : $"{Words.N(Math.Abs(b))} {(b > 0 ? "ahead of" : "behind")} the last playoff spot's pace.", 0, most.Hi, most.Step, Words.N,
                 new ChartLine { Name = "Average", At = t.Average, Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = "Last one in", At = t.InLine, Colour = Yellow, Dashed = true, Thick = 3 },
                 new ChartLine { Name = $"{(Team.Mine ? "You" : Team.Team.Abbr)}, {Words.N(points)}", At = t.Points, Colour = White });
             var goals = Scale(t.For.Concat(t.Against), 4, 1);

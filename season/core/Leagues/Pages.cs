@@ -12,6 +12,8 @@ namespace HockeyGM.Season
     {
         public string Id = "", Name = "", LastName = "", Pos = "";
         public string? TeamId;
+        /// <summary>He has retired, so there's no page about him.</summary>
+        public bool Gone;
     }
 
     /// <summary>A skater's numbers for a season.</summary>
@@ -387,7 +389,7 @@ namespace HockeyGM.Season
         internal static PlayerRef Named(League league, string id)
         {
             if (league.Players.TryGet(id, out var p)) return new PlayerRef { Id = id, Name = $"{p.FirstName} {p.LastName}", LastName = p.LastName, Pos = p.Pos, TeamId = p.TeamId ?? p.ProspectOf };
-            return new PlayerRef { Id = id, Name = league.Retired != null && league.Retired.TryGet(id, out var r) ? r.Name : id };
+            return new PlayerRef { Id = id, Gone = true, Name = league.Retired != null && league.Retired.TryGet(id, out var r) ? r.Name : id };
         }
     }
 

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HockeyGM.Match.View;
 using HockeyGM.Season;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -38,7 +39,7 @@ namespace HockeyGM.Game.Gm
         internal abstract Task Ask(ILeague league);
         internal abstract void Take(Task asked);
         /// <summary>The league has answered: before that there's nothing to draw.</summary>
-        internal abstract bool Has { get; }
+        public abstract bool Has { get; }
         internal abstract void Draw(VisualElement into);
         /// <summary>It has several views, which the triggers go through.</summary>
         public virtual bool Turns => false;
@@ -51,6 +52,11 @@ namespace HockeyGM.Game.Gm
         /// <summary>The shoulder buttons go from one to the next of something on it, not from section to section: "Next player".</summary>
         public virtual string? Steps => null;
         public virtual void Step(int by) { }
+        /// <summary>What X does on it, in place of the inbox: "Other conference". And doing it.</summary>
+        public virtual string? Option => null;
+        public virtual void Opt() { }
+        /// <summary>It moves by itself: once a frame, while nothing is being asked for.</summary>
+        internal virtual void Tick(float dt) { }
         /// <summary>What A does on it.</summary>
         public virtual string Press => "Select";
         /// <summary>What B does on it, if it isn't to leave it; and doing it.</summary>
@@ -58,10 +64,48 @@ namespace HockeyGM.Game.Gm
         public virtual void Out() { }
     }
 
+    internal static class Bars
+    {
+        /// <summary>The views of a page along the top of its sheet, with the one that's open lit. What else goes up there is added to it, at the right.</summary>
+        public static VisualElement Views(this VisualElement sheet, IReadOnlyList<string> views, int now, Action<int> show)
+        {
+            var bar = sheet.Box("roster-bar");
+            if (Device.Pad) bar.Cap(PadKeys.LT);
+            for (var i = 0; i < views.Count; i++)
+            {
+                var k = i;
+                bar.Press(views[i], () => show(k), "view" + (i == now ? " on" : "")).focusable = !Device.Pad;
+            }
+            if (Device.Pad) bar.Cap(PadKeys.RT);
+            bar.Box("apart");
+            return bar;
+        }
+
+        /// <summary>What X does, on the bar: a button with a mouse.</summary>
+        public static void Option(this VisualElement bar, string words, Action act)
+        {
+            if (Device.Pad)
+            {
+                bar.Cap(PadKeys.X);
+                bar.Text(words, "bar-words");
+            }
+            else bar.Press(words, act, "solid").name = "option";
+        }
+
+        /// <summary>Going one way or the other through something, on the bar: the right stick does it.</summary>
+        public static void Through(this VisualElement bar, string words, Action<int> go)
+        {
+            if (Device.Pad) bar.Text(Device.Sony ? "R" : "RS", "cap");
+            else bar.Press("‹", () => go(-1), "solid step").name = "before";
+            bar.Text(words, "bar-words strong");
+            if (!Device.Pad) bar.Press("›", () => go(1), "solid step").name = "after";
+        }
+    }
+
     public abstract class LeaguePage<T> : LeaguePage where T : class
     {
         protected T Data = null!;
-        internal override bool Has => Data != null;
+        public override bool Has => Data != null;
         protected abstract Task<T> Read(ILeague league);
         internal override Task Ask(ILeague league) => Read(league);
         internal override void Take(Task asked) => Data = ((Task<T>)asked).Result;

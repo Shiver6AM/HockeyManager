@@ -125,7 +125,7 @@ namespace HockeyGM.Game.Gm
                 var p = of(x);
                 if (logo) Crest(cell, p.Team);
                 cell.Text(p.Name, "cell-name");
-                if (p.Injury != null) cell.Add(new Label(Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
+                if (p.Injury != null) cell.Add(new Label(width < 240 && !p.DayToDay ? "Hurt" : Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
                 if (p.OnWaivers) cell.Text("On waivers", "cell-note");
             },
         };
@@ -143,6 +143,18 @@ namespace HockeyGM.Game.Gm
             {
                 if (of(x) is { } t) cell.Logo(t, "crest-row");
                 cell.Text(of(x)?.City ?? none, "cell-plain");
+            },
+        };
+
+        /// <summary>A column about something a row has, for rows that may not have one: those come last and are left empty.</summary>
+        public static Column<T> Over<T, TOf>(Column<TOf> c, Func<T, TOf?> of) where TOf : class => new Column<T>
+        {
+            Title = c.Title, Heading = c.Heading, Help = c.Help, Width = c.Width, Left = c.Left, Tags = c.Tags, Spare = c.Spare,
+            Text = x => of(x) is { } o ? c.Text(o) : "", By = c.By == null ? null : x => of(x) is { } o ? c.By(o) : None, ByName = c.ByName == null ? null : x => of(x) is { } o ? c.ByName(o) : "~",
+            Class = c.Class == null ? null : x => of(x) is { } o ? c.Class(o) : "",
+            Draw = c.Draw == null ? null : (cell, x) =>
+            {
+                if (of(x) is { } o) c.Draw(cell, o);
             },
         };
 

@@ -29,10 +29,10 @@ namespace HockeyGM.Game.Gm
             ("Team", "My team", v => new TeamScreen(v.Overview!.MyTeam!.Id)),
             ("Team", "Lineup", null),
             ("Team", "Staff", null),
-            ("League", "Standings", null),
-            ("League", "Schedule", null),
-            ("League", "Players", null),
-            ("League", "News", null),
+            ("League", "Standings", _ => new StandingsScreen()),
+            ("League", "Schedule", _ => new ScheduleScreen()),
+            ("League", "Players", _ => new PlayersScreen()),
+            ("League", "News", _ => new NewsScreen()),
             ("Moves", "Trades", null),
             ("Moves", "Free agents", null),
             ("Moves", "Draft", null),
@@ -58,7 +58,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>The two teams' best men, for a page about their game.</summary>
         internal readonly Faceoff Faceoff = new Faceoff();
         private readonly Portraits _faces = new Portraits(320), _large = new Portraits(720);
-        private (VisualElement On, Portraits.Sitter Who, Portraits By)? _portrait;
+        private readonly List<(VisualElement On, Portraits.Sitter Who, Portraits By)> _portraits = new List<(VisualElement, Portraits.Sitter, Portraits)>();
         private LookEditor? _looks;
         private string _footed = "";
 
@@ -253,6 +253,7 @@ namespace HockeyGM.Game.Gm
                 return;
             }
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
+            else if (pad.buttonWest.wasPressedThisFrame && Over == "" && Page.Option != null && Page.Has) Page.Opt();
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
             else if (pad.selectButton.wasPressedThisFrame) Ask();
@@ -275,7 +276,7 @@ namespace HockeyGM.Game.Gm
         private void Foot()
         {
             var (o, running) = (Overview, _shown is { Running: true });
-            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
             if (what == _footed) return;
             _footed = what;
             foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
@@ -307,7 +308,7 @@ namespace HockeyGM.Game.Gm
                 }
                 _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
-                _hints.Hint(PadKeys.X, news);
+                _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
                 _hints.Hint(PadKeys.Select, "Search");
             }
             _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
@@ -329,6 +330,7 @@ namespace HockeyGM.Game.Gm
             if (Faceoff.Step()) Backdrop();
             Foot();
             _looks?.Tick(dt);
+            if (Page.Has && Over == "") Page.Tick(dt);
             if (_looks == null && (_faces.Step() | _large.Step())) Portray();
             // (Asked of the mouse itself: a button being pressed keeps the release of it from everything round it.)
             _held = Mouse.current is { } mouse && mouse.leftButton.isPressed ? 3 : Math.Max(0, _held - 1);
@@ -635,6 +637,9 @@ namespace HockeyGM.Game.Gm
         /// <param name="beside">The players to go through from there, in order.</param>
         public void OpenPlayer(string id, IReadOnlyList<string>? beside = null) => Go(new PlayerScreen(id, beside ?? new[] { id }));
 
+        /// <summary>A game: how it went, or who's playing.</summary>
+        public void OpenGame(double id) => Go(new GameScreen(id));
+
         /// <summary>From one player's page to another's: Back still goes to where the first was opened.</summary>
         internal void Swap(LeaguePage page) => Turn(page);
 
@@ -733,7 +738,8 @@ namespace HockeyGM.Game.Gm
         internal void Portrait(VisualElement on, PlayerInfo p, bool large = false)
         {
             var by = large ? _large : _faces;
-            _portrait = (on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = large ? 1.15f : 1.75f, Turn = 20 }, by);
+            _portraits.RemoveAll(x => x.On == on || x.On.panel == null);
+            _portraits.Add((on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = large ? 1.15f : 1.75f, Turn = 20 }, by));
             _faces.Drop();
             _large.Drop();
             Portray();
@@ -741,9 +747,12 @@ namespace HockeyGM.Game.Gm
 
         private void Portray()
         {
-            if (_portrait is not { } p || p.By.Of(p.Who) is not { } picture) return;
-            p.On.style.backgroundImage = Background.FromRenderTexture(picture);
-            p.On.AddToClassList("there");
+            foreach (var p in _portraits)
+            {
+                if (p.By.Of(p.Who) is not { } picture) continue;
+                p.On.style.backgroundImage = Background.FromRenderTexture(picture);
+                p.On.AddToClassList("there");
+            }
         }
 
         internal void OpenLook(PlayerInfo p)

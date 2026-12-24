@@ -61,6 +61,8 @@ namespace HockeyGM.Season
         /// <summary>His place in his team's scoring. 0 if he has none.</summary>
         public int TeamRank;
         public bool CanExtend, CanSend, CanCallUp, CanSign, CanRelease;
+        /// <summary>He can still be drafted, so he can go on the list of those to watch; and whether he's on it.</summary>
+        public bool CanWatch, Watched;
         /// <summary>Why he can go down without waivers; null if he'd have to clear them.</summary>
         public string? Exempt;
 
@@ -118,6 +120,8 @@ namespace HockeyGM.Season
                     page.Games.Add(game);
                 }
             }
+            page.CanWatch = viewer != null && p.TeamId == null && p.ProspectOf == null && Scouting.IsDraftClass(p);
+            page.Watched = page.CanWatch && viewer!.Watchlist?.Contains(p.Id) == true;
             if (!page.Mine) return page;
             var interest = Negotiation.InterestIn(league, p, viewer!);
             page.Interest = interest.Label;

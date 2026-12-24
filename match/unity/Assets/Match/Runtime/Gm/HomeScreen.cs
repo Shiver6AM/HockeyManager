@@ -97,6 +97,7 @@ namespace HockeyGM.Game.Gm
             string Goalie(SideInfo side) => side.Goalie is not { } p ? "–" : p.GoalieStats?.SavePct is double pct ? $"{p.LastName}, {Words.Pct(pct)}" : p.LastName;
             Row("In goal", Goalie(Data.Us), Goalie(Data.Them!));
             page.Press("Sim it", () => Frame.Advance(AdvanceTarget.For(1)), "solid tall first");
+            page.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
             page.Press("Back to the room", Out, "solid tall quiet");
         }
 
@@ -141,18 +142,18 @@ namespace HockeyGM.Game.Gm
             if (others.Count > 0)
             {
                 right.Text(Data.Today.Count > others.Count ? "Also tonight" : "Tonight", "home-head leads");
-                foreach (var g in others.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} at {g.Home.City}", "", "", null);
+                foreach (var g in others.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} at {g.Home.City}", "", "", () => Frame.OpenGame(g.Id));
                 if (others.Count > 3) right.Text($"and {others.Count - 3} more", "home-words");
             }
             if (Data.Results.Count > 0 && Data.ResultsDay is double day)
             {
                 right.Text(day == o.Day - 1 ? "Last night" : o.Phase == "offseason" ? "The last game" : Words.Date(o.Season, day), "home-head" + (others.Count == 0 ? " leads" : ""));
-                foreach (var g in Data.Results.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} {Words.N(g.AwayScore)}, {g.Home.City} {Words.N(g.HomeScore)}", g.Shootout ? "SO" : g.Overtime ? "OT" : "", "", null);
+                foreach (var g in Data.Results.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} {Words.N(g.AwayScore)}, {g.Home.City} {Words.N(g.HomeScore)}", g.Shootout ? "SO" : g.Overtime ? "OT" : "", "", () => Frame.OpenGame(g.Id));
                 if (Data.Results.Count > 3) right.Text($"and {Data.Results.Count - 3} more", "home-words");
             }
             if (Data.Scorers.Count > 0)
             {
-                right.Text(o.Phase == "playoffs" ? "Points in the play-offs" : "Points", "home-head");
+                right.Text(o.Phase == "playoffs" ? "Points in the playoffs" : "Points", "home-head");
                 var all = Data.Scorers.Select(s => s.Player.Id).ToList();
                 foreach (var s in Data.Scorers.Take(5))
                 {
