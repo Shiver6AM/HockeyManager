@@ -96,7 +96,8 @@ export const TARGETS: Target[] = [
   // Also volatile in real life: 64, 69 and 52 over 2022-25.
   { label: 'Goals leader', nhl: 62, tol: 10, fmt: f1, get: (m) => mean(m.topGoals) },
   { label: 'Assists leader', nhl: 91, tol: 12, fmt: f1, get: (m) => mean(m.topAssists) },
-  { label: '100-point players', nhl: 6, tol: 3, fmt: f1, get: (m) => mean(m.top100Pts) },
+  // 11, 9 and 6 over 2022-25.
+  { label: '100-point players', nhl: 8.7, tol: 3, fmt: f1, get: (m) => mean(m.top100Pts) },
   { label: 'Top defenseman TOI (min)', nhl: 25.5, tol: 1.5, fmt: f1, get: (m) => mean(m.topDToi) },
   { label: 'Top forward TOI (min)', nhl: 22, tol: 1.5, fmt: f1, get: (m) => mean(m.topFToi) },
   { label: 'Shutouts leader', nhl: 7, tol: 3, fmt: f1, get: (m) => mean(m.topShutouts) },
