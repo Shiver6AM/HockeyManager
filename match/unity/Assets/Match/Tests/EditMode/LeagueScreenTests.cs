@@ -183,7 +183,7 @@ namespace HockeyGM.Game.Tests
             Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
             Press(Find("Cancel"));
             _ui.Screens.Escape();
-            yield return Until(() => Season.Page is TeamScreen && Words("who-name") != "", "back to the team, with somebody beside the table");
+            yield return Until(() => Season.Page is TeamScreen && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 1 && Words("who-name") != "", "back to the team, with somebody beside the table");
             var second = _ui.Root.Query<Button>(className: "data-row").ToList()[1];
             Press(second);
             Assert.That(Season.Page, Is.InstanceOf<TeamScreen>(), "choosing him only shows him beside the table");

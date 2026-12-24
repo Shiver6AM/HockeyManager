@@ -60,7 +60,7 @@ namespace HockeyGM.Game.Gm
         }
 
         /// <summary>A position in full: "left wing".</summary>
-        public static string Position(string pos) => pos switch { "C" => "centre", "LW" => "left wing", "RW" => "right wing", "D" => "defence", "G" => "goalie", _ => pos };
+        public static string Position(string pos) => pos switch { "C" => "center", "LW" => "left wing", "RW" => "right wing", "D" => "defense", "G" => "goalie", _ => pos };
 
         public static string First(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
@@ -103,9 +103,9 @@ namespace HockeyGM.Game.Gm
         public static string Out(PlayerInfo p) => p.DayToDay ? "Day to day" : p.DaysOut == 1 ? "Out 1 day" : $"Out {N(p.DaysOut)} days";
 
         /// <summary>Over a column, where there isn't room for more.</summary>
-        public static readonly string[] SkaterHeads = { "Skating", "Shot", "Passing", "Hands", "Offence", "Defence", "Checking", "Faceoffs", "Discipline", "Stamina" };
+        public static readonly string[] SkaterHeads = { "Skating", "Shot", "Passing", "Hands", "Offense", "Defense", "Checking", "Faceoffs", "Discipline", "Stamina" };
         public static readonly string[] SkaterLong = { "Skating", "Shooting", "Passing", "Puck handling", "Offensive sense", "Defensive sense", "Checking", "Faceoffs", "Discipline", "Endurance" };
-        public static readonly string[] Roles = { "Net front", "Slot", "Half wall", "One-timer", "Point", "Forecheck", "Transition", "Killing, forward", "Killing, defence", "Shootout" };
+        public static readonly string[] Roles = { "Net front", "Slot", "Half wall", "One-timer", "Point", "Forecheck", "Transition", "Killing, forward", "Killing, defense", "Shootout" };
         public static readonly string[] GoalieHeads = { "Reflexes", "Position", "Rebounds", "Mental" };
         public static readonly string[] GoalieLong = { "Reflexes", "Positioning", "Rebound control", "Mental game" };
     }

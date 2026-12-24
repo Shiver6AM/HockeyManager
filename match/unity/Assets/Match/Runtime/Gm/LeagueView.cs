@@ -593,7 +593,9 @@ namespace HockeyGM.Game.Gm
                 e.StopPropagation();
                 Shut();
             });
-            return _panel = _over.Add(new VisualElement(), classes);
+            // (Centred by its box, so it stays in the middle as it fills up.)
+            var into = what == "ask" ? _over.Box("ask-box") : _over;
+            return _panel = into.Add(new VisualElement(), classes);
         }
 
         private string? _from;

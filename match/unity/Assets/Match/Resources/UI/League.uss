@@ -228,7 +228,7 @@
 .gm .home { flex-direction: row; }
 .gm .home-column { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: 30px; overflow: hidden; }
 .gm .home-column.last { margin-right: 0; }
-.gm .home-head.top { margin-top: 0; }
+.gm .home-head.leads { margin-top: 0; }
 .gm .home-warning { flex-direction: column; align-items: flex-start; margin: 0 0 20px 0; padding: 12px 16px; border-width: 0; border-radius: 6px; background-color: #42372B; }
 .gm .home-warning:hover, .gm .home-warning:focus { background-color: #5A4A37; }
 .gm .home-warning .strong { font-size: 24px; white-space: normal; -unity-text-align: middle-left; }
@@ -267,9 +267,9 @@
 .gm .roster-bar .cap { margin: 0 14px 0 2px; }
 .gm .view { font-size: 27px; height: 42px; margin: 0 4px; padding: 0 14px; border-width: 0; border-radius: 6px; background-color: rgba(0, 0, 0, 0); color: #CDD3DA; -unity-text-align: middle-center; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
 .gm .view:hover { color: #FFFFFF; background-color: #2C3239; }
-.gm .view:focus { background-color: #3A424D; color: #FFFFFF; }
+.gm .view:focus { background-color: #2C3239; color: #FFFFFF; }
 .gm .view.on { color: #FFFFFF; background-color: #3A424D; }
-.gm .view.on:focus { color: #FFFFFF; }
+.gm .view.on:focus { color: #FFFFFF; background-color: #3A424D; }
 .gm .roster-bar .solid { height: 40px; margin-right: 10px; font-size: 23px; padding: 0 18px; }
 .gm .roster > .dim { margin: 12px 20px; }
 .gm .pick { flex-direction: row; flex-wrap: wrap; }
@@ -334,7 +334,8 @@
 .gm .man-column.last { margin-right: 0; }
 
 /* A question first, or an offer to make */
-.gm .ask { position: absolute; left: 50%; top: 46%; translate: -50% -50%; width: 860px; padding: 28px 32px 26px 32px; border-radius: 10px; background-color: #242A31; }
+.gm .ask-box { position: absolute; left: 240px; right: 0; top: 0; bottom: 50px; align-items: center; justify-content: center; }
+.gm .ask { width: 860px; max-height: 96%; flex-shrink: 1; padding: 28px 32px 26px 32px; border-radius: 10px; background-color: #242A31; }
 .gm .ask-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 40px; color: #EDEFF2; margin-bottom: 6px; white-space: normal; }
 .gm .ask-words { font-size: 25px; color: #CDD3DA; white-space: normal; margin-bottom: 18px; }
 .gm .ask-answer { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 25px; color: #EDEFF2; white-space: normal; margin: 20px 0 10px 0; }
@@ -401,7 +402,7 @@
 .looks-swatch { width: 56px; height: 44px; margin: 0 8px 8px 0; padding: 0; border-width: 3px; border-color: rgba(0, 0, 0, 0); border-radius: 0; }
 .looks-swatches.large .looks-swatch { width: 100px; height: 78px; }
 .looks-swatch:hover { border-color: #6E7782; }
-.looks-swatch.on { border-color: #F59078; }
+.looks-swatch.on { border-color: #F0DC64; }
 .looks-swatch:focus { border-color: #EDEFF2; scale: 1.12 1.12; }
 .looks-two { flex-direction: row; margin-bottom: 6px; }
 .looks-one { flex-grow: 1; flex-basis: 0; height: 78px; margin: 0 10px 0 0; padding: 8px 16px; border-width: 0; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: rgba(162, 170, 181, 0.08); align-items: flex-start; }
@@ -431,4 +432,4 @@
 .dial-number { width: 84px; font-size: 24px; color: #EDEFF2; -unity-text-align: middle-right; }
 .dial:hover { background-color: rgba(162, 170, 181, 0.08); }
 .dial:focus { background-color: rgba(162, 170, 181, 0.2); }
-.dial:focus .dial-knob, .dial:focus .dial-fill { background-color: #F59078; }
+.dial:focus .dial-knob, .dial:focus .dial-fill { background-color: #F0DC64; }

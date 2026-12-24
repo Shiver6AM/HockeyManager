@@ -140,13 +140,13 @@ namespace HockeyGM.Game.Gm
             var others = Data.Today.Where(g => !g.Has(mine)).ToList();
             if (others.Count > 0)
             {
-                right.Text(Data.Today.Count > others.Count ? "Also tonight" : "Tonight", "home-head top");
+                right.Text(Data.Today.Count > others.Count ? "Also tonight" : "Tonight", "home-head leads");
                 foreach (var g in others.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} at {g.Home.City}", "", "", null);
                 if (others.Count > 3) right.Text($"and {others.Count - 3} more", "home-words");
             }
             if (Data.Results.Count > 0 && Data.ResultsDay is double day)
             {
-                right.Text(day == o.Day - 1 ? "Last night" : o.Phase == "offseason" ? "The last game" : Words.Date(o.Season, day), "home-head" + (others.Count == 0 ? " top" : ""));
+                right.Text(day == o.Day - 1 ? "Last night" : o.Phase == "offseason" ? "The last game" : Words.Date(o.Season, day), "home-head" + (others.Count == 0 ? " leads" : ""));
                 foreach (var g in Data.Results.Take(3)) Line(right, $"game {Words.N(g.Id)}", $"{g.Away.City} {Words.N(g.AwayScore)}, {g.Home.City} {Words.N(g.HomeScore)}", g.Shootout ? "SO" : g.Overtime ? "OT" : "", "", null);
                 if (Data.Results.Count > 3) right.Text($"and {Data.Results.Count - 3} more", "home-words");
             }
