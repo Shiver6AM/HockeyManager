@@ -39,6 +39,114 @@ namespace HockeyGM.Match.Design
             while (Math.Max(_levels[^1].W, _levels[^1].H) > 1) _levels.Add(Half(_levels[^1]));
         }
 
+        private Outline? _shape;
+
+        /// <summary>
+        /// The outline of what there is to see in it, in the layers' box, so that an edge or a shadow goes round the picture and
+        /// not round its frame. Specks are left out.
+        /// </summary>
+        public Outline Shape => _shape ??= Trace();
+
+        private Outline Trace()
+        {
+            const int fine = 160, most = 48;
+            const double speck = 6;
+            var k = Math.Min(1, (double)fine / Math.Max(W, H));
+            int w = Math.Max(1, (int)Math.Round(W * k)), h = Math.Max(1, (int)Math.Round(H * k));
+            var solid = new bool[w + 2, h + 2]; // (with an empty row all round)
+            for (var y = 0; y < h; y++)
+                for (var x = 0; x < w; x++) solid[x + 1, y + 1] = At((x + 0.5) / w * 100, (y + 0.5) / h * 100, 100.0 / Math.Max(w, h)).A >= 0.4;
+            // The sides between solid and empty, each with the solid on its right: right, down, left, up, by the corner it leaves from.
+            var ways = new int[w + 3, h + 3];
+            for (var y = 1; y <= h; y++)
+                for (var x = 1; x <= w; x++)
+                {
+                    if (!solid[x, y]) continue;
+                    if (!solid[x, y - 1]) ways[x, y] |= 1;
+                    if (!solid[x + 1, y]) ways[x + 1, y] |= 2;
+                    if (!solid[x, y + 1]) ways[x + 1, y + 1] |= 4;
+                    if (!solid[x - 1, y]) ways[x, y + 1] |= 8;
+                }
+            var rings = new List<(double Area, List<(double X, double Y)> Ring)>();
+            for (var y = 1; y <= h + 1; y++)
+                for (var x = 1; x <= w + 1; x++)
+                    while (ways[x, y] != 0)
+                    {
+                        var way = 0;
+                        while ((ways[x, y] & (1 << way)) == 0) way++;
+                        var ring = new List<(double X, double Y)>();
+                        var area = 0.0;
+                        var (px, py) = (x, y);
+                        while (true)
+                        {
+                            ways[px, py] &= ~(1 << way);
+                            int qx = px + (way == 0 ? 1 : way == 2 ? -1 : 0), qy = py + (way == 1 ? 1 : way == 3 ? -1 : 0);
+                            ring.Add(((px + qx) / 2.0 - 1, (py + qy) / 2.0 - 1)); // the middle of each side: that rounds the steps off
+                            area += (px * qy - qx * py) / 2.0;
+                            (px, py) = (qx, qy);
+                            // Where two pieces touch at a corner, keep to this one.
+                            if ((ways[px, py] & (1 << ((way + 1) % 4))) != 0) way = (way + 1) % 4;
+                            else if ((ways[px, py] & (1 << way)) == 0)
+                            {
+                                if ((ways[px, py] & (1 << ((way + 3) % 4))) == 0) break; // back where it began
+                                way = (way + 3) % 4;
+                            }
+                        }
+                        if (Math.Abs(area) >= speck) rings.Add((Math.Abs(area), ring));
+                    }
+            if (rings.Count == 0) return Outline.Parse("M0 0L100 0L100 100L0 100Z");
+            rings.Sort((a, b) => b.Area.CompareTo(a.Area));
+            var o = new Outline();
+            foreach (var (_, ring) in rings.GetRange(0, Math.Min(most, rings.Count)))
+            {
+                var from = 'M';
+                foreach (var (x, y) in Plainer(ring))
+                {
+                    o.Commands.Add(from);
+                    o.Points.Add(x * 100 / w);
+                    o.Points.Add(y * 100 / h);
+                    from = 'L';
+                }
+                o.Commands.Add('Z');
+            }
+            return o;
+        }
+
+        /// <summary>A ring without the points it's as good as straight through.</summary>
+        private static List<(double X, double Y)> Plainer(List<(double X, double Y)> ring)
+        {
+            var keep = new bool[ring.Count];
+            var far = 0;
+            double Off(int i, int a, int b)
+            {
+                double dx = ring[b].X - ring[a].X, dy = ring[b].Y - ring[a].Y, x = ring[i].X - ring[a].X, y = ring[i].Y - ring[a].Y;
+                var t = dx * dx + dy * dy < 1e-9 ? 0 : Math.Max(0, Math.Min(1, (x * dx + y * dy) / (dx * dx + dy * dy)));
+                return Math.Sqrt((x - t * dx) * (x - t * dx) + (y - t * dy) * (y - t * dy));
+            }
+            for (var i = 1; i < ring.Count; i++)
+                if (Off(i, 0, 0) > Off(far, 0, 0)) far = i;
+            ring.Add(ring[0]);
+            keep[0] = keep[far] = true;
+            var left = new Stack<(int A, int B)>();
+            left.Push((0, far));
+            left.Push((far, ring.Count - 1));
+            while (left.Count > 0)
+            {
+                var (a, b) = left.Pop();
+                var (worst, at) = (0.4, -1);
+                for (var i = a + 1; i < b; i++)
+                    if (Off(i, a, b) is var off && off > worst) (worst, at) = (off, i);
+                if (at < 0) continue;
+                keep[at] = true;
+                left.Push((a, at));
+                left.Push((at, b));
+            }
+            var to = new List<(double X, double Y)>();
+            for (var i = 0; i < keep.Length; i++)
+                if (keep[i]) to.Add(ring[i]);
+            return to;
+        }
+
         /// <summary>Whether a layer's shape names a picture (which may not be on this computer).</summary>
         public static bool Names(string shape)
         {

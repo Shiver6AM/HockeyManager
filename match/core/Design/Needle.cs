@@ -52,7 +52,7 @@ namespace HockeyGM.Match.Design
             }
             var flat = Flatten(i.Path);
             // It's as thick as a coin: a little shade lies along the outside of it.
-            to.Add(new DrawItem { Path = i.Path, Line = "#000000", Width = (lined ? i.Width : 0) + 0.24, Opacity = 0.24 });
+            to.Add(new DrawItem { Path = i.Shape ?? i.Path, Line = "#000000", Width = (lined ? i.Width : 0) + 0.24, Opacity = 0.24 });
             // The line lies behind its fill: its own stitches go down before the piece on top of it does.
             if (lined)
             {

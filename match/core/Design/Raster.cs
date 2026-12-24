@@ -150,7 +150,7 @@ namespace HockeyGM.Match.Design
                             var (bx, by) = back.Map((col + 0.5 - ox) / sx, (row + 0.5 - oy) / sy);
                             double solid;
                             (fr, fg, fb, solid) = brush.At(bx, by, step);
-                            af = cf * solid;
+                            af = cf *= solid; // (where it's see-through there's no cloth of its own either)
                         }
                         var under = cl * (1 - af);
                         alpha = af + under;

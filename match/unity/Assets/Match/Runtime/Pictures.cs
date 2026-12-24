@@ -11,14 +11,14 @@ using UnityEngine;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// Pictures people bring in for their mask art. Each is kept as a PNG named after what's in it, in "pictures" beside the
+    /// Pictures people bring in for their logos, jerseys and masks. Each is kept as a PNG named after what's in it, in "pictures" beside the
     /// designs, and a layer says which one it shows. The file it came from isn't needed again.
     /// </summary>
     public static class Pictures
     {
         /// <summary>The biggest files taken: a PNG in megabytes and in pixels a side, and an SVG in megabytes.</summary>
         public const int PngMegabytes = 10, PngSide = 4096, SvgMegabytes = 2;
-        /// <summary>A PNG smaller than this on its longer side will look blurry on a mask.</summary>
+        /// <summary>A PNG smaller than this on its longer side will look blurry.</summary>
         public const int Small = 200;
 
         private static readonly Dictionary<string, Picture?> Known = new Dictionary<string, Picture?>();
@@ -182,7 +182,7 @@ namespace HockeyGM.Game
         public static bool CanChoose => true;
 
         /// <summary>Ask for a PNG or SVG file; null if they think better of it.</summary>
-        public static string? Choose() => Choose("Pictures (PNG, SVG)\0*.png;*.svg\0\0", "Choose a picture for the mask");
+        public static string? Choose(string title) => Choose("Pictures (PNG, SVG)\0*.png;*.svg\0\0", title);
 
         /// <summary>Ask for a file, of the kinds in Windows' own list of them ("Name\0*.a;*.b\0\0").</summary>
         public static string? Choose(string kinds, string title)
@@ -207,7 +207,7 @@ namespace HockeyGM.Game
         }
 #else
         public static bool CanChoose => false;
-        public static string? Choose() => null;
+        public static string? Choose(string title) => null;
         public static string? Choose(string kinds, string title) => null;
 #endif
     }

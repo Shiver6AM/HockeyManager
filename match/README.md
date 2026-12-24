@@ -917,11 +917,12 @@ harder: the scripted person wins 58% of games there, where it was 76%.
 dragging up and down looks at it from above or below. The mask has no chin colour of its own any more: put a shape there. (`chin` stays in the contract, and the website's
 editor and its parked 3D match still paint it.)
 
-**Pictures on the mask:** *Picture* on the mask art page brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
+**Pictures:** *Picture* on a logo's page, on jersey art and on mask art brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
 `core/Design/Svg.cs` reads the SVG itself (shapes, paths, groups, gradients, simple style sheets, reused parts; letters, effects and pictures inside it are left
 out, and the editor says so) and paints it once. See-through margins are trimmed and the picture is kept at up to 1024 pixels as
-`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file. Only masks take
-them, *Copy code* leaves them out, and the website's checks refuse them. The mask is painted 2048 across now.
+`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file.
+`Picture.Shape` is the outline of what's in it, so a crest's edge and its sewn shadow go round the picture and not round its frame.
+*Copy code* leaves pictures out, and the website's checks refuse them. The mask is painted 2048 across now.
 
 ## One hand on the stick (stage 15.7, core 0.16.0)
 

@@ -9,7 +9,7 @@ using Xunit;
 
 namespace HockeyGM.Match.Tests
 {
-    /// <summary>Pictures brought in to the mask art: SVG files painted, PNGs shrunk, and layers that show them.</summary>
+    /// <summary>Pictures brought in to a design: SVG files painted, PNGs shrunk, and layers that show them.</summary>
     public sealed class PictureTests
     {
         private static DesignParts Parts() => DesignParts.Read(File.ReadAllText(Path.Combine(Fixtures.Dir, "..", "unity", "Assets", "Match", "Resources", "Design", "parts.json")));
@@ -160,6 +160,87 @@ namespace HockeyGM.Match.Tests
             Assert.True(red > 0.98 && green < 0.02 && Math.Abs(a - 0.5) < 0.02, $"{red} {green} {a}");
         }
 
+        /// <summary>A red ring on nothing: see-through round it and in the middle.</summary>
+        private static Picture Ring()
+        {
+            var r = new Raster(200, 200);
+            for (var y = 0; y < 200; y++)
+                for (var x = 0; x < 200; x++)
+                    if (Math.Sqrt((x - 99.5) * (x - 99.5) + (y - 99.5) * (y - 99.5)) is >= 50 and <= 100) (r.Pixels[(y * 200 + x) * 4], r.Pixels[(y * 200 + x) * 4 + 3]) = (255, 255);
+            return new Picture(r);
+        }
+
+        [Fact]
+        public void APicturesEdgeGoesRoundWhatsInIt()
+        {
+            var ring = Ring();
+            var r = new Raster(100, 100);
+            var d = new Drawing(100, 100);
+            d.Items.Add(new DrawItem { Path = ring.Shape, Fill = HockeyGM.Match.Design.Paint.Plain("#00ff00") });
+            r.Draw(d, 0, 0, 100, 100);
+            var wrong = 0;
+            for (var y = 0; y < 100; y++)
+                for (var x = 0; x < 100; x++)
+                {
+                    var far = Math.Sqrt((x - 49.5) * (x - 49.5) + (y - 49.5) * (y - 49.5));
+                    if (Math.Abs(far - 25) < 1.5 || Math.Abs(far - 50) < 1.5) continue;
+                    if (r.Pixels[(y * 100 + x) * 4 + 3] > 128 != (far > 25 && far < 50)) wrong++;
+                }
+            Assert.Equal(0, wrong);
+            // A solid one's is its frame, and one that's all specks still has one.
+            var full = new Raster(30, 10);
+            for (var i = 3; i < full.Pixels.Length; i += 4) full.Pixels[i] = 255;
+            Assert.Equal((0, 0, 100, 100), new Picture(full).Shape.Bounds());
+            var specks = new Raster(100, 100);
+            for (var i = 0; i < 10000; i += 7) specks.Pixels[i * 4 + 3] = 255;
+            Assert.False(new Picture(specks).Shape.IsEmpty);
+        }
+
+        [Fact]
+        public void LogosAndJerseysWearPictures()
+        {
+            var parts = Parts();
+            const string id = "0123456789abcdef";
+            var ring = Ring();
+            parts.Pictures = i => i == id ? ring : null;
+            var d = parts.Default("REG", new[] { "#ffffff", "#ffffff" });
+            DesignLayer Layer(double x, double y, double size, string? on = null) => new DesignLayer { Shape = Picture.Prefix + id, X = x, Y = y, W = size, H = size, On = on, Fill = DesignFill.Solid("1") };
+            d.Logo = new List<DesignLayer> { Layer(50, 50, 100) };
+            d.Alt = new List<DesignLayer> { Layer(50, 50, 100) };
+            var j = d.Home.Jersey;
+            (j.Base, j.Sleeves, j.Pattern, j.Yoke, j.Stripes) = (DesignFill.Solid("#ffffff"), DesignFill.Solid("#ffffff"), null, null, new List<DesignStripe>());
+            (j.Crest.Art, j.Crest.Size, j.Crest.Y, j.Crest.Line) = ("logo", 30, 30, new DesignLine { Color = "#0000ff", Width = 1 });
+            j.Shoulders.Art = "none";
+            j.Art = new List<DesignLayer> { Layer(0, 40, 20, "back"), Layer(0, 40, 10, "sleeves") };
+            Assert.Empty(KitCheck.Errors(d, parts));
+            d = ContractJson.ReadDesign(ContractJson.Write(d));
+
+            // Ten pixels to a centimetre, sewn as it is in a game.
+            var kit = new Kit(parts, d, d.Home, "");
+            var body = new Raster((int)(Kit.BodyW * 10), (int)(Kit.BodyH * 10));
+            body.Draw(Needle.Sew(kit.Body()), 0, 0, body.W, body.H);
+            string Body(double x, double y) => At(body, (int)(x * 10), (int)(y * 10));
+            Assert.Equal("ff0000", Body(Kit.Front + 11, 30));
+            Assert.Equal("ffffff", Body(Kit.Front, 30)); // through the middle of the ring
+            Assert.Equal("ffffff", Body(Kit.Front + 14.6, 30 + 14.6)); // the corner of its frame: no box round it
+            Assert.Equal("ffffff", Body(Kit.Front + 15, 30 + 12)); // and no shadow of one
+            Assert.Equal("ff0000", Body(Kit.Back + 7.5, 40));
+            var blue = 0;
+            for (var x = 150; x < 162; x++)
+                if (At(body, (int)(Kit.Front * 10) + x, 300) is var c && Convert.ToInt32(c.Substring(4), 16) > Convert.ToInt32(c.Substring(0, 2), 16) + 60) blue++;
+            Assert.True(blue >= 5, $"the crest's own edge, round the ring ({blue})");
+            var sleeve = new Raster((int)(Kit.SleeveW * 10), (int)(Kit.SleeveH * 10));
+            sleeve.Draw(kit.Sleeve(), 0, 0, sleeve.W, sleeve.H);
+            Assert.Equal("ff0000", At(sleeve, (int)((Kit.SleeveW / 2 + 3.7) * 10), 400));
+
+            // A code for a friend goes without them.
+            var (plain, n) = DesignCode.WithoutPictures(d);
+            Assert.Equal(4, n);
+            Assert.Empty(plain.Logo);
+            Assert.Empty(plain.Alt!);
+            Assert.Empty(plain.Home.Jersey.Art!);
+        }
+
         [Fact]
         public void AMaskWearsItsPicture()
         {
@@ -195,10 +276,7 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(1, n);
             Assert.Empty(plain.Home.Goalie.Mask.Layers!);
             Assert.Single(d.Home.Goalie.Mask.Layers!);
-            // Only a mask takes pictures, and only by an id.
-            d.Logo.Add(LayerBench.Copy(l));
-            Assert.Contains("the shape image", string.Join("; ", KitCheck.Errors(d, parts)));
-            d.Logo.RemoveAt(d.Logo.Count - 1);
+            // A picture is only ever named by an id.
             d.Home.Goalie.Mask.Layers![0].Shape = "image.../../secret.png";
             Assert.Contains("the shape image", string.Join("; ", KitCheck.Errors(d, parts)));
         }
