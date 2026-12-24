@@ -386,18 +386,19 @@ namespace HockeyGM.Game
                 var look = knee ? b : -b;
                 return (Aim(Rest(lower) - Rest(upper), way, look, b), Aim(Rest(end) - Rest(lower), dir * len - way, look, b));
             }
-            float Strain(Vector3 b)
+            // (No need for the whole of it once it comes to more than this.)
+            float Strain(Vector3 b, float room)
             {
                 var (u, l) = Bent(b);
                 var past = Joints.Past(upper, back * u, _along[(int)upper], Goalie);
                 // A man whose hand is down in front of him doesn't have his elbow up over his head.
                 if (!knee && !kept) past += 250 * Mathf.Max(0, dir.y * along + b.y * out_ - Mathf.Max(0.04f, dir.y * len));
-                if (then is Quaternion t) past += 0.7f * Joints.Past(end, Quaternion.Inverse(l) * t * _inside[(int)end], _along[(int)end], Goalie);
+                if (past < room && then is Quaternion t) past += 0.7f * Joints.Past(end, Quaternion.Inverse(l) * t * _inside[(int)end], _along[(int)end], Goalie);
                 return past;
             }
             var limb = end switch { Bone.HandL => 0, Bone.HandR => 1, Bone.FootL => 2, _ => 3 };
             var was = kept ? 0 : _swungWas[limb];
-            var strain = Strain(bend);
+            var strain = Strain(bend, float.MaxValue);
             var at = 0f;
             if (strain > 0.01f && !Boneless)
             {
@@ -408,11 +409,14 @@ namespace HockeyGM.Game
                 {
                     var middle = at;
                     var n = step > 8 ? 20 : 3;
-                    for (var k = -n; k <= n; k++)
+                    // From the middle out, so a good one turns up early: a place so far round that this alone is worse isn't worth a look.
+                    for (var j = 2; j <= 2 * n + 1; j++)
                     {
-                        var by = middle + k * step;
-                        if (k == 0 || Mathf.Abs(by) > 180) continue;
-                        var cost = Strain(Quaternion.AngleAxis(by, dir) * bend) + Far(by);
+                        var by = middle + (j % 2 == 0 ? j / 2 : -(j / 2)) * step;
+                        if (Mathf.Abs(by) > 180) continue;
+                        var far = Far(by);
+                        if (far >= best) continue;
+                        var cost = Strain(Quaternion.AngleAxis(by, dir) * bend, best - far) + far;
                         if (cost < best) (best, at) = (cost, by);
                     }
                 }
