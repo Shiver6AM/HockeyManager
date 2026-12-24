@@ -12,12 +12,13 @@ using HockeyGM.Match.Sim;
 sealed class Hits
 {
     private readonly List<(bool Check, KnockKind Kind, double Force, double Jolt, double Weight, bool Seen, bool Puck, bool Lost)> _knocks = new();
-    private int _hits, _hitterDown, _trips, _nets, _walls, _wallsHard;
+    private int _hits, _hitterDown, _trips, _nets, _walls, _wallsHard, _clashes, _caught, _tangles, _stumbles, _falls, _leaning;
 
-    public static Hits Play(string json, uint k)
+    public static Hits Play(string json, uint k, double? contact = null)
     {
         var setup = ContractJson.ReadSetup(json);
         setup.Seed = setup.Seed * 2654435761u + k * 40503u + 1;
+        setup.Rules.Sliders.Contact = contact;
         var ai = new TeamAI(setup);
         var m = new Match(setup);
         var input = new TickInput();
@@ -47,6 +48,7 @@ sealed class Hits
             }
         }
         (h._trips, h._nets) = (m.Trips, m.NetsOff);
+        (h._clashes, h._caught, h._tangles, h._stumbles, h._falls, h._leaning) = (m.Clashes, m.Caught, m.Tangles, m.LimbStumbles, m.LimbFalls, m.Leaning);
         return h;
     }
 
@@ -56,6 +58,7 @@ sealed class Hits
         var all = games.SelectMany(g => g._knocks).ToList();
         Console.WriteLine($"{n} games. Per game, both teams: {games.Sum(g => g._hits) / n:0.0} hits; the hitter went down himself {games.Sum(g => g._hitterDown) / n:0.00} times");
         Console.WriteLine($"  into the boards {games.Sum(g => g._walls) / n:0.0} times, hard {games.Sum(g => g._wallsHard) / n:0.0}; over a man lying down {games.Sum(g => g._trips) / n:0.00}; nets off {games.Sum(g => g._nets) / n:0.00}");
+        Console.WriteLine($"  sticks that clashed {games.Sum(g => g._clashes) / n:0.0}; legs onto a stick {games.Sum(g => g._caught) / n:0.0}; skates that touched {games.Sum(g => g._tangles) / n:0.0}; off balance from either {games.Sum(g => g._stumbles) / n:0.00}, down {games.Sum(g => g._falls) / n:0.00}; arms on a man {games.Sum(g => g._leaning) / n / 60:0} s");
         foreach (var check in new[] { true, false })
         {
             var some = all.Where(x => x.Check == check).ToList();

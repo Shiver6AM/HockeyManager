@@ -110,6 +110,24 @@ namespace HockeyGM.Game
         }
 
         public static readonly string[] ViewNames = { "Overhead", "Top-down", "Broadcast" };
+        private float _contact = 1;
+
+        /// <summary>
+        /// How much it matters when sticks, arms and legs meet: 0 and they pass through each other, 1 is normal, 2 the most. For
+        /// the games you set up, from the next one on; a league's games are the same for everybody.
+        /// </summary>
+        public float Contact
+        {
+            get => _contact;
+            set
+            {
+                _contact = Mathf.Clamp(value, 0, 2);
+                if (!Application.isPlaying || Hands != null || Prefs.ReadOnly) return;
+                PlayerPrefs.SetFloat("contact", _contact);
+                Prefs.Keep();
+            }
+        }
+
         private static readonly string[] TiltKeys = { "tilt.overhead", "", "tilt.broadcast" };
 
         /// <summary>How far down the camera looks in this view, in degrees. Overhead and Broadcast each keep their own between runs.</summary>
@@ -223,6 +241,7 @@ namespace HockeyGM.Game
             {
                 _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
                 _broadcast.Zoom = Mathf.Clamp(PlayerPrefs.GetFloat("zoom", 1), GameCamera.MinZoom, GameCamera.MaxZoom);
+                _contact = Mathf.Clamp(PlayerPrefs.GetFloat("contact", 1), 0, 2);
                 foreach (var v in new[] { GameView.Overhead, GameView.Broadcast })
                     _broadcast.Tilt(v, PlayerPrefs.GetFloat(TiltKeys[(int)v], _broadcast.Tilt(v)));
             }
@@ -272,6 +291,7 @@ namespace HockeyGM.Game
             if (practice) You = Side.Home;
             setup.ControlledSide = You == Side.Home ? "home" : "away";
             setup.Difficulty = Level;
+            setup.Rules.Sliders.Contact = Math.Round(Contact, 2);
             setup.Rules.PeriodSeconds = PeriodMinutes * 60;
             if (NewSeeds) setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
@@ -550,6 +570,7 @@ namespace HockeyGM.Game
                 {
                     case Sfx.Hit or Sfx.Crash when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
                     case Sfx.Bump when near && (me.Knock.Ticks < 3 || me.WallHit > 0): Rumble.Kick(0.15f + 0.6f * hard, 0.1f + 0.3f * hard, 0.07f + 0.1f * hard); break;
+                    case Sfx.Clash when near && me.Jarred > 0.05: Rumble.Kick(0, 0.15f + 0.5f * hard, 0.06f); break;
                     case Sfx.Block when near: Rumble.Kick(0.4f, 0.3f, 0.14f); break;
                     case Sfx.SlapShot when near: Rumble.Kick(0.25f, 0.6f, 0.12f); break;
                     case Sfx.WristShot when near: Rumble.Kick(0, 0.4f, 0.08f); break;

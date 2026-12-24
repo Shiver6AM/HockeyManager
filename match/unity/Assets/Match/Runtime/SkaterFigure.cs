@@ -137,6 +137,11 @@ namespace HockeyGM.Game
             if (i.Fend is Vector3 man) i.Fend = home * man / _size;
             if (i.Catch is Vector3 puck) i.Catch = home * puck / _size;
             if (i.Offer is Vector3 offer) i.Offer = home * offer / _size;
+            for (var n = 0; n < i.MenCount; n++)
+            {
+                ref var post = ref i.Men![n];
+                (post.Low, post.High, post.Radius) = (home * (post.Low - pos) / _size, home * (post.High - pos) / _size, post.Radius / _size);
+            }
             Motion.Step(i);
             Alive(i, jumped);
 

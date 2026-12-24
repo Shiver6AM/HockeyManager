@@ -100,6 +100,7 @@ switch (args[0])
         {
             var setup = ContractJson.ReadSetup(setups[k % setups.Count]);
             setup.Seed = (uint)(setup.Seed * 2654435761u + (uint)k * 40503u + 1);
+            if (Opt(args, "--contact") is string much) setup.Rules.Sliders.Contact = double.Parse(much, System.Globalization.CultureInfo.InvariantCulture);
             results[k] = Soak.Play(setup);
         });
         var ok = results.Where(r => r.Error == null).ToList();
@@ -181,7 +182,7 @@ switch (args[0])
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
         var rs = new Hits[n];
-        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Hits.Play(setups[k % setups.Count], (uint)k));
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Hits.Play(setups[k % setups.Count], (uint)k, Opt(args, "--contact") is string much ? double.Parse(much, System.Globalization.CultureInfo.InvariantCulture) : (double?)null));
         Hits.Print(rs);
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;

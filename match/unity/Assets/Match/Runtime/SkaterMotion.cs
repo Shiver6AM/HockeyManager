@@ -48,6 +48,9 @@ namespace HockeyGM.Game
         public Vector3? Fend;
         /// <summary>A puck in the air he's putting that hand up to (in his own space).</summary>
         public Vector3? Catch;
+        /// <summary>Other men close by, in his own space: what his arms and feet keep out of.</summary>
+        public Post[]? Men;
+        public int MenCount;
         /// <summary>He's down over the dot for a faceoff.</summary>
         public bool Taking;
         /// <summary>A linesman: no stick, and the puck he's holding out over the dot, if he is.</summary>
@@ -425,6 +428,7 @@ namespace HockeyGM.Game
                 feet[k] = frame * new Vector3(side * legs[k].Side, 0, legs[k].Fore) - shift * 0.45f;
                 // Knocked, he steps out the way he's going, with the foot on that side.
                 if (_sway.sqrMagnitude > 1e-5f) feet[k] += _sway * (Vector3.Dot(feet[k], _sway) > 0 ? 1.9f : 0.5f);
+                feet[k] = Clear(feet[k], i);
                 // However suddenly the move changes, a foot has to get there: no quicker than it comes through in a sprint.
                 if (_feet[k] is Vector3 was) feet[k] = Vector3.MoveTowards(was, feet[k], FootSpeed * Mathf.Max(dt, 1 / 240f));
                 _feet[k] = feet[k];
@@ -630,6 +634,50 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>How far his blade is moved over because somebody's shin, wherever his stride has it, is against the stick.</summary>
+        private Vector3 _aside;
+
+        /// <summary>The core keeps sticks out of where a man stands; a leg out in a stride is a little wide of that, and the stick rides round it.</summary>
+        private static Vector3 Around(Vector3 knob, Vector3 blade, in MotionInput i)
+        {
+            const float Stick = 0.025f, Most = 0.18f;
+            var by = Vector3.zero;
+            for (var n = 0; n < i.MenCount; n++)
+            {
+                var post = i.Men![n];
+                if (!post.Shin) continue;
+                var (deep, at, way) = (0f, 1f, Vector3.zero);
+                for (var k = 6; k <= 16; k++)
+                {
+                    var on = Vector3.Lerp(knob, blade + by, k / 16f);
+                    var off = on - post.Nearest(on);
+                    off.y = 0;
+                    var d = post.Radius + Stick - off.magnitude;
+                    if (d > deep) (deep, at, way) = (d, k / 16f, off.normalized);
+                }
+                by += way * (deep / at);
+            }
+            return Vector3.ClampMagnitude(by, Most);
+        }
+
+        /// <summary>A foot set down beside somebody else's, not in it: skate and shin both. He does half of it; the other man does the rest.</summary>
+        private static Vector3 Clear(Vector3 foot, in MotionInput i)
+        {
+            const float Shin = 0.09f, Up = 0.28f;
+            for (var n = 0; n < i.MenCount; n++)
+            {
+                var post = i.Men![n];
+                if (!post.Shin) continue;
+                var at = foot + Vector3.up * Up;
+                var off = at - post.Nearest(at);
+                off.y = 0;
+                var deep = post.Radius + Shin - off.magnitude;
+                if (deep <= 0) continue;
+                foot += (off.sqrMagnitude > 1e-6f ? off.normalized : Vector3.right) * Mathf.Min(0.12f, 0.6f * deep);
+            }
+            return foot;
+        }
+
         /// <summary>Put a skate on (or over) the ice and bend the leg to it.</summary>
         private void Plant(int k, Vector3 contact, Quaternion foot, Vector3 knee)
         {
@@ -663,6 +711,7 @@ namespace HockeyGM.Game
             var (topArm, topFore, topHand) = top ? (Bone.UpperArmR, Bone.ForearmR, Bone.HandR) : (Bone.UpperArmL, Bone.ForearmL, Bone.HandL);
             var (lowArm, lowFore, lowHand) = top ? (Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
             var topSide = top ? 1f : -1f;
+            foreach (var arm in _arms) arm.KeepOutOf(i.Men, i.MenCount);
             var blade = i.Blade + new Vector3(-_hand * _upper.Blade.x, _upper.Blade.y, _upper.Blade.z);
             var hip = _m.At(Bone.Hips);
             // Waiting for it, the stick is in nearer than the core has it, where both arms are easy; it's out there by the time the puck is.
@@ -670,6 +719,8 @@ namespace HockeyGM.Game
             // Never so near his feet that the stick stands on end, though: his low arm would have to come over the top of it.
             inside *= Mathf.Max(1, Mathf.Min(WaitLeast, new Vector2(blade.x, blade.z).magnitude) / Mathf.Max(0.1f, inside.magnitude));
             blade = Vector3.Lerp(blade, new Vector3(inside.x, blade.y, inside.z), _wait * (1 - _shot));
+            _aside = Vector3.Lerp(_aside, i.MenCount > 0 && _held is Vector3 knob ? Around(knob, blade, i) : Vector3.zero, 1 - Mathf.Exp(-70 * i.Dt));
+            blade += _aside * (1 - _shot);
             blade = Vector3.Lerp(blade, new Vector3(-_hand * _pose.Blade.x, _pose.Blade.y, _pose.Blade.z), _pose.Free * _shot);
             blade.y = Mathf.Max(0, blade.y);
             // Handling it, the blade goes behind the puck to push it one way, then hops over it to bring it back.
@@ -892,6 +943,14 @@ namespace HockeyGM.Game
                 _against = to.normalized * Mathf.Min(0.50f, Mathf.Max(0.30f, to.magnitude - 0.25f)) + Vector3.down * 0.16f;
             }
             var at = shoulder + Vector3.Lerp(easy, _against, _fend);
+            for (var n = 0; n < i.MenCount; n++)
+            {
+                // The hand rests on him, not in him.
+                var post = i.Men![n];
+                if (post.Shin) continue;
+                var off = at - post.Nearest(at);
+                if (off.sqrMagnitude > 1e-6f && off.magnitude < post.Radius + 0.06f) at += off.normalized * (post.Radius + 0.06f - off.magnitude);
+            }
             _loose = _loose == Vector3.zero ? at : Vector3.Lerp(_loose, at, 1 - Mathf.Exp(-16 * i.Dt));
             var free = Mathf.SmoothStep(0, 1, _free);
             var wrist = _free < 0.999f ? Vector3.Lerp(_m.At(hand), _loose, free) + new Vector3(side * 0.10f, 0, 0.06f) * Mathf.Sin(free * Mathf.PI) : _loose;

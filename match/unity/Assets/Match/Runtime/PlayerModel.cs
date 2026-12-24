@@ -239,6 +239,8 @@ namespace HockeyGM.Game
 
         /// <summary>Where a joint is in the rest pose, and where it is now, in his own space.</summary>
         public Vector3 Rest(Bone b) => _rest[(int)b];
+        /// <summary>A joint, in the world.</summary>
+        public Vector3 Where(Bone b) => _bones[(int)b].position;
         public Vector3 At(Bone b) => Root.InverseTransformPoint(_bones[(int)b].position);
         /// <summary>Which way a bone is turned, away from the rest pose (world).</summary>
         public Quaternion Facing(Bone b) => _bones[(int)b].rotation * Quaternion.Inverse(_restTurn[(int)b]);
