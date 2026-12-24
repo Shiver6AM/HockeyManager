@@ -131,6 +131,7 @@ namespace HockeyGM.Game.Gm
                     else Frame.Sure($"Send {P.Name} down?", "He has to clear waivers first, so any team can take him until the next day is played.", "Put him on waivers", Go);
                 });
             if (Data.CanWatch) Add(Data.Watched ? "Stop watching him" : "Watch him", () => Do(league.WatchProspect(Id, !Data.Watched), Data.Watched ? $"{P.Name} is off your list." : $"{P.Name} is on your list for the draft."), true);
+            if (P.Team != null && !Data.Mine && Frame.Overview!.MyTeam != null) Add("Trade for him", () => Frame.Go(TradesScreen.For(league, P.Team.Id, Id)));
             if (P.Team != null && !Data.Mine) Add("His team", () => Frame.OpenTeam(P.Team.Id));
             Add("His look", () => Frame.OpenLook(P));
             if (Data.CanRelease)

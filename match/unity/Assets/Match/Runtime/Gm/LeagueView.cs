@@ -33,7 +33,7 @@ namespace HockeyGM.Game.Gm
             ("League", "Schedule", _ => new ScheduleScreen()),
             ("League", "Players", _ => new PlayersScreen()),
             ("League", "News", _ => new NewsScreen()),
-            ("Moves", "Trades", null),
+            ("Moves", "Trades", _ => new TradesScreen()),
             ("Moves", "Free agents", null),
             ("Moves", "Draft", null),
         };

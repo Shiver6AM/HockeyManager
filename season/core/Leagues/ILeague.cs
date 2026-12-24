@@ -72,6 +72,22 @@ namespace HockeyGM.Season
         Task<List<Pupil>> Pupils(string coachId);
         /// <summary>Who a skills coach works with, each on a skill or "auto"; or let him choose.</summary>
         Task SetCoachPlan(string coachId, bool auto, IReadOnlyList<(string PlayerId, string Skill)> players);
+        /// <summary>Offers and deals, what every team wants, and what the player's own has up.</summary>
+        Task<TradesPage> TradeCenter();
+        /// <summary>Everything the player's team and another could trade.</summary>
+        Task<DealTable> DealTable(string teamId);
+        /// <summary>How a deal looks before it's sent.</summary>
+        Task<DealCheck> CheckDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        /// <summary>The least more of ours that would make them say yes. None if nothing would.</summary>
+        Task<List<AssetRow>> WhatWouldDoIt(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        /// <summary>Offer it. A team the computer runs answers at once: its status says how.</summary>
+        Task<DealRow> OfferDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        Task<DealRow> AnswerDeal(string id, bool accept);
+        Task WithdrawDeal(string id);
+        /// <summary>Tell the league who and what is up for trade, and what's wanted for it.</summary>
+        Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note);
+        /// <summary>Players on other teams, the most valuable first.</summary>
+        Task<List<AssetRow>> TradeTargets(TargetAsk ask);
         /// <summary>Give a prospect his entry-level deal.</summary>
         Task SignProspect(string playerId, bool toFarm);
         /// <summary>Let a man go. What's left of his contract is bought out.</summary>

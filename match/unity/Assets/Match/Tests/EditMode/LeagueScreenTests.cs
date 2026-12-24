@@ -209,13 +209,32 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator SomebodyIsFoundAndADealIsOfferedForHim()
+        {
+            yield return Opened();
+            Season.Tab("Trades");
+            yield return Until(() => Season.Page is TradesScreen && View("Find a player") != null, "the trade center");
+            Press(View("Find a player"));
+            yield return Until(() => View("Find a player")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
+            var row = _ui.Root.Query<Button>(className: "data-row").ToList()[20];
+            var id = row.name;
+            Press(row);
+            yield return Until(() => Find("in " + id) != null && _ui.Root.Q(className: "deal-says") != null, "him in a deal, and what they'd say");
+            Assert.That(Find("send").enabledInHierarchy, Is.EqualTo(!_ui.Root.Q(className: "deal-says").ClassListContains("no")), "it can be sent if it's allowed");
+            Press(Find("in " + id));
+            yield return Until(() => Find("in " + id) == null, "him out of it again");
+            Assert.That(Find("send").enabledInHierarchy, Is.False, "there's nothing to send");
+            Press(Find("Leave league"));
+        }
+
+        [UnityTest]
         public IEnumerator EveryPageAboutTheLeagueShowsSomethingInEveryView()
         {
             yield return Opened();
             foreach (var (tab, page, views) in new (string, Type, string[])[]
             {
                 ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
-                ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views),
+                ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views), ("Trades", typeof(TradesScreen), TradesScreen.Views),
             })
             {
                 Season.Tab(tab);
