@@ -129,10 +129,12 @@ namespace HockeyGM.Game
         }
 
         /// <summary>To the graphics card: rows bottom up, smaller copies for the distance.</summary>
-        public static Texture2D Picture(Raster r, string name, bool repeat = false)
+        public static Texture2D Picture(Raster r, string name, bool repeat = false) => Picture(Flip(r), r.W, r.H, name, repeat);
+
+        internal static Texture2D Picture(byte[] pixels, int w, int h, string name, bool repeat)
         {
-            var t = new Texture2D(r.W, r.H, TextureFormat.RGBA32, true) { name = name, wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
-            Fill(t, Flip(r));
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = name, wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+            Fill(t, pixels);
             return t;
         }
 
@@ -177,6 +179,7 @@ namespace HockeyGM.Game
         private readonly Kit _kit;
         private readonly Raster _back;
         private readonly Texture2D _crest;
+        private readonly bool _live;
         private readonly Dictionary<string, Texture2D> _pictures = new Dictionary<string, Texture2D>();
         private readonly List<(Task<byte[]> Paint, Material Jersey)> _waiting = new List<(Task<byte[]>, Material)>();
         private readonly List<Texture2D> _own = new List<Texture2D>();
@@ -188,25 +191,36 @@ namespace HockeyGM.Game
             /// <summary>The front, close up; and his back and a sleeve, before he has a name and number.</summary>
             public readonly Raster Front = Sewn(CloseSize, CloseSize), Back = Sewn(LettersW, CloseSize);
 
+            /// <summary>Everything the graphics card gets, ready for it: all that's left for the game's own thread is to hand it over.</summary>
+            internal readonly Dictionary<string, (byte[] Pixels, int W, int H)> Sheets = new Dictionary<string, (byte[], int, int)>();
+
             private static Raster Sewn(int w, int h) => new Raster(w, h) { Cloth = new byte[w * h] };
         }
 
-        /// <param name="woven">The jersey and mask if they're painted already (<see cref="Weave"/>).</param>
-        public TeamKit(TeamDesign design, Uniform uniform, string teamName, Woven? woven = null)
+        /// <param name="woven">The uniform if it's painted already (<see cref="Weave"/>).</param>
+        /// <param name="live">For somebody changing it as he watches: it isn't squeezed to save memory, which takes the time of several frames.</param>
+        public TeamKit(TeamDesign design, Uniform uniform, string teamName, Woven? woven = null, bool live = false)
         {
+            _live = live;
             (Design, Uniform) = (design, uniform);
             _kit = new Kit(Designs.Parts, design, uniform, teamName);
             woven ??= Weave(_kit)();
             _back = woven.Back;
-            _pictures["Jersey"] = Fabric(Designs.Flip(woven.Jersey), Size, Size, true);
-            _pictures["Front"] = _crest = Fabric(Designs.Flip(woven.Front), CloseSize, CloseSize, false);
-            _pictures["Mask"] = Picture(woven.Mask);
+            foreach (var (piece, sheet) in woven.Sheets)
+                _pictures[piece] = piece is "Jersey" or "Front" ? Fabric(sheet.Pixels, sheet.W, sheet.H, piece == "Jersey") : Designs.Picture(sheet.Pixels, sheet.W, sheet.H, "Kit", true);
+            _crest = _pictures["Front"];
         }
 
         /// <summary>The work of painting the big pictures, which any thread can do.</summary>
         public static Func<Woven> Weave(Kit kit)
         {
+            // Drawn here (the library isn't for sharing between threads), painted there.
             var (body, sleeve, mask, top) = (kit.Body(), kit.Sleeve(), kit.Mask(), kit.FrontTop);
+            var rest = new (string Piece, Drawing Draw, bool Sewn, int W, int H)[]
+            {
+                ("Socks", kit.Socks(), false, 256, 256), ("Pants", PantsSheet(kit), true, 1024, 512), ("Pads", kit.Pad(), true, 1024, 1024),
+                ("Blocker", kit.Blocker(), true, 512, 512), ("Trapper", kit.Glove(), true, 512, 512),
+            };
             return () =>
             {
                 body = Needle.Sew(body);
@@ -215,6 +229,8 @@ namespace HockeyGM.Game
                 sleeve.Items.AddRange(kit.Seams(true).Items);
                 var woven = new Woven();
                 var r = woven.Jersey;
+                var others = new byte[rest.Length][];
+                (byte[] Jersey, byte[] Front, byte[] Mask) big = default;
                 System.Threading.Tasks.Parallel.Invoke(
                     () =>
                     {
@@ -222,14 +238,34 @@ namespace HockeyGM.Game
                         r.Draw(sleeve, 0, 0, Size / 2, Size * 0.38, 0);
                         r.Draw(sleeve, Size / 2, 0, Size / 2, Size * 0.38, 0);
                         Bleed(r, (int)(Size * 0.38));
+                        big.Jersey = Designs.Flip(r);
                     },
-                    () => woven.Mask.Draw(mask, 0, 0, woven.Mask.W, woven.Mask.H),
-                    () => Close(woven.Front, body, Kit.FrontX, top, Kit.FrontW, 0, CloseSize),
+                    () =>
+                    {
+                        woven.Mask.Draw(mask, 0, 0, woven.Mask.W, woven.Mask.H);
+                        big.Mask = Designs.Flip(woven.Mask);
+                    },
+                    () =>
+                    {
+                        Close(woven.Front, body, Kit.FrontX, top, Kit.FrontW, 0, CloseSize);
+                        big.Front = Designs.Flip(woven.Front);
+                    },
+                    () => System.Threading.Tasks.Parallel.For(0, rest.Length, k =>
+                    {
+                        var (_, draw, sewn, w, h) = rest[k];
+                        var sheet = new Raster(w, h);
+                        sheet.Draw(sewn ? Needle.Sew(draw) : draw, 0, 0, w, h);
+                        others[k] = Designs.Flip(sheet);
+                    }),
                     () =>
                     {
                         Close(woven.Back, sleeve, Kit.SleeveX, Kit.SleeveTop, Kit.SleeveCloseW, SleeveAt, LettersW - SleeveAt);
                         Close(woven.Back, body, Kit.BackX, Kit.BackTop, Kit.BackW, 0, BackPixels);
                     });
+                woven.Sheets["Jersey"] = (big.Jersey, Size, Size);
+                woven.Sheets["Front"] = (big.Front, CloseSize, CloseSize);
+                woven.Sheets["Mask"] = (big.Mask, woven.Mask.W, woven.Mask.H);
+                for (var k = 0; k < rest.Length; k++) woven.Sheets[rest[k].Piece] = (others[k], rest[k].W, rest[k].H);
                 return woven;
             };
         }
@@ -240,8 +276,6 @@ namespace HockeyGM.Game
             double kx = pixels / wide, ky = CloseSize / Kit.CloseH;
             r.Draw(d, at - x * kx, -y * ky, d.W * kx, d.H * ky, 0, at, at + pixels);
         }
-
-        private static Texture2D Picture(Raster r) => Designs.Picture(r, "Kit", true);
 
         /// <summary>Carry the cuffs' last row down into the gap, so the cuffs don't show the body's collar from afar.</summary>
         private static void Bleed(Raster r, int from)
@@ -268,14 +302,6 @@ namespace HockeyGM.Game
             }
         }
 
-        private Texture2D Sheet(string piece, Func<Drawing> draw, int w, int h)
-        {
-            if (_pictures.TryGetValue(piece, out var t)) return t;
-            var r = new Raster(w, h);
-            r.Draw(draw(), 0, 0, w, h);
-            return _pictures[piece] = Picture(r);
-        }
-
         /// <summary>Dress a player. <paramref name="now"/>: paint his name and number before returning (tests, pictures).</summary>
         /// <param name="keep">He keeps the jersey he has on until the new one is ready.</param>
         /// <param name="look">What he looks like; without it, it follows from his name.</param>
@@ -291,14 +317,14 @@ namespace HockeyGM.Game
             var u = Uniform;
             m.Face(look ?? Look.Of(name));
             if (!keep) Sweater(m, null);
-            Wear("Socks", Sheet("Socks", _kit.Socks, 256, 256));
+            Wear("Socks", _pictures["Socks"]);
             // The legs fill the lower 70% of the pants' picture; the waist above them is plain.
-            Wear("Pants", Sheet("Pants", () => Needle.Sew(PantsSheet()), 1024, 512));
+            Wear("Pants", _pictures["Pants"]);
             if (m.Goalie)
             {
-                Wear("Pads", Sheet("Pads", () => Needle.Sew(_kit.Pad()), 1024, 1024));
-                Wear("Blocker", Sheet("Blocker", () => Needle.Sew(_kit.Blocker()), 512, 512));
-                Wear("Trapper", Sheet("Trapper", () => Needle.Sew(_kit.Glove()), 512, 512));
+                Wear("Pads", _pictures["Pads"]);
+                Wear("Blocker", _pictures["Blocker"]);
+                Wear("Trapper", _pictures["Trapper"]);
                 Wear("Mask", _pictures["Mask"]);
                 m.Paint("Cage", Colour(u.Goalie.Cage));
                 m.Paint("Trim", Colour(u.Goalie.One));
@@ -325,9 +351,9 @@ namespace HockeyGM.Game
             else _waiting.Add((Work.Run(Paint), jersey));
         }
 
-        private Drawing PantsSheet()
+        private static Drawing PantsSheet(Kit kit)
         {
-            var legs = _kit.Pants();
+            var legs = kit.Pants();
             var d = new Drawing(Kit.PantsW, Kit.PantsH / 0.7);
             d.Add(legs.Items.GetRange(0, 1), Affine.Scale(1, 2));
             d.Add(legs.Items, Affine.Move(0, Kit.PantsH * 0.3 / 0.7));
@@ -342,10 +368,11 @@ namespace HockeyGM.Game
         }
 
         /// <summary>A jersey's picture: colours, and in place of see-through what it's made of and how high it's sewn.</summary>
-        private static Texture2D Fabric(byte[] pixels, int w, int h, bool round)
+        private Texture2D Fabric(byte[] pixels, int w, int h, bool round)
         {
             var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "Jersey", wrapMode = round ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
             Designs.Fill(t, pixels);
+            if (_live) return t;
             t.Compress(false);
             t.Apply(false, true);
             return t;
