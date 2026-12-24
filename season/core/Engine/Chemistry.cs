@@ -114,8 +114,11 @@ namespace HockeyGM.Season
             return Math.Max(-SlotCap, Math.Min(SlotCap, v));
         }
 
-        /// <summary>A unit's players across its spots so that each plays to his strengths: the best of every arrangement.</summary>
-        public static List<Player> Arrange(List<Player> players, IReadOnlyList<Slot> slots, Situation situation)
+        /// <summary>
+        /// A unit's players across its spots so that each plays to his strengths: the best of every arrangement.
+        /// <paramref name="prefer"/> adds to a player's edge in a slot, as in FillSlots: what keeps him in his position.
+        /// </summary>
+        public static List<Player> Arrange(List<Player> players, IReadOnlyList<Slot> slots, Situation situation, Func<Slot, Player, double>? prefer = null)
         {
             var n = players.Count;
             var basis = Bases[(int)situation];
@@ -125,7 +128,7 @@ namespace HockeyGM.Season
                 double m = 0;
                 foreach (var r in basis) m += roles[(int)r];
                 m /= basis.Length;
-                return slots.Select(sl => roles[(int)sl.Role] - m + 0.01 * roles[(int)sl.Role]).ToArray();
+                return slots.Select(sl => roles[(int)sl.Role] - m + 0.01 * roles[(int)sl.Role] + (prefer?.Invoke(sl, p) ?? 0)).ToArray();
             }).ToArray();
             var idx = Enumerable.Range(0, n).ToArray();
             var best = (int[])idx.Clone();

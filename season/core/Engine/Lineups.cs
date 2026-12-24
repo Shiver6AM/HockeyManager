@@ -32,6 +32,16 @@ namespace HockeyGM.Season
             return 0;
         }
 
+        /// <summary>What the first forward spot (the center's) or the second (a winger's, either side) of a 4-on-4 or 3-on-3 unit costs him.</summary>
+        private static double SpotCost(Player p, bool center) => center ? Positions.Cost(p, "C") : Math.Min(Positions.Cost(p, "LW"), Positions.Cost(p, "RW"));
+
+        /// <summary>The same for 4-on-4: defensemen on defense, a center and a winger up front unless someone else is better by more than it costs.</summary>
+        private static double FourPositional(Slot slot, Player p) =>
+            Positional(slot, p) - (slot == Systems.FourSlots[0] ? SpotCost(p, true) : slot == Systems.FourSlots[1] ? SpotCost(p, false) : 0);
+
+        /// <summary>Who joins the best, second and third best forward in overtime (by rank): the evenest split first.</summary>
+        private static readonly int[][] Partners = { new[] { 5, 4, 3 }, new[] { 5, 3, 4 }, new[] { 4, 5, 3 }, new[] { 4, 3, 5 }, new[] { 3, 5, 4 }, new[] { 3, 4, 5 } };
+
         /// <summary>The lines or pairs a manager's placement allows.</summary>
         private static bool Allows(string pin, bool defense, int line) => pin switch
         {
@@ -188,8 +198,8 @@ namespace HockeyGM.Season
             bool Ok(List<string>? unit, int n) => unit != null && unit.Count == n && new HashSet<string>(unit).Count == n && unit.All(dressedSet.Contains);
             bool AllOk(List<List<string>>? units, int count, int n) => units != null && units.Count == count && units.All(x => Ok(x, n));
             List<Player> Without(params string?[] ids) => dressed.Where(p => Array.IndexOf(ids, p.Id) < 0).ToList();
-            List<string> Arrange(string?[] ids, IReadOnlyList<Slot> slots, Chemistry.Situation situation) =>
-                Chemistry.Arrange(ids.Where(id => id != null).Select(id => byId[id!]).ToList(), slots, situation).Select(p => p.Id).ToList();
+            List<string> Arrange(string?[] ids, IReadOnlyList<Slot> slots, Chemistry.Situation situation, Func<Slot, Player, double>? prefer = null) =>
+                Chemistry.Arrange(ids.Where(id => id != null).Select(id => byId[id!]).ToList(), slots, situation, prefer).Select(p => p.Id).ToList();
             var filled = lines.With();
 
             if (rebuild || !AllOk(lines.Pp, 2, 5))
@@ -205,25 +215,43 @@ namespace HockeyGM.Season
             {
                 var first = Systems.FillSlots(Systems.PkSlots, dressed, Spread);
                 var second = Systems.FillSlots(Systems.PkSlots, Without(first), Spread);
-                filled.Pk = new List<List<string>> { Arrange(first, Systems.PkSlots, Chemistry.Situation.Pk), Arrange(second, Systems.PkSlots, Chemistry.Situation.Pk) };
+                filled.Pk = new List<List<string>> { Arrange(first, Systems.PkSlots, Chemistry.Situation.Pk, Positional), Arrange(second, Systems.PkSlots, Chemistry.Situation.Pk, Positional) };
             }
             if (rebuild || !AllOk(lines.FourOnFour, 2, 4))
             {
-                var first = Systems.FillSlots(Systems.FourSlots, dressed, Positional);
-                var second = Systems.FillSlots(Systems.FourSlots, Without(first), Positional);
-                filled.FourOnFour = new List<List<string>> { Arrange(first, Systems.FourSlots, Chemistry.Situation.Ev), Arrange(second, Systems.FourSlots, Chemistry.Situation.Ev) };
+                var first = Systems.FillSlots(Systems.FourSlots, dressed, FourPositional);
+                var second = Systems.FillSlots(Systems.FourSlots, Without(first), FourPositional);
+                filled.FourOnFour = new List<List<string>> { Arrange(first, Systems.FourSlots, Chemistry.Situation.Ev, FourPositional), Arrange(second, Systems.FourSlots, Chemistry.Situation.Ev, FourPositional) };
             }
             if (rebuild || !AllOk(lines.ThreeOnThree, 3, 3))
             {
-                // Deal the best 3-on-3 players across units so each has one threat.
+                // Deal the best 3-on-3 players across units so each has one threat, and a center and a winger where possible.
                 List<Player> ByTransition(IEnumerable<Player> xs) => Js.Sort(xs.ToList(), (a, b) => Systems.RoleSkill(b, Role.Transition) - Systems.RoleSkill(a, Role.Transition));
                 var fw = ByTransition(dressed.Where(p => p.Pos != "D"));
                 var dm = ByTransition(dressed.Where(p => p.Pos == "D"));
-                List<string> Unit(int a, int b, int i) => new List<string> { fw[a].Id, fw[b].Id, (i < dm.Count ? dm[i] : fw[6 + i]).Id };
-                filled.ThreeOnThree = new List<List<string>> { Unit(0, 5, 0), Unit(1, 4, 1), Unit(2, 3, 2) };
+                static double Straight(Player a, Player b) => SpotCost(a, true) + SpotCost(b, false);
+                static double PairCost(Player a, Player b) => Math.Min(Straight(a, b), Straight(b, a));
+                var partners = Partners[0];
+                var least = double.PositiveInfinity;
+                foreach (var x in Partners)
+                {
+                    var c = PairCost(fw[0], fw[x[0]]) + PairCost(fw[1], fw[x[1]]) + PairCost(fw[2], fw[x[2]]);
+                    if (c < least - 1e-9)
+                    {
+                        least = c;
+                        partners = x;
+                    }
+                }
+                List<string> Unit(int i)
+                {
+                    var (a, b) = (fw[i], fw[partners[i]]);
+                    if (Straight(b, a) < Straight(a, b)) (a, b) = (b, a);
+                    return new List<string> { a.Id, b.Id, (i < dm.Count ? dm[i] : fw[6 + i]).Id };
+                }
+                filled.ThreeOnThree = new List<List<string>> { Unit(0), Unit(1), Unit(2) };
             }
             if (rebuild || !Ok(lines.Pp4, 4)) filled.Pp4 = Arrange(Systems.FillSlots(Systems.Pp4Slots, dressed), Systems.Pp4Slots, Chemistry.Situation.Pp);
-            if (rebuild || !Ok(lines.Pk3, 3)) filled.Pk3 = Arrange(Systems.FillSlots(Systems.Pk3Slots, dressed, Positional), Systems.Pk3Slots, Chemistry.Situation.Pk);
+            if (rebuild || !Ok(lines.Pk3, 3)) filled.Pk3 = Arrange(Systems.FillSlots(Systems.Pk3Slots, dressed, Positional), Systems.Pk3Slots, Chemistry.Situation.Pk, Positional);
             if (rebuild || !Ok(lines.ExtraAttacker, 6)) filled.ExtraAttacker = Arrange(Systems.FillSlots(Systems.ExtraAttackerSlots, dressed), Systems.ExtraAttackerSlots, Chemistry.Situation.Ev);
             if (rebuild || !Ok(lines.Shootout, 5))
                 filled.Shootout = Js.Sort(new List<Player>(dressed), (a, b) => Systems.RoleSkill(b, Role.Shootout) - Systems.RoleSkill(a, Role.Shootout)).Take(5).Select(p => p.Id).ToList();

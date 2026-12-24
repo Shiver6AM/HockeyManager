@@ -26,6 +26,15 @@ const positional = (slot: Slot, p: Player) => {
   return 0;
 };
 
+/** What the first forward spot (the center's) or the second (a winger's, either side) of a 4-on-4 or 3-on-3 unit costs him. */
+const spotCost = (p: Player, center: boolean) => (center ? outOfPosition(p, 'C') : Math.min(outOfPosition(p, 'LW'), outOfPosition(p, 'RW')));
+/** The same for 4-on-4: defensemen on defense, a center and a winger up front unless someone else is better by more than it costs. */
+const fourPositional = (slot: Slot, p: Player) =>
+  positional(slot, p) - (slot === FOUR_SLOTS[0] ? spotCost(p, true) : slot === FOUR_SLOTS[1] ? spotCost(p, false) : 0);
+
+/** Who joins the best, second and third best forward in overtime (by rank): the evenest split first. */
+const PARTNERS = [[5, 4, 3], [5, 3, 4], [4, 5, 3], [4, 3, 5], [3, 5, 4], [3, 4, 5]];
+
 /**
  * Build a sensible depth chart from a roster. AI teams use this every day;
  * human managers start from it and edit. Special units are filled by role
@@ -183,8 +192,8 @@ export function completeLines(lines: Lines, roster: Player[], tactics: Tactics =
   const dressedSet = new Set(dressedIds);
   const ok = (unit: PlayerId[] | undefined, n: number) => !!unit && unit.length === n && new Set(unit).size === n && unit.every((id) => dressedSet.has(id));
   const out: Lines = { ...lines };
-  const arrange = (ids: PlayerId[], slots: Slot[], basis: keyof typeof SLOT_BASIS) =>
-    arrangeUnit(ids.map((id) => byId.get(id)!).filter(Boolean), slots, SLOT_BASIS[basis]).map((p) => p.id);
+  const arrange = (ids: PlayerId[], slots: Slot[], basis: keyof typeof SLOT_BASIS, prefer?: (slot: Slot, p: Player) => number) =>
+    arrangeUnit(ids.map((id) => byId.get(id)!).filter(Boolean), slots, SLOT_BASIS[basis], prefer).map((p) => p.id);
 
   const ppSlots = PP_FORMATIONS[tactics.pp].slots;
   if (rebuild || !(lines.pp?.length === 2 && ok(lines.pp[0], 5) && ok(lines.pp[1], 5))) {
@@ -198,27 +207,37 @@ export function completeLines(lines: Lines, roster: Player[], tactics: Tactics =
   if (rebuild || !(lines.pk?.length === 2 && ok(lines.pk[0], 4) && ok(lines.pk[1], 4))) {
     const pk1 = fillSlots(PK_SLOTS, dressed, spread);
     const pk2 = fillSlots(PK_SLOTS, dressed.filter((p) => !pk1.includes(p.id)), spread);
-    out.pk = [arrange(pk1, PK_SLOTS, 'pk'), arrange(pk2, PK_SLOTS, 'pk')];
+    out.pk = [arrange(pk1, PK_SLOTS, 'pk', positional), arrange(pk2, PK_SLOTS, 'pk', positional)];
   }
   if (rebuild || !(lines.fourOnFour?.length === 2 && lines.fourOnFour.every((u) => ok(u, 4)))) {
-    const u1 = fillSlots(FOUR_SLOTS, dressed, positional);
-    const u2 = fillSlots(FOUR_SLOTS, dressed.filter((p) => !u1.includes(p.id)), positional);
-    out.fourOnFour = [arrange(u1, FOUR_SLOTS, 'ev'), arrange(u2, FOUR_SLOTS, 'ev')];
+    const u1 = fillSlots(FOUR_SLOTS, dressed, fourPositional);
+    const u2 = fillSlots(FOUR_SLOTS, dressed.filter((p) => !u1.includes(p.id)), fourPositional);
+    out.fourOnFour = [arrange(u1, FOUR_SLOTS, 'ev', fourPositional), arrange(u2, FOUR_SLOTS, 'ev', fourPositional)];
   }
   if (rebuild || !(lines.threeOnThree?.length === 3 && lines.threeOnThree.every((u) => ok(u, 3)))) {
-    // Deal the best 3-on-3 players across units so each has one threat.
+    // Deal the best 3-on-3 players across units so each has one threat, and a center and a winger where possible.
     const byT = (xs: Player[]) => [...xs].sort((a, b) => roleSkill(b, 'transition') - roleSkill(a, 'transition'));
     const fw = byT(dressed.filter((p) => p.pos !== 'D'));
     const dm = byT(dressed.filter((p) => p.pos === 'D'));
     const pickD = (i: number) => (dm[i] ?? fw[6 + i]).id;
-    out.threeOnThree = [
-      [fw[0].id, fw[5].id, pickD(0)],
-      [fw[1].id, fw[4].id, pickD(1)],
-      [fw[2].id, fw[3].id, pickD(2)],
-    ];
+    const straight = (a: Player, b: Player) => spotCost(a, true) + spotCost(b, false);
+    const pairCost = (a: Player, b: Player) => Math.min(straight(a, b), straight(b, a));
+    let partners = PARTNERS[0];
+    let least = Infinity;
+    for (const x of PARTNERS) {
+      const c = pairCost(fw[0], fw[x[0]]) + pairCost(fw[1], fw[x[1]]) + pairCost(fw[2], fw[x[2]]);
+      if (c < least - 1e-9) {
+        least = c;
+        partners = x;
+      }
+    }
+    out.threeOnThree = partners.map((j, i) => {
+      const [a, b] = straight(fw[j], fw[i]) < straight(fw[i], fw[j]) ? [fw[j], fw[i]] : [fw[i], fw[j]];
+      return [a.id, b.id, pickD(i)];
+    });
   }
   if (rebuild || !ok(lines.pp4, 4)) out.pp4 = arrange(fillSlots(PP4_SLOTS, dressed), PP4_SLOTS, 'pp');
-  if (rebuild || !ok(lines.pk3, 3)) out.pk3 = arrange(fillSlots(PK3_SLOTS, dressed, positional), PK3_SLOTS, 'pk');
+  if (rebuild || !ok(lines.pk3, 3)) out.pk3 = arrange(fillSlots(PK3_SLOTS, dressed, positional), PK3_SLOTS, 'pk', positional);
   if (rebuild || !ok(lines.extraAttacker, 6)) out.extraAttacker = arrange(fillSlots(EXTRA_ATTACKER_SLOTS, dressed), EXTRA_ATTACKER_SLOTS, 'ev');
   if (rebuild || !ok(lines.shootout, 5)) {
     out.shootout = [...dressed].sort((a, b) => roleSkill(b, 'shootout') - roleSkill(a, 'shootout')).slice(0, 5).map((p) => p.id);
