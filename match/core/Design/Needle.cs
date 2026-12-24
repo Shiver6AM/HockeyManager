@@ -57,11 +57,32 @@ namespace HockeyGM.Match.Design
             if (lined)
             {
                 to.Add(new DrawItem { Path = i.Path, Line = i.Line, Width = i.Width, Butt = i.Butt, Miter = i.Miter, SewnLine = i.SewnLine });
-                Edge(flat, i.Width / 2, Math.Min(Band, i.Width * 0.40), i.Line!, to);
+                Edge(flat, i.Width / 2, Math.Min(Band, i.Width * 0.40), (_, _) => i.Line!, to);
             }
             if (i.Fill == null) return;
             to.Add(new DrawItem { Path = i.Path, Fill = i.Fill, Sewn = i.Sewn });
-            if (i.Fill.Kind != "brush" && i.Fill.AOpacity > 0.95 && i.Fill.BOpacity > 0.95) Edge(flat, 0, Band, i.Fill.A, to);
+            if (i.Fill.Kind == "brush")
+            {
+                // A picture is cut out along what there is to see in it, and sewn down there.
+                if (i.Shape != null) Edge(Flatten(i.Shape), 0, Band, Matching(i.Fill), to);
+            }
+            else if (i.Fill.AOpacity > 0.95 && i.Fill.BOpacity > 0.95) Edge(flat, 0, Band, (_, _) => i.Fill.A, to);
+        }
+
+        /// <summary>Thread for a picture: whatever colour it is there, from no more spools than it needs.</summary>
+        private static Func<double, double, string> Matching(Paint picture)
+        {
+            var back = picture.To.Inverse();
+            var spools = new Dictionary<int, string>();
+            return (x, y) =>
+            {
+                var (u, v) = back.Map(x, y);
+                var (r, g, b, _) = picture.Brush!.At(u, v, Band * back.Size);
+                int C(double c) => (int)Math.Round(c * 255);
+                var near = ((int)(r * 7.99) << 6) | ((int)(g * 7.99) << 3) | (int)(b * 7.99);
+                if (!spools.TryGetValue(near, out var spool)) spools[near] = spool = $"#{C(r):x2}{C(g):x2}{C(b):x2}";
+                return spool;
+            };
         }
 
         /// <summary>Thread is never quite the colour of the cloth: it catches the light.</summary>
@@ -86,10 +107,17 @@ namespace HockeyGM.Match.Design
         }
 
         /// <summary>A band of zigzag stitches just inside an edge, which is <paramref name="out_"/> outside the outline.</summary>
-        private static void Edge(List<List<(double X, double Y)>> shape, double out_, double wide, string colour, List<DrawItem> to)
+        private static void Edge(List<List<(double X, double Y)>> shape, double out_, double wide, Func<double, double, string> colour, List<DrawItem> to)
         {
             if (wide < 0.08) return;
-            var thread = new Outline();
+            var threads = new List<(string Colour, Outline Thread)>();
+            Outline Of(string c)
+            {
+                foreach (var (known, thread) in threads)
+                    if (known == c) return thread;
+                threads.Add((c, new Outline()));
+                return threads[^1].Thread;
+            }
             foreach (var ring in shape)
             {
                 var rail = Rail(shape, ring, out_);
@@ -107,13 +135,13 @@ namespace HockeyGM.Match.Design
                         var t = len < 1e-9 ? 0 : (at - walked) / len;
                         var in_ = k++ % 2 == 0 ? Thick * 0.3 : wide;
                         double x = ax + dx * t - nx * in_, y = ay + dy * t - ny * in_;
-                        if (last is (double lx, double ly)) Zig(thread, lx, ly, x, y);
+                        if (last is (double lx, double ly)) Zig(Of(colour(ax + dx * t - nx * wide * 0.7, ay + dy * t - ny * wide * 0.7)), lx, ly, x, y);
                         last = (x, y);
                     }
                     walked += len;
                 }
             }
-            if (!thread.IsEmpty) to.Add(new DrawItem { Path = thread, Line = Shade(colour, 0.27), Width = Thick, Butt = true, SewnLine = Thread });
+            foreach (var (c, thread) in threads) to.Add(new DrawItem { Path = thread, Line = Shade(c, 0.27), Width = Thick, Butt = true, SewnLine = Thread });
         }
 
         /// <summary>A panel's edge: a seam, and a row of stitches on both sides of it.</summary>

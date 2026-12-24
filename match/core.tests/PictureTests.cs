@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -190,10 +191,43 @@ namespace HockeyGM.Match.Tests
             // A solid one's is its frame, and one that's all specks still has one.
             var full = new Raster(30, 10);
             for (var i = 3; i < full.Pixels.Length; i += 4) full.Pixels[i] = 255;
-            Assert.Equal((0, 0, 100, 100), new Picture(full).Shape.Bounds());
+            var (x0, y0, x1, y1) = new Picture(full).Shape.Bounds();
+            Assert.True(Math.Abs(x0) + Math.Abs(y0) + Math.Abs(x1 - 100) + Math.Abs(y1 - 100) < 0.5, $"{x0} {y0} {x1} {y1}");
             var specks = new Raster(100, 100);
             for (var i = 0; i < 10000; i += 7) specks.Pixels[i * 4 + 3] = 255;
             Assert.False(new Picture(specks).Shape.IsEmpty);
+        }
+
+        [Fact]
+        public void APictureIsSewnDownAlongItsOwnEdge()
+        {
+            // Left half red, right half blue, see-through round it.
+            var r = new Raster(200, 200);
+            for (var y = 0; y < 200; y++)
+                for (var x = 0; x < 200; x++)
+                    if (Math.Sqrt((x - 99.5) * (x - 99.5) + (y - 99.5) * (y - 99.5)) is >= 50 and <= 100) (r.Pixels[(y * 200 + x) * 4 + (x < 100 ? 0 : 2)], r.Pixels[(y * 200 + x) * 4 + 3]) = (255, 255);
+            var ring = new Picture(r);
+            var at = Affine.Move(5, 5).After(Affine.Scale(0.3, 0.3)); // 30 cm across, its middle at (20, 20)
+            var d = new Drawing(40, 40);
+            d.Items.Add(new DrawItem { Path = Outline.Parse("M0 0L100 0L100 100L0 100Z").Mapped(at), Shape = ring.Shape.Mapped(at), Fill = new HockeyGM.Match.Design.Paint { Kind = "brush", Brush = ring, To = at }, Sewn = Needle.Twill });
+            var threads = Needle.Sew(d).Items.Where(i => i.SewnLine == Needle.Thread).ToList();
+            Assert.InRange(threads.Count, 2, 4); // a red one and a blue one, and what's between them where they meet
+            int outside = 0, inside = 0;
+            foreach (var t in threads)
+            {
+                var (hr, _, hb) = Tone.Parse(t.Line!);
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t.Path.ToString(), @"[ML](-?[\d.]+) (-?[\d.]+)"))
+                {
+                    double x = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - 20, y = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) - 20;
+                    var far = Math.Sqrt(x * x + y * y);
+                    if (far > 14.5 && far < 15.15) outside++;
+                    else if (far > 7.35 && far < 8) inside++;
+                    else Assert.Fail($"a stitch {far} cm from the middle");
+                    if (Math.Abs(x) > 0.6) Assert.True(x < 0 == hr > hb, $"{t.Line} at {x}");
+                }
+            }
+            // Ten stitches to a centimetre, all the way round both: 94 cm and 47.
+            Assert.True(outside > 1500 && inside > 750, $"{outside} and {inside}");
         }
 
         [Fact]

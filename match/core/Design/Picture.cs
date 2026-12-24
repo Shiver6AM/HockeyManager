@@ -49,23 +49,24 @@ namespace HockeyGM.Match.Design
 
         private Outline Trace()
         {
-            const int fine = 160, most = 48;
-            const double speck = 6;
+            const int fine = 256, most = 48;
+            const double speck = 12;
             var k = Math.Min(1, (double)fine / Math.Max(W, H));
             int w = Math.Max(1, (int)Math.Round(W * k)), h = Math.Max(1, (int)Math.Round(H * k));
-            var solid = new bool[w + 2, h + 2]; // (with an empty row all round)
+            var there = new double[w + 2, h + 2]; // how solid it is, with an empty row all round
             for (var y = 0; y < h; y++)
-                for (var x = 0; x < w; x++) solid[x + 1, y + 1] = At((x + 0.5) / w * 100, (y + 0.5) / h * 100, 100.0 / Math.Max(w, h)).A >= 0.4;
+                for (var x = 0; x < w; x++) there[x + 1, y + 1] = At((x + 0.5) / w * 100, (y + 0.5) / h * 100, 100.0 / Math.Max(w, h)).A;
+            bool Solid(int x, int y) => there[x, y] >= 0.5;
             // The sides between solid and empty, each with the solid on its right: right, down, left, up, by the corner it leaves from.
             var ways = new int[w + 3, h + 3];
             for (var y = 1; y <= h; y++)
                 for (var x = 1; x <= w; x++)
                 {
-                    if (!solid[x, y]) continue;
-                    if (!solid[x, y - 1]) ways[x, y] |= 1;
-                    if (!solid[x + 1, y]) ways[x + 1, y] |= 2;
-                    if (!solid[x, y + 1]) ways[x + 1, y + 1] |= 4;
-                    if (!solid[x - 1, y]) ways[x, y + 1] |= 8;
+                    if (!Solid(x, y)) continue;
+                    if (!Solid(x, y - 1)) ways[x, y] |= 1;
+                    if (!Solid(x + 1, y)) ways[x + 1, y] |= 2;
+                    if (!Solid(x, y + 1)) ways[x + 1, y + 1] |= 4;
+                    if (!Solid(x - 1, y)) ways[x, y + 1] |= 8;
                 }
             var rings = new List<(double Area, List<(double X, double Y)> Ring)>();
             for (var y = 1; y <= h + 1; y++)
@@ -81,7 +82,11 @@ namespace HockeyGM.Match.Design
                         {
                             ways[px, py] &= ~(1 << way);
                             int qx = px + (way == 0 ? 1 : way == 2 ? -1 : 0), qy = py + (way == 1 ? 1 : way == 3 ? -1 : 0);
-                            ring.Add(((px + qx) / 2.0 - 1, (py + qy) / 2.0 - 1)); // the middle of each side: that rounds the steps off
+                            // Where it goes from solid to empty between the pixels on either side: from (ix, iy), out across this side.
+                            int ox = way == 1 ? 1 : way == 3 ? -1 : 0, oy = way == 0 ? -1 : way == 2 ? 1 : 0;
+                            int ix = way == 0 ? px : way == 1 ? px - 1 : way == 2 ? qx : px, iy = way == 0 ? py : way == 1 ? py : way == 2 ? py - 1 : qy;
+                            double full = there[ix, iy], t = (full - 0.5) / Math.Max(1e-9, full - there[ix + ox, iy + oy]);
+                            ring.Add((ix - 0.5 + ox * t, iy - 0.5 + oy * t));
                             area += (px * qy - qx * py) / 2.0;
                             (px, py) = (qx, qy);
                             // Where two pieces touch at a corner, keep to this one.
@@ -100,7 +105,7 @@ namespace HockeyGM.Match.Design
             foreach (var (_, ring) in rings.GetRange(0, Math.Min(most, rings.Count)))
             {
                 var from = 'M';
-                foreach (var (x, y) in Plainer(ring))
+                foreach (var (x, y) in Plainer(Smooth(ring)))
                 {
                     o.Commands.Add(from);
                     o.Points.Add(x * 100 / w);
@@ -110,6 +115,23 @@ namespace HockeyGM.Match.Design
                 o.Commands.Add('Z');
             }
             return o;
+        }
+
+        /// <summary>A ring with the steps of its pixels taken out, for a picture without soft edges.</summary>
+        private static List<(double X, double Y)> Smooth(List<(double X, double Y)> ring)
+        {
+            var n = ring.Count;
+            for (var round = 0; round < 3; round++)
+            {
+                var to = new List<(double X, double Y)>(n);
+                for (var i = 0; i < n; i++)
+                {
+                    var (a, b, c) = (ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
+                    to.Add(((a.X + 2 * b.X + c.X) / 4, (a.Y + 2 * b.Y + c.Y) / 4));
+                }
+                ring = to;
+            }
+            return ring;
         }
 
         /// <summary>A ring without the points it's as good as straight through.</summary>
@@ -133,7 +155,7 @@ namespace HockeyGM.Match.Design
             while (left.Count > 0)
             {
                 var (a, b) = left.Pop();
-                var (worst, at) = (0.4, -1);
+                var (worst, at) = (0.12, -1);
                 for (var i = a + 1; i < b; i++)
                     if (Off(i, a, b) is var off && off > worst) (worst, at) = (off, i);
                 if (at < 0) continue;

@@ -921,7 +921,8 @@ editor and its parked 3D match still paint it.)
 `core/Design/Svg.cs` reads the SVG itself (shapes, paths, groups, gradients, simple style sheets, reused parts; letters, effects and pictures inside it are left
 out, and the editor says so) and paints it once. See-through margins are trimmed and the picture is kept at up to 1024 pixels as
 `designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file.
-`Picture.Shape` is the outline of what's in it, so a crest's edge and its sewn shadow go round the picture and not round its frame.
+`Picture.Shape` is the outline of what's in it, so a crest's edge, its zigzag stitches (in the picture's own colours) and its shadow
+go round the picture and not round its frame.
 *Copy code* leaves pictures out, and the website's checks refuse them. The mask is painted 2048 across now.
 
 ## One hand on the stick (stage 15.7, core 0.16.0)
