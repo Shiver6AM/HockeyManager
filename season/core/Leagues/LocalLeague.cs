@@ -92,7 +92,7 @@ namespace HockeyGM.Season
                 return Try(() =>
                 {
                     var x = f(_league);
-                    News.FromTransactions(_league); // (trades, signings and releases made between advances)
+                    HockeyGM.Season.News.FromTransactions(_league); // (trades, signings and releases made between advances)
                     Drafts.SyncClock(_league, _clock()); // (a pick made or traded during the draft)
                     Keep();
                     return x;
@@ -495,7 +495,7 @@ namespace HockeyGM.Season
                 }
                 await Held(() =>
                 {
-                    News.FromTransactions(_league);
+                    HockeyGM.Season.News.FromTransactions(_league);
                     var p = Copy(_progress!);
                     var (team, all) = before.Since(games, p.Phases);
                     foreach (var n in team) Deliver(n);

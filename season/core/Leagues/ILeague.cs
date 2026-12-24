@@ -51,6 +51,25 @@ namespace HockeyGM.Season
         /// <summary>Let a man go. What's left of his contract is bought out.</summary>
         Task Release(string playerId);
 
+        Task<StandingsPage> Standings();
+        /// <summary>The season's games, its dates and the play-offs.</summary>
+        Task<SchedulePage> Schedule();
+        /// <summary>One game: how it went, or who's playing. Null if there's no such game this season.</summary>
+        Task<GamePage?> Game(double gameId);
+        /// <summary>One of today's games, to be watched play by play. It's played now, and the day uses its result.</summary>
+        Task<WatchedGame> Watch(double gameId);
+        /// <summary>Everybody's numbers.</summary>
+        Task<StatsPage> Stats(StatsAsk ask);
+        /// <summary>The best outside the league: prospects, or those still to be drafted.</summary>
+        Task<MinorsPage> Minors(bool undrafted, double? season = null);
+        Task<List<TeamStatsRow>> TeamStats();
+        /// <summary>What has happened, everywhere or to one team.</summary>
+        Task<NewsPage> News(string? teamId = null);
+        Task<HistoryPage> History();
+        Task<SummerPage> Summer();
+        /// <summary>Put a prospect on the player's own list for the draft, or take him off it.</summary>
+        Task WatchProspect(string playerId, bool on);
+
         /// <summary>Teams and players by name.</summary>
         Task<SearchResults> Search(string text, int most = 12);
 

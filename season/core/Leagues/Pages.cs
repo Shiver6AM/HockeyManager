@@ -187,6 +187,11 @@ namespace HockeyGM.Season
         public TeamInfo Home = null!, Away = null!;
         public bool Played, Overtime, Shootout;
         public double HomeScore, AwayScore;
+        /// <summary>In the play-offs: which series, and which game of it.</summary>
+        public string? Series;
+        public double? Number;
+        /// <summary>The player played it on the ice, for this team and on this level. Null if it was simmed.</summary>
+        public (string TeamId, string Level)? PlayedFor;
         public bool Has(string? teamId) => teamId != null && (Home.Id == teamId || Away.Id == teamId);
 
         internal static GameInfo Of(League league, ScheduledGame g) => new GameInfo
@@ -200,6 +205,9 @@ namespace HockeyGM.Season
             AwayScore = g.Result?.AwayScore ?? 0,
             Overtime = g.Result?.Overtime ?? false,
             Shootout = g.Result?.Shootout ?? false,
+            Series = g.SeriesId,
+            Number = g.GameNumber,
+            PlayedFor = g.Result?.Played is { } by ? (by.Side == "home" ? g.Home : g.Away, by.Difficulty) : ((string, string)?)null,
         };
 
         /// <summary>The season's games and the play-offs'.</summary>
@@ -242,6 +250,16 @@ namespace HockeyGM.Season
         public List<TeamInfo> Teams = new List<TeamInfo>();
         /// <summary>The players its headline names.</summary>
         public List<PlayerRef> Players = new List<PlayerRef>();
+
+        internal static NewsInfo Of(League league, NewsItem n) => new NewsInfo
+        {
+            Season = n.Season,
+            Day = n.Day,
+            Kind = n.Kind,
+            Headline = n.Headline,
+            Teams = n.TeamIds.Where(id => league.Teams.Has(id)).Select(id => new TeamInfo(league.Teams[id])).ToList(),
+            Players = n.PlayerIds.Where(id => league.Players.Has(id)).Select(id => HomePage.Named(league, id)).Where(p => n.Headline.Contains(p.Name)).ToList(),
+        };
     }
 
     /// <summary>A place on a leader board.</summary>
@@ -362,15 +380,7 @@ namespace HockeyGM.Season
             var stats = league.Phase == "playoffs" ? league.PlayoffSkaterStats : league.SkaterStats;
             page.Scorers = stats.Entries().Where(e => e.Value.Gp > 0).OrderByDescending(e => e.Value.G + e.Value.A).ThenByDescending(e => e.Value.G).ThenBy(e => e.Value.Gp).Take(7)
                 .Select(e => new LeaderInfo { Player = Named(league, e.Key), Gp = e.Value.Gp, Value = e.Value.G + e.Value.A }).ToList();
-            page.News = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Take(40).Select(n => new NewsInfo
-            {
-                Season = n.Season,
-                Day = n.Day,
-                Kind = n.Kind,
-                Headline = n.Headline,
-                Teams = n.TeamIds.Where(id => league.Teams.Has(id)).Select(id => new TeamInfo(league.Teams[id])).ToList(),
-                Players = n.PlayerIds.Where(id => league.Players.Has(id)).Select(id => Named(league, id)).Where(p => n.Headline.Contains(p.Name)).ToList(),
-            }).ToList();
+            page.News = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Take(40).Select(n => NewsInfo.Of(league, n)).ToList();
             return page;
         });
 

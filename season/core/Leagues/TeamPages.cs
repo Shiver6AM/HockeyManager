@@ -307,7 +307,7 @@ namespace HockeyGM.Season
         internal static List<CareerLine> Lines(League league, Player p)
         {
             var lines = league.CareerStats != null && league.CareerStats.TryGet(p.Id, out var past) ? past.ToList() : new List<CareerLine>();
-            if (league.Phase == "offseason") return lines;
+            if (league.Phase == "offseason" && league.Offseason != null) return lines;
             var (s, g) = (league.SkaterStats.Or(p.Id, null!), league.GoalieStats.Or(p.Id, null!));
             var m = league.ProspectStats?.Or(p.Id, null!);
             if (s == null && g == null && m == null) return lines;
