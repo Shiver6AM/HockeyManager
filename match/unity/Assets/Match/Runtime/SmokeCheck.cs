@@ -163,6 +163,15 @@ namespace HockeyGM.Game
                 yield return new WaitForSecondsRealtime(0.15f);
                 yield break;
             }
+            // A screen that has only just opened isn't laid out yet: wait for the button to be somewhere, with nothing over it.
+            VisualElement? Under() => b.worldBound.width > 0 ? b.panel?.Pick(b.worldBound.center) : null;
+            bool Ready() => b.enabledInHierarchy && Under() is { } top && (top == b || b.Contains(top));
+            for (var t = 0f; t < 2 && !Ready(); t += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                b = _ui.Root.Q<Button>(button) ?? b;
+            }
+            if (!Ready()) _errors += $"\"{button}\" can't be clicked: {(Under() is { } over ? $"{over.GetType().Name} {over.name} is over it" : "it isn't on the screen")}\n";
             var c = b.worldBound.center;
             var panel = _ui.Root.panel.visualTree.worldBound;
             var at = new Vector2(c.x / panel.width * Screen.width, (1 - c.y / panel.height) * Screen.height);

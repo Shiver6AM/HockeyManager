@@ -84,7 +84,7 @@ namespace HockeyGM.Game
             public Vector3 Elbow;
             /// <summary>How much more than usual that matters.</summary>
             public float Firm;
-            /// <summary>Which way his knuckles point off the shaft, square to it, and how many degrees the shaft can roll in his hand from there. A hand never leaves its side of the stick: what changes is the wrist.</summary>
+            /// <summary>Which way his knuckles point off the shaft, square to it, and how many degrees the shaft can roll in his hand from there (left out: on from his arm). A hand never leaves its side of the stick: what changes is the wrist.</summary>
             public Vector3 Round;
             public float Give;
             /// <summary>Whipping the stick through a shot (0 to 1): the hand goes round with it quicker than it would otherwise.</summary>
@@ -219,6 +219,12 @@ namespace HockeyGM.Game
             {
                 (Grip, _shaft, _wish, _side) = (grip, shaft, wish, arm._side);
                 var m = arm._m;
+                // Nobody said which way his knuckles point: on from his arm, the way a hand closes on something it's only carrying.
+                if (wish.Round.sqrMagnitude < 1e-6f)
+                {
+                    var on = Vector3.ProjectOnPlane(grip - m.At(arm._upper), shaft);
+                    (_wish.Round, _wish.Give) = (on.sqrMagnitude > 1e-6f ? on : Vector3.ProjectOnPlane(Vector3.down + Vector3.forward * 0.1f, shaft), 25);
+                }
                 (_m, _upper, _men, _menCount) = (m, arm._upper, arm._men, arm._menCount);
                 (_outOfChest, _outOfHips) = (Quaternion.Inverse(chest), Quaternion.Inverse(m.Facing(Bone.Hips)) * m.Root.rotation);
                 _hips = m.At(Bone.Hips);
@@ -229,7 +235,7 @@ namespace HockeyGM.Game
                 _l1 = (arm._m.Rest(arm._fore) - arm._m.Rest(arm._upper)).magnitude;
                 _l2 = (arm._m.Rest(arm._hand) - arm._m.Rest(arm._fore)).magnitude;
                 _liked = wish.Elbow.normalized;
-                _round = Vector3.ProjectOnPlane(wish.Round, shaft).normalized;
+                _round = Vector3.ProjectOnPlane(_wish.Round, shaft).normalized;
                 _over = Vector3.Cross(shaft, _round);
             }
 
