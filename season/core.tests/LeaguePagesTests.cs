@@ -185,7 +185,8 @@ public sealed class LeaguePagesTests : IDisposable
         Assert.NotEmpty((await league.Stats(new StatsAsk { Season = past.Season, Playoffs = true })).Skaters);
         Assert.NotEmpty(stats.Awards);
 
-        if ((await league.Overview()).Phase != "offseason") await league.Advance(AdvanceTarget.For(1));
+        Assert.False((await league.Summer()).On); // (the awards come first)
+        await league.Advance(AdvanceTarget.For(1));
         var summer = await league.Summer();
         Assert.True(summer.On);
         Assert.Single(summer.Steps, s => s.Now);
