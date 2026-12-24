@@ -276,7 +276,7 @@ Why the mouse works this way: a thumbstick springs back to the middle, a mouse d
 stick holds its place and the button is the "let go". The cursor locks while the button is down,
 so the aim spot stays put and a deke never drags the camera's view of the aim.
 
-**Camera angle.** Settings has a slider for how far down the camera looks. Overhead (40 to 80 degrees, 66 to begin with) and Broadcast (18 to 50, 27) each keep their own; straight down has none.
+**Camera angle.** Settings has a slider for how far down the camera looks. Overhead (30 to 80 degrees, 42 to begin with, the owner's pick) and Broadcast (18 to 50, 27) each keep their own; straight down has none.
 
 **Camera and heads-up display.** (The default is now overhead: see the playtest section.) The camera follows a point 30% of the way from the
 puck toward the skater you control, so he stays in the picture. The heads-up display shows the

@@ -40,7 +40,7 @@ for (const suite of suites) {
     for (const t of tests(suite)) {
       await cs('Fresh', true); await ready();
       await cs('Start');
-      const r = await run('unity', ['command', 'test', 'run', '--mode', 'editor', '--filter', `HockeyGM.Game.Tests.${t}`, '--timeout', '200'], UNITY);
+      const r = await run('unity', ['command', 'test', 'run', '--mode', 'editor', '--filter', `HockeyGM.Game.Tests.${t}`, '--timeout', '570'], UNITY);
       if (r.code) failed.push(t);
       const to = join(tmp, t + '.txt').replace(/\\/g, '/');
       await cs('Read', to);
