@@ -300,7 +300,11 @@ namespace HockeyGM.Season
         /// <summary>Its last games, the latest last.</summary>
         public List<GameInfo> Recent = new List<GameInfo>();
         public List<PlayerInfo> Injured = new List<PlayerInfo>();
-        public double CapRoom;
+        /// <summary>Those of them who are still in the lines, and what they play there: "Line 1".</summary>
+        public List<(PlayerInfo Player, string Where)> HurtInLines = new List<(PlayerInfo, string)>();
+        public double CapRoom, SalaryCap;
+        /// <summary>What's ahead this season: the day, and what happens. The soonest first.</summary>
+        public List<(double Day, string What)> Dates = new List<(double, string)>();
 
         /// <summary>Its division, or the best one's for a player without a team.</summary>
         public List<RecordInfo> Division = new List<RecordInfo>();
@@ -344,11 +348,21 @@ namespace HockeyGM.Season
                 if (page.Opponent != null) page.Them = SideInfo.Of(league, league.Teams[page.Opponent.Team.Id], mine);
                 page.Injured = mine.Roster.Select(id => league.Players[id]).Where(p => p.Injury != null).Select(p => PlayerInfo.Of(league, p, mine)).OrderByDescending(p => p.Overall).ToList();
                 page.CapRoom = Contracts.CapRoom(league, mine);
+                page.SalaryCap = league.Settings.SalaryCap;
+                // (With the coach in charge of them, they're made again before a game.)
+                if (mine.AutoLines != true)
+                    foreach (var p in page.Injured)
+                    {
+                        var plays = new List<string>();
+                        PlayerPage.Use(mine.Lines, p.Id, plays);
+                        if (plays.Count > 0) page.HurtInLines.Add((p, plays[0]));
+                    }
             }
+            page.Dates = Calendar.Ahead(league);
             var stats = league.Phase == "playoffs" ? league.PlayoffSkaterStats : league.SkaterStats;
             page.Scorers = stats.Entries().Where(e => e.Value.Gp > 0).OrderByDescending(e => e.Value.G + e.Value.A).ThenByDescending(e => e.Value.G).ThenBy(e => e.Value.Gp).Take(7)
                 .Select(e => new LeaderInfo { Player = Named(league, e.Key), Gp = e.Value.Gp, Value = e.Value.G + e.Value.A }).ToList();
-            page.News = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Take(12).Select(n => new NewsInfo
+            page.News = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Take(40).Select(n => new NewsInfo
             {
                 Season = n.Season,
                 Day = n.Day,
@@ -373,8 +387,9 @@ namespace HockeyGM.Season
         public TeamInfo Team = null!;
         public bool Mine;
         public RecordInfo Record = null!;
-        /// <summary>The average overall of its lineup.</summary>
+        /// <summary>The average overall of its lineup, and where that puts it in the league.</summary>
         public double Rating;
+        public int RatingRank;
         public double Payroll, SalaryCap;
         /// <summary>Healthy players with the team, and everyone under contract, out of how many are allowed.</summary>
         public int Active, ActiveMax, Signed, SignedMax;
@@ -392,6 +407,7 @@ namespace HockeyGM.Season
                 Mine = viewer?.Id == team.Id,
                 Record = RecordInfo.Table(league).Find(r => r.Team.Id == team.Id)!,
                 Rating = TeamListing.Rate(league, team),
+                RatingRank = 1 + league.Teams.Values().Count(t => TeamListing.Rate(league, t) > TeamListing.Rate(league, team)),
                 Payroll = Contracts.Payroll(league, team),
                 SalaryCap = league.Settings.SalaryCap,
                 Active = Farm.ActiveRoster(league, team).Count,

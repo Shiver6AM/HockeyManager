@@ -18,6 +18,8 @@ namespace HockeyGM.Game.Gm
         public int Width = 70;
         /// <summary>Starts at the left: for words.</summary>
         public bool Left;
+        /// <summary>A tag, in the middle under its heading.</summary>
+        public bool Tags;
         /// <summary>Left out first when there isn't room for everything: the highest goes first, 0 never does.</summary>
         public int Spare;
         public Func<T, string> Text = _ => "";
@@ -47,6 +49,10 @@ namespace HockeyGM.Game.Gm
         private readonly Func<T, string> _id;
         private readonly Action<T, IReadOnlyList<T>>? _open;
         private readonly Func<T, bool>? _marked;
+        /// <summary>Told of the row a gamepad or the arrows have stepped onto.</summary>
+        public Action<T>? Stepped;
+        /// <summary>Whose sheet is beside the table: his row stays lit.</summary>
+        public Func<string>? Chosen;
         private readonly VisualElement _head, _body;
         private IReadOnlyList<T> _rows, _shown;
         private List<Column<T>> _fits;
@@ -161,7 +167,7 @@ namespace HockeyGM.Game.Gm
                 cell.EnableInClassList("named", c.Heading != null);
                 cell.name = $"sort {c.Title}";
                 cell.tooltip = c.Help;
-                if (on) cell.Add(new Turned(s.Turned), "cell-turned");
+                if (on) cell.Add(new Heat.Arrow(s.Turned), "cell-turned");
                 Lay(cell, c);
                 if (cell.name == at) cell.Focus();
             }
@@ -171,30 +177,10 @@ namespace HockeyGM.Game.Gm
             if (_leads) Lead();
         }
 
-        /// <summary>The arrow on the heading it's sorted by. (The typeface hasn't got one.)</summary>
-        private sealed class Turned : VisualElement
-        {
-            public Turned(bool up)
-            {
-                pickingMode = PickingMode.Ignore;
-                generateVisualContent += c =>
-                {
-                    var (r, p) = (contentRect, c.painter2D);
-                    var (tip, tail) = up ? (r.yMin, r.yMax) : (r.yMax, r.yMin);
-                    p.fillColor = resolvedStyle.color;
-                    p.BeginPath();
-                    p.MoveTo(new UnityEngine.Vector2(r.xMin, tail));
-                    p.LineTo(new UnityEngine.Vector2(r.xMax, tail));
-                    p.LineTo(new UnityEngine.Vector2(r.center.x, tip));
-                    p.ClosePath();
-                    p.Fill();
-                };
-            }
-        }
-
         private static void Lay(VisualElement cell, Column<T> c)
         {
             if (c.Left) cell.AddToClassList("left");
+            if (c.Tags) cell.AddToClassList("tags");
             (cell.style.flexBasis, cell.style.flexGrow) = (c.Width, c.Width);
         }
 
@@ -211,6 +197,8 @@ namespace HockeyGM.Game.Gm
                 var row = _open == null ? _body.Box("data-row") : _body.Press("", () => _open(x, _shown), "data-row opens");
                 row.name = _id(x);
                 if (_marked?.Invoke(x) == true) row.AddToClassList("marked");
+                if (Chosen?.Invoke() == row.name) row.AddToClassList("chosen");
+                if (Stepped != null) row.RegisterCallback<FocusInEvent>(_ => Stepped?.Invoke(x));
                 if (_tall is float tall) row.style.height = tall;
                 foreach (var c in _fits)
                 {

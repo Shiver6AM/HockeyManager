@@ -27,6 +27,30 @@ namespace HockeyGM.Season
         Task<TeamPage> Team(string teamId);
         /// <summary>Null if there's no such player (he's retired).</summary>
         Task<PlayerInfo?> Player(string playerId);
+        /// <summary>Everything about him: his career, how his season is going, what can be done with him.</summary>
+        Task<PlayerPage?> PlayerPage(string playerId);
+        /// <summary>A team's contracts, season by season.</summary>
+        Task<ContractsPage> TeamContracts(string teamId);
+        /// <summary>Its drafted players who haven't signed, and its farm team.</summary>
+        Task<List<ProspectRow>> TeamProspects(string teamId);
+        /// <summary>Its season, game by game.</summary>
+        Task<TrendsPage> TeamTrends(string teamId);
+        /// <summary>The best it has had.</summary>
+        Task<RecordsPage> TeamRecords(string teamId);
+
+        /// <summary>What a new deal with one of the player's own men would take.</summary>
+        Task<DealTerms> ExtensionTerms(string playerId);
+        Task<OfferAnswer> OfferExtension(string playerId, double salary, double years, bool twoWay = false);
+        /// <summary>To the farm, or onto waivers if he has to clear them. Says which.</summary>
+        Task<string> SendDown(string playerId);
+        Task CallUp(string playerId, string? sendDownId = null);
+        /// <summary>Hand the lines to the assistant coach, who sets them now and before every game.</summary>
+        Task CoachSetsLines();
+        /// <summary>Give a prospect his entry-level deal.</summary>
+        Task SignProspect(string playerId, bool toFarm);
+        /// <summary>Let a man go. What's left of his contract is bought out.</summary>
+        Task Release(string playerId);
+
         /// <summary>Teams and players by name.</summary>
         Task<SearchResults> Search(string text, int most = 12);
 

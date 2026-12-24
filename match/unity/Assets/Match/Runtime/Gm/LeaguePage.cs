@@ -27,10 +27,12 @@ namespace HockeyGM.Game.Gm
         /// it, "centre" everything beside the rail with nothing over it.
         /// </summary>
         public virtual string Shape => "";
+        /// <summary>There's a sheet beside it about whoever is chosen in its table.</summary>
+        public virtual bool Side => false;
         /// <summary>The dressing room behind it, if there's one.</summary>
         public virtual RoomView? Room => null;
-        /// <summary>What's behind it otherwise, under the rail too: a dark arena.</summary>
-        internal virtual void Behind(VisualElement back) => back.Box("arena").style.backgroundImage = Background.FromTexture2D(Resources.Load<Texture2D>("Room/arena"));
+        /// <summary>What's behind it otherwise, under the rail too.</summary>
+        internal virtual void Behind(VisualElement back) { }
         /// <summary>Its place on the rail, if it has one.</summary>
         public virtual string Tab => "";
         internal abstract Task Ask(ILeague league);
@@ -44,6 +46,11 @@ namespace HockeyGM.Game.Gm
         /// <summary>It has a table, which the right stick sorts: across by another column, or pressed, the other way up.</summary>
         public virtual bool Sorts => false;
         public virtual void Sort(int by) { }
+        /// <summary>What that's called.</summary>
+        public virtual string SortWords => "Sort by";
+        /// <summary>The shoulder buttons go from one to the next of something on it, not from section to section: "Next player".</summary>
+        public virtual string? Steps => null;
+        public virtual void Step(int by) { }
         /// <summary>What A does on it.</summary>
         public virtual string Press => "Select";
         /// <summary>What B does on it, if it isn't to leave it; and doing it.</summary>

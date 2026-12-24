@@ -113,10 +113,10 @@ namespace HockeyGM.Game.Tests
             // Everyone on the team, a view at a time.
             Press(Find("My team"));
             yield return Until(() => Season.Page is TeamScreen && Find("Contracts") != null, "the team");
-            foreach (var (view, heading) in new[] { ("Season", "sort PPG"), ("Ratings", "sort Skating"), ("Contracts", "sort Years"), ("Overview", "sort Style") })
+            foreach (var (view, heading) in new[] { ("Season", "sort PPG"), ("Ratings", "sort Skating"), ("Contracts", "sort Kind"), ("Prospects", "sort Playing for"), ("Trends", ""), ("Records", ""), ("Overview", "sort Salary") })
             {
                 Press(Find(view));
-                yield return Until(() => _ui.Root.Q(heading) != null, view);
+                yield return Until(() => heading == "" ? Find(view).ClassListContains("on") : _ui.Root.Q(heading) != null, view);
             }
 
             // Back goes the way we came, and then home.
@@ -162,16 +162,34 @@ namespace HockeyGM.Game.Tests
             yield return Opened("QUE");
             Press(Find("My team"));
             yield return Until(() => Season.Page is TeamScreen && Find("Contracts") != null, "the players");
-            var rows = _ui.Root.Query<Button>(className: "opens").ToList();
+            Press(Find("Overview")); // (it opens at the view it was left at)
+            yield return Until(() => _ui.Root.Query<Button>(className: "data-row").ToList().Count > 0, "their names");
+            var rows = _ui.Root.Query<Button>(className: "data-row").ToList();
             Press(rows[0]);
-            yield return Until(() => Words("who-name") != "", "his card");
-            var first = Words("who-name");
+            yield return Until(() => Season.Page is PlayerScreen && Words("man-name") != "", "his page"); // (he was the one beside the table already)
+            string Man() => Words("man-name");
+            var first = Man();
+            foreach (var view in PlayerScreen.Views)
+            {
+                Press(Find(view));
+                yield return Until(() => Find(view).ClassListContains("on"), view);
+            }
+            Press(Find("Overview"));
             Press(Find("player after"));
-            yield return Until(() => Words("who-name") != first && Words("who-name") != "", "the next player");
+            yield return Until(() => Man() != first && Man() != "", "the next player");
             Press(Find("player before"));
-            yield return Until(() => Words("who-name") == first, "the first again");
+            yield return Until(() => Man() == first, "the first again");
+            Press(Find("Release"));
+            Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
+            Press(Find("Cancel"));
             _ui.Screens.Escape();
-            Assert.That((Season.Over, Season.Page is TeamScreen), Is.EqualTo(("", true)), "closing his card leaves the page");
+            yield return Until(() => Season.Page is TeamScreen && Words("who-name") != "", "back to the team, with somebody beside the table");
+            var second = _ui.Root.Query<Button>(className: "data-row").ToList()[1];
+            Press(second);
+            Assert.That(Season.Page, Is.InstanceOf<TeamScreen>(), "choosing him only shows him beside the table");
+            yield return Until(() => Words("who-name") != first, "him beside the table");
+            Press(Find("his page"));
+            yield return Until(() => Season.Page is PlayerScreen && Man() != first && Man() != "", "his page");
 
             Season.Search(first);
             yield return Until(() => Starting("found ") != null, "him to be found");

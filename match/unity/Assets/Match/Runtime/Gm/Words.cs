@@ -59,10 +59,45 @@ namespace HockeyGM.Game.Gm
             return gone.TotalMinutes < 1 ? "just now" : gone.TotalHours < 1 ? Some(gone.TotalMinutes, "minute") : gone.TotalDays < 1 ? Some(gone.TotalHours, "hour") : gone.TotalDays < 60 ? Some(gone.TotalDays, "day") : Some(gone.TotalDays / 30.4, "month");
         }
 
-        /// <summary>How good a rating is, as a style: gold, green, plain or faint.</summary>
-        public static string Tone(double rating) => rating >= 85 ? "tone-top" : rating >= 76 ? "tone-good" : rating >= 64 ? "tone-fair" : "tone-low";
+        /// <summary>A position in full: "left wing".</summary>
+        public static string Position(string pos) => pos switch { "C" => "centre", "LW" => "left wing", "RW" => "right wing", "D" => "defence", "G" => "goalie", _ => pos };
 
-        public static string GradeTone(string grade) => grade[0] switch { 'A' => "tone-top", 'B' => "tone-good", 'C' => "tone-fair", _ => "tone-low" };
+        public static string First(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+        /// <summary>The kind of player he is: "Sniper", "Shutdown".</summary>
+        public static string Style(PlayerInfo p) => p.Archetype.EndsWith(" D", StringComparison.Ordinal) ? p.Archetype.Substring(0, p.Archetype.Length - 2) : p.Archetype;
+
+        /// <summary>"Left wing, 25, sniper"</summary>
+        public static string About(PlayerInfo p) => $"{First(Position(p.Pos))}, {N(p.Age)}, {Style(p).ToLowerInvariant()}";
+
+        public static string Country(string code) => code switch
+        {
+            "CAN" => "Canada", "USA" => "United States", "SWE" => "Sweden", "FIN" => "Finland", "RUS" => "Russia", "CZE" => "Czechia", "SVK" => "Slovakia", "GER" => "Germany", "SUI" => "Switzerland",
+            "LAT" => "Latvia", "DEN" => "Denmark", "NOR" => "Norway", "AUT" => "Austria", "FRA" => "France", "BLR" => "Belarus", "SLO" => "Slovenia", _ => code,
+        };
+
+        /// <summary>"Won 2-1", "Lost 4-5 (OT)": his team's goals first.</summary>
+        public static string Result(GameInfo g, string teamId)
+        {
+            var home = g.Home.Id == teamId;
+            var (us, them) = home ? (g.HomeScore, g.AwayScore) : (g.AwayScore, g.HomeScore);
+            return $"{(us > them ? "Won" : "Lost")} {N(us)}-{N(them)}{(g.Shootout ? " (SO)" : g.Overtime ? " (OT)" : "")}";
+        }
+
+        /// <summary>"at Regina", or "Regina" at home.</summary>
+        public static string Against(GameInfo g, string teamId) => g.Home.Id == teamId ? g.Away.City : $"at {g.Home.City}";
+
+        /// <summary>"3 of them", "one of them".</summary>
+        public static string Some(double n, string one, string? many = null) => $"{N(n)} {(Math.Round(n) == 1 ? one : many ?? one + "s")}";
+
+        /// <summary>"+0.4", "−1.2"</summary>
+        public static string Gain(double v) => (v < -0.04 ? "−" : v > 0.04 ? "+" : "") + Math.Abs(v).ToString("0.0", C);
+
+        /// <summary>What he is when his contract ends.</summary>
+        public static string Then(string expiresAs) => expiresAs == "UFA" ? "Unrestricted free agent" : expiresAs == "RFA" ? "Restricted free agent" : "–";
+
+        /// <summary>"One-way", "Two-way", "Entry level".</summary>
+        public static string Deal(PlayerInfo p) => p.Salary == null ? "Unsigned" : p.EntryLevel ? "Entry level" : p.TwoWay ? "Two-way" : "One-way";
 
         /// <summary>"Out 12 days", "Day to day".</summary>
         public static string Out(PlayerInfo p) => p.DayToDay ? "Day to day" : p.DaysOut == 1 ? "Out 1 day" : $"Out {N(p.DaysOut)} days";
@@ -70,6 +105,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>Over a column, where there isn't room for more.</summary>
         public static readonly string[] SkaterHeads = { "Skating", "Shot", "Passing", "Hands", "Offence", "Defence", "Checking", "Faceoffs", "Discipline", "Stamina" };
         public static readonly string[] SkaterLong = { "Skating", "Shooting", "Passing", "Puck handling", "Offensive sense", "Defensive sense", "Checking", "Faceoffs", "Discipline", "Endurance" };
+        public static readonly string[] Roles = { "Net front", "Slot", "Half wall", "One-timer", "Point", "Forecheck", "Transition", "Killing, forward", "Killing, defence", "Shootout" };
         public static readonly string[] GoalieHeads = { "Reflexes", "Position", "Rebounds", "Mental" };
         public static readonly string[] GoalieLong = { "Reflexes", "Positioning", "Rebound control", "Mental game" };
     }
