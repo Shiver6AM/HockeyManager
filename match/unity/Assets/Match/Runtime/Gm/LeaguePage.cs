@@ -55,6 +55,8 @@ namespace HockeyGM.Game.Gm
         /// <summary>What X does on it, in place of the inbox: "Other conference". And doing it.</summary>
         public virtual string? Option => null;
         public virtual void Opt() { }
+        /// <summary>What moving the league on does while there's a draft: "To your next pick". Null leaves it to go to the draft.</summary>
+        public virtual (string Words, Action Act)? Moves => null;
         /// <summary>It moves by itself: once a frame, while nothing is being asked for.</summary>
         internal virtual void Tick(float dt) { }
         /// <summary>What A does on it.</summary>

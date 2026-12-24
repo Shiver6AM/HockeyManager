@@ -45,6 +45,14 @@ namespace HockeyGM.Game.Gm
         public override bool Sorts => _view != 1;
         public override void Sort(int by) => _sort?.Invoke(by);
 
+        /// <summary>Start a deal with a team, for a pick of theirs, say.</summary>
+        internal static TradesScreen With(ILeague league, string teamId)
+        {
+            Begin(league, teamId);
+            _view = 0;
+            return new TradesScreen();
+        }
+
         /// <summary>Start a deal for one of another team's men.</summary>
         internal static TradesScreen For(ILeague league, string teamId, string playerId)
         {

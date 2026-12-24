@@ -234,6 +234,7 @@ namespace HockeyGM.Game.Tests
             foreach (var (tab, page, views) in new (string, Type, string[])[]
             {
                 ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
+                ("Free agents", typeof(FreeAgentsScreen), FreeAgentsScreen.Views), ("Draft", typeof(DraftScreen), DraftScreen.Views), ("Settings", typeof(SettingsScreen), SettingsScreen.Views),
                 ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views), ("Trades", typeof(TradesScreen), TradesScreen.Views),
             })
             {
@@ -271,6 +272,22 @@ namespace HockeyGM.Game.Tests
             Season.Advance(AdvanceTarget.For(1));
             yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Title.StartsWith("Final", StringComparison.Ordinal), "the score sheet");
             Assert.That(_ui.Root.Query<Button>(className: "data-row").ToList().Count, Is.GreaterThanOrEqualTo(36), "both teams' men");
+        }
+
+        [UnityTest]
+        public IEnumerator ALeagueIsCopiedAndDeletedFromItsSettings()
+        {
+            yield return Opened();
+            var saves = new SaveFolder(_dir);
+            Season.Tab("Settings");
+            yield return Until(() => Find("copy") != null, "the settings");
+            Press(Find("copy"));
+            Assert.That(saves.List().Count, Is.EqualTo(2));
+            yield return Until(() => Season?.Page is SettingsScreen && Find("delete") != null, "the settings again");
+            Press(Find("delete"));
+            Press(Find("yes"));
+            Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Leagues));
+            Assert.That(saves.List().Single().About.Name, Does.EndWith("(copy)"));
         }
 
         [Test]

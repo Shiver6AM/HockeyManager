@@ -668,6 +668,89 @@
 .gm .said.made { min-height: 46px; border-bottom-width: 0; }
 .gm .said.made .said-what, .gm .said.made .said-how { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; }
 
+/* ---------------------------------------------------------------- a list, and a sheet about whoever is chosen in it: free agents, the draft */
+.gm .man-sheets { flex-grow: 0; flex-shrink: 0; }
+.gm .man-list .dim { margin: 12px 20px; }
+.gm .man-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.gm .man-side { flex-basis: 440px; padding: 12px 18px; }
+.gm .man-side .section { margin-bottom: 4px; }
+.gm .man-side .section.spaced { margin-top: 12px; }
+.gm .man-side .who-text { font-size: 22px; flex-shrink: 0; }
+.gm .man-side .said { min-height: 31px; }
+.gm .man-side .said-what, .gm .man-side .said-how { font-size: 22px; }
+.gm .man-side .who-now { flex-shrink: 0; }
+.gm .man-side .side-foot { margin: 8px -4px 0 -4px; }
+.gm .man-side .side-foot .solid { padding: 0 8px; margin: 0 4px; }
+.gm .man-side .skill-name { width: 176px; }
+.gm .man-side .skill { height: 30px; }
+.gm .tag.beside { margin-left: 10px; }
+.gm .man-side.slim { flex-basis: 322px; padding: 12px 14px; }
+.gm .cell-star { color: #F5DF6B; font-size: 19px; margin-left: 6px; }
+.gm .cell-bar { flex-grow: 1; margin: 0 14px; }
+.gm .pop-note { font-size: 21px; color: #A2AAB5; margin: 4px 20px 8px 29px; white-space: normal; }
+
+/* The draft */
+.gm .pick-row { flex-direction: row; align-items: center; height: 30px; flex-shrink: 0; padding: 0 8px 0 0; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.gm .pick-row.now { background-color: #3A424D; }
+.gm .pick-row.mine .pick-team, .gm .pick-row.mine .pick-took { color: #F5DF6B; }
+.gm .pick-row.head { height: 26px; }
+.gm .pick-row.head .pick-team, .gm .pick-row.head .pick-took { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); font-size: 19px; color: #A2AAB5; }
+.gm .pick-no { width: 34px; font-size: 21px; color: #A2AAB5; -unity-text-align: middle-right; margin-right: 12px; flex-shrink: 0; }
+.gm .pick-team { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 22px; color: #EDEFF2; flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+.gm .pick-took { font-size: 21px; color: #CDD3DA; flex-shrink: 0; margin-left: 8px; }
+
+/* A prospect's own sheet, the board narrow beside it */
+.gm .man-sheets.prospects > .roster { flex-basis: 430px; flex-grow: 0; flex-shrink: 0; }
+.gm .man-sheets.prospects > .man-side { flex-basis: 0; flex-grow: 1; flex-shrink: 1; padding: 0 24px 0 0; }
+.gm .prospect-page { flex-direction: row; min-height: 934px; }
+.gm .prospect-picture { width: 560px; flex-shrink: 0; overflow: hidden; background-color: #121417; margin-right: 32px; }
+.gm .prospect-photo { position: absolute; left: -230px; top: -20px; width: 1020px; height: 1020px; background-size: cover; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.gm .prospect-photo.there { opacity: 1; }
+.gm .prospect-words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; padding: 16px 0 16px 0; }
+.gm .prospect-words .who-text { font-size: 24px; }
+
+/* Where a scout goes */
+.gm .ask-two { flex-direction: row; }
+.gm .ask-half { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 6px; }
+.gm .choice { flex-direction: row; align-items: center; padding: 0 12px 0 20px; }
+.gm .choice-name { flex-grow: 1; font-size: 24px; }
+.gm .choice-how { font-size: 21px; margin-left: 14px; }
+.gm .trip { flex-direction: row; align-items: center; }
+.gm .trip .dial { flex-grow: 1; }
+
+/* Settings */
+.gm .settings-sheet { padding-bottom: 16px; }
+.gm .slider-group { margin: 10px 20px 0 20px; }
+.gm .slider-row { flex-direction: row; align-items: center; height: 41px; margin: 0 20px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.gm .slider-row .dial { width: 480px; padding: 0 6px; }
+.gm .slider-row .dial-label { width: 250px; }
+.gm .slider-help { font-size: 20px; color: #A2AAB5; flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-left: 20px; overflow: hidden; }
+.gm .game-settings { padding: 12px 20px; max-width: 1000px; }
+.gm .man-side .setting-label, .gm .dial.wordy .dial-label { width: 160px; font-size: 23px; }
+.gm .dial.wordy { padding: 0 4px; }
+
+.gm .feels { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 10px; flex-shrink: 0; }
+.gm .feels .section { margin-bottom: 0; }
+.gm .why { height: 28px; margin: 0; }
+.gm .price-row { flex-direction: row; height: 28px; flex-shrink: 0; align-items: center; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.gm .price-row.head { height: 26px; border-bottom-width: 0; }
+.gm .price-row.head > Label { font-size: 20px; color: #A2AAB5; }
+.gm .price-row.head > .strong { color: #EDEFF2; }
+.gm .price-what { width: 64px; font-size: 22px; color: #CDD3DA; }
+.gm .price-cell { flex-grow: 1; flex-basis: 0; font-size: 22px; color: #CDD3DA; -unity-text-align: middle-right; }
+.gm .offer-form { flex-shrink: 0; }
+.gm .offer-form .dial { padding: 0 4px; }
+.gm .offer-form .dial-label, .gm .offer-form .setting-label { width: 74px; font-size: 23px; color: #CDD3DA; }
+.gm .offer-form .setting { height: 48px; padding: 0 4px; }
+.gm .offer-form .segments { flex-grow: 1; }
+.gm .offer-form .segment { flex-grow: 1; height: 36px; }
+.gm .offer-says { margin: 6px 0; min-height: 56px; }
+.gm .said-back { font-size: 22px; margin: 4px 0 8px 0; flex-shrink: 0; }
+.gm .offer-make { height: 46px; margin: 4px 0 0 0; flex-shrink: 0; }
+.gm .said.ours .said-what, .gm .said.ours .said-how { color: #F0DC64; }
+.gm .next-cap { width: 560px; margin: 22px 0 0 20px; }
+.gm .in.said { margin-right: 20px; }
+
 /* ---------------------------------------------------------------- trades */
 
 .gm .deal-top { flex-grow: 0; flex-shrink: 0; flex-basis: auto; margin-bottom: 10px; padding-bottom: 0; }

@@ -177,12 +177,16 @@ namespace HockeyGM.Game.Gm
             row.Text("Name", "setting-label");
             var name = row.Add(new TextField { value = "Continental Hockey League", maxLength = 60 }, "league-field");
             LetterBoard.Beside(name, "League name");
-            list.Text("It begins on opening night, with full rosters. You choose your team once you've seen them.", "dim wrap note");
+            var start = 0;
+            list.Pick("Begins", new[] { "Opening night", "The draft", "Before free agency" }, 0, i => start = i);
+            var fantasy = false;
+            list.Pick("Rosters", new[] { "Ready made", "Fantasy draft" }, 0, i => fantasy = i == 1);
+            list.Text("In a fantasy draft every team picks its men from one pool first. You choose your team once you've seen them.", "dim wrap note");
             _foot.Press("Back", () => Escape());
             _foot.Press("Make the league", () =>
             {
                 _making = false;
-                var made = new NewLeague { Seed = unchecked((uint)Guid.NewGuid().GetHashCode()), Name = name.value, Start = "season" };
+                var made = new NewLeague { Seed = unchecked((uint)Guid.NewGuid().GetHashCode()), Name = name.value, Start = start switch { 1 => "draft", 2 => "re-sign", _ => "season" }, Fantasy = fantasy };
                 Load("Making 32 teams and signing their players…", _saves.Away(s => s.Create(made)));
             }, "button main first");
             _panel.schedule.Execute(() => _panel.Q<Button>(className: "first")?.Focus());

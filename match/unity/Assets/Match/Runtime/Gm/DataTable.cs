@@ -115,11 +115,13 @@ namespace HockeyGM.Game.Gm
             Draw(Math.Max(_built, Batch));
         }
 
-        /// <summary>A gamepad starts on this table's first row.</summary>
+        /// <summary>A gamepad starts on this table: on whoever is chosen, or its first row.</summary>
         public void Lead()
         {
             _leads = true;
-            if (_body.childCount > 0) _body[0].AddToClassList("first");
+            if (_body.childCount == 0) return;
+            var at = Chosen?.Invoke();
+            (_body.Children().FirstOrDefault(r => r.name == at) ?? _body[0]).AddToClassList("first");
         }
 
         public void SortBy(string title)
