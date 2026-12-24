@@ -368,9 +368,9 @@ namespace HockeyGM.Game
             var best = _ui.Root.Query<Button>(className: "opens").ToList().FirstOrDefault(b => b.ClassListContains("first"));
             Expect(best != null, "a player to press");
             if (best != null) yield return Click(best.name);
-            yield return Until(() => _ui.Root.Q<Button>("player after") != null, "the player's card");
+            yield return Until(() => Season()!.Page is Gm.PlayerScreen && _ui.Root.Q<Button>("player after") != null, "the player's page");
             yield return Picture("gm-player");
-            yield return Click("Close");
+            _ui.Screens.Escape();
             yield return Click("Leave league");
             Expect(_ui.Screens.Open == Screens.Page.Leagues, "the leagues again");
             string Named(string start) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name.StartsWith(start, StringComparison.Ordinal))?.name ?? start;

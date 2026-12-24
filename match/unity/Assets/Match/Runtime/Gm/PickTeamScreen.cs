@@ -18,7 +18,6 @@ namespace HockeyGM.Game.Gm
 
         internal override void Draw(VisualElement into)
         {
-            var strong = Data.OrderByDescending(t => t.Rating).ToList();
             var all = into.Box("pick");
             foreach (var division in Data.GroupBy(t => (t.Team.Conference, t.Team.Division)))
             {
@@ -32,8 +31,7 @@ namespace HockeyGM.Game.Gm
                     var words = row.Box("line-words");
                     words.Text(t.Team.City, "line-name");
                     words.Text(t.Team.Name, "dim small");
-                    var place = strong.IndexOf(t);
-                    row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "line-big" + (place < 8 ? "" : place < 24 ? " soft" : " dim"));
+                    row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "tag wide " + Heat.OfTeam(t.Rating));
                 }
             }
         }

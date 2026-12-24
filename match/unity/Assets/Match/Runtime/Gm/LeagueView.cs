@@ -48,7 +48,7 @@ namespace HockeyGM.Game.Gm
         private readonly Action _leave, _settings;
         private readonly List<LeaguePage> _back = new List<LeaguePage>();
         private readonly List<(Task Task, Action? Then)> _doing = new List<(Task, Action?)>();
-        private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _strip, _fill, _foot, _hints, _over, _tip;
+        private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _side, _strip, _fill, _foot, _hints, _over, _tip;
         private readonly Label _title, _date, _stripText, _say, _tipText;
         private readonly Button _goBack, _inbox, _sim, _more;
         private readonly TextField _search;
@@ -57,8 +57,8 @@ namespace HockeyGM.Game.Gm
         private readonly Room _room = new Room();
         /// <summary>The two teams' best men, for a page about their game.</summary>
         internal readonly Faceoff Faceoff = new Faceoff();
-        private readonly Portraits _faces = new Portraits(320);
-        private (VisualElement On, Portraits.Sitter Who)? _portrait;
+        private readonly Portraits _faces = new Portraits(320), _large = new Portraits(720);
+        private (VisualElement On, Portraits.Sitter Who, Portraits By)? _portrait;
         private LookEditor? _looks;
         private string _footed = "";
 
@@ -72,12 +72,13 @@ namespace HockeyGM.Game.Gm
         private AdvanceProgress? _shown;
         private Task<AdvanceProgress>? _advancing;
 
-        /// <summary>What's open over the page: "", "sim", "player", "look", "inbox" or "search".</summary>
+        /// <summary>What's open over the page: "", "sim", "ask", "look", "inbox" or "search".</summary>
         public string Over { get; private set; } = "";
         private VisualElement? _panel;
-        private Task<PlayerInfo?>? _askingPlayer;
+        private Task<PlayerPage?>? _askingSide;
+        /// <summary>Whose sheet is beside the page, and everyone in the table with him, in order.</summary>
+        private string _chosen = "";
         private IReadOnlyList<string> _beside = Array.Empty<string>();
-        private string _player = "";
 
         public LeagueView(ILeague league, Action leave, Action settings)
         {
@@ -110,7 +111,10 @@ namespace HockeyGM.Game.Gm
             _title = _top.Text("", "top-title");
             _facts = _top.Box("top-facts");
             _date = _top.Text("", "top-date");
-            _content = main.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "gm-page");
+            var body = main.Box("gm-body");
+            _content = body.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "gm-page");
+            _side = body.Box("side");
+            _side.Show(false);
             _strip = main.Box("strip");
             _fill = _strip.Box("strip-fill");
             _stripText = _strip.Text("", "strip-text");
@@ -158,6 +162,7 @@ namespace HockeyGM.Game.Gm
             _room.Dispose();
             Faceoff.Dispose();
             _faces.Dispose();
+            _large.Dispose();
             _looks?.Dispose();
             _looks = null;
         }
@@ -180,6 +185,7 @@ namespace HockeyGM.Game.Gm
             _askingPage = null;
             _asking = null;
             _stale = true;
+            Beside(null);
         }
 
         /// <summary>A page of the rail's. Going to one starts afresh: Back from it leads home.</summary>
@@ -200,7 +206,7 @@ namespace HockeyGM.Game.Gm
 
         public void OpenTeam(string id)
         {
-            if (Page is TeamScreen t && t.Id == id) Shut();
+            if (Page is TeamScreen { Id: var now } && now == id) Shut();
             else Go(new TeamScreen(id));
         }
 
@@ -246,15 +252,11 @@ namespace HockeyGM.Game.Gm
                 _looks.Keys(pad, Time.unscaledDeltaTime);
                 return;
             }
-            if (Over == "player")
-            {
-                if (by + turn != 0) Beside(by != 0 ? by : turn);
-                return;
-            }
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
             else if (pad.selectButton.wasPressedThisFrame) Ask();
+            else if (by != 0 && Page.Steps != null) Page.Step(by);
             else if (by != 0)
             {
                 var tabs = _tabs.Keys.ToList();
@@ -273,7 +275,7 @@ namespace HockeyGM.Game.Gm
         private void Foot()
         {
             var (o, running) = (Overview, _shown is { Running: true });
-            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
             if (what == _footed) return;
             _footed = what;
             foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
@@ -295,16 +297,15 @@ namespace HockeyGM.Game.Gm
             }
             if (Over == "") _hints.Hint(PadKeys.A, Drawn ? Page.Press : "Select");
             else _hints.Hint(PadKeys.A, "Select");
-            if (Over == "player") _hints.Hint(PadKeys.LB | PadKeys.RB, "Next player");
-            else if (Over == "")
+            if (Over == "")
             {
                 if (Drawn && Page.Turns) _hints.Hint(PadKeys.LT | PadKeys.RT, "View");
                 if (Drawn && Page.Sorts)
                 {
                     _hints.Text(Device.Sony ? "R" : "RS", "cap");
-                    _hints.Text("Sort by", "hint-words");
+                    _hints.Text(Page.SortWords, "hint-words");
                 }
-                _hints.Hint(PadKeys.LB | PadKeys.RB, "Section");
+                _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
                 _hints.Hint(PadKeys.X, news);
                 _hints.Hint(PadKeys.Select, "Search");
@@ -328,7 +329,7 @@ namespace HockeyGM.Game.Gm
             if (Faceoff.Step()) Backdrop();
             Foot();
             _looks?.Tick(dt);
-            if (_looks == null && _faces.Step()) Portray();
+            if (_looks == null && (_faces.Step() | _large.Step())) Portray();
             // (Asked of the mouse itself: a button being pressed keeps the release of it from everything round it.)
             _held = Mouse.current is { } mouse && mouse.leftButton.isPressed ? 3 : Math.Max(0, _held - 1);
             for (var i = _doing.Count - 1; i >= 0; i--)
@@ -373,12 +374,13 @@ namespace HockeyGM.Game.Gm
                 Page.Take(p);
                 DrawFrame();
                 DrawPage();
+                if (Page.Side && _chosen != "") _askingSide ??= League.PlayerPage(_chosen);
             }
-            if (_askingPlayer is { IsCompleted: true })
+            if (_askingSide is { IsCompleted: true })
             {
-                var asked = _askingPlayer;
-                _askingPlayer = null;
-                if (Over == "player") Card(asked);
+                var asked = _askingSide;
+                _askingSide = null;
+                Sheet(asked);
             }
         }
 
@@ -392,6 +394,13 @@ namespace HockeyGM.Game.Gm
 
         /// <summary>Do something to the league: a refusal is shown, and the page is drawn again after.</summary>
         internal void Do(Task task, Action? then = null) => _doing.Add((task, then));
+
+        /// <summary>The page needs something it hasn't asked for yet.</summary>
+        internal void Again()
+        {
+            (_asking, _askingPage) = (null, null);
+            _stale = true;
+        }
 
         /// <summary>A line at the bottom for a few seconds.</summary>
         public void Say(string text)
@@ -465,6 +474,7 @@ namespace HockeyGM.Game.Gm
             if (same) Leaving();
             into.Clear();
             into.userData = Page;
+            _side.Show(Page.Side && _side.childCount > 0);
             Page.Draw(into);
             _content.scrollOffset = Page.Scroll;
             var (at, page) = (Page.At, Page);
@@ -473,7 +483,7 @@ namespace HockeyGM.Game.Gm
                 if (!ReferenceEquals(page, Page)) return;
                 _content.scrollOffset = page.Scroll;
                 if (Over != "" || same && at == null || Focused(_search) != null) return;
-                var to = (at == null ? null : into.Query<Button>().ToList().Find(b => b.name == at)) ?? into.Q<Button>(className: "first") ?? into.Q<Button>();
+                var to = (at == null ? null : into.Query<Button>().ToList().Find(b => b.name == at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
                 if (to != null && (same || Device.Pad)) to.Focus();
                 _content.scrollOffset = page.Scroll;
             });
@@ -577,13 +587,15 @@ namespace HockeyGM.Game.Gm
             Shut(false);
             Over = what;
             _over.Show(true);
-            var scrim = _over.Add(new VisualElement(), what is "player" or "inbox" ? "scrim dark" : "scrim");
+            var scrim = _over.Add(new VisualElement(), what is "ask" or "inbox" ? "scrim dark" : "scrim");
             scrim.RegisterCallback<PointerDownEvent>(e =>
             {
                 e.StopPropagation();
                 Shut();
             });
-            return _panel = _over.Add(new VisualElement(), classes);
+            // (Centred by its box, so it stays in the middle as it fills up.)
+            var into = what == "ask" ? _over.Box("ask-box") : _over;
+            return _panel = into.Add(new VisualElement(), classes);
         }
 
         private string? _from;
@@ -599,8 +611,6 @@ namespace HockeyGM.Game.Gm
             var typed = Over == "search";
             Over = "";
             _panel = null;
-            _askingPlayer = null;
-            _portrait = null;
             _looks?.Dispose();
             _looks = null;
             Root.RemoveFromClassList("looking");
@@ -621,33 +631,97 @@ namespace HockeyGM.Game.Gm
             });
         }
 
-        /// <param name="beside">The players to go through from here, in order.</param>
-        public void OpenPlayer(string id, IReadOnlyList<string>? beside = null)
+        /// <summary>His own page.</summary>
+        /// <param name="beside">The players to go through from there, in order.</param>
+        public void OpenPlayer(string id, IReadOnlyList<string>? beside = null) => Go(new PlayerScreen(id, beside ?? new[] { id }));
+
+        /// <summary>From one player's page to another's: Back still goes to where the first was opened.</summary>
+        internal void Swap(LeaguePage page) => Turn(page);
+
+        // ------------------------------------------------------------------ beside the page
+
+        /// <summary>
+        /// A row of the page's table was pressed. With a mouse that chooses him, and again opens his page; a gamepad chooses
+        /// whoever it steps onto, so pressing opens it at once.
+        /// </summary>
+        internal void PressRow(string id, IReadOnlyList<string> beside)
         {
-            if (Over != "player") Lay("player", "drawer");
-            (_player, _beside) = (id, beside ?? new[] { id });
-            _askingPlayer = League.Player(id);
+            if (!Page.Side || Device.Pad || id == _chosen) OpenPlayer(id, beside);
+            else Choose(id, beside);
         }
 
-        internal void Beside(int by)
+        internal string Chosen => _chosen;
+
+        /// <summary>Show him beside the table.</summary>
+        internal void Choose(string id, IReadOnlyList<string> beside)
         {
-            if (_beside.Count < 2) return;
-            var i = _beside.ToList().IndexOf(_player);
-            OpenPlayer(_beside[(i + by + _beside.Count) % _beside.Count], _beside);
+            _beside = beside;
+            Mark(id);
+            if (_chosen == id && _side.childCount > 0) return;
+            _chosen = id;
+            _askingSide = League.PlayerPage(id);
         }
 
-        private void Card(Task<PlayerInfo?> asked)
+        /// <summary>Whoever was chosen before, if he's still in the table, or the first in it.</summary>
+        internal void Keep(IReadOnlyList<string> all)
         {
+            if (all.Count == 0) Beside(null);
+            else Choose(all.Contains(_chosen) ? _chosen : all[0], all);
+        }
+
+        private void Mark(string id)
+        {
+            foreach (var row in _content.Query(className: "data-row").ToList()) row.EnableInClassList("chosen", row.name == id);
+        }
+
+        private void Beside(Task<PlayerPage?>? asked)
+        {
+            _side.Clear();
+            _askingSide = asked;
+            if (asked == null) _chosen = "";
+            _side.Show(false);
+        }
+
+        private void Sheet(Task<PlayerPage?> asked)
+        {
+            if (!Page.Side) return;
             if (asked.IsFaulted || asked.Result == null)
             {
-                Shut();
-                Say(asked.IsFaulted ? Why(asked.Exception!) : "He has retired.");
+                Beside(null);
                 return;
             }
-            var at = Focused(_panel!)?.name;
-            PlayerCard.Draw(_panel!, asked.Result, this, _beside.Count > 1);
-            Land(at);
+            var at = Focused(_side)?.name;
+            _side.Show(true);
+            PlayerCard.Draw(_side, asked.Result, this, _beside);
+            if (at != null) _side.Query<Button>().ToList().Find(b => b.name == at)?.Focus();
         }
+
+        // ------------------------------------------------------------------ asking first
+
+        /// <summary>A question over the page, or something to settle. Whoever opens it puts in what it says and its buttons.</summary>
+        internal VisualElement OpenAsk(string title)
+        {
+            var p = Lay("ask", "ask");
+            p.Text(title, "ask-title");
+            return p;
+        }
+
+        /// <summary>Make sure, and then do it.</summary>
+        internal void Sure(string title, string words, string yes, Action act)
+        {
+            var p = OpenAsk(title);
+            p.Text(words, "ask-words");
+            var foot = p.Box("ask-foot");
+            foot.Press("Cancel", () => Shut(), "solid");
+            foot.Press(yes, () =>
+            {
+                Shut();
+                act();
+            }, "solid first").name = "yes";
+            Land();
+        }
+
+        internal void LandOn(string name) => Land(name);
 
         // ------------------------------------------------------------------ what he looks like
 
@@ -655,26 +729,26 @@ namespace HockeyGM.Game.Gm
         private static Look OwnLook(PlayerInfo p) => Match.Design.Look.Of(p.Id, (int)p.Age);
         private static HockeyGM.Match.Contract.TeamDesign Clothes(PlayerInfo p) => p.Team != null ? Room.DesignOf(p.Team) : Designs.Parts.Default("", new[] { "#1c2a44", "#b7c4da" });
 
-        /// <summary>His portrait goes here, once it's been taken.</summary>
-        internal void Portrait(VisualElement on, PlayerInfo p)
+        /// <summary>His portrait goes here, once it's been taken: a small one from close to, or a large one of his head and shoulders.</summary>
+        internal void Portrait(VisualElement on, PlayerInfo p, bool large = false)
         {
-            _portrait = (on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = 1.75f, Turn = 20 });
+            var by = large ? _large : _faces;
+            _portrait = (on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = large ? 1.15f : 1.75f, Turn = 20 }, by);
             _faces.Drop();
+            _large.Drop();
             Portray();
         }
 
         private void Portray()
         {
-            if (_portrait is not { } p || _faces.Of(p.Who) is not { } picture) return;
+            if (_portrait is not { } p || p.By.Of(p.Who) is not { } picture) return;
             p.On.style.backgroundImage = Background.FromRenderTexture(picture);
             p.On.AddToClassList("there");
         }
 
         internal void OpenLook(PlayerInfo p)
         {
-            var beside = _beside;
             Shut(false);
-            _beside = beside;
             Over = "look";
             Root.AddToClassList("looking");
             _over.Show(true);
@@ -687,13 +761,11 @@ namespace HockeyGM.Game.Gm
             _panel = _looks;
         }
 
-        /// <summary>Done with his looks: keep them, and go back to his card.</summary>
+        /// <summary>Done with his looks: keep them, and go back to the page.</summary>
         private void Looked()
         {
-            var (id, beside) = (_player, _beside);
             _looks?.Keep();
-            Shut(false);
-            OpenPlayer(id, beside);
+            Shut();
         }
 
         private void OpenInbox()
@@ -785,17 +857,13 @@ namespace HockeyGM.Game.Gm
                 var all = found.Players.Select(x => x.Id).ToList();
                 foreach (var x in found.Players)
                 {
-                    var row = p.Press("", () =>
-                    {
-                        Shut(false);
-                        OpenPlayer(x.Id, all);
-                    }, "found");
+                    var row = p.Press("", () => OpenPlayer(x.Id, all), "found");
                     row.name = $"found {x.Id}";
                     if (x.Team != null) row.Logo(x.Team, "crest-row");
                     else row.Box("crest crest-row");
                     row.Text(x.Name, "found-name");
                     row.Text($"{x.Positions}, {Words.N(x.Age)}", "dim found-pos");
-                    row.Text(x.Scouted ? Words.N(x.Overall) : "?", "found-overall " + (x.Scouted ? Words.Tone(x.Overall) : "dim"));
+                    row.Overall(x);
                 }
                 if (p.childCount == 0) p.Text($"Nobody called \"{text}\".", "dim");
             }));

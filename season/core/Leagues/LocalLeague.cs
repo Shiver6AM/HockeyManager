@@ -14,7 +14,7 @@ namespace HockeyGM.Season
     /// The work is done on other threads, one thing at a time, so a screen never waits for it. Events are raised on the thread
     /// the league was opened on if that has a message loop, as Unity's main thread does.
     /// </summary>
-    public sealed class LocalLeague : ILeague, IDisposable
+    public sealed partial class LocalLeague : ILeague, IDisposable
     {
         /// <summary>The player, as a team's manager in the league document.</summary>
         internal const string Me = "me";
@@ -387,13 +387,15 @@ namespace HockeyGM.Season
         public Task<SearchResults> Search(string text, int most = 12) => Read(league => SearchResults.Of(league, text, Mine(league), most));
 
         /// <summary>A game's box score. Null if it hasn't been played, or was played before the league was brought from the website.</summary>
-        public Task<BoxScore?> BoxScore(double season, double gameId) => Held(() =>
+        public Task<BoxScore?> BoxScore(double season, double gameId) => Held(() => Box(season, gameId));
+
+        private BoxScore? Box(double season, double gameId)
         {
             lock (_queue)
                 for (var i = _unwritten.Count - 1; i >= 0; i--)
                     if (_unwritten[i].Season == season && _unwritten[i].Game == (int)gameId) return _unwritten[i].Box;
             return _boxes.Read(season, (int)gameId);
-        });
+        }
 
         // ---- Notices ----
 
