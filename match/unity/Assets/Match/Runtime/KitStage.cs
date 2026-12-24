@@ -86,7 +86,7 @@ namespace HockeyGM.Game
                     return;
                 }
                 var first = _kit == null;
-                var kit = new TeamKit(m.Design, m.Uniform, m.Team, m.Cloth.Result);
+                var kit = new TeamKit(m.Design, m.Uniform, m.Team, m.Cloth.Result, live: true);
                 for (var k = 0; k < 2; k++) kit.Dress(_men[k].Model, _who[k].Name, _who[k].Number, now: first, keep: true);
                 (_old, _kit) = (_kit, kit);
             }
