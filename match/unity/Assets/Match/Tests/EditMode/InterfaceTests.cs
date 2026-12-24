@@ -203,6 +203,49 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        [Test]
+        public void PicturesGoOnLogosAndJerseysToo()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs with logos");
+            try
+            {
+                Directory.CreateDirectory(_dir);
+                var wide = new HockeyGM.Match.Design.Raster(400, 100);
+                for (var i = 0; i < wide.Pixels.Length; i += 4) (wide.Pixels[i], wide.Pixels[i + 3]) = (255, 255);
+                var file = Path.Combine(_dir, "wide.png");
+                File.WriteAllBytes(file, Pictures.Encode(wide));
+                var root = new VisualElement();
+                var studio = new Studio(root, Teams.Load(), "REG", null, () => { });
+                string Said() => string.Join("\n", root.Query<Label>().ToList().Select(l => l.text));
+                void Bring(string where)
+                {
+                    Assert.That(root.Q<Button>("Picture"), Is.Not.Null, where);
+                    studio.Import(file);
+                    StringAssert.Contains($"wide is on the {where}.", Said());
+                }
+                studio.Show(Studio.Tab.Logo);
+                Bring("logo");
+                studio.Show(Studio.Tab.Alternate);
+                Bring("second logo");
+                studio.Show(Studio.Tab.Away);
+                studio.Show(Studio.Part.Art);
+                Bring("jersey's front");
+                typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(root.Q<Button>("Sleeves").clickable, new object[] { null });
+                Bring("sleeves");
+                studio.Close();
+                var d = Designs.Saved("REG")!;
+                bool IsIt(HockeyGM.Match.Contract.DesignLayer l) => HockeyGM.Match.Design.Picture.Names(l.Shape);
+                var logo = d.Logo.Single(IsIt);
+                Assert.That((logo.W, logo.H), Is.EqualTo((94.0, 23.5)), "as big as the sheet has room for, and its own shape");
+                Assert.That(d.Alt!.Count(IsIt), Is.EqualTo(2), "a second logo starts as a copy of the first");
+                Assert.That(d.Away.Jersey.Art!.Where(IsIt).Select(l => l.On ?? "front"), Is.EquivalentTo(new[] { "front", "sleeves" }));
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
         /// <summary>Every prompt is for the device in use, whatever is on screen when it changes hands.</summary>
         [Test]
         public void PromptsFollowTheDeviceInUse()

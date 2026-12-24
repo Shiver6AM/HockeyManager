@@ -245,6 +245,8 @@ namespace HockeyGM.Match.Design
     public sealed class DrawItem
     {
         public Outline Path = Outline.Empty;
+        /// <summary>For a picture, whose path is only its frame: the outline of what there is to see in it.</summary>
+        public Outline? Shape;
         public Paint? Fill;
         public string? Line;
         public double Width;
@@ -259,7 +261,7 @@ namespace HockeyGM.Match.Design
         public double Sewn = -1, SewnLine = -1;
 
         public DrawItem Mapped(in Affine m) =>
-            new DrawItem { Path = Path.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity, EvenOdd = EvenOdd, Miter = Miter, Sewn = Sewn, SewnLine = SewnLine };
+            new DrawItem { Path = Path.Mapped(m), Shape = Shape?.Mapped(m), Fill = Fill?.Mapped(m), Line = Line, Width = Width * m.Size, Butt = Butt, Opacity = Opacity, EvenOdd = EvenOdd, Miter = Miter, Sewn = Sewn, SewnLine = SewnLine };
 
         /// <summary>One line of text; the web app's renderer must come to the same (design.test.ts).</summary>
         public override string ToString() =>

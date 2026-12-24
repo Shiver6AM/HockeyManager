@@ -65,27 +65,30 @@ namespace HockeyGM.Game
             DrawSide();
         }
 
+        /// <summary>What the layers being worked on are on.</summary>
+        private string Where => _tab == Tab.Alternate ? "second logo" : OnLogo ? "logo" : _part == Part.MaskArt ? "mask" : _on == "sleeves" ? "sleeves" : $"jersey's {_on}";
+
         private void AddButtons(VisualElement p)
         {
             var row = p.Box("add-row");
             row.Press("Shape", () => Library(false), "small-button");
             row.Press("Team logo", () => Library(true), "small-button");
             row.Press("Letters", () => Put("text", Team.Abbr, "varsity"), "small-button");
-            if (_part == Part.MaskArt && !OnLogo && Pictures.CanChoose)
+            if (Pictures.CanChoose)
                 row.Press("Picture", () =>
                 {
-                    if (Pictures.Choose() is string path) Import(path);
+                    if (Pictures.Choose($"Choose a picture for the {Where}") is string path) Import(path);
                 }, "small-button").tooltip = $"A PNG (up to {Pictures.PngMegabytes} MB and {Pictures.PngSide} pixels a side) or an SVG (up to {Pictures.SvgMegabytes} MB)";
         }
 
-        /// <summary>Bring in a PNG or SVG file and put it on the mask.</summary>
+        /// <summary>Bring in a PNG or SVG file and put it on what's being worked on.</summary>
         public void Import(string path)
         {
             try
             {
                 var (id, note) = Pictures.Import(path);
                 var name = System.IO.Path.GetFileNameWithoutExtension(path);
-                if (Put(Picture.Prefix + id, name.Length > KitCheck.Letters ? name.Substring(0, KitCheck.Letters) : name)) Say(note == "" ? $"{name} is on the mask." : note);
+                if (Put(Picture.Prefix + id, name.Length > KitCheck.Letters ? name.Substring(0, KitCheck.Letters) : name)) Say(note == "" ? $"{name} is on the {Where}." : note);
             }
             catch (FormatException e)
             {
@@ -141,6 +144,12 @@ namespace HockeyGM.Game
             var (y, size) = OnLogo ? (50.0, 60.0) : _part == Part.MaskArt ? (12.0, Picture.Names(shape) ? 14.0 : 10.0) : _on == "sleeves" ? (32.0, 18.0) : (45.0, 26.0);
             var l = Fitted(shape, OnLogo ? 50 : 0, y, size, text, font);
             if (shape == "text") l.Fill = DesignFill.Solid("2");
+            if (Picture.Names(shape) && (OnLogo || _part != Part.MaskArt))
+            {
+                // A logo's picture is most likely the whole logo; and a wide one still has to fit.
+                var k = OnLogo ? 94 / Math.Max(l.W, l.H) : Math.Min(1, (_on == "sleeves" ? 22 : 40) / l.W);
+                (l.W, l.H) = (Math.Round(l.W * k, 2), Math.Round(l.H * k, 2));
+            }
             if (!_bench!.Add(l))
             {
                 Say($"That's {_bench.Max} layers, which is all there's room for.");
