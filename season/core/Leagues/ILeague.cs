@@ -46,6 +46,32 @@ namespace HockeyGM.Season
         Task CallUp(string playerId, string? sendDownId = null);
         /// <summary>Hand the lines to the assistant coach, who sets them now and before every game.</summary>
         Task CoachSetsLines();
+        /// <summary>Everything about the player's own lines.</summary>
+        Task<LineupPage> Lineup();
+        /// <summary>Play these lines, set by hand: from then on the coach leaves them alone.</summary>
+        Task SetLines(Lines lines);
+        /// <summary>The coach's lines as they'd be now, to keep or to change by hand.</summary>
+        Task FillInLines();
+        /// <summary>The best special units for the lines as they are.</summary>
+        Task FillInUnits();
+        /// <summary>Tell the coach where to play somebody: "L1" to "L4", "top6", "top9", "bottom6", "P1" to "P3", "top4", "G1", "G2" or "scratch", and a forward's position. Null for wherever he likes. Says what came of it.</summary>
+        Task<string> Place(string playerId, string? where, string? position);
+        /// <summary>Take back everything he has been told.</summary>
+        Task PlaceNobody();
+        /// <summary>Play it another way: a group of <see cref="LineupPage.Systems"/> or <see cref="LineupPage.IceTime"/>, and a choice in it.</summary>
+        Task SetSystem(string group, string choice);
+        /// <summary>Play the four systems the coach would.</summary>
+        Task CoachPicksSystems();
+        /// <summary>Who works for a team, and its money: the player's own if none is named.</summary>
+        Task<StaffPage> TeamStaff(string? teamId = null);
+        /// <summary>Hire somebody of <see cref="StaffPage.Pool"/>. A coach, trainer, head scout or goalie coach takes the place of the one there is, whose settlement this is.</summary>
+        Task<double> HireStaff(string id);
+        /// <summary>Let a skills coach, a goalie coach or a scout go: what it cost.</summary>
+        Task<double> ReleaseStaff(string id);
+        /// <summary>The players one of the skills coaches could work with, and on what.</summary>
+        Task<List<Pupil>> Pupils(string coachId);
+        /// <summary>Who a skills coach works with, each on a skill or "auto"; or let him choose.</summary>
+        Task SetCoachPlan(string coachId, bool auto, IReadOnlyList<(string PlayerId, string Skill)> players);
         /// <summary>Give a prospect his entry-level deal.</summary>
         Task SignProspect(string playerId, bool toFarm);
         /// <summary>Let a man go. What's left of his contract is bought out.</summary>

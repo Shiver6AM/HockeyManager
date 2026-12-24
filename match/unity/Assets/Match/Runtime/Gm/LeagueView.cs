@@ -27,8 +27,8 @@ namespace HockeyGM.Game.Gm
         {
             ("", "Home", _ => new HomeScreen()),
             ("Team", "My team", v => new TeamScreen(v.Overview!.MyTeam!.Id)),
-            ("Team", "Lineup", null),
-            ("Team", "Staff", null),
+            ("Team", "Lineup", _ => new LineupScreen()),
+            ("Team", "Staff", _ => new StaffScreen()),
             ("League", "Standings", _ => new StandingsScreen()),
             ("League", "Schedule", _ => new ScheduleScreen()),
             ("League", "Players", _ => new PlayersScreen()),
@@ -887,6 +887,16 @@ namespace HockeyGM.Game.Gm
             var show = at != null && at != Root;
             _tip.Show(show);
             if (!show) return;
+            // (A page that has only just been drawn isn't laid out yet.)
+            if (float.IsNaN(at!.layout.width) || at.layout.width == 0)
+            {
+                _tip.Show(false);
+                at.schedule.Execute(() =>
+                {
+                    if (at.panel != null && Focused(Root) == at) Tip(at);
+                });
+                return;
+            }
             _tipText.text = at!.tooltip;
             var (r, w) = (Root.WorldToLocal(at.worldBound), Root.layout.width);
             var right = r.center.x > w * 0.6f;

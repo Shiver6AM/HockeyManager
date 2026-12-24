@@ -106,6 +106,13 @@ namespace HockeyGM.Game.Gm
         public static readonly string[] SkaterHeads = { "Skating", "Shot", "Passing", "Hands", "Offense", "Defense", "Checking", "Faceoffs", "Discipline", "Stamina" };
         public static readonly string[] SkaterLong = { "Skating", "Shooting", "Passing", "Puck handling", "Offensive sense", "Defensive sense", "Checking", "Faceoffs", "Discipline", "Endurance" };
         public static readonly string[] Roles = { "Net front", "Slot", "Half wall", "One-timer", "Point", "Forecheck", "Transition", "Killing, forward", "Killing, defense", "Shootout" };
+        /// <summary>What each of those jobs is.</summary>
+        public static readonly string[] RoleHelp =
+        {
+            "Screens, tips and rebounds in front of the net", "Quick shots and passes from the middle of the power play", "Runs the power play from the half wall: vision and passing", "Hammers one-timers from the flank",
+            "Walks the blue line: shots through traffic and puck movement", "Pressures defenders and wins pucks back", "Carries the puck up ice and makes plays off the rush", "Reads passing lanes and pressures on the penalty kill",
+            "Clears the crease and blocks shots on the penalty kill", "Beats goalies one-on-one",
+        };
         public static readonly string[] GoalieHeads = { "Reflexes", "Position", "Rebounds", "Mental" };
         public static readonly string[] GoalieLong = { "Reflexes", "Positioning", "Rebound control", "Mental game" };
     }

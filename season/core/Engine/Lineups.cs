@@ -13,6 +13,18 @@ namespace HockeyGM.Season
             Pp4 = Pp4, Pk3 = Pk3, ExtraAttacker = ExtraAttacker, Shootout = Shootout,
         };
 
+        /// <summary>The same lines, to change without changing these.</summary>
+        public Lines Copy()
+        {
+            static List<List<string>>? All(List<List<string>>? units) => units?.Select(x => new List<string>(x)).ToList();
+            static List<string>? One(List<string>? unit) => unit == null ? null : new List<string>(unit);
+            return new Lines
+            {
+                Forwards = All(Forwards)!, Defense = All(Defense)!, Goalies = One(Goalies)!, Pp = All(Pp)!, Pk = All(Pk)!, FourOnFour = All(FourOnFour), ThreeOnThree = All(ThreeOnThree),
+                Pp4 = One(Pp4), Pk3 = One(Pk3), ExtraAttacker = One(ExtraAttacker), Shootout = One(Shootout),
+            };
+        }
+
         /// <summary>The eighteen skaters, line by line and then pair by pair.</summary>
         public List<string> Skaters() => Forwards.Concat(Defense).SelectMany(x => x).ToList();
     }

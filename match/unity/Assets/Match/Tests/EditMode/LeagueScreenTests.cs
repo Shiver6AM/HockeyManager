@@ -215,7 +215,7 @@ namespace HockeyGM.Game.Tests
             foreach (var (tab, page, views) in new (string, Type, string[])[]
             {
                 ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
-                ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views),
+                ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views),
             })
             {
                 Season.Tab(tab);

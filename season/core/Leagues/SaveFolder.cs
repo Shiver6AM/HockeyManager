@@ -103,6 +103,7 @@ namespace HockeyGM.Season
         {
             o.Name = CleanName(o.Name);
             var league = LeagueMaker.Create(o);
+            LeagueYear.Ensure(league); // (coaches, scouts, farm teams: there from the start, not from the first day played)
             if (teamId != null) LocalLeague.Take(league, teamId);
             return Start(league);
         }

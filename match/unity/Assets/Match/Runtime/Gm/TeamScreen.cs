@@ -38,6 +38,12 @@ namespace HockeyGM.Game.Gm
         public override bool Sorts => _sort != null;
         public override string Press => _view == 5 ? "Select" : "Player page";
         private Action<int>? _sort;
+        /// <summary>Our own has a place on the rail.</summary>
+        public override string? Option => Data is { Page: { Mine: false } } ? "Their staff" : null;
+        public override void Opt()
+        {
+            if (Option != null) Frame.Go(new StaffScreen(Id));
+        }
 
         protected override async Task<TeamData> Read(ILeague league)
         {

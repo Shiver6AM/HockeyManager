@@ -29,6 +29,9 @@ namespace HockeyGM.Game.Gm
             "A+" or "A" => "hot-5", "A-" or "B+" => "hot-4", "B" or "B-" => "hot-3", "C+" or "C" or "C-" => "hot-2", _ => "hot-1",
         };
 
+        /// <summary>What something does for a man or a line, in rating points: next to nothing either way is plain.</summary>
+        public static string OfPoints(double by) => by >= 1.8 ? "hot-5" : by >= 0.25 ? "hot-4" : by > -0.25 ? "" : by > -2 ? "hot-2" : "hot-1";
+
         /// <summary>Good or bad for him, or neither when it's next to nothing.</summary>
         public static string OfGain(double by, double least = 0.0001) => by >= least ? "up" : by <= -least ? "down" : "";
 
@@ -77,6 +80,25 @@ namespace HockeyGM.Game.Gm
             row.Text(what, "said-what");
             row.Text(how, "said-how " + classes);
             return row;
+        }
+
+        /// <summary>A tick, for the one that's chosen.</summary>
+        internal sealed class Tick : VisualElement
+        {
+            public Tick()
+            {
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += c =>
+                {
+                    var (r, p) = (contentRect, c.painter2D);
+                    (p.strokeColor, p.lineWidth, p.lineCap, p.lineJoin) = (resolvedStyle.color, 3, LineCap.Round, LineJoin.Round);
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(r.xMin + r.width * 0.1f, r.yMin + r.height * 0.55f));
+                    p.LineTo(new Vector2(r.xMin + r.width * 0.4f, r.yMin + r.height * 0.85f));
+                    p.LineTo(new Vector2(r.xMin + r.width * 0.9f, r.yMin + r.height * 0.15f));
+                    p.Stroke();
+                };
+            }
         }
 
         /// <summary>A small triangle, up or down. (The typeface hasn't got one.)</summary>
