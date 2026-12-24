@@ -69,6 +69,9 @@ namespace HockeyGM.Match.Contract
         public double Fights { get; set; } = 1;
         public double HomeIce { get; set; } = 1;
         public double Randomness { get; set; } = 1;
+        /// <summary>How much sticks, arms and legs that meet do to each other, 0 (they pass through) to 2; null is 1. The player's own setting: leagues don't send it.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Contact { get; set; }
     }
 
     public sealed class TeamSetup

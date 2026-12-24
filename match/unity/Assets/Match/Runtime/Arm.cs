@@ -48,6 +48,12 @@ namespace HockeyGM.Game
             (_girdle, _upper, _fore, _hand) = k == 0 ? (Bone.ShoulderL, Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.ShoulderR, Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
         }
 
+        private Post[]? _men;
+        private int _menCount;
+
+        /// <summary>Other men near him: his elbow and forearm go round them if they can.</summary>
+        public void KeepOutOf(Post[]? men, int count) => (_men, _menCount) = (men, men == null ? 0 : count);
+
         /// <summary>The way the arm hangs in the model's rest pose.</summary>
         private Vector3 Rest => new Vector3(_side * 0.7071f, -0.7071f, 0);
 
@@ -206,12 +212,14 @@ namespace HockeyGM.Game
             private readonly Wish _wish;
             private readonly PlayerModel _m;
             private readonly Bone _upper;
+            private readonly Post[]? _men;
+            private readonly int _menCount;
 
             public Problem(Arm arm, Vector3 grip, Vector3 shaft, Quaternion chest, in Wish wish)
             {
                 (Grip, _shaft, _wish, _side) = (grip, shaft, wish, arm._side);
                 var m = arm._m;
-                (_m, _upper) = (m, arm._upper);
+                (_m, _upper, _men, _menCount) = (m, arm._upper, arm._men, arm._menCount);
                 (_outOfChest, _outOfHips) = (Quaternion.Inverse(chest), Quaternion.Inverse(m.Facing(Bone.Hips)) * m.Root.rotation);
                 _hips = m.At(Bone.Hips);
                 _up = m.At(Bone.Neck) - _hips;
@@ -313,6 +321,9 @@ namespace HockeyGM.Game
                 cost += Sq(_m.Shoulder(_upper, elbow - _shoulder, bend, _outOfChest) / 7);
                 // All of the arm stays out of his body, not only the elbow: across him it goes round in front.
                 cost += 900 * (Sq(0.7f * Inside(Vector3.Lerp(_shoulder, elbow, 0.8f))) + Sq(Inside(elbow)) + Sq(Inside(Vector3.Lerp(elbow, wrist, 0.35f))) + Sq(Inside(Vector3.Lerp(elbow, wrist, 0.7f))) + Sq(Inside(wrist)));
+                // And out of anybody beside him.
+                for (var n = 0; n < _menCount; n++)
+                    if (!_men![n].Shin) cost += 500 * (Sq(_men[n].Deep(elbow)) + Sq(_men[n].Deep(Vector3.Lerp(elbow, wrist, 0.5f))) + Sq(_men[n].Deep(Vector3.Lerp(_shoulder, elbow, 0.6f))));
                 cost += 1.2f * Past(elbow.y - Mathf.Max(_shoulder.y, wrist.y - 0.05f), 0, 0.06f);
                 cost += 0.5f * Sq(Vector3.Angle(Vector3.ProjectOnPlane(long_, _shaft), _round) / 30);
                 return cost;

@@ -24,7 +24,7 @@ namespace HockeyGM.Match.Tests
         private sealed class Line
         {
             public double Goals, Shots, Attempts, Blocks, Hits, Pim, PowerPlays, PpGoals, Assists, Icings, Offsides, Stoppages;
-            public double Looks, SlotShots, SlotPasses, LongestPlay;
+            public double Looks, SlotShots, SlotPasses, LongestPlay, Dithers;
             public double Saves => 1 - Goals / Shots;
         }
 
@@ -36,6 +36,7 @@ namespace HockeyGM.Match.Tests
             var m = new Sim.Match(setup);
             var input = new TickInput();
             var line = new Line();
+            var checks = new AiChecks();
             int who = -1, done = -1, run = 0;
             var was = m.Phase;
             while (!m.IsOver)
@@ -44,6 +45,7 @@ namespace HockeyGM.Match.Tests
                 input.Clear();
                 ai.Produce(m, input);
                 m.Step(input);
+                checks.Observe(m, ai);
                 if (was == MatchPhase.Play && m.Phase != MatchPhase.Play) line.Stoppages++;
                 run = m.Phase == MatchPhase.Play ? run + 1 : 0;
                 line.LongestPlay = Math.Max(line.LongestPlay, run / (double)CoreInfo.TickRate);
@@ -69,6 +71,7 @@ namespace HockeyGM.Match.Tests
                 line.Offsides += t.Offsides;
                 Assert.True(t.PpGoals <= t.PpOpps, $"{fixture} {k}: {t.PpGoals} power-play goals on {t.PpOpps} power plays");
             }
+            line.Dithers = checks.DithersPerMinute;
             line.Goals = m.GoalEvents.Count;
             line.Assists = m.Players.Sum(p => p.Assists);
             line.Hits = m.Players.Sum(p => p.Hits);
@@ -106,6 +109,8 @@ namespace HockeyGM.Match.Tests
             Hold("offsides a game", Sum(g => g.Offsides) / N, 3, 13);
             Hold("stoppages a game", Sum(g => g.Stoppages) / N, 48, 82);
             Hold("longest play, seconds", Sum(g => g.LongestPlay) / N, 90, 400);
+            // Men who turn back and forth: about 0.82 a minute each, with sticks and legs colliding or not.
+            Hold("dithers a minute", Sum(g => g.Dithers) / N, 0, 0.95);
             // The owner's playtest: men in the slot shoot, they don't skate in and pass it off.
             Hold("slot looks a game", Sum(g => g.Looks) / N, 60, 150);
             Hold("slot shots for each slot pass", Sum(g => g.SlotShots) / Sum(g => g.SlotPasses), 4, 100);

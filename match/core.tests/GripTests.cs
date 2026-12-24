@@ -237,7 +237,7 @@ namespace HockeyGM.Match.Tests
             var m = Ready();
             var ai = new TeamAI(m.Players.Count, 7);
             int one = 0, all = 0, oneNear = 0, near = 0, carry = 0, oneCarry = 0;
-            for (var t = 0; t < 120 * CoreInfo.TickRate; t++)
+            for (var t = 0; t < 480 * CoreInfo.TickRate; t++)
             {
                 var input = new TickInput();
                 ai.Produce(m, input);

@@ -517,6 +517,19 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Sticks, arms and legs that meet (stage 15.25)
+
+- `core/Physics/Limbs.cs` has the shapes: a stick is a line from the hands to the blade, a leg a post up to the knee, an arm an elbow held out past the body.
+  `core/Sim/Match.Limbs.cs` has what happens, once a tick, after the sticks have moved.
+- **Sticks** don't go through each other: they move together, and firmer hands (size, checking, two hands on it) push the other aside. A hard one jars the hands for a third of a second
+  (`PlayerState.Jarred`: a wilder shot, a shorter reach for a puck) and may knock a puck off. A carrier only loses it to a stick coming at it, never by moving it into one that's still.
+- **A stick stops at a leg or a body**, on the side it came from, however quick the hands. Skating onto one can cost a man his balance, now and then his feet, and the man with the stick two minutes.
+- **Skates** side by side can catch. **Arms** lean on a man beside him and slow him going by; the stronger man moves the other more.
+- **The slider** is *Settings, Stick, arm and leg contact*: 0 to 200%, `rules.sliders.contact` in the match setup, so a recording plays back the same. At 0 a game is the same to the last digit as before any of this.
+  It's for games you set up. A game from a league on the website goes by the normal amount for everybody.
+- The viewer keeps drawn elbows, hands, skates and sticks out of the men next to them (`Post.cs`, `MatchView.Beside`).
+- Tuned with `match-harness hits` and `soak`, which take `--contact`: at 200% shots and whistles stay where they were, goals are down about 5% and penalties up about 8%. It costs about 3% of the time it takes to draw the players.
+
 ## Sewn jerseys and real gear (stage 15.24)
 
 - **Jerseys** are sewn, not printed. `match/core/Design/Needle.cs` turns a drawing into needlework: numbers, names and crests are layers of tackle twill held down by zigzag stitches,

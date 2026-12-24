@@ -143,9 +143,10 @@ namespace HockeyGM.Match.Sim
             var power = Math.Min(1, p.ActionAim.Length);
             var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
             if (spec.IsShot && spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
+            speed *= 1 - 0.25 * p.Jarred;
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
-            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1) * (1 + 0.8 * p.Rocked);
+            var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1) * (1 + 0.8 * p.Rocked) * (1 + 1.2 * p.Jarred);
             if (assisted) err *= AssistCone;
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
@@ -223,7 +224,7 @@ namespace HockeyGM.Match.Sim
         private void Sweep(PlayerState p)
         {
             if (p.SweepWait > 0) p.SweepWait--;
-            if (p.SweepWait > 0 || p.IsGoalie || p.Action != ActionKind.None || !p.Intent.Has(IntentButtons.Reach) || p.HandOff < Grip.HandTicks || p.LiftedTicks > 0) return;
+            if (p.SweepWait > 0 || p.StickWait > 0 || p.IsGoalie || p.Action != ActionKind.None || !p.Intent.Has(IntentButtons.Reach) || p.HandOff < Grip.HandTicks || p.LiftedTicks > 0) return;
             if (Puck.Carrier < 0 || p.BladeVelocity.Length < SweepSpeed) return;
             var c = _players[Puck.Carrier];
             if (c.Side == p.Side || c.IsGoalie || Shielded(p) || Vec2.Distance(p.Blade, Puck.Position.XY) > 0.3) return;
@@ -606,6 +607,7 @@ namespace HockeyGM.Match.Sim
                 amp += 0.05 * Math.Min(1.2, c.BladeVelocity.Length / FullStroke);
                 amp += 0.05 * Math.Max(0, Vec2.Distance(c.Blade, c.Position) / c.Reach - 0.8) / 0.2;
             }
+            amp += 0.03 * c.Jarred;
             if (c.Intent.Has(IntentButtons.Protect)) amp *= 0.7;
             return amp * (1.15 - 0.7 * handling);
         }
@@ -686,7 +688,7 @@ namespace HockeyGM.Match.Sim
                     d = Passed(pxy - p.Blade, Puck.Velocity.XY - p.Velocity);
                     // The other team's pass, moving: he has to be right on it, where a receiver only has to cushion it.
                     var quick = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side != p.Side && (Puck.Velocity.XY - p.Velocity).Length > 9;
-                    if (d > (0.3 + 0.15 * handling) * (quick ? QuickReach : 1)) continue;
+                    if (d > (0.3 + 0.15 * handling) * (quick ? QuickReach : 1) * (1 - 0.35 * p.Jarred)) continue;
                     if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
                 }
                 if (d < bestDist)
@@ -759,7 +761,7 @@ namespace HockeyGM.Match.Sim
             p.ActionTicks = 0;
             p.DownTicks = 0;
             p.StumbleTicks = 0;
-            (p.Rocked, p.WallHit) = (0, 0);
+            (p.Rocked, p.WallHit, p.Jarred, p.StickWait, p.LegWait) = (0, 0, 0, 0, 0);
             p.Knock = default;
             p.LiftedTicks = 0;
             p.GloveTicks = 0;

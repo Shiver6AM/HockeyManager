@@ -267,6 +267,26 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>How much sticks, arms and legs do to each other is a slider, and the next game you start plays by it.</summary>
+        [Test]
+        public void ContactIsASliderThatTheNextGameTakes()
+        {
+            var was = _app.Contact;
+            try
+            {
+                _app.Contact = 0.5f;
+                _ui.Screens.Go(Screens.Page.Settings);
+                var slider = _ui.Root.Query<Dial>().ToList().Single(d => d.name == "Stick, arm and leg contact");
+                Assert.That(slider.Value, Is.EqualTo(50));
+                _app.StartLive(practice: false);
+                Assert.That(_app.Match.Contact, Is.EqualTo(0.5).Within(1e-6));
+                _app.Contact = 9;
+                Assert.That(_app.Contact, Is.EqualTo(2), "200% is the most");
+                Assert.That(_app.Match.Contact, Is.EqualTo(0.5).Within(1e-6), "the game under way, and its recording, keep what they started with");
+            }
+            finally { _app.Contact = was; }
+        }
+
         /// <summary>The camera's angle is set on a slider under the view it belongs to. Straight down has none.</summary>
         [Test]
         public void TheCameraAngleIsASliderForEachView()

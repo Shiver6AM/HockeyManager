@@ -220,6 +220,12 @@
             },
             "randomness": {
               "type": "number"
+            },
+            "contact": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it."
             }
           }
         }

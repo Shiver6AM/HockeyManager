@@ -64,6 +64,7 @@ namespace HockeyGM.Game
 
         private void Bind(CoreMatch match)
         {
+            _solid = match.Contact > 0;
             // The visitors change if the two could be mixed up, and numbers that can't be read are swapped for ones that can.
             var (hd, ad) = (Designs.For(match.Setup.Home), Designs.For(match.Setup.Away));
             var (home, away) = KitCheck.Choose(Designs.Parts, hd, ad);
@@ -202,6 +203,7 @@ namespace HockeyGM.Game
             if (p.Glove && b.Puck.Z > 0.35) input.Catch = Coords.ToUnity(b.Puck) - pos;
             input.Taking = i == b.HomeTaker || i == b.AwayTaker;
             input.DownLeft = Mathf.Max(0, p.DownTicks - t) / CoreInfo.TickRate;
+            if (_solid) Beside(b, i, pos, ref input);
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);
             input.Stumbling = p.StumbleTicks > 8;
@@ -212,6 +214,31 @@ namespace HockeyGM.Game
             input.Watch = Coords.ToUnity(b.Puck);
             return input;
         }
+
+        /// <summary>Whether men keep out of each other: not if the game's contact is off.</summary>
+        private bool _solid;
+        private readonly Post[] _posts = new Post[2 * Post.EachMan];
+
+        /// <summary>The two men nearest him, if they're close enough to touch, as they were last drawn.</summary>
+        private void Beside(MatchFrame b, int i, Vector3 pos, ref MotionInput input)
+        {
+            var (first, second) = (-1, -1);
+            var (near, next) = (Touching, Touching);
+            for (var k = 0; k < b.Players.Length && k < _figures.Length; k++)
+            {
+                if (k == i || !b.Players[k].OnIce) continue;
+                var far = (_figures[k].Root.position - pos).magnitude;
+                if (far < near) (second, next, first, near) = (first, near, k, far);
+                else if (far < next) (second, next) = (k, far);
+            }
+            var count = 0;
+            if (first >= 0) Post.Of(_figures[first].Model, _posts, ref count);
+            if (second >= 0) Post.Of(_figures[second].Model, _posts, ref count);
+            (input.Men, input.MenCount) = (_posts, count);
+        }
+
+        /// <summary>Further apart than this, metres, no arm or leg of one man reaches the other.</summary>
+        private const float Touching = 1.7f;
 
         /// <summary>The man a carrier with a hand free holds off: the nearest opponent within an arm and a stride, from where the carrier is.</summary>
         private Vector3? Holding(MatchFrame b, int i, Vector3 pos)

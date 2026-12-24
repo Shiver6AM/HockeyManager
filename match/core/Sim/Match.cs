@@ -219,6 +219,8 @@ namespace HockeyGM.Match.Sim
                 Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) || !Reacted(p) ? null : loose, Puck.Carrier == p.Index, Puck.Velocity.XY, ReadsAhead(p), Grip.InTheLane(this, p), Puck.Carrier == p.Index ? Busy(p) : 0);
                 Sweep(p);
             }
+            Limb();
+            if (Phase != MatchPhase.Play) return; // a penalty for a trip
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
             Officiate();
             if (Phase != MatchPhase.Play) return;

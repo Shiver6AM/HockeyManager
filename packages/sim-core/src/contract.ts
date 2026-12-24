@@ -78,6 +78,10 @@ export interface Rules {
     fights: number;
     homeIce: number;
     randomness: number;
+    /**
+     * How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    contact?: number;
   };
 }
 export interface TeamSetup {

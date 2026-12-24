@@ -39,6 +39,8 @@ namespace HockeyGM.Match.Sound
         OrganUp,
         OrganWalk,
         Click,
+        /// <summary>Stick on stick.</summary>
+        Clash,
     }
 
     /// <summary>What a sound's volume setting is.</summary>
@@ -76,6 +78,7 @@ namespace HockeyGM.Match.Sound
                 case Sfx.SlapShot: return Shot(1, 1).Echo(0.26).Finish(0.9);
                 case Sfx.WristShot: return Shot(0.55, 1.35).Echo(0.22).Finish(0.6);
                 case Sfx.Pass: return Tap(900, 0.35, 0.05).Echo(0.14).Finish(0.4);
+                case Sfx.Clash: return Tap(1150, 0.6, 0.03).Echo(0.12).Finish(0.45);
                 case Sfx.Receive: return Tap(620, 0.5, 0.035).Echo(0.12).Finish(0.35);
                 case Sfx.Pad: return Thud(150, 0.12, 900, 0.07).Echo(0.2).Finish(0.75);
                 case Sfx.Glove: return Thud(210, 0.05, 1900, 0.045).Echo(0.2).Finish(0.65);

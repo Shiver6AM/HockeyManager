@@ -209,6 +209,7 @@ namespace HockeyGM.Match.Sound
             }
             if (wall > 0) into.Add(new Cue(wall > 4.5 ? Sfx.Crash : Sfx.Bump, wallAt, wall > 4.5 ? 0.2 + wall / 16 : 0.15 + wall / 12));
             if (brush > 0) into.Add(new Cue(Sfx.Bump, brushAt, 0.08 + brush / 7));
+            if (m.ClashForce > 0.12) into.Add(new Cue(Sfx.Clash, m.ClashPlace, 0.12 + 0.55 * m.ClashForce));
             if (m.NetsOff > _nets) into.Add(new Cue(Sfx.Post, at, 0.35));
             _nets = m.NetsOff;
 
