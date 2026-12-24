@@ -63,9 +63,9 @@ One scale for quality, five colours:
 - [x] **News, All / My team / Inbox / History / The summer**, with every move around the league.
 - [x] **Trades, The deal / Offers / Who wants what / Shop a player**: value of each man and of each side, salary kept,
   cap room and strength before and after, trade block, trades around the league.
-- [ ] **Free agents, Overview / Ratings / Size and traits / Restricted / Waivers / Your own**: last season's stats, what he
+- [x] **Free agents, Overview / Ratings / Size and traits / Restricted / Waivers / Your own**: last season's stats, what he
   wants, how he feels about you and why, teams in on him, when he decides, offer sheets and their cost, waiver order.
-- [ ] **Draft, The board / My list / Watching / Taken / Scouts**: size, league, grade, how sure, central ranking and the
+- [x] **Draft, The board / My list / Watching / Taken / Scouts**: size, league, grade, how sure, central ranking and the
   change in it; scouts' strengths, trips and hires; the fantasy draft.
-- [ ] **Settings, This league**: the sliders, playing your own games, deadline, a copy of the save, deleting it.
+- [x] **Settings, This league**: the sliders, playing your own games, deadline, a copy of the save, deleting it.
 - [x] **After a game**: goals, team numbers, both line-ups, penalties, three stars.

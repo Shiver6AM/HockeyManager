@@ -124,7 +124,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   triggers from view to view, the right stick sorts a table (across by another column, pressed the other way up), Y moves the league
   on and X opens the inbox. Ctrl+F searches. Settings has four text sizes.
 - **`LeaguesScreen`** lists the leagues on this computer: new, open, rename, copy, delete, and bring one from the website. New
-  leagues start on opening night until the summer has its pages (S7).
+  leagues begin on opening night, at the draft or in the week before free agency, with ready-made rosters or a fantasy draft.
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

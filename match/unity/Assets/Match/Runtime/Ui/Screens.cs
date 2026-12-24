@@ -184,7 +184,7 @@ namespace HockeyGM.Game
                 _studio.Land();
                 return;
             }
-            if (Open == Page.Season && Season is { Drawn: false }) return; // (it finds its own place when it's there)
+            if (Open == Page.Season && Season is not { Drawn: true }) return; // (it finds its own place when it's there)
             // (On a league's page, that's the page's own first thing, not the bar over it.)
             if (name == null && Open == Page.Season && (Season!.Main?.Query<Button>(className: "first").Where(b => b.focusable).First() ?? Season.Main?.Query<Button>().Where(b => b.focusable).First()) is { } main)
             {
@@ -424,7 +424,7 @@ namespace HockeyGM.Game
         public void Enter(LocalLeague league)
         {
             _league = league;
-            Season = new LeagueView(league, Exit, () => Go(Page.Settings));
+            Season = new LeagueView(league, Exit, SettingsOf) { CopySave = CopyLeague, DeleteSave = DeleteLeague };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Season);
@@ -437,6 +437,56 @@ namespace HockeyGM.Game
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Leagues);
+        }
+
+        /// <summary>Copy the league that's open. It's closed meanwhile, so the copy has everything, and opened again.</summary>
+        private void CopyLeague()
+        {
+            if (_league is not { } league || _saves == null) return;
+            var (id, name) = (league.Id, league.Name);
+            Shut();
+            _closing.Wait(10000);
+            var said = "";
+            try
+            {
+                var copy = $"{(name.Length > 50 ? name.Substring(0, 50) : name)} (copy)";
+                _saves.Copy(id, copy);
+                said = $"Saved as {copy}. This is still {name}.";
+            }
+            catch (Exception e) when (e is SaveException or System.IO.IOException or UnauthorizedAccessException)
+            {
+                said = e.Message;
+            }
+            try
+            {
+                Enter(_saves.Open(id));
+            }
+            catch (SaveException e)
+            {
+                Debug.LogException(e);
+                Exit();
+                return;
+            }
+            Season!.Go(new SettingsScreen());
+            Season.Say(said);
+        }
+
+        /// <summary>Delete the league that's open, and go back to the list.</summary>
+        private void DeleteLeague()
+        {
+            if (_league is not { } league || _saves == null) return;
+            var id = league.Id;
+            Shut();
+            _closing.Wait(10000);
+            try
+            {
+                _saves.Delete(id);
+            }
+            catch (Exception e) when (e is SaveException or System.IO.IOException or UnauthorizedAccessException)
+            {
+                Debug.LogException(e);
+            }
+            Exit();
         }
 
         private void Shut()
@@ -595,6 +645,33 @@ namespace HockeyGM.Game
         {
             var panel = Panel("SETTINGS");
             var p = panel.Add(new ScrollView(ScrollViewMode.Vertical), "list settings").contentContainer;
+            for (var i = 0; i < 3; i++) SettingsOf(p, i);
+            panel.Box("foot").Press("Back", Back, "button first");
+        }
+
+        /// <summary>The game's own settings, a part at a time: the game, its sound, its controls. A league's settings have them too.</summary>
+        private void SettingsOf(VisualElement p, int part)
+        {
+            if (part == 1)
+            {
+                p.Pick("Effects", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Rink), i => Prefs.Loudness(SoundGroup.Rink, i));
+                p.Pick("Crowd", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Crowd), i => Prefs.Loudness(SoundGroup.Crowd, i));
+                p.Pick("Horn song and organ", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Music), i => Prefs.Loudness(SoundGroup.Music, i));
+                return;
+            }
+            if (part == 2)
+            {
+                p.Pick("Mouse skill stick", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
+                p.Pick("Controller", SchemeNames, (int)Prefs.Scheme, i => Prefs.Scheme = (PadScheme)i);
+                p.Pick("Vibration", new[] { "On", "Off" }, Prefs.Vibration ? 0 : 1, i =>
+                {
+                    Prefs.Vibration = i == 0;
+                    Rumble.Kick(0.5f, 0.5f, 0.25f); // so he feels what he's turned on
+                });
+                p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
+                p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
+                return;
+            }
             if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);
             VisualElement angle = null!;
             p.Pick("Camera", MatchApp.ViewNames, (int)_app.View, i =>
@@ -615,18 +692,7 @@ namespace HockeyGM.Game
             p.Add(new Dial("Stick, arm and leg contact", 0, 200, Math.Round(_app.Contact * 100), 10, v => _app.Contact = (float)v / 100, v => v <= 0 ? "Off" : $"{v:0}%"));
             p.Text(_app.Current == MatchApp.Mode.Live ? "This game keeps what it started with; the next one takes the new setting." : "100% is normal. Off, they pass through each other.", "dim note");
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
-            p.Pick("Mouse skill stick", Prefs.StickNames, Prefs.Stick, i => Prefs.Stick = i);
-            p.Pick("Effects", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Rink), i => Prefs.Loudness(SoundGroup.Rink, i));
-            p.Pick("Crowd", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Crowd), i => Prefs.Loudness(SoundGroup.Crowd, i));
-            p.Pick("Horn song and organ", Prefs.VolumeNames, Prefs.Loudness(SoundGroup.Music), i => Prefs.Loudness(SoundGroup.Music, i));
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
-            p.Pick("Controller", SchemeNames, (int)Prefs.Scheme, i => Prefs.Scheme = (PadScheme)i);
-            p.Pick("Vibration", new[] { "On", "Off" }, Prefs.Vibration ? 0 : 1, i =>
-            {
-                Prefs.Vibration = i == 0;
-                Rumble.Kick(0.5f, 0.5f, 0.25f); // so he feels what he's turned on
-            });
-            p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
             if (!Application.isEditor)
                 p.Pick("Window", new[] { "Full screen", "Window" }, Screen.fullScreen ? 0 : 1, i =>
                 {
@@ -639,8 +705,6 @@ namespace HockeyGM.Game
                     if (i == 0) Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
                 });
-            p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
-            panel.Box("foot").Press("Back", Back, "button first");
         }
 
         public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };

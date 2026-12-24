@@ -88,6 +88,66 @@ namespace HockeyGM.Season
         Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note);
         /// <summary>Players on other teams, the most valuable first.</summary>
         Task<List<AssetRow>> TradeTargets(TargetAsk ask);
+        /// <summary>Who's on the market, or about to be, and who has signed.</summary>
+        Task<FreeAgentsPage> FreeAgents();
+        /// <summary>The player's own men whose deals are running out.</summary>
+        Task<OwnDealsPage> OwnDeals();
+        /// <summary>Restricted free agents: the player's own, and those another team could be outbid for.</summary>
+        Task<RestrictedPage> Restricted();
+        Task<WaiversPage> WaiverWire();
+        /// <summary>An offer to a free agent. During free agency it's sealed and he decides in a few days (it takes the place of an earlier one); otherwise he answers at once.</summary>
+        Task<OfferAnswer> OfferFreeAgent(string playerId, double salary, double years, bool twoWay = false);
+        Task WithdrawBid(string playerId);
+        /// <summary>An offer sheet for another team's restricted free agent, who may sign it and whose team may then match it.</summary>
+        Task OfferSheet(string playerId, double salary, double years);
+        Task WithdrawSheet(string playerId);
+        /// <summary>Match the sheet one of ours has signed, or let him go for the picks.</summary>
+        Task DecideSheet(string playerId, bool match);
+        /// <summary>Walk away from what an arbitrator awarded one of ours, who's then free.</summary>
+        Task DeclineAward(string playerId);
+        /// <summary>Claim a man on waivers, or take the claim back. It's settled the next day.</summary>
+        Task ClaimWaiver(string playerId, bool on);
+        /// <summary>Let one of ours go when his deal ends, or take that back.</summary>
+        Task LetGo(string playerId, bool on);
+        /// <summary>Make a restricted free agent of ours his qualifying offer, which keeps the right to match for him.</summary>
+        Task Qualify(string playerId, bool on);
+        /// <summary>The same for all of ours who have no new deal and aren't being let go: how many.</summary>
+        Task<int> QualifyEveryone(bool on);
+        /// <summary>Take back an offer to one of ours that he's thinking over.</summary>
+        Task WithdrawExtension(string playerId);
+        /// <summary>Take the deal he came back with.</summary>
+        Task AcceptCounter(string playerId);
+        /// <summary>The coming draft: its class all season, and the picks while it's held.</summary>
+        Task<DraftPage> Draft();
+        /// <summary>Hold the lottery, start the clock, let the others pick until it's the player's turn, let the computer finish it, or stop the clock.</summary>
+        Task RunDraft(DraftMove move);
+        Task MakePick(string playerId);
+        /// <summary>Whom to take if the player doesn't pick in time, the first choice first.</summary>
+        Task SetDraftList(IReadOnlyList<string> playerIds);
+        /// <summary>The player's scouts, those for hire, and what's known of each region.</summary>
+        Task<ScoutsPage> Scouts();
+        /// <summary>Send a scout to a region, or "auto" for wherever the head scout wants him.</summary>
+        Task AssignScout(string scoutId, string region);
+        /// <summary>Have a scout follow prospects who all play in one league.</summary>
+        Task FollowProspects(string scoutId, IReadOnlyList<string> playerIds);
+        /// <summary>A scout's trips, one after another: a region, "auto" or "players" and whom. None clears them.</summary>
+        Task PlanTrips(string scoutId, IReadOnlyList<(double Weeks, string Where, IReadOnlyList<string>? Players)> trips);
+
+        /// <summary>The fantasy draft a new league can begin with. Null if this one didn't.</summary>
+        Task<FantasyPage?> Fantasy();
+        /// <summary>Start it, or let the others pick until it's the player's turn.</summary>
+        Task RunFantasy();
+        Task FantasyPick(string playerId);
+        /// <summary>Let the computer pick for the player from here on, or stop it.</summary>
+        Task FantasyAuto(bool on);
+        Task FantasyList(IReadOnlyList<string> playerIds);
+
+        /// <summary>The trade deadline, and which games played by hand count.</summary>
+        Task<RulesPage> Rules();
+        /// <summary>Move the trade deadline. Null puts it back.</summary>
+        Task SetDeadline(double? day);
+        Task SetPlaying(bool on, string easiest, double shortest);
+
         /// <summary>Give a prospect his entry-level deal.</summary>
         Task SignProspect(string playerId, bool toFarm);
         /// <summary>Let a man go. What's left of his contract is bought out.</summary>

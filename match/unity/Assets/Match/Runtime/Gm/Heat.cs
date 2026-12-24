@@ -147,7 +147,7 @@ namespace HockeyGM.Game.Gm
                 var p = of(x);
                 if (logo) Crest(cell, p.Team);
                 cell.Text(p.Name, "cell-name");
-                if (p.Injury != null) cell.Add(new Label(width < 240 && !p.DayToDay ? "Hurt" : Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
+                if (p.Injury != null) cell.Add(new Label(width < 200 ? "+" : width < 240 && !p.DayToDay ? "Hurt" : Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
                 if (p.OnWaivers) cell.Text("On waivers", "cell-note");
             },
         };
