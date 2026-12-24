@@ -38,7 +38,9 @@ namespace HockeyGM.Match.Tests
                 {
                     _at = from + (new Vec2(x, y) - from) * Math.Min(1, t / (double)ticks);
                     var intent = Pad.Produce(M, P.Index, new PadState { StickMode = _at.Length > 0.15, Stick = new Vec2(_at.Y, -_at.X), Up = Up, Toe = click });
-                    if (intent.Action != ActionKind.None) Seen.Add(intent.Action);
+                    // (A shot is asked for on every tick of his swing, so that it can still be aimed: that's one shot.)
+                    if (intent.Action != ActionKind.None && intent.Action != _asked) Seen.Add(intent.Action);
+                    _asked = intent.Action;
                     var input = new TickInput();
                     input.SetIntent(P.Index, intent);
                     M.Step(input);
@@ -47,6 +49,7 @@ namespace HockeyGM.Match.Tests
             }
 
             private Vec2 _at;
+            private ActionKind _asked;
             /// <summary>How far to his own right the blade is (his left is negative), as a part of his reach.</summary>
             public double Right => Vec2.Dot(P.Blade - P.Position, new Vec2(Math.Sin(P.Facing), -Math.Cos(P.Facing))) / P.Reach;
         }

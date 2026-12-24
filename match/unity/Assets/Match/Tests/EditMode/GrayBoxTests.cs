@@ -138,6 +138,25 @@ namespace HockeyGM.Game.Tests
             Assert.That(px, Is.InRange(7f, 12f));
         }
 
+        /// <summary>Drawing a shot back puts the mark in the mouth of the net, where the stick aims it, and it goes when the shot does.</summary>
+        [Test]
+        public void TheAimMarkIsOnTheNet()
+        {
+            var m = new CoreMatch(Setup());
+            _root = new GameObject("view");
+            var view = MatchView.Build(m, _root.transform);
+            var f = new MatchFrame();
+            f.Capture(m);
+            view.Apply(f, f, 1, dt: 1 / 60f);
+            Assert.That(view.Aim.On, Is.False);
+            var spot = new HockeyGM.Match.View.NetSpot(0.5, 0.9).On(RinkGeometry.Net(1));
+            view.Apply(f, f, 1, dt: 1 / 60f, aim: spot);
+            Assert.That(view.Aim.On, Is.True);
+            Assert.That((view.Aim.At - Coords.ToUnity(spot)).magnitude, Is.LessThan(0.1f));
+            view.Apply(f, f, 1, dt: 1 / 60f);
+            Assert.That(view.Aim.On, Is.False);
+        }
+
         /// <summary>Edges read: a skater told to turn back turns his skates across, leans back against the stop, and throws snow.</summary>
         [Test]
         public void AHardStopShowsInTheSkaterYouSee()

@@ -66,6 +66,9 @@ namespace HockeyGM.Match.Sim
                 if (req != ActionKind.None && p.Action == ActionKind.None && p.DownTicks == 0) StartAction(p, req);
             }
             if (p.Action == ActionKind.None) return;
+            // A person aims until the puck leaves the stick.
+            if (req == p.Action && p.Intent.Has(IntentButtons.Direct) && ActionSpec.Of(req).IsShot && !p.ActionLanded && p.ActionPhase != ActionPhase.Recovery && p.Intent.Aim.Length > 1e-6)
+                (p.ActionAim, p.ActionLoft) = (p.Intent.Aim, p.Intent.LoftFraction);
             if (p.DownTicks > 0)
             {
                 p.Action = ActionKind.None;
@@ -128,6 +131,14 @@ namespace HockeyGM.Match.Sim
         /// <summary>Top speed while protecting the puck.</summary>
         public const double ProtectSpeed = 0.7;
 
+        /// <summary>How fast a shot would leave his stick as things are.</summary>
+        public double ShotSpeed(PlayerState p, ActionSpec spec)
+        {
+            var speed = spec.ShotSpeed(p.Setup.Skater, p.Energy);
+            if (spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
+            return speed * (1 - 0.25 * p.Jarred);
+        }
+
         /// <summary>The puck leaves the stick: direction from the aim, speed and accuracy from the ratings, lift from the loft.</summary>
         private void Launch(PlayerState p, ActionSpec spec)
         {
@@ -141,13 +152,11 @@ namespace HockeyGM.Match.Sim
             var r = p.Setup.Skater;
             var dir = p.ActionAim.Normalized();
             var power = Math.Min(1, p.ActionAim.Length);
-            var speed = spec.IsShot ? spec.ShotSpeed(r, p.Energy) : spec.PassSpeed(r, power);
-            if (spec.IsShot && spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Hurried(p); // a man on him, he can't lean into it
-            speed *= 1 - 0.25 * p.Jarred;
+            var speed = spec.IsShot ? ShotSpeed(p, spec) : spec.PassSpeed(r, power) * (1 - 0.25 * p.Jarred);
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
             var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1) * (1 + 0.8 * p.Rocked) * (1 + 1.2 * p.Jarred);
-            if (assisted) err *= AssistCone;
+            if (assisted) err *= Help(spec.Kind, Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade));
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
@@ -170,22 +179,33 @@ namespace HockeyGM.Match.Sim
         /// how much a man on him widens it (<see cref="HurryError"/> for anyone else). His rating still sets the spread; a
         /// person has a fraction of a second to pick a spot from overhead, so most of the misses weren't his doing.
         /// </summary>
-        public const double AssistCone = 0.45, AssistHurry = 1.5;
+        public const double AssistCone = 0.3, AssistHurry = 1.5;
+        /// <summary>From further out than this (metres) his spread stops growing with the distance: what it is on the net from here, it is from the blue line.</summary>
+        public const double AssistRange = 9;
+        /// <summary>...and a one-timer, the wildest shot there is, keeps this much of what's left.</summary>
+        public const double AssistOneTimer = 0.6;
+        /// <summary>The point man with a skate on the blue line counts as in the zone (metres).</summary>
+        public const double AssistSlack = 1;
+
+        /// <summary>The share of the usual spread a person's shot keeps from this far.</summary>
+        public static double Help(ActionKind kind, double distance) =>
+            AssistCone * (kind == ActionKind.OneTimer ? AssistOneTimer : 1) * AssistRange / Math.Max(AssistRange, distance);
+
         /// <summary>A shot aimed within this of the middle of the net (radians) is a shot at the net.</summary>
         public const double AssistAngle = 0.5;
 
         /// <summary>Does a person's aim get help with this shot: from inside the attacking zone, at the net?</summary>
         public bool Assisted(PlayerState p, Vec2 dir)
         {
-            if (!p.Intent.Has(IntentButtons.Direct) || !InAttackingZone(p)) return false;
+            if (!p.Intent.Has(IntentButtons.Direct) || !InAttackingZone(p, AssistSlack)) return false;
             return Math.Abs(Skating.AngleBetween(dir, NetAttackedBy(p.Side).GoalCentre - p.Blade)) < AssistAngle;
         }
 
         /// <summary>Over the other team's blue line, and not behind their net.</summary>
-        public bool InAttackingZone(PlayerState p)
+        public bool InAttackingZone(PlayerState p, double slack = 0)
         {
             var u = p.Position.X * AttackSign(p.Side);
-            return u > RinkGeometry.BlueLineX && u < RinkGeometry.GoalLineX;
+            return u > RinkGeometry.BlueLineX - slack && u < RinkGeometry.GoalLineX;
         }
 
         /// <summary>One man can hold the puck this long (seconds) before the other side starts to read him.</summary>

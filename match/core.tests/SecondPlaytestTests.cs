@@ -50,7 +50,8 @@ namespace HockeyGM.Match.Tests
                 t.Setup.Skater.OffIQ = h;
             }
             Give(m, c);
-            var (aim, loft) = PadControl.ShotAim(m, c, pad?.AimAt, pad?.Move ?? Vec2.Zero);
+            var spot = pad?.AimAt is Vec2 at ? ShotPicker.Under(m, c, at) : ShotPicker.Rest(m, c, ShotPicker.OpenSide(m, c));
+            var (aim, loft) = ShotPicker.Toward(m, c, spot, ActionKind.WristShot);
             var input = new TickInput();
             for (var k = 0; k < 90 && (k < 20 || m.Shot.Active); k++)
             {
@@ -117,9 +118,9 @@ namespace HockeyGM.Match.Tests
             Give(m, p);
             var net = RinkGeometry.Net(side).GoalCentre;
             var from = Decisions.ReleasePoint(p, ActionKind.WristShot);
-            double Crosses(Vec2? at)
+            double Crosses(Vec2 at)
             {
-                var (aim, _) = PadControl.ShotAim(m, p, at, Vec2.Zero);
+                var (aim, _) = ShotPicker.Toward(m, p, ShotPicker.Under(m, p, at), ActionKind.WristShot);
                 return from.Y + aim.Y * (net.X - from.X) / aim.X;
             }
             // Pointing well short of the net and off to either side of the line to it, straight at it, and even behind him.

@@ -22,6 +22,7 @@ namespace HockeyGM.Match.View
         private int _released = -1;
         private int _passer = -1, _passTo = -1, _passTick;
         private bool _away, _called, _shootBefore, _drawing;
+        private readonly ShotPicker _picker = new ShotPicker();
 
         public PersonControl(TeamAI? ai, Side side)
         {
@@ -35,6 +36,8 @@ namespace HockeyGM.Match.View
         public bool Receiving => _away;
         /// <summary>He has asked for a one-timer off the pass on its way.</summary>
         public bool OneTimerCalled => _away && _called;
+        /// <summary>Where the shot he's getting off is aimed (his own, or the one-timer he has asked for), or nothing if he isn't aiming one.</summary>
+        public NetSpot? Aim => Controlled < 0 ? null : !_away ? _pad.Aim : _called && _picker.On ? _picker.Spot : (NetSpot?)null;
 
         /// <summary>Pick the skater for this tick, before the pad is read. Returns true if it changed.</summary>
         public bool Choose(Sim.Match m, bool switchNow)
@@ -61,14 +64,27 @@ namespace HockeyGM.Match.View
             }
             if (_away)
             {
+                // The stick was picking the man to pass to: it aims the shot once it moves from there.
+                var him = m.Players[_passTo];
                 _called |= pad.Shoot;
-                if (_called) _ai?.CallShot(_side, pad.AimAt, pad.Move);
+                _picker.Step(m, him, pad, m.InAttackingZone(him));
+                if (_called) _ai?.CallShot(_side, _picker.Spot);
             }
+            else if (Controlled >= 0) _picker.Step(m, m.Players[Controlled], pad, false);
             _ai?.SetHuman(_side, _away ? -1 : Controlled); // the AI takes him to the puck
             if (othersPlay) _ai?.Produce(m, into);
             if (_released >= 0 && _released != Controlled) into.SetIntent(_released, SkaterIntent.Idle);
             _released = -1;
-            if (Controlled < 0 || (_away && _ai != null)) return;
+            if (Controlled < 0) return;
+            if (_away && _ai != null)
+            {
+                // The one-timer he asked for goes where he's aiming until the stick meets the puck.
+                var him = m.Players[_passTo];
+                if (!_called || him.Action != ActionKind.OneTimer || !PadControl.Swinging(him)) return;
+                var (aim, loft) = ShotPicker.Toward(m, him, _picker.Spot, ActionKind.OneTimer);
+                into.SetIntent(_passTo, him.Intent.With(IntentButtons.Direct).WithAction(ActionKind.OneTimer, aim, loft));
+                return;
+            }
             var hadPuck = m.Puck.Carrier == Controlled;
             var intent = _pad.Produce(m, Controlled, pad);
             into.SetIntent(Controlled, intent);

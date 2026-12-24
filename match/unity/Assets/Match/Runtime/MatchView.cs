@@ -4,6 +4,7 @@ using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Design;
+using HockeyGM.Match.Maths;
 using HockeyGM.Match.Physics;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Sim;
@@ -41,6 +42,8 @@ namespace HockeyGM.Game
         private MaterialPropertyBlock _dim = null!;
         private ParticleSystem _snow = null!;
         private DrawRing _ring = null!;
+        /// <summary>Where your shot is aimed, on the net.</summary>
+        public AimMark Aim { get; private set; } = null!;
         /// <summary>The man who drops the puck.</summary>
         public Linesman Linesman { get; private set; } = null!;
         /// <summary>How wide the ring that times your faceoff is now, metres across; 0 when it isn't there.</summary>
@@ -100,6 +103,7 @@ namespace HockeyGM.Game
             SizePuck(0.25f);
             Linesman = new Linesman(transform, font);
             _ring = new DrawRing(transform);
+            Aim = new AimMark(transform);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
             _snow.transform.SetParent(transform, false);
@@ -142,7 +146,8 @@ namespace HockeyGM.Game
         /// <param name="controlled">The skater you control (ringed in yellow), or -1.</param>
         /// <param name="passTarget">The teammate a pass would go to (ringed in cyan), or -1.</param>
         /// <param name="dt">Match seconds since the last draw, for strides, leans and snow (0 when paused).</param>
-        public void Apply(MatchFrame a, MatchFrame b, float t, int controlled = -1, Camera? camera = null, int passTarget = -1, float dt = 0)
+        /// <param name="aim">The spot on the net your shot is aimed at, if you're aiming one.</param>
+        public void Apply(MatchFrame a, MatchFrame b, float t, int controlled = -1, Camera? camera = null, int passTarget = -1, float dt = 0, Vec3? aim = null)
         {
             for (var i = 0; i < _figures.Length && i < b.Players.Length; i++)
             {
@@ -170,6 +175,7 @@ namespace HockeyGM.Game
 
             Linesman.Follow(b, dt);
             _ring.Show(b, t, controlled);
+            Aim.Show(aim, dt, camera);
 
             var puck = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
             _puck.position = puck;

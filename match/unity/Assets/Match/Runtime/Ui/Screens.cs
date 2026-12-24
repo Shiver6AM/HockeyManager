@@ -649,6 +649,7 @@ namespace HockeyGM.Game
         private static readonly (string What, string Mouse, string Pad, PadActs Act)[] Keys =
         {
             ("Skate and aim", "W A S D, and the cursor aims", "Left stick", PadActs.None),
+            ("Pick a corner, shot started", "The cursor, over the net", "Left stick: up is high", PadActs.None),
             ("Skate all out (tires him)", "Hold Left Shift", "", PadActs.Hustle),
             ("Handle the puck (his left and right)", "Hold middle button, move mouse", "Right stick, left and right", PadActs.None),
             ("Snap or wrist shot", "Middle button, mouse up", "Right stick up", PadActs.None),
