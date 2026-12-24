@@ -30,6 +30,8 @@ namespace HockeyGM.Game.Gm
         public Func<T, string>? Class;
         /// <summary>For more than text: fill the cell.</summary>
         public Action<VisualElement, T>? Draw;
+        /// <summary>Where the row is in the table as it's sorted: 1, 2, 3...</summary>
+        public bool Place;
         internal bool Sorts => By != null || ByName != null;
     }
 
@@ -51,6 +53,8 @@ namespace HockeyGM.Game.Gm
         private readonly Func<T, bool>? _marked;
         /// <summary>Told of the row a gamepad or the arrows have stepped onto.</summary>
         public Action<T>? Stepped;
+        /// <summary>More classes for a row, as long as the rows are in the order they came in: a line under the last one in, say.</summary>
+        private readonly Func<T, string>? _style;
         /// <summary>Whose sheet is beside the table: his row stays lit.</summary>
         public Func<string>? Chosen;
         private readonly VisualElement _head, _body;
@@ -77,9 +81,9 @@ namespace HockeyGM.Game.Gm
         /// <param name="by">The column they come sorted by, the most first.</param>
         /// <param name="tall">The height of a row, when it isn't the usual one.</param>
         /// <param name="open">Given the row, and all of them in order (to go from one to the next).</param>
-        public DataTable(string kind, IReadOnlyList<Column<T>> columns, IReadOnlyList<T> rows, Func<T, string> id, Action<T, IReadOnlyList<T>>? open = null, Func<T, bool>? marked = null, string? by = null, float? tall = null)
+        public DataTable(string kind, IReadOnlyList<Column<T>> columns, IReadOnlyList<T> rows, Func<T, string> id, Action<T, IReadOnlyList<T>>? open = null, Func<T, bool>? marked = null, string? by = null, float? tall = null, Func<T, string>? style = null)
         {
-            _tall = tall;
+            (_tall, _style) = (tall, style);
             if (by != null && !Sorted.ContainsKey(kind)) Sorted[kind] = (by, false);
             (_kind, _columns, _rows, _shown, _id, _open, _marked) = (kind, columns, rows, rows, id, open, marked);
             _fits = columns.ToList();
@@ -111,11 +115,13 @@ namespace HockeyGM.Game.Gm
             Draw(Math.Max(_built, Batch));
         }
 
-        /// <summary>A gamepad starts on this table's first row.</summary>
+        /// <summary>A gamepad starts on this table: on whoever is chosen, or its first row.</summary>
         public void Lead()
         {
             _leads = true;
-            if (_body.childCount > 0) _body[0].AddToClassList("first");
+            if (_body.childCount == 0) return;
+            var at = Chosen?.Invoke();
+            (_body.Children().FirstOrDefault(r => r.name == at) ?? _body[0]).AddToClassList("first");
         }
 
         public void SortBy(string title)
@@ -184,6 +190,17 @@ namespace HockeyGM.Game.Gm
             (cell.style.flexBasis, cell.style.flexGrow) = (c.Width, c.Width);
         }
 
+        /// <summary>Draw as far as this row, so it can be gone to.</summary>
+        public void Reach(string id)
+        {
+            for (var i = _built; i < _shown.Count; i++)
+                if (_id(_shown[i]) == id)
+                {
+                    More(i + Batch / 2 - _built);
+                    return;
+                }
+        }
+
         private void Scrolled(float _)
         {
             if (_built < _shown.Count && _list != null && worldBound.yMax < _list.worldBound.yMax + 600) More(Batch);
@@ -191,18 +208,22 @@ namespace HockeyGM.Game.Gm
 
         private void More(int count)
         {
+            var own = _style != null && _shown.SequenceEqual(_rows);
             for (var end = Math.Min(_shown.Count, _built + count); _built < end; _built++)
             {
                 var x = _shown[_built];
                 var row = _open == null ? _body.Box("data-row") : _body.Press("", () => _open(x, _shown), "data-row opens");
                 row.name = _id(x);
                 if (_marked?.Invoke(x) == true) row.AddToClassList("marked");
+                if (own)
+                    foreach (var style in _style!(x).Split(' '))
+                        if (style != "") row.AddToClassList(style);
                 if (Chosen?.Invoke() == row.name) row.AddToClassList("chosen");
-                if (Stepped != null) row.RegisterCallback<FocusInEvent>(_ => Stepped?.Invoke(x));
+                row.RegisterCallback<FocusInEvent>(_ => Stepped?.Invoke(x));
                 if (_tall is float tall) row.style.height = tall;
                 foreach (var c in _fits)
                 {
-                    VisualElement cell = c.Draw != null ? row.Box("cell-box") : row.Text(c.Text(x), "cell-text " + c.Class?.Invoke(x));
+                    VisualElement cell = c.Draw != null ? row.Box("cell-box") : row.Text(c.Place ? $"{_built + 1}" : c.Text(x), "cell-text " + c.Class?.Invoke(x));
                     Lay(cell, c);
                     c.Draw?.Invoke(cell, x);
                 }

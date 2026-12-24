@@ -29,6 +29,9 @@ namespace HockeyGM.Game.Gm
             "A+" or "A" => "hot-5", "A-" or "B+" => "hot-4", "B" or "B-" => "hot-3", "C+" or "C" or "C-" => "hot-2", _ => "hot-1",
         };
 
+        /// <summary>What something does for a man or a line, in rating points: next to nothing either way is plain.</summary>
+        public static string OfPoints(double by) => by >= 1.8 ? "hot-5" : by >= 0.25 ? "hot-4" : by > -0.25 ? "" : by > -2 ? "hot-2" : "hot-1";
+
         /// <summary>Good or bad for him, or neither when it's next to nothing.</summary>
         public static string OfGain(double by, double least = 0.0001) => by >= least ? "up" : by <= -least ? "down" : "";
 
@@ -79,6 +82,25 @@ namespace HockeyGM.Game.Gm
             return row;
         }
 
+        /// <summary>A tick, for the one that's chosen.</summary>
+        internal sealed class Tick : VisualElement
+        {
+            public Tick()
+            {
+                pickingMode = PickingMode.Ignore;
+                generateVisualContent += c =>
+                {
+                    var (r, p) = (contentRect, c.painter2D);
+                    (p.strokeColor, p.lineWidth, p.lineCap, p.lineJoin) = (resolvedStyle.color, 3, LineCap.Round, LineJoin.Round);
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(r.xMin + r.width * 0.1f, r.yMin + r.height * 0.55f));
+                    p.LineTo(new Vector2(r.xMin + r.width * 0.4f, r.yMin + r.height * 0.85f));
+                    p.LineTo(new Vector2(r.xMin + r.width * 0.9f, r.yMin + r.height * 0.15f));
+                    p.Stroke();
+                };
+            }
+        }
+
         /// <summary>A small triangle, up or down. (The typeface hasn't got one.)</summary>
         internal sealed class Arrow : VisualElement
         {
@@ -125,7 +147,7 @@ namespace HockeyGM.Game.Gm
                 var p = of(x);
                 if (logo) Crest(cell, p.Team);
                 cell.Text(p.Name, "cell-name");
-                if (p.Injury != null) cell.Add(new Label(Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
+                if (p.Injury != null) cell.Add(new Label(width < 200 ? "+" : width < 240 && !p.DayToDay ? "Hurt" : Words.Out(p)) { tooltip = $"{p.Injury}. {Words.Out(p)}." }, "cell-note");
                 if (p.OnWaivers) cell.Text("On waivers", "cell-note");
             },
         };
@@ -143,6 +165,18 @@ namespace HockeyGM.Game.Gm
             {
                 if (of(x) is { } t) cell.Logo(t, "crest-row");
                 cell.Text(of(x)?.City ?? none, "cell-plain");
+            },
+        };
+
+        /// <summary>A column about something a row has, for rows that may not have one: those come last and are left empty.</summary>
+        public static Column<T> Over<T, TOf>(Column<TOf> c, Func<T, TOf?> of) where TOf : class => new Column<T>
+        {
+            Title = c.Title, Heading = c.Heading, Help = c.Help, Width = c.Width, Left = c.Left, Tags = c.Tags, Spare = c.Spare,
+            Text = x => of(x) is { } o ? c.Text(o) : "", By = c.By == null ? null : x => of(x) is { } o ? c.By(o) : None, ByName = c.ByName == null ? null : x => of(x) is { } o ? c.ByName(o) : "~",
+            Class = c.Class == null ? null : x => of(x) is { } o ? c.Class(o) : "",
+            Draw = c.Draw == null ? null : (cell, x) =>
+            {
+                if (of(x) is { } o) c.Draw(cell, o);
             },
         };
 

@@ -8,6 +8,7 @@ using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Recording;
+using HockeyGM.Match.Rink;
 using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.Physics;
@@ -197,6 +198,10 @@ namespace HockeyGM.Game
                 return PadControl.PassTarget(Match, Match.Players[Controlled], _lastPad.AimAt, _lastPad.Move);
             }
         }
+
+        /// <summary>The spot on the net the shot you're getting off is aimed at (marked there), if you're aiming one.</summary>
+        public Vec3? ShotSpot => Match != null && Current == Mode.Live && Match.Phase is MatchPhase.Play or MatchPhase.Shootout && _person.Aim is { } spot
+            ? spot.On(RinkGeometry.Net(Match.AttackSign(You))) : (Vec3?)null;
         private PersonControl _person = new PersonControl(null, Side.Home);
         private TeamAI? _ai;
         private RecordingWriter? _recorder;
@@ -515,7 +520,7 @@ namespace HockeyGM.Game
                     _replay.Step(_view, _camera, Paused ? 0 : Time.deltaTime, !_free.enabled);
                     if (!_replay.On) EndShow();
                 }
-                else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : 1) : 0);
+                else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : 1) : 0, ShotSpot);
                 if (show)
                 {
                     if (Opening && !_free.enabled) Game.Opening.Film(_camera, 1 - _opening / Game.Opening.Seconds);

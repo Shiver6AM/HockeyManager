@@ -46,10 +46,131 @@ namespace HockeyGM.Season
         Task CallUp(string playerId, string? sendDownId = null);
         /// <summary>Hand the lines to the assistant coach, who sets them now and before every game.</summary>
         Task CoachSetsLines();
+        /// <summary>Everything about the player's own lines.</summary>
+        Task<LineupPage> Lineup();
+        /// <summary>Play these lines, set by hand: from then on the coach leaves them alone.</summary>
+        Task SetLines(Lines lines);
+        /// <summary>The coach's lines as they'd be now, to keep or to change by hand.</summary>
+        Task FillInLines();
+        /// <summary>The best special units for the lines as they are.</summary>
+        Task FillInUnits();
+        /// <summary>Tell the coach where to play somebody: "L1" to "L4", "top6", "top9", "bottom6", "P1" to "P3", "top4", "G1", "G2" or "scratch", and a forward's position. Null for wherever he likes. Says what came of it.</summary>
+        Task<string> Place(string playerId, string? where, string? position);
+        /// <summary>Take back everything he has been told.</summary>
+        Task PlaceNobody();
+        /// <summary>Play it another way: a group of <see cref="LineupPage.Systems"/> or <see cref="LineupPage.IceTime"/>, and a choice in it.</summary>
+        Task SetSystem(string group, string choice);
+        /// <summary>Play the four systems the coach would.</summary>
+        Task CoachPicksSystems();
+        /// <summary>Who works for a team, and its money: the player's own if none is named.</summary>
+        Task<StaffPage> TeamStaff(string? teamId = null);
+        /// <summary>Hire somebody of <see cref="StaffPage.Pool"/>. A coach, trainer, head scout or goalie coach takes the place of the one there is, whose settlement this is.</summary>
+        Task<double> HireStaff(string id);
+        /// <summary>Let a skills coach, a goalie coach or a scout go: what it cost.</summary>
+        Task<double> ReleaseStaff(string id);
+        /// <summary>The players one of the skills coaches could work with, and on what.</summary>
+        Task<List<Pupil>> Pupils(string coachId);
+        /// <summary>Who a skills coach works with, each on a skill or "auto"; or let him choose.</summary>
+        Task SetCoachPlan(string coachId, bool auto, IReadOnlyList<(string PlayerId, string Skill)> players);
+        /// <summary>Offers and deals, what every team wants, and what the player's own has up.</summary>
+        Task<TradesPage> TradeCenter();
+        /// <summary>Everything the player's team and another could trade.</summary>
+        Task<DealTable> DealTable(string teamId);
+        /// <summary>How a deal looks before it's sent.</summary>
+        Task<DealCheck> CheckDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        /// <summary>The least more of ours that would make them say yes. None if nothing would.</summary>
+        Task<List<AssetRow>> WhatWouldDoIt(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        /// <summary>Offer it. A team the computer runs answers at once: its status says how.</summary>
+        Task<DealRow> OfferDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
+        Task<DealRow> AnswerDeal(string id, bool accept);
+        Task WithdrawDeal(string id);
+        /// <summary>Tell the league who and what is up for trade, and what's wanted for it.</summary>
+        Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note);
+        /// <summary>Players on other teams, the most valuable first.</summary>
+        Task<List<AssetRow>> TradeTargets(TargetAsk ask);
+        /// <summary>Who's on the market, or about to be, and who has signed.</summary>
+        Task<FreeAgentsPage> FreeAgents();
+        /// <summary>The player's own men whose deals are running out.</summary>
+        Task<OwnDealsPage> OwnDeals();
+        /// <summary>Restricted free agents: the player's own, and those another team could be outbid for.</summary>
+        Task<RestrictedPage> Restricted();
+        Task<WaiversPage> WaiverWire();
+        /// <summary>An offer to a free agent. During free agency it's sealed and he decides in a few days (it takes the place of an earlier one); otherwise he answers at once.</summary>
+        Task<OfferAnswer> OfferFreeAgent(string playerId, double salary, double years, bool twoWay = false);
+        Task WithdrawBid(string playerId);
+        /// <summary>An offer sheet for another team's restricted free agent, who may sign it and whose team may then match it.</summary>
+        Task OfferSheet(string playerId, double salary, double years);
+        Task WithdrawSheet(string playerId);
+        /// <summary>Match the sheet one of ours has signed, or let him go for the picks.</summary>
+        Task DecideSheet(string playerId, bool match);
+        /// <summary>Walk away from what an arbitrator awarded one of ours, who's then free.</summary>
+        Task DeclineAward(string playerId);
+        /// <summary>Claim a man on waivers, or take the claim back. It's settled the next day.</summary>
+        Task ClaimWaiver(string playerId, bool on);
+        /// <summary>Let one of ours go when his deal ends, or take that back.</summary>
+        Task LetGo(string playerId, bool on);
+        /// <summary>Make a restricted free agent of ours his qualifying offer, which keeps the right to match for him.</summary>
+        Task Qualify(string playerId, bool on);
+        /// <summary>The same for all of ours who have no new deal and aren't being let go: how many.</summary>
+        Task<int> QualifyEveryone(bool on);
+        /// <summary>Take back an offer to one of ours that he's thinking over.</summary>
+        Task WithdrawExtension(string playerId);
+        /// <summary>Take the deal he came back with.</summary>
+        Task AcceptCounter(string playerId);
+        /// <summary>The coming draft: its class all season, and the picks while it's held.</summary>
+        Task<DraftPage> Draft();
+        /// <summary>Hold the lottery, start the clock, let the others pick until it's the player's turn, let the computer finish it, or stop the clock.</summary>
+        Task RunDraft(DraftMove move);
+        Task MakePick(string playerId);
+        /// <summary>Whom to take if the player doesn't pick in time, the first choice first.</summary>
+        Task SetDraftList(IReadOnlyList<string> playerIds);
+        /// <summary>The player's scouts, those for hire, and what's known of each region.</summary>
+        Task<ScoutsPage> Scouts();
+        /// <summary>Send a scout to a region, or "auto" for wherever the head scout wants him.</summary>
+        Task AssignScout(string scoutId, string region);
+        /// <summary>Have a scout follow prospects who all play in one league.</summary>
+        Task FollowProspects(string scoutId, IReadOnlyList<string> playerIds);
+        /// <summary>A scout's trips, one after another: a region, "auto" or "players" and whom. None clears them.</summary>
+        Task PlanTrips(string scoutId, IReadOnlyList<(double Weeks, string Where, IReadOnlyList<string>? Players)> trips);
+
+        /// <summary>The fantasy draft a new league can begin with. Null if this one didn't.</summary>
+        Task<FantasyPage?> Fantasy();
+        /// <summary>Start it, or let the others pick until it's the player's turn.</summary>
+        Task RunFantasy();
+        Task FantasyPick(string playerId);
+        /// <summary>Let the computer pick for the player from here on, or stop it.</summary>
+        Task FantasyAuto(bool on);
+        Task FantasyList(IReadOnlyList<string> playerIds);
+
+        /// <summary>The trade deadline, and which games played by hand count.</summary>
+        Task<RulesPage> Rules();
+        /// <summary>Move the trade deadline. Null puts it back.</summary>
+        Task SetDeadline(double? day);
+        Task SetPlaying(bool on, string easiest, double shortest);
+
         /// <summary>Give a prospect his entry-level deal.</summary>
         Task SignProspect(string playerId, bool toFarm);
         /// <summary>Let a man go. What's left of his contract is bought out.</summary>
         Task Release(string playerId);
+
+        Task<StandingsPage> Standings();
+        /// <summary>The season's games, its dates and the play-offs.</summary>
+        Task<SchedulePage> Schedule();
+        /// <summary>One game: how it went, or who's playing. Null if there's no such game this season.</summary>
+        Task<GamePage?> Game(double gameId);
+        /// <summary>One of today's games, to be watched play by play. It's played now, and the day uses its result.</summary>
+        Task<WatchedGame> Watch(double gameId);
+        /// <summary>Everybody's numbers.</summary>
+        Task<StatsPage> Stats(StatsAsk ask);
+        /// <summary>The best outside the league: prospects, or those still to be drafted.</summary>
+        Task<MinorsPage> Minors(bool undrafted, double? season = null);
+        Task<List<TeamStatsRow>> TeamStats();
+        /// <summary>What has happened, everywhere or to one team.</summary>
+        Task<NewsPage> News(string? teamId = null);
+        Task<HistoryPage> History();
+        Task<SummerPage> Summer();
+        /// <summary>Put a prospect on the player's own list for the draft, or take him off it.</summary>
+        Task WatchProspect(string playerId, bool on);
 
         /// <summary>Teams and players by name.</summary>
         Task<SearchResults> Search(string text, int most = 12);

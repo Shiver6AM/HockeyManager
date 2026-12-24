@@ -61,15 +61,7 @@ namespace HockeyGM.Game.Gm
             var page = into.Box("man");
             Him(page.Box("man-him"));
             var about = page.Box("man-about");
-            var bar = about.Box("roster-bar");
-            if (Device.Pad) bar.Cap(PadKeys.LT);
-            for (var i = 0; i < Views.Length; i++)
-            {
-                var k = i;
-                bar.Press(Views[i], () => Show(k), "view" + (i == _view ? " on" : "")).focusable = !Device.Pad;
-            }
-            if (Device.Pad) bar.Cap(PadKeys.RT);
-            bar.Box("apart");
+            var bar = about.Views(Views, _view, Show);
             if (_beside.Count > 1 && !Device.Pad)
             {
                 bar.Press("Previous", () => Step(-1), "solid").name = "player before";
@@ -138,6 +130,8 @@ namespace HockeyGM.Game.Gm
                     if (Data.Exempt != null) Go();
                     else Frame.Sure($"Send {P.Name} down?", "He has to clear waivers first, so any team can take him until the next day is played.", "Put him on waivers", Go);
                 });
+            if (Data.CanWatch) Add(Data.Watched ? "Stop watching him" : "Watch him", () => Do(league.WatchProspect(Id, !Data.Watched), Data.Watched ? $"{P.Name} is off your list." : $"{P.Name} is on your list for the draft."), true);
+            if (P.Team != null && !Data.Mine && Frame.Overview!.MyTeam != null) Add("Trade for him", () => Frame.Go(TradesScreen.For(league, P.Team.Id, Id)));
             if (P.Team != null && !Data.Mine) Add("His team", () => Frame.OpenTeam(P.Team.Id));
             Add("His look", () => Frame.OpenLook(P));
             if (Data.CanRelease)
@@ -248,7 +242,7 @@ namespace HockeyGM.Game.Gm
             var (nhl, minor) = (Data.Career.Where(x => x.Skater != null || x.Goalie != null || x.Minor == null).ToList(), Data.Career.Where(x => x.MinorGp > 0).ToList());
             if (nhl.Count > 0) Seasons(body, nhl, "Season");
             var cups = Data.Career.Where(x => x.PlayoffSkater != null || x.PlayoffGoalie != null).ToList();
-            if (cups.Count > 0) Seasons(body, cups, "Play-offs", true);
+            if (cups.Count > 0) Seasons(body, cups, "Playoffs", true);
             if (minor.Count == 0) return;
             body.Add(new DataTable<CareerRow>("minor", new List<Column<CareerRow>>
             {

@@ -45,7 +45,7 @@ namespace HockeyGM.Season
             if (league.Phase == "offseason") return new List<(double, string)>();
             var (last, deadline) = (GameDay.LastDay(league), Trades.Deadline(league));
             var dates = new List<(double Day, string What)> { (0, "Opening night"), (deadline, "Trade deadline"), (last, "Regular season ends") };
-            if (league.Playoffs == null) dates.Add((last + 2, "Play-offs begin"));
+            if (league.Playoffs == null) dates.Add((last + 2, "Playoffs begin"));
             return dates.Where(d => d.Day >= league.Day).OrderBy(d => d.Day).ToList();
         }
 

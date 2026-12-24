@@ -27,15 +27,15 @@ namespace HockeyGM.Game.Gm
         {
             ("", "Home", _ => new HomeScreen()),
             ("Team", "My team", v => new TeamScreen(v.Overview!.MyTeam!.Id)),
-            ("Team", "Lineup", null),
-            ("Team", "Staff", null),
-            ("League", "Standings", null),
-            ("League", "Schedule", null),
-            ("League", "Players", null),
-            ("League", "News", null),
-            ("Moves", "Trades", null),
-            ("Moves", "Free agents", null),
-            ("Moves", "Draft", null),
+            ("Team", "Lineup", _ => new LineupScreen()),
+            ("Team", "Staff", _ => new StaffScreen()),
+            ("League", "Standings", _ => new StandingsScreen()),
+            ("League", "Schedule", _ => new ScheduleScreen()),
+            ("League", "Players", _ => new PlayersScreen()),
+            ("League", "News", _ => new NewsScreen()),
+            ("Moves", "Trades", _ => new TradesScreen()),
+            ("Moves", "Free agents", v => new FreeAgentsScreen(v.Overview!.OffseasonStage)),
+            ("Moves", "Draft", v => v.Overview!.OffseasonStage == "fantasy-draft" ? new FantasyScreen() : new DraftScreen()),
         };
 
         public readonly ILeague League;
@@ -45,7 +45,11 @@ namespace HockeyGM.Game.Gm
         /// <summary>The league has answered, and there's a page to look at.</summary>
         public bool Drawn => Overview != null;
 
-        private readonly Action _leave, _settings;
+        private readonly Action _leave;
+        /// <summary>Fills in the game's own settings: the game, its sound or its controls.</summary>
+        internal readonly Action<VisualElement, int> GameSettings;
+        /// <summary>Copy this league's save, or delete it. Whoever opened it does that.</summary>
+        internal Action? CopySave, DeleteSave;
         private readonly List<LeaguePage> _back = new List<LeaguePage>();
         private readonly List<(Task Task, Action? Then)> _doing = new List<(Task, Action?)>();
         private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _side, _strip, _fill, _foot, _hints, _over, _tip;
@@ -58,7 +62,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>The two teams' best men, for a page about their game.</summary>
         internal readonly Faceoff Faceoff = new Faceoff();
         private readonly Portraits _faces = new Portraits(320), _large = new Portraits(720);
-        private (VisualElement On, Portraits.Sitter Who, Portraits By)? _portrait;
+        private readonly List<(VisualElement On, Portraits.Sitter Who, Portraits By)> _portraits = new List<(VisualElement, Portraits.Sitter, Portraits)>();
         private LookEditor? _looks;
         private string _footed = "";
 
@@ -80,9 +84,9 @@ namespace HockeyGM.Game.Gm
         private string _chosen = "";
         private IReadOnlyList<string> _beside = Array.Empty<string>();
 
-        public LeagueView(ILeague league, Action leave, Action settings)
+        public LeagueView(ILeague league, Action leave, Action<VisualElement, int> settings)
         {
-            (League, _leave, _settings) = (league, leave, settings);
+            (League, _leave, GameSettings) = (league, leave, settings);
             Root.AddToClassList("gm");
             _picture = Root.Box("room-picture");
             _behind = Root.Box("behind");
@@ -102,7 +106,7 @@ namespace HockeyGM.Game.Gm
                 }
                 _tabs[name] = Railed(pages, name, () => Tab(name));
             }
-            Railed(_rail, "Settings", settings);
+            _tabs["Settings"] = Railed(_rail, "Settings", () => Tab("Settings"));
             Railed(_rail, "Leave league", leave);
 
             var main = Root.Box("gm-main");
@@ -201,7 +205,7 @@ namespace HockeyGM.Game.Gm
             Leaving();
             _back.Clear();
             if (name != "Home") _back.Add(new HomeScreen());
-            Turn(Rail.First(r => r.Name == name).Make!(this));
+            Turn(name == "Settings" ? new SettingsScreen() : Rail.First(r => r.Name == name).Make!(this));
         }
 
         public void OpenTeam(string id)
@@ -253,6 +257,7 @@ namespace HockeyGM.Game.Gm
                 return;
             }
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
+            else if (pad.buttonWest.wasPressedThisFrame && Over == "" && Page.Option != null && Page.Has) Page.Opt();
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
             else if (pad.selectButton.wasPressedThisFrame) Ask();
@@ -275,7 +280,7 @@ namespace HockeyGM.Game.Gm
         private void Foot()
         {
             var (o, running) = (Overview, _shown is { Running: true });
-            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running}";
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words}";
             if (what == _footed) return;
             _footed = what;
             foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
@@ -284,7 +289,7 @@ namespace HockeyGM.Game.Gm
             var news = o?.UnreadNotices > 0 ? $"Inbox, {o.UnreadNotices} new" : "Inbox";
             if (!Device.Pad)
             {
-                _sim.text = running ? "Stop" : o?.Phase == "offseason" ? "Next step" : "Sim 1 day";
+                _sim.text = running ? "Stop" : Draft?.Words ?? (o?.Phase == "offseason" ? "Next step" : "Sim 1 day");
                 _sim.SetEnabled(o is { CanAdvance: true });
                 _more.Show(!running);
                 _inbox.text = news;
@@ -307,7 +312,7 @@ namespace HockeyGM.Game.Gm
                 }
                 _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
-                _hints.Hint(PadKeys.X, news);
+                _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
                 _hints.Hint(PadKeys.Select, "Search");
             }
             _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
@@ -329,6 +334,7 @@ namespace HockeyGM.Game.Gm
             if (Faceoff.Step()) Backdrop();
             Foot();
             _looks?.Tick(dt);
+            if (Page.Has && Over == "") Page.Tick(dt);
             if (_looks == null && (_faces.Step() | _large.Step())) Portray();
             // (Asked of the mouse itself: a button being pressed keeps the release of it from everything round it.)
             _held = Mouse.current is { } mouse && mouse.leftButton.isPressed ? 3 : Math.Max(0, _held - 1);
@@ -425,13 +431,7 @@ namespace HockeyGM.Game.Gm
             foreach (var (name, b) in _tabs) b.EnableInClassList("on", Page.Tab == name);
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             _title.text = Page.Title;
-            _facts.Clear();
-            foreach (var (strong, soft, warn) in Page.Has ? Page.Facts : Array.Empty<(string, string, bool)>())
-            {
-                var f = _facts.Box("top-fact");
-                if (strong != "") f.Text(strong, "top-strong" + (warn ? " warn" : ""));
-                f.Text(soft, "top-soft");
-            }
+            Tell();
             _goBack.Show(!Device.Pad && _back.Count > 0 && Page.Tab == "");
             _date.text = o.Phase == "offseason" ? o.StageLabel : Words.Date(o.Season, o.Day);
             foreach (var shape in new[] { "aside", "centre" }) Root.EnableInClassList(shape, Page.Shape == shape);
@@ -439,6 +439,18 @@ namespace HockeyGM.Game.Gm
             if (Page.Has && (!Running || !_picture.ClassListContains("there"))) _room.Want(Page.Room);
             Hang();
             Backdrop();
+        }
+
+        /// <summary>What's said beside the title, which a page with a clock has said again every second.</summary>
+        internal void Tell()
+        {
+            _facts.Clear();
+            foreach (var (strong, soft, warn) in Page.Has ? Page.Facts : Array.Empty<(string, string, bool)>())
+            {
+                var f = _facts.Box("top-fact");
+                if (strong != "") f.Text(strong, "top-strong" + (warn ? " warn" : ""));
+                f.Text(soft, "top-soft");
+            }
         }
 
         /// <summary>
@@ -512,8 +524,13 @@ namespace HockeyGM.Game.Gm
         private void Quick()
         {
             if (_shown is { Running: true }) League.CancelAdvance();
+            else if (Draft is { } draft) draft.Act();
             else Advance(AdvanceTarget.For(1));
         }
+
+        /// <summary>While there's a draft on, the next step is a pick, on its own page.</summary>
+        private (string Words, Action Act)? Draft => Overview is not { Phase: "offseason", OffseasonStage: "draft" or "fantasy-draft" } ? null
+            : (Page.Has ? Page.Moves : null) ?? ("Go to the draft", () => Tab("Draft"));
 
         /// <summary>The places it can be moved on to from here.</summary>
         public static List<(string Words, AdvanceTarget To)> Targets(LeagueOverview o)
@@ -521,7 +538,8 @@ namespace HockeyGM.Game.Gm
             var t = new List<(string, AdvanceTarget)>();
             if (o.Phase == "offseason")
             {
-                t.Add(("Next step", AdvanceTarget.For(1)));
+                // (A step of a draft would pick for the player: that's done on its own page.)
+                if (o.OffseasonStage is not ("draft" or "fantasy-draft")) t.Add(("Next step", AdvanceTarget.For(1)));
                 if (o.OffseasonStage is not ("free-agency" or "training-camp")) t.Add(("To free agency", AdvanceTarget.Until(AdvanceTarget.FreeAgency)));
                 if (o.OffseasonStage != "training-camp") t.Add(("To training camp", AdvanceTarget.Until(AdvanceTarget.TrainingCamp)));
                 t.Add(("To next season", AdvanceTarget.Until(AdvanceTarget.NextSeason)));
@@ -556,6 +574,15 @@ namespace HockeyGM.Game.Gm
             if (Overview is not { CanAdvance: true } o) return;
             var p = Lay("sim", "pop pop-sim");
             p.Text("Move the league on", "section");
+            if (Draft is { } draft)
+            {
+                p.Press(draft.Words, () =>
+                {
+                    Shut();
+                    draft.Act();
+                }, "pop-item first");
+                p.Text("Any further, and your scouts draft for you.", "pop-note");
+            }
             foreach (var (words, to) in Targets(o)) p.Press(words, () => Advance(to), "pop-item" + (p.childCount == 1 ? " first" : ""));
             Land();
         }
@@ -634,6 +661,9 @@ namespace HockeyGM.Game.Gm
         /// <summary>His own page.</summary>
         /// <param name="beside">The players to go through from there, in order.</param>
         public void OpenPlayer(string id, IReadOnlyList<string>? beside = null) => Go(new PlayerScreen(id, beside ?? new[] { id }));
+
+        /// <summary>A game: how it went, or who's playing.</summary>
+        public void OpenGame(double id) => Go(new GameScreen(id));
 
         /// <summary>From one player's page to another's: Back still goes to where the first was opened.</summary>
         internal void Swap(LeaguePage page) => Turn(page);
@@ -733,7 +763,8 @@ namespace HockeyGM.Game.Gm
         internal void Portrait(VisualElement on, PlayerInfo p, bool large = false)
         {
             var by = large ? _large : _faces;
-            _portrait = (on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = large ? 1.15f : 1.75f, Turn = 20 }, by);
+            _portraits.RemoveAll(x => x.On == on || x.On.panel == null);
+            _portraits.Add((on, new Portraits.Sitter { Design = Clothes(p), Team = p.Team?.Name ?? "", Name = p.LastName, Goalie = p.Goalie, Look = LookOf(p), Near = large ? 1.15f : 1.75f, Turn = 20 }, by));
             _faces.Drop();
             _large.Drop();
             Portray();
@@ -741,9 +772,12 @@ namespace HockeyGM.Game.Gm
 
         private void Portray()
         {
-            if (_portrait is not { } p || p.By.Of(p.Who) is not { } picture) return;
-            p.On.style.backgroundImage = Background.FromRenderTexture(picture);
-            p.On.AddToClassList("there");
+            foreach (var p in _portraits)
+            {
+                if (p.By.Of(p.Who) is not { } picture) continue;
+                p.On.style.backgroundImage = Background.FromRenderTexture(picture);
+                p.On.AddToClassList("there");
+            }
         }
 
         internal void OpenLook(PlayerInfo p)
@@ -878,6 +912,16 @@ namespace HockeyGM.Game.Gm
             var show = at != null && at != Root;
             _tip.Show(show);
             if (!show) return;
+            // (A page that has only just been drawn isn't laid out yet.)
+            if (float.IsNaN(at!.layout.width) || at.layout.width == 0)
+            {
+                _tip.Show(false);
+                at.schedule.Execute(() =>
+                {
+                    if (at.panel != null && Focused(Root) == at) Tip(at);
+                });
+                return;
+            }
             _tipText.text = at!.tooltip;
             var (r, w) = (Root.WorldToLocal(at.worldBound), Root.layout.width);
             var right = r.center.x > w * 0.6f;

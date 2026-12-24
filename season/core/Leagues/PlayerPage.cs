@@ -61,6 +61,8 @@ namespace HockeyGM.Season
         /// <summary>His place in his team's scoring. 0 if he has none.</summary>
         public int TeamRank;
         public bool CanExtend, CanSend, CanCallUp, CanSign, CanRelease;
+        /// <summary>He can still be drafted, so he can go on the list of those to watch; and whether he's on it.</summary>
+        public bool CanWatch, Watched;
         /// <summary>Why he can go down without waivers; null if he'd have to clear them.</summary>
         public string? Exempt;
 
@@ -118,6 +120,8 @@ namespace HockeyGM.Season
                     page.Games.Add(game);
                 }
             }
+            page.CanWatch = viewer != null && p.TeamId == null && p.ProspectOf == null && Scouting.IsDraftClass(p);
+            page.Watched = page.CanWatch && viewer!.Watchlist?.Contains(p.Id) == true;
             if (!page.Mine) return page;
             var interest = Negotiation.InterestIn(league, p, viewer!);
             page.Interest = interest.Label;
@@ -169,6 +173,8 @@ namespace HockeyGM.Season
     public sealed class DealTerms
     {
         public double AskSalary, AskYears;
+        /// <summary>How much he'd like to be here, 0 to 100, and in words.</summary>
+        public double InterestScore;
         public string Interest = "", Term = "";
         public List<(string Why, bool Good)> Reasons = new List<(string, bool)>();
         public List<string> Priorities = new List<string>();
@@ -185,7 +191,7 @@ namespace HockeyGM.Season
             var talks = league.Negotiations != null && league.Negotiations.TryGet(p.Id, out var n) && n.TeamId == team.Id && n.Season == league.Season ? n.Attempts : 0;
             return new DealTerms
             {
-                AskSalary = ask.Salary, AskYears = ask.Years, Interest = interest.Label, Term = Negotiation.Term(league, p).Label,
+                AskSalary = ask.Salary, AskYears = ask.Years, Interest = interest.Label, InterestScore = interest.Score, Term = Negotiation.Term(league, p).Label,
                 Reasons = interest.Factors.Select(f => (f.Label, f.Effect > 0)).ToList(), Priorities = Negotiation.Priorities(p),
                 Estimates = Negotiation.PriceByTerm(league, p, team, general, round).Select(x => (x.Years, Contracts.Round25K(x.Salary * noise))).ToList(),
                 AttemptsLeft = Math.Max(0, Negotiation.MaxAttempts - talks),

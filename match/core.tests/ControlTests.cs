@@ -278,10 +278,11 @@ namespace HockeyGM.Match.Tests
         {
             var (m, p, sign) = Carrier(new Vec2(15, 0));
             var net = RinkGeometry.Net(sign).GoalCentre;
-            var (left, _) = PadControl.ShotAim(m, p, net + new Vec2(0, -0.6), Vec2.Zero);
-            var (right, _) = PadControl.ShotAim(m, p, net + new Vec2(0, 0.6), Vec2.Zero);
+            (Vec2 aim, double) At(Vec2 at) => ShotPicker.Toward(m, p, ShotPicker.Under(m, p, at), ActionKind.WristShot);
+            var (left, _) = At(net + new Vec2(0, -0.6));
+            var (right, _) = At(net + new Vec2(0, 0.6));
             Assert.True(left.Y < right.Y);
-            var (wide, _) = PadControl.ShotAim(m, p, net + new Vec2(0, 3), Vec2.Zero);
+            var (wide, _) = At(net + new Vec2(0, 3));
             Assert.True(Math.Abs(p.Blade.Y + wide.Y / Math.Abs(wide.X) * Math.Abs(net.X - p.Blade.X) - net.Y) <= 0.76, "kept inside the posts");
         }
 

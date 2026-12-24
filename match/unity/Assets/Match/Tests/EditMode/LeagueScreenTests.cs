@@ -54,6 +54,8 @@ namespace HockeyGM.Game.Tests
         private LeagueView Season => _ui.Screens.Season;
         private Button Find(string name) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name == name);
         private Button Starting(string name) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name.StartsWith(name, StringComparison.Ordinal));
+        /// <summary>A view at the top of the page. (Something else may have the same name: the inbox is also at the bottom.)</summary>
+        private Button View(string name) => _ui.Root.Query<Button>(className: "view").ToList().FirstOrDefault(b => b.name == name);
         private string Words(string cls) => string.Join("\n", _ui.Root.Query<Label>(className: cls).ToList().Select(l => l.text));
 
         /// <summary>Press a button, without a panel for a real click to go through.</summary>
@@ -115,8 +117,8 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Season.Page is TeamScreen && Find("Contracts") != null, "the team");
             foreach (var (view, heading) in new[] { ("Season", "sort PPG"), ("Ratings", "sort Skating"), ("Contracts", "sort Kind"), ("Prospects", "sort Playing for"), ("Trends", ""), ("Records", ""), ("Overview", "sort Salary") })
             {
-                Press(Find(view));
-                yield return Until(() => heading == "" ? Find(view).ClassListContains("on") : _ui.Root.Q(heading) != null, view);
+                Press(View(view));
+                yield return Until(() => heading == "" ? View(view).ClassListContains("on") : _ui.Root.Q(heading) != null, view);
             }
 
             // Back goes the way we came, and then home.
@@ -171,8 +173,8 @@ namespace HockeyGM.Game.Tests
             var first = Man();
             foreach (var view in PlayerScreen.Views)
             {
-                Press(Find(view));
-                yield return Until(() => Find(view).ClassListContains("on"), view);
+                Press(View(view));
+                yield return Until(() => View(view).ClassListContains("on"), view);
             }
             Press(Find("Overview"));
             Press(Find("player after"));
@@ -204,6 +206,88 @@ namespace HockeyGM.Game.Tests
         {
             public string Name;
             public double A;
+        }
+
+        [UnityTest]
+        public IEnumerator SomebodyIsFoundAndADealIsOfferedForHim()
+        {
+            yield return Opened();
+            Season.Tab("Trades");
+            yield return Until(() => Season.Page is TradesScreen && View("Find a player") != null, "the trade center");
+            Press(View("Find a player"));
+            yield return Until(() => View("Find a player")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
+            var row = _ui.Root.Query<Button>(className: "data-row").ToList()[20];
+            var id = row.name;
+            Press(row);
+            yield return Until(() => Find("in " + id) != null && _ui.Root.Q(className: "deal-says") != null, "him in a deal, and what they'd say");
+            Assert.That(Find("send").enabledInHierarchy, Is.EqualTo(!_ui.Root.Q(className: "deal-says").ClassListContains("no")), "it can be sent if it's allowed");
+            Press(Find("in " + id));
+            yield return Until(() => Find("in " + id) == null, "him out of it again");
+            Assert.That(Find("send").enabledInHierarchy, Is.False, "there's nothing to send");
+            Press(Find("Leave league"));
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPageAboutTheLeagueShowsSomethingInEveryView()
+        {
+            yield return Opened();
+            foreach (var (tab, page, views) in new (string, Type, string[])[]
+            {
+                ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
+                ("Free agents", typeof(FreeAgentsScreen), FreeAgentsScreen.Views), ("Draft", typeof(DraftScreen), DraftScreen.Views), ("Settings", typeof(SettingsScreen), SettingsScreen.Views),
+                ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views), ("Trades", typeof(TradesScreen), TradesScreen.Views),
+            })
+            {
+                Season.Tab(tab);
+                yield return Until(() => page.IsInstanceOfType(Season.Page) && View(views[0]) != null, tab);
+                foreach (var view in views)
+                {
+                    Press(View(view));
+                    yield return Until(() => View(view)?.ClassListContains("on") == true && Season.Page.Has, $"{tab}, {view}");
+                    Assert.That(_ui.Root.Q(className: "roster"), Is.Not.Null, $"{tab}, {view}");
+                }
+                Press(View(views[0]));
+            }
+
+            // Our first game: looked at, watched to its end, and then there's a score sheet of it.
+            SchedulePage schedule;
+            var asked = Season.League.Schedule();
+            yield return Until(() => asked.IsCompleted, "the schedule");
+            schedule = asked.Result;
+            var first = schedule.Games.First(g => g.Home.Id == "HAL" || g.Away.Id == "HAL");
+            Season.OpenGame(first.Id);
+            yield return Until(() => Season.Page is GameScreen && Season.Page.Has, "the game");
+            Assert.That(Season.Page.Title, Is.EqualTo("Tonight").Or.EqualTo("Coming up"));
+            Assert.That(Words("game-city"), Does.Contain("Halifax"));
+            if (Season.Page.Option == null) Season.Advance(AdvanceTarget.For(first.Day - Season.Overview.Day));
+            yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Option == "Watch it", "the day of the game");
+            Season.Page.Opt();
+            yield return Until(() => Season.Page is WatchScreen && Find("to the end") != null, "the game on");
+            Press(Find("to the end"));
+            yield return Until(() => Find("Done") != null, "the end of it");
+            Assert.That(Words("play-words"), Does.Contain("Final"));
+            Press(Find("Done"));
+            // (It counts once the rest of the day has been played.)
+            yield return Until(() => Season.Page is GameScreen && Season.Page.Has, "the game again");
+            Season.Advance(AdvanceTarget.For(1));
+            yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Title.StartsWith("Final", StringComparison.Ordinal), "the score sheet");
+            Assert.That(_ui.Root.Query<Button>(className: "data-row").ToList().Count, Is.GreaterThanOrEqualTo(36), "both teams' men");
+        }
+
+        [UnityTest]
+        public IEnumerator ALeagueIsCopiedAndDeletedFromItsSettings()
+        {
+            yield return Opened();
+            var saves = new SaveFolder(_dir);
+            Season.Tab("Settings");
+            yield return Until(() => Find("copy") != null, "the settings");
+            Press(Find("copy"));
+            Assert.That(saves.List().Count, Is.EqualTo(2));
+            yield return Until(() => Season?.Page is SettingsScreen && Find("delete") != null, "the settings again");
+            Press(Find("delete"));
+            Press(Find("yes"));
+            Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Leagues));
+            Assert.That(saves.List().Single().About.Name, Does.EndWith("(copy)"));
         }
 
         [Test]

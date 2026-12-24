@@ -149,8 +149,8 @@ namespace HockeyGM.Match.Tests
                 for (var t = 0; t < 30; t++)
                 {
                     var ahead = t < 20 ? -0.8 : Math.Min(1, -0.8 + (t - 19) * 0.6);
-                    var intent = pad.Produce(m, p.Index, new PadState { Move = new Vec2(0, across), StickMode = true, Stick = new Vec2(ahead * sign, 0) });
-                    if (intent.Action != ActionKind.None) return intent.Aim.Y;
+                    var intent = pad.Produce(m, p.Index, new PadState { Move = new Vec2(0, t < 5 ? 0 : across), StickMode = true, Stick = new Vec2(ahead * sign, 0) });
+                    if (intent.Action != ActionKind.None) return intent.Aim.Normalized().Y;
                     if (t >= 20) continue; // (he stays put: only the aim is being looked at)
                     var input = new TickInput();
                     input.SetIntent(p.Index, new PadControl().Produce(m, p.Index, new PadState { StickMode = true, Stick = new Vec2(ahead * sign, 0) }));

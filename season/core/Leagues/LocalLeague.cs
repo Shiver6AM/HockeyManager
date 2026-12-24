@@ -92,7 +92,7 @@ namespace HockeyGM.Season
                 return Try(() =>
                 {
                     var x = f(_league);
-                    News.FromTransactions(_league); // (trades, signings and releases made between advances)
+                    HockeyGM.Season.News.FromTransactions(_league); // (trades, signings and releases made between advances)
                     Drafts.SyncClock(_league, _clock()); // (a pick made or traded during the draft)
                     Keep();
                     return x;
@@ -465,7 +465,13 @@ namespace HockeyGM.Season
                     {
                         var p = Copy(_progress!);
                         var (season, phase) = (_league.Season, _league.Phase);
-                        if (phase == "offseason") p.Phases.Add(Offseason.Step(_league, true, _clock()).To);
+                        if (phase == "offseason")
+                        {
+                            // (The re-signing week and free agency take many days: each is news only once.)
+                            var stage = _league.Offseason?.Stage;
+                            var to = Offseason.Step(_league, true, _clock()).To;
+                            if (to != stage) p.Phases.Add(to);
+                        }
                         else
                         {
                             var day = LeagueYear.Days(_league, 1);
@@ -495,7 +501,7 @@ namespace HockeyGM.Season
                 }
                 await Held(() =>
                 {
-                    News.FromTransactions(_league);
+                    HockeyGM.Season.News.FromTransactions(_league);
                     var p = Copy(_progress!);
                     var (team, all) = before.Since(games, p.Phases);
                     foreach (var n in team) Deliver(n);
