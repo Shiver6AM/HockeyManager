@@ -11,6 +11,7 @@
  *   npm run test:changed -- sim unity    only these suites
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { within } from './lines';
 import { ALL, git, HOME, MAP, ROOT, run, testOf, tests, UNITY, VITEST, type Suite, type TestMap } from './suites';
@@ -30,7 +31,7 @@ function now(): string {
   mkdirSync(ROOT + '.testmap', { recursive: true });
   const env = { ...process.env, GIT_INDEX_FILE: index };
   try {
-    copyFileSync(ROOT + git('rev-parse', '--git-path', 'index').trim(), index); process.env.GIT_INDEX_FILE = index; // (what it knows of the files saves reading them all)
+    copyFileSync(resolve(ROOT, git('rev-parse', '--git-path', 'index').trim()), index); process.env.GIT_INDEX_FILE = index; // (what it knows of the files saves reading them all)
     git('add', '-A', '--', 'packages', 'match/core', 'match/core.tests', 'match/core.compat.tests', 'match/contract', 'match/fixtures', 'match/unity/Assets/Match', 'match/unity/Packages', 'match/unity/ProjectSettings', 'season', 'tools', 'package.json', 'package-lock.json', 'vitest.config.ts');
     return git('write-tree').trim();
   } finally {
@@ -197,7 +198,7 @@ async function go(suite: Suite, why: Why) {
     const { code } = await run('unity', ['command', 'editor', 'status'], UNITY);
     if (code) { lines.push(`unity: NOT RUN, the editor isn't open (needs ${list.join(', ')})`); bad = true; return; }
     for (const t of list) {
-      const r = await run('unity', ['command', 'test', 'run', '--mode', 'editor', '--filter', `HockeyGM.Game.Tests.${t}`, '--timeout', '200'], UNITY);
+      const r = await run('unity', ['command', 'test', 'run', '--mode', 'editor', '--filter', `HockeyGM.Game.Tests.${t}`, '--timeout', '570'], UNITY); // (the slowest takes over four minutes)
       if (r.code || !/\d/.test(r.out)) failed += (r.out.split('\n').filter((l) => /Failed|Expected|But was|rror/.test(l)).slice(0, 12).join('\n') || `${t}: ${r.out.slice(-300)}`) + '\n';
     }
   } else {

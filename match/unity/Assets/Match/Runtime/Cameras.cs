@@ -21,7 +21,7 @@ namespace HockeyGM.Game
     public sealed class GameCamera : MonoBehaviour
     {
         /// <summary>Degrees down from level that a view looks: 90 is straight down. What it starts at, and how far it can be set.</summary>
-        public const float OverheadTilt = 66f, MinOverhead = 40f, MaxOverhead = 80f;
+        public const float OverheadTilt = 42f, MinOverhead = 30f, MaxOverhead = 80f;
         public const float BroadcastTilt = 27f, MinBroadcast = 18f, MaxBroadcast = 50f;
         /// <summary>From the stands, how far from the middle of the ice.</summary>
         public const float BroadcastAway = 31.3f;
