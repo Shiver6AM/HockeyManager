@@ -151,7 +151,7 @@ namespace HockeyGM.Match.Scripted
             var held = (m.Tick - _hadSince) * CoreInfo.Dt;
             if (dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
             {
-                _aim = net + new Vec2(0, _rng.Chance(0.5) ? 0.6 : -0.6);
+                _aim = net + new Vec2(0.6 * f.Sign, _rng.Chance(0.5) ? 0.6 : -0.6); // the net itself, not the ice under it
                 _state.AimAt = _aim;
                 _state.Shoot = true;
                 _shoot = 8;
@@ -202,7 +202,7 @@ namespace HockeyGM.Match.Scripted
             _state = default;
             if (toNet.Length > 12 || Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * m.AttackSign(Side))) > 1.0) return;
             _state.Shoot = true;
-            _state.AimAt = net + new Vec2(0, me.Position.Y > 0 ? -0.6 : 0.6);
+            _state.AimAt = net + new Vec2(0.6 * m.AttackSign(Side), me.Position.Y > 0 ? -0.6 : 0.6);
         }
 
         private void WithoutPuck(Sim.Match m, PlayerState me)

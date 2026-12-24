@@ -378,8 +378,8 @@ The owner played the Windows build. What he said, and what changed:
   he digs in harder and cuts his speed to make a turn. A right-angle turn takes 0.37 s (was 1.3), a
   reversal 0.93 s (1.4). The AI keeps the old steering up to pro; at all-star the man on the puck gets
   yours, at superstar everyone defending does (`Difficulty.Sharp`).
-- **"The puck is so small."** It's drawn a little over its real size when it's far off (stage 15.5 has the figure;
-  the first answer, a glowing disc with a trail, was too much). Only the picture: the core's puck is its real size.
+- **"The puck is so small."** It was drawn a little over its real size when far off; since 15.26 it's its real size and its
+  shadow does that job (stage 15.5 has the figure; the first answer, a glowing disc with a trail, was too much).
 - **"Overhead with my team on the bottom."** `GameCamera` has overhead (the default), straight down and
   broadcast; V changes it, the wheel zooms, and it's remembered. From above your team always attacks up.
 - **"Hard to visualize with the pills."** `SkaterFigure` has shoulders, legs, skates and a stick. He
@@ -516,6 +516,48 @@ Players get a build when `build.json` reaches `main`, not before. The files are 
 cost Render nothing. The web build is parked at 0.16.0 while the Unity version is worked on (the owner, 2026-12-22), so it may be behind the core;
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
+
+## Picking your spot (stage 15.26, core 0.30.0)
+
+The owner: "very difficult to hit the net from the point and one timers are hard to get on net", and "sometimes my shot is right in their chest even if I think I'm aiming
+elsewhere". Two things were behind it besides the spread. Leaning the left stick to aim also turned him, which swung his blade off the line the shot had been aimed along: a wrist shot
+from a standstill in the slot, aimed to one side, missed every time. And a one-timer off your own pass is swung by the AI, so it never got a person's help.
+
+**Aiming** (`core/View/ShotPicker.cs`). From the moment you start a shot in the attacking zone (shoot held, the right stick pulled back, the shot itself, or your own pass on its way
+to a man who'll hit it first time) until the puck leaves the stick, the left stick is a spot on the net:
+
+| Left stick | Goes |
+|---|---|
+| Up and to a side, all the way | the top corner, just inside the post and under the bar |
+| Down and to a side | the bottom corner, along the ice |
+| Straight down | five-hole |
+| Straight up | under the bar, in the middle |
+| At rest | the side with more net showing past the goalie, 40 cm up |
+
+- Right is the right side of the net as the shooter sees it, which from overhead is the screen's.
+- **Skating doesn't aim.** What you were pushing when the shot started doesn't count: the stick aims once it moves from there. **Aiming doesn't steer:** he keeps going the way he was (for a
+  second, then he glides) until the shot is away or you let it go.
+- It aims right up to the release, so even a quick snap shot can be put in a corner while he swings, and each tick corrects for how he has moved.
+- `Toward` works out the direction and lift for the spot from where the puck will leave, his shot's speed and its drop on the way.
+- With the mouse it's the spot on the net under the cursor, height as well; from further off, the side he points at.
+- **The mark:** a yellow ring on the net where the shot is aimed (`AimMark.cs`), only while you're aiming one. It's drawn over the goalie.
+
+**Hitting it** (`Match.Help`). A person's shot from the zone keeps 30% of the usual spread (it was 45%), no wider on the net from the blue line than it is from 9 m, and a one-timer keeps 60% of
+that. His rating still sets it and a man on him still widens it up to 2.5 times. There's still no roll for a goal. The AI's shots are as they were.
+
+On net for a 75 shooter with nobody on him (`core.tests/ShotAimTests`), standing still:
+
+| | Stick at rest | To one side | Top corner |
+|---|---|---|---|
+| Wrist shot, slot | 100% to 100% | 0% to 96% | 19% to 96% |
+| Slap shot, point | 93% to 100% | 7% to 86% | 37% to 78% |
+| One-timer, slot | 77% to 100% | 60% to 90% | 67% to 90% |
+| One-timer, point | 36% to 100% | 30% to 91% | 32% to 83% |
+
+(Before, a stick up and to the side only leaned the shot to that side: there was no height to pick.)
+
+**What it does to the levels:** a shot that goes where it's aimed is worth a lot. The scripted person on Pro goes from 42 shots on net a game to 63, and from 4.5 goals to 7.1 (77% of games won to 93%).
+Most of that is the aim itself: with the old spread put back he still scores 6.5. `DifficultyTests.APersonBeatsRookiesAndHasAGameFromProUp` stops at 6.5 on Pro and fails until the owner says how hard Pro should be now.
 
 ## Sticks, arms and legs that meet (stage 15.25)
 
@@ -680,7 +722,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 - **It's relative to the player, never the screen** (the owner's call): right on the stick is his right even when he's coming down the screen at you, and up is ahead of him. `PadState.Up` says which way the camera had the stick, so that can be undone.
   Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
 - **One push, one shot:** the stick has to have been down below 0.3 since the last shot, or since he got the puck, so a stick still held up when a pass arrives doesn't fire it.
-- **Aim** is the left stick (or the cursor), exactly as for the shoot button. How hard it goes is down to the shot and the shooter, not how fast the thumb moved; a quicker push lifts it a little more.
+- **Aim** is the left stick (or the cursor), exactly as for the shoot button, and it picks the height too (stage 15.26). How hard it goes is down to the shot and the shooter, not how fast the thumb moved.
 - **One-timer:** up while the pass is on its way, or back to wind up for it. To the side doesn't count.
 - Without the puck his blade follows the stick the same way, and with the stick held out a flick up pokes ahead of him. A flick that throws a hit is the one thing that goes the way it points on the screen: it's aimed at a man, not at a side. The mouse's skill stick (middle button) works the same way as the gamepad's.
 - Not there yet, from EA's list: the special dekes (between the legs, one-handed, the lacrosse move). They need motions of their own.
@@ -863,7 +905,7 @@ What the owner saw, and what changed. `npm run match -- habits <setups>` measure
   body within 7 m of the net may be tipped (`Match.TryTips`): 12% for the worst hands to about 50% for the best, from `handling` and `offIQ`, better for
   men who live in front of the net and worse with a man on him. It changes direction, often on net, and the goalie was set for the first shot. It works for a
   person's skater too: be in the lane.
-- **Aim assist** (`Match.Assisted`): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
+- **Aim assist** (`Match.Assisted`; the aiming and the numbers are now stage 15.26's): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
   puck, and has 45% of the usual spread; a man on him widens it less. A flick of the skill stick roughly at the net counts. The rating still sets the spread.
 - **Standing up.** From photographs: players coast nearly upright on soft knees and only get down to it to drive, turn, stop, shoot, hit or reach.
   `SkaterMotion.Work` (0 to 1) sets the hips, knees and trunk: 9 degrees forward coasting, 38 driving; it was 27 all the time.
@@ -928,8 +970,8 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Nets are solid to skaters.** Until now they skated through them. `KeepOut` turns a man along the frame, a stick can't reach through the
   netting, and `Steering.RoundNet` takes the AI round by the shortest way. The goalie keeps his own routes. 600 games against
   the core before it: goals 6.3 and 6.4 a game, shots 31.0 and 30.5 a team, no stuck games in either.
-- **The puck** is black, never under 0.85% of the screen's height (about 8 pixels at 900 lines), with a soft shadow straight below it that widens and
-  fades as it rises. No halo, no trail.
+- **The puck** is black and drawn at its real size, 7.6 cm by 2.5 (the owner, 2026-12-23), with a dark soft shadow straight below it that's never under
+  2.4% of the screen's height (about 22 pixels at 900 lines), and widens and fades as it rises. No halo, no trail.
 - **The goalie's mask** (`mask` in `art/build_models.py`) is a net of control points measured off photographs of a modern mask with a cat-eye
   cage, from the side, the front and below, then subdivided. From the side the chin drops nearly straight; from below it's a round U with the jaw
   running straight out to the ears. The cage (`CAGE_TOP`, `CAGE_SIDE`, `CAGE_LOW`, `CAGE_BARS`) has its own measurements: a level top bar in line

@@ -106,15 +106,15 @@ namespace HockeyGM.Match.AI
         public bool DefensivePlays { get; set; } = true;
 
         private readonly int[] _shotCalled = { -1000, -1000 };
-        private readonly (Vec2? At, Vec2 Move)[] _shotAim = new (Vec2?, Vec2)[2];
+        private readonly View.NetSpot[] _shotAim = new View.NetSpot[2];
         /// <summary>A pass a person made is for him to finish: his man shoots it first time only if he asks.</summary>
         private bool _personsPass;
 
-        /// <summary>The person on this side wants the pass on its way one-timed, aimed like any shot of his.</summary>
-        public void CallShot(Side side, Vec2? aimAt, Vec2 move)
+        /// <summary>The person on this side wants the pass on its way one-timed, at that spot on the net.</summary>
+        public void CallShot(Side side, View.NetSpot at)
         {
             _shotCalled[(int)side] = _tick;
-            _shotAim[(int)side] = (aimAt, move);
+            _shotAim[(int)side] = at;
         }
         private int _tick;
 
@@ -641,9 +641,9 @@ namespace HockeyGM.Match.AI
             if (asked)
             {
                 if (early) return intent.With(IntentButtons.Cocked);
-                var (at, lift) = View.PadControl.ShotAim(m, p, _shotAim[(int)p.Side].At, _shotAim[(int)p.Side].Move, ActionKind.OneTimer);
+                var (at, lift) = View.ShotPicker.Toward(m, p, _shotAim[(int)p.Side], ActionKind.OneTimer);
                 _decision[p.Index] = "one-timer (asked)";
-                return intent.WithAction(ActionKind.OneTimer, at, lift);
+                return intent.With(IntentButtons.Direct).WithAction(ActionKind.OneTimer, at, lift); // his shot, so it gets the help his shots do
             }
             // It has to come to his forehand side to be hit first time. Across his body he has to stop it first.
             var goal = (RinkGeometry.Net(m.AttackSign(p.Side)).GoalCentre - p.Blade).Normalized();
