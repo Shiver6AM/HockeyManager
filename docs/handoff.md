@@ -1,8 +1,7 @@
 # Handoff: work done away from Unity (25 December 2026)
 
 Branch `unity-check`, on top of `unity-league-pages`. It holds everything below. Nothing is merged to `main` and nothing here should be
-until the owner says "merge". None of it has been opened in Unity: it was compiled against Unity's own libraries (clean, apart from
-`ArtTests`' `ShaderUtil`, which needs the editor) and the match core's tests were run outside Unity.
+until the owner says "merge". It was opened in Unity and checked on 26 December (below).
 
 ## What's in it
 
@@ -14,12 +13,14 @@ until the owner says "merge". None of it has been opened in Unity: it was compil
 - Team systems, the board that shows them, and what everybody does on a turnover: `docs/team-systems.md`.
 - The roadmap, with the multiplayer stages: `docs/unity-standalone-plan.md`.
 
-## First, in Unity
+## First, in Unity: done on 26 December
 
-1. Open the project, fix anything that doesn't compile, and run the EditMode tests: LeagueScreenTests, LeagueTests, InterfaceTests, UpkeepTests.
-2. Look at every league screen. Nobody has seen the new layouts. Check first: Build a trade at 1080p, dragging in Lineup, the boards
-   on Lineup, Systems, and that a gamepad keeps its place after a row's button is pressed.
-3. Play a league game with "Play it", and watch the defensemen when your team loses the puck.
+- It compiles; LeagueScreenTests, LeagueTests, InterfaceTests, UpkeepTests and the match core's tests pass.
+- Nearly every league view was looked at. Fixed: words cut short in tables (columns now share a row by what's in them), the gamepad
+  jumping to the top after a press in a table that had dropped a column, a drag in Lineup landing on the wrong spot, overlapping boards
+  in Players, Awards. Not seen yet: the draft, the summer and the playoffs under way.
+- A league game was started with "Play it" and part of a period played. On turnovers the nearest man closes and the others drop back; in
+  2 of 12 one of theirs was a step behind everybody after three seconds.
 
 ## What the owner has asked for
 
@@ -33,9 +34,8 @@ until the owner says "merge". None of it has been opened in Unity: it was compil
 
 ## Still to do
 
-- Screens for people sharing a computer and for online play (S12, S13), then friends' leagues (S9): held until this runs in Unity.
+- Screens for people sharing a computer and for online play (S12, S13), then friends' leagues (S9).
 - Another team's lines and systems from its page; releasing a team, which the website can do.
-- `docs/unity-screens-checklist.md` still has two old view names: "Taken" (now Draft order) and "The race" (now Wild card).
 - To ask the owner: should Waivers, Re-sign, Playoffs and Scouting have menu entries of their own in season? They're views now.
 
 ## Know before changing it

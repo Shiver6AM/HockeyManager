@@ -56,7 +56,7 @@ One scale for quality, five colours:
 - [x] **Staff, Who works here**: rating, what each one gets you, pay, who could be hired.
 - [x] **Staff, Skills coaching**: who each coach works with, on what, how close the next step is, coaches for hire.
 - [x] **Staff, Owner and money**: goal, confidence, last review, crowd, income and costs, seasons before.
-- [x] **Standings, Divisions / The race / League / Charts**, with points percentage, regulation wins, last ten, and the
+- [x] **Standings, Divisions / Wild card / League / Charts**, with points percentage, regulation wins, last ten, and the
   teams list (rating, best scorer, who runs it, take over).
 - [x] **Schedule, Month / List / Whole league / Playoffs**, and watching a game live with shots, play by play and box score.
 - [x] **Players, Skaters / Goalies / Rookies / Prospects / Teams / Awards**, with filters, seasons and search.
@@ -65,7 +65,7 @@ One scale for quality, five colours:
   cap room and strength before and after, trade block, trades around the league.
 - [x] **Free agents, Overview / Ratings / Size and traits / Restricted / Waivers / Your own**: last season's stats, what he
   wants, how he feels about you and why, teams in on him, when he decides, offer sheets and their cost, waiver order.
-- [x] **Draft, The board / My list / Watching / Taken / Scouts**: size, league, grade, how sure, central ranking and the
+- [x] **Draft, The board / My list / Watching / Draft order / Scouts**: size, league, grade, how sure, central ranking and the
   change in it; scouts' strengths, trips and hires; the fantasy draft.
 - [x] **Settings, This league**: the sliders, playing your own games, deadline, a copy of the save, deleting it.
 - [x] **After a game**: goals, team numbers, both line-ups, penalties, three stars.
