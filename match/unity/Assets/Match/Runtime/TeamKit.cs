@@ -302,6 +302,15 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>What's printed on a shaft: the first of the team's colours that shows on it.</summary>
+        private Color Printed(string shaft)
+        {
+            var on = Tone.Parse(_kit.Colour(shaft));
+            foreach (var c in new[] { Uniform.Jersey.Base.A, "0", "1", "2" })
+                if (Tone.Apart(Tone.Parse(_kit.Colour(c)), on) > 40) return Colour(c);
+            return Color.white;
+        }
+
         /// <summary>Dress a player. <paramref name="now"/>: paint his name and number before returning (tests, pictures).</summary>
         /// <param name="keep">He keeps the jersey he has on until the new one is ready.</param>
         /// <param name="look">What he looks like; without it, it follows from his name.</param>
@@ -337,6 +346,10 @@ namespace HockeyGM.Game
             m.Paint("Holders", Colour(u.Holders));
             m.Paint("Stick", Colour(u.Stick.Shaft));
             m.Paint("Tape", Colour(u.Stick.Tape));
+            // (Each its own piece, for when they can be chosen: until then the blade goes with the shaft and the grip with the tape.)
+            m.Paint("Blade", Colour(u.Stick.Shaft));
+            m.Paint("Grip", Colour(u.Stick.Tape));
+            m.Paint("StickTrim", Printed(u.Stick.Shaft));
             if (m.Piece("Jersey") is not Material jersey || (name == "" && number == "")) return;
             // Drawn here (the library isn't for sharing between threads), painted there.
             var (letters, sleeve) = (_kit.Letters(name, number), _kit.SleeveNumber(number));

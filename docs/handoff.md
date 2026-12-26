@@ -53,7 +53,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
-- Sticks that look like real ones (asked for on 2026-12-26, before the next build). Customizing them comes later, so keep the shaft, tape, blade and colours apart.
+- Customizing sticks, when the owner asks. They were remade on 26 December (`match/art/build_sticks.py`): shaft, print, blade, tape and grip are separate materials.
 
 ### Backlog
 

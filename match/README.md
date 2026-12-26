@@ -1010,11 +1010,14 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Players: models and motion (stage 9)
 
-- **Models.** `art/build_models.py` builds the skater, the goalie and both sticks in Blender and writes the
+- **Models.** `art/build_models.py` builds the skater and the goalie in Blender and writes the
   FBX files in `unity/Assets/Match/Resources/Players`. Change the script, not the files:
   `blender -b -P match/art/build_models.py -- match/unity/Assets/Match/Resources/Players [preview folder]`.
   Each piece of gear is its own material slot (jersey, pants, socks, gloves, helmet, pads, mask and so on), so
   uniforms can colour them one by one, and the sweater's UVs are laid out for patterns, crests and numbers.
+- **Sticks.** `art/build_sticks.py`, run the same way. The wide faces of the shaft are in line with the blade, and the shaft, the print, the
+  blade, its tape and the grip are five materials, so each can be somebody's choice later. For now the team's two stick colours are used for
+  all of them (`TeamKit.Dress`).
 - **Motion** is computed, not recorded: `SkaterMotion` poses the bones every frame from what the core says, so it
   can't disagree with the game. The reasons behind each motion are in
   [docs/hockey-motion-notes.md](../docs/hockey-motion-notes.md).

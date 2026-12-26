@@ -1,5 +1,5 @@
 """
-Builds the match's players in Blender: a skater, a goalie and their sticks, rigged, with one material
+Builds the match's players in Blender: a skater and a goalie (their sticks are build_sticks.py), rigged, with one material
 per piece of gear so each can be coloured on its own.
 
     blender -b -P match/art/build_models.py -- <out dir> [preview dir]
@@ -32,8 +32,8 @@ COLOURS = {
     "Jersey": (0.62, 0.03, 0.05), "Pants": (0.03, 0.05, 0.16), "Socks": (0.62, 0.03, 0.05), "Gloves": (0.03, 0.05, 0.16),
     "Helmet": (0.03, 0.05, 0.16), "Visor": (0.55, 0.7, 0.8), "Hair": (0.05, 0.03, 0.02), "Lips": (0.45, 0.22, 0.18), "Skin": (0.72, 0.5, 0.38), "Skates": (0.03, 0.03, 0.035),
     "Steel": (0.7, 0.72, 0.75), "Trim": (0.85, 0.85, 0.85), "Pads": (0.85, 0.85, 0.85), "Blocker": (0.85, 0.85, 0.85),
-    "Trapper": (0.85, 0.85, 0.85), "Mask": (0.85, 0.85, 0.85), "Cage": (0.6, 0.62, 0.65), "Stick": (0.05, 0.05, 0.05),
-    "Tape": (0.8, 0.8, 0.78), "Holders": (0.85, 0.85, 0.85), "Cuffs": (0.62, 0.03, 0.05), "Rolls": (0.03, 0.05, 0.16), "Palm": (0.05, 0.05, 0.055),
+    "Trapper": (0.85, 0.85, 0.85), "Mask": (0.85, 0.85, 0.85), "Cage": (0.6, 0.62, 0.65),
+    "Holders": (0.85, 0.85, 0.85), "Cuffs": (0.62, 0.03, 0.05), "Rolls": (0.03, 0.05, 0.16), "Palm": (0.05, 0.05, 0.055),
     "Eyes": (0.85, 0.85, 0.84), "Dark": (0.04, 0.04, 0.045), "Straps": (0.80, 0.75, 0.62),
 }
 
@@ -895,48 +895,6 @@ def gloves(b, sides=("L", "R"), under=False):
         block(b, at(.0735, .0730, -.0075), (.037, .010, .046), "Rolls", w, t_axes(0.5), r=.0045, dome=.0025)
 
 
-def stick(name, goalie=False):
-    """Along -Y from the butt end (0,0,0) to the heel; the blade runs on from there toward +X at its lie (48 degrees); metres."""
-    b = Body(name)
-    none = {}
-    long = 1.36 if not goalie else 1.18
-    b.vert = lambda at, weights: b.bm.verts.new(at)
-    if goalie:
-        b.loft([((0, -y, 0), X, Z, w, d, 0.85, none) for y, w, d in ((0, 0.0125, 0.010), (0.60, 0.0125, 0.010), (0.635, 0.022, 0.0105), (0.665, 0.040, 0.0105), (0.69, 0.0445, 0.0105), (1.13, 0.0445, 0.0105), (1.165, 0.041, 0.010), (long, 0.036, 0.009))], "Stick", n=16)
-    else:
-        # rings all the way down: the game bends the shaft when he leans on a shot
-        shaft = [(k * 0.06, 0.0100, 0.0148) for k in range(16)] + [(0.96, 0.0099, 0.0149), (1.02, 0.0098, 0.0151), (1.08, 0.0097, 0.0152), (1.14, 0.0096, 0.0154), (1.20, 0.0095, 0.0155), (1.25, 0.0088, 0.0167), (1.30, 0.0080, 0.0180), (long, 0.0068, 0.0215)]
-        b.loft([((0, -y, 0), X, Z, w, d, 0.9, none) for y, w, d in shaft], "Stick", n=12)
-    # the maker's mark on both sides, and a bright band above and below it
-    for q in (1, -1):
-        if goalie:
-            embroider(b, "HGM", lambda x, y: (Vector((y, -.90 - q * x, q * .0107)), Z * q), .17, .034, "Steel", none, thread=.0060)
-        else:
-            embroider(b, "HGM", lambda x, y: (Vector((q * .0100, -.86 + q * x, y)), X * q), .105, .0150, "Steel", none, thread=.0030)
-    for y in (0.75, 0.97) if not goalie else (0.73, 1.07):
-        wide, deep = (.0102, .0151) if not goalie else (.0448, .0108)
-        b.loft([((0, -y - k, 0), X, Z, wide, deep, 0.9, none) for k in (0, .012)], "Steel", n=12 if not goalie else 16)
-    # a knob of tape on the butt, then a few turns down the shaft
-    b.loft([((0, -y, 0), X, Z, w * 0.9, w * 1.15, 0.5, none) for y, w in ((-0.014, 0.010), (-0.012, 0.0175), (0.004, 0.0195), (0.016, 0.0180), (0.021, 0.0148), (0.150, 0.0146), (0.152, 0.0135))], "Tape", n=12)
-    size = 0.31 if not goalie else 0.39
-    tall = 0.0345 if not goalie else 0.044
-    lie = math.radians(48)
-    toe = Vector((math.sin(lie), -math.cos(lie), 0))  # flat on the ice when the shaft stands at its lie
-    up_ = Vector((math.cos(lie), math.sin(lie), 0))
-    heel = Vector((0, -long, 0))
-    rings = []
-    for t in (0, .06, .14, .25, .38, .52, .66, .78, .87, .93, .965, .985, .997):
-        curve = (0.040 if not goalie else 0.026) * t ** 2.2
-        grow = 0.80 + 0.20 * min(1, t / 0.55)          # shorter at the heel, tallest past the middle
-        end = max(0.0, (t - 0.84) / 0.16)
-        h = tall * grow * math.sqrt(max(0.02, 1 - end ** 2.4))  # and a round toe
-        rocker = 0.0035 * (2 * t - 1) ** 2
-        rings.append((heel + toe * (size * t - 0.012) + up_ * ((h - tall) * (0.9 - 0.35 * end) + rocker) + Z * curve, up_, Z, h, 0.0042 - 0.0012 * t, 0.85, none))
-    b.loft(rings, "Stick", n=12)
-    b.loft([(c, s_, f_, w * 1.015 + 0.0006, d + 0.0011, q, k) for c, s_, f_, w, d, q, k in rings[2:10]], "Tape", n=12, bump=lambda t, v: 0.0004 * math.sin(v * 95))
-    return b.finish(None)
-
-
 # ---------------------------------------------------------------- goalie gear
 
 def goalie_gear(b):
@@ -1757,10 +1715,6 @@ def main():
     men = [skater(), goalie()]
     export("Skater", men[0])
     export("Goalie", men[1])
-    sticks = [stick("SkaterStick"), stick("GoalieStick", True)]
-    for o in sticks:
-        export(o.name, [o])
-        o.hide_render = True
     if PREVIEW:
         os.makedirs(PREVIEW, exist_ok=True)
         previews(men)

@@ -7,6 +7,35 @@ namespace HockeyGM.Game.Tests
     /// <summary>The man in the team editor stands easy: both arms hang, and his stick is out in front of him with its blade on the ice.</summary>
     public class StanceTests
     {
+        /// <summary>Each part of a stick is its own material, so each can be somebody's choice; and the shaft's wide faces go with the blade's.</summary>
+        [Test]
+        public void ASticksPartsAreApartAndItsShaftFacesTheWayTheBladeDoes()
+        {
+            foreach (var goalie in new[] { false, true })
+            {
+                var root = new GameObject("stick");
+                try
+                {
+                    var m = new PlayerModel(goalie, root.transform, false);
+                    foreach (var part in new[] { "Stick", "StickTrim", "Blade", "Tape", "Grip" }) Assert.That(m.Piece(part), Is.Not.Null, part);
+                    float wide = 0, thick = 0, toe = 0, end = goalie ? 1.18f : 1.36f;
+                    foreach (var f in m.Stick.GetComponentsInChildren<MeshFilter>())
+                        foreach (var v in f.sharedMesh.vertices)
+                        {
+                            var at = m.Stick.InverseTransformPoint(f.transform.TransformPoint(v));
+                            if (at.z > end * 0.6f && at.z < end * 0.8f) (wide, thick) = (Mathf.Max(wide, Mathf.Abs(at.x)), Mathf.Max(thick, Mathf.Abs(at.y)));
+                            toe = Mathf.Max(toe, -at.x);
+                        }
+                    Assert.That(wide, Is.GreaterThan(thick * 1.3f), "the wide faces");
+                    Assert.That(toe, Is.InRange(0.18f, 0.33f), "how far out the toe is");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(root);
+                }
+            }
+        }
+
         [Test]
         public void HeStandsEasy([Values(1, -1)] int hand)
         {
