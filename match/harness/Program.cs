@@ -11,7 +11,7 @@
 //   dumps <dir of *.setup.json> [--games N]   pucks dumped in: who gets there, and what the goalies do about it (default 96 games)
 //   draws  <dir of *.setup.json> [--games N] [--person]  who wins faceoffs, and what happens after one is won in his own end
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
-//   person <dir of *.setup.json> [--games N] [--level L]  a scripted person at each difficulty, against the same games without one
+//   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X]  a scripted person at each difficulty, against the same games without one
 //   copies <core/Online/Copies.g.cs>                 write how a game is copied (after adding a field to anything a match keeps)
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
 //
@@ -355,11 +355,13 @@ switch (args[0])
         var n = int.Parse(Opt(args, "--games") ?? "100");
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
+        double? Dial(string name) => Opt(args, name) is string v ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : (double?)null;
+        void Tip(Sliders on) => (on.Opponents, on.OpponentGoalie, on.Teammates, on.AimHelp) = (Dial("--opponents"), Dial("--goalie"), Dial("--teammates"), Dial("--aim"));
         Console.WriteLine($"{"level",-10} {"goals for",9} {"against",8} {"shots for",9} {"against",8} {"wins",6} {"sh% for",8} {"against",8} {"open/look",10} {"nobody",7}   theirs");
         foreach (var level in Opt(args, "--level") is string only ? new[] { only } : new[] { "(no person)" }.Concat(Difficulty.All.Select(d => d.Name)).ToArray())
         {
             var rs = new PersonGame[n];
-            System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = PersonGame.Play(setups[k % setups.Count], level == "(no person)" ? null : level, (uint)k));
+            System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = PersonGame.Play(setups[k % setups.Count], level == "(no person)" ? null : level, (uint)k, Tip));
             double Sum(Func<PersonGame, double> f) => rs.Sum(f);
             var line = $"{level,-10} {Sum(r => r.Gf) / n,9:0.00} {Sum(r => r.Ga) / n,8:0.00} {Sum(r => r.Sf) / n,9:0.0} {Sum(r => r.Sa) / n,8:0.0} {Sum(r => r.Gf > r.Ga ? 1 : 0) / n,6:P0} {Sum(r => r.Gf) / Sum(r => r.Sf),8:P1} {Sum(r => r.Ga) / Sum(r => r.Sa),8:P1}";
             if (level != "(no person)") line += $" {Sum(r => r.Open) / Sum(r => r.Looks),10:0.00} {Sum(r => r.Nobody) / Sum(r => r.Looks),7:P0}   {Sum(r => r.AiOpen) / Sum(r => r.AiLooks):0.00} {Sum(r => r.AiNobody) / Sum(r => r.AiLooks):P0}   called off {Sum(r => r.Called) / n:P0}, energy {Sum(r => r.Energy) / n:0.00}";
@@ -518,12 +520,13 @@ sealed class PersonGame
 {
     public double Called, Energy, Gf, Ga, Sf, Sa, Looks, Open, Nobody, AiLooks, AiOpen, AiNobody;
 
-    public static PersonGame Play(string json, string? level, uint k)
+    public static PersonGame Play(string json, string? level, uint k, Action<Sliders> tip)
     {
         var setup = ContractJson.ReadSetup(json);
         setup.Seed = setup.Seed * 2654435761u + k * 40503u + 1;
         setup.ControlledSide = level == null ? null : "home";
         if (level != null) setup.Difficulty = level;
+        tip(setup.Rules.Sliders);
         var ai = new TeamAI(setup);
         var person = level == null ? null : new HockeyGM.Match.Scripted.ScriptedPerson(ai, Side.Home, setup.Seed);
         var o = MatchRunner.Play(setup, new IInputSource[] { (IInputSource?)person ?? ai });

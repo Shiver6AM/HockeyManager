@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HockeyGM.Match;
@@ -103,7 +104,7 @@ namespace HockeyGM.Game
                 File.WriteAllText(Path.Combine(_dir, "result.txt"), $"stopped by an exception\n{_errors}");
                 Application.Quit(1);
             };
-            StartCoroutine(Argument("-league") is { } website ? League(website, Argument("-code") ?? "") : Check());
+            StartCoroutine(Array.IndexOf(Environment.GetCommandLineArgs(), "-levels") >= 0 ? Levels() : Argument("-league") is { } website ? League(website, Argument("-code") ?? "") : Check());
         }
 
         /// <summary>Skates back and forth and across, so the pictures show cuts and stops.</summary>
@@ -498,6 +499,37 @@ namespace HockeyGM.Game
             Expect(Teams.Load().All.Single(t => t.Abbr == team).Players.Any(p => p.Look == chosen), "the look to be kept");
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the team editor");
             Expect(Designs.Saved(team)?.Logo.Count == 3, "the design to be kept");
+        }
+
+        /// <summary>How fast a game is drawn at each graphics level, and what it looks like: -smoke dir -levels. Under a minute.</summary>
+        private IEnumerator Levels()
+        {
+            Directory.CreateDirectory(_dir);
+            yield return new WaitForSeconds(4);
+            _app.Hands = Hands;
+            _ui.Screens.Play(practice: false);
+            for (var t = 0f; t < 12 && _app.Opening; t += Time.deltaTime) yield return null;
+            var said = $"{SystemInfo.graphicsDeviceName}, {Screen.width} by {Screen.height}\n";
+            // (In short turns, in no order: a card with less to do slows its own clock, and its times are longer for it.)
+            var (frames, card, timings) = (new int[3], new List<double>[] { new List<double>(), new List<double>(), new List<double>() }, new FrameTiming[1]);
+            var (dice, spent) = (new System.Random(3), new float[3]);
+            for (var n = 0; n < 93; n++)
+            {
+                var level = n < 3 ? n : dice.Next(3);
+                Quality.Told = level;
+                Quality.Apply();
+                for (var k = 0; k < 8; k++) yield return null;
+                for (var t = 0f; t < 0.25f; t += Time.unscaledDeltaTime, spent[level] += Time.unscaledDeltaTime, frames[level]++)
+                {
+                    FrameTimingManager.CaptureFrameTimings();
+                    if (FrameTimingManager.GetLatestTimings(1, timings) > 0 && timings[0].gpuFrameTime > 0) card[level].Add(timings[0].gpuFrameTime);
+                    yield return null;
+                }
+                if (n < 3) yield return Picture("level-" + Quality.Names[level].ToLowerInvariant());
+            }
+            for (var i = 0; i < 3; i++) said += $"{Quality.Names[i]}: {frames[i] / spent[i]:0} frames a second{(card[i].Count > 0 ? $", {card[i].OrderBy(x => x).ElementAt(card[i].Count / 2):0.00} ms on the graphics card" : "")}\n"; // (that only in a development build)
+            File.WriteAllText(Path.Combine(_dir, "result.txt"), said + $"errors: {(_errors == "" ? "none" : _errors)}\n");
+            Application.Quit();
         }
 
         private IEnumerator Check()

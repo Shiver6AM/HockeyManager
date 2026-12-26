@@ -512,12 +512,14 @@ namespace HockeyGM.Game.Gm
             into.userData = Page;
             _side.Show(Page.Side && _side.childCount > 0);
             Page.Draw(into);
+            if (Page is HomeScreen && Overview?.MyTeam != null) Welcome();
             _content.scrollOffset = Page.Scroll;
             var (at, page) = (Page.At, Page);
             _content.schedule.Execute(() =>
             {
                 if (!ReferenceEquals(page, Page)) return;
                 _content.scrollOffset = page.Scroll;
+
                 if (Over != "" || same && at == null || Focused(_search) != null) return;
                 var to = (at == null ? null : Rows.Find(into, at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
                 if (to != null && (same || Device.Pad)) to.Focus();
@@ -822,6 +824,27 @@ namespace HockeyGM.Game.Gm
         }
 
         internal void LandOn(string name) => Land(name);
+
+        /// <summary>The first time he runs a team: where everything is, once.</summary>
+        internal void Welcome()
+        {
+            if (Prefs.ShownLeague || Over != "" || Overview?.Friends != null) return;
+            Prefs.ShownLeague = true;
+            var p = OpenAsk("Your team");
+            void Line(string what, string words)
+            {
+                var row = p.Box("welcome");
+                row.Text(what, "welcome-what");
+                row.Text(words, "welcome-words");
+            }
+            Line("Home", "Your next game. Play it yourself in 3D, or have it simmed.");
+            Line("Lineup", "Who plays with whom, and your team's systems. Auto-fill picks the best lines for you.");
+            Line("Moves", "Trades, free agents and the draft.");
+            Line("Moving on", Device.Pad ? $"{Device.Name(PadKeys.Y)} moves the league on, by a day or to any date." : "The button at the bottom moves the league on, by a day or to any date.");
+            Line("Saving", "It saves by itself, after everything you do.");
+            p.Box("ask-foot").Press("Got it", () => Shut(), "solid first");
+            Land();
+        }
 
         // ------------------------------------------------------------------ what he looks like
 

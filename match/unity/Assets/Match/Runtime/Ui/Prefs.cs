@@ -66,6 +66,27 @@ namespace HockeyGM.Game
         public static string UpdateDay { get => PlayerPrefs.GetString("updates.day", ""); set => Text("updates.day", value); }
         public static string UpdateFound { get => PlayerPrefs.GetString("updates.found", ""); set => Text("updates.found", value); }
 
+        /// <summary>How much is asked of the graphics card (<see cref="Quality"/>), guessed until it's been set.</summary>
+        public static int Graphics
+        {
+            get => PlayerPrefs.HasKey("graphics") ? Get("graphics", 2, 2) : Quality.Guess();
+            set => Set("graphics", value);
+        }
+
+        /// <summary>For a test: as if it had never been run before, until it has been shown something.</summary>
+        public static bool Fresh;
+
+        /// <summary>He's been shown how to play a game, and how to run a league. (A build checking itself isn't.)</summary>
+        public static bool ShownGame { get => Shown("shown.game"); set => Show("shown.game", value); }
+        public static bool ShownLeague { get => Shown("shown.league"); set => Show("shown.league", value); }
+        private static bool Shown(string key) => ReadOnly ? !Fresh : Get(key, 0, 1) == 1;
+
+        private static void Show(string key, bool value)
+        {
+            if (ReadOnly) Fresh = !value;
+            else Set(key, value ? 1 : 0);
+        }
+
         private static int Get(string key, int fallback, int most) => Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 0, most);
 
         private static void Set(string key, int value)

@@ -130,11 +130,13 @@ namespace HockeyGM.Game
             }
         }
 
-        /// <summary>One of the physics sliders in Settings: where it's kept, what it says, and where it goes in a game's setup.</summary>
+        /// <summary>One of the difficulty or physics sliders in Settings: where it's kept, what it says, and where it goes in a game's setup.</summary>
         public sealed class Tuning
         {
             public string Key = "", Name = "", Help = "";
             public float Least, Most = 2;
+            /// <summary>It's about how hard the game is, not its physics.</summary>
+            public bool Level;
             public Action<HockeyGM.Match.Contract.Sliders, double?> Into = null!;
             internal float Value = 1;
         }
@@ -145,6 +147,10 @@ namespace HockeyGM.Game
         /// </summary>
         public readonly Tuning[] Tunings =
         {
+            new Tuning { Key = "tune.opponents", Name = "Other team", Least = 0.5f, Help = "How fast they react and think, on top of the difficulty.", Level = true, Into = (s, v) => s.Opponents = v },
+            new Tuning { Key = "tune.goalie", Name = "Their goalie", Least = 0.5f, Help = "How well he reads the play.", Level = true, Into = (s, v) => s.OpponentGoalie = v },
+            new Tuning { Key = "tune.teammates", Name = "Your teammates", Least = 0.5f, Help = "How fast they react and think, your goalie too.", Level = true, Into = (s, v) => s.Teammates = v },
+            new Tuning { Key = "tune.aim", Name = "Aim help", Help = "How much your shots and hits are steered for you.", Level = true, Into = (s, v) => s.AimHelp = v },
             new Tuning { Key = "tune.hits", Name = "Hitting power", Help = "How hard body checks land. More men go down.", Into = (s, v) => s.Hitting = v },
             new Tuning { Key = "tune.skating", Name = "Skating speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.Skating = v },
             new Tuning { Key = "tune.shots", Name = "Shot speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.ShotPower = v },
@@ -307,6 +313,7 @@ namespace HockeyGM.Game
                 QualitySettings.vSyncCount = 1; // no faster than the screen can show
                 Site.Arrive();
                 RecordTo = Site.Recordings;
+                Quality.Apply();
             }
             if (!Application.isPlaying) return;
             Showtime = true;

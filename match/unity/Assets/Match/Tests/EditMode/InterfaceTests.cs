@@ -354,6 +354,45 @@ namespace HockeyGM.Game.Tests
             finally { _app.Tune(hits, 1); }
         }
 
+        /// <summary>The first game starts with the few controls it takes, once: whichever way he goes on, he isn't asked again.</summary>
+        [Test]
+        public void TheFirstGameStartsWithTheControls([Values] bool pad)
+        {
+            void Press(string name) => typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(_ui.Root.Query<Button>().ToList().Single(b => b.name == name).clickable, new object[] { null });
+            try
+            {
+                Device.Use(pad: pad);
+                Prefs.Fresh = true;
+                _ui.Screens.Go(Screens.Page.Matchup);
+                Press("Drop the puck");
+                Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.First));
+                Assert.That(_app.Current, Is.Not.EqualTo(MatchApp.Mode.Live), "nothing has started");
+                var rows = _ui.Root.Q(className: "first-game").Query(className: "row").ToList();
+                Assert.That(rows.Count, Is.InRange(6, 8), string.Join(", ", rows.Select(r => r.Q<Label>().text)));
+                Press("Play");
+                Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.None));
+                Assert.That(_app.Current, Is.EqualTo(MatchApp.Mode.Live));
+                Assert.That(Prefs.ShownGame, "and that's the last of it");
+            }
+            finally
+            {
+                Prefs.Fresh = false;
+                Device.Use(pad: false);
+            }
+        }
+
+        /// <summary>A graphics card built into the processor starts on Low, a small one on Medium, any other on High.</summary>
+        [TestCase("Intel(R) Iris(R) Xe Graphics", 8000, 0)]
+        [TestCase("AMD Radeon(TM) Graphics", 4000, 0)]
+        [TestCase("AMD Radeon 780M Graphics", 8000, 0)]
+        [TestCase("NVIDIA GeForce GTX 1650", 3900, 1)]
+        [TestCase("NVIDIA GeForce MX150", 2000, 0)]
+        [TestCase("Intel(R) Arc(TM) A770 Graphics", 16000, 2)]
+        [TestCase("AMD Radeon RX 6700 XT", 12000, 2)]
+        [TestCase("NVIDIA GeForce RTX 4070", 12000, 2)]
+        public void GraphicsStartAtWhatTheCardCanDo(string card, int memory, int level) => Assert.That(Quality.Guess(card, memory), Is.EqualTo(level));
+
         /// <summary>The camera's angle is set on a slider under the view it belongs to. Straight down has none.</summary>
         [Test]
         public void TheCameraAngleIsASliderForEachView()

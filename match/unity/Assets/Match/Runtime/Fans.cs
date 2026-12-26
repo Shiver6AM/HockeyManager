@@ -242,7 +242,8 @@ namespace HockeyGM.Game
                 _under[i] = new Plane { normal = new Vector3(n.x, -n.y, n.z), distance = _sides[i].distance };
             }
             var wide = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(20 * Mathf.Deg2Rad);
-            float near = 15 / wide, middle = 40 / wide;
+            var reach = Application.isPlaying ? Quality.Crowd : 1;
+            float near = 15 * reach / wide, middle = 40 * reach / wide;
             (near, middle) = (near * near, middle * middle);
             Array.Clear(_count, 0, _count.Length);
             for (var i = 0; i < _at.Length; i++)
@@ -282,7 +283,7 @@ namespace HockeyGM.Game
             {
                 if (_count[i] == 0) continue;
                 _blocks[i].SetInt(First, _first[i]);
-                var how = new RenderParams(_material) { worldBounds = new Bounds(new Vector3(0, 10, 0), new Vector3(140, 40, 110)), matProps = _blocks[i], shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = gameObject.layer };
+                var how = new RenderParams(_material) { worldBounds = new Bounds(new Vector3(0, 10, 0), new Vector3(140, 40, 110)), matProps = _blocks[i], shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, layer = Layers.Crowd };
                 Graphics.RenderMeshIndirect(how, cast.Meshes[i / cast.Sizes, i % cast.Sizes], _args, 1, i);
             }
         }

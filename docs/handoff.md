@@ -50,6 +50,10 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
   "How it plays" in Settings has sliders for hitting power, skating, shots, boards, puck slide and contact. They count in your own games and solo leagues,
   never in a friends' league. A man lying on the ice no longer twitches (`SkaterMotion.Ease`).
 
+- Ready for a friend's computer (S10, core 0.35.0). Settings has four difficulty sliders on top of the level (other team, their goalie, your teammates, aim help) and
+  "Graphics" (Low, Medium, High), which starts at what the graphics card can do. A first game starts with the few controls it takes, a first team
+  with where everything is, once each. Not done: a public download, which the owner hasn't asked for.
+
 ## Known faults
 
 - None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
@@ -67,4 +71,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
-- The core is 0.34.0: recordings from older versions don't replay.
+- The core is 0.35.0: recordings from older versions don't replay.

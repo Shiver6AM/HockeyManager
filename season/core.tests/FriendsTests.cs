@@ -75,7 +75,7 @@ public sealed class FriendsTests : IDisposable
         }
     }
 
-    private Task<ServerLeague> Open() => ServerLeague.Open(_site, "L1", _folder, "0.34.0", () => 1000);
+    private Task<ServerLeague> Open() => ServerLeague.Open(_site, "L1", _folder, "0.35.0", () => 1000);
 
     private static async Task Until(Func<bool> so)
     {

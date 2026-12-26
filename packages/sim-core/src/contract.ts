@@ -107,6 +107,22 @@ export interface Rules {
      * How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it.
      */
     glide?: number;
+    /**
+     * On top of the difficulty: how soon the computer's team against a person reacts and thinks. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    opponents?: number;
+    /**
+     * On top of the difficulty: how well the goalie of the computer's team against a person reads the play. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    opponentGoalie?: number;
+    /**
+     * How soon a person's computer teammates react and think, his goalie with them. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    teammates?: number;
+    /**
+     * How much a person's shots and hits are steered at what he aims at: 0 is not at all. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    aimHelp?: number;
   };
 }
 export interface Person {

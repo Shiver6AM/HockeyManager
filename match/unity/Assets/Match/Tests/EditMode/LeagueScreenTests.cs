@@ -91,6 +91,28 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Season.Overview?.MyTeam?.Id == team && Season.Page is HomeScreen && Words("rail-name") != "" && Starting("team ") != null, "the home page");
         }
 
+        /// <summary>Whoever runs a team for the first time is told where everything is, once.</summary>
+        [UnityTest]
+        public IEnumerator TheFirstTeamComesWithAWelcome()
+        {
+            try
+            {
+                Prefs.Fresh = true;
+                yield return Opened();
+                Assert.That(Season.Over, Is.EqualTo("ask"));
+                Assert.That(Words("welcome-what"), Does.Contain("Lineup"));
+                Press(Find("Got it"));
+                Assert.That(Season.Over, Is.EqualTo(""));
+                Press(Find("Standings"));
+                yield return Until(() => Season.Page is StandingsScreen { Has: true }, "another page");
+                Press(Find("Home"));
+                yield return Until(() => Season.Page is HomeScreen { Has: true }, "the home page again");
+                for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+                Assert.That(Season.Over, Is.EqualTo(""), "only the once");
+            }
+            finally { Prefs.Fresh = false; }
+        }
+
         [UnityTest]
         public IEnumerator TheTeamsOwnGameIsPlayedOnTheIceAndCounts()
         {

@@ -87,7 +87,7 @@ namespace HockeyGM.Match.Sim
                 p.Action = ActionKind.None;
                 return;
             }
-            var nearly = p.Action == ActionKind.BodyCheck && p.Intent.Has(IntentButtons.Direct) && !p.ActionLanded && p.ActionPhase != ActionPhase.Recovery && LineUp(p)
+            var nearly = p.Action == ActionKind.BodyCheck && p.Intent.Has(IntentButtons.Direct) && AimHelp > 0 && !p.ActionLanded && p.ActionPhase != ActionPhase.Recovery && LineUp(p)
                 && p.ActionPhase == ActionPhase.Release && p.ActionTicks < ActionSpec.Of(ActionKind.BodyCheck).Release + ReachesFor; // a step away: he finishes it
 
             var spec = ActionSpec.Of(p.Action);
@@ -206,7 +206,7 @@ namespace HockeyGM.Match.Sim
             var rating = spec.IsShot ? r?.Shooting ?? 50 : r?.Passing ?? 50;
             var assisted = spec.IsShot && Assisted(p, dir);
             var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * Hurried(p)) : 1) * (1 + 0.8 * p.Rocked) * (1 + 1.2 * p.Jarred);
-            if (assisted) err *= Help(spec.Kind, Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade));
+            if (assisted) err *= Helped(Help(spec.Kind, Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade)));
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
@@ -241,6 +241,12 @@ namespace HockeyGM.Match.Sim
         /// <summary>The share of the usual spread a person's shot keeps from this far.</summary>
         public static double Help(ActionKind kind, double distance) =>
             AssistCone * (kind == ActionKind.OneTimer ? AssistOneTimer : 1) * AssistRange / Math.Max(AssistRange, distance);
+
+        /// <summary>How much a person's shots and hits are steered at what he aims at, 0 to 2 (Settings).</summary>
+        public double AimHelp => Within(Setup.Rules.Sliders.AimHelp, 0);
+
+        /// <summary>That share with his own slider on it: all of the spread with no help, half of what's usually left with the most.</summary>
+        private double Helped(double kept) => AimHelp <= 1 ? 1 + (kept - 1) * AimHelp : kept * (1.5 - 0.5 * AimHelp);
 
         /// <summary>A shot aimed within this of the middle of the net (radians) is a shot at the net.</summary>
         public const double AssistAngle = 0.5;

@@ -1270,3 +1270,8 @@
 /* ==== end league ==== */
 .gm .pick-division .taken { width: 78px; -unity-text-align: middle-center; }
 .gm .home-waits { margin-bottom: 6px; }
+
+/* The first time a team is run: where everything is. */
+.gm .welcome { flex-direction: row; align-items: flex-start; margin: 8px 0; }
+.gm .welcome-what { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 25px; color: #EDEFF2; width: 150px; flex-shrink: 0; }
+.gm .welcome-words { font-size: 25px; color: #CDD3DA; white-space: normal; flex-shrink: 1; flex-grow: 1; flex-basis: 0; }

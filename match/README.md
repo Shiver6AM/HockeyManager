@@ -1191,3 +1191,31 @@ The trial with made-up lag, a scripted person on each side:
 - **Your hits line up** (`Match.LineUp`): the man within 3.6 m you're nearly pointing at. The step on to him goes on a little longer if he's right there.
 - **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
 - **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).
+
+### Ready for a friend's computer (S10, core 0.35.0)
+
+- **Difficulty sliders** (`rules.sliders`: `opponents`, `opponentGoalie`, `teammates` 0.5 to 2, `aimHelp` 0 to 2), on top of the level chosen. `Difficulty.For` tunes a copy
+  of the level for the computer's side against a person, or a person's own side against the computer; with people on both sides, or nobody, there are none.
+  Left out, a game is the same to the last digit. Tried on a scripted person with `npm run match -- person match/fixtures --games 90 --level pro --opponents 2`
+  (also `--goalie`, `--teammates`, `--aim`), 90 games each; he wins 77% on Pro with none set:
+
+  | | At the least | At the most |
+  |---|---|---|
+  | Other team | 88% | 61% |
+  | Their goalie | 83% | 71% |
+  | Your teammates | 58% | 74% |
+  | Aim help | 52% | 72% |
+
+  Teammates and aim help do little above 100%: at 90 games those two are within luck of 77%.
+- **Shown once** (`Prefs.ShownGame`, `ShownLeague`): the few controls a first game takes (`Screens.FirstGame`), and where everything is for a first team (`LeagueView.Welcome`).
+- **Graphics** (`Quality.cs`): Low, Medium or High, guessed from the graphics card until it's set. A picture is about 2.5 million triangles, and High draws them again for
+  the corners' shading, the ice's reflection and four parts of the shadows. On an RTX 4070 at 1080p, in the editor:
+
+  | | Time on the graphics card | Without |
+  |---|---|---|
+  | High | 3.6 ms | |
+  | Medium | 1.9 ms | corner shading, the crowd in the ice, half the shadow parts, some smoothing |
+  | Low | 1.2 ms | also the ice's reflection, soft shadows, close-up fans, and a quarter of the picture's width and height |
+
+  It hasn't been tried on a weak laptop. To measure one: `HockeyGM.exe -smoke <folder> -levels`, under a minute, writes `result.txt`; a build made with
+  `PlayerBuilder.Measuring` adds the graphics card's own time. Time levels in short turns in no order: a card with less to do slows its clock, and then everything seems to cost the same.

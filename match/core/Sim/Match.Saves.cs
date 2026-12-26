@@ -542,7 +542,7 @@ namespace HockeyGM.Match.Sim
             var gr = g.Setup.Goalie;
             var reflex = ActionSpec.Scale((gr?.Reflexes ?? 60) - Nerves(g));
             // What he's reacting to lags the puck: 0.25 s for a weak goalie, 0.1 s for the best.
-            var delay = 0.25 - 0.15 * reflex;
+            var delay = (0.25 - 0.15 * reflex) * Level(g.Side).GoalieLag;
             var seen = GoalieRead(g);
             // A man carrying it across: he moves with him, and the better he reads it the less he trails.
             if (Puck.Carrier >= 0 && _players[Puck.Carrier].Side != g.Side) seen += _players[Puck.Carrier].Velocity * (delay * (0.5 + 0.5 * ActionSpec.Scale((gr?.Positioning ?? 60) - Nerves(g))));

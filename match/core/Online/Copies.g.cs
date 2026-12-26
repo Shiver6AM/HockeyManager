@@ -388,6 +388,7 @@ namespace HockeyGM.Match.View
             LastFlick = o.LastFlick;
             _taken = o._taken;
             _spent = o._spent;
+            _flick = o._flick;
         }
     }
 

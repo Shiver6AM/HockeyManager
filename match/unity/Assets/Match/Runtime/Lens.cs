@@ -13,6 +13,8 @@ namespace HockeyGM.Game
     {
         private ReflectionProbe _room = null!;
         private Camera? _camera;
+        private Light _lamp = null!;
+        private int _level = 2;
         private DepthOfField? _depth;
         private int _wait = 3;
 
@@ -29,6 +31,7 @@ namespace HockeyGM.Game
 
         private void Lamps(Light lamp)
         {
+            _lamp = lamp;
             // One set of lamps throws the shadows that count; a building full of them fills in the rest.
             lamp.type = LightType.Directional;
             lamp.intensity = 1.55f;
@@ -109,6 +112,10 @@ namespace HockeyGM.Game
         private void Update()
         {
             if (_wait > 0 && --_wait == 0) _room.RenderProbe();
+            if (_level == Quality.Level || _camera == null) return;
+            _level = Quality.Level;
+            _lamp.shadows = Quality.Soft ? LightShadows.Soft : LightShadows.Hard;
+            if (UniversalRenderPipeline.asset is { } pipeline && pipeline.rendererDataList.Length > 1) _camera.GetUniversalAdditionalCameraData().SetRenderer(Quality.Renderer);
         }
 
         private void Look(Camera camera)

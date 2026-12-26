@@ -101,6 +101,18 @@ namespace HockeyGM.Match.Contract
         /// <summary>and how far a loose puck slides (0.25 to 2: at 2 the ice has half the friction).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Glide { get; set; }
+        /// <summary>The player's own difficulty, on top of the level: how soon the computer's team against him reacts and thinks (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Opponents { get; set; }
+        /// <summary>how well its goalie reads the play (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? OpponentGoalie { get; set; }
+        /// <summary>how soon his own computer teammates react and think, his goalie with them (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Teammates { get; set; }
+        /// <summary>and how much his shots and hits are steered at what he aims at (0, not at all, to 2).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? AimHelp { get; set; }
     }
 
     public sealed class TeamSetup

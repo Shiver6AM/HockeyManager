@@ -37,6 +37,7 @@ namespace HockeyGM.Game
             Replays,
             Settings,
             Controls,
+            First,
             Pause,
             Box,
             Intermission,
@@ -444,6 +445,7 @@ namespace HockeyGM.Game
                 case Page.Replays: Replays(); break;
                 case Page.Settings: Settings(); break;
                 case Page.Controls: Controls(); break;
+                case Page.First: FirstGame(); break;
                 case Page.Pause: Pause(); break;
                 case Page.Box: BoxPage(); break;
                 case Page.Intermission: PeriodOver(); break;
@@ -478,7 +480,7 @@ namespace HockeyGM.Game
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button" + first);
             p.Press("Friends' leagues", () => Go(Page.League), "menu-button");
             if (Site.Here == null) p.Press("Play online", () => Go(Page.Online), "menu-button");
-            p.Press("Practice", () => Play(practice: true), "menu-button");
+            p.Press("Practice", () => Shown(() => Play(practice: true)), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
             if (Site.Here == null) p.Press("Shot studio", () => Go(Page.Shots), "menu-button");
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
@@ -526,6 +528,11 @@ namespace HockeyGM.Game
         {
             if (_league is not { } league) return;
             var setup = ContractJson.ReadSetup(json);
+            Shown(() => PlayOwn(league, setup));
+        }
+
+        private void PlayOwn(ILeague league, MatchSetup setup)
+        {
             _booking = null;
             _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague });
             Close();
@@ -701,7 +708,7 @@ namespace HockeyGM.Game
             var foot = p.Box("foot");
             foot.Press("Back", Back);
             if (Site.Here == null) foot.Press("Design your team", () => Go(Page.Design));
-            foot.Press("Drop the puck", () => Play(practice: false), "button main first");
+            foot.Press("Drop the puck", () => Shown(() => Play(practice: false)), "button main first");
         }
 
         /// <summary>The two teams, each with arrows to choose another.</summary>
@@ -836,6 +843,11 @@ namespace HockeyGM.Game
                 var (least, most) = GameCamera.Tilts(_app.View);
                 if (least < most) angle.Add(new Dial("Camera angle", least, most, Math.Round(_app.Tilt), 1, v => _app.Tilt = (float)v, v => $"{v:0}\u00b0"));
             }
+            p.Pick("Graphics", Quality.Names, Prefs.Graphics, i =>
+            {
+                Prefs.Graphics = i;
+                Quality.Apply();
+            });
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
             if (!Application.isEditor)
@@ -859,18 +871,69 @@ namespace HockeyGM.Game
             crashes.Text("They stay on this computer.", "dim");
         }
 
-        /// <summary>The sliders over how a game plays, each in per cent of normal.</summary>
+        // ------------------------------------------------------------------ the first game
+
+        /// <summary>What he's about to play, until he's seen how.</summary>
+        private Action? _then;
+
+        /// <summary>Into a game; before the very first one, the few controls it takes to play it.</summary>
+        private void Shown(Action play)
+        {
+            if (Prefs.ShownGame)
+            {
+                play();
+                return;
+            }
+            _then = play;
+            Go(Page.First);
+        }
+
+        /// <summary>What it takes to play a first game, out of <see cref="Keys"/>.</summary>
+        private static readonly string[] Few = { "Skate and aim", "Snap or wrist shot", "Slap shot", "Shoot (hold: slap shot)", "Pass (hold: saucer)", "Body check", "Poke check", "Switch player", "Skate all out (tires him)" };
+
+        private void FirstGame()
+        {
+            var p = Panel("YOUR FIRST GAME", "panel first-game");
+            p.Text("You play whoever has the puck. Without it, switch to the man you want. This is all you need to start:", "dim");
+            var table = p.Box("table");
+            foreach (var (what, mouse, words, act) in Keys)
+            {
+                if (Array.IndexOf(Few, what) < 0) continue;
+                // One way to shoot is enough to start with: the stick where the layout is about it, or else the button.
+                var stick = Device.Pad && Prefs.Scheme == PadScheme.SkillStick;
+                if (stick ? act == PadActs.Shoot : act == PadActs.None && what.Contains("shot")) continue;
+                var row = table.Box("row");
+                row.Text(what, "cell wide");
+                if (Device.Pad) PadCell(row, words, act);
+                else row.Text(mouse, "cell key");
+            }
+            p.Text(Device.Pad ? $"The rest is under Controls: press {Device.Name(PadKeys.Select)} in a game." : "The rest is under Controls: press H in a game.", "dim note");
+            var foot = p.Box("foot");
+            foot.Press("Practice first", () => On(() => Play(practice: true)));
+            foot.Press("Play", () => On(_then), "button main first");
+
+            void On(Action? go)
+            {
+                Prefs.ShownGame = true;
+                _then = null;
+                (go ?? (() => Play(practice: false)))();
+            }
+        }
+
+        /// <summary>The sliders over how hard a game is and how it plays, each in per cent of normal.</summary>
         private void Physics(VisualElement p)
         {
             p.Clear();
-            p.Text("HOW IT PLAYS", "section");
+            p.Text("DIFFICULTY", "section");
             p.Text(_app.Current == MatchApp.Mode.Live ? "This game keeps what it started with; the next one takes the new settings." : "100% is normal. For your own games and leagues; in a friends' league everybody's are the same.", "dim note");
             void One(string name, float least, float most, float now, Action<float> set, string help)
             {
                 p.Box("angle").Add(new Dial(name, Math.Round(least * 100), Math.Round(most * 100), Math.Round(now * 100), 10, v => set((float)v / 100), v => v <= 0 ? "Off" : $"{v:0}%"));
                 if (help != "") p.Text(help, "dim note under");
             }
-            foreach (var t in _app.Tunings) One(t.Name, t.Least, t.Most, _app.Tuned(t), v => _app.Tune(t, v), t.Help);
+            foreach (var t in _app.Tunings.Where(t => t.Level)) One(t.Name, t.Least, t.Most, _app.Tuned(t), v => _app.Tune(t, v), t.Help);
+            p.Text("PHYSICS", "section");
+            foreach (var t in _app.Tunings.Where(t => !t.Level)) One(t.Name, t.Least, t.Most, _app.Tuned(t), v => _app.Tune(t, v), t.Help);
             One("Stick, arm and leg contact", 0, 2, _app.Contact, v => _app.Contact = v, "Off, they pass through each other.");
             p.Box("setting").Press("Back to normal", () =>
             {
@@ -920,6 +983,22 @@ namespace HockeyGM.Game
         };
         private const string Start = "Menu or Options";
 
+        /// <summary>How something is done on a gamepad: its button in the layout chosen, or words.</summary>
+        private static void PadCell(VisualElement row, string words, PadActs act)
+        {
+            var (with, without) = (PadLayout.KeyFor(Prefs.Scheme, act, true), PadLayout.KeyFor(Prefs.Scheme, act, false));
+            var pad = row.Box("cell-pad");
+            if (act != PadActs.None && (with != PadKeys.None || without != PadKeys.None))
+            {
+                pad.Cap(with != PadKeys.None ? with : without);
+                // The same button does something else for a man with the puck, or for one without.
+                if (words == "" && with != without) pad.Text(with != PadKeys.None ? "with the puck" : "without the puck", "cell-note");
+                if (act == PadActs.Check && Prefs.Scheme == PadScheme.SkillStick) pad.Text("or flick the right stick", "cell-note");
+            }
+            else if (act == PadActs.Saucer) pad.Text("Hold the pass button", "cell-note");
+            if (words != "") pad.Text(words == Start ? Device.Name(PadKeys.Start) : words, "cell-words");
+        }
+
         private void Controls()
         {
             var p = Panel("CONTROLS", "panel wide");
@@ -947,16 +1026,7 @@ namespace HockeyGM.Game
                     if (act == PadActs.Toe && with == PadKeys.None) continue; // a layout with another use for that click
                     var row = table.Box("row");
                     row.Text(what, "cell wide");
-                    var pad = row.Box("cell-pad");
-                    if (act != PadActs.None && (with != PadKeys.None || without != PadKeys.None))
-                    {
-                        pad.Cap(with != PadKeys.None ? with : without);
-                        // The same button does something else for a man with the puck, or for one without.
-                        if (words == "" && with != without) pad.Text(with != PadKeys.None ? "with the puck" : "without the puck", "cell-note");
-                        if (act == PadActs.Check && Prefs.Scheme == PadScheme.SkillStick) pad.Text("or flick the right stick", "cell-note");
-                    }
-                    else if (act == PadActs.Saucer) pad.Text("Hold the pass button", "cell-note");
-                    if (words != "") pad.Text(words == Start ? Device.Name(PadKeys.Start) : words, "cell-words");
+                    PadCell(row, words, act);
                     row.Text(mouse, "cell key");
                 }
                 list.scrollOffset = at;
