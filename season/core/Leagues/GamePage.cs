@@ -32,8 +32,11 @@ namespace HockeyGM.Season
         public double G, A, Pm, Pim, Sog, Hits, Blk, Fow, Fol, Toi;
         /// <summary>A goalie's: shots against, and goals.</summary>
         public double Sa, Ga;
+        /// <summary>"W", "L" or "OTL", for the goalie who has it.</summary>
+        public string Decision = "";
         public double P => G + A;
         public double? SavePct => Sa > 0 ? 1 - Ga / Sa : (double?)null;
+        public double? Average => Toi > 0 ? Ga * 3600 / Toi : (double?)null;
     }
 
     public sealed class GameTeam
@@ -41,7 +44,7 @@ namespace HockeyGM.Season
         public TeamInfo Team = null!;
         public RecordInfo Record = null!;
         public double Goals, Shots, Attempts, Hits, Blocks, Pim, PpGoals, PpChances, Faceoffs;
-        /// <summary>The most points first, then the most ice time.</summary>
+        /// <summary>Forwards first, then the defense, each by ice time.</summary>
         public List<GameRow> Skaters = new List<GameRow>(), Goalies = new List<GameRow>();
         /// <summary>For a game still to come: who to look out for.</summary>
         public SideInfo? Side;
@@ -111,8 +114,8 @@ namespace HockeyGM.Season
                 t.Skaters = box.Skaters.Entries().Where(x => dressed.Contains(x.Key)).Select(x => new GameRow
                 {
                     Player = HomePage.Named(league, x.Key), G = x.Value.G, A = x.Value.A, Pm = x.Value.Pm, Pim = x.Value.Pim, Sog = x.Value.Sog, Hits = x.Value.Hits, Blk = x.Value.Blk, Fow = x.Value.Fow, Fol = x.Value.Fol, Toi = x.Value.Toi,
-                }).OrderByDescending(x => x.P).ThenByDescending(x => x.G).ThenByDescending(x => x.Toi).ToList();
-                t.Goalies = box.Goalies.Entries().Where(x => dressed.Contains(x.Key) && x.Value.Toi > 0).Select(x => new GameRow { Player = HomePage.Named(league, x.Key), Sa = x.Value.Sa, Ga = x.Value.Ga, Toi = x.Value.Toi }).OrderByDescending(x => x.Toi).ToList();
+                }).OrderBy(x => x.Player.Pos == "D").ThenByDescending(x => x.Toi).ToList();
+                t.Goalies = box.Goalies.Entries().Where(x => dressed.Contains(x.Key) && x.Value.Toi > 0).Select(x => new GameRow { Player = HomePage.Named(league, x.Key), Sa = x.Value.Sa, Ga = x.Value.Ga, Toi = x.Value.Toi, Decision = x.Value.Decision ?? "" }).OrderByDescending(x => x.Toi).ToList();
                 return t;
             }
             (page.Home, page.Away) = (Team(of.Home, true), Team(of.Away, false));
@@ -176,6 +179,8 @@ namespace HockeyGM.Season
         /// <summary>Who's dressed, by id.</summary>
         public Dictionary<string, PlayerRef> Men = new Dictionary<string, PlayerRef>();
         public List<string> HomeMen = new List<string>(), AwayMen = new List<string>();
+        /// <summary>For when it's over: each skater's plus-minus and ice time.</summary>
+        public Dictionary<string, (double Pm, double Toi)> Ended = new Dictionary<string, (double, double)>();
 
         internal static WatchedGame Of(League league, double gameId)
         {
@@ -186,6 +191,7 @@ namespace HockeyGM.Season
             var g = GameInfo.Of(league, game);
             var w = new WatchedGame { Game = g, Home = table.Find(r => r.Team.Id == game.Home)!, Away = table.Find(r => r.Team.Id == game.Away)!, Playoffs = league.Phase == "playoffs", HomeMen = box.Rosters.Home.ToList(), AwayMen = box.Rosters.Away.ToList() };
             foreach (var id in w.HomeMen.Concat(w.AwayMen)) w.Men[id] = HomePage.Named(league, id);
+            foreach (var (id, s) in box.Skaters.Entries().Select(x => (x.Key, x.Value))) w.Ended[id] = (s.Pm, s.Toi);
             foreach (var e in events)
             {
                 var minutes = e.Type == "fight" ? 5 : 0.0;

@@ -216,7 +216,7 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => _ui.Root.Query<Button>(className: "data-row").ToList().Count > 0, "their names");
             var rows = _ui.Root.Query<Button>(className: "data-row").ToList();
             Press(rows[0]);
-            yield return Until(() => Season.Page is PlayerScreen && Words("man-name") != "", "his page"); // (he was the one beside the table already)
+            yield return Until(() => Season.Page is PlayerScreen && Words("man-name") != "", "his page");
             string Man() => Words("man-name");
             var first = Man();
             foreach (var view in PlayerScreen.Views)
@@ -233,13 +233,15 @@ namespace HockeyGM.Game.Tests
             Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
             Press(Find("Cancel"));
             _ui.Screens.Escape();
-            yield return Until(() => Season.Page is TeamScreen && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 1 && Words("who-name") != "", "back to the team, with somebody beside the table");
+            yield return Until(() => Season.Page is TeamScreen && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 1, "back to the team");
+            // Everything about him is in his row: letting him go is a press, and one to be sure.
             var second = _ui.Root.Query<Button>(className: "data-row").ToList()[1];
+            Assert.That(second.Query<Button>(className: "row-act").ToList().Select(b => b.text), Does.Contain("Send down").And.Contain("Release"));
+            Press(second.Q<Button>("Release"));
+            Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
+            Press(Find("Cancel"));
             Press(second);
-            Assert.That(Season.Page, Is.InstanceOf<TeamScreen>(), "choosing him only shows him beside the table");
-            yield return Until(() => Words("who-name") != first, "him beside the table");
-            Press(Find("his page"));
-            yield return Until(() => Season.Page is PlayerScreen && Man() != first && Man() != "", "his page");
+            yield return Until(() => Season.Page is PlayerScreen && Man() != first && Man() != "", "his page, in one press");
 
             Season.Search(first);
             yield return Until(() => Starting("found ") != null, "him to be found");
@@ -261,12 +263,12 @@ namespace HockeyGM.Game.Tests
         {
             yield return Opened();
             Season.Tab("Trades");
-            yield return Until(() => Season.Page is TradesScreen && View("Find a player") != null, "the trade center");
-            Press(View("Find a player"));
-            yield return Until(() => View("Find a player")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
+            yield return Until(() => Season.Page is TradesScreen && View("Search players") != null, "the trade center");
+            Press(View("Search players"));
+            yield return Until(() => View("Search players")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
             var row = _ui.Root.Query<Button>(className: "data-row").ToList()[20];
             var id = row.name;
-            Press(row);
+            Press(row.Query<Button>(className: "row-act").ToList().Single(b => b.name == "Trade for"));
             yield return Until(() => Find("in " + id) != null && _ui.Root.Q(className: "deal-says") != null, "him in a deal, and what they'd say");
             Assert.That(Find("send").enabledInHierarchy, Is.EqualTo(!_ui.Root.Q(className: "deal-says").ClassListContains("no")), "it can be sent if it's allowed");
             Press(Find("in " + id));
@@ -276,12 +278,34 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator AProspectIsWatchedAndAScoutSentFromTheirOwnRows()
+        {
+            yield return Opened();
+            Season.Tab("Draft");
+            yield return Until(() => Season.Page is DraftScreen && Season.Page.Has && View("The board") != null, "the draft");
+            Press(View("The board"));
+            Button Act(string words) => _ui.Root.Query<Button>(className: "row-act").Where(b => b.text == words && b.enabledSelf).First();
+            yield return Until(() => Act("Watch") != null, "the class");
+            var name = Act("Watch").name;
+            Press(Act("Watch"));
+            yield return Until(() => Find(name)?.text == "Watched", "him on the list");
+
+            Press(View("Scouts"));
+            yield return Until(() => Act("Send") != null, "the scouts");
+            Press(Act("Send"));
+            yield return Until(() => Find("to sweden") != null, "where he could go");
+            Press(Find("to sweden"));
+            yield return Until(() => Find("to sweden") == null && Words("cell-text").Contains("Sweden"), "him in Sweden");
+            Press(View("The board"));
+        }
+
+        [UnityTest]
         public IEnumerator EveryPageAboutTheLeagueShowsSomethingInEveryView()
         {
             yield return Opened();
             foreach (var (tab, page, views) in new (string, Type, string[])[]
             {
-                ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
+                ("Standings", typeof(StandingsScreen), StandingsScreen.Views), ("Schedule", typeof(ScheduleScreen), ScheduleScreen.Views),
                 ("Free agents", typeof(FreeAgentsScreen), FreeAgentsScreen.Views), ("Draft", typeof(DraftScreen), DraftScreen.Views), ("Settings", typeof(SettingsScreen), SettingsScreen.Views),
                 ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views), ("Trades", typeof(TradesScreen), TradesScreen.Views),
             })
@@ -320,6 +344,29 @@ namespace HockeyGM.Game.Tests
             Season.Advance(AdvanceTarget.For(1));
             yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Title.StartsWith("Final", StringComparison.Ordinal), "the score sheet");
             Assert.That(_ui.Root.Query<Button>(className: "data-row").ToList().Count, Is.GreaterThanOrEqualTo(36), "both teams' men");
+        }
+
+        [UnityTest]
+        public IEnumerator TwoPressesSwapTwoMenAndAThirdUndoesIt()
+        {
+            yield return Opened();
+            Season.Tab("Lineup");
+            yield return Until(() => Season.Page is LineupScreen && View(LineupScreen.Views[0]) != null, "the lineup");
+            Press(View(LineupScreen.Views[0]));
+            yield return Until(() => Find("spot Line 1 1") != null, "the lines");
+            string Man(string spot) => Find(spot).Q<Label>(className: "spot-name").text;
+            var (one, two) = (Man("spot Line 0 1"), Man("spot Line 1 1"));
+            Press(Find("spot Line 0 1"));
+            Assert.That(Find("spot Line 0 1").ClassListContains("chosen"), "he's picked up");
+            Press(Find("spot Line 1 1"));
+            yield return Until(() => Find("undo") is { enabledSelf: true } && Man("spot Line 1 1") == one, "the swap");
+            Assert.That(Man("spot Line 0 1"), Is.EqualTo(two));
+            var asked = Season.League.Lineup();
+            yield return Until(() => asked.IsCompleted, "the lines the league has");
+            Assert.That(asked.Result.Man(LineupPage.At(asked.Result.Lines, new Spot(UnitKind.Line, 1, 1))).Player.LastName, Is.EqualTo(one.Substring(3)));
+            yield return Until(() => Season.Page.Has && Find("undo") is { enabledSelf: true }, "the page after it");
+            Press(Find("undo"));
+            yield return Until(() => Man("spot Line 0 1") == one, "it undone");
         }
 
         [UnityTest]

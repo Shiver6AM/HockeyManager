@@ -47,32 +47,6 @@ namespace HockeyGM.Season
             Players = assets.Where(a => !a.Contains(':')).ToList(), Picks = assets.Where(a => a.Contains(':')).ToList(), Needs = needs.ToList(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         }));
 
-        public Task<List<AssetRow>> TradeTargets(TargetAsk ask) => Read(league => Memo.Within(() =>
-        {
-            var mine = Ours(league);
-            var needs = TradeBlocks.Of(league, mine).Needs;
-            var room = Contracts.CapRoom(league, mine);
-            var found = new List<AssetRow>();
-            foreach (var team in league.Teams.Values().Where(t => t.Id != mine.Id))
-            {
-                var block = new HashSet<string>(TradeBlocks.Of(league, team).Players);
-                foreach (var id in ask.Young ? team.Roster.Concat(team.Prospects ?? new List<string>()) : team.Roster)
-                {
-                    if (!league.Players.TryGet(id, out var p)) continue;
-                    if (ask.Pos != "" && (p.Pos is "LW" or "RW" ? "W" : p.Pos) != ask.Pos) continue;
-                    var salary = p.Contract?.Salary ?? 0;
-                    if (Ratings.Overall(p) < ask.LeastOverall || salary > ask.MostSalary || ask.OnBlock && !block.Contains(id) || ask.Affordable && salary > room) continue;
-                    if (ask.Text != "" && $"{p.FirstName} {p.LastName}".IndexOf(ask.Text, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    var fits = TradeBlocks.Fits(league, Trades.PlayerAsset(id), needs);
-                    if (ask.Fits && !fits) continue;
-                    var row = AssetRow.Of(league, mine, Trades.PlayerAsset(id));
-                    if (row.Player!.Age > ask.OldestAge) continue;
-                    (row.Fits, row.OnBlock) = (fits, block.Contains(id));
-                    if (row.Player.Team == null) row.Player.Team = new TeamInfo(team);
-                    found.Add(row);
-                }
-            }
-            return found.OrderByDescending(r => r.Value).Take(ask.Most).ToList();
-        }));
+        public Task<List<AssetRow>> TradeTargets(TargetAsk ask) => Read(league => Memo.Within(() => ask.Find(league, Ours(league))));
     }
 }

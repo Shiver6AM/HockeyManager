@@ -188,6 +188,19 @@ switch (args[0])
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
+    case "turnovers":
+    {
+        // When the puck changes hands: who's back, and what comes of it.
+        var n = int.Parse(Opt(args, "--games") ?? "48");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        if (args.Contains("--trace")) Turnovers.Trace = new List<string>();
+        var rs = new Turnovers[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Turnovers.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
+        if (Turnovers.Trace != null) Console.WriteLine(string.Join("\n", Turnovers.Trace));
+        Turnovers.Print(rs);
+        return 0;
+    }
     case "goalies":
     {
         // Which gear stops shots, what comes off it, how he freezes it, and how he moves.
@@ -293,6 +306,7 @@ switch (args[0])
         Console.WriteLine($"{"tactic",-22} {"goals for",9} {"against",8} {"shots for",9} {"against",8}  points %");
         foreach (var (kind, value) in new[] { ("offense", "cycle"), ("offense", "crash"), ("offense", "perimeter"), ("offense", "rush"), ("forecheck", "aggressive"), ("forecheck", "trap") })
         {
+            if (Opt(args, "--only") is string only && !only.Split(',').Contains(value)) continue;
             var rs = new (double Gf, double Ga, double Sf, double Sa, double Pts)[n];
             System.Threading.Tasks.Parallel.For(0, n, k =>
             {

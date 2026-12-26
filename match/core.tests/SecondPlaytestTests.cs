@@ -170,7 +170,7 @@ namespace HockeyGM.Match.Tests
             var f = new AttackFrame(1);
             foreach (var style in new[] { "balanced", "aggressive" })
                 foreach (var r in new[] { Role.StrongD, Role.WeakD })
-                    Assert.True(f.U(Playbook.ForecheckSpot(r, style, f, new Vec2(GL - 3, 9), 1)!.Value) > BL + 0.5, $"{style} {r}");
+                    Assert.True(f.U(SystemsBook.Spot(r, Situation.Forecheck, new Contract.Tactics { Forecheck = style }, f, new Vec2(GL - 3, 9), 1)!.Value) > BL + 0.5, $"{style} {r}");
         }
 
         [Fact]

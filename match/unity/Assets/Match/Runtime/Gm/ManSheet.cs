@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using HockeyGM.Match.View;
 using HockeyGM.Season;
 using UnityEngine;
@@ -252,7 +253,25 @@ namespace HockeyGM.Game.Gm
         public static string Terms(DealInfo d) => $"{Words.Money(d.Salary)} for {Words.Some(d.Years, "year")}{(d.TwoWay ? ", two-way" : "")}";
     }
 
-    /// <summary>An offer being put together on a sheet: how much, for how long, and which kind. It's kept while the page is drawn again.</summary>
+    /// <summary>What an offer is made against, and what's done with it.</summary>
+    internal sealed class OfferTo
+    {
+        public DealTerms Terms = null!;
+        public double Longest = 8;
+        /// <summary>It can be a two-way deal; other teams may be in on him; it's answered there and then, so he only hears so many.</summary>
+        public bool Kinds = true, Sealed, Counts = true;
+        public string Make = "Make offer";
+        /// <summary>Room under the cap, which it has to fit in. Null if that's not known here.</summary>
+        public double? Room;
+        /// <summary>Why nothing can be offered now.</summary>
+        public string? Blocked;
+        /// <summary>What else it would mean, said again with every change.</summary>
+        public Func<OfferForm, string>? Says;
+        public Func<OfferForm, Task> Act = null!;
+        public Action Close = null!;
+    }
+
+    /// <summary>An offer being put together under a man's row: how much, for how long, and which kind. It's kept while the page is drawn again.</summary>
     internal sealed class OfferForm
     {
         public double Salary, Years;
@@ -260,8 +279,6 @@ namespace HockeyGM.Game.Gm
         /// <summary>Whose it is, and what he said to the last one.</summary>
         private string _for = "";
         public string Answer = "";
-        private Label? _words;
-        private Func<OfferForm, string>? _say;
 
         /// <summary>Start from what's offered already, or from what he asks.</summary>
         public void For(string id, DealTerms t, DealInfo? now)
@@ -273,51 +290,120 @@ namespace HockeyGM.Game.Gm
 
         public void Forget() => _for = "";
 
-        /// <param name="say">What it would mean, said again with every change.</param>
-        public void Draw(VisualElement side, string title, DealTerms t, double longest, bool kinds, Func<OfferForm, string> say, string make, Action<OfferForm> act)
+        /// <summary>His agent's read of it, from what he says that length would take.</summary>
+        private (string Words, string Level, float Along) Read(DealTerms t)
         {
-            _say = say;
-            side.Text(title, "section spaced");
-            var form = side.Box("offer-form");
-            form.Add(new Dial("Salary", Season.Contracts.MinSalary, Math.Max(16_000_000, Math.Ceiling(t.AskSalary * 1.3 / 1e6) * 1e6), Salary, 25_000, v => Set(ref Salary, v), Words.Money), "first");
-            form.Add(new Dial("Years", 1, longest, Math.Min(Years, longest), 1, v => Set(ref Years, v)), "");
-            if (kinds) form.Pick("Kind", new[] { "One-way", "Two-way" }, TwoWay ? 1 : 0, i =>
-            {
-                TwoWay = i == 1;
-                _words!.text = _say!(this);
-            });
-            _words = side.Text(_say(this), "who-text offer-says");
-            if (Answer != "") side.Text(Answer, "ask-answer said-back");
-            side.Press(make, () => act(this), "solid offer-make").name = "make offer";
-        }
-
-        private void Set(ref double what, double v)
-        {
-            what = v;
-            if (_words != null) _words.text = _say!(this);
-        }
-
-        /// <summary>How it compares with what his agent says that length would take.</summary>
-        public string Against(DealTerms t)
-        {
-            if (Math.Abs(Years - t.AskYears) < 0.5 && Salary >= t.AskSalary) return Salary > t.AskSalary ? "That's more than he asks. " : "That's what he asks. ";
             var at = t.Estimates.FindIndex(e => Math.Abs(e.Years - Years) < 0.5);
-            if (at < 0) return "";
-            var by = Salary - t.Estimates[at].Salary;
-            return by >= 0 ? "That's what his agent says it takes. " : by > -0.03 * Salary ? "That's close to what his agent says it takes. " : $"That's {Words.Money(-by)} a year short of what his agent says it takes. ";
+            var needed = at >= 0 ? t.Estimates[at].Salary : t.AskSalary;
+            // (What he asks for himself is always enough.)
+            var ratio = Math.Abs(Years - t.AskYears) < 0.5 && Salary >= t.AskSalary ? Math.Max(1, Salary / needed) : Salary / needed;
+            var along = Mathf.Clamp((float)((ratio - 0.7) / 0.4) * 100, 3, 100);
+            return ratio >= 1 ? ("Should get it done", "hot-5", along) : ratio >= 0.92 ? ("Close: expect a counter", "hot-3", along) : ratio >= 0.82 ? ("Far apart", "hot-2", along) : ("He'll call that insulting", "hot-1", along);
         }
 
-        /// <summary>What came of it: said at the bottom, or on the sheet with the deal he'd take put in the form.</summary>
-        public void Answered(LeagueView frame, OfferAnswer a)
+        /// <summary>The form: the money, the years, what his agent makes of it and what each length would take, and beside it how he feels about the team.</summary>
+        public void Under(VisualElement into, OfferTo o)
+        {
+            var t = o.Terms;
+            var two = into.Box("under");
+            var (left, right) = (two.Box("under-left"), two.Box("under-right"));
+            var most = new[] { 2_000_000, Math.Round(t.AskSalary * 1.6 / 25_000) * 25_000 }.Concat(t.Estimates.Select(e => e.Salary)).Max();
+            most = Math.Max(Math.Min(16_500_000, most), Math.Max(t.AskSalary, Salary));
+            Action again = () => { };
+            var pay = left.Add(new Dial("Salary", Season.Contracts.MinSalary, most, Salary, 25_000, v =>
+            {
+                Salary = v;
+                again();
+            }, Words.Money), "");
+            var term = left.Add(new Dial("Years", 1, o.Longest, Years = Math.Min(Years, o.Longest), 1, v =>
+            {
+                Years = v;
+                again();
+            }), "");
+            var read = left.Box("under-read");
+            read.Text("Agent's read", "under-what");
+            var fill = read.Box("bar").Box("bar-fill");
+            var reads = read.Text("", "under-reads");
+
+            var terms = left.Box("under-terms");
+            var tiles = new List<(double Years, Button Tile)>();
+            foreach (var (years, salary) in t.Estimates.Where(e => e.Years <= o.Longest))
+            {
+                var tile = terms.Press("", () =>
+                {
+                    pay.Say(Salary = salary);
+                    term.Say(Years = years);
+                    again();
+                }, "under-term");
+                (tile.name, tile.tooltip) = ($"term {Words.N(years)}", "Use his agent's estimate for this length");
+                tile.Text(Words.Some(years, "year"), "strong");
+                tile.Text(Words.Money(salary), "under-pay");
+                tiles.Add((years, tile));
+            }
+            left.Text($"He asks for {Words.Money(t.AskSalary)} for {Words.Some(t.AskYears, "year")}. The rest are his agent's estimates, not promises{(o.Sealed ? ", and other teams may bid too" : "")}.", "under-note");
+            if (o.Kinds)
+            {
+                var kind = left.Box("offer-form");
+                var note = left.Text("", "under-note");
+                void Kind() => note.text = TwoWay ? "He earns much less whenever he's on the farm. Established players don't like it, and want more or a one-way deal." : "He earns his full salary on the farm too. It's what most regulars expect.";
+                kind.Pick("Kind", new[] { "One-way", "Two-way" }, TwoWay ? 1 : 0, i =>
+                {
+                    TwoWay = i == 1;
+                    Kind();
+                    again();
+                });
+                Kind();
+            }
+            var says = o.Says == null ? null : left.Text("", "who-text offer-says");
+            if (Answer != "") left.Text(Answer, "ask-answer said-back");
+
+            var foot = left.Box("under-foot");
+            Button make = null!;
+            make = foot.Press("", () =>
+            {
+                make.SetEnabled(false);
+                var asked = o.Act(this);
+                // (Refused by the league, for want of cap room say: he can still be made another.)
+                make.schedule.Execute(() =>
+                {
+                    if (asked.IsFaulted) make.SetEnabled(true);
+                }).Every(200).Until(() => asked.IsCompleted);
+            }, "solid first");
+            make.name = "make offer";
+            foot.Press("Close", o.Close, "solid").name = "close offer";
+            var why = foot.Text("", "under-why");
+            again = () =>
+            {
+                var (words, level, along) = Read(t);
+                (reads.text, fill.style.width) = (words, Length.Percent(along));
+                foreach (var c in new[] { "hot-1", "hot-2", "hot-3", "hot-5" }) fill.EnableInClassList(c, c == level);
+                foreach (var (years, tile) in tiles) tile.EnableInClassList("on", Math.Abs(years - Years) < 0.5);
+                if (says != null) says.text = o.Says!(this);
+                make.text = $"{o.Make}: {Words.Money(Salary)} for {Words.Some(Years, "year")}{(o.Kinds && TwoWay ? ", two-way" : "")}";
+                var over = o.Room is double room && Salary > room;
+                var no = o.Blocked ?? (over ? $"Over your cap room of {Words.Money(o.Room!.Value)}" : o.Counts && t.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
+                make.SetEnabled(no == null);
+                why.text = no ?? (o.Counts ? $"{Words.Some(t.AttemptsLeft, "offer")} left" : "");
+                why.EnableInClassList("warn", no != null);
+            };
+            again();
+
+            right.Feels(t);
+            right.Text(string.Join(". ", t.Priorities.Concat(new[] { t.Term }).Where(x => x != "")) + ".", "who-text soft spaced");
+        }
+
+        /// <summary>What came of it. True if that's the end of it, which is said at the bottom; else his answer is in the form, with the deal he'd take put in.</summary>
+        public bool Answered(LeagueView frame, OfferAnswer a)
         {
             if (a.Accepted || a.Waiting || a.Over)
             {
                 Forget();
                 frame.Say(a.Message);
-                return;
+                return true;
             }
-            Answer = $"{a.Message} He'll hear you out {Words.Some(a.AttemptsLeft, "more time")}.";
-            if (a.CounterSalary is double counter) (Salary, Years) = (counter, a.CounterYears ?? Years);
+            Answer = a.Message;
+            if (a.CounterSalary is double counter) (Salary, Years, TwoWay) = (counter, a.CounterYears ?? Years, TwoWay && a.CounterTwoWay);
+            return false;
         }
     }
 }

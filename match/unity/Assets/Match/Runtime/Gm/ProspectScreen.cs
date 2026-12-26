@@ -94,7 +94,7 @@ namespace HockeyGM.Game.Gm
                 var css = words.Box("who-now");
                 css.Text($"Central Scouting: {Words.Place((int)rank)} in the class", "who-text");
                 css.Text(r.Climbed == 0 ? "" : $"{(r.Climbed > 0 ? "up" : "down")} {Words.N(Math.Abs(r.Climbed))}", "who-text beside " + Heat.OfGain(r.Climbed));
-                words.Text($"{Words.Place((int)(r.InList ?? 0))} of the {Listed(r.List)}", "who-text");
+                words.Text($"{Words.Place((int)(r.InList ?? 0))} of the {DraftScreen.ListName(r.List)}", "who-text");
             }
 
             words.Text("Your scouts say", "section spaced");
@@ -128,8 +128,6 @@ namespace HockeyGM.Game.Gm
         private static string Season(ClassRow r) => r.Gp == 0 ? "hasn't played yet"
             : r.Player.Goalie ? $"{Words.Some(r.W, "win")} in {Words.N(r.Gp)}, {Words.Pct(r.SavePct)}, {Words.Average(r.Average)} against a game"
             : $"{Words.Some(r.G, "goal")}, {Words.Some(r.A, "assist")} in {Words.N(r.Gp)}, {r.P / r.Gp:0.00} a game, +/− {Words.Signed(r.Pm).TrimStart('+')}";
-
-        private static string Listed(string list) => list switch { "NA skaters" => "North American skaters", "Intl skaters" => "international skaters", "NA goalies" => "North American goalies", "Intl goalies" => "international goalies", _ => list };
 
         /// <summary>The men the team has where he plays.</summary>
         private string Ahead(PlayerInfo p)

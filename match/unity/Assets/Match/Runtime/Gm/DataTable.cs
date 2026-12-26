@@ -55,6 +55,12 @@ namespace HockeyGM.Game.Gm
         public Action<T>? Stepped;
         /// <summary>More classes for a row, as long as the rows are in the order they came in: a line under the last one in, say.</summary>
         private readonly Func<T, string>? _style;
+        /// <summary>
+        /// What opens under a row when it's asked for (<see cref="Toggle"/>): an offer to him, say, right where he is. Given the row and where to draw it.
+        /// The page keeps which one is open in <see cref="Opened"/>, so it's still open when the page is drawn again.
+        /// </summary>
+        public Action<T, VisualElement>? Below;
+        public string Opened = "";
         /// <summary>Whose sheet is beside the table: his row stays lit.</summary>
         public Func<string>? Chosen;
         private readonly VisualElement _head, _body;
@@ -122,6 +128,28 @@ namespace HockeyGM.Game.Gm
             if (_body.childCount == 0) return;
             var at = Chosen?.Invoke();
             (_body.Children().FirstOrDefault(r => r.name == at) ?? _body[0]).AddToClassList("first");
+        }
+
+        /// <summary>Open what's under this row, or close it. Only one is open at a time. Returns the one that's open now, or "".</summary>
+        public string Toggle(string id)
+        {
+            _body.Q(className: "row-below")?.RemoveFromHierarchy();
+            foreach (var r in _body.Children()) r.RemoveFromClassList("opened");
+            Opened = Opened == id ? "" : id;
+            var i = _shown.ToList().FindIndex(x => _id(x) == Opened);
+            if (i < 0 || _body.Children().FirstOrDefault(r => r.name == Opened) is not { } row) return Opened = "";
+            Under(_shown[i], row);
+            return Opened;
+        }
+
+        private void Under(T x, VisualElement row)
+        {
+            if (Below == null) return;
+            row.AddToClassList("opened");
+            var under = new VisualElement();
+            under.AddToClassList("row-below");
+            _body.Insert(_body.IndexOf(row) + 1, under);
+            Below(x, under);
         }
 
         public void SortBy(string title)
@@ -227,6 +255,7 @@ namespace HockeyGM.Game.Gm
                     Lay(cell, c);
                     c.Draw?.Invoke(cell, x);
                 }
+                if (Opened != "" && Opened == row.name) Under(x, row);
             }
         }
     }

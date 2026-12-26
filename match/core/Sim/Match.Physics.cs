@@ -553,9 +553,9 @@ namespace HockeyGM.Match.Sim
         /// <summary>A man this close (metres) starts to hurry a shooter; right on him it's a full 1.</summary>
         public const double HurryDistance = 3.0;
         /// <summary>How much wilder a fully hurried shot is.</summary>
-        public const double HurryError = 4;
+        public const double HurryError = 5;
         /// <summary>How much wilder a shot is than a pass by the same hands.</summary>
-        public const double ShotError = 1.5;
+        public const double ShotError = 1.68;
         /// <summary>Sticks, legs and gloves make a man wider against the other side's shots than his body is.</summary>
         public const double ShotBodyWidth = 1.7;
 

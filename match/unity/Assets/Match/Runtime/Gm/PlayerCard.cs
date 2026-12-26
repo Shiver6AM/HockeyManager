@@ -14,7 +14,6 @@ namespace HockeyGM.Game.Gm
             sheet.Clear();
             var p = page.Player;
             var head = sheet.Box("who");
-            frame.Portrait(head.Box("who-face"), p);
             var words = head.Box("who-words");
             var name = words.Text(p.Name, "who-name");
             name.style.fontSize = UnityEngine.Mathf.Clamp(700f / p.Name.Length, 28, 44);

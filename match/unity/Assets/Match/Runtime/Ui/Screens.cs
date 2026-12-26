@@ -117,7 +117,12 @@ namespace HockeyGM.Game
             if (by == Vector2.zero || by.y == 0 && (_studio == null && from.parent.ClassListContains("segments") || from is Dial)) return; // (a setting changes its own)
             e.StopPropagation();
             _root.focusController?.IgnoreEvent(e);
-            var others = Scope.Query<VisualElement>().Where(b => b is Button or LayerCanvas && b != from && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
+            if (Open == Page.Season && Rows.Step(from, by) is { } inRow)
+            {
+                inRow.Focus();
+                return;
+            }
+            var others = Scope.Query<VisualElement>().Where(b => b is Button or LayerCanvas && b != from && !b.ClassListContains("row-act") && b.focusable && b.enabledInHierarchy && b.resolvedStyle.display != DisplayStyle.None).ToList()
                 .Select(b => (b, b.worldBound, b.ClassListContains("first"))).ToList();
             (Open == Page.Season || _studio != null || _shots != null || LetterBoard.Open != null ? Across(from.worldBound, others, by) : Next(from.worldBound, others, by))?.Focus();
         }

@@ -130,7 +130,7 @@ namespace HockeyGM.Match.Tests
         public void TheForechecksDifferInHowDeepTheyGo()
         {
             var puck = new Vec2(GL, 6);
-            double Depth(string f) => new[] { Role.Contain, Role.High, Role.StrongD, Role.WeakD }.Average(r => Playbook.ForecheckSpot(r, f, Right, puck, 1)!.Value.X);
+            double Depth(string f) => new[] { Role.Contain, Role.High, Role.StrongD, Role.WeakD }.Average(r => SystemsBook.Spot(r, Situation.Forecheck, new Tactics { Forecheck = f }, Right, puck, 1)!.Value.X);
             Assert.True(Depth("aggressive") > Depth("balanced") + 2, "aggressive goes in");
             Assert.True(Depth("balanced") > Depth("trap") + 2, "the trap waits");
         }

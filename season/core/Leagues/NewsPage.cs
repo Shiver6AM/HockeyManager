@@ -20,28 +20,17 @@ namespace HockeyGM.Season
         /// <summary>Newest first.</summary>
         public List<NewsInfo> Stories = new List<NewsInfo>();
         public List<MoveInfo> Moves = new List<MoveInfo>();
-        /// <summary>Who the first story is about, for a face to put to it.</summary>
-        public PlayerInfo? Lead;
 
-        internal static NewsPage Of(League league, string? teamId, Team? viewer) => Memo.Within(() =>
+        internal static NewsPage Of(League league, string? teamId) => Memo.Within(() =>
         {
-            var page = new NewsPage
+            return new NewsPage
             {
-                Stories = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Where(n => teamId == null || n.TeamIds.Contains(teamId)).Take(150).Select(n => NewsInfo.Of(league, n)).ToList(),
+                Stories = Enumerable.Reverse(league.News ?? new List<NewsItem>()).Where(n => teamId == null || n.TeamIds.Contains(teamId)).Take(200).Select(n => NewsInfo.Of(league, n)).ToList(),
                 Moves = Enumerable.Reverse(league.Transactions).Where(t => teamId == null || t.TeamId == teamId || t.TeamIds?.Contains(teamId) == true).Take(200).Select(t => new MoveInfo
                 {
                     Season = t.Season, Day = t.Day, Kind = t.Type, Note = t.Note, Team = league.Teams.TryGet(t.TeamId, out var team) ? new TeamInfo(team) : null, Player = string.IsNullOrEmpty(t.PlayerId) ? null : HomePage.Named(league, t.PlayerId),
                 }).ToList(),
             };
-            // The story to lead with: the latest that isn't an injury, or whatever there is.
-            var first = page.Stories.FindIndex(s => s.Kind != "injury");
-            if (first > 0)
-            {
-                page.Stories.Insert(0, page.Stories[first]);
-                page.Stories.RemoveAt(first + 1);
-            }
-            if (page.Stories.Count > 0 && page.Stories[0].Players.FirstOrDefault() is { } about && league.Players.TryGet(about.Id, out var p)) page.Lead = PlayerInfo.Seen(league, p, viewer);
-            return page;
         });
     }
 

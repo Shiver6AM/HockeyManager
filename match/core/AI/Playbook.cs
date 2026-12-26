@@ -140,54 +140,7 @@ namespace HockeyGM.Match.AI
         /// <summary>How close to the puck a role's spot may be: a killer may close in, everyone else gives the puck player room.</summary>
         public static double Berth(Role r) => IsPenaltyKill(r) ? 2.8 : TeamBrain.PuckBerth;
 
-        // ------------------------------------------------------------------ forechecks
-
-        /// <summary>
-        /// The forecheck's shape, for the roles without the puck while they have it in their zone.
-        /// Aggressive (2-1-2): two in deep, one high, a D pinching. Balanced (1-2-2): one in, two at the
-        /// top of the circles, the D at the line. Trap (1-3-1): one steers him wide, three across the
-        /// middle of the ice, one back. Null for a role the shape doesn't move.
-        /// </summary>
-        public static Vec2? ForecheckSpot(Role r, string forecheck, AttackFrame f, Vec2 puck, int strongSide)
-        {
-            double s = strongSide >= 0 ? 1 : -1;
-            var pu = f.U(puck);
-            double u, v;
-            switch (forecheck)
-            {
-                case "aggressive":
-                    switch (r)
-                    {
-                        case Role.Contain: u = Math.Min(GL + 1, pu + 1); v = s * (HW - 2.5); break; // the second man in, on the wall
-                        case Role.High: u = GL - 11; v = -s * 2; break;
-                        case Role.StrongD: u = BL + 2.5; v = s * 8.5; break; // pinch
-                        case Role.WeakD: u = BL + 1; v = -s * 3; break;
-                        default: return null;
-                    }
-                    break;
-                case "trap":
-                    switch (r)
-                    {
-                        case Role.Contain: u = 3; v = s * 8; break;
-                        case Role.High: u = 3; v = -s * 7; break;
-                        case Role.StrongD: u = 0; v = s * 1; break;
-                        case Role.WeakD: u = -5; v = -s * 1; break;
-                        default: return null;
-                    }
-                    break;
-                default: // balanced
-                    switch (r)
-                    {
-                        case Role.Contain: u = BL + 4; v = s * 7; break;
-                        case Role.High: u = BL + 4; v = -s * 6; break;
-                        case Role.StrongD: u = BL + 1.2; v = s * 7.5; break; // on the line, to keep it in
-                        case Role.WeakD: u = BL + 0.8; v = -s * 4; break;
-                        default: return null;
-                    }
-                    break;
-            }
-            return RinkGeometry.ClampInside(f.At(u, v), 1.0);
-        }
+        // (The forechecks and the other systems at even strength are in SystemsBook.)
 
         /// <summary>In a trap the first forechecker stays high enough to turn the carrier, not chase him behind the net.</summary>
         public const double TrapDepth = BL + 10;

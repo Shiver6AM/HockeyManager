@@ -219,7 +219,7 @@ namespace HockeyGM.Game.Gm
         private void Leaving()
         {
             Page.Scroll = _content.scrollOffset;
-            Page.At = Focused(_content)?.name;
+            Page.At = Focused(_content) is { } on ? Rows.Name(on) : null;
         }
 
         private static VisualElement? Focused(VisualElement within) =>
@@ -259,6 +259,11 @@ namespace HockeyGM.Game.Gm
                 return;
             }
             if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
+            else if (pad.buttonWest.wasPressedThisFrame && Rows.Main(Focused(Scope)) is { } does)
+            {
+                Ui.Pressed?.Invoke();
+                does.Act();
+            }
             else if (pad.buttonWest.wasPressedThisFrame && Over == "" && Page.Option != null && Page.Has) Page.Opt();
             else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
             else if (Over != "") return;
@@ -282,7 +287,7 @@ namespace HockeyGM.Game.Gm
         private void Foot()
         {
             var (o, running) = (Overview, _shown is { Running: true });
-            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words}";
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words} {(Device.Pad ? Rows.Main(Focused(Scope))?.Words : "")}";
             if (what == _footed) return;
             _footed = what;
             foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
@@ -302,8 +307,10 @@ namespace HockeyGM.Game.Gm
                 _looks.Hints(_hints);
                 return;
             }
+            var does = Rows.Main(Focused(Scope));
             if (Over == "") _hints.Hint(PadKeys.A, Drawn ? Page.Press : "Select");
             else _hints.Hint(PadKeys.A, "Select");
+            if (does != null) _hints.Hint(PadKeys.X, does.Words);
             if (Over == "")
             {
                 if (Drawn && Page.Turns) _hints.Hint(PadKeys.LT | PadKeys.RT, "View");
@@ -314,7 +321,7 @@ namespace HockeyGM.Game.Gm
                 }
                 _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
                 _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
-                _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
+                if (does == null) _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
                 _hints.Hint(PadKeys.Select, "Search");
             }
             _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
@@ -498,7 +505,7 @@ namespace HockeyGM.Game.Gm
                 if (!ReferenceEquals(page, Page)) return;
                 _content.scrollOffset = page.Scroll;
                 if (Over != "" || same && at == null || Focused(_search) != null) return;
-                var to = (at == null ? null : into.Query<Button>().ToList().Find(b => b.name == at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
+                var to = (at == null ? null : Rows.Find(into, at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
                 if (to != null && (same || Device.Pad)) to.Focus();
                 _content.scrollOffset = page.Scroll;
             });

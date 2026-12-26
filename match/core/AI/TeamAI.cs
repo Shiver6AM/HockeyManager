@@ -332,6 +332,7 @@ namespace HockeyGM.Match.AI
                         target = f.At(Playbook.TrapDepth, carrier.Position.Y * 0.6);
                         v = Steering.Arrive(p, target);
                     }
+                    else if (LastMan(m, p, carrier, f)) v = BackUp(p, carrier, f, out target);
                     chase = true;
                     break;
                 }
@@ -413,7 +414,7 @@ namespace HockeyGM.Match.AI
 
             // Defencemen without the puck skate backward when they're retreating while facing play.
             var buttons = IntentButtons.None;
-            if (Roles.ForDefence(role) && !Roles.Attacking(brain.Situation) && effort < 0.8)
+            if (Roles.ForDefence(role) && !Roles.Attacking(brain.Situation) && effort < 0.8 && !hustle)
             {
                 var toPuck = (m.Puck.Position.XY - p.Position).Normalized();
                 if (Vec2.Dot(v.Normalized(), toPuck) < -0.3) buttons |= IntentButtons.Backskate;
@@ -468,7 +469,11 @@ namespace HockeyGM.Match.AI
             {
                 // Back into the play when it has gone by him, or closing on a man in our end with time to make a play.
                 var beaten = f.U(p.Position) > f.U(carrier.Position) + 1.5 && f.U(carrier.Position) < RinkGeometry.BlueLineX;
-                go = beaten && mine > 4 || role == Role.Pressure && mine > 6 && !spent;
+                // The last men back don't wait to be beaten: with him coming at speed and little room between them, they go now.
+                var closing = f.U(p.Velocity) - f.U(carrier.Velocity);
+                var caught = Roles.ForDefence(role) && f.U(carrier.Position) > -RinkGeometry.BlueLineX && f.U(target) < f.U(p.Position) - 1.5
+                    && closing > 1.5 && f.U(carrier.Position) - f.U(p.Position) < 4 + closing * 1.6;
+                go = beaten && mine > 4 || caught || role == Role.Pressure && LastMan(m, p, carrier, f) && closing > 1 || role == Role.Pressure && mine > 6 && !spent;
             }
             else go = !spent && mine > 9 && f.U(target) > f.U(p.Position) + 6 && f.U(carrier.Position) > -4; // up with a rush
             if (go) _hustleUntil[p.Index] = m.Tick + HustleTicks;
@@ -503,6 +508,30 @@ namespace HockeyGM.Match.AI
             var wanted = v.ClampLength(top * 0.6) + (away * 0.5 + round * 0.8) * (top * 0.6 * (1 - near / 2.6 * 0.5));
             if (RinkGeometry.BoardDistance(p.Position + wanted * 0.3) > -0.6) wanted += RinkGeometry.InwardNormal(p.Position) * (top * 0.4);
             return wanted.Length < top * 0.55 ? wanted.Normalized() * (top * 0.55) : wanted.ClampLength(top * 0.9);
+        }
+
+        /// <summary>Nobody is behind him but the goalie, and the carrier is still coming and outside the circles: this isn't the time to go for the puck.</summary>
+        private static bool LastMan(Sim.Match m, PlayerState p, PlayerState carrier, AttackFrame f)
+        {
+            var (u, c) = (f.U(p.Position), f.U(carrier.Position));
+            if (u > c - 0.5 || c < -RinkGeometry.GoalLineX + GiveGroundTo || f.U(carrier.Velocity) > -2) return false;
+            var behind = 0;
+            foreach (var q in m.Players)
+                if (q != p && q.OnIce && !q.IsGoalie && !q.Changing && q.DownTicks == 0 && q.Side == p.Side && f.U(q.Position) < u + 1) behind++;
+            return behind == 0;
+        }
+
+        /// <summary>The last man gives ground until the carrier is this near our goal line; the room he keeps between them, standing and for each m/s the carrier has; and how far ahead he reads him (metres, seconds).</summary>
+        private const double GiveGroundTo = 11, GapLeast = 2.5, GapSpeed = 0.45, GapRead = 0.5;
+
+        /// <summary>He goes back with the carrier, in front of him and a little to the inside, at the carrier's own speed.</summary>
+        private static Vec2 BackUp(PlayerState p, PlayerState carrier, AttackFrame f, out Vec2 target)
+        {
+            var at = carrier.Position + carrier.Velocity * GapRead;
+            var gap = GapLeast + GapSpeed * Math.Max(0, -f.U(carrier.Velocity));
+            target = RinkGeometry.ClampInside(f.At(Math.Max(-RinkGeometry.GoalLineX + 5, f.U(at) - gap), at.Y * 0.8), 1);
+            var ahead = target - carrier.Velocity * GapRead; // where that is now
+            return (carrier.Velocity + (ahead - p.Position) * 1.8).ClampLength(p.Skating.TopSpeed);
         }
 
         /// <summary>
