@@ -329,6 +329,46 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(4, m.OnIce(Side.Home).Count(p => !p.IsGoalie && !p.Changing));
         }
 
+        /// <summary>The owner's playtest: nobody goes off while a rush is coming, and one forward stays on their puck while his line changes.</summary>
+        [Fact]
+        public void NobodyChangesOnARushAndOneForwardKeepsForechecking()
+        {
+            int men = 0, late = 0, waves = 0, held = 0;
+            for (var g = 0; g < 3; g++)
+            {
+                var setup = Fixtures.Setup(Fixtures.Regular);
+                setup.Seed += (uint)g * 977;
+                var m = new Sim.Match(setup);
+                var ai = new TeamAI(m);
+                var changing = new bool[m.Players.Count];
+                while (!m.IsOver)
+                {
+                    var input = new TickInput();
+                    ai.Produce(m, input);
+                    m.Step(input);
+                    if (m.Phase == MatchPhase.Play)
+                        foreach (var side in new[] { Side.Home, Side.Away })
+                        {
+                            var ours = m.OnIce(side).Where(p => !p.IsGoalie).ToList();
+                            var off = ours.Count(p => p.Changing && !changing[p.Index]);
+                            if (off == 0) continue;
+                            men += off;
+                            var c = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
+                            var u = m.Puck.Position.X * m.AttackSign(side);
+                            if (c != null && c.Side != side && (u < RinkGeometry.BlueLineX || c.Velocity.X * m.AttackSign(side) < -4)) late += off;
+                            if (c != null && c.Side == side || u < 1 || m.SkatersFor(side) != 5 || ours.Count != 5) continue;
+                            waves++;
+                            if (ours.Any(p => p.Setup.Pos != "D" && !p.Changing)) held++;
+                        }
+                    foreach (var p in m.Players) changing[p.Index] = p.Changing;
+                }
+            }
+            _out.WriteLine($"{men} men went off, {late} with a rush on; one forward stayed on it in {held} of {waves}");
+            Assert.True(men > 300, $"only {men} men changed");
+            Assert.True(late <= men / 50, $"{late} of {men} left with the other team coming");
+            Assert.True(held >= waves * 0.95, $"a forward stayed in {held} of {waves}");
+        }
+
         [Fact]
         public void LineChangesKeepTheBenchHonestThroughAPeriod()
         {

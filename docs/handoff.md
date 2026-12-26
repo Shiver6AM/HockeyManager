@@ -36,6 +36,8 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - The owner's list of eight, 26 December (core 0.32.0). A puck no longer slows on the goal line (it was being held by the mesh as it crossed). With the stick a pass
   goes to somebody within 40 degrees of where it points, or into the open ice there. The others read a pass from when it leaves (they'd been counting how long it was
   carried). On our side of their line nobody goes back with it while a man further up is open, a forward already up ice stays there, and the last man keeps 7 m behind theirs.
+- Line changes (core 0.33.0): nobody goes off while the other team is on its way, men still far from the bench turn back, and one forward stays on
+  their puck until somebody fresh is up there (`Match.Bench.cs`).
 
 ## Still to do
 
@@ -46,4 +48,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`.
-- The core is 0.32.0: recordings from older versions don't replay.
+- The core is 0.33.0: recordings from older versions don't replay.

@@ -249,19 +249,58 @@ namespace HockeyGM.Match.Sim
             return p.Position.X > from - 1 && p.Position.X < to + 1 && p.Position.Y > RinkGeometry.HalfWidth - 2.2;
         }
 
-        /// <summary>Is it safe to send men off? Not while the other team is coming at us or the puck is in our end.</summary>
+        /// <summary>
+        /// Is it safe to send men off? Not with the puck in our end, nor while the other team is on its way: they have it and aren't
+        /// still sitting deep in their own end with it, or it's loose and coming at us.
+        /// </summary>
         public bool SafeToChange(Side side)
         {
-            var u = Puck.Position.X * AttackSign(side);
+            var sign = AttackSign(side);
+            var u = Puck.Position.X * sign;
             if (u < -RinkGeometry.BlueLineX) return false;
             var carrier = Puck.Carrier >= 0 ? _players[Puck.Carrier] : null;
-            if (carrier != null && carrier.Side != side && u < 0) return false;
-            // Not with our pass in flight in our own half: the man it's for might be the one leaving.
-            if (carrier == null && Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side == side && u < 0 && Puck.Velocity.XY.Length > 4) return false;
+            if (carrier != null && carrier.Side != side) return u > RinkGeometry.BlueLineX + SettledDeep && carrier.Velocity.X * sign > -RushSpeed;
             // Not in the middle of an attack either: change after a dump-in or through the neutral zone.
-            if (carrier != null && carrier.Side == side && u > RinkGeometry.BlueLineX) return false;
-            return true;
+            if (carrier != null) return u <= RinkGeometry.BlueLineX;
+            // Loose: not one coming back at us, nor one they're about to have on this side of their line.
+            if (Puck.Velocity.X * sign < -RushSpeed) return false;
+            // Not with our pass in flight in our own half: the man it's for might be the one leaving.
+            if (Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side == side && u < 0 && Puck.Velocity.XY.Length > 4) return false;
+            return u > RinkGeometry.BlueLineX || Nearest(side) < Nearest(Opponent(side).Side);
         }
+
+        /// <summary>The other team is no danger yet this far inside its own line (metres), unless the carrier is coming out faster than this (m/s).</summary>
+        private const double SettledDeep = 6, RushSpeed = 3;
+
+        /// <summary>How far this side's nearest skater is from the puck.</summary>
+        private double Nearest(Side side)
+        {
+            var best = double.MaxValue;
+            foreach (var p in _players)
+                if (p.OnIce && !p.IsGoalie && p.Side == side && p.DownTicks == 0) best = Math.Min(best, Vec2.Distance(p.Position, Puck.Position.XY));
+            return best;
+        }
+
+        /// <summary>
+        /// The man who stays on the puck while the rest of his line changes, or -1 if nobody has to: the forward nearest it, unless it's
+        /// ours or somebody fresh is up there already.
+        /// </summary>
+        private int Forechecker(Side side, List<PlayerState> onIce, int[] target)
+        {
+            if (Puck.Carrier >= 0 && _players[Puck.Carrier].Side == side || Puck.Position.X * AttackSign(side) < 0) return -1;
+            PlayerState? first = null;
+            foreach (var p in onIce)
+            {
+                if (IsDefence(p) || p.Changing) continue;
+                var d = Vec2.Distance(p.Position, Puck.Position.XY);
+                if (Array.IndexOf(target, p.Index) >= 0 && d < Relief) return -1;
+                if (first == null || d < Vec2.Distance(first.Position, Puck.Position.XY)) first = p;
+            }
+            return first != null && Array.IndexOf(target, first.Index) < 0 ? first.Index : -1;
+        }
+
+        /// <summary>A fresh forward this near the puck (metres) lets the last tired one go.</summary>
+        private const double Relief = 14;
 
         /// <summary>The men at the back go only with the puck ours, or deep in the other end.</summary>
         private bool SafeForDefence(Side side)
@@ -270,10 +309,11 @@ namespace HockeyGM.Match.Sim
             return Puck.Carrier >= 0 && _players[Puck.Carrier].Side == side || u > RinkGeometry.GoalLineX - 10;
         }
 
-        /// <summary>The other team has it and is out of its end: two defencemen both still this far from the bench (metres) turn back.</summary>
+        /// <summary>With the other team on its way, men still this far from the bench (metres) turn back and defend.</summary>
         private const double TurnBack = 7;
         private bool ComingBack(Side side) =>
-            Puck.Carrier >= 0 && _players[Puck.Carrier].Side != side && Puck.Position.X * AttackSign(side) < RinkGeometry.BlueLineX + 4;
+            Puck.Carrier >= 0 && _players[Puck.Carrier].Side != side
+            && (Puck.Position.X * AttackSign(side) < RinkGeometry.BlueLineX + 4 || _players[Puck.Carrier].Velocity.X * AttackSign(side) < -1.5 * RushSpeed);
 
         private void ComeOn(PlayerState p, Vec2 at, Vec2 velocity)
         {
@@ -298,11 +338,12 @@ namespace HockeyGM.Match.Sim
             foreach (var p in _players) if (p.OnIce && !p.IsGoalie && p.Side == t.Side) onIce.Add(p);
             // Both or neither: a pair with one of them changed is two men on the same side.
             var off = onIce.Where(p => p.Changing && IsDefence(p)).ToList();
-            var turn = off.Count > 1 && ComingBack(t.Side) && off.All(p => Vec2.Distance(p.Position, door) > TurnBack);
+            var back = ComingBack(t.Side);
+            var turn = back && off.Count > 1 && off.All(p => Vec2.Distance(p.Position, door) > TurnBack);
             foreach (var p in onIce)
             {
                 if (!p.Changing) continue;
-                if (Puck.Carrier == p.Index || turn && IsDefence(p) || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
+                if (Puck.Carrier == p.Index || (IsDefence(p) ? turn : back && onIce.Count <= allowed && Vec2.Distance(p.Position, door) > TurnBack) || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
                 {
                     p.Changing = false;
                     p.ChangeTicks = 0;
@@ -350,10 +391,13 @@ namespace HockeyGM.Match.Sim
             foreach (var p in onIce) if (p.Changing) return; // one wave at a time
             var leaving = onIce.Where(p => Array.IndexOf(target, p.Index) < 0 && Puck.Carrier != p.Index).ToList();
             if (leaving.Count == 0) return;
-            // Forwards and defence change separately; somebody always stays back.
-            var wave = leaving.Where(p => !IsDefence(p)).ToList();
+            // Forwards and defence change separately; somebody always stays back, and one forward stays on their puck.
+            var stays = Forechecker(t.Side, onIce, target);
+            var wave = leaving.Where(p => !IsDefence(p) && p.Index != stays).ToList();
             if (wave.Count == 0)
             {
+                leaving = leaving.Where(IsDefence).ToList();
+                if (leaving.Count == 0) return;
                 if (!SafeForDefence(t.Side)) return;
                 wave = leaving;
             }
