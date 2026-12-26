@@ -24,8 +24,15 @@ namespace HockeyGM.Game.Gm
         /// <summary>The first thing to do about that day, for X on a gamepad.</summary>
         private RowAct? _does;
 
-        public override string Title => "Schedule";
-        public override string Tab => "Schedule";
+        /// <param name="playoffs">Come to by the rail's Playoffs, which is there while they're on. Schedule is then about the games.</param>
+        public ScheduleScreen(bool? playoffs = null)
+        {
+            if (playoffs == true) _view = 3;
+            else if (playoffs == false && _view == 3) _view = 0;
+        }
+
+        public override string Title => Tab;
+        public override string Tab => _view == 3 && Frame.On(LeagueView.Playoffs) ? LeagueView.Playoffs : "Schedule";
         public override bool Turns => true;
         public override string Press => _view switch { 0 => "Open the day", 3 => "Open it", _ => "Box score or matchup" };
         public override bool Sorts => _view != 3;

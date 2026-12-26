@@ -31,12 +31,12 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - The systems on the team page decide everybody's default job, by the strong and weak side of the puck.
 - Matching the NHL's numbers doesn't matter much. Scoring should be consistent across the game's leagues.
 - Keep token use modest; rough answers to rough questions.
+- Re-sign and Playoffs are in the menu only while they're on (`LeagueView.On`); Waivers and Scouting stay views (26 December).
 
 ## Still to do
 
 - Screens for people sharing a computer and for online play (S12, S13), then friends' leagues (S9).
 - Another team's lines and systems from its page; releasing a team, which the website can do.
-- To ask the owner: should Waivers, Re-sign, Playoffs and Scouting have menu entries of their own in season? They're views now.
 
 ## Know before changing it
 

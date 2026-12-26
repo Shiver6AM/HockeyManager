@@ -22,6 +22,12 @@ namespace HockeyGM.Game.Gm
         /// <summary>While the league is being moved on, the page is drawn again this often (seconds).</summary>
         private const float Refresh = 1.2f;
 
+        /// <summary>These are on the rail only while they're happening. The rest of the year they're views of Schedule and Free agents.</summary>
+        internal const string Playoffs = "Playoffs", ReSign = "Re-sign";
+
+        /// <summary>Whether the rail has this page now.</summary>
+        internal bool On(string name) => name switch { Playoffs => Overview?.Phase == "playoffs", ReSign => Overview is { OffseasonStage: "re-sign", MyTeam: not null }, _ => true };
+
         /// <summary>The pages there will be. Those without a page yet are shown faintly, so the rail is laid out for all of them.</summary>
         private static readonly (string Group, string Name, Func<LeagueView, LeaguePage>? Make)[] Rail =
         {
@@ -30,10 +36,12 @@ namespace HockeyGM.Game.Gm
             ("Team", "Lineup", _ => new LineupScreen()),
             ("Team", "Staff", _ => new StaffScreen()),
             ("League", "Standings", _ => new StandingsScreen()),
-            ("League", "Schedule", _ => new ScheduleScreen()),
+            ("League", "Schedule", v => new ScheduleScreen(v.On(Playoffs) ? false : null)),
+            ("League", Playoffs, _ => new ScheduleScreen(true)),
             ("League", "Players", _ => new PlayersScreen()),
             ("League", "News", _ => new NewsScreen()),
             ("Moves", "Trades", _ => new TradesScreen()),
+            ("Moves", ReSign, _ => new FreeAgentsScreen("re-sign", true)),
             ("Moves", "Free agents", v => new FreeAgentsScreen(v.Overview!.OffseasonStage)),
             ("Moves", "Draft", v => v.Overview!.OffseasonStage == "fantasy-draft" ? new FantasyScreen() : new DraftScreen()),
         };
@@ -271,7 +279,7 @@ namespace HockeyGM.Game.Gm
             else if (by != 0 && Page.Steps != null) Page.Step(by);
             else if (by != 0)
             {
-                var tabs = _tabs.Keys.ToList();
+                var tabs = _tabs.Keys.Where(On).ToList();
                 Tab(tabs[(tabs.IndexOf(Page.Tab) + by + tabs.Count) % tabs.Count]);
             }
             else if (turn != 0) Page.Turn(turn);
@@ -437,7 +445,11 @@ namespace HockeyGM.Game.Gm
                 words.Text(o.MyTeam.Name, "rail-name");
             }
             else _brand.Text(o.Name, "rail-league");
-            foreach (var (name, b) in _tabs) b.EnableInClassList("on", Page.Tab == name);
+            foreach (var (name, b) in _tabs)
+            {
+                b.Show(On(name));
+                b.EnableInClassList("on", Page.Tab == name);
+            }
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             _title.text = Page.Title;
             Crashes.Where = $"Season, {Page.Title}";

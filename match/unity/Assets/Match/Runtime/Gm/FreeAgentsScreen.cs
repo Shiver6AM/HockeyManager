@@ -35,15 +35,18 @@ namespace HockeyGM.Game.Gm
         private static string _pos = "", _type = "", _health = "";
         private static Span _age = new Span(), _overall = new Span(), _grade = new Span(), _years = new Span(), _asks = new Span(), _points = new Span(), _games = new Span();
 
-        public FreeAgentsScreen(string? stage = "")
+        /// <param name="own">Come to by the rail's Re-sign, which is there in the week for it. Free agents is then about everybody else's.</param>
+        public FreeAgentsScreen(string? stage = "", bool own = false)
         {
+            if (own) _view = Own;
+            else if (stage == "re-sign" && _view == Own) _view = 0;
             if (stage == "" || stage == _stage) return;
             _stage = stage;
-            _view = stage is "draft" or "re-sign" ? Own : 0;
+            if (!own) _view = stage == "draft" ? Own : 0;
         }
 
-        public override string Title => "Free agents";
-        public override string Tab => "Free agents";
+        public override string Title => Tab;
+        public override string Tab => _view == Own && Frame.On(LeagueView.ReSign) ? LeagueView.ReSign : "Free agents";
         public override bool Turns => true;
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
         public override string Press => "His page";

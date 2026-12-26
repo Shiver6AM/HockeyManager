@@ -299,6 +299,42 @@ namespace HockeyGM.Game.Tests
             Press(View("The board"));
         }
 
+        /// <summary>Re-sign and Playoffs are on the rail while they're happening, and views of other pages the rest of the year.</summary>
+        [UnityTest]
+        public IEnumerator TheRailHasReSignAndPlayoffsOnlyWhileTheyreOn()
+        {
+            yield return Opened();
+            bool There(string name) => Find(name).style.display != DisplayStyle.None;
+            string Lit() => _ui.Root.Query<Button>(className: "rail-item").ToList().Single(b => b.ClassListContains("on")).name;
+            Assert.That((There("Re-sign"), There("Playoffs")), Is.EqualTo((false, false)));
+
+            IEnumerator To(string tab, string view, string lit)
+            {
+                Press(_ui.Root.Query<Button>(className: "rail-item").ToList().Find(b => b.name == tab));
+                yield return Until(() => View(view)?.ClassListContains("on") == true && Season.Page.Has, tab);
+                Assert.That((Lit(), Season.Page.Title), Is.EqualTo((lit, lit)));
+            }
+            // (Said to be so, rather than simming a year. The league isn't asked again until a page is.)
+            void Now(string phase, string stage)
+            {
+                (Season.Overview.Phase, Season.Overview.OffseasonStage) = (phase, stage);
+                typeof(LeagueView).GetMethod("Reframe", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Season, null);
+            }
+            Now("playoffs", null);
+            Assert.That((There("Re-sign"), There("Playoffs")), Is.EqualTo((false, true)));
+            Now("offseason", "re-sign");
+            Assert.That((There("Re-sign"), There("Playoffs")), Is.EqualTo((true, false)));
+            Now("regular-season", null);
+
+            // The rest of the year they're where they were.
+            yield return To("Schedule", ScheduleScreen.Views[0], "Schedule");
+            Press(View("Playoffs"));
+            yield return Until(() => View("Playoffs")?.ClassListContains("on") == true, "the bracket");
+            Assert.That(Lit(), Is.EqualTo("Schedule"));
+            Press(View(ScheduleScreen.Views[0]));
+            yield return To("Free agents", FreeAgentsScreen.Views[0], "Free agents");
+        }
+
         [UnityTest]
         public IEnumerator EveryPageAboutTheLeagueShowsSomethingInEveryView()
         {
