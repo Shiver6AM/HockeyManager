@@ -34,6 +34,15 @@ namespace HockeyGM.Match.Online
             _pads = new PadState[People.Count];
         }
 
+        /// <summary>Become another game of the same setup, as it is now. (Copies.g.cs has how.)</summary>
+        public void CopyFrom(OnlineGame o)
+        {
+            Match.CopyFrom(o.Match);
+            _ai.CopyFrom(o._ai);
+            People.CopyFrom(o.People);
+            Played = o.Played;
+        }
+
         public void Step(IReadOnlyList<Share> shares)
         {
             for (var i = 0; i < _pads.Length; i++)

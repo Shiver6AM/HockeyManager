@@ -13,8 +13,8 @@ namespace HockeyGM.Match.Online
     /// </summary>
     public sealed class Host
     {
-        /// <summary>Controls kept waiting for each guest, against his connection's unevenness, and the most there can be.</summary>
-        private const int Waiting = 2, MostWaiting = 5;
+        /// <summary>A guest's controls are played as they come. When his have been waiting all through this many ticks, one is left out.</summary>
+        private const int Patience = 120, MostWaiting = 6;
         /// <summary>Silent for this long (seconds) he's having trouble, and the game waits. After the second it goes on with the AI in his place.</summary>
         public const double Quiet = 1, Gone = 15;
         /// <summary>Pieces of the setup sent at a time, and how many ticks someone catching up is sent in one packet's worth of time.</summary>
@@ -34,6 +34,9 @@ namespace HockeyGM.Match.Online
             public uint Run;
             public int Needs, NeedsPiece;
             public double Silent;
+            /// <summary>The fewest of his that were left waiting lately, over how many ticks, and since when he was last late.</summary>
+            public int Spare = int.MaxValue, Over, SinceLate;
+            public bool Told;
             public bool Absent = true;
         }
 
@@ -98,7 +101,8 @@ namespace HockeyGM.Match.Online
                     {
                     }
                 if (s.Here && s.Silent > Gone) Leave(s);
-                if (s.Here) Tell(s);
+                if (s.Here && !s.Told) Tell(s);
+                s.Told = false;
             }
         }
 
@@ -178,8 +182,13 @@ namespace HockeyGM.Match.Online
                     continue;
                 }
                 var skipped = default(Pad);
-                // Too many waiting is lag: one is left out now and then, but not a switch asked for in it.
-                var skip = s.Pads.Count > MostWaiting ? s.Pads.Count - Waiting : s.Pads.Count > Waiting && _ticks.Count % 30 == 0 ? 1 : 0;
+                // What's always waiting is lag: it's played down one at a time, but not a switch asked for in it. Slower if he's often late.
+                var skip = s.Pads.Count > MostWaiting ? s.Pads.Count - 1 : 0;
+                if (skip == 0 && s.Over >= (s.SinceLate > 5 * Patience ? Patience : 3 * Patience))
+                {
+                    if (s.Spare > 0 && s.Pads.Count > 1) skip = 1;
+                    (s.Spare, s.Over) = (int.MaxValue, 0);
+                }
                 while (skip-- > 0) skipped = s.Pads.Dequeue().Pad.After(skipped);
                 if (s.Pads.Count > 0)
                 {
@@ -187,16 +196,24 @@ namespace HockeyGM.Match.Online
                     (s.Last, s.Used) = (pad, number);
                     tick[i].Pad = pad.After(skipped);
                 }
-                else tick[i].Pad = s.Last.Held(); // late: he's still doing what he was
+                else
+                {
+                    tick[i].Pad = s.Last.Held(); // late: he's still doing what he was
+                    s.SinceLate = 0;
+                }
+                (s.Spare, s.Over, s.SinceLate) = (Math.Min(s.Spare, s.Pads.Count), s.Over + 1, s.SinceLate + 1);
                 tick[i].Upto = s.Used;
                 tick[i].Absent = s.Absent;
             }
             _ticks.Add(tick);
             Game.Step(tick);
             if (_ticks.Count % OnlineGame.CheckEvery == 0) _hashes.Add(Game.Match.StateHash());
+            // At once: waiting for the next frame would be a sixtieth of a second on everything.
+            foreach (var s in _seats)
+                if (s.Here && s.Link != null) s.Told = Tell(s);
         }
 
-        private void Tell(Place s)
+        private bool Tell(Place s)
         {
             if (s.NeedsPiece * PieceSize < _setup.Length)
             {
@@ -209,7 +226,7 @@ namespace HockeyGM.Match.Online
                     p.Bytes(_setup, at, n);
                     s.Link!.Send(p.Done());
                 }
-                return;
+                return true;
             }
             var from = s.Needs;
             for (var n = 0; n < PacketsAtOnce; n++)
@@ -217,6 +234,7 @@ namespace HockeyGM.Match.Online
                 from = Ticks(s, from);
                 if (from >= _ticks.Count) break;
             }
+            return true;
         }
 
         /// <summary>As many ticks from this one on as fit in a packet. Sent until he says he has them, so a lost packet costs nothing. Returns the next one.</summary>

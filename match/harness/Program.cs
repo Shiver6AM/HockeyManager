@@ -11,6 +11,7 @@
 //   draws  <dir of *.setup.json> [--games N] [--person]  who wins faceoffs, and what happens after one is won in his own end
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //   person <dir of *.setup.json> [--games N] [--level L]  a scripted person at each difficulty, against the same games without one
+//   copies <core/Online/Copies.g.cs>                 write how a game is copied (after adding a field to anything a match keeps)
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
@@ -339,6 +340,9 @@ switch (args[0])
         }
         return 0;
     }
+    case "copies":
+        File.WriteAllText(args[1], Copies.Write());
+        return 0;
     case "design":
     {
         DesignSheet.Write(args[1], Opt(args, "--parts")!, Opt(args, "--wear") ?? "home", Opt(args, "--out")!);

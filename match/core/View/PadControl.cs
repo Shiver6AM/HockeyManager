@@ -67,7 +67,7 @@ namespace HockeyGM.Match.View
     /// <item>Pass: to the teammate nearest where you aim (or into the space there); hold for a saucer.</item>
     /// </list>
     /// </summary>
-    public sealed class PadControl
+    public sealed partial class PadControl
     {
         /// <summary>Hold shoot (or keep the puck drawn back) at least this long for a slap shot.</summary>
         public const int SlapHoldTicks = 20;

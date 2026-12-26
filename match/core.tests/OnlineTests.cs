@@ -1,6 +1,7 @@
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Online;
+using HockeyGM.Match.Physics;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using Xunit;
@@ -224,38 +225,129 @@ namespace HockeyGM.Match.Tests
             Assert.Null(stranger.Game);
         }
 
-        /// <summary>The trial with made-up lag: how far a guest's own skater is ahead of the game, and how much he has to be put right.</summary>
-        internal static (double Behind, double Moved, double Usual, double Worst, double KBytes) Trial(double delay, double uneven, double lost)
+        /// <summary>What a trial with made-up lag found: see the README.</summary>
+        internal sealed class Found
         {
-            var room = new Room(Setup(300, "home", "away"), delay, uneven, lost);
+            /// <summary>Milliseconds from his press to it being in the host's game. (He sees it at once.)</summary>
+            public double InGame;
+            /// <summary>Metres: how wrong the guesses were, half the time and one time in a hundred.</summary>
+            public double Man, ManWorst, Puck, PuckWorst;
+            /// <summary>His own shots and passes that he saw, and those the host didn't have after all.</summary>
+            public int Plays, Undone;
+            public double KBytes;
+        }
+
+        internal static Found Trial(double delay, double uneven, double lost, int frames = 14400)
+        {
+            var room = new Room(Setup(1200, "home", "away"), delay, uneven, lost);
             room.Gather();
-            var (ahead, frame) = (new Ahead(), new MatchFrame());
-            var (late, moved, wrong) = (new List<double>(), new List<double>(), new List<double>());
-            room.Drawn = k =>
+            var guest = room.Guests[0];
+            var frame = new MatchFrame();
+            var (late, man, puck) = (new List<double>(), new List<double>(), new List<double>());
+            var (seen, real) = (new List<int>(), new List<int>());
+            void Note(OnlineGame g, List<int> into)
             {
-                var g = room.Guests[k];
-                frame.Capture(g.Game!.Match);
-                var who = g.Game.People[g.Person].Controlled;
-                var was = who < 0 ? Vec2.Zero : frame.Players[who].Position;
-                ahead.Draw(g, frame);
-                if (who < 0 || g.Game.Match.Phase != MatchPhase.Play) return;
-                late.Add(g.Unplayed.Count * CoreInfo.Dt * 1000);
-                moved.Add(Vec2.Distance(was, frame.Players[who].Position));
-                wrong.Add(ahead.Corrected);
+                // The tick one of his men's shots or passes leaves the stick.
+                foreach (var p in g.Match.Players)
+                    if (p.Side == Side.Away && p.Index == g.People[1].Controlled && p.Action != ActionKind.None && p.ActionLanded && (ActionSpec.Of(p.Action).IsShot || ActionSpec.Of(p.Action).IsPass)
+                        && (into.Count == 0 || g.Played - into[into.Count - 1] > 30)) into.Add(g.Played);
+            }
+            room.Drawn = _ => Note(guest.Game!, real);
+            var before = room.Theirs[0].Other.Bytes;
+            for (var i = 0; i < frames; i++)
+            {
+                room.Frame();
+                if (guest.Shown == guest.Game) continue;
+                Note(guest.Shown!, seen);
+                guest.Draw(frame);
+                late.Add(guest.Unplayed.Count * CoreInfo.Dt * 1000);
+                man.Add(guest.WrongMan);
+                puck.Add(guest.WrongPuck);
+            }
+            Assert.False(guest.Differs);
+            man.Sort();
+            puck.Sort();
+            return new Found
+            {
+                InGame = late.Average(), Man = man[man.Count / 2], ManWorst = man[man.Count * 99 / 100], Puck = puck[puck.Count / 2], PuckWorst = puck[puck.Count * 99 / 100],
+                Plays = seen.Count, Undone = seen.Count(x => !real.Any(y => Math.Abs(x - y) < 20)), KBytes = (room.Theirs[0].Other.Bytes - before) / 1024.0 / (frames / 60.0),
             };
-            var (start, before) = (room.Host.Game.Played, room.Theirs[0].Other.Bytes);
-            for (var i = 0; i < 7200; i++) room.Frame();
-            Assert.False(room.Guests[0].Differs);
-            wrong.Sort();
-            return (late.Average(), moved.Average(), wrong[wrong.Count / 2], wrong[wrong.Count * 99 / 100], (room.Theirs[0].Other.Bytes - before) / 1024.0 / 120);
         }
 
         [Fact]
-        public void YourOwnSkaterAnswersAtOnce()
+        public void WhatYouDoHappensAtOnce()
         {
             var t = Trial(0.04, 0.015, 0.01);
-            Assert.InRange(t.Behind, 60, 220);
-            Assert.True(t.Usual < 0.02, $"usually put right by {t.Usual:0.000} m a tick");
+            Assert.InRange(t.InGame, 80, 160);
+            Assert.InRange(t.Plays, 10, 10000);
+            Assert.True(t.Undone < t.Plays * 0.15, $"{t.Undone} of {t.Plays} shots and passes weren't so");
+            Assert.True(t.Man < 0.02, $"skaters are usually put right by {t.Man:0.000} m");
+        }
+
+        /// <summary>A copy of a game goes on exactly as the game does, from anywhere in it.</summary>
+        [Fact]
+        public void ACopyGoesOnTheSame()
+        {
+            var (a, b) = (new OnlineGame(Setup(120, "home", "away", "away")), new OnlineGame(Setup(120, "home", "away", "away")));
+            var rngs = new[] { new Rng(1), new Rng(2), new Rng(3) };
+            var shares = new Share[3];
+            var wild = new Rng(9);
+            while (!a.Match.IsOver)
+            {
+                // b goes its own way for a while, and is brought back.
+                for (var i = 0; i < 40 && !b.Match.IsOver; i++)
+                {
+                    for (var p = 0; p < 3; p++) shares[p] = new Share { Pad = Hands(b, 2 - p, wild), Absent = wild.Next() < 0.01 };
+                    b.Step(shares);
+                }
+                b.CopyFrom(a);
+                for (var i = 0; i < 100 && !a.Match.IsOver; i++)
+                {
+                    for (var p = 0; p < 3; p++) shares[p] = new Share { Pad = Hands(a, p, rngs[p]) };
+                    a.Step(shares);
+                    b.Step(shares);
+                    Assert.Equal(a.Match.StateHash(), b.Match.StateHash());
+                }
+            }
+            Assert.Equal(ContractJson.Write(ResultBuilder.Build(a.Match)), ContractJson.Write(ResultBuilder.Build(b.Match)));
+        }
+
+        /// <summary>If this fails, something new isn't copied: `npm run match -- copies match/core/Online/Copies.g.cs`.</summary>
+        [Fact]
+        public void ACopyHasEverything()
+        {
+            var (a, b) = (new OnlineGame(Setup(300, "home", "away")), new OnlineGame(Setup(300, "home", "away")));
+            var (one, two) = (new Rng(1), new Rng(2));
+            for (var i = 0; i < 4000; i++) a.Step(new[] { new Share { Pad = Hands(a, 0, one) }, new Share { Pad = Hands(a, 1, two) } });
+            b.CopyFrom(a);
+            Same(a, b, "game", new HashSet<object>(ReferenceEqualityComparer.Instance));
+        }
+
+        private static void Same(object? a, object? b, string where, HashSet<object> seen)
+        {
+            if (a == null || b == null)
+            {
+                Assert.True(a == null && b == null, where);
+                return;
+            }
+            var t = a.GetType();
+            if (t.IsPrimitive || t.IsEnum || a is string)
+            {
+                Assert.True(a.Equals(b), $"{where}: {a} and {b}");
+                return;
+            }
+            // (Setups are the same by being read from the same text; the rest is room to work in.)
+            if (t.Namespace == "HockeyGM.Match.Contract" && a is not PlayEvent and not GoalEvent and not PenaltyEvent || a is Stream or TickInput) return;
+            if (!t.IsValueType && !seen.Add(a)) return;
+            if (a is System.Collections.IEnumerable all)
+            {
+                var (x, y) = (all.Cast<object?>().ToList(), ((System.Collections.IEnumerable)b).Cast<object?>().ToList());
+                Assert.True(x.Count == y.Count, $"{where}: {x.Count} and {y.Count} of them");
+                for (var i = 0; i < x.Count; i++) Same(x[i], y[i], $"{where}[{i}]", seen);
+                return;
+            }
+            foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if (a is not OnlineGame || f.Name != "_pads") Same(f.GetValue(a), f.GetValue(b), $"{where}.{f.Name}", seen);
         }
     }
 }

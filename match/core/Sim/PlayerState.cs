@@ -7,7 +7,7 @@ using HockeyGM.Match.Physics;
 namespace HockeyGM.Match.Sim
 {
     /// <summary>One dressed player: fixed facts from the setup, plus everything that changes during the game.</summary>
-    public sealed class PlayerState
+    public sealed partial class PlayerState
     {
         // ---- Fixed for the game ----
         public int Index { get; }
@@ -243,7 +243,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>The puck: full 3D position and velocity, who has it, and how it's carried.</summary>
-    public sealed class PuckState
+    public sealed partial class PuckState
     {
         public const double Radius = 1.5 * Rink.RinkGeometry.Inches;
         public const double Thickness = 1 * Rink.RinkGeometry.Inches;
