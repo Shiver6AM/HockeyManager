@@ -749,7 +749,7 @@ namespace HockeyGM.Game
                 var (least, most) = GameCamera.Tilts(_app.View);
                 if (least < most) angle.Add(new Dial("Camera angle", least, most, Math.Round(_app.Tilt), 1, v => _app.Tilt = (float)v, v => $"{v:0}\u00b0"));
             }
-            p.Add(new Dial("Stick, arm and leg contact", 0, 200, Math.Round(_app.Contact * 100), 10, v => _app.Contact = (float)v / 100, v => v <= 0 ? "Off" : $"{v:0}%"));
+            p.Box("angle").Add(new Dial("Stick, arm and leg contact", 0, 200, Math.Round(_app.Contact * 100), 10, v => _app.Contact = (float)v / 100, v => v <= 0 ? "Off" : $"{v:0}%"));
             p.Text(_app.Current == MatchApp.Mode.Live ? "This game keeps what it started with; the next one takes the new setting." : "100% is normal. Off, they pass through each other.", "dim note");
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);

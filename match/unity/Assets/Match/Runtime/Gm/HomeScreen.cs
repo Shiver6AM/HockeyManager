@@ -309,7 +309,7 @@ namespace HockeyGM.Game.Gm
                 var (when, home) = (Words.When(o, g.Day), g.Home.Id == mine.Team.Id);
                 top.Text($"Next game {when}, {(home ? "at home" : "on the road")}", "home-when");
                 top.Text(Words.Date(o.Season, o.Day), "home-date");
-                Club(page, next, Data.Series is { Won: null } s ? Standing(s) : $"{Words.Record(next)}, {Words.Place(next.DivisionRank)} in the {next.Team.Division}{(next.Last10 == "" ? "" : $". Last ten: {next.Last10}")}");
+                Club(page, next, Data.Series is { Won: null } s ? Standing(s) : $"{Words.Record(next)}, {Words.Place(next.DivisionRank)} in the {next.Team.Division}{(next.Last10 == "" ? "" : $"\nLast ten: {next.Last10}")}");
                 var day = g.Day - o.Day;
                 Main(page, on, day <= 0 ? "Go to tonight's game" : day == 1 ? "Go to tomorrow's game" : day < 7 ? $"Go to {when}'s game" : $"Go to the game on {when}", () =>
                 {

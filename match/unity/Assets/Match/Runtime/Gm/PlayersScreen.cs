@@ -174,7 +174,7 @@ namespace HockeyGM.Game.Gm
 
         internal override void Draw(VisualElement into)
         {
-            var sheet = into.Box("roster");
+            var sheet = into.Box(_view == 5 ? "roster whole" : "roster");
             var bar = sheet.Views(Views, _view, Show);
             Year(bar);
             if (Option != null) bar.Option(Option, Opt);

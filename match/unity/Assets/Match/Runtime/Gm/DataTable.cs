@@ -66,6 +66,8 @@ namespace HockeyGM.Game.Gm
         private readonly VisualElement _head, _body;
         private IReadOnlyList<T> _rows, _shown;
         private List<Column<T>> _fits;
+        /// <summary>What each column that shows takes, when an even share would cut something short (<see cref="Share"/>). Null while it wouldn't.</summary>
+        private float[]? _shares;
         private int _built;
         private bool _leads;
         private readonly float? _tall;
@@ -98,7 +100,11 @@ namespace HockeyGM.Game.Gm
             _head = this.Box("data-row data-head");
             _body = this.Box();
             Sort();
-            RegisterCallback<GeometryChangedEvent>(e => Fit(e.newRect.width));
+            RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                Fit(e.newRect.width);
+                Share();
+            });
             RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 _list = GetFirstAncestorOfType<ScrollView>();
@@ -117,8 +123,67 @@ namespace HockeyGM.Game.Gm
             var fits = _columns.ToList();
             while (fits.Sum(c => c.Width) > width && fits.Where(c => c.Spare > 0).OrderByDescending(c => c.Spare).FirstOrDefault() is { } spare) fits.Remove(spare);
             if (fits.SequenceEqual(_fits)) return;
-            _fits = fits;
+            (_fits, _shares) = (fits, null);
+            // (A gamepad may be on one of its rows already.)
+            var at = panel?.focusController?.focusedElement is VisualElement on && _body.Contains(on) ? Rows.Name(on) : null;
             Draw(Math.Max(_built, Batch));
+            if (at != null) Rows.Find(_body, at)?.Focus();
+        }
+
+        private bool AsWide(DataTable<T> other) => other._fits.Count == _fits.Count && other._fits.Select(c => c.Width).SequenceEqual(_fits.Select(c => c.Width));
+
+        /// <summary>
+        /// The columns share the row out by their widths, as long as everything in them fits. When it doesn't, each gets what's in it
+        /// first, out of what the others have to spare, so a word is only cut short when there's no room for it anywhere.
+        /// </summary>
+        private void Share()
+        {
+            var room = _head.contentRect.width;
+            if (panel == null || float.IsNaN(room) || room <= 0) return;
+            // Tables that stand as one keep their columns under each other.
+            var all = _joined.Where(t => t != this && t.panel != null && t._head.contentRect.width == room && AsWide(t)).Append(this).ToList();
+            var needs = _fits.Select((_, i) => all.Max(t => t.Need(i))).ToArray();
+            var even = _fits.Select(c => c.Width * room / _fits.Sum(o => o.Width)).ToArray();
+            float[]? shares = null;
+            if (needs.Where((n, i) => n > even[i] + 0.5f).Any())
+            {
+                var least = needs.Sum() <= room ? needs.ToArray() : needs.Select((n, i) => Math.Min(n, _fits[i].Width)).ToArray();
+                // What's left goes to the ones that want the most over what they have: their share of the row, or all that's in them.
+                var want = _fits.Select((c, i) => Math.Max(0, (needs.Sum() <= room ? Math.Max(even[i], needs[i]) : needs[i]) - least[i])).ToArray();
+                var (left, wanted) = (Math.Max(0, room - least.Sum()), Math.Max(0.01f, want.Sum()));
+                shares = least.Select((l, i) => l + left * want[i] / wanted).ToArray();
+            }
+            foreach (var t in all) t.Take(shares);
+        }
+
+        private void Take(float[]? shares)
+        {
+            if (shares == null ? _shares == null : _shares != null && _shares.Zip(shares, (a, b) => Math.Abs(a - b) < 0.5f).All(x => x)) return;
+            _shares = shares;
+            foreach (var row in _body.Children().Where(r => r.ClassListContains("data-row")).Append(_head))
+                for (var i = 0; i < _fits.Count && i < row.childCount; i++) Lay(row[i], i);
+        }
+
+        /// <summary>The widest thing in a column, its heading too.</summary>
+        private float Need(int column)
+        {
+            var most = 0f;
+            foreach (var row in _body.Children().Where(r => r.ClassListContains("data-row")).Append(_head))
+                if (column < row.childCount) most = Math.Max(most, Need(row[column]));
+            return most + 2;
+        }
+
+        private static float Need(VisualElement e)
+        {
+            var s = e.resolvedStyle;
+            if (s.display == DisplayStyle.None || s.position == Position.Absolute) return 0;
+            var round = s.paddingLeft + s.paddingRight + s.borderLeftWidth + s.borderRightWidth;
+            if (e is TextElement { text: { Length: > 0 } words } t)
+                return Math.Max(round + t.MeasureTextSize(words, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x, s.flexShrink == 0 ? s.width : 0);
+            // (A crest or a mark. A bar takes what it's given.)
+            if (e.childCount == 0) return e.parent?.ClassListContains("data-row") == true ? 0 : Math.Min(s.width, 40);
+            var inside = e.Children().Select(c => Need(c) is > 0 and var n ? n + c.resolvedStyle.marginLeft + c.resolvedStyle.marginRight : 0).ToList();
+            return round + (s.flexDirection == FlexDirection.Row ? inside.Sum() : inside.Max());
         }
 
         /// <summary>A gamepad starts on this table: on whoever is chosen, or its first row.</summary>
@@ -187,8 +252,9 @@ namespace HockeyGM.Game.Gm
             var at = _head.focusController?.focusedElement is Button b && _head.Contains(b) ? b.name : null;
             _head.Clear();
             if (_tall is float high) _head.style.height = high;
-            foreach (var c in _fits)
+            for (var i = 0; i < _fits.Count; i++)
             {
+                var c = _fits[i];
                 Button? sort = null;
                 var on = c.Sorts && c.Title == s.Title;
                 var words = c.Heading ?? c.Title;
@@ -202,7 +268,7 @@ namespace HockeyGM.Game.Gm
                 cell.name = $"sort {c.Title}";
                 cell.tooltip = c.Help;
                 if (on) cell.Add(new Heat.Arrow(s.Turned), "cell-turned");
-                Lay(cell, c);
+                Lay(cell, i);
                 if (cell.name == at) cell.Focus();
             }
             _body.Clear();
@@ -211,11 +277,13 @@ namespace HockeyGM.Game.Gm
             if (_leads) Lead();
         }
 
-        private static void Lay(VisualElement cell, Column<T> c)
+        private void Lay(VisualElement cell, int i)
         {
+            var c = _fits[i];
             if (c.Left) cell.AddToClassList("left");
             if (c.Tags) cell.AddToClassList("tags");
-            (cell.style.flexBasis, cell.style.flexGrow) = (c.Width, c.Width);
+            var wide = _shares?[i] ?? c.Width;
+            (cell.style.flexBasis, cell.style.flexGrow) = (wide, wide);
         }
 
         /// <summary>Draw as far as this row, so it can be gone to.</summary>
@@ -249,14 +317,17 @@ namespace HockeyGM.Game.Gm
                 if (Chosen?.Invoke() == row.name) row.AddToClassList("chosen");
                 row.RegisterCallback<FocusInEvent>(_ => Stepped?.Invoke(x));
                 if (_tall is float tall) row.style.height = tall;
-                foreach (var c in _fits)
+                for (var i = 0; i < _fits.Count; i++)
                 {
+                    var c = _fits[i];
                     VisualElement cell = c.Draw != null ? row.Box("cell-box") : row.Text(c.Place ? $"{_built + 1}" : c.Text(x), "cell-text " + c.Class?.Invoke(x));
-                    Lay(cell, c);
+                    Lay(cell, i);
                     c.Draw?.Invoke(cell, x);
                 }
                 if (Opened != "" && Opened == row.name) Under(x, row);
             }
+            // (Once they've been laid out. The first time, that's told by the table's size.)
+            if (panel != null) schedule.Execute(Share);
         }
     }
 }

@@ -122,7 +122,7 @@
 .gm .foot-button:disabled { opacity: 0.4; }
 .gm .foot-search { width: 330px; flex-shrink: 1; margin: 0; }
 .gm .foot-search .unity-base-text-field__input { height: 34px; padding: 0 10px; border-width: 0; border-radius: 0; background-color: #2C3239; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Regular.ttf"); font-size: 22px; }
-.gm .foot-search .unity-base-text-field__input--placeholder, .gm .foot-search .unity-base-text-field__input--placeholder .unity-text-element { color: #A2AAB5; }
+.gm .unity-base-text-field__input--placeholder, .gm .unity-base-text-field__input--placeholder .unity-text-element { color: #A2AAB5; }
 
 /* ---------------------------------------------------------------- over the page */
 
@@ -278,6 +278,7 @@
 /* ---------------------------------------------------------------- a team */
 
 .gm .roster { background-color: #1C2025; border-radius: 8px; padding-bottom: 6px; flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.gm .roster.whole { flex-shrink: 0; flex-basis: auto; }
 .gm .roster-bar { flex-direction: row; align-items: center; height: 54px; padding: 0 10px; flex-shrink: 0; }
 .gm .roster-bar .cap { margin: 0 14px 0 2px; }
 .gm .view { font-size: 27px; height: 42px; margin: 0 4px; padding: 0 14px; border-width: 0; border-radius: 6px; background-color: rgba(0, 0, 0, 0); color: #CDD3DA; -unity-text-align: middle-center; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
@@ -432,7 +433,7 @@
 .gm .days-day .section { margin: 0 0 4px 12px; }
 .gm .days-game { height: 25px; margin: 0; padding: 0 0 0 12px; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); flex-direction: row; }
 .gm .days-game:hover, .gm .days-game:focus { background-color: #4A5462; }
-.gm .days-words { font-size: 20px; color: #CDD3DA; -unity-text-align: middle-left; }
+.gm .days-words { flex-grow: 1; font-size: 20px; color: #CDD3DA; -unity-text-align: middle-left; }
 .gm .days-game.ours .days-words { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #FFFFFF; }
 .gm .days-none { font-size: 20px; color: #6E7782; margin-left: 12px; }
 .gm .bracket { flex-direction: row; flex-grow: 1; flex-basis: 0; padding: 6px 20px 10px 20px; }
@@ -524,7 +525,7 @@
 /* The best at each thing */
 .gm .trophies { flex-direction: row; flex-wrap: wrap; padding: 0 14px 8px 14px; flex-shrink: 0; }
 .gm .trophy { flex-direction: row; align-items: center; width: 25%; height: 84px; margin: 0; padding: 0 6px; border-width: 0; border-radius: 6px; background-color: rgba(0, 0, 0, 0); }
-.gm .boards { flex-direction: row; flex-wrap: wrap; padding: 4px 20px 0 20px; }
+.gm .boards { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; padding: 4px 20px 0 20px; }
 .gm .board { width: 32%; margin: 0 1.33% 14px 0; min-height: 210px; }
 .gm .board .section { margin-bottom: 0; }
 .gm .board > .who-text { min-height: 28px; font-size: 21px; color: #A2AAB5; }
@@ -592,8 +593,8 @@
 .gm .spot.short { height: 80px; padding: 0 6px 2px 6px; }
 .gm .spot.can { border-color: #5A636F; }
 .gm .spot.hurt { border-color: #F59078; }
-.gm .spot:hover, .gm .spot.over { background-color: #3A424D; }
-.gm .spot:focus, .gm .spot.over { border-color: #EDEFF2; }
+.gm .spot:hover, .gm .spot.drop-here { background-color: #3A424D; }
+.gm .spot:focus, .gm .spot.drop-here { border-color: #EDEFF2; }
 .gm .spot.chosen { border-color: #F0DC64; background-color: #3A424D; }
 .gm .spot-line { flex-direction: row; align-items: center; height: 27px; }
 .gm .spot.short .spot-line { height: 25px; }
@@ -696,6 +697,8 @@
 
 /* Settings */
 .gm .settings-sheet { padding-bottom: 16px; }
+.gm .game-settings .small-button { background-color: #2C3239; color: #EDEFF2; border-width: 0; }
+.gm .game-settings .small-button:hover, .gm .game-settings .small-button:focus { background-color: #4A5462; }
 .gm .slider-group { margin: 10px 20px 0 20px; }
 .gm .slider-row { flex-direction: row; align-items: center; height: 41px; margin: 0 20px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
 .gm .slider-row .dial { width: 480px; padding: 0 6px; }
@@ -776,6 +779,7 @@
 .gm .two-sheets.deal-lists { height: 500px; flex-grow: 0; flex-shrink: 0; margin-bottom: 10px; }
 .gm .deal-side.last { margin-left: 10px; }
 .gm .deal-side .data-row { padding: 0 6px; }
+.gm .deal-side .cell-text, .gm .deal-side .cell-name { font-size: 21px; }
 .gm .deal-club { flex-direction: row; align-items: center; height: 46px; padding: 0 12px; font-size: 25px; flex-shrink: 0; }
 .gm .deal-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
 .gm .deal-list .dim { margin: 12px; }
@@ -991,7 +995,7 @@
 .gm .role-help { font-size: 21px; color: #A2AAB5; }
 
 /* The front office: a row for everybody, and the owner and his money beside it */
-.gm .staff-list { flex-grow: 1.5; }
+.gm .staff-list { flex-grow: 1.75; }
 .gm .staff-list .data-row { height: 50px; }
 .gm .staff-list .data-row.data-head, .gm .staff-pool .data-row { height: 32px; }
 .gm .staff-pool { margin: 6px -9px 0 -9px; }
@@ -1043,7 +1047,7 @@
 .gm .moves-said { margin-right: 20px; flex-shrink: 0; }
 .gm .moves-three { flex-direction: row; padding: 20px 20px 10px 20px; flex-shrink: 0; }
 .gm .moves-wide { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: 32px; }
-.gm .moves-narrow { width: 380px; flex-shrink: 0; margin-right: 32px; }
+.gm .moves-narrow { width: 330px; flex-shrink: 0; margin-right: 24px; }
 
 /* A name in a row that does something else when it's pressed: it opens his page */
 .gm .row-name { justify-content: flex-start; flex-shrink: 1; overflow: hidden; }

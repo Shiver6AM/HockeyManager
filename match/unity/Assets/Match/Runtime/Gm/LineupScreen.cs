@@ -277,7 +277,7 @@ namespace HockeyGM.Game.Gm
 
         private void On(Place x)
         {
-            foreach (var p in _places) p.Card.EnableInClassList("over", _picked != null && p == x && p != _picked);
+            foreach (var p in _places) p.Card.EnableInClassList("drop-here", _picked != null && p == x && p != _picked);
             _on = x;
             About();
         }

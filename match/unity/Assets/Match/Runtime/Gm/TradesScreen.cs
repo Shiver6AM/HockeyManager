@@ -701,7 +701,7 @@ namespace HockeyGM.Game.Gm
             sheet.Text("What they're looking for", "side-title in spaced");
             Listed(sheet, new DataTable<PartnerRow>("wanting", new List<Column<PartnerRow>>
             {
-                Cells.Team<PartnerRow>("Team", t => t.Record.Team, 180), new Column<PartnerRow> { Title = "Looking for", Width = 560, Left = true, Text = t => t.Needs.Count == 0 ? "–" : string.Join(", ", t.Needs.Select(n => n.ToLowerInvariant())) },
+                Cells.Team<PartnerRow>("Team", t => t.Record.Team, 180), new Column<PartnerRow> { Title = "Looking for", Width = 560, Left = true, Text = t => t.Needs.Count == 0 ? "–" : string.Join(", ", t.Needs.Select(n => n.ToLowerInvariant())).Replace("draft picks", "picks") },
                 Cells.Written<PartnerRow>("Shopping", "", t => t.Block.Count(a => a.Player == null) is var n && n > 0 ? Words.Some(n, "pick") : "", 110), new Column<PartnerRow> { Title = "Note", Width = 560, Left = true, Text = t => t.Note },
                 Rows.Acts<PartnerRow>(110, t => new[] { Act("Trade with", () => To(t.Record.Team.Id)) }),
             }, teams, t => "wants " + t.Record.Team.Id, (t, _) => To(t.Record.Team.Id)), t => "wants " + t.Record.Team.Id);
@@ -724,20 +724,20 @@ namespace HockeyGM.Game.Gm
             new Column<PartnerRow> { Title = "", Width = 40, By = t => -t.Record.Rank, Text = t => Words.N(t.Record.Rank), Class = _ => "small" }, Cells.Team<PartnerRow>("Team", t => t.Record.Team, 180),
             new Column<PartnerRow> { Title = "Record", Width = 90, Text = t => Words.Record(t.Record) }, Cells.Number<PartnerRow>("PTS", "", t => t.Record.Pts, width: 56, style: "strong"),
             new Column<PartnerRow> { Title = "Goals", Help = "Scored, less let in", Width = 66, By = t => t.Record.Gf - t.Record.Ga, Text = t => Words.Signed(t.Record.Gf - t.Record.Ga), Class = t => Heat.OfGain(t.Record.Gf - t.Record.Ga) },
-            new Column<PartnerRow> { Title = "Goal", Help = "What the owner wants from the season", Width = 230, Left = true, ByName = t => t.Goal, Text = t => t.Goal }, new Column<PartnerRow> { Title = "Now", Help = "Whether they'd rather buy or sell", Width = 74, Left = true, ByName = t => t.Way, Text = t => t.Way, Class = _ => "strong" },
-            new Column<PartnerRow> { Title = "Looking for", Width = 330, Left = true, Text = t => t.Needs.Count == 0 ? "–" : string.Join(", ", t.Needs.Select(n => n.ToLowerInvariant())) },
+            new Column<PartnerRow> { Title = "Goal", Help = "What the owner wants from the season", Width = 256, Left = true, ByName = t => t.Goal, Text = t => t.Goal }, new Column<PartnerRow> { Title = "Now", Help = "Whether they'd rather buy or sell", Width = 74, Left = true, ByName = t => t.Way, Text = t => t.Way, Class = _ => "strong" },
+            new Column<PartnerRow> { Title = "Looking for", Width = 390, Left = true, Text = t => t.Needs.Count == 0 ? "–" : string.Join(", ", t.Needs.Select(n => n.ToLowerInvariant())) },
             new Column<PartnerRow>
             {
-                Title = "On the block", Width = 440, Left = true, By = t => t.Block.Count, Draw = (cell, t) =>
+                Title = "On the block", Width = 400, Left = true, By = t => t.Block.Count, Draw = (cell, t) =>
                 {
                     var players = t.Block.Where(a => a.Player != null).ToList();
                     if (t.Block.Count == 0) cell.Text("Nobody", "small");
-                    foreach (var a in players.Take(3))
+                    foreach (var a in players.Take(2))
                     {
                         cell.Text($"{a.Player!.LastName} {a.Player.Pos}", "cell-plain");
                         cell.Text(Words.N(a.Player.Overall), "block-ovr hot-text " + Heat.Of(a.Player.Overall));
                     }
-                    if (t.Block.Count > Math.Min(3, players.Count)) cell.Text(players.Count == 0 ? Words.Some(t.Block.Count, "pick") : $"and {t.Block.Count - Math.Min(3, players.Count)} more", "small");
+                    if (t.Block.Count > Math.Min(2, players.Count)) cell.Text(players.Count == 0 ? Words.Some(t.Block.Count, "pick") : $"and {t.Block.Count - Math.Min(2, players.Count)} more", "small");
                 },
             },
             Rows.Acts<PartnerRow>(104, t => t.Mine ? new RowAct[0] : new[] { Act("Trade with", () => To(t.Record.Team.Id)) }),

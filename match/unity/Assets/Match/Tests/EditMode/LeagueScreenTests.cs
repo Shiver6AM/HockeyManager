@@ -407,6 +407,51 @@ namespace HockeyGM.Game.Tests
             Assert.That(Order(), Is.EqualTo("Cy Bo al"));
         }
 
+        /// <summary>
+        /// A column short of room takes what the others have to spare, so its words aren't cut short; and a gamepad on a row's button is
+        /// still on it when a column has to go.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ATableMakesRoomForItsWordsAndKeepsTheGamepadsPlace()
+        {
+            var rows = new[] { new Row { Name = "Bo", A = 1 }, new Row { Name = "Al", A = 2 }, new Row { Name = "Cy", A = 3 } };
+            var table = new DataTable<Row>("test " + Guid.NewGuid(), new[]
+            {
+                new Column<Row> { Title = "Style", Width = 40, Left = true, Text = _ => "Contend for the championship" },
+                new Column<Row> { Title = "A", Width = 300, Text = r => r.A.ToString() },
+                new Column<Row> { Title = "Extra", Width = 100, Spare = 1, Text = _ => "–" },
+                Rows.Acts<Row>(60, _ => new[] { new RowAct("Block", () => { }) }),
+            }, rows, r => r.Name, (_, _) => { });
+            var window = ScriptableObject.CreateInstance<UnityEditor.EditorWindow>();
+            try
+            {
+                window.position = new Rect(50, 50, 700, 300);
+                window.ShowPopup();
+                var root = window.rootVisualElement;
+                foreach (var sheet in new[] { "UI/Match", "UI/League" }) root.styleSheets.Add(Resources.Load<StyleSheet>(sheet));
+                root.AddToClassList("gm");
+                table.style.width = 600;
+                root.Add(table);
+                Label Long() => table.Query<Label>().ToList().First(l => l.text.StartsWith("Contend"));
+                float Wants() => Long().MeasureTextSize(Long().text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+                for (var n = 0; n < 200 && !(Long().contentRect.width >= Wants() && Wants() > 60); n++) yield return null;
+                Assert.That(Long().contentRect.width, Is.GreaterThanOrEqualTo(Wants()).And.GreaterThan(60), "the words fit");
+
+                Button Block() => table.Query<Button>(className: "row-act").ToList()[1];
+                var before = Block();
+                before.Focus();
+                Assert.That(root.focusController.focusedElement, Is.SameAs(before));
+                table.style.width = 450;
+                for (var n = 0; n < 200 && Block() == before; n++) yield return null;
+                Assert.That(table.Headings, Has.No.Member("Extra"));
+                Assert.That(root.focusController.focusedElement, Is.SameAs(Block()).And.Not.SameAs(before), "the same button of the same row");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+
         /// <summary>With columns side by side, a step stays in its own unless there's nothing more that way.</summary>
         [Test]
         public void AStepOnALeaguesPageKeepsToItsColumn()

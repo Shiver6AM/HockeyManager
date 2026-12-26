@@ -386,7 +386,7 @@ namespace HockeyGM.Game.Gm
                     new Column<ClassRow> { Title = "+/−", Help = "Places up or down since the last list", Width = 48, Draw = Climbed },
                     new Column<ClassRow> { Title = "Name", Heading = heading, Width = 182, Left = true, Text = r => r.Player.Name },
                     new Column<ClassRow> { Title = "Pos", Width = 40, Left = true, Text = r => r.Player.Pos, Class = _ => "soft" },
-                    new Column<ClassRow> { Title = "League", Width = 74, Left = true, Spare = 1, Text = r => r.LeagueName, Class = _ => "soft" },
+                    new Column<ClassRow> { Title = "League", Width = 74, Left = true, Spare = 1, Text = r => r.LeagueName.Split(' ')[0], Class = _ => "soft" },
                 }, men, r => r.Player.Id, (r, _) => Look(Frame, r.Player.Id, ranked), r => r.Watched);
                 one.Add(table, "");
                 if (At != null) table.Reach(At);
