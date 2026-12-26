@@ -11,44 +11,67 @@ using UnityEngine.UIElements;
 namespace HockeyGM.Game.Gm
 {
     /// <summary>
-    /// Your lines, special units and systems. A spot is chosen on the left; who could play it, and what that would change, is on
-    /// the right, where pressing somebody puts him there.
+    /// Your lines, special units, what the coach has been told and the systems, laid out as on the website. Press a player and then
+    /// where he goes, or drag him there: it's done at once. A line of text over the lines says how a unit goes together, and what a
+    /// swap would change before it's made.
     /// </summary>
     public sealed class LineupScreen : LeaguePage<LineupPage>
     {
-        public static readonly string[] Views = { "Even strength", "Power play", "Other units", "Systems" };
+        public static readonly string[] Views = { "Lines & special teams", "Other situations", "Player placement", "Systems" };
         private static int _view;
 
-        private readonly Spot[] _spots = { new Spot(UnitKind.Line, 0, 0), new Spot(UnitKind.PowerPlay, 0, 0), new Spot(UnitKind.PenaltyKill, 0, 0) };
-        private Spot Spot
+        /// <summary>A card on the page: a spot and who's in it, or somebody who isn't dressed.</summary>
+        private sealed class Place
         {
-            get => _spots[Mathf.Min(_view, 2)];
-            set => _spots[Mathf.Min(_view, 2)] = value;
+            public Spot? At;
+            public string? Id;
+            public Button Card = null!;
+            public string Name => Card.name;
         }
-        /// <summary>Who's being thought about for it; and whether a gamepad is on the list of who could take it.</summary>
-        private string? _maybe;
-        private bool _choosing;
+
+        private readonly List<Place> _places = new List<Place>();
+        /// <summary>Who has been picked up, and the card that's pointed at or that a gamepad is on.</summary>
+        private Place? _picked, _on;
+        /// <summary>The card the mouse went down on, where, and whether he's being dragged from it.</summary>
+        private Place? _held;
+        private Vector2 _from;
+        private bool _drags;
+        /// <summary>Changed lines the league hasn't taken yet, or won't take as they are: two men hurt at once are replaced one after the other.</summary>
+        private Lines? _draft;
+        private Task? _saving;
         /// <summary>The lines as they were before each change made here.</summary>
         private readonly List<Lines> _before = new List<Lines>();
-        private VisualElement? _side, _about;
-        private DataTable<LineupMan>? _who;
+        private VisualElement? _about;
+        private DataTable<LineupMan>? _table;
+
+        private Lines Now => _draft ?? Data.Lines;
+        private bool Refused => _draft != null && _saving is { IsFaulted: true };
+        private bool OnLines => _view < 2;
 
         public override string Title => "Lineup";
         public override string Tab => "Lineup";
         public override bool Turns => true;
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
-        public override string Press => _view == 3 ? "Play it this way" : _choosing ? "Put him there" : "Swap";
-        public override string? Within => _choosing && _view < 3 ? "Back to the lines" : null;
-        public override bool Sorts => _view < 3;
-        public override void Sort(int by) => _who?.SortNext(by);
-        public override string? Option => _view switch { 0 => "Tell the coach", 1 => "Formation", 2 => "Fill the best", _ => "Coach's picks" };
+        public override string Press => _view switch { 3 => "Play it this way", 2 => "Open", _ => _picked == null ? "Pick him up" : "Put him here" };
+        public override string? Within => OnLines && _picked != null ? "Put him down" : null;
+        public override bool Sorts => _view == 2;
+        public override void Sort(int by) => _table?.SortNext(by);
+        public override string? Option => _view == 3 ? "Coach's picks" : OnLines && Data?.Man(_on?.Id) != null ? "Stats and skills" : null;
 
         protected override Task<LineupPage> Read(ILeague league) => league.Lineup();
+
+        internal override void Take(Task asked)
+        {
+            var was = Data?.Lines;
+            base.Take(asked);
+            // (The lines have been changed some other way since: what was refused no longer matters.)
+            if (Refused && was != null && !LineupPage.Same(was, Data!.Lines)) _draft = null;
+        }
 
         public void Show(int view)
         {
             if (view == _view) return;
-            (_view, At, Scroll, _maybe, _choosing) = (view, null, Vector2.zero, null, false);
+            (_view, At, Scroll, _picked, _on) = (view, null, Vector2.zero, null, null);
             Frame.Reframe();
         }
 
@@ -60,8 +83,11 @@ namespace HockeyGM.Game.Gm
                 yield return (Words.Record(r), $"{Words.Place(r.DivisionRank)} in the {r.Team.Division}", false);
                 yield return ("Set by", Data.Coach ? "your coach" : "you", false);
                 if (Data.Trouble != null) yield return (Data.Trouble, "", true);
-                else if (_view == 1 && Data.Numbers.PpPct is double pp) yield return (Percent(pp), $"{Words.Place(Data.Numbers.PpRank)} in the league", false);
-                else if (_view == 2 && Data.Numbers.PkPct is double pk) yield return (Percent(pk), $"killed, {Words.Place(Data.Numbers.PkRank)} in the league", false);
+                else if (OnLines)
+                {
+                    if (Data.Numbers.PpPct is double pp) yield return (Percent(pp), $"power play, {Words.Place(Data.Numbers.PpRank)}", false);
+                    if (Data.Numbers.PkPct is double pk) yield return (Percent(pk), $"penalty kill, {Words.Place(Data.Numbers.PkRank)}", false);
+                }
             }
         }
 
@@ -69,212 +95,426 @@ namespace HockeyGM.Game.Gm
 
         internal override void Draw(VisualElement into)
         {
-            var page = into.Box("two-sheets lineup");
-            var sheet = page.Box("roster");
+            var sheet = into.Box("two-sheets").Box("roster lineup");
             var bar = sheet.Views(Views, _view, Show);
-            if (_view != 1) bar.Option(Option!, Opt);
-            else bar.Option(Device.Pad ? Now(2).Name : $"Formation: {Now(2).Name}", Opt);
-            _side = page.Box("roster side-sheet pad");
-            if (_view == 3)
+            _places.Clear();
+            if (_view == 2) Placements(sheet);
+            else if (_view == 3)
             {
-                Systems(sheet);
-                IceTime(_side);
-                return;
+                bar.Option(Option!, Opt);
+                Ways(sheet);
             }
-            if (_view == 0) Even(sheet);
-            else if (_view == 1) PowerPlay(sheet);
-            else Others(sheet);
-            Beside();
+            else if (Now.Forwards.Count < 4 || Now.Defense.Count < 3 || Now.Goalies.Count < 2) sheet.Text("No lines yet: they're set once the roster is built.", "dim");
+            else
+            {
+                Over(sheet);
+                Scratches(sheet);
+                if (_view == 0) Main(sheet);
+                else Others(sheet);
+                // (The page has been drawn again: the same cards, if the same men are on them.)
+                Place? Again(Place? x) => x == null ? null : _places.Find(p => p.Name == x.Name && p.Id == x.Id);
+                (_picked, _on, _held) = (Again(_picked), Again(_on), null);
+                Mark();
+            }
         }
 
-        private SystemChoice Now(int group) => Data.Systems[group].Choices.Find(c => c.On)!;
+        // ------------------------------------------------------------------ over the lines
 
-        // ------------------------------------------------------------------ the units
+        private void Over(VisualElement sheet)
+        {
+            var row = sheet.Box("lines-bar");
+            row.Press($"Assistant coach manages my lines: {(Data.Coach ? "on" : "off")}", () =>
+            {
+                var was = Data.Lines;
+                if (Data.Coach) Frame.Do(Frame.League.SetLines(was));
+                else Frame.Do(Frame.League.CoachSetsLines(), () => Changed(was));
+            }, "solid").name = "coach";
+            row.Press(_view == 0 ? "Auto-fill best lineup" : "Auto-fill these units", () =>
+            {
+                var was = Data.Lines;
+                Frame.Do(_view == 0 ? Frame.League.FillInLines() : Frame.League.FillInUnits(), () => Changed(was));
+            }, "solid").name = "best";
+            var undo = row.Press("Undo", Undo, "solid");
+            undo.name = "undo";
+            undo.SetEnabled(_draft != null || _before.Count > 0);
+            row.Text(Data.Coach ? "Rebuilt before every game: injured players out, returning players back in. Moving anybody turns this off."
+                : "You're setting the lines. Injured players are still swapped out, but returning ones stay scratched until you put them back in.", "lines-note");
+            void Changed(Lines was)
+            {
+                _draft = null;
+                _before.Add(was);
+            }
+            if (Refused) sheet.Text($"Not used yet: {_saving!.Exception!.GetBaseException().Message}. Make the other change it needs, or undo this one.", "lines-warn");
+            if (Data.SittingOut.Count > 0)
+                sheet.Text("Better players are sitting out: " + string.Join("; ", Data.SittingOut.Select(x => $"{x.Out.Player.Name} ({Words.N(x.Out.Player.Overall)}) is scratched while {x.In.Player.Name} ({Words.N(x.In.Player.Overall)}) dresses")) + ".", "lines-warn");
+            var hurt = Data.Men.Where(m => m.Player.Injury != null && LineupPage.Where(Now, m.Player.Id, UnitKind.Line) != null).Select(m => m.Player.Name).ToList();
+            if (hurt.Count > 0) sheet.Text($"Injured and in the lineup: {string.Join(", ", hurt)}. They'll be swapped for your best healthy scratch at game time.", "lines-warn");
+            _about = sheet.Box("lines-about");
+        }
+
+        /// <summary>One line about the card that's pointed at: how his line goes together, or what putting whoever is picked up there would change.</summary>
+        private void About()
+        {
+            var box = _about!;
+            box.Clear();
+            void Points(string what, double by)
+            {
+                box.Text(what, "about-what");
+                box.Text(Words.Gain(by), "strong " + Heat.OfPoints(by));
+            }
+            if (_picked != null && _on != null && Going(_picked, _on) is { } go)
+            {
+                var (now, next) = (Now, LineupPage.Move(Now, go.From, go.To, go.Id));
+                var other = Data.Man(LineupPage.At(now, go.To));
+                box.Text(go.From == null ? $"{Data.Man(go.Id)!.Player.Name} in for {other?.Player.Name ?? "nobody"}" : $"{Data.Man(go.Id)!.Player.Name} for {other?.Player.Name ?? "nobody"}", "strong");
+                var units = new List<Spot> { go.To };
+                if (go.From is { } f && f.Dresses == go.To.Dresses && (f.Kind, f.Unit) != (go.To.Kind, go.To.Unit)) units.Add(f);
+                foreach (var u in units.Where(u => u.Kind != UnitKind.Goalie && u.Kind != UnitKind.Shootout))
+                {
+                    if (u.Kind <= UnitKind.Pair)
+                    {
+                        box.Text($"{Words.First(Unit(u))}: overall", "about-what");
+                        box.Tag(Data.Overall(now, u.Kind, u.Unit));
+                        box.Add(new Turned(), "turned");
+                        box.Tag(Data.Overall(next, u.Kind, u.Unit));
+                    }
+                    var (a, b) = u.Kind <= UnitKind.Pair ? (Data.Together(now, u.Kind, u.Unit)?.Total ?? 0, Data.Together(next, u.Kind, u.Unit)?.Total ?? 0) : (Data.Suits(now, u.Kind, u.Unit), Data.Suits(next, u.Kind, u.Unit));
+                    Points(u.Kind <= UnitKind.Pair ? "chemistry" : $"{Words.First(Unit(u))}, the whole unit", a);
+                    box.Add(new Turned(), "turned");
+                    box.Text(Words.Gain(b), "strong " + Heat.OfPoints(b));
+                }
+                return;
+            }
+            if (Data.Man(_on?.Id) is not { } m)
+            {
+                box.Text(Device.Pad ? "Pick a player up, then put him where he goes." : "Press a player, then where he goes, or drag him there. It's done at once. The i on a card has his stats and situational skills.", "soft");
+                return;
+            }
+            var p = m.Player;
+            box.Text(p.Name, "strong");
+            if (_on!.At is not { } spot || spot.Kind == UnitKind.Goalie) box.Text($"{p.Positions}, {Words.N(p.Age)}, {p.Archetype.ToLowerInvariant()}. {(p.Projection == "" ? "" : Words.First(p.Projection) + ".")}", "about-what");
+            else if (spot.Kind <= UnitKind.Pair)
+            {
+                if (Off(m, spot) is { } off) box.Text(off, "about-what warn");
+                if (Data.Together(Now, spot.Kind, spot.Unit) is not { } t) return;
+                var games = Data.GamesTogether(Now, spot.Kind, spot.Unit);
+                Points($"{Words.First(Unit(spot))}'s chemistry", t.Total);
+                Points("how their styles go together", t.Style);
+                Points(games < 0.5 ? "not played together yet" : $"{Words.Some(games, "game")} together", t.Familiarity);
+                box.Text("(lines gel over about 15)", "about-what soft");
+            }
+            else
+            {
+                box.Text($"{Label(spot)}: skill", "about-what");
+                box.Tag(Data.Skill(m, spot));
+                if (Data.Fit(m, spot) is double fit) Points("rating points for him there", fit);
+                box.Text(Words.RoleHelp[(int)Data.Slots(spot.Kind)![spot.At].Role] + "." + (Better(m, spot) is { } job ? $" The {job} suits him better." : ""), "about-what soft");
+            }
+        }
+
+        /// <summary>What's wrong with him there, if he isn't at home in it.</summary>
+        private static string? Off(LineupMan m, Spot spot)
+        {
+            var plays = m.Player.Positions.Split('/');
+            if (spot.Kind == UnitKind.Pair) return plays.Contains("D") ? null : "a forward playing defense, which costs him a lot";
+            if (spot.Kind != UnitKind.Line) return null;
+            var want = LineupPage.Wings[spot.At];
+            return plays.Contains(want) ? null : m.Player.Pos == "D" ? "a defenseman playing forward, which costs him a lot" : $"out of position at {Words.Position(want)}, which costs him a little";
+        }
+
+        // ------------------------------------------------------------------ the cards
 
         private static string Id(Spot s) => $"spot {s.Kind} {s.Unit} {s.At}";
 
-        /// <summary>A place on a unit, to press.</summary>
-        private Button Cell(VisualElement row, Spot spot, string classes)
+        /// <summary>A card, to press or drag.</summary>
+        private Button Card(VisualElement into, Spot? at, string? id, string classes)
         {
-            var cell = row.Press("", () => Pressed(spot), "spot " + classes + (spot.Equals(Spot) ? " chosen first" : ""));
-            cell.name = Id(spot);
-            cell.RegisterCallback<FocusInEvent>(_ =>
+            var x = new Place { At = at, Id = Data.Man(id) == null ? null : id };
+            var card = x.Card = into.Press("", () => Pressed(x), "spot " + classes);
+            card.name = at is { } s ? Id(s) : "bench " + id;
+            _places.Add(x);
+            card.RegisterCallback<FocusInEvent>(_ => On(x));
+            card.RegisterCallback<PointerEnterEvent>(_ =>
             {
-                if (!Device.Pad) return;
-                _choosing = false;
-                Choose(spot);
+                if (!Device.Pad && !_drags) On(x);
             });
-            return cell;
+            // (Before the button sees them: it keeps them to itself.)
+            card.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button == 0 && x.Id != null) (_held, _from, _drags) = (x, e.position, false);
+            }, TrickleDown.TrickleDown);
+            card.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (_held != x || (e.pressedButtons & 1) == 0) return;
+                if (!_drags && ((Vector2)e.position - _from).sqrMagnitude < 144) return;
+                if (!_drags)
+                {
+                    (_drags, _picked) = (true, x);
+                    Mark();
+                }
+                if (Under(e.position) is { } over && over != _on) On(over);
+            }, TrickleDown.TrickleDown);
+            card.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (_held != x) return;
+                var (dragged, over) = (_drags, Under(e.position));
+                (_held, _drags) = (null, false);
+                if (!dragged || over == x) return;
+                _picked = null;
+                // (Once the button is done with the press.)
+                if (over != null && Going(x, over) is { } go) Frame.Root.schedule.Execute(() => Go(go));
+                else Mark();
+            }, TrickleDown.TrickleDown);
+            return card;
         }
 
-        private void Choose(Spot spot)
+        private Place? Under(Vector2 at)
         {
-            if (spot.Equals(Spot) && _maybe == null) return;
-            (Spot, _maybe) = (spot, null);
-            Frame.Root.Query<Button>(className: "spot").ForEach(b => b.EnableInClassList("chosen", b.name == Id(spot)));
-            Beside();
+            var e = _about?.panel?.Pick(at);
+            while (e != null && !e.ClassListContains("spot")) e = e.parent;
+            return e == null ? null : _places.Find(p => p.Card == e);
         }
 
-        private void Pressed(Spot spot)
+        private void On(Place x)
         {
-            Choose(spot);
-            // A gamepad goes to the best man who isn't there already.
-            if (Device.Pad && _who != null && _who.Shown.FirstOrDefault(m => m.Player.Id != LineupPage.At(Data.Lines, spot)) is { } best) _who.Q<Button>(best.Player.Id)?.Focus();
+            foreach (var p in _places) p.Card.EnableInClassList("over", _picked != null && p == x && p != _picked);
+            _on = x;
+            About();
+        }
+
+        /// <summary>
+        /// The move that takes one to the other's place, if it can be made. Either way round: a man and then his spot, or a spot
+        /// and then who should have it.
+        /// </summary>
+        private (Spot? From, Spot To, string Id)? Going(Place one, Place two)
+        {
+            if (one.Id != null && two.At is { } to && Data.Can(one.At, one.Id, to)) return (one.At, to, one.Id);
+            if (two.Id != null && one.At is { } back && Data.Can(two.At, two.Id, back)) return (two.At, back, two.Id);
+            return null;
+        }
+
+        private void Pressed(Place x)
+        {
+            if (_picked == x) _picked = null;
+            else if (_picked != null && Going(_picked, x) is { } go)
+            {
+                Go(go);
+                return;
+            }
+            else _picked = x.Id == null ? null : x;
+            Mark();
+        }
+
+        private void Mark()
+        {
+            foreach (var p in _places)
+            {
+                p.Card.EnableInClassList("chosen", p == _picked);
+                p.Card.EnableInClassList("can", _picked != null && p != _picked && Going(_picked, p) != null);
+                p.Card.RemoveFromClassList("over");
+            }
+            About();
         }
 
         public override void Out()
         {
-            _choosing = false;
-            Frame.Root.Q<Button>(Id(Spot))?.Focus();
+            _picked = null;
+            Mark();
         }
 
-        private void Even(VisualElement sheet)
+        private void Go((Spot? From, Spot To, string Id) go)
         {
-            void Head(params string[] names)
+            var (next, was, coach) = (LineupPage.Move(Now, go.From, go.To, go.Id), Data.Lines, Data.Coach);
+            (_picked, _draft) = (null, next);
+            Frame.Root.Q<Button>(Id(go.To))?.Focus();
+            _saving = Frame.League.SetLines(next);
+            Frame.Do(_saving, () =>
             {
-                var head = sheet.Box("unit-head");
-                head.Text("Chemistry", "unit-kind");
-                foreach (var n in names) head.Text(n, "unit-name");
-            }
-            Head("Left wing", "Center", "Right wing");
-            for (var i = 0; i < 4; i++)
-            {
-                var row = Unit(sheet, UnitKind.Line, i, $"Line {i + 1}");
-                for (var k = 0; k < 3; k++) Man(row, new Spot(UnitKind.Line, i, k));
-            }
-            Head("Left defense", "Right defense", "Goalies");
-            for (var i = 0; i < 3; i++)
-            {
-                var row = Unit(sheet, UnitKind.Pair, i, $"Pair {i + 1}");
-                for (var k = 0; k < 2; k++) Man(row, new Spot(UnitKind.Pair, i, k));
-                if (i < 2) Man(row, new Spot(UnitKind.Goalie, 0, i));
-                else Sitting(row.Box("spot-none"));
-            }
+                Data.Lines = next;
+                if (_draft == next) _draft = null;
+                _before.Add(was);
+                if (coach) Frame.Say("You set the lines from now on. Your coach only fills in for the injured.");
+            });
+            Frame.Redraw();
         }
 
-        /// <summary>A line or a pair: how it goes together.</summary>
-        private VisualElement Unit(VisualElement sheet, UnitKind kind, int unit, string name)
+        private void Undo()
         {
-            var row = sheet.Box("unit");
-            var chem = row.Box("unit-chem");
-            var games = Data.GamesTogether(Data.Lines, kind, unit);
-            var words = chem.Box("unit-words");
-            words.Text(name, "strong");
-            words.Text(Words.N(games), "unit-games");
-            chem.tooltip = $"{Words.Some(games, "game")} together of late";
-            var together = Data.Together(Data.Lines, kind, unit);
-            chem.Text(together is { } t ? Words.Gain(t.Total) : "–", "unit-total " + Heat.OfPoints(together?.Total ?? 0));
-            chem.Box("bar").Box("unit-fill").style.width = Length.Percent(Mathf.Clamp01((float)(games / Chemistry.FamiliarGames)) * 100);
-            return row;
+            if (_draft != null)
+            {
+                _draft = null;
+                Frame.Redraw();
+                return;
+            }
+            if (_before.Count == 0) return;
+            var to = _before[^1];
+            Frame.Do(Frame.League.SetLines(to), () => _before.Remove(to));
         }
 
-        private void Man(VisualElement row, Spot spot)
+        public override void Opt()
         {
-            var cell = Cell(row, spot, "wide");
-            if (Data.Man(LineupPage.At(Data.Lines, spot)) is not { } m)
+            if (_view == 3) Frame.Do(Frame.League.CoachPicksSystems());
+            else if (OnLines && Data.Man(_on?.Id) is { } m) Peek(m.Player);
+        }
+
+        /// <summary>His name on a card, and the way to his stats and skills with a mouse. (A gamepad has X.)</summary>
+        private void Name(VisualElement card, LineupMan m, string? stats)
+        {
+            var top = card.Box("spot-line");
+            var p = m.Player;
+            top.Text(stats == null ? p.LastName : $"{p.FirstName.Substring(0, Math.Min(1, p.FirstName.Length))}. {p.LastName}", "spot-name");
+            if (stats != null) top.Text(p.Injury != null ? Words.Out(p) : stats, "spot-text" + (p.Injury != null ? " warn" : ""));
+            if (Device.Pad) return;
+            var more = top.Box("spot-more");
+            more.Acts(new[] { new RowAct("i", () => Peek(p)) { Help = "Stats and situational skills" } });
+            more.Q<Button>().focusable = false;
+        }
+
+        /// <summary>What he is: rating, position, age and potential.</summary>
+        private void What(VisualElement card, LineupMan m, double rating, bool off, bool age = true)
+        {
+            var (p, line) = (m.Player, card.Box("spot-line"));
+            line.Tag(rating);
+            line.Moved(p.Change);
+            line.Text(age ? p.Positions : p.Pos, "spot-bit" + (off ? " warn" : ""));
+            if (age) line.Text(Words.N(p.Age), "spot-bit");
+            if (p.Grade != "") line.Pot(p.Grade);
+            if (m.Placed != null || m.PlacedAt != null) line.Text("Placed", "spot-told");
+        }
+
+        /// <summary>A man on a line, in goal or sitting out.</summary>
+        private void Man(VisualElement row, Spot? at, string? id)
+        {
+            var card = Card(row, at, id, at == null ? "bench" : at.Value.Equals(default) ? "wide first" : "wide");
+            if (Data.Man(id) is not { } m)
             {
-                cell.Text("Nobody", "soft");
+                card.Text("Empty", "soft");
                 return;
             }
             var p = m.Player;
-            var face = cell.Box("spot-face");
-            var rated = Data.Skill(m, spot);
-            face.Text(Words.N(rated), $"tag spot-tag {Heat.Of(rated)}");
-            var words = cell.Box("spot-words");
-            var top = words.Box("spot-line");
-            top.Text(p.Name.Length > 14 ? $"{p.FirstName[0]}. {p.LastName}" : p.Name, "spot-name");
-            top.Moved(p.Change);
-            if (p.Injury != null) words.Text(Words.Out(p), "spot-text warn");
-            else words.Text($"{p.Positions}, {Words.N(p.Age)}, {Words.Style(p).ToLowerInvariant()}", "spot-text");
-            var foot = words.Box("spot-line");
-            foot.Text(p.Goalie ? p.GoalieStats is { } g ? $"{Words.Pct(g.SavePct)} save" : "Hasn't played" : $"{Words.N(p.Skater?.G ?? 0)} G, {Words.N(p.Skater?.A ?? 0)} A", "spot-text");
-            foot.Box("apart");
-            if (m.Placed != null || m.PlacedAt != null) foot.Add(new Label("Told") { tooltip = "The coach has been told: " + Told(m).ToLowerInvariant() }, "spot-told");
-            if (p.Grade != "") foot.Pot(p.Grade);
+            card.EnableInClassList("hurt", p.Injury != null);
+            Name(card, m, p.Goalie ? p.GoalieStats is { } g ? $"{Words.N(g.W)} W" : "" : $"{Words.N(p.Skater?.G ?? 0)} G, {Words.N(p.Skater?.A ?? 0)} A");
+            What(card, m, at is { } s ? Data.Skill(m, s) : p.Overall, at is { } spot && Off(m, spot) != null);
         }
 
-        private void Sitting(VisualElement into)
+        private void Scratches(VisualElement sheet)
         {
-            var out23 = Data.Men.Where(m => LineupPage.Where(Data.Lines, m.Player.Id, UnitKind.Line) == null).ToList();
-            into.Text(out23.Count == 0 ? "Everybody is dressed" : "Not dressed", "strong small");
-            foreach (var m in out23.Take(3))
+            var bench = Data.Men.Where(m => LineupPage.Where(Now, m.Player.Id, UnitKind.Line) == null).OrderBy(m => m.Player.Injury != null).ToList();
+            var box = Section(sheet, $"Scratches ({bench.Count})", bench.Count == 0 ? "Everyone is dressed." : "Put one on a line to dress him. Injured players sit until they're back.");
+            var row = box.Box("bench-row");
+            foreach (var m in bench) Man(row, null, m.Player.Id);
+        }
+
+        /// <summary>A part of the page, with its name and a few words about it.</summary>
+        private static VisualElement Section(VisualElement into, string title, string note, string classes = "")
+        {
+            var box = into.Box("lines-part " + classes);
+            var head = box.Box("lines-head");
+            head.Text(title, "lines-title");
+            head.Text(note, "lines-note");
+            return box;
+        }
+
+        private void Main(VisualElement sheet)
+        {
+            var two = sheet.Box("lines-two");
+            var forwards = Section(two, "Forward lines", "A playmaker, a finisher and a net-front or forechecking presence mesh best.", "most");
+            Head(forwards, "Left wing", "Center", "Right wing");
+            for (var i = 0; i < 4; i++) Row(forwards, UnitKind.Line, i, $"L{i + 1}", 3);
+            var rest = Section(two, "Defense & goalies", "The backup starts about 1 game in 8, and most second nights.");
+            Head(rest, "Left defense", "Right defense");
+            for (var i = 0; i < 3; i++) Row(rest, UnitKind.Pair, i, $"D{i + 1}", 2);
+            Head(rest, "Starter", "Backup");
+            Row(rest, UnitKind.Goalie, 0, "G", 2);
+
+            two = sheet.Box("lines-two");
+            var way = Data.Systems[2].Choices.Find(c => c.On)!;
+            var pp = Section(two, $"Power play: {way.Name}", "PP1 takes the first 70 seconds or so.");
+            pp.Q(className: "lines-head").Press("Next formation", () =>
             {
-                var row = into.Box("spot-line");
-                row.Text(m.Player.Name, "spot-text");
-                row.Box("apart");
-                if (m.Player.Injury != null) row.Text(Words.Out(m.Player), "spot-text warn");
-                else row.Text($"{m.Player.Pos}, {Words.N(m.Player.Overall)}", "spot-text");
-            }
-            if (out23.Count > 3) into.Text($"and {out23.Count - 3} more", "unit-games");
+                var all = Data.Systems[2].Choices;
+                Frame.Do(Frame.League.SetSystem("pp", all[(all.IndexOf(way) + 1) % all.Count].Id));
+            }, "solid").name = "formation";
+            for (var i = 0; i < 2; i++) Special(pp, UnitKind.PowerPlay, i, $"PP{i + 1}");
+            var pk = Section(two, "Penalty kill", "Two forwards, then two defensemen. PK1 takes the first 60 seconds or so.");
+            for (var i = 0; i < 2; i++) Special(pk, UnitKind.PenaltyKill, i, $"PK{i + 1}");
         }
 
-        private void PowerPlay(VisualElement sheet)
+        private static void Head(VisualElement part, params string[] names)
         {
-            for (var i = 0; i < 2; i++)
+            var head = part.Box("unit-head");
+            head.Box("unit-name");
+            foreach (var n in names) head.Text(n, "unit-spot");
+            head.Text(names[0] == "Starter" ? "" : "Chemistry", "unit-chem");
+        }
+
+        /// <summary>A line or a pair, and how it goes together.</summary>
+        private void Row(VisualElement part, UnitKind kind, int unit, string name, int men)
+        {
+            var row = part.Box("unit");
+            row.Text(name, "unit-name");
+            for (var k = 0; k < men; k++)
             {
-                var head = sheet.Box("pp-head");
-                head.Text($"Unit {i + 1}", "pp-title");
-                head.Text(i == 0 ? "plays the first 70 seconds" : "the rest of it", "pp-soft");
-                head.Box("apart");
-                head.Text("Whole unit", "pp-soft");
-                var all = Data.Suits(Data.Lines, UnitKind.PowerPlay, i);
-                head.Text(Words.Gain(all), "pp-all " + Heat.OfPoints(all));
-                var row = sheet.Box("pp-unit");
-                for (var k = 0; k < 5; k++)
-                {
-                    var spot = new Spot(UnitKind.PowerPlay, i, k);
-                    var cell = Cell(row, spot, "tall");
-                    cell.Text(Label(spot), "strong");
-                    if (Data.Man(LineupPage.At(Data.Lines, spot)) is not { } m) continue;
-                    cell.Text(m.Player.Name, "pp-name");
-                    var line = cell.Box("pp-line");
-                    line.Text($"{m.Player.Positions}, ", "spot-text");
-                    line.Text(Words.N(m.Player.Overall), "strong " + Heat.Of(m.Player.Overall));
-                    line.Moved(m.Player.Change);
-                    var fit = Data.Fit(m, spot) ?? 0;
-                    cell.Text(Words.Gain(fit), "pp-fit " + Heat.OfPoints(fit));
-                }
+                var spot = new Spot(kind, unit, k);
+                Man(row, spot, LineupPage.At(Now, spot));
             }
+            var chem = row.Box("unit-chem");
+            if (kind == UnitKind.Goalie) return;
+            var (games, together) = (Data.GamesTogether(Now, kind, unit), Data.Together(Now, kind, unit));
+            chem.Text(together is { } t ? Words.Gain(t.Total) : "–", "unit-total " + Heat.OfPoints(together?.Total ?? 0));
+            chem.Text(Words.Some(games, "game"), "unit-games");
         }
-
-        private static readonly (UnitKind Kind, int Unit, string Name, string Note)[] Rows =
-        {
-            (UnitKind.PenaltyKill, 0, "Short-handed 1", "the first minute"), (UnitKind.PenaltyKill, 1, "Short-handed 2", ""), (UnitKind.FourOnFour, 0, "4 on 4, unit 1", ""), (UnitKind.FourOnFour, 1, "4 on 4, unit 2", ""),
-            (UnitKind.Overtime, 0, "Overtime 1", "3 on 3"), (UnitKind.Overtime, 1, "Overtime 2", ""), (UnitKind.Overtime, 2, "Overtime 3", ""), (UnitKind.PowerPlayFour, 0, "4 on 3 power play", ""),
-            (UnitKind.KillingThree, 0, "Killing with 3", "5 on 3, and 4 on 3"), (UnitKind.ExtraAttacker, 0, "Goalie pulled", "an extra attacker"), (UnitKind.Shootout, 0, "Shootout", "his skill at it"),
-        };
 
         private void Others(VisualElement sheet)
         {
-            foreach (var (kind, unit, name, note) in Rows)
+            VisualElement Two() => sheet.Box("lines-two");
+            var two = Two();
+            var box = Section(two, "4-on-4", "Coincidental minors. The units take turns.");
+            for (var i = 0; i < 2; i++) Special(box, UnitKind.FourOnFour, i, $"U{i + 1}");
+            box = Section(two, "3-on-3 overtime", "In the regular season. The units take turns: speed and hands win here.");
+            for (var i = 0; i < 3; i++) Special(box, UnitKind.Overtime, i, $"U{i + 1}");
+            two = Two();
+            Special(Section(two, "4-on-3 power play", "Four skaters against three: a 5-on-3 late, or a penalty in overtime."), UnitKind.PowerPlayFour, 0, "PP");
+            Special(Section(two, "3-man penalty kill", "Two men down, 5-on-3 or 4-on-3."), UnitKind.KillingThree, 0, "PK");
+            two = Two();
+            Special(Section(two, "Extra attacker (goalie pulled)", "Six skaters when you pull the goalie late, the most important first."), UnitKind.ExtraAttacker, 0, "6v5");
+            Special(Section(two, "Shootout order", "After five, everyone else by shootout skill."), UnitKind.Shootout, 0, "SO");
+        }
+
+        /// <summary>A special unit: what each spot is and what it does for the man in it, and what they all do for the unit.</summary>
+        private void Special(VisualElement part, UnitKind kind, int unit, string name)
+        {
+            var row = part.Box("unit");
+            var head = row.Box("unit-name");
+            head.Text(name, "unit-short");
+            var men = LineupPage.Unit(Now, kind, unit);
+            if (men == null)
             {
-                var row = sheet.Box("other");
-                var words = row.Box("other-words");
-                words.Text(name, "strong");
-                if (note != "") words.Text(note, "unit-games");
-                var men = LineupPage.Unit(Data.Lines, kind, unit);
-                if (men == null)
+                row.Text("Your coach picks these on game day.", "soft");
+                return;
+            }
+            if (kind != UnitKind.Shootout)
+            {
+                var all = Data.Suits(Now, kind, unit);
+                head.Text(Words.Gain(all), "unit-all " + Heat.OfPoints(all));
+            }
+            for (var k = 0; k < men.Count; k++)
+            {
+                var spot = new Spot(kind, unit, k);
+                var card = Card(row, spot, men[k], "short");
+                var top = card.Box("spot-line");
+                top.Text(Label(spot), "spot-job");
+                if (Data.Man(men[k]) is not { } m)
                 {
-                    row.Text("Your coach picks these on game day.", "spot-text");
+                    card.Text("Empty", "soft");
                     continue;
                 }
-                for (var k = 0; k < men.Count; k++)
-                {
-                    var spot = new Spot(kind, unit, k);
-                    var cell = Cell(row, spot, "short");
-                    if (Data.Man(men[k]) is not { } m)
-                    {
-                        cell.Text("Nobody", "soft");
-                        continue;
-                    }
-                    var top = cell.Box("spot-line");
-                    top.Text(m.Player.LastName, "other-name");
-                    if (kind == UnitKind.Shootout) top.Text(Words.N(Data.Skill(m, spot)), "other-fit " + Heat.Of(Data.Skill(m, spot)));
-                    else if (Data.Fit(m, spot) is double fit) top.Text(Words.Gain(fit), "other-fit " + Heat.OfPoints(fit));
-                    cell.Text($"{Label(spot)}, {m.Player.Pos}", "other-text");
-                }
+                if (kind == UnitKind.Shootout) top.Text(Words.N(Data.Skill(m, spot)), "spot-fit " + Heat.Of(Data.Skill(m, spot)));
+                else if (Data.Fit(m, spot) is double fit) top.Text(Words.Gain(fit), "spot-fit " + Heat.OfPoints(fit));
+                card.EnableInClassList("hurt", m.Player.Injury != null || LineupPage.Where(Now, men[k], UnitKind.Line) == null || men.IndexOf(men[k]) != k);
+                Name(card, m, null);
+                What(card, m, m.Player.Overall, false, men.Count < 5);
             }
-            sheet.Text("Your backup starts about one game in eight, and the second night of two in a row.", "dim");
         }
 
         /// <summary>What a spot is called.</summary>
@@ -291,162 +531,12 @@ namespace HockeyGM.Game.Gm
             UnitKind.Overtime => $"overtime {s.Unit + 1}", UnitKind.PowerPlayFour => "the 4 on 3", UnitKind.KillingThree => "killing with 3", UnitKind.ExtraAttacker => "goalie pulled", _ => "the shootout",
         };
 
-        // ------------------------------------------------------------------ who could play there
-
-        private void Beside()
-        {
-            var (side, spot) = (_side!, Spot);
-            side.Clear();
-            var here = Data.Man(LineupPage.At(Data.Lines, spot));
-            var special = !spot.Dresses;
-            var what = Label(spot).ToLowerInvariant();
-            side.Text(spot.Kind == UnitKind.Goalie ? spot.At == 0 ? "Who starts in goal?" : "Who's the backup?" : spot.Kind == UnitKind.Shootout ? $"Who {what}?" : $"Who plays {what} {(spot.Kind is UnitKind.KillingThree or UnitKind.ExtraAttacker ? "with the " + (spot.Kind == UnitKind.KillingThree ? "three killing" : "goalie pulled") : $"{(spot.Kind == UnitKind.Overtime ? "in" : "on")} {(spot.Kind == UnitKind.PenaltyKill ? "penalty " : "")}{Unit(spot)}")}?", "side-title");
-            side.Text(here == null ? "Nobody is there now." : special && Better(here, spot) is { } job ? $"{here.Player.Name} does. The {job} suits him better." : $"{here.Player.Name} {(special ? "does" : "is there now")}. The best come first.", "who-text");
-
-            var men = Data.For(Data.Lines, spot);
-            if (spot.Kind is UnitKind.Line or UnitKind.Pair)
-            {
-                // Forwards for the lines and defensemen for the pairs, unless there aren't enough of them.
-                bool Suits(LineupMan m) => m == here || (spot.Kind == UnitKind.Pair ? m.Player.Positions.Split('/').Contains("D") : m.Player.Positions.Split('/').Any(x => x != "D"));
-                if (men.Count(m => m.Ready && Suits(m)) >= (spot.Kind == UnitKind.Pair ? 6 : 12)) men = men.Where(Suits).ToList();
-            }
-            string Now(LineupMan m) => m.Player.Injury != null ? m.Player.DayToDay ? "Day to day" : $"{Words.Some(m.Player.DaysOut, "day")}" : LineupPage.Where(Data.Lines, m.Player.Id, spot.Kind) is { } at ? Words.First(Unit(at)) : special ? "" : "Sitting out";
-            var columns = new List<Column<LineupMan>> { Named(special ? 120 : 188) };
-            if (!special) columns.Add(new Column<LineupMan> { Title = "Pos", Help = "Every position he plays, his best first", Width = 88, Left = true, Text = m => m.Player.Positions });
-            else columns.Add(new Column<LineupMan> { Title = "Pos", Width = 44, Left = true, Text = m => m.Player.Pos });
-            if (!special) columns.Add(Cells.Age<LineupMan>(m => m.Player));
-            else columns.Add(Cells.Overall<LineupMan>(m => m.Player));
-            columns.Add(new Column<LineupMan>
-            {
-                Title = special ? "Skill" : spot.Kind == UnitKind.Goalie ? "OVR" : "As " + new[] { "LW", "C", "RW", "D" }[spot.Kind == UnitKind.Pair ? 3 : spot.At], Help = special ? "How good he is at what the spot asks for" : "His overall playing there",
-                Width = 62, Tags = true, By = m => Data.Skill(m, spot), Draw = (cell, m) => cell.Tag(Data.Skill(m, spot)),
-            });
-            if (!special) columns.Add(Cells.Potential<LineupMan>(m => m.Player));
-            if (spot.Kind <= UnitKind.Pair) columns.Add(Points("Chem", "The line's chemistry with him there", m => Data.Together(LineupPage.Put(Data.Lines, spot, m.Player.Id), spot.Kind, spot.Unit)?.Total ?? 0));
-            else if (spot.Kind == UnitKind.Goalie) columns.Add(Cells.Number<LineupMan>("SV%", "Save percentage", m => m.Player.GoalieStats?.SavePct ?? 0, m => Words.Pct(m.Player.GoalieStats?.SavePct), 62));
-            else if (spot.Kind != UnitKind.Shootout) columns.Add(Points("Fit", "What the spot does for him, in rating points", m => Data.Fit(m, spot) ?? 0));
-            columns.Add(new Column<LineupMan> { Title = "Now on", Width = special ? 112 : 92, Left = true, Text = Now, Class = m => m.Player.Injury != null ? "warn small" : "small" });
-            var table = _who = new DataTable<LineupMan>(special ? "who plays special" : "who plays", columns, men, m => m.Player.Id, (m, _) => Put(m), m => m == here);
-            table.Stepped = m =>
-            {
-                if (!Device.Pad) return;
-                _choosing = true;
-                Maybe(m.Player.Id);
-            };
-            // (With a mouse, whoever it's over.)
-            table.RegisterCallback<PointerOverEvent>(e =>
-            {
-                if (Device.Pad) return;
-                var row = e.target as VisualElement;
-                while (row != null && !row.ClassListContains("opens")) row = row.parent;
-                if (row != null) Maybe(row.name);
-            });
-            side.Add(table, "who-plays");
-            _about = side.Box("who-about");
-            About();
-            if (_before.Count > 0)
-            {
-                side.Box("apart");
-                side.Box("side-foot").Press("Undo the last change", Undo, "solid").name = "undo";
-            }
-        }
-
-        private static Column<LineupMan> Named(int width) => new Column<LineupMan>
-        {
-            Title = "Name", Width = width, Left = true, ByName = m => $"{m.Player.LastName} {m.Player.FirstName}", Text = m => width < 150 ? m.Player.LastName : m.Player.Name, Class = _ => "strong",
-        };
-
-        private static Column<LineupMan> Points(string title, string help, Func<LineupMan, double> of) => new Column<LineupMan>
-        {
-            Title = title, Help = help, Width = 62, By = of, Text = m => Words.Gain(of(m)), Class = m => "strong " + Heat.OfPoints(of(m)),
-        };
-
         /// <summary>Another spot of the unit's that would suit him clearly better.</summary>
         private string? Better(LineupMan m, Spot spot)
         {
             if (m.Player.Goalie || Data.Fit(m, spot) is not double now) return null;
             var best = Enumerable.Range(0, Data.Slots(spot.Kind)!.Count).Select(k => new Spot(spot.Kind, spot.Unit, k)).OrderByDescending(s => Data.Fit(m, s)).First();
             return Data.Fit(m, best) > now + 0.5 && Label(best) != Label(spot) ? Label(best).ToLowerInvariant() : null;
-        }
-
-        private void Maybe(string id)
-        {
-            var here = LineupPage.At(Data.Lines, Spot);
-            var maybe = id == here ? null : id;
-            if (maybe == _maybe) return;
-            _maybe = maybe;
-            About();
-        }
-
-        private void About()
-        {
-            var (box, spot) = (_about!, Spot);
-            box.Clear();
-            var now = Data.Lines;
-            var next = _maybe == null ? null : LineupPage.Put(now, spot, _maybe);
-            if (spot.Kind <= UnitKind.Pair)
-            {
-                if (next != null)
-                {
-                    var from = LineupPage.Where(now, _maybe!, spot.Kind);
-                    var head = box.Box("swap-row swap-head");
-                    head.Text(from == null ? "If he comes in" : "If you swap them", "swap-what");
-                    head.Text("Overall", "swap-overall");
-                    head.Text("Chemistry", "swap-chem");
-                    Changed(spot);
-                    if (from is { } f && f.Kind <= UnitKind.Pair && (f.Kind, f.Unit) != (spot.Kind, spot.Unit)) Changed(f);
-                    void Changed(Spot s)
-                    {
-                        var row = box.Box("swap-row");
-                        row.Text(Words.First(Unit(s)), "swap-what strong");
-                        var overall = row.Box("swap-overall");
-                        overall.Tag(Data.Overall(now, s.Kind, s.Unit));
-                        overall.Add(new Turned(), "turned");
-                        overall.Tag(Data.Overall(next!, s.Kind, s.Unit));
-                        var chem = row.Box("swap-chem");
-                        foreach (var (lines, last) in new[] { (now, false), (next!, true) })
-                        {
-                            var c = Data.Together(lines, s.Kind, s.Unit)?.Total ?? 0;
-                            chem.Text(Words.Gain(c), "strong " + Heat.OfPoints(c));
-                            if (!last) chem.Add(new Turned(), "turned");
-                        }
-                    }
-                }
-                var of = next ?? now;
-                if (Data.Together(of, spot.Kind, spot.Unit) is { } t)
-                {
-                    var games = Data.GamesTogether(of, spot.Kind, spot.Unit);
-                    box.Said(Words.First(Unit(spot)) + (next == null ? "'s chemistry" : " with him"), Words.Gain(t.Total), Heat.OfPoints(t.Total));
-                    box.Said("How their styles go together", Words.Gain(t.Style), Heat.OfPoints(t.Style));
-                    box.Said(games == 0 ? "They haven't played together" : $"{Words.Some(games, "game")} together so far", Words.Gain(t.Familiarity), Heat.OfPoints(t.Familiarity));
-                }
-                box.Text("Chemistry is in rating points, for everyone on the line. The bar fills as they play together, over about 15 games.", "who-text soft");
-                return;
-            }
-            if (spot.Kind == UnitKind.Goalie)
-            {
-                box.Text("Your backup starts about one game in eight, and the second night of two in a row.", "who-text soft");
-                return;
-            }
-            box.Text(Words.RoleHelp[(int)Data.Slots(spot.Kind)![spot.At].Role] + ".", "who-text");
-            if (spot.Kind == UnitKind.Shootout) return;
-            if (next != null)
-            {
-                var head = box.Box("swap-row swap-head");
-                head.Text(LineupPage.Where(now, _maybe!, spot.Kind) == null ? "If he comes in" : "If they swap", "swap-what");
-                head.Text("Whole unit", "swap-chem");
-                foreach (var u in new[] { spot.Unit, LineupPage.Where(now, _maybe!, spot.Kind)?.Unit ?? spot.Unit }.Distinct())
-                {
-                    var row = box.Box("swap-row");
-                    row.Text(Words.First(Unit(new Spot(spot.Kind, u, 0))), "swap-what strong");
-                    var chem = row.Box("swap-chem");
-                    var (a, b) = (Data.Suits(now, spot.Kind, u), Data.Suits(next, spot.Kind, u));
-                    chem.Text(Words.Gain(a), "strong " + Heat.OfPoints(a));
-                    chem.Add(new Turned(), "turned");
-                    chem.Text(Words.Gain(b), "strong " + Heat.OfPoints(b));
-                }
-            }
-            box.Text("Skill is how good he is at it. Fit is what the spot does for him, in rating points: above zero, it suits him better than his other jobs.", "who-text soft");
         }
 
         /// <summary>An arrow from what it was to what it would be.</summary>
@@ -466,166 +556,219 @@ namespace HockeyGM.Game.Gm
             };
         }
 
-        // ------------------------------------------------------------------ doing it
-
-        private void Put(LineupMan m)
+        /// <summary>His stats and what he's good at, over the lines. The twin of PlayerPeek.tsx.</summary>
+        private void Peek(PlayerInfo p)
         {
-            if (LineupPage.At(Data.Lines, Spot) == m.Player.Id) return;
-            Play(LineupPage.Put(Data.Lines, Spot, m.Player.Id));
-        }
-
-        private void Play(Lines next)
-        {
-            var (was, coach) = (Data.Lines, Data.Coach);
-            (At, _maybe, _choosing) = (Id(Spot), null, false);
-            Frame.Root.Q<Button>(Id(Spot))?.Focus();
-            Frame.Do(Frame.League.SetLines(next), () =>
+            var panel = Frame.OpenAsk($"{p.Name}, {p.Pos}, {p.Archetype.ToLowerInvariant()}");
+            panel.AddToClassList("wide");
+            var line = panel.Box("who-now");
+            line.Overall(p);
+            line.Text($"Age {Words.N(p.Age)}, {Words.Height(p.Height)}, {Words.N(p.Weight)} lb.", "who-text beside");
+            if (p.Grade != "")
             {
-                _before.Add(was);
-                if (coach) Frame.Say("You set the lines from now on. Your coach only fills in for the injured.");
-            });
-        }
-
-        private void Undo()
-        {
-            var to = _before[^1];
-            At = Id(Spot);
-            Frame.Do(Frame.League.SetLines(to), () => _before.RemoveAt(_before.Count - 1));
-        }
-
-        public override void Opt()
-        {
-            if (_view == 0) Orders();
-            else if (_view == 1)
-            {
-                var all = Data.Systems[2].Choices;
-                Frame.Do(Frame.League.SetSystem("pp", all[(all.FindIndex(c => c.On) + 1) % all.Count].Id));
+                line.Pot(p.Grade, "beside");
+                line.Text(p.Projection + ".", "who-text beside");
             }
-            else if (_view == 2)
+            line.Text($"Coachability: {p.Coachability.ToLowerInvariant()}.", "who-text beside");
+            if (p.Salary is double pay) line.Text($"{Words.Money(pay)}, {Words.Some(p.YearsLeft, "year")}.", "who-text beside");
+            if (p.Injury != null) panel.Text($"{p.Injury}. {Words.Out(p)}.", "who-hurt");
+            var two = panel.Box("man-two spaced");
+            var (left, right) = (two.Box("man-column"), two.Box("man-column last"));
+            left.Text("Ratings", "section");
+            var names = p.Goalie ? Words.GoalieLong : Words.SkaterLong;
+            for (var i = 0; i < p.Ratings.Length; i++) left.Skill(names[i], p.Ratings[i]);
+            if (!p.Goalie)
             {
-                var was = Data.Lines;
-                Frame.Do(Frame.League.FillInUnits(), () => _before.Add(was));
+                right.Text("Situational skills", "section");
+                var best = p.Roles.Select((v, i) => (v, i)).OrderByDescending(x => x.v).Take(3).Select(x => x.i).ToList();
+                for (var i = 0; i < p.Roles.Length; i++)
+                {
+                    right.Skill(Words.Roles[i], p.Roles[i]);
+                    if (best.Contains(i)) right[right.childCount - 1].Q<Label>(className: "skill-name").AddToClassList("strong");
+                }
+                right.Text("His three best are in bold. Put him in those spots on special units.", "who-text soft small");
             }
-            else Frame.Do(Frame.League.CoachPicksSystems());
+            var stats = panel.Box("peek-stats");
+            void Stat(string what, string how)
+            {
+                var s = stats.Box("peek-stat");
+                s.Text(how, "peek-how");
+                s.Text(what, "soft small");
+            }
+            if (p.GoalieStats is { Gp: > 0 } g)
+            {
+                foreach (var (what, v) in new[] { ("GP", g.Gp), ("W", g.W), ("L", g.L), ("OTL", g.Otl) }) Stat(what, Words.N(v));
+                Stat("SV%", Words.Pct(g.SavePct));
+                Stat("GAA", Words.Average(g.Average));
+                Stat("SO", Words.N(g.So));
+                Stat("SA", Words.N(g.Sa));
+            }
+            else if (p.Skater is { Gp: > 0 } s)
+            {
+                foreach (var (what, v) in new[] { ("GP", s.Gp), ("G", s.G), ("A", s.A), ("P", s.P) }) Stat(what, Words.N(v));
+                Stat("+/−", Words.Signed(s.Pm));
+                foreach (var (what, v) in new[] { ("PPP", s.Ppg + s.Ppa), ("SOG", s.Sog) }) Stat(what, Words.N(v));
+                Stat("TOI/GP", Words.Time(s.PerGame));
+                foreach (var (what, v) in new[] { ("Hits", s.Hits), ("Blocks", s.Blk), ("PIM", s.Pim) }) Stat(what, Words.N(v));
+                Stat("FO%", s.Fow + s.Fol > 0 ? Words.N(s.Fow / (s.Fow + s.Fol) * 100) : "–");
+            }
+            else stats.Text("No games yet.", "soft");
+            var foot = panel.Box("ask-foot");
+            foot.Press("Full player page", () =>
+            {
+                Frame.Shut();
+                Frame.OpenPlayer(p.Id);
+            }, "solid").name = "page";
+            foot.Press("Close", () => Frame.Shut(), "solid first").name = "close";
+            Frame.LandOn("close");
         }
 
-        private static readonly (string? Id, string Name)[] ForLines = { (null, "Any"), ("L1", "1"), ("L2", "2"), ("L3", "3"), ("L4", "4"), ("top6", "Top six"), ("top9", "Top nine"), ("bottom6", "Bottom six"), ("scratch", "Sit out") },
-            ForPairs = { (null, "Any"), ("P1", "1"), ("P2", "2"), ("P3", "3"), ("top4", "Top four"), ("scratch", "Sit out") }, ForGoal = { (null, "Any"), ("G1", "Starter"), ("G2", "Backup"), ("scratch", "Sit out") };
-        private static readonly string?[] At3 = { null, "C", "LW", "RW" };
+        // ------------------------------------------------------------------ what the coach has been told
+
+        private static readonly (string Id, string Name, string Whole)[] ForLines =
+            {
+                ("L1", "Line 1", "On the first line"), ("L2", "Line 2", "On the second line"), ("L3", "Line 3", "On the third line"), ("L4", "Line 4", "On the fourth line"), ("top6", "Top six", "On the top two lines"),
+                ("top9", "Top nine", "On the top three lines"), ("bottom6", "Bottom six", "On the third or fourth line"),
+            },
+            ForPairs = { ("P1", "Pair 1", "On the top pair"), ("P2", "Pair 2", "On the second pair"), ("P3", "Pair 3", "On the third pair"), ("top4", "Top four", "On the top two pairs") },
+            ForGoal = { ("G1", "Starter", "He starts"), ("G2", "Backup", "He's the backup") }, Sitting = { ("scratch", "Scratch", "A healthy scratch") };
 
         private static string Told(LineupMan m)
         {
-            var where = m.Placed switch { null => "", "scratch" => "Sit him out", "G1" => "He starts", "G2" => "He's the backup", "top6" => "Top six", "top9" => "Top nine", "bottom6" => "Bottom six", "top4" => "Top four", { } s => (s[0] == 'L' ? "Line " : "Pair ") + s[1] };
-            return m.PlacedAt == null ? where : where == "" ? $"At {Words.Position(m.PlacedAt)}" : $"{where}, at {Words.Position(m.PlacedAt)}";
+            var where = ForLines.Concat(ForPairs).Concat(ForGoal).Concat(Sitting).FirstOrDefault(x => x.Id == m.Placed).Name;
+            return where == null ? $"at {m.PlacedAt}" : m.PlacedAt == null ? where : $"{where}, at {m.PlacedAt}";
         }
 
-        /// <summary>Who sets the lines, and what the coach has to know about the man in the spot.</summary>
-        private void Orders()
+        private void Tell(LineupMan m, string? where, string? position)
         {
-            var panel = Frame.OpenAsk("Your coach and the lines");
-            panel.AddToClassList("wide");
-            panel.Pick("Set by", new[] { "Your coach", "You" }, Data.Coach ? 0 : 1, i => Frame.Do(i == 0 ? Frame.League.CoachSetsLines() : Frame.League.SetLines(Data.Lines)));
-            if (Data.Man(LineupPage.At(Data.Lines, Spot)) is { } m)
+            var told = Frame.League.Place(m.Player.Id, where, position);
+            Frame.Do(told, () => Frame.Say(told.Result + (Data.Coach ? "" : " He goes by it when he sets the lines.")));
+        }
+
+        private void Placements(VisualElement sheet)
+        {
+            sheet.Text((Data.Coach ? "Tell your assistant coach where you want someone and he builds the rest of the lines around it, game after game, injuries included."
+                : "These are used when the assistant coach manages your lines, which is turned on under Lines & special teams.")
+                + " He uses a player's other positions too. Playing someone where he doesn't play costs him a little. Press a place again to clear it.", "dim wrap");
+            var placed = Data.Men.Concat(Data.Away).Where(m => m.Placed != null || m.PlacedAt != null).ToList();
+            if (placed.Count > 0)
             {
-                var p = m.Player;
-                panel.Text($"Where he should play {p.Name}", "section spaced");
-                var places = p.Goalie ? ForGoal : p.Pos == "D" ? ForPairs : ForLines;
-                var (placed, at) = (m.Placed, m.PlacedAt);
-                void Tell()
-                {
-                    var told = Frame.League.Place(p.Id, placed, at);
-                    Frame.Do(told, () => Frame.Say(told.Result + (Data.Coach ? "" : " He goes by it when he sets the lines.")));
-                }
-                panel.Pick(p.Goalie ? "In goal" : p.Pos == "D" ? "Pair" : "Line", places.Select(x => x.Name).ToList(), Math.Max(0, Array.FindIndex(places, x => x.Id == m.Placed)), i =>
-                {
-                    placed = places[i].Id;
-                    Tell();
-                });
-                if (!p.Goalie && p.Pos != "D")
-                    panel.Pick("Position", new[] { "Any", "Center", "Left wing", "Right wing" }, Math.Max(0, Array.IndexOf(At3, m.PlacedAt)), i =>
-                    {
-                        at = At3[i];
-                        Tell();
-                    });
+                var row = sheet.Box("lines-bar");
+                row.Text($"{Words.Some(placed.Count, "placement")} set.", "strong");
+                row.Press("Clear all placements", () => Frame.Do(Frame.League.PlaceNobody()), "solid").name = "forget";
+                foreach (var m in placed.Where(m => m.Player.Farm || m.Player.Injury != null))
+                    row.Press($"{m.Player.Name} ({(m.Player.Farm ? "farm" : "injured")}): {Told(m)}  ×", () => Tell(m, null, null), "solid away").name = $"clear {m.Player.Id}";
             }
-            panel.Text("He sets the lines before every game, and plays people where you've told him to. Change anything by hand and they're yours to set.", "ask-words spaced");
-            var foot = panel.Box("ask-foot");
-            foot.Press("Best lines now", () =>
+            var spots = new Dictionary<string, string>();
+            foreach (var m in Data.Men)
+                if (LineupPage.Where(Data.Lines, m.Player.Id, UnitKind.Line) is { } at)
+                    spots[m.Player.Id] = at.Kind switch { UnitKind.Line => $"L{at.Unit + 1} {LineupPage.Wings[at.At]}", UnitKind.Pair => $"Pair {at.Unit + 1}", _ => at.At == 0 ? "Starter" : "Backup" };
+            string Where(LineupMan m) => spots.TryGetValue(m.Player.Id, out var s) ? s : "Scratched";
+            var tables = new List<DataTable<LineupMan>>();
+            foreach (var (name, of) in new (string, Func<string, bool>)[] { ("Forwards", pos => pos != "D" && pos != "G"), ("Defense", pos => pos == "D"), ("Goalies", pos => pos == "G") })
             {
-                var was = Data.Lines;
-                Frame.Shut();
-                Frame.Do(Frame.League.FillInLines(), () => _before.Add(was));
-            }, "solid").name = "best";
-            foot.Press("Done", () => Frame.Shut(), "solid first").name = "done";
-            Frame.LandOn("done");
+                var men = Data.Men.Where(m => m.Player.Injury == null && !m.Player.Farm && of(m.Player.Pos)).ToList();
+                var table = new DataTable<LineupMan>("placements", new List<Column<LineupMan>>
+                {
+                    Cells.Name<LineupMan>(m => m.Player, 210, name), Cells.Pos<LineupMan>(m => m.Player), Cells.Overall<LineupMan>(m => m.Player),
+                    Cells.Written<LineupMan>("Now", "Where he is on the lines", Where, 110, style: "small"), Own.Acts<LineupMan>(1040, m => m.Player.Id, Choices),
+                }, men, m => m.Player.Id, (m, all) => Frame.OpenPlayer(m.Player.Id, all.Select(x => x.Player.Id).ToList()), style: m => m.Placed != null || m.PlacedAt != null ? "placed" : "");
+                tables.Add(table);
+                sheet.Add(table, tables.Count > 1 ? "after" : "");
+            }
+            DataTable<LineupMan>.Joined(tables);
+            _table = tables[0];
+        }
+
+        /// <summary>Everywhere he could be told to play: one press each, and the one he's told is lit.</summary>
+        private IEnumerable<RowAct> Choices(LineupMan m)
+        {
+            var p = m.Player;
+            var plays = p.Positions.Split('/');
+            var (forward, back) = (plays.Any(x => x is "C" or "LW" or "RW"), plays.Contains("D"));
+            var places = p.Goalie ? ForGoal : (p.Pos == "D" ? forward ? ForPairs.Concat(ForLines) : ForPairs : back ? ForLines.Concat(ForPairs) : ForLines).Concat(Sitting);
+            foreach (var (id, name, whole) in places) yield return new RowAct(name, () => Tell(m, m.Placed == id ? null : id, m.PlacedAt)) { On = m.Placed == id, Help = whole };
+            if (!p.Goalie && (forward || m.Placed != null && ForLines.Any(x => x.Id == m.Placed)))
+                foreach (var at in new[] { "C", "LW", "RW" })
+                    yield return new RowAct(at, () => Tell(m, m.Placed, m.PlacedAt == at ? null : at)) { On = m.PlacedAt == at, Help = plays.Contains(at) ? $"At {Words.Position(at)}" : $"At {Words.Position(at)}, where he doesn't play" };
+            if (m.Placed != null || m.PlacedAt != null) yield return new RowAct("×", () => Tell(m, null, null)) { Harsh = true, Help = $"Clear {p.Name}'s placement" };
         }
 
         // ------------------------------------------------------------------ how they play
 
-        private void Systems(VisualElement sheet)
+        private static readonly Dictionary<string, (string Name, string Note)> Groups = new Dictionary<string, (string, string)>
         {
-            var head = sheet.Box("way way-head");
-            head.Text("", "way-name");
-            head.Text("", "way-note");
-            head.Text("Fit", "way-fit");
-            head.Text("Worth", "way-worth");
-            head.Text("", "way-pick");
-            foreach (var g in Data.Systems)
+            ["forwards"] = ("Forward ice time", "How even-strength minutes are spread over the lines. Heavy use tires them late in games."), ["defense"] = ("Defense ice time", "How even-strength minutes are spread over the pairs. Heavy use tires them too."),
+            ["forecheck"] = ("Forecheck", "How your forwards pressure in the offensive and neutral zones."), ["offense"] = ("Offensive-zone style", "How you generate chances at even strength."),
+            ["pp"] = ("Power-play formation", "Sets the spots on your power-play units."), ["pk"] = ("Penalty kill", "How your penalty killers defend."),
+        };
+
+        private void Ways(VisualElement sheet)
+        {
+            sheet.Text("Fit is how well your best players suit a system. What matters is how much better they suit one than the others: the number in rating points is roughly what that's worth to everyone on the ice, "
+                + "and playing against the grain can cost several wins a season. Changes apply from the next game." + (Data.Coach ? " Your assistant coach is setting the lines, so special units are rebuilt to suit each change." : ""), "dim wrap");
+            var two = sheet.Box("lines-two");
+            foreach (var groups in new[] { new[] { Data.IceTime[0], Data.Systems[0], Data.Systems[2] }, new[] { Data.IceTime[1], Data.Systems[1], Data.Systems[3] } })
             {
-                sheet.Text(g.Name, "way-group");
-                foreach (var c in g.Choices)
+                var column = two.Box("lines-part");
+                foreach (var g in groups)
                 {
-                    var row = Way(sheet, g, c);
-                    row.tooltip = c.Note;
-                    row.Text(c.Note.Split(':', '.')[0] + ".", "way-note");
-                    row.Box("way-fit").Tag(c.Fit);
-                    row.Text(Words.Gain(c.Worth), "way-worth strong " + Heat.OfPoints(c.Worth));
-                    row.Text(c.Best ? "Coach's pick" : "", "way-pick");
+                    var head = column.Box("lines-head");
+                    head.Text(Groups[g.Id].Name, "lines-title");
+                    head.Text(Groups[g.Id].Note, "lines-note");
+                    foreach (var c in g.Choices) Way(column, g, c);
                 }
             }
-            sheet.Text("Fit is how good your healthy skaters are at what it asks for. Worth is what that does for everyone on the ice, in rating points.", "dim");
+            Section(sheet, "Role skills", "What the spots and the systems ask for.");
+            two = sheet.Box("lines-two");
+            foreach (var from in new[] { 0, Words.Roles.Length / 2 })
+            {
+                var column = two.Box("lines-part");
+                for (var i = from; i < from + Words.Roles.Length / 2; i++)
+                {
+                    var row = column.Box("role");
+                    row.Text(Words.Roles[i], "strong role-name");
+                    row.Text(Words.RoleHelp[i], "role-help");
+                }
+            }
         }
 
         /// <summary>A way to play, to press: ticked if it's how they do.</summary>
-        private Button Way(VisualElement into, SystemGroup g, SystemChoice c)
+        private void Way(VisualElement into, SystemGroup g, SystemChoice c)
         {
             var row = into.Press("", () =>
             {
                 if (!c.On) Frame.Do(Frame.League.SetSystem(g.Id, c.Id));
-            }, "way opens" + (c.On ? " on" : ""));
+            }, "way opens tall" + (c.On ? " on" : ""));
             row.name = $"way {g.Id} {c.Id}";
-            var name = row.Box("way-name");
-            if (c.On) name.Add(new Heat.Tick(), "way-tick");
-            name.Text(c.Name, "strong");
-            return row;
-        }
-
-        private void IceTime(VisualElement side)
-        {
-            side.Text("Ice time", "side-title");
-            foreach (var g in Data.IceTime)
+            var top = row.Box("way-top");
+            var tick = top.Box("way-mark");
+            if (c.On) tick.Add(new Heat.Tick(), "way-tick");
+            top.Text(c.Name, "strong");
+            top.Box("apart");
+            if (c.Minutes.Length > 0) top.Text(string.Join(", ", c.Minutes.Select((m, i) => $"{(g.Id == "forwards" ? "L" : "P")}{i + 1} {Words.N(m)}′")), "way-time");
+            else
             {
-                var head = side.Box("way way-head");
-                head.Text(g.Name, "soft");
-                head.Text(g.Id == "forwards" ? "Minutes, line 1 to 4" : "Minutes, pair 1 to 3", "way-minutes soft");
-                foreach (var c in g.Choices)
-                {
-                    var row = Way(side, g, c);
-                    row.tooltip = c.Note;
-                    row.Text(string.Join(" / ", c.Minutes.Select(Words.N)), "way-minutes strong");
-                }
+                if (c.Best) top.Text("Coach's pick", "way-pick");
+                top.Text("Fit", "way-what");
+                top.Tag(c.Fit);
+                top.Text(Words.Gain(c.Worth), "way-worth strong " + Heat.OfPoints(c.Worth));
             }
-            side.Text("Who sets the lines", "section spaced");
-            var who = side.Press("", () => Frame.Do(Data.Coach ? Frame.League.SetLines(Data.Lines) : Frame.League.CoachSetsLines()), "way opens");
-            who.name = "who sets";
-            who.Text("Your coach, before each game", "way-name");
-            who.Text(Data.Coach ? "On" : "Off", "way-minutes strong");
-            side.Said("A better player is sitting out", Data.Better.Count == 0 ? "Nobody" : string.Join(", ", Data.Better.Take(2).Select(p => p.Name)) + (Data.Better.Count > 2 ? $" and {Data.Better.Count - 2} more" : ""), Data.Better.Count == 0 ? "" : "warn");
-            side.Text("What you've told him", "section spaced");
-            var told = Data.Men.Where(m => m.Placed != null || m.PlacedAt != null).ToList();
-            foreach (var m in told.Take(6)) side.Said(m.Player.Name, Told(m));
-            if (told.Count == 0) side.Text($"Nothing. {(Device.Pad ? "Press X" : "Use Tell the coach")} on any player under Even strength to give him a line, a pair or a position, or to sit him out.", "who-text");
-            else side.Box("side-foot").Press("Forget all of it", () => Frame.Do(Frame.League.PlaceNobody()), "solid").name = "forget";
+            row.Text(c.Note, "way-help");
+            if (g.Id == "pp") row.Text("Spots: " + string.Join(", ", HockeyGM.Season.Systems.PowerPlaySlots(c.Id).Select(s => s.Label.ToLowerInvariant())) + ".", "way-help");
         }
+    }
+
+    /// <summary>Buttons in a table's rows that each have a name of their own, so a gamepad is still on the same one once the page is drawn again.</summary>
+    internal static class Own
+    {
+        public static Column<T> Acts<T>(int width, Func<T, string> id, Func<T, IEnumerable<RowAct>> acts) => new Column<T>
+        {
+            Width = width, Draw = (cell, x) =>
+            {
+                cell.Acts(acts(x));
+                foreach (var b in cell.Query<Button>(className: "row-act").ToList()) b.name = $"{b.name} {id(x)}";
+            },
+        };
     }
 }
