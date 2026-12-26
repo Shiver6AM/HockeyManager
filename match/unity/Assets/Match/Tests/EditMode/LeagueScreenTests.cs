@@ -281,7 +281,7 @@ namespace HockeyGM.Game.Tests
             yield return Opened();
             foreach (var (tab, page, views) in new (string, Type, string[])[]
             {
-                ("Standings", typeof(StandingsScreen), new[] { "Divisions", "The race", "League", "Charts" }), ("Schedule", typeof(ScheduleScreen), new[] { "Month", "List", "Whole league", "Playoffs" }),
+                ("Standings", typeof(StandingsScreen), StandingsScreen.Views), ("Schedule", typeof(ScheduleScreen), ScheduleScreen.Views),
                 ("Free agents", typeof(FreeAgentsScreen), FreeAgentsScreen.Views), ("Draft", typeof(DraftScreen), DraftScreen.Views), ("Settings", typeof(SettingsScreen), SettingsScreen.Views),
                 ("Players", typeof(PlayersScreen), PlayersScreen.Views), ("News", typeof(NewsScreen), NewsScreen.Views), ("Lineup", typeof(LineupScreen), LineupScreen.Views), ("Staff", typeof(StaffScreen), StaffScreen.Views), ("Trades", typeof(TradesScreen), TradesScreen.Views),
             })

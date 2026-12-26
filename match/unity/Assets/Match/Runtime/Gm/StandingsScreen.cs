@@ -10,12 +10,11 @@ using UnityEngine.UIElements;
 
 namespace HockeyGM.Game.Gm
 {
-    /// <summary>The standings four ways: by division, the race for the last places, everybody in one list, and drawn.</summary>
+    /// <summary>The standings: by division, the race for the wild cards, by conference and all together. Then every team with who runs it, and the league drawn.</summary>
     public sealed class StandingsScreen : LeaguePage<StandingsPage>
     {
-        public static readonly string[] Views = { "Divisions", "The race", "League", "Charts" };
+        public static readonly string[] Views = { "Divisions", "Wild card", "Conferences", "League", "Teams", "Charts" };
         private static int _view;
-        private static string? _conference;
 
         public override string Title => "Standings";
         public override string Tab => "Standings";
@@ -23,7 +22,6 @@ namespace HockeyGM.Game.Gm
         public override string Press => "Team page";
         public override bool Sorts => _sort != null;
         private Action<int>? _sort;
-        public override string? Option => _view == 1 ? "Other conference" : null;
 
         protected override Task<StandingsPage> Read(ILeague league) => league.Standings();
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
@@ -35,15 +33,6 @@ namespace HockeyGM.Game.Gm
             (_view, At, Scroll) = (view, null, Vector2.zero);
             Frame.Reframe();
         }
-
-        public override void Opt()
-        {
-            _conference = Data.Rows.Select(r => r.Record.Team.Conference).First(c => c != Conference);
-            (At, Scroll) = (null, Vector2.zero);
-            Frame.Reframe();
-        }
-
-        private string Conference => _conference ?? Frame.Overview!.MyTeam?.Conference ?? Data.Rows[0].Record.Team.Conference;
 
         public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts
         {
@@ -63,33 +52,31 @@ namespace HockeyGM.Game.Gm
         internal override void Draw(VisualElement into)
         {
             var sheet = into.Box("roster");
-            var bar = sheet.Views(Views, _view, Show);
+            sheet.Views(Views, _view, Show);
             _sort = null;
+            if (_view < 4) sheet.Text("The top three of each division get in, and two wild cards (WC) from each conference. Ties go by points percentage, regulation wins, ROW, wins, then goal difference.", "dim");
             switch (_view)
             {
-                case 0: Divisions(sheet); break;
+                case 0: Halves(sheet, "division", 40, c => c.GroupBy(r => r.Record.Team.Division).OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => (d.Key, d.ToList()))); break;
                 case 1:
-                    bar.Text($"{Conference}ern Conference", "bar-words strong");
-                    if (!Device.Pad) bar.Option("Other conference", Opt);
-                    Race(sheet);
+                    Halves(sheet, "wild card", 36, c => c.Where(r => r.WildCard == null).GroupBy(r => r.Record.Team.Division).OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => (d.Key, d.ToList()))
+                        .Append(($"{c.Key}, wild card", c.Where(r => r.WildCard != null).OrderBy(r => r.WildCard).ToList())));
                     break;
-                case 2: League(sheet); break;
+                case 2: Whole(sheet, "conference", ByConference().Select(c => ($"{c.Key}ern Conference", c.ToList())).ToList(), 28); break;
+                case 3: Whole(sheet, "league", new List<(string, List<StandingRow>)> { ("Team", Data.Rows) }, 27); break;
+                case 4: Teams(sheet); break;
                 default: Charts(sheet); break;
             }
         }
 
         private void Open(StandingRow r) => Frame.OpenTeam(r.Record.Team.Id);
+        private IEnumerable<IGrouping<string, StandingRow>> ByConference() => Data.Rows.GroupBy(r => r.Record.Team.Conference).OrderBy(c => c.Key, StringComparer.Ordinal);
 
-        private static Column<StandingRow> N(string title, string help, Func<StandingRow, double> by, Func<StandingRow, string>? text = null, int width = 52, int spare = 0, string style = "", bool sorts = true)
-        {
-            var c = Cells.Number(title, help, by, text, width, spare, style);
-            if (!sorts) c.By = null;
-            return c;
-        }
+        private static Column<StandingRow> N(string title, string help, Func<StandingRow, double> by, Func<StandingRow, string>? text = null, int width = 52, int spare = 0, string style = "") => Cells.Number(title, help, by, text, width, spare, style);
 
-        private static Column<StandingRow> Team(string title, int width, bool full = false, bool sorts = true) => new Column<StandingRow>
+        private static Column<StandingRow> Team(string title, int width, bool full = false) => new Column<StandingRow>
         {
-            Title = "Team", Heading = title, Width = width, Left = true, ByName = sorts ? r => r.Record.Team.City : (Func<StandingRow, string>?)null,
+            Title = "Team", Heading = title, Width = width, Left = true, ByName = r => r.Record.Team.City,
             Draw = (cell, r) =>
             {
                 cell.Logo(r.Record.Team, "crest-row");
@@ -97,113 +84,128 @@ namespace HockeyGM.Game.Gm
             },
         };
 
-        private static List<Column<StandingRow>> Record(bool sorts = true, int width = 50) => new List<Column<StandingRow>>
+        /// <summary>The website's columns, in its order. With the whole width there's room for a few more.</summary>
+        private static List<Column<StandingRow>> Columns(string title, bool wide)
         {
-            N("GP", "Games played", r => r.Record.Gp, width: width, sorts: sorts), N("W", "Wins", r => r.Record.W, width: width, sorts: sorts), N("L", "Losses, not counting overtime's", r => r.Record.L, width: width, sorts: sorts),
-            N("OTL", "Losses in overtime or a shootout: one point each", r => r.Record.Otl, width: width + 4, sorts: sorts), N("PTS", "Points", r => r.Record.Pts, width: width + 6, style: "strong", sorts: sorts),
-        };
+            int W(int narrow, int more) => wide ? more : narrow;
+            var c = new List<Column<StandingRow>>
+            {
+                new Column<StandingRow> { Title = "#", Width = W(28, 40), Place = true, By = r => -r.Record.Rank, Class = _ => "soft" }, Team(title, W(180, 290), wide),
+                new Column<StandingRow>
+                {
+                    Title = "", Width = W(50, 60),
+                    Draw = (cell, r) =>
+                    {
+                        if (r.Record.Gp > 0 && r.In) cell.Text(r.Seed, "pot " + (r.WildCard == null ? "hot-5" : "hot-3"));
+                    },
+                },
+                N("GP", "Games played", r => r.Record.Gp, width: W(32, 60)), N("W", "Wins", r => r.Record.W, width: W(32, 60)), N("L", "Losses, not counting overtime's", r => r.Record.L, width: W(32, 60)),
+                N("OTL", "Losses in overtime or a shootout: one point each", r => r.Record.Otl, width: W(40, 64)), N("PTS", "Points", r => r.Record.Pts, width: W(42, 66), style: "strong"),
+                N("P%", "Points won, out of those played for", r => r.PointsPct ?? 0, r => Words.Pct(r.PointsPct), W(46, 72)), N("RW", "Wins in regulation: they settle it for teams with as many points", r => r.Rw, width: W(36, 60)),
+            };
+            if (wide) c.Add(N("ROW", "Wins in regulation or overtime", r => r.Row, width: 64, spare: 4));
+            c.Add(N("GF", "Goals for", r => r.Record.Gf, width: W(40, 62), spare: 3));
+            c.Add(N("GA", "Goals against", r => r.Record.Ga, width: W(40, 62), spare: 3));
+            var gap = N("Diff", "Goals scored, less those let in", r => r.Record.Gf - r.Record.Ga, r => Words.Signed(r.Record.Gf - r.Record.Ga), W(48, 68));
+            gap.Class = r => Heat.OfGain(r.Record.Gf - r.Record.Ga);
+            c.Add(gap);
+            if (wide)
+            {
+                c.Add(N("From a spot", "How far ahead of the first team out, or behind the last one in. Nothing for the top three of a division.", r => r.FromSpot ?? 99, r => r.FromSpot is not double d ? "" : d == 0 ? "level" : Words.Signed(d), 112, 2));
+                c.Add(new Column<StandingRow>
+                {
+                    Title = "", Help = "The latest on the right: full for a win, yellow for a point from a loss in overtime", Width = 220, Spare = 5,
+                    Draw = (cell, r) =>
+                    {
+                        cell.AddToClassList("ten");
+                        foreach (var g in r.Ten) cell.Box($"ten-{g}");
+                    },
+                });
+            }
+            c.Add(new Column<StandingRow> { Title = "Last ten", Width = W(68, 86), By = r => r.Ten.Sum(g => g == 'W' ? 2 : g == 'O' ? 1 : 0), Text = r => r.Record.Last10 });
+            c.Add(new Column<StandingRow>
+            {
+                Title = "Streak", Help = "How its last games have gone", Width = W(56, 76), Text = r => r.Record.Streak == "" ? "–" : r.Record.Streak, Class = r => r.Record.Streak.StartsWith("W", StringComparison.Ordinal) ? "up" : "",
+                By = r => r.Record.Streak.Length > 1 && int.TryParse(r.Record.Streak.Substring(r.Record.Streak.LastIndexOfAny("WLTO".ToCharArray()) + 1), out var n) ? r.Record.Streak[0] == 'W' ? n : -n : 0,
+            });
+            return c;
+        }
 
-        private static Column<StandingRow> Share(int width = 62, bool sorts = true) => N("P%", "Points won, out of those played for", r => r.PointsPct ?? 0, r => Words.Pct(r.PointsPct), width, sorts: sorts);
-        private static Column<StandingRow> Gap(bool sorts = true, int width = 60) => N("Diff", "Goals scored, less those let in", r => r.Record.Gf - r.Record.Ga, r => Words.Signed(r.Record.Gf - r.Record.Ga), width, sorts: sorts);
-        private static Column<StandingRow> Streak(int width = 66) => new Column<StandingRow> { Title = "Streak", Help = "How its last games have gone", Width = width, Text = r => r.Record.Streak == "" ? "–" : r.Record.Streak, Class = r => r.Record.Streak.StartsWith("W", StringComparison.Ordinal) ? "up" : "" };
-
-        // ------------------------------------------------------------------ by division
-
-        private void Divisions(VisualElement sheet)
+        /// <summary>A conference on each side, with its groups one under the other.</summary>
+        private void Halves(VisualElement sheet, string kind, float tall, Func<IGrouping<string, StandingRow>, IEnumerable<(string Name, List<StandingRow> Rows)>> groups)
         {
-            var tables = new List<DataTable<StandingRow>>();
             var all = sheet.Box("divisions");
-            var first = Frame.Overview!.MyTeam?.Conference;
-            foreach (var conference in Data.Rows.GroupBy(r => r.Record.Team.Conference).OrderBy(c => c.Key == first ? 0 : 1).ThenBy(c => c.Key, StringComparer.Ordinal))
+            var tables = new List<DataTable<StandingRow>>();
+            foreach (var conference in ByConference())
             {
                 var side = all.Box("division-side");
-                foreach (var division in conference.GroupBy(r => r.Record.Team.Division).OrderBy(d => d.Any(r => r.Mine) ? 0 : 1).ThenBy(d => d.Key, StringComparer.Ordinal))
-                {
-                    var columns = new List<Column<StandingRow>> { new Column<StandingRow> { Width = 34, Text = r => $"{r.Record.DivisionRank}", Class = _ => "soft" }, Team(division.Key, 180) };
-                    columns.AddRange(Record(width: 46));
-                    columns.Add(Share(58));
-                    columns.Add(N("RW", "Wins in regulation: they settle it for teams with as many points", r => r.Rw, width: 44));
-                    columns.Add(N("GF", "Goals for", r => r.Record.Gf, width: 46, spare: 3));
-                    columns.Add(N("GA", "Goals against", r => r.Record.Ga, width: 46, spare: 3));
-                    columns.Add(new Column<StandingRow> { Title = "Last ten", Width = 74, Spare = 2, Text = r => r.Record.Last10 });
-                    columns.Add(new Column<StandingRow> { Title = "Spot", Help = "Where it would come in if the season ended today", Width = 56, Text = r => r.Record.Gp > 0 ? r.Seed : "" });
-                    var table = new DataTable<StandingRow>("division", columns, division.ToList(), r => $"team {r.Record.Team.Id}", (r, _) => Open(r), r => r.Mine, "PTS", 40, r => r.Record.DivisionRank == 3 ? "cut" : "");
-                    tables.Add(side.Add(table, "division-table"));
-                }
+                foreach (var (name, rows) in groups(conference)) tables.Add(side.Add(Table(kind, name, rows, false, tall), "division-table"));
             }
+            Lead(tables);
+        }
+
+        private void Whole(VisualElement sheet, string kind, List<(string Name, List<StandingRow> Rows)> groups, float tall)
+        {
+            var tables = new List<DataTable<StandingRow>>();
+            foreach (var (name, rows) in groups) tables.Add(sheet.Add(Table(kind, name, rows, true, tall), tables.Count > 0 ? "after" : ""));
+            Lead(tables);
+        }
+
+        /// <summary>(In a wild card race, a line under the last one in.)</summary>
+        private DataTable<StandingRow> Table(string kind, string name, List<StandingRow> rows, bool wide, float tall) =>
+            new DataTable<StandingRow>("standings " + kind, Columns(name, wide), rows, r => $"team {r.Record.Team.Id}", (r, _) => Open(r), r => r.Mine, "#", tall, r => kind == "wild card" && r.WildCard == 2 ? "cut" : "");
+
+        private void Lead(List<DataTable<StandingRow>> tables)
+        {
             DataTable<StandingRow>.Joined(tables);
             tables[0].Lead();
             _sort = tables[0].SortNext;
-            sheet.Text("Above the yellow line, a team is in on its own. The next two in each conference get in too.", "dim");
         }
 
-        // ------------------------------------------------------------------ who's in
+        // ------------------------------------------------------------------ every team, and who runs it
 
-        private void Race(VisualElement sheet)
+        private void Teams(VisualElement sheet)
         {
-            var rows = Data.Rows.Where(r => r.Record.Team.Conference == Conference).ToList();
-            var columns = new List<Column<StandingRow>> { Team("Team", 300, true, false) };
-            columns.AddRange(Record(false, 80));
-            columns.Add(Share(80, false));
-            columns.Add(N("From a spot", "How far ahead of the first team out, or behind the last one in", r => r.FromSpot ?? 0, r => r.FromSpot is not double d ? "" : d == 0 ? "level" : Words.Signed(d), 130, sorts: false));
-            columns.Add(N("GF", "Goals for", r => r.Record.Gf, width: 80, sorts: false));
-            columns.Add(N("GA", "Goals against", r => r.Record.Ga, width: 80, sorts: false));
-            columns.Add(Gap(false, 80));
-            columns.Add(new Column<StandingRow>
+            var free = Frame.Overview!.MyTeam == null;
+            sheet.Text(free ? "Pick any team nobody runs yet. The rating is the average overall of the lineup it would dress today." : "The rating is the average overall of the lineup a team would dress today.", "dim");
+            var all = sheet.Box("divisions");
+            var tables = new List<DataTable<StandingRow>>();
+            foreach (var conference in ByConference())
             {
-                Title = "Last ten", Help = "The latest on the right: full for a win, yellow for a point from a loss in overtime", Width = 220,
-                Draw = (cell, r) =>
-                {
-                    cell.AddToClassList("ten");
-                    foreach (var g in r.Ten) cell.Box($"ten-{g}");
-                },
-            });
-            columns.Add(Streak(90));
-            var first = true;
-            foreach (var (title, some) in rows.Where(r => r.WildCard == null).GroupBy(r => r.Record.Team.Division).OrderBy(d => d.Key == Frame.Overview!.MyTeam?.Division ? 0 : 1).ThenBy(d => d.Key, StringComparer.Ordinal).Select(d => (d.Key, d.ToList()))
-                         .Append(("Wild card: the top two get in", rows.Where(r => r.WildCard != null).OrderBy(r => r.WildCard).ToList())))
-            {
-                var mine = columns.ToList();
-                mine[0] = Team(title, 300, true, false);
-                var table = sheet.Add(new DataTable<StandingRow>("race", mine, some, r => $"team {r.Record.Team.Id}", (r, _) => Open(r), r => r.Mine, tall: 38, style: r => r.WildCard == 2 ? "cut" : ""), first ? "" : "after unnamed");
-                if (first) table.Lead();
-                first = false;
+                var side = all.Box("division-side");
+                foreach (var division in conference.GroupBy(r => r.Record.Team.Division).OrderBy(d => d.Key, StringComparer.Ordinal))
+                    tables.Add(side.Add(new DataTable<StandingRow>("teams", new List<Column<StandingRow>>
+                    {
+                        Team(division.Key, 280, true),
+                        new Column<StandingRow>
+                        {
+                            Title = "All-time leader", Help = "Whoever has the most points for the team", Width = 290, Left = true, By = r => r.BestPoints,
+                            Draw = (cell, r) =>
+                            {
+                                if (r.Best == null) return;
+                                if (r.BestGone) cell.Text(r.Best.Name, "cell-plain");
+                                else cell.Link(r.Best.Name, () => Frame.OpenPlayer(r.Best.Id), "cell-plain");
+                                cell.Text($"{Words.N(r.BestPoints)} P in {Words.N(r.BestGames)} GP", "cell-small soft");
+                            },
+                        },
+                        new Column<StandingRow> { Title = "Rating", Help = "How strong the lineup it would dress today is", Width = 76, Tags = true, By = r => r.Rating, Draw = (cell, r) => cell.Text(r.Rating.ToString("0.0", CultureInfo.InvariantCulture), "tag wide " + Heat.OfTeam(r.Rating)) },
+                        new Column<StandingRow>
+                        {
+                            Title = "Run by", Width = 104,
+                            Draw = (cell, r) =>
+                            {
+                                var team = r.Record.Team;
+                                if (free && team.Controller != "human") cell.Acts(new[] { new RowAct("Manage", () => Frame.Do(Frame.League.ClaimTeam(team.Id), () => Frame.OpenTeam(team.Id))) { Main = true, Help = $"Take over {team.City}" } });
+                                else
+                                {
+                                    cell.AddToClassList("row-acts");
+                                    cell.Text(r.Mine ? "You" : team.Controller == "human" ? "A manager" : "AI", r.Mine ? "cell-plain strong" : "cell-plain soft");
+                                }
+                            },
+                        },
+                    }, division.ToList(), r => $"team {r.Record.Team.Id}", (r, _) => Open(r), r => r.Mine, "Rating", 40), "division-table"));
             }
-        }
-
-        // ------------------------------------------------------------------ everybody
-
-        private void League(VisualElement sheet)
-        {
-            var mine = Frame.Overview!.MyTeam?.Id;
-            var columns = new List<Column<StandingRow>>
-            {
-                new Column<StandingRow> { Width = 40, Text = r => $"{r.Record.Rank}", Class = _ => "soft" }, Team("Team", 260, true),
-                new Column<StandingRow> { Title = "Lineup", Help = "How strong the lineup it would dress today is", Width = 70, Tags = true, By = r => r.Rating, Draw = (cell, r) => cell.Text(r.Rating.ToString("0.0", CultureInfo.InvariantCulture), "tag wide " + Heat.OfTeam(r.Rating)) },
-            };
-            columns.AddRange(Record(true, 54));
-            columns.Add(Share());
-            columns.Add(N("RW", "Wins in regulation", r => r.Rw));
-            columns.Add(N("ROW", "Wins in regulation or overtime", r => r.Row, width: 58, spare: 4));
-            columns.Add(N("GF", "Goals for", r => r.Record.Gf, width: 58));
-            columns.Add(N("GA", "Goals against", r => r.Record.Ga, width: 58));
-            columns.Add(Gap());
-            columns.Add(new Column<StandingRow> { Title = "Last ten", Width = 84, Text = r => r.Record.Last10 });
-            columns.Add(Streak());
-            columns.Add(new Column<StandingRow>
-            {
-                Title = "Best scorer ever", Help = "Whoever has the most points for the team, with how many", Width = 250, Left = true, Spare = 2, By = r => r.BestPoints,
-                Draw = (cell, r) =>
-                {
-                    if (r.Best == null) return;
-                    cell.Text(r.Best.Name, "cell-plain");
-                    cell.Text(Words.N(r.BestPoints), "cell-small soft");
-                },
-            });
-            columns.Add(new Column<StandingRow> { Title = "Run by", Width = 76, Left = true, Spare = 1, Text = r => r.Record.Team.Id == mine ? "You" : "AI", Class = r => r.Record.Team.Id == mine ? "strong" : "soft" });
-            var table = sheet.Add(new DataTable<StandingRow>("league", columns, Data.Rows, r => $"team {r.Record.Team.Id}", (r, _) => Open(r), r => r.Mine, "PTS", 27), "");
-            table.Lead();
-            _sort = table.SortNext;
+            Lead(tables);
         }
 
         // ------------------------------------------------------------------ drawn

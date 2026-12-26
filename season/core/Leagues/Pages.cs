@@ -30,12 +30,12 @@ namespace HockeyGM.Season
     /// <summary>A goalie's numbers for a season.</summary>
     public sealed class GoalieLine
     {
-        public readonly double Gp, W, L, Otl, Sa, Ga, So, Toi;
+        public readonly double Gp, Gs, W, L, Otl, Sa, Ga, So, Toi;
         /// <summary>Null before he's faced a shot.</summary>
         public double? SavePct => Sa > 0 ? 1 - Ga / Sa : (double?)null;
         public double? Average => Toi > 0 ? Ga * 3600 / Toi : (double?)null;
 
-        internal GoalieLine(GoalieSeasonStats s) => (Gp, W, L, Otl, Sa, Ga, So, Toi) = (s.Gp, s.W, s.L, s.Otl, s.Sa, s.Ga, s.So, s.Toi);
+        internal GoalieLine(GoalieSeasonStats s) => (Gp, Gs, W, L, Otl, Sa, Ga, So, Toi) = (s.Gp, s.Gs, s.W, s.L, s.Otl, s.Sa, s.Ga, s.So, s.Toi);
     }
 
     public sealed class TraitInfo

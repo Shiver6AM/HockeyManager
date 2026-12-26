@@ -32,7 +32,11 @@ namespace HockeyGM.Game.Gm
         private bool Over => Data != null && _told >= Data.Plays.Count;
 
         private Label? _clock, _period, _away, _home, _awayShots, _homeShots, _banner;
-        private VisualElement? _plays, _tables;
+        private VisualElement? _plays, _tables, _progress, _periods;
+        /// <summary>Whose shots and plays are shown: null follows the period being played, 0 is the whole game.</summary>
+        private double? _only;
+        private double _shownPeriod, _reached;
+        private double Only => _only ?? Now.Period;
         private Button? _pause;
         private RinkChart? _rink;
 
@@ -88,18 +92,40 @@ namespace HockeyGM.Game.Gm
             if (_told == 0) _told = 1;
             if (!_paused) _at += Math.Min(dt, 0.1f) * Speeds[_speed].By;
             var was = _told;
-            while (_told < Data.Plays.Count && Data.Plays[_told].T <= _at)
-            {
-                Tell(Data.Plays[_told]);
-                _told++;
-            }
+            while (_told < Data.Plays.Count && Data.Plays[_told].T <= _at) _told++;
             _since += dt;
             Time();
             if (was == _told) return;
+            // (A new period starts a clean sheet, unless another one is being looked at.)
+            if (Only != _shownPeriod || Now.Period != _reached) Retell();
+            else
+                for (var i = was; i < _told; i++) Tell(Data.Plays[i]);
             Score();
-            _rink!.Upto(_told);
+            _rink!.Upto(_told, Only);
             if (Over) Frame.Reframe();
-            else if (_since > 0.25f) Numbers();
+            else if (_since > 1) Numbers();
+        }
+
+        /// <summary>The plays from the start of what's shown, and the periods there are to look at.</summary>
+        private void Retell()
+        {
+            (_shownPeriod, _reached) = (Only, Now.Period);
+            _plays!.Clear();
+            for (var i = 0; i < _told; i++) Tell(Data.Plays[i]);
+            _periods!.Clear();
+            var now = Now.Period;
+            foreach (var period in Enumerable.Range(1, (int)now).Select(p => (double)p).Append(0))
+            {
+                var p = period;
+                var b = _periods.Press(p == 0 ? "All" : p <= 3 ? Words.Place((int)p) : p == 4 ? "OT" : $"{Words.N(p - 3)}OT", () =>
+                {
+                    _only = p == Now.Period ? (double?)null : p;
+                    Retell();
+                    _rink!.Upto(_told, Only);
+                    if (Device.Pad) _periods.Q<Button>($"period {Words.N(p)}")?.Focus();
+                }, "choice-word" + (p == Only ? " on" : ""));
+                (b.name, b.tooltip) = ($"period {Words.N(p)}", p == 0 ? "Every period" : p == now ? "The period being played: it follows the game" : "");
+            }
         }
 
         private bool Long(PlayRow p) => p.Period > 3 && Data.Playoffs;
@@ -113,6 +139,7 @@ namespace HockeyGM.Game.Gm
             if (now.Kind == "period-end") into = length;
             _clock!.text = Over ? "Final" : Words.Time(Math.Max(0, length - into));
             _period!.text = Over ? now.Period > 3 ? "after overtime" : "" : WatchedGame.Named(now.Period, Data.Playoffs);
+            if (_progress != null) _progress.style.width = Length.Percent(100 * (float)Math.Min(1, _at / Math.Max(1, Data.Plays[^1].T)));
             _banner!.text = Banner(now, Math.Max(0, _at - now.T));
             _banner.EnableInClassList("there", _banner.text != "");
         }
@@ -143,14 +170,17 @@ namespace HockeyGM.Game.Gm
 
         private void Tell(PlayRow p)
         {
+            if (Only != 0 && p.Period != Only) return;
             var row = new VisualElement { pickingMode = PickingMode.Ignore };
             row.AddToClassList("play");
             var big = p.Kind is "goal" or "shootout" or "final" ? " play-goal" : p.Kind is "penalty" or "fight" or "injury" ? " play-warn" : p.Kind is "period-start" or "period-end" ? " strong" : "";
             var length = p.Period <= 3 || Long(p) ? 1200 : 300;
-            row.Text(Words.Time(Math.Max(0, length - p.Clock)), "play-when");
-            row.Text(p.Text, "play-words" + big);
+            row.Text($"{(p.Period > 3 ? "OT" : Words.Place((int)p.Period))}  {Words.Time(Math.Max(0, length - p.Clock))}", "play-when long");
+            if (p.Home is bool home) row.Logo((home ? Data.Home : Data.Away).Team, "crest-play");
+            else row.Box("crest crest-play");
+            row.Text(p.Kind is "goal" or "period-end" or "final" ? $"{p.Text} ({Data.Away.Team.Abbr} {Words.N(p.AwayScore)}, {Data.Home.Team.Abbr} {Words.N(p.HomeScore)})" : p.Text, "play-words" + big);
             _plays!.Insert(0, row);
-            if (_plays.childCount > 60) _plays.RemoveAt(60);
+            if (_plays.childCount > 400) _plays.RemoveAt(400);
         }
 
         // ------------------------------------------------------------------ the page
@@ -178,26 +208,24 @@ namespace HockeyGM.Game.Gm
             (_home, _homeShots) = Side(Data.Home, true);
             _banner = sheet.Box("watch-banner").Text("", "watch-said");
 
-            _rink = sheet.Add(new RinkChart(Data), "rink");
-            _rink.Upto(_told);
-            var key = sheet.Box("rink-key");
-            key.Text($"A full circle is a goal, a ring a save, a cross wide or blocked. {Data.Away.Team.City} shoot to the left, {Data.Home.Team.City} to the right.", "dim");
-            _tables = sheet.Box("game-men");
+            _rink = sheet.Add(new RinkChart(Data), "rink whole");
+            var key = sheet.Box("rink-key split");
+            key.Text($"Full circle: a goal. Ring: a save. Cross: wide or blocked. {Data.Away.Team.Abbr} shoot left, {Data.Home.Team.Abbr} right.", "dim");
+            key.Box("apart");
+            _periods = key.Box("speeds");
 
-            var side = page.Box("roster side-sheet pad watch-side");
-            var does = side.Box("side-does");
+            var does = sheet.Box("watch-does");
+            _progress = null;
             if (Over)
             {
                 does.Press("Done", () => Frame.Escape(), "solid first");
-                side.Text("The rest of the day's games are played when you move the league on.", "who-text");
+                does.Text("It counts just as you saw it, once the league moves on past this day.", "who-text beside");
             }
             else
             {
                 _pause = does.Press(_paused ? "Go on" : "Pause", Pause, "solid first");
                 _pause.name = "pause";
-                does.Press("To the end", () => Skip(Data.Plays.Count), "solid").name = "to the end";
-                if (!Device.Pad) does.Press("Skip the period", Opt, "solid").name = "skip";
-                var speeds = side.Box("speeds");
+                var speeds = does.Box("speeds");
                 if (Device.Pad) speeds.Cap(Match.View.PadKeys.LB);
                 for (var i = 0; i < Speeds.Length; i++)
                 {
@@ -206,10 +234,20 @@ namespace HockeyGM.Game.Gm
                     (b.name, b.focusable) = ($"speed {i}", !Device.Pad);
                 }
                 if (Device.Pad) speeds.Cap(Match.View.PadKeys.RB);
+                does.Press("Skip the period", Opt, "solid").name = "skip";
+                does.Press("To the end", () => Skip(Data.Plays.Count), "solid").name = "to the end";
+                does.Box("apart");
+                does.Press("Leave", () => Frame.Escape(), "solid").name = "leave";
+                _progress = sheet.Box("bar watch-progress").Box("watch-gone");
             }
-            side.Text("Play by play", "section spaced");
-            _plays = side.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Hidden }, "plays").contentContainer;
-            for (var i = Math.Max(0, _told - 60); i < _told; i++) Tell(Data.Plays[i]);
+
+            var side = page.Box("roster side-sheet pad watch-side");
+            side.Text("Play by play", "section");
+            _plays = side.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.Auto }, "plays").contentContainer;
+            Retell();
+            _rink.Upto(_told, Only);
+            // (Under both of them: everybody who has dressed, and the whole width for it.)
+            _tables = into.Box("roster watch-below").Box("game-men");
             Time();
             Score();
             Numbers();
@@ -220,6 +258,7 @@ namespace HockeyGM.Game.Gm
         {
             public PlayerRef Player = null!;
             public int G, A, Sog, Hits, Blk, Pim, Sa, Ga;
+            public double Pm, Toi;
         }
 
         private void Numbers()
@@ -257,13 +296,22 @@ namespace HockeyGM.Game.Gm
             {
                 var side = _tables.Box("game-side");
                 var all = ids.Where(men.ContainsKey).Select(id => men[id]).ToList();
-                static Column<Line> N(string title, Func<Line, double> of, string style = "") => new Column<Line> { Title = title, Width = 48, Text = l => Words.N(of(l)), Class = _ => style };
-                side.Add(new DataTable<Line>("watching", new List<Column<Line>>
+                static Column<Line> N(string title, string help, Func<Line, double> of, string style = "", int width = 46) => new Column<Line> { Title = title, Help = help, Width = width, Text = l => of(l) == 0 ? "" : Words.N(of(l)), Class = _ => style };
+                foreach (var l in all.Where(l => Over && Data.Ended.ContainsKey(l.Player.Id))) (l.Pm, l.Toi) = Data.Ended[l.Player.Id];
+                var columns = new List<Column<Line>>
                 {
-                    new Column<Line> { Title = t.Team.City, Heading = t.Team.City, Width = 210, Left = true, Text = l => l.Player.Name, Class = _ => "strong" }, new Column<Line> { Title = "Pos", Width = 46, Left = true, Text = l => l.Player.Pos },
-                    N("G", l => l.G, "strong"), N("A", l => l.A, "strong"), N("P", l => l.G + l.A, "strong"), new Column<Line> { Title = "Shots", Width = 66, Text = l => Words.N(l.Sog) }, N("Hits", l => l.Hits), N("Blk", l => l.Blk), N("PIM", l => l.Pim),
-                }, all.Where(l => l.Player.Pos != "G").OrderByDescending(l => l.G + l.A).ThenByDescending(l => l.G).ThenByDescending(l => l.Sog).ThenByDescending(l => l.Hits + l.Blk).Take(7).ToList(), l => l.Player.Id, tall: 27));
-                foreach (var g in all.Where(l => l.Player.Pos == "G" && l.Sa > 0)) side.Text($"{g.Player.Name} has saved {g.Sa - g.Ga} of {g.Sa}", "who-text goalie-said");
+                    new Column<Line> { Title = t.Team.City, Heading = t.Team.City, Width = 190, Left = true, Text = l => l.Player.Name, Class = _ => "strong" }, new Column<Line> { Title = "Pos", Width = 44, Left = true, Text = l => l.Player.Pos },
+                    N("G", "Goals", l => l.G, "", 30), N("A", "Assists", l => l.A, "", 30), N("P", "Points", l => l.G + l.A, "strong", 30),
+                };
+                if (Over) columns.Add(new Column<Line> { Title = "+/−", Width = 40, Text = l => l.Pm == 0 ? "" : Words.Signed(l.Pm), Class = l => Heat.OfGain(l.Pm) });
+                columns.AddRange(new[] { N("Shots", "Shots on goal", l => l.Sog, "", 50), N("Hits", "", l => l.Hits, "", 40), N("Blk", "Shots blocked", l => l.Blk, "", 36), N("PIM", "Penalty minutes", l => l.Pim, "", 38) });
+                if (Over) columns.Add(new Column<Line> { Title = "Ice", Help = "Ice time", Width = 56, Text = l => Words.Time(l.Toi) });
+                side.Add(new DataTable<Line>("watching", columns, all.Where(l => l.Player.Pos != "G").OrderByDescending(l => l.G + l.A).ThenByDescending(l => l.G).ThenByDescending(l => l.Sog).ThenByDescending(l => l.Hits + l.Blk).ToList(), l => l.Player.Id, tall: 27));
+                side.Add(new DataTable<Line>("watching goalies", new List<Column<Line>>
+                {
+                    new Column<Line> { Title = "Goalies", Width = 234, Left = true, Text = l => l.Player.Name, Class = _ => "strong" }, new Column<Line> { Title = "Shots", Help = "Shots against", Width = 60, Text = l => $"{l.Sa}" }, new Column<Line> { Title = "Saves", Width = 60, Text = l => $"{l.Sa - l.Ga}" },
+                    new Column<Line> { Title = "GA", Help = "Goals against", Width = 50, Text = l => $"{l.Ga}" }, new Column<Line> { Title = "SV%", Help = "Save percentage", Width = 60, Text = l => l.Sa > 0 ? Words.Pct(1 - (double)l.Ga / l.Sa) : "–" },
+                }, all.Where(l => l.Player.Pos == "G" && l.Sa > 0).ToList(), l => l.Player.Id, tall: 27), "after");
             }
         }
     }
@@ -275,6 +323,7 @@ namespace HockeyGM.Game.Gm
         private readonly WatchedGame _game;
         private readonly Color _home, _away;
         private int _told;
+        private double _only;
 
         public RinkChart(WatchedGame game)
         {
@@ -284,9 +333,10 @@ namespace HockeyGM.Game.Gm
             generateVisualContent += Paint;
         }
 
-        public void Upto(int told)
+        /// <param name="only">The period whose shots are shown, or 0 for all of them.</param>
+        public void Upto(int told, double only)
         {
-            _told = told;
+            (_told, _only) = (told, only);
             MarkDirtyRepaint();
         }
 
@@ -383,11 +433,12 @@ namespace HockeyGM.Game.Gm
             }
             var last = -1;
             for (var i = 0; i < _told; i++)
-                if (_game.Plays[i].X != null) last = i;
+                if (_game.Plays[i].X != null && (_only == 0 || _game.Plays[i].Period == _only)) last = i;
             for (var pass = 0; pass < 2; pass++) // (goals on top)
                 for (var i = 0; i < _told; i++)
                 {
                     var play = _game.Plays[i];
+                    if (_only != 0 && play.Period != _only) continue;
                     if (play.X is not double x || play.Y is not double y || play.Kind is not ("goal" or "shot" or "miss" or "block") || play.Kind == "goal" != (pass == 1)) continue;
                     var turned = play.Period % 2 == 0 ? -1 : 1;
                     var (at, colour) = (At(x * turned, y * turned), play.Home == true ? _home : _away);
