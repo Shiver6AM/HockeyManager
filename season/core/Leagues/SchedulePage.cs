@@ -74,6 +74,10 @@ namespace HockeyGM.Season
         public List<RecordInfo> Table = new List<RecordInfo>();
         /// <summary>What's still to come this season.</summary>
         public List<(double Day, string What)> Dates = new List<(double, string)>();
+        /// <summary>Every date that matters, those that have been as well: the day, what it is, and "season", "deadline" or "playoffs".</summary>
+        public List<(double Day, string What, string Kind)> KeyDates = new List<(double, string, string)>();
+        /// <summary>And what comes after the Final, in order.</summary>
+        public List<SummerStep> Summer = new List<SummerStep>();
         public BracketPage? Playoffs;
         /// <summary>The games that can be watched: today's.</summary>
         public List<double> Watchable = new List<double>();
@@ -90,6 +94,7 @@ namespace HockeyGM.Season
             {
                 Season = league.Season, Today = league.Day, LastDay = GameDay.LastDay(league), Games = all.Select(g => GameInfo.Of(league, g)).ToList(), Table = RecordInfo.Table(league),
                 Dates = Calendar.Ahead(league), Playoffs = BracketPage.Of(league), Watchable = on.Select(g => g.Id).ToList(),
+                KeyDates = Key(league), Summer = SummerPage.Of(league, null).Steps,
             };
             if (viewer == null) return page;
             foreach (var g in all.Where(g => g.Result != null && (g.Home == viewer.Id || g.Away == viewer.Id)))
@@ -97,5 +102,20 @@ namespace HockeyGM.Season
             page.Starter = viewer.Lines.Goalies.Where(league.Players.Has).Select(id => league.Players[id]).FirstOrDefault(p => p.Injury == null)?.LastName;
             return page;
         });
+
+        private static List<(double, string, string)> Key(League league)
+        {
+            var (last, deadline) = (GameDay.LastDay(league), Trades.Deadline(league));
+            var all = new List<(double Day, string, string)> { (0, "Opening night", "season"), (deadline - 7, "A week to the trade deadline", "deadline"), (deadline, "Trade deadline", "deadline"), (last, "Regular season ends", "season") };
+            if (!(league.Playoffs is { } po)) all.Add((last + 2, "Playoffs begin", "playoffs"));
+            else
+                for (var i = 0; i < po.Rounds.Count; i++)
+                {
+                    var days = po.Rounds[i].SelectMany(s => s.Games).Select(g => g.Day).ToList();
+                    if (i == po.Rounds.Count - 1) days.Add(po.RoundStartDay);
+                    if (days.Count > 0) all.Add((days.Min(), i < 3 ? $"{new[] { "First round", "Second round", "Conference finals" }[i]} begin{(i == 2 ? "" : "s")}" : "The Final begins", "playoffs"));
+                }
+            return all.Where(d => d.Day >= 0).OrderBy(d => d.Day).ToList();
+        }
     }
 }

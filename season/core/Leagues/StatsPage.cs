@@ -128,7 +128,7 @@ namespace HockeyGM.Season
         {
             var t = new GoalieSeasonStats();
             foreach (var g in all)
-                if (g != null) (t.Gp, t.W, t.L, t.Otl, t.Sa, t.Ga, t.So, t.Toi) = (t.Gp + g.Gp, t.W + g.W, t.L + g.L, t.Otl + g.Otl, t.Sa + g.Sa, t.Ga + g.Ga, t.So + g.So, t.Toi + g.Toi);
+                if (g != null) (t.Gp, t.Gs, t.W, t.L, t.Otl, t.Sa, t.Ga, t.So, t.Toi) = (t.Gp + g.Gp, t.Gs + g.Gs, t.W + g.W, t.L + g.L, t.Otl + g.Otl, t.Sa + g.Sa, t.Ga + g.Ga, t.So + g.So, t.Toi + g.Toi);
             return t;
         }
     }

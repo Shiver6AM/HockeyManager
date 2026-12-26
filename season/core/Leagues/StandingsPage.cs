@@ -24,6 +24,8 @@ namespace HockeyGM.Season
         /// <summary>The man who has scored the most for it, ever.</summary>
         public PlayerRef? Best;
         public double BestPoints, BestGames;
+        /// <summary>He has retired, and has no page.</summary>
+        public bool BestGone;
         public bool In => Seed != "";
     }
 
@@ -53,7 +55,7 @@ namespace HockeyGM.Season
                     Record = r, Rw = table[id].Rw, Row = table[id].Row, PointsPct = r.Gp > 0 ? table[id].PointsPct : (double?)null, Ten = ten[id].Skip(ten[id].Count - 10).ToList(),
                     Rating = TeamListing.Rate(league, league.Teams[id]), Mine = viewer?.Id == id,
                 };
-                if (best.TryGetValue(id, out var b)) (row.Best, row.BestPoints, row.BestGames) = b;
+                if (best.TryGetValue(id, out var b)) (row.Best, row.BestPoints, row.BestGames, row.BestGone) = b;
                 page.Rows.Add(row);
             }
             // The top three of each division are in, and the next two of each conference.
@@ -72,14 +74,14 @@ namespace HockeyGM.Season
         });
 
         /// <summary>Every team's best scorer of all time.</summary>
-        private static Dictionary<string, (PlayerRef, double, double)> Best(League league)
+        private static Dictionary<string, (PlayerRef, double, double, bool)> Best(League league)
         {
-            var best = new Dictionary<string, (PlayerRef Who, double P, double Gp)>();
-            foreach (var (id, name, pos, now, _, lines) in RecordsPage.Careers(league))
+            var best = new Dictionary<string, (PlayerRef Who, double P, double Gp, bool Gone)>();
+            foreach (var (id, name, pos, now, gone, lines) in RecordsPage.Careers(league))
                 foreach (var team in lines.Where(l => l.TeamId != null && l.Skater is { Gp: > 0 }).GroupBy(l => l.TeamId!))
                 {
                     var (p, gp) = (team.Sum(l => l.Skater!.G + l.Skater.A), team.Sum(l => l.Skater!.Gp));
-                    if (p > 0 && (!best.TryGetValue(team.Key, out var b) || p > b.P)) best[team.Key] = (new PlayerRef { Id = id, Name = name, LastName = name, Pos = pos, TeamId = now }, p, gp);
+                    if (p > 0 && (!best.TryGetValue(team.Key, out var b) || p > b.P)) best[team.Key] = (new PlayerRef { Id = id, Name = name, LastName = name, Pos = pos, TeamId = now }, p, gp, gone);
                 }
             return best;
         }

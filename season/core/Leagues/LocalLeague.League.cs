@@ -35,7 +35,7 @@ namespace HockeyGM.Season
 
         public Task<List<TeamStatsRow>> TeamStats() => Read(league => Memo.Within(() => TeamStatsRow.All(league)));
 
-        public Task<NewsPage> News(string? teamId = null) => Read(league => NewsPage.Of(league, teamId, Mine(league)));
+        public Task<NewsPage> News(string? teamId = null) => Read(league => NewsPage.Of(league, teamId));
 
         public Task<HistoryPage> History() => Read(HistoryPage.Of);
 
