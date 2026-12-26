@@ -86,6 +86,11 @@ namespace HockeyGM.Match.Sim
         public StoppageReason Stoppage { get; private set; }
         /// <summary>Ticks the clock stays stopped after the puck goes in a net or out of play, before the faceoff.</summary>
         public const int StoppageTicks = 90;
+        /// <summary>After a goal there's time to enjoy it.</summary>
+        public const int GoalTicks = 270;
+        /// <summary>Play is stopped for a goal, and how many ticks ago it was scored.</summary>
+        public bool Celebrating => Phase == MatchPhase.Stoppage && Stoppage == StoppageReason.InNet && _goals.Count > 0;
+        public int SinceWhistle => _phaseTicks;
         /// <summary>Ticks since the match began, stoppages included.</summary>
         public int Tick { get; private set; }
         /// <summary>1-based; periods after the regulation ones are overtime.</summary>
@@ -167,7 +172,10 @@ namespace HockeyGM.Match.Sim
                     break;
                 case MatchPhase.Stoppage:
                     StoppageTick();
-                    if (++_phaseTicks >= StoppageTicks) StartFaceoff();
+                    if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
+                    // Sudden death: it's over once they've had their moment.
+                    if (IsOvertime && Home.Score != Away.Score) Finish();
+                    else StartFaceoff();
                     break;
                 case MatchPhase.Shootout:
                     ShootoutTick();

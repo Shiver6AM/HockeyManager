@@ -6,10 +6,10 @@ using UnityEngine;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// One man taking one shot over and over, a sixtieth of a second at a time, stopped at any frame: for the shot studio and for
+    /// One man taking one shot (or making one pass) over and over, a sixtieth of a second at a time, stopped at any frame: for the animation studio and for
     /// checking the poses. He's moved just as he is in a match, with the puck where the core would have it.
     /// </summary>
-    public sealed class ShotRig
+    public sealed class ShotRig : IMoveRig
     {
         public const float Frame = 1 / 60f;
         /// <summary>He stands this long with the puck first, so he comes into it as he would.</summary>
@@ -29,6 +29,12 @@ namespace HockeyGM.Game
         public float At => (_tick - _spec.Windup) * Frame;
         /// <summary>Where the puck is, in his own space.</summary>
         public Vector3 Puck { get; private set; }
+        public bool PuckSeen => true;
+        public float From => -_spec.Windup * Frame;
+        /// <summary>When he's skating out of it.</summary>
+        public float To => Shots.Has(Kind) ? Shots.Finish(Kind) + 0.12f : (_spec.Release + _spec.Recovery) * Frame;
+        public float Length => To - From;
+        public bool Round => false;
 
         /// <param name="hand">+1 shoots left, -1 right.</param>
         public ShotRig(PlayerModel m, int hand)
@@ -48,7 +54,7 @@ namespace HockeyGM.Game
         }
 
         /// <summary>To the frame nearest this time, from the beginning if that's gone by.</summary>
-        public void To(float at)
+        public void Go(float at)
         {
             var tick = Mathf.RoundToInt(at / Frame) + _spec.Windup;
             if (tick < _tick || _tick > tick) Take(Kind, Pace);
@@ -60,9 +66,10 @@ namespace HockeyGM.Game
             _tick++;
             var (k, n) = (_tick, _spec);
             var timer = Kind == ActionKind.OneTimer;
-            if (Kind == ActionKind.Backhand) _wide = Mathf.MoveTowards(_wide, k > 0 ? 0.72f : 0.67f, 5 * Frame);
+            var back = Kind == ActionKind.Backhand || Kind == ActionKind.BackhandPass;
+            if (back) _wide = Mathf.MoveTowards(_wide, k > 0 ? 0.72f : 0.67f, 5 * Frame);
             else if (Kind == ActionKind.WristShot && Pace < 3 && k > 0) _pull = Mathf.MoveTowards(_pull, k < 0.55f * n.Windup ? 0.1f : 0.72f, 7 * Frame);
-            var blade = Kind == ActionKind.Backhand ? new Vector3(_hand * _wide, 0, 0.8f) : new Vector3(-_hand * 0.78f, 0, _pull);
+            var blade = back ? new Vector3(_hand * _wide, 0, 0.8f) : new Vector3(-_hand * 0.78f, 0, _pull);
             var i = new MotionInput
             {
                 Velocity = new Vector3(0, 0, Pace), Driving = Pace > 5, Push = new Vector3(0, 0, Pace > 5 ? 0.6f : 0), Blade = blade, Watch = new Vector3(0, 0, 9), Dt = Frame,
@@ -76,7 +83,8 @@ namespace HockeyGM.Game
             }
             // Off the blade it goes at the net; before a one-timer it's on its way to him.
             var t = At;
-            Puck = t > 0 ? blade + new Vector3(0, 2.2f * t, 30 * t) : timer ? blade + new Vector3(-_hand * -14 * t, 0, -4 * t) : blade;
+            var (up, away) = _spec.IsShot ? (2.2f, 30f) : Kind == ActionKind.SaucerPass || Kind == ActionKind.Chip ? (2.6f, 12f) : Kind == ActionKind.Dump ? (4f, 22f) : (0, 17f);
+            Puck = t > 0 ? blade + new Vector3(0, _spec.IsShot ? up * t : Mathf.Max(0, up * t - 4.9f * t * t), away * t) : timer ? blade + new Vector3(-_hand * -14 * t, 0, -4 * t) : blade;
             Motion.Step(i);
         }
     }

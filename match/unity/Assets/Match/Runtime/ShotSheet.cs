@@ -10,7 +10,7 @@ using UnityEngine;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// The poses of every shot, as a file anybody can change: the shot studio writes it, <see cref="Shots"/> plays it. Each shot is a
+    /// The poses of every shot, as a file anybody can change: <see cref="Shots"/> plays it, and what's done in the animation studio (<see cref="MoveSheet"/>) goes on top. Each shot is a
     /// list of moments, and one smooth curve goes through them.
     /// </summary>
     public sealed class ShotSheet
@@ -20,8 +20,6 @@ namespace HockeyGM.Game
         public const int Width = 28;
         public const int Hips = 1, Chest = 5, Hand = 17, Blade = 20, Free = 23, Spread = 24, Bow = 25, TopElbow = 26, LowElbow = 27;
         private static readonly int[] Parts = { 1, 4, 3, 4, 5, 3, 4, 2, 2 };
-        /// <summary>Two moments are at least this far apart: about a frame.</summary>
-        public const float Least = 0.012f;
 
         /// <summary>One shot.</summary>
         public sealed class Shot
@@ -54,26 +52,6 @@ namespace HockeyGM.Game
                 float s0 = (q[k] - p[k]) / (q[0] - p[0]), s1 = (r[k] - q[k]) / (r[0] - q[0]);
                 return s0 * s1 <= 0 ? 0 : 2 * s0 * s1 / (s0 + s1);
             }
-
-            /// <summary>The moment at this time, or -1.</summary>
-            public int Find(float t) => Moments.FindIndex(m => Mathf.Abs(m[0] - t) < Least);
-
-            /// <summary>The moment at this time; if there isn't one, a new one with him just as he is then.</summary>
-            public int Hold(float t)
-            {
-                t = Mathf.Clamp(t, From, To);
-                var at = Find(t);
-                if (at >= 0) return at;
-                var m = new float[Width];
-                At(t, m);
-                m[Free] = m[Free] > 0.5f || t > 0 ? 1 : 0;
-                at = Moments.FindIndex(x => x[0] > t);
-                Moments.Insert(at, m);
-                return at;
-            }
-
-            /// <summary>Whether a moment can go: not the first or last, and not the one where the puck leaves.</summary>
-            public bool CanDrop(int k) => k > 0 && k < Moments.Count - 1 && Mathf.Abs(Moments[k][0]) > 1e-4f;
         }
 
         public readonly List<Shot> All = new List<Shot>();
@@ -122,7 +100,7 @@ namespace HockeyGM.Game
 
         // ------------------------------------------------------------------ the owner's own
 
-        /// <summary>Where the shot studio keeps what it's changed.</summary>
+        /// <summary>Where the first shot studio kept what was changed with it.</summary>
         public static string Path => System.IO.Path.Combine(Application.persistentDataPath, "shots.txt");
 
         /// <summary>The poses made on this computer, if there are any that can be read.</summary>
@@ -134,16 +112,6 @@ namespace HockeyGM.Game
                 Debug.LogWarning($"The shots in {Path} can't be read, so the game's own are used: {e.Message}");
                 return null;
             }
-        }
-
-        public void Save() => File.WriteAllText(Path, Write());
-
-        /// <summary>Back to the game's own; what was there is kept beside it.</summary>
-        public static void Forget()
-        {
-            if (!File.Exists(Path)) return;
-            File.Copy(Path, Path + ".old", true);
-            File.Delete(Path);
         }
     }
 }

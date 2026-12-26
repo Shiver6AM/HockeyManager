@@ -141,6 +141,7 @@ namespace HockeyGM.Match.View
                 into.SetIntent(_passTo, him.Intent.With(IntentButtons.Direct).WithAction(ActionKind.OneTimer, aim, loft));
                 return;
             }
+            if (m.Celebrating && pad.Move.Length < 0.3) return; // he goes with the others, unless he's steered
             var hadPuck = m.Puck.Carrier == Controlled;
             var intent = _pad.Produce(m, Controlled, pad);
             into.SetIntent(Controlled, intent);

@@ -15,7 +15,7 @@ namespace HockeyGM.Game
     public sealed class GoalReplay
     {
         /// <summary>Ticks from the goal to its replay: the red light and the arms in the air come first.</summary>
-        public const int Wait = 84;
+        public const int Wait = 246;
         private const int Before = 210, After = 62;
 
         private readonly FrameTape _tape = new FrameTape(600);

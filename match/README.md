@@ -607,12 +607,10 @@ the stick with nothing to say what an arm can do. All of it is drawing but the b
 - **Core 0.28.1**: a backhand is let go at least 0.67 m out from him (it was 0.32), which is as near as arms can make one.
 - **Arms stay out of the body.** The solver keeps the whole arm, not only the elbow, outside an oval trunk, and the poses hold the hands further ahead. `ArmCheck.cs` measures it on the drawn model: a low forearm used
   to sink about 15 cm into him in a slap shot's wind-up. The test allows 8 cm at the forearm and 14 by the armpit, where a sleeve and a jersey always meet.
-- **The shot studio** ("Shot studio" in the main menu: `Ui/ShotStudio.cs` over `ShotDesk.cs` and `ShotRig.cs`) is for changing a shot by hand. Pick a frame, drag the dots on his hands, elbows and blade, or turn the
-  dials for his body and skates. A frame that's changed becomes a moment (a yellow diamond), and he moves smoothly from one moment to the next. A red line says when an arm goes into him or a hand can't reach.
-  One-timers use the slap shot's moments. The grip isn't there to change: it's worked out.
-- **The poses are data now**: `Resources/Players/Shots.txt`, 28 numbers a moment, named at its top and read by `ShotSheet.cs`. What the studio changes is kept in `shots.txt` in the game's own data folder
+- **The animation studio** changes a shot by hand, and everything else too: see "The animation studio" (core 0.36.0). The grip isn't there to change: it's worked out.
+- **The poses are data now**: `Resources/Players/Shots.txt`, 28 numbers a moment, named at its top and read by `ShotSheet.cs`. What the first shot studio changed is kept in `shots.txt` in the game's own data folder
   (`%USERPROFILE%/AppData/LocalLow/DefaultCompany/Hockey Manager`) and used in matches on that computer. To make it everybody's, copy it over `Shots.txt`. Tests always use the built-in one.
-- **`ArmTests`** holds all of it to those limits, the grip included. `ShotStudioTests` covers the studio. The findings are in `docs/hockey-motion-notes.md`, "Hands and arms".
+- **`ArmTests`** holds all of it to those limits, the grip included. `MoveTests` covers the studio. The findings are in `docs/hockey-motion-notes.md`, "Hands and arms".
 
 ## Closer to a real broadcast (stage 15.21, core 0.28.0)
 
@@ -743,7 +741,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 From the owner's fifth playtest: the shooting was "completely janked". Seen frame by frame, he stood square to the net, feet side by side, and only his arms moved, between three poses with a stop at each.
 
 - **`ShotMotion.cs`** holds each shot as a list of whole-body moments (skates, hips, chest, hands, blade), timed in seconds from when the puck leaves, with one smooth curve through them. The numbers come from
-  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, use the shot studio (stage 15.23) or its lines in `Resources/Players/Shots.txt`.
+  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, use the animation studio or its lines in `Resources/Players/Shots.txt`.
 - **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
   Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
 - **The blade stays level** through a slap shot or one-timer (`Shots.Level`), and his palms stay over the shaft (`SkaterMotion.Held`). It used to take its angle from the way the shaft leaned, so it turned right over as the stick came up past level.
@@ -1219,3 +1217,20 @@ The trial with made-up lag, a scripted person on each side:
 
   It hasn't been tried on a weak laptop. To measure one: `HockeyGM.exe -smoke <folder> -levels`, under a minute, writes `result.txt`; a build made with
   `PlayerBuilder.Measuring` adds the graphics card's own time. Time levels in short turns in no order: a card with less to do slows its clock, and then everything seems to cost the same.
+
+### The animation studio, goalies' edges and an upright stance (core 0.36.0)
+
+- **The animation studio** (main menu: `Ui/MoveStudio.cs` over `MoveDesk.cs`, `MoveRig.cs`) works on shots, passes, nine ways of skating and goalies' saves. Pick a frame and a joint, then drag it, pull one of
+  its three arrows, turn one of its three rings, or use the dials. Every joint moves and turns on three axes. The stick tips, swings and rolls; the low hand goes up and down it, or off it. A changed frame becomes
+  a moment (a yellow diamond) and the motion runs smoothly through them. "All of it" changes every moment by as much. A right shot is a left shot in a mirror, so one change does both.
+- **What's changed goes on top** of what the game works out (`Moves.cs`, the poses; `Posing.cs`, a second pass over the posed man; `SkaterMoves.cs`, when each counts). It goes through `PlayerModel.Turn` like
+  everything else, so no joint passes its range, and the studio says what falls short and by how much.
+- **Saves.** Each has a spot the puck is going to, next to his body, and what he stops it with. In a match a shot on net picks the save nearest to where it will reach him (`SkaterMoves.Saving`), timed so that the
+  hand or the pad is there when the puck is, and moved over to where the puck really is. Further than 45 cm from every save, he does what he did before. **How he looks is all it changes**: ratings and the core
+  still decide if it goes in. Twenty come with the game.
+- **Where it's kept.** The game's own are in `Resources/Players/Moves.txt`. What's changed on a computer goes to `moves.txt` in the game's data folder, only what differs, the last one beside it as `.old`. To make it
+  everybody's, copy those movements into `Moves.txt`. An older `shots.txt` still counts, underneath.
+- **Goalies on their edges** (`GoalieEdges.cs`): the skate with his weight on it stays where it is on the ice. Short moves are shuffles; long ones a T-push, lead skate turned to where he's going, and a stop on its
+  inside edge; depth is C-cuts; turning to stay square is a step at a time, feet after shoulders. The research is in `docs/hockey-motion-notes.md`, "The goalie".
+- **Skating is more upright**: hips and knees go down for hard acceleration and come up for a glide or a stand. Goals are celebrated (`TeamAI.Celebrate`), the scorer his own way.
+- **`MoveTests`** covers the file, every joint, the mirror, undoing, and which save is picked.

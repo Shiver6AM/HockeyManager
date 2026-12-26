@@ -154,6 +154,8 @@ namespace HockeyGM.Game
         /// <param name="aim">The spot on the net your shot is aimed at, if you're aiming one.</param>
         public void Apply(MatchFrame a, MatchFrame b, float t, int controlled = -1, Camera? camera = null, int passTarget = -1, float dt = 0, Vec3? aim = null)
         {
+            _puckAt = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
+            if (b.Tick > a.Tick) _puckGoes = (Coords.ToUnity(b.Puck) - Coords.ToUnity(a.Puck)) * ((float)CoreInfo.TickRate / (b.Tick - a.Tick));
             for (var i = 0; i < _figures.Length && i < b.Players.Length; i++)
             {
                 var f = _figures[i];
@@ -184,7 +186,7 @@ namespace HockeyGM.Game
             _ring.Show(b, t, controlled);
             Aim.Show(aim, dt, camera);
 
-            var puck = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
+            var puck = _puckAt;
             _puck.position = puck;
             var shadow = _disc.localScale.x * ShadowPucks;
             if (camera != null)
@@ -212,7 +214,7 @@ namespace HockeyGM.Game
                 Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt, HandOff = p.HandOff,
                 Hustle = p.Hustle, Carrying = b.Carrier == i, Reaching = p.Reaching, Cocked = p.Cocked, Toe = p.Toe, Struck = p.Struck, Watch = Coords.ToUnity(b.Puck),
             };
-            if (b.Scorer >= 0 && _sides[i] == _sides[b.Scorer] && !p.Down && _goalies[i] < 0) input.Joy = i == b.Scorer ? 1 : 0.45f + 0.12f * (i % 4);
+            if (b.Scorer >= 0 && !p.Down) Enjoy(b, i, pos, ref input);
             if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);
             if (p.Glove && b.Puck.Z > 0.35) input.Catch = Coords.ToUnity(b.Puck) - pos;
             input.Taking = i == b.HomeTaker || i == b.AwayTaker;
@@ -226,7 +228,49 @@ namespace HockeyGM.Game
             if (_goalies[i] < 0) return input;
             input.Keeper = p.Keeper;
             input.Watch = Coords.ToUnity(b.Puck);
+            if (b.ShotOnNet && b.ShotSide != _sides[i]) input.Coming = Meets(pos, (float)p.Facing);
             return input;
+        }
+
+        /// <summary>How fast the puck is going.</summary>
+        private Vector3 _puckGoes;
+        private Vector3 _puckAt;
+
+        /// <summary>Where a shot will get to a goalie, to his right and up, and in how many seconds.</summary>
+        private Vector3? Meets(Vector3 goalie, float facing)
+        {
+            const float InFront = 0.25f;
+            var home = Quaternion.Inverse(Quaternion.LookRotation(Coords.ToUnity(HockeyGM.Match.Maths.Vec2.FromAngle(facing))));
+            var (at, go) = (home * (_puckAt - goalie), home * _puckGoes);
+            if (go.z > -3) return null;
+            var t = (at.z - InFront) / -go.z;
+            if (t < 0 || t > 0.8f) return null;
+            var up = Mathf.Max(0, at.y + go.y * t - 4.9f * t * t);
+            var out_ = at.x + go.x * t;
+            return Mathf.Abs(out_) < 1.6f && up < 1.7f ? new Vector3(out_, up, t) : (Vector3?)null;
+        }
+
+        /// <summary>A goal has been scored: what it does to him.</summary>
+        private void Enjoy(MatchFrame b, int i, Vector3 pos, ref MotionInput input)
+        {
+            if (_sides[i] != _sides[b.Scorer])
+            {
+                input.Gloom = 1;
+                return;
+            }
+            input.Joy = 1;
+            // The man who scored it has a way of his own; the others throw their arms up.
+            input.Cheer = i == b.Scorer ? (Cheer)((i * 7 + b.HomeScore + b.AwayScore) % 4) : (i & 1) == 0 ? Cheer.ArmsUp : Cheer.StickUp;
+            var near = 1.9f;
+            for (var k = 0; k < b.Players.Length; k++)
+            {
+                if (k == i || _goalies[i] >= 0 || _goalies[k] >= 0 || _sides[k] != _sides[i] || !b.Players[k].OnIce || b.Players[k].Down || (i != b.Scorer && k != b.Scorer)) continue;
+                var to = Coords.ToUnity(b.Players[k].Position) - pos;
+                to.y = 0;
+                if (to.magnitude >= near) continue;
+                near = to.magnitude;
+                input.Pal = to;
+            }
         }
 
         /// <summary>Whether men keep out of each other: not if the game's contact is off.</summary>

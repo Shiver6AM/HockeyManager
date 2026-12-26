@@ -490,7 +490,7 @@
 .with-pad .part:focus Label { color: #0b1220; }
 .with-pad .swatch:focus { border-color: #f5f8fc; scale: 1.25 1.25; }
 
-/* ---------------------------------------------------------------- the shots, frame by frame (Ui/ShotStudio.cs) */
+/* ---------------------------------------------------------------- how they move, frame by frame (Ui/MoveStudio.cs) */
 
 .shots.by-pad { padding-bottom: 50px; }
 .shots .looks-side { width: 640px; }
@@ -500,11 +500,34 @@
 .shots .shots-trouble { color: #ffb0a0; }
 .shots-views { position: absolute; right: 20px; top: 36px; flex-direction: column; align-items: stretch; }
 .shots .shots-views .button { margin: 0 0 6px 0; }
-.shots-views .button, .shots-row .button, .shots-parts .button { min-width: 0; height: 46px; padding: 0 16px; margin: 0 8px 0 0; border-width: 0; border-radius: 0; font-size: 23px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
-.shots-views .button:hover, .shots-row .button:hover, .shots-parts .button:hover, .shots-views .button:focus, .shots-row .button:focus, .shots-parts .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
-.shots-row .button.on, .shots-parts .button.on { background-color: rgba(183, 196, 218, 0.38); }
-.shots-parts { flex-direction: row; flex-shrink: 0; padding: 20px 26px 0 26px; }
-.shots-parts .button { flex-grow: 1; flex-basis: 0; padding: 0; }
+.shots-views .button, .shots-row .button { min-width: 0; height: 46px; padding: 0 16px; margin: 0 8px 0 0; border-width: 0; border-radius: 0; font-size: 23px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.shots-views .button:hover, .shots-row .button:hover, .shots-views .button:focus, .shots-row .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.shots-row .button.on { background-color: rgba(183, 196, 218, 0.38); }
+.shots-picks { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; padding: 14px 20px 0 26px; }
+.shots-picks .button { min-width: 0; height: 40px; padding: 0 12px; margin: 0 6px 6px 0; border-width: 0; border-radius: 0; font-size: 21px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.shots-picks .button:hover, .shots-picks .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.shots-picks .button.on { background-color: rgba(255, 194, 77, 0.85); color: #0a1a3a; }
+.shots-picks .shots-one { flex-grow: 1; }
+.shots-picks .button.unused { opacity: 0.45; }
+.shots-nodes { border-top-width: 1px; border-color: rgba(183, 196, 218, 0.16); margin-top: 6px; }
+.shots-nodes .button { height: 36px; font-size: 19px; padding: 0 10px; }
+.shots-how { margin-bottom: 10px; }
+.shots-aim { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; padding: 12px 26px 0 26px; }
+.shots-net { width: 250px; height: 145px; background-color: rgba(10, 20, 40, 0.75); border-bottom-width: 3px; border-color: #b7c4da; overflow: hidden; }
+.shots-goal { position: absolute; left: 14.8%; right: 14.8%; bottom: 0; height: 81%; border-width: 4px; border-bottom-width: 0; border-color: #d8433f; }
+.shots-body { position: absolute; left: 39%; width: 22%; bottom: 0; height: 62%; background-color: rgba(183, 196, 218, 0.22); border-top-left-radius: 18px; border-top-right-radius: 18px; }
+.shots-body-head { position: absolute; left: 32%; width: 36%; top: -21px; height: 22px; border-radius: 10px; background-color: rgba(183, 196, 218, 0.22); }
+.shots-other { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 7px; background-color: rgba(243, 247, 252, 0.55); }
+.shots-other:hover { scale: 1.5 1.5; background-color: #f3f7fc; }
+.shots-other.unused { opacity: 0.35; }
+.shots-puck { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 10px; border-width: 3px; border-color: #ffffff; background-color: #ffc24d; }
+.shots-with { flex-grow: 1; flex-basis: 0; padding-left: 14px; }
+.shots-with .shots-row { margin-top: 6px; }
+.shots-with .shots-row .button { height: 38px; padding: 0 10px; font-size: 19px; }
+.shots-called { flex-grow: 1; flex-basis: 0; height: 38px; margin: 0 8px 0 0; font-size: 20px; }
+.shots-stop { width: 100%; height: 50px; margin: 8px 0 0 0; }
+.shots-stop .segment { min-width: 0; padding: 0 9px; font-size: 19px; }
+.shots-gizmo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .shots-set { flex-shrink: 0; padding: 8px 26px 10px 26px; }
 .shots-set .setting { height: 58px; margin: 0; }
 .shots-set .segments { background-color: rgba(183, 196, 218, 0.08); border-radius: 0; }
@@ -526,6 +549,7 @@
 .shots-needle { position: absolute; width: 4px; height: 40px; top: 0; margin-left: -2px; background-color: #e5484d; }
 .shots-handle { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px; border-width: 3px; border-color: #ffffff; background-color: rgba(255, 194, 77, 0.55); }
 .shots-handle.elbow { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 12px; background-color: rgba(120, 200, 255, 0.45); }
+.shots-handle.joint { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background-color: rgba(200, 160, 255, 0.45); }
 .shots-handle.blade { background-color: rgba(140, 230, 160, 0.55); }
 .shots-handle:hover, .shots-handle.held { scale: 1.3 1.3; background-color: #ffc24d; }
 .shots-handle-name { position: absolute; left: 34px; top: 0; font-size: 20px; color: #ffffff; opacity: 0; -unity-text-outline-width: 0.5px; -unity-text-outline-color: #0a1020; }

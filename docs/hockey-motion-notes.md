@@ -108,10 +108,18 @@ Read off stickhandling ([one](https://www.youtube.com/watch?v=JOz2qtbo2qs), [two
 - **T-push.** Head and eyes go first. The lead heel comes back toward the drive leg and the lead skate
   turns to the target; the drive leg pushes off its inside edge and lifts; the lead leg stops him, on its
   inside edge ([CEP goaltending](https://cdn2.sportngin.com/attachments/document/0138/6318/CEP_Technical_Goaltending_I.pdf)).
+- **Which push.** A shuffle for a short way: toes ahead, off the inside edge, in his stance all along. A T-push for a long one, his weight going from the back foot to the front. C-cuts for depth: weight
+  on the heels going out, on the toes going back, always the inside edge ([Hockey Canada](https://hockeysask.ca/pub/Coaching/goaltending-1_reference-material_2021-en.pdf),
+  [Gaudiel on the T-push](https://gaudielgoaltending.blogspot.com/2009/02/lateral-movement-and-t-push.html), [IIHF](https://www.iihf.com/en/coaching/19530/t-push-with-stops)).
+- **Squaring up.** He turns first, then pushes: the lead leg cuts back to bring his body round while the back leg loads. So the feet come one at a time.
 - **Butterfly slide.** The lead knee is down first, the drive leg pushes, the stick stays over the
   five-hole. **Recovery:** look, lead leg under the body, up on the back leg and push
   ([Hockey Alberta](https://www.hockeyalberta.ca/uploads/source/Intro_To_Hockey/HockeyAlbertaGoaltenderGuide.pdf)).
 
+- **Saves by where it comes.** Glove: caught in front, shoulders leaning to it. Blocker: the wrist turns it to the corner. Stick: a half circle that steers it to the corner, pads behind. Body: elbows in,
+  shoulders rolled over it, the glove folding it in. Half-butterfly: one pad out and the other leg under him. Toe: the skate pointed at the puck
+  ([Hockey Canada](https://hockeysask.ca/pub/Coaching/goaltending-1_reference-material_2021-en.pdf), [half butterfly and stick saves](https://cdn2.sportngin.com/attachments/document/0042/0154/Triggered_Movements_Half_Bfly__Stick_Saves_.pdf),
+  [skate saves](https://bostonhockeyeducation.blogspot.com/2010/11/skate-saves.html)).
 - **Pads in the butterfly.** The pad is a stiff board hung loosely on the leg: strapped at the calf and knee, tied by a toe lace, never fastened
   to the thigh. When he drops, the leg turns inside it, the pad rolls onto its inner edge and lies flat with its face to the shooter
   ([Goalie Monkey on strapping](https://www.goaliemonkey.com/learn/goalie-strapping-guide)).

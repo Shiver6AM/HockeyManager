@@ -336,6 +336,14 @@ namespace HockeyGM.Game
             t.position = Root.TransformPoint(middle + turn * (_padRest[k] - PadRest(k)));
         }
 
+        /// <summary>Where a pad has been put.</summary>
+        public (Vector3 Middle, Quaternion Turn) PadAt(int k)
+        {
+            if (!(_pads[k] is Transform t)) return PadOnShin(k);
+            var turn = Quaternion.Inverse(Root.rotation) * t.rotation * Quaternion.Inverse(_padTurn[k]);
+            return (Root.InverseTransformPoint(t.position) - turn * (_padRest[k] - PadRest(k)), turn);
+        }
+
         public static Vector3 PadRest(int k) => new Vector3(k == 0 ? -PadMiddle.x : PadMiddle.x, PadMiddle.y, PadMiddle.z);
 
         /// <summary>Where a pad sits strapped to the front of the shin, as he has it now.</summary>
@@ -362,6 +370,16 @@ namespace HockeyGM.Game
         private readonly float[] _swung = new float[4], _swungWas = new float[4];
         private float _swingMost = 360;
 
+        /// <summary>How far round each elbow and knee is this frame. Something that poses him a second time in a frame puts it back as it was.</summary>
+        public Vector4 Swings
+        {
+            get => new Vector4(_swung[0], _swung[1], _swung[2], _swung[3]);
+            set
+            {
+                for (var k = 0; k < 4; k++) _swung[k] = value[k];
+            }
+        }
+
         /// <summary>A new frame: call it before posing him. Without a time he may be anywhere, as he is when he first appears.</summary>
         public void Next(float dt = 0)
         {
@@ -376,8 +394,10 @@ namespace HockeyGM.Game
         /// </summary>
         /// <param name="then">How the hand or foot will be turned, if that's known: he bends the limb so the wrist or ankle can do it.</param>
         /// <param name="kept">The elbow's own place is remembered already (an <see cref="Arm"/> does): it starts from there, not from where it last had to swing to.</param>
-        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Quaternion? then = null, bool kept = false)
+        /// <param name="own">How each half is rolled about itself, if he's to keep that (<see cref="Rolled"/>).</param>
+        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Quaternion? then = null, bool kept = false, (Quaternion Upper, Quaternion Lower)? own = null)
         {
+            var (rollUpper, rollLower) = own ?? (Quaternion.identity, Quaternion.identity);
             var a = At(upper);
             var l1 = (Rest(lower) - Rest(upper)).magnitude;
             var l2 = (Rest(end) - Rest(lower)).magnitude;
@@ -398,7 +418,7 @@ namespace HockeyGM.Game
             {
                 var way = dir * along + b * out_;
                 var look = knee ? b : -b;
-                return (Aim(Rest(lower) - Rest(upper), way, look, b), Aim(Rest(end) - Rest(lower), dir * len - way, look, b));
+                return (Aim(Rest(lower) - Rest(upper), way, look, b) * rollUpper, Aim(Rest(end) - Rest(lower), dir * len - way, look, b) * rollLower);
             }
             // (No need for the whole of it once it comes to more than this.)
             float Strain(Vector3 b, float room)
@@ -448,13 +468,25 @@ namespace HockeyGM.Game
                 var off = (At(end) - target).sqrMagnitude;
                 var held = Quaternion.Inverse(Root.rotation) * Facing(lower);
                 var look = Quaternion.Inverse(Root.rotation) * Facing(upper) * Vector3.forward;
-                Turn(lower, Aim(Rest(end) - Rest(lower), target - At(lower), look, look));
+                Turn(lower, Aim(Rest(end) - Rest(lower), target - At(lower), look, look) * rollLower);
                 if ((At(end) - target).sqrMagnitude > off) Turn(lower, held);
             }
             else Turn(lower, low);
             var got = At(end);
             Short[(int)end] = (got - (a + dir * len)).magnitude;
             return got;
+        }
+
+        /// <summary>How the two halves of a limb are rolled about themselves, next to how <see cref="Reach"/> would leave them bent as they are.</summary>
+        public (Quaternion Upper, Quaternion Lower) Rolled(Bone upper, Bone lower, Bone end)
+        {
+            var (a, b, c) = (At(upper), At(lower), At(end));
+            var bend = Vector3.ProjectOnPlane(b - a, c - a);
+            if (bend.sqrMagnitude < 1e-8f) return (Quaternion.identity, Quaternion.identity);
+            bend = bend.normalized;
+            var look = upper == Bone.ThighL || upper == Bone.ThighR ? bend : -bend;
+            var home = Quaternion.Inverse(Root.rotation);
+            return (Quaternion.Inverse(Aim(Rest(lower) - Rest(upper), b - a, look, bend)) * home * Facing(upper), Quaternion.Inverse(Aim(Rest(end) - Rest(lower), c - b, look, bend)) * home * Facing(lower));
         }
 
         /// <summary>The turn that takes a limb's rest direction to <paramref name="to"/> with its front toward <paramref name="look"/>.</summary>

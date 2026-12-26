@@ -213,7 +213,7 @@ namespace HockeyGM.Game.Tests
                 var wrong = "";
                 for (var t = -0.48f; t < 0.46f; t += 0.034f)
                 {
-                    rig.To(t);
+                    rig.Go(t);
                     foreach (var side in new[] { 1, -1 })
                     {
                         // An upper arm lies against his ribs, and that's how a sleeve looks; a forearm has no business in there.

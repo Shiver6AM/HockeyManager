@@ -1,0 +1,142 @@
+# How players move, where that's been changed by hand, and the goalies' saves. The animation studio in the game writes this file.
+# A moment is its time, then what's moved from where the game has it: metres right, up and ahead, then degrees bent forward, turned right and tipped left.
+
+move Save | High glove | aim -0.72 1.12 | with Glove
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips -0.032 0.018 0.009 0 0 1.8 | Chest 0 0 0 -3.6 -3.6 0 | Head 0 0 0 2.7 -4.5 0 | LowShoulder 0 0.013 0 0 0 0 | RightSkate 0.045 0 -0.018 0 0 0 | Glove -0.64 0.92 0.42 | Blocker 0.365 0.743 0.315
+0 | Hips -0.07 0.04 0.02 0 0 4 | Chest 0 0 0 -8 -8 0 | Head 0 0 0 6 -10 0 | LowShoulder 0 0.03 0 0 0 0 | RightSkate 0.1 0 -0.04 0 0 0 | Glove -0.72 1.12 0.42 | Blocker 0.314 0.814 0.287
+0.22 | Hips -0.063 0.036 0.018 0 0 3.6 | Chest 0 0 0 -7.2 -7.2 0 | Head 0 0 0 5.4 -9 0 | LowShoulder 0 0.027 0 0 0 0 | RightSkate 0.09 0 -0.036 0 0 0 | Glove -0.46 0.74 0.46 | Blocker 0.334 0.789 0.299
+0.7 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+
+move Save | Glove at his hip | aim -0.68 0.6 | with Glove
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Chest 0 0 0 3.6 -4.5 1.8 | Head 0 0 0 5.4 -3.6 0 | Down 0.55 | Glove -0.58 0.607 0.381 | Blocker 0.453 0.541 0.349
+0 | Chest 0 0 0 8 -10 4 | Head 0 0 0 12 -8 0 | Down 1 | Glove -0.68 0.6 0.42 | Blocker 0.48 0.46 0.34
+0.22 | Chest 0 0 0 7.2 -9 3.6 | Head 0 0 0 10.8 -7.2 0 | Down 1 | Glove -0.5 0.56 0.44 | Blocker 0.48 0.46 0.34
+0.7 | Down 0.6 | Glove -0.53 0.46 0.34 | Blocker 0.456 0.532 0.348
+
+move Save | High blocker | aim 0.66 1.1 | with Blocker
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0.032 0.018 0.009 0 0 -1.8 | Chest 0 0 0 -2.7 3.6 0 | Head 0 0 0 2.7 4.5 0 | LeftSkate -0.045 0 -0.018 0 0 0 | Glove -0.46 0.8 0.36 | Blocker 0.54 0.86 0.36
+0 | Hips 0.07 0.04 0.02 0 0 -4 | Chest 0 0 0 -6 8 0 | Head 0 0 0 6 10 0 | LeftSkate -0.1 0 -0.04 0 0 0 | Glove -0.46 0.8 0.36 | Blocker 0.66 1.1 0.42
+0.22 | Hips 0.063 0.036 0.018 0 0 -3.6 | Chest 0 0 0 -5.4 7.2 0 | Head 0 0 0 5.4 9 0 | LeftSkate -0.09 0 -0.036 0 0 0 | Glove -0.437 0.809 0.345 | Blocker 0.78 1.06 0.46
+0.7 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+
+move Save | Blocker at his hip | aim 0.66 0.6 | with Blocker
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Chest 0 0 0 3.6 4.5 -1.8 | Head 0 0 0 5.4 3.6 0 | Down 0.55 | Glove -0.498 0.613 0.349 | Blocker 0.546 0.568 0.381
+0 | Chest 0 0 0 8 10 -4 | Head 0 0 0 12 8 0 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.66 0.6 0.42
+0.22 | Chest 0 0 0 7.2 9 -3.6 | Head 0 0 0 10.8 7.2 0 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.76 0.6 0.44
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.48 0.46 0.34
+
+move Save | Kick, left | aim -0.82 0.14 | with LeftPad
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips -0.022 -0.009 0.009 0 0 0 | Chest 0 0 0 5.4 -4.5 2.7 | Head 0 0 0 7.2 -6.3 0 | Down 0.55 | Pad -0.072 | Glove -0.608 0.537 0.369 | Blocker 0.453 0.541 0.349
+0 | Hips -0.05 -0.02 0.02 0 0 0 | Chest 0 0 0 12 -10 6 | Head 0 0 0 16 -14 0 | Down 1 | Pad -0.16 | Glove -0.74 0.46 0.38 | Blocker 0.48 0.46 0.34
+0.22 | Hips -0.045 -0.018 0.018 0 0 0 | Chest 0 0 0 10.8 -9 5.4 | Head 0 0 0 14.4 -12.6 0 | Down 1 | Pad -0.144 | Glove -0.716 0.474 0.378 | Blocker 0.48 0.46 0.34
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.456 0.532 0.348
+
+move Save | Toe save, left | aim -1.12 0.12 | with LeftPad
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips -0.068 -0.027 0.009 0 -2.7 0 | Chest 0 0 0 7.2 -6.3 -4.5 | Head 0 0 0 6.3 -9 0 | RightSkate -0.018 0 -0.027 0 0 0 | Down 0.55 | Pad -0.189 | Glove -0.7 0.506 0.378 | Blocker 0.454 0.583 0.322
+0 | Hips -0.15 -0.06 0.02 0 -6 0 | Chest 0 0 0 16 -14 -10 | Head 0 0 0 14 -20 0 | RightSkate -0.079 0 -0.051 0 0 0 | Down 1 | Pad -0.42 | Glove -0.92 0.44 0.4 | Blocker 0.46 0.66 0.3
+0.22 | Hips -0.135 -0.054 0.018 0 -5.4 0 | Chest 0 0 0 14.4 -12.6 -9 | Head 0 0 0 12.6 -18 0 | RightSkate -0.056 0 -0.05 0 0 0 | Down 1 | Pad -0.378 | Glove -0.88 0.452 0.396 | Blocker 0.459 0.646 0.304
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.456 0.532 0.348
+
+move Save | Steered away, left | aim -0.34 0.02 | with Stick
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Chest 0 0 0 3.6 -3.6 0 | Head 0 0 0 6.3 -4.5 0 | Stick 0 0 0 0 -6.8 0 | Blade -0.153 0 0 0 0 0 | Down 0.303 | Glove -0.481 0.697 0.354 | Blocker 0.438 0.586 0.354
+0 | Chest 0 0 0 8 -8 0 | Head 0 0 0 14 -10 0 | Stick 0 0 0 0 -23.8 0 | Blade -0.34 0 0 0 0 0 | Down 0.55 | Glove -0.498 0.613 0.349 | Blocker 0.453 0.541 0.349
+0.22 | Chest 0 0 0 7.2 -7.2 0 | Head 0 0 0 12.6 -9 0 | Stick 0 0 0 0 -34 0 | Blade -0.306 0 0 0 0 0 | Down 0.55 | Glove -0.498 0.613 0.349 | Blocker 0.453 0.541 0.349
+0.7 | Down 0.33 | Glove -0.483 0.688 0.353 | Blocker 0.44 0.581 0.353
+
+move Save | Shut under his arm, left | aim -0.36 0.78 | with Body
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips -0.036 0 0.009 0 0 0 | Chest 0 0 0 4.5 3.6 2.25 | Head 0 0 0 5.4 -5.4 0 | LowElbow 0.045 0 0 0 0 0 | Down 0.385 | Glove -0.399 0.671 0.351 | Blocker 0.443 0.571 0.352
+0 | Hips -0.08 0 0.02 0 0 0 | Chest 0 0 0 10 8 5 | Head 0 0 0 12 -12 0 | LowElbow 0.1 0 0 0 0 0 | Down 0.7 | Glove -0.3 0.66 0.34 | Blocker 0.462 0.514 0.346
+0.22 | Hips -0.072 0 0.018 0 0 0 | Chest 0 0 0 9 7.2 4.5 | Head 0 0 0 10.8 -10.8 0 | LowElbow 0.09 0 0 0 0 0 | Down 0.7 | Glove -0.318 0.662 0.342 | Blocker 0.462 0.514 0.346
+0.7 | Down 0.42 | Glove -0.489 0.657 0.352 | Blocker 0.445 0.564 0.352
+
+move Save | Shoulder, left | aim -0.3 1.28 | with Body
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips -0.027 0.032 0.009 -1.8 0 0 | Chest 0 0 0 -6.3 0 -2.7 | Head 0.022 0 0 0 0 -5.4 | LowShoulder 0 0.032 0.009 0 0 0 | Glove -0.478 0.854 0.387 | Blocker 0.432 0.763 0.369
+0 | Hips -0.06 0.07 0.02 -4 0 0 | Chest 0 0 0 -14 0 -6 | Head 0.05 0 0 0 0 -12 | LowShoulder 0 0.07 0.02 0 0 0 | Glove -0.437 1.003 0.285 | Blocker 0.453 0.877 0.386
+0.22 | Hips -0.054 0.063 0.018 -3.6 0 0 | Chest 0 0 0 -12.6 0 -5.4 | Head 0.045 0 0 0 0 -10.8 | LowShoulder 0 0.063 0.018 0 0 0 | Glove -0.451 0.972 0.317 | Blocker 0.448 0.859 0.381
+0.7 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+
+move Save | From his knees, pad left | aim -0.95 0.22 | with LeftPad
+-0.4 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+-0.14 | Hips -0.063 0.013 0.009 0 0 0 | Chest 0 0 0 3.6 -5.4 -5.4 | Head 0 0 0 4.5 -8.1 0 | RightSkate -0.022 0 -0.036 0 0 0 | Down 1 | Pad -0.153 | Glove -0.688 0.532 0.358 | Blocker 0.48 0.46 0.34
+0 | Hips -0.14 0.03 0.02 0 0 0 | Chest 0 0 0 8 -12 -12 | Head 0 0 0 10 -18 0 | RightSkate -0.069 0 -0.075 0 0 0 | Down 1 | Pad -0.34 | Glove -0.88 0.62 0.38 | Blocker 0.48 0.46 0.34
+0.22 | Hips -0.126 0.027 0.018 0 0 0 | Chest 0 0 0 7.2 -10.8 -10.8 | Head 0 0 0 9 -16.2 0 | RightSkate -0.045 0 -0.072 0 0 0 | Down 1 | Pad -0.306 | Glove -0.845 0.604 0.376 | Blocker 0.48 0.46 0.34
+0.7 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+
+move Save | Kick, right | aim 0.82 0.14 | with RightPad
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0.022 -0.009 0.009 0 0 0 | Chest 0 0 0 5.4 4.5 -2.7 | Head 0 0 0 7.2 6.3 0 | Down 0.55 | Pad 0.072 | Glove -0.498 0.613 0.349 | Blocker 0.572 0.524 0.36
+0 | Hips 0.05 -0.02 0.02 0 0 0 | Chest 0 0 0 12 10 -6 | Head 0 0 0 16 14 0 | Down 1 | Pad 0.16 | Glove -0.53 0.46 0.34 | Blocker 0.72 0.48 0.36
+0.22 | Hips 0.045 -0.018 0.018 0 0 0 | Chest 0 0 0 10.8 9 -5.4 | Head 0 0 0 14.4 12.6 0 | Down 1 | Pad 0.144 | Glove -0.53 0.46 0.34 | Blocker 0.693 0.488 0.36
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.456 0.532 0.348
+
+move Save | Toe save, right | aim 1.12 0.12 | with RightPad
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0.068 -0.027 0.009 0 2.7 0 | Chest 0 0 0 7.2 6.3 4.5 | Head 0 0 0 6.3 9 0 | LeftSkate 0.018 0 -0.027 0 0 0 | Down 0.55 | Pad 0.189 | Glove -0.489 0.67 0.333 | Blocker 0.643 0.504 0.369
+0 | Hips 0.15 -0.06 0.02 0 6 0 | Chest 0 0 0 16 14 10 | Head 0 0 0 14 20 0 | LeftSkate 0.079 0 -0.051 0 0 0 | Down 1 | Pad 0.42 | Glove -0.5 0.78 0.3 | Blocker 0.88 0.46 0.38
+0.22 | Hips 0.135 -0.054 0.018 0 5.4 0 | Chest 0 0 0 14.4 12.6 9 | Head 0 0 0 12.6 18 0 | LeftSkate 0.056 0 -0.05 0 0 0 | Down 1 | Pad 0.378 | Glove -0.498 0.76 0.306 | Blocker 0.837 0.468 0.378
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.456 0.532 0.348
+
+move Save | Steered away, right | aim 0.34 0.02 | with Stick
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Chest 0 0 0 3.6 3.6 0 | Head 0 0 0 6.3 4.5 0 | Stick 0 0 0 0 6.8 0 | Blade 0.153 0 0 0 0 0 | Down 0.303 | Glove -0.481 0.697 0.354 | Blocker 0.438 0.586 0.354
+0 | Chest 0 0 0 8 8 0 | Head 0 0 0 14 10 0 | Stick 0 0 0 0 23.8 0 | Blade 0.34 0 0 0 0 0 | Down 0.55 | Glove -0.498 0.613 0.349 | Blocker 0.453 0.541 0.349
+0.22 | Chest 0 0 0 7.2 7.2 0 | Head 0 0 0 12.6 9 0 | Stick 0 0 0 0 34 0 | Blade 0.306 0 0 0 0 0 | Down 0.55 | Glove -0.498 0.613 0.349 | Blocker 0.453 0.541 0.349
+0.7 | Down 0.33 | Glove -0.483 0.688 0.353 | Blocker 0.44 0.581 0.353
+
+move Save | Shut under his arm, right | aim 0.36 0.78 | with Body
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0.036 0 0.009 0 0 0 | Chest 0 0 0 4.5 -3.6 -2.25 | Head 0 0 0 5.4 5.4 0 | TopElbow -0.045 0 0 0 0 0 | Down 0.385 | Glove -0.487 0.669 0.352 | Blocker 0.386 0.609 0.351
+0 | Hips 0.08 0 0.02 0 0 0 | Chest 0 0 0 10 -8 -5 | Head 0 0 0 12 12 0 | TopElbow -0.1 0 0 0 0 0 | Down 0.7 | Glove -0.509 0.562 0.346 | Blocker 0.32 0.62 0.34
+0.22 | Hips 0.072 0 0.018 0 0 0 | Chest 0 0 0 9 -7.2 -4.5 | Head 0 0 0 10.8 10.8 0 | TopElbow -0.09 0 0 0 0 0 | Down 0.7 | Glove -0.509 0.562 0.346 | Blocker 0.332 0.618 0.342
+0.7 | Down 0.42 | Glove -0.489 0.657 0.352 | Blocker 0.445 0.564 0.352
+
+move Save | Shoulder, right | aim 0.3 1.28 | with Body
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0.027 0.032 0.009 -1.8 0 0 | Chest 0 0 0 -6.3 0 2.7 | Head -0.022 0 0 0 0 5.4 | TopShoulder 0 0.032 0.009 0 0 0 | Glove -0.478 0.854 0.387 | Blocker 0.428 0.78 0.362
+0 | Hips 0.06 0.07 0.02 -4 0 0 | Chest 0 0 0 -14 0 6 | Head -0.05 0 0 0 0 12 | TopShoulder 0 0.07 0.02 0 0 0 | Glove -0.493 0.923 0.407 | Blocker 0.434 0.935 0.352
+0.22 | Hips 0.054 0.063 0.018 -3.6 0 0 | Chest 0 0 0 -12.6 0 5.4 | Head -0.045 0 0 0 0 10.8 | TopShoulder 0 0.063 0.018 0 0 0 | Glove -0.496 0.908 0.414 | Blocker 0.429 0.918 0.349
+0.7 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+
+move Save | From his knees, pad right | aim 0.95 0.22 | with RightPad
+-0.4 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+-0.14 | Hips 0.063 0.013 0.009 0 0 0 | Chest 0 0 0 3.6 5.4 5.4 | Head 0 0 0 4.5 8.1 0 | LeftSkate 0.022 0 -0.036 0 0 0 | Down 1 | Pad 0.153 | Glove -0.53 0.46 0.34 | Blocker 0.651 0.523 0.358
+0 | Hips 0.14 0.03 0.02 0 0 0 | Chest 0 0 0 8 12 12 | Head 0 0 0 10 18 0 | LeftSkate 0.069 0 -0.075 0 0 0 | Down 1 | Pad 0.34 | Glove -0.53 0.46 0.34 | Blocker 0.86 0.6 0.38
+0.22 | Hips 0.126 0.027 0.018 0 0 0 | Chest 0 0 0 7.2 10.8 10.8 | Head 0 0 0 9 16.2 0 | LeftSkate 0.045 0 -0.072 0 0 0 | Down 1 | Pad 0.306 | Glove -0.53 0.46 0.34 | Blocker 0.822 0.586 0.376
+0.7 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+
+move Save | Five-hole | aim 0 0.1 | with Stick
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Hips 0 -0.013 0.013 0 0 0 | Chest 0 0 0 6.3 0 0 | Head 0 0 0 9.9 0 0 | LeftPad 0.022 0 0 0 0 0 | RightPad -0.022 0 0 0 0 0 | Down 0.55 | Glove -0.437 0.519 0.378 | Blocker 0.41 0.506 0.378
+0 | Hips 0 -0.03 0.03 0 0 0 | Chest 0 0 0 14 0 0 | Head 0 0 0 22 0 0 | LeftPad 0.05 0 0 0 0 0 | RightPad -0.05 0 0 0 0 0 | Down 1 | Glove -0.36 0.42 0.4 | Blocker 0.36 0.44 0.4
+0.22 | Hips 0 -0.027 0.027 0 0 0 | Chest 0 0 0 12.6 0 0 | Head 0 0 0 19.8 0 0 | LeftPad 0.045 0 0 0 0 0 | RightPad -0.045 0 0 0 0 0 | Down 1 | Glove -0.374 0.438 0.396 | Blocker 0.369 0.452 0.396
+0.7 | Down 0.6 | Glove -0.502 0.596 0.348 | Blocker 0.456 0.532 0.348
+
+move Save | Into his chest | aim 0 0.92 | with Body
+-0.4 | Glove -0.46 0.8 0.36 | Blocker 0.42 0.64 0.36
+-0.14 | Chest 0 0 0 1.6 0 0 | Head 0 0 0 4 0 0 | Down 0.33 | Glove -0.42 0.74 0.38 | Blocker 0.44 0.581 0.353
+0 | Hips 0 0 -0.015 0 0 0 | Chest 0 0 0 8 0 0 | Head 0 0 0 12 0 0 | Down 0.6 | Glove -0.28 0.8 0.42 | Blocker 0.32 0.62 0.4
+0.22 | Hips 0 0 -0.05 0 0 0 | Chest 0 0 0 19.2 0 0 | Head 0 0 0 20 0 0 | Down 0.6 | Glove -0.12 0.84 0.34 | Blocker 0.26 0.66 0.38
+0.7 | Down 0.36 | Glove -0.485 0.678 0.353 | Blocker 0.442 0.575 0.353
+
+move Save | From his knees, glove | aim -0.72 0.8 | with Glove
+-0.4 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+-0.14 | Hips -0.036 0.036 0.009 0 0 0 | Chest 0 0 0 -4.5 -4.5 0 | LowShoulder 0 0.013 0 0 0 0 | Down 1 | Glove -0.615 0.613 0.376 | Blocker 0.48 0.46 0.34
+0 | Hips -0.08 0.08 0.02 0 0 0 | Chest 0 0 0 -10 -10 0 | LowShoulder 0 0.03 0 0 0 0 | Down 1 | Glove -0.72 0.8 0.42 | Blocker 0.365 0.636 0.245
+0.22 | Hips -0.072 0.072 0.018 0 0 0 | Chest 0 0 0 -9 -9 0 | LowShoulder 0 0.027 0 0 0 0 | Down 1 | Glove -0.56 0.66 0.44 | Blocker 0.377 0.623 0.251
+0.7 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+
+move Save | From his knees, blocker | aim 0.7 0.8 | with Blocker
+-0.4 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34
+-0.14 | Hips 0.036 0.036 0.009 0 0 0 | Chest 0 0 0 -3.6 4.5 0 | Down 1 | Glove -0.48 0.523 0.358 | Blocker 0.579 0.613 0.376
+0 | Hips 0.08 0.08 0.02 0 0 0 | Chest 0 0 0 -8 10 0 | Down 1 | Glove -0.405 0.61 0.358 | Blocker 0.7 0.8 0.42
+0.22 | Hips 0.072 0.072 0.018 0 0 0 | Chest 0 0 0 -7.2 9 0 | Down 1 | Glove -0.387 0.611 0.324 | Blocker 0.8 0.78 0.46
+0.7 | Down 1 | Glove -0.53 0.46 0.34 | Blocker 0.48 0.46 0.34

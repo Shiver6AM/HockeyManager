@@ -531,13 +531,7 @@ namespace HockeyGM.Match.Sim
             if (Puck.InNet)
             {
                 PuckInNet();
-                if (IsOvertime && Phase == MatchPhase.Play)
-                {
-                    // Sudden death.
-                    Emit("period-end", null);
-                    Finish();
-                    return false;
-                }
+                if (IsOvertime && Phase == MatchPhase.Play) Emit("period-end", null); // sudden death
                 Stop(StoppageReason.InNet, RinkGeometry.CentreDot);
                 return false;
             }

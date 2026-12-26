@@ -56,7 +56,7 @@ namespace HockeyGM.Game
         /// <summary>The main menu's line about a newer version, if there is one.</summary>
         private Button? _update;
         private Studio? _studio;
-        private ShotStudio? _shots;
+        private MoveStudio? _shots;
         /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
         private readonly SaveFolder? _saves;
         private LeaguesScreen? _leagues;
@@ -255,7 +255,7 @@ namespace HockeyGM.Game
         /// <summary>The team editor, while it's open.</summary>
         public Studio? Studio => _studio;
         /// <summary>The shot studio, while it's open.</summary>
-        public ShotStudio? ShotStudio => _shots;
+        public MoveStudio? MoveStudio => _shots;
 
         public void Update(float dt)
         {
@@ -482,7 +482,7 @@ namespace HockeyGM.Game
             if (Site.Here == null) p.Press("Play online", () => Go(Page.Online), "menu-button");
             p.Press("Practice", () => Shown(() => Play(practice: true)), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
-            if (Site.Here == null) p.Press("Shot studio", () => Go(Page.Shots), "menu-button");
+            if (Site.Here == null) p.Press("Animation studio", () => Go(Page.Shots), "menu-button");
             p.Press("Replays", () => Go(Page.Replays), "menu-button");
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
@@ -772,7 +772,9 @@ namespace HockeyGM.Game
         {
             var t = _teams.All[Math.Max(0, _teams.IndexOf(Prefs.Mine))];
             var him = t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First();
-            _root.Add(_shots = new ShotStudio(t, him, KitCheck.Numbers(t)[him.Id].ToString(), Back));
+            var keeper = t.Players.First(o => o.IsGoalie);
+            var numbers = KitCheck.Numbers(t);
+            _root.Add(_shots = new MoveStudio(t, him, numbers[him.Id].ToString(), keeper, numbers[keeper.Id].ToString(), Back));
         }
 
         private void Replays()

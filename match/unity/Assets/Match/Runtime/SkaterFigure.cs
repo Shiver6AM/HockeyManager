@@ -155,6 +155,7 @@ namespace HockeyGM.Game
 
             var home = Quaternion.Inverse(Root.rotation);
             i.Velocity = home * i.Velocity;
+            i.Spin = _spin;
             i.Push = home * i.Push;
             i.KnockPush = home * i.KnockPush;
             i.Wall = home * i.Wall;

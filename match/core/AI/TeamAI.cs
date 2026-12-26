@@ -146,6 +146,13 @@ namespace HockeyGM.Match.AI
         public void Produce(Sim.Match m, TickInput into)
         {
             _tick = m.Tick + 1; // a call made before the next Produce
+            if (m.Celebrating)
+            {
+                _idle = false;
+                Celebrate(m, into);
+                _idle = true;
+                return;
+            }
             if (m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Shootout)
             {
                 // Coast to a stop through stoppages and faceoffs.
@@ -300,6 +307,47 @@ namespace HockeyGM.Match.AI
                 to = q.Index;
             }
             if (to >= 0) ExpectPass(m, from, to);
+        }
+
+        /// <summary>
+        /// A goal: the man who scored it swings away toward the glass or up the ice, the others go to him, and the ones who gave
+        /// it up drift off. People's skaters do as the rest do, unless they're steered.
+        /// </summary>
+        private static void Celebrate(Sim.Match m, TickInput into)
+        {
+            var scorer = m.Players[m.IndexOf(m.GoalEvents[m.GoalEvents.Count - 1].Scorer)];
+            var t = m.SinceWhistle;
+            var end = m.Puck.Position.X >= 0 ? 1 : -1;
+            var side = Math.Abs(scorer.Velocity.Y) > 1 ? Math.Sign(scorer.Velocity.Y) : scorer.Position.Y >= 0 ? 1 : -1;
+            var place = (m.GoalEvents.Count + scorer.Index) % 3;
+            var spot = place == 0 ? new Vec2(end * (RinkGeometry.GoalLineX - 2.5), side * (RinkGeometry.HalfWidth - 1.5))
+                : place == 1 ? new Vec2(end * (RinkGeometry.GoalLineX - 11), side * (RinkGeometry.HalfWidth - 1.6)) : new Vec2(end * 9, side * 5);
+            var mate = 0;
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce || p.IsGoalie || p.DownTicks > 0) continue;
+                var move = Vec2.Zero;
+                if (p == scorer)
+                {
+                    var to = spot - p.Position;
+                    if (t < 150 && to.Length > 1.2) move = to / to.Length * Math.Min(0.75, 0.15 + 0.2 * to.Length);
+                }
+                else if (p.Side == scorer.Side)
+                {
+                    // Round him, each at his own shoulder.
+                    var round = (mate - 1.5) * 1.15 + scorer.Facing;
+                    var to = scorer.Position + scorer.Velocity * 0.25 + Vec2.FromAngle(round) * 1.0 - p.Position;
+                    if (t > 14 + 9 * mate && to.Length > 0.3) move = to / to.Length * Math.Min(0.9, 0.35 * to.Length);
+                    mate++;
+                }
+                else if (t > 50)
+                {
+                    var to = new Vec2(end * 4, p.Position.Y * 0.8) - p.Position;
+                    if (to.Length > 2) move = to / to.Length * 0.3;
+                }
+                var intent = SkaterIntent.Skate(move, move.Length, IntentButtons.None);
+                if (!p.Intent.Equals(intent)) into.SetIntent(p.Index, intent);
+            }
         }
 
         private bool Plays(PlayerState p) => p.OnIce && !p.IsGoalie && _controls[(int)p.Side];

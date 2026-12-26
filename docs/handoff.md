@@ -54,6 +54,9 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
   "Graphics" (Low, Medium, High), which starts at what the graphics card can do. A first game starts with the few controls it takes, a first team
   with where everything is, once each. Not done: a public download, which the owner hasn't asked for.
 
+- The animation pass (core 0.36.0): skating more upright, shots, goalies who push off and turn on their edges, twenty saves by where the puck comes, celebrations. **The animation studio** in the main menu moves and
+  turns every joint in shots, passes, skating and saves, and new saves are made in it (`match/README.md`, "The animation studio").
+
 ## Known faults
 
 - None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
@@ -63,12 +66,8 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
 - Customizing sticks, when the owner asks. They were remade on 26 December (`match/art/build_sticks.py`): shaft, print, blade, tape and grip are separate materials.
 
-### Backlog
-
-- A broad animation pass, asked for on 2026-12-26: above all skating, shooting, goalies' saves and celebrations.
-
 ## Know before changing it
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
-- The core is 0.35.0: recordings from older versions don't replay.
+- The core is 0.36.0: recordings from older versions don't replay.
