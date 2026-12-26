@@ -413,7 +413,7 @@ namespace HockeyGM.Game
         /// <param name="then">How the hand or foot will be turned, if that's known: he bends the limb so the wrist or ankle can do it.</param>
         /// <param name="kept">The elbow's own place is remembered already (an <see cref="Arm"/> does): it starts from there, not from where it last had to swing to.</param>
         /// <param name="own">How each half is rolled about itself, if he's to keep that (<see cref="Rolled"/>).</param>
-        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Quaternion? then = null, bool kept = false, (Quaternion Upper, Quaternion Lower)? own = null)
+        public Vector3 Reach(Bone upper, Bone lower, Bone end, Vector3 target, Vector3 pole, Quaternion? then = null, bool kept = false, (Quaternion Upper, Quaternion Lower)? own = null, float sweep = 180)
         {
             var (rollUpper, rollLower) = own ?? (Quaternion.identity, Quaternion.identity);
             var a = At(upper);
@@ -465,7 +465,7 @@ namespace HockeyGM.Game
                     for (var j = 2; j <= 2 * n + 1; j++)
                     {
                         var by = middle + (j % 2 == 0 ? j / 2 : -(j / 2)) * step;
-                        if (Mathf.Abs(by) > 180) continue;
+                        if (Mathf.Abs(by) > sweep) continue;
                         var far = Far(by);
                         if (far >= best) continue;
                         var cost = Strain(Quaternion.AngleAxis(by, dir) * bend, best - far) + far;

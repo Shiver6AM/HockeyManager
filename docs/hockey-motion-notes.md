@@ -41,6 +41,10 @@ short. Everything above the legs is a wave on the same clock, a little later the
 Reach has a soft end (`Nearer`), not a wall. `StrideTests` holds how suddenly anything may change direction. Each man has his own length, width, rhythm, arms and
 bend (`Own`), and his strides wander a little.
 
+**Joins.** The core drives a figure through stops, cuts, turns, weaving and going from forward to backward in `StrideTests.GoingFromOneThingToAnotherNothingJumps`.
+What had jumped: the heel, lifted afresh every frame where an ankle goes no further (`_heel` rises and settles now); an elbow that could swing right round in one
+frame (`Arm.SweepSpeed`; shots are free of it); and a top hand that liked a place over his skates while he was leaning a foot inside them.
+
 ### Edges, frame by frame (stage 15.19)
 
 Read off video from the front, the side and behind; angles are by eye.

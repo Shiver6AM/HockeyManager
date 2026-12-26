@@ -87,6 +87,10 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - When your goalie gets the puck and you become him, the stick you were already holding doesn't skate him out of his net: let it go, or push it another way (`PadControl.Keeper`). The buttons already worked like that.
 - `npm run match -- dumps match/fixtures [--person]` lists every goal scored with the goalie more than 4 m from his net. The scripted person used to skate his goalie up the ice, which cost him a goal every three games; he passes or covers it now.
 
+## Playtest-27 (core 0.38.1)
+
+- Stops, cuts, weaving and pivots: skates and hands no longer jump from one frame to the next, and his top hand stays on the stick when he leans hard with the puck ("Joins" in `docs/hockey-motion-notes.md`).
+
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.

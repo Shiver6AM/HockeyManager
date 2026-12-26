@@ -21,7 +21,8 @@ namespace HockeyGM.Game
         /// <summary>How far a shoulder comes forward, up or down on his chest to follow a hand, metres.</summary>
         private const float Girdle = 0.060f;
         /// <summary>The quickest a hand turns over or an elbow swings, degrees a second.</summary>
-        private const float TurnSpeed = 720, FlipSpeed = 2700;
+        private const float TurnSpeed = 720, FlipSpeed = 2700, SweepSpeed = 1400;
+        private float _sweep = 180;
         /// <summary>And the quickest it goes anywhere, m/s, past his body.</summary>
         private const float HandSpeed = 8.5f;
 
@@ -91,12 +92,16 @@ namespace HockeyGM.Game
             public float Whip;
             /// <summary>Not shooting, and on his feet: his hands go no quicker than a man's do.</summary>
             public bool Calm;
+            /// <summary>Nor loading a shot or dragging the puck in: his elbows take their time too.</summary>
+            public bool Easy;
         }
 
         /// <summary>Close the hand on the shaft at <paramref name="grip"/>. Returns how far short of it the arm comes.</summary>
         /// <param name="shaft">From the knob to the blade.</param>
         public float Hold(Vector3 grip, Vector3 shaft, Quaternion chest, in Wish wish, float dt)
         {
+            // His elbow swings round to where it has to be; only throwing his hands at a shot is that all but at once.
+            _sweep = _started && wish.Easy ? SweepSpeed * Mathf.Max(dt, 1 / 240f) : 180;
             var a = new Problem(this, grip, shaft, chest, wish);
             var back = Quaternion.Inverse(chest);
             if (!_started) (_long, _bend) = Look(a, chest);
@@ -151,7 +156,7 @@ namespace HockeyGM.Game
             var most = HandSpeed * Mathf.Max(dt, 1 / 240f);
             if (wish.Calm && _palmAt is Vector3 was && (at - was).sqrMagnitude > most * most)
             {
-                _m.Reach(_upper, _fore, _hand, Vector3.MoveTowards(was, at, most) - (at - _m.At(_hand)), bend, _turned, true);
+                _m.Reach(_upper, _fore, _hand, Vector3.MoveTowards(was, at, most) - (at - _m.At(_hand)), bend, _turned, true, sweep: _sweep);
                 _m.Turn(_hand, _turned);
                 at = Palm_();
                 off = (at - a.Grip).magnitude;
@@ -183,13 +188,13 @@ namespace HockeyGM.Game
             // However the stick whips round, a hand is never seen to flip.
             _turned = _set ? Quaternion.RotateTowards(_turned, turn, FlipSpeed * Mathf.Max(dt, 1 / 240f)) : turn;
             _set = true;
-            var got = _m.Reach(_upper, _fore, _hand, wrist, bend, _turned, true);
+            var got = _m.Reach(_upper, _fore, _hand, wrist, bend, _turned, true, sweep: _sweep);
             _m.Turn(_hand, _turned);
             // Where the wrist doesn't go all that way it's still his palm that has the stick.
             var palm = Quaternion.Inverse(_m.Root.rotation) * _m.Facing(_hand) * Rest * Palm;
             if ((got + palm - a.Grip).sqrMagnitude > 2.5e-5f)
             {
-                got = _m.Reach(_upper, _fore, _hand, a.Grip - palm, bend, _turned, true);
+                got = _m.Reach(_upper, _fore, _hand, a.Grip - palm, bend, _turned, true, sweep: _sweep);
                 _m.Turn(_hand, _turned);
                 palm = Quaternion.Inverse(_m.Root.rotation) * _m.Facing(_hand) * Rest * Palm;
             }

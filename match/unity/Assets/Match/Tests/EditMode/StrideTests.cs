@@ -1,8 +1,14 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using HockeyGM.Match;
+using HockeyGM.Match.Contract;
+using HockeyGM.Match.Maths;
 using HockeyGM.Match.Physics;
+using HockeyGM.Match.Sim;
+using HockeyGM.Match.View;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -33,6 +39,13 @@ namespace HockeyGM.Game.Tests
                 case "puck": (v.z, i.Carrying, i.Blade) = (7, true, new Vector3(-0.42f, 0, 1.12f)); break;
                 case "crossing over": (push, i.Spin) = (new Vector3(6.5f, 0, 1), 6.5f / 6 * Mathf.Rad2Deg); break;
                 case "backward": (v.z, push.z) = (-4, -1.5f); break;
+                case "stopping": // hard, turned side on to the way he's still going
+                    v = new Vector3(0, 0, Mathf.Max(0.3f, 8 - 11 * Mathf.Max(0, t)));
+                    if (t > 0) (v, push) = (Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * v, Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * new Vector3(0, 0, v.z > 0.31f ? -11 : 0));
+                    break;
+                case "turning round": // forward to backward, still going the same way
+                    (v, push) = (Quaternion.Euler(0, Mathf.Clamp(490 * t, 0, 180), 0) * new Vector3(0, 0, 6.5f), Vector3.zero);
+                    break;
                 case "from a stop":
                     v.z = Mathf.Min(9, 5 * Mathf.Max(0, t));
                     (push.z, i.Driving, i.Hustle, i.HandOff) = (t > 0 ? Mathf.Lerp(8, 2.5f, v.z / 9) : 0, t > 0, t > 0, Mathf.Clamp01(3 * t - 3));
@@ -78,10 +91,70 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
-        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "from a stop")] string what)
+        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "from a stop", "stopping", "turning round")] string what)
         {
             var (most, where) = Jolt(Skate(what, 3, "Coleford7"));
             Assert.That(most, Is.LessThan(3.6f), where);
+        }
+
+        /// <summary>What a person tells him, a while after he has set off up the ice: which way (degrees), how hard, and which buttons.</summary>
+        private static (float Way, float Push, IntentButtons Held) Told(string what, float t) => t < 0 ? (0, 1, what == "to forward" ? IntentButtons.Backskate : IntentButtons.None) : what switch
+        {
+            "stop" => (180, t > 0.75f ? 0 : 1, IntentButtons.None),
+            "stop and go" => (180, 1, IntentButtons.None),
+            "cut" => (90, 1, IntentButtons.None),
+            "turn" => (Mathf.Min(180, 200 * t), 1, IntentButtons.None),
+            "weave" => (60 * Mathf.Sin(4 * t), 1, IntentButtons.None),
+            "to backward" => (0, 1, IntentButtons.Backskate),
+            "coast" => (0, 0, IntentButtons.None),
+            _ => (0, 1, IntentButtons.None),
+        };
+
+        /// <summary>
+        /// Going from one thing to another, skated by the core as it is in a match: his feet and hands go there, they aren't suddenly
+        /// there, and his hands stay on his stick. (A skate jumped 14 cm in a stop, and his top hand came 17 cm off the stick in a weave.)
+        /// </summary>
+        [Test]
+        public void GoingFromOneThingToAnotherNothingJumps([Values("stop", "stop and go", "cut", "turn", "weave", "to backward", "to forward", "coast")] string what, [Values] bool puck)
+        {
+            const float before = 2, after = 1.6f;
+            var match = new HockeyGM.Match.Sim.Match(ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json"))));
+            var p = match.Players.First(q => !q.IsGoalie && q.Hand == 1);
+            (p.Position, p.Velocity, p.Facing, p.Energy) = (new Vec2(-24, 0), Vec2.Zero, 0, 100);
+            var root = new GameObject("Course").transform;
+            try
+            {
+                var fig = new SkaterFigure("Skater", false, 1, 1.85f, 0.4f, root, null);
+                var all = new List<Moment>();
+                var off = 0f;
+                for (var tick = 0; tick < 60 * (before + after); tick++)
+                {
+                    var t = tick / 60f - before;
+                    var was = (p.Position, p.Velocity, p.Facing, p.Blade);
+                    var (way, push, held) = Told(what, t);
+                    p.Intent = SkaterIntent.Skate(Vec2.FromAngle(way * Mathf.Deg2Rad) * push, push, held | IntentButtons.Direct | IntentButtons.Person);
+                    Skating.Step(p, 1, CoreInfo.Dt);
+                    Stick.Step(p, CoreInfo.Dt, null, puck);
+                    for (var half = 0.5f; half <= 1; half += 0.5f)
+                    {
+                        var blade = Coords.ToUnity(was.Blade + (p.Blade - was.Blade) * half, 0.015);
+                        var facing = MatchFrame.LerpAngle(was.Facing, p.Facing, half);
+                        fig.Draw(Coords.ToUnity(was.Position + (p.Position - was.Position) * half), facing, new MotionInput
+                        {
+                            Velocity = Coords.ToUnity(p.Velocity), Push = Coords.ToUnity(p.Velocity - was.Velocity) * 60, Driving = push > 0, Blade = blade, Dt = Frame,
+                            HandOff = (float)p.HandOff, Carrying = puck, Watch = puck ? blade : new Vector3(20, 0, 5),
+                        });
+                        if (t < -0.1f) continue;
+                        // (Turned with him, so that what's measured is how he moves over the ice.)
+                        all.Add(new Moment { Phase = t, At = Watched.Select(b => fig.Model.Root.rotation * fig.Model.At(b)).ToArray() });
+                        off = Mathf.Max(off, fig.Motion.HandGap);
+                    }
+                }
+                var (most, where) = Jolt(all);
+                Assert.That(most, Is.LessThan(5), where);
+                Assert.That(off, Is.LessThan(0.04f), "his top hand is on the stick");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root.gameObject); }
         }
 
         [Test]

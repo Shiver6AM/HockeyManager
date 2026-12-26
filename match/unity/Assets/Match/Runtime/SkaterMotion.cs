@@ -308,6 +308,7 @@ namespace HockeyGM.Game
             (_toe, _roll, _tucked) = (0, 0, 0);
             _apart = -1;
             (_sat, _sunk, _awkward, _brought, _looseAt) = (0, 0, 0, 0, null);
+            (_heel[0], _heel[1], _heeling[0], _heeling[1], _footing[0], _footing[1]) = (0, 0, 0, 0, Vector3.zero, Vector3.zero);
             _lowAt = null;
             foreach (var a in _arms) a.Forget();
             _swing = 0;
@@ -388,6 +389,7 @@ namespace HockeyGM.Game
             Enjoy(ref i, _started ? dt : 0);
             _m.Next(_started ? dt : 0);
             _started = true;
+            _dt = dt;
             var speed = new Vector2(i.Velocity.x, i.Velocity.z).magnitude;
             var way = speed > 0.05f ? i.Velocity / speed : Vector3.forward;
             _push = Vector3.Lerp(_push, Vector3.ClampMagnitude(i.Push, 25), 1 - Mathf.Exp(-14 * dt));
@@ -498,6 +500,7 @@ namespace HockeyGM.Game
         // ------------------------------------------------------------------ skaters
 
         private readonly Vector3?[] _feet = new Vector3?[2];
+        private readonly Vector3[] _footing = new Vector3[2];
         private const float FootSpeed = 7.5f;
 
         private void Body(in MotionInput i, Quaternion lean, float speed, float dt)
@@ -565,7 +568,7 @@ namespace HockeyGM.Game
                 if (_sway.sqrMagnitude > 1e-5f) feet[k] += _sway * (Vector3.Dot(feet[k], _sway) > 0 ? 1.9f : 0.5f);
                 feet[k] = Clear(feet[k], i);
                 // However suddenly the move changes, a foot has to get there: no quicker than it comes through in a sprint.
-                if (_feet[k] is Vector3 was) feet[k] = Vector3.MoveTowards(was, feet[k], FootSpeed * Mathf.Max(dt, 1 / 240f));
+                if (_feet[k] is Vector3 was) feet[k] = dt > 0.1f ? feet[k] : Vector3.SmoothDamp(was, feet[k], ref _footing[k], 0.012f, FootSpeed, dt);
                 _feet[k] = feet[k];
                 Grip(k, side, legs[k], ref feet[k], i, dt);
                 load += legs[k].Load;
@@ -914,6 +917,10 @@ namespace HockeyGM.Game
             return foot;
         }
 
+        /// <summary>How far each heel is up off the ice because his ankle goes no further, and how fast it's moving (degrees).</summary>
+        private readonly float[] _heel = new float[2], _heeling = new float[2];
+        private float _dt;
+
         /// <summary>Put a skate on (or over) the ice and bend the leg to it.</summary>
         private void Plant(int k, Vector3 contact, Quaternion foot, Vector3 knee, float shinOut = 0)
         {
@@ -943,6 +950,18 @@ namespace HockeyGM.Game
                 ankle = toe + raised * new Vector3(0, SkateHeight, -0.12f);
                 _m.Reach(k == 0 ? Bone.ThighL : Bone.ThighR, k == 0 ? Bone.ShinL : Bone.ShinR, skate, ankle, knee, raised, own: own);
                 _m.Turn(skate, raised);
+            }
+            // The heel comes up and goes down again; it isn't up one moment and down the next.
+            if (!_goalie)
+            {
+                _heel[k] = _dt > 0.1f ? up : Mathf.SmoothDamp(_heel[k], up, ref _heeling[k], Mathf.Lerp(0.05f, 0.008f, 4 * _shot), Mathf.Lerp(260, 2000, 4 * _shot), _dt);
+                if (Mathf.Abs(_heel[k] - up) > 0.1f)
+                {
+                    var raised = foot * Quaternion.Euler(_heel[k], 0, 0);
+                    ankle = toe + raised * new Vector3(0, SkateHeight, -0.12f);
+                    _m.Reach(k == 0 ? Bone.ThighL : Bone.ThighR, k == 0 ? Bone.ShinL : Bone.ShinR, skate, ankle, knee, raised, own: own);
+                    _m.Turn(skate, raised);
+                }
             }
             // A leg that can't get across under him that far ends up short of there, and that mustn't put his skate through the ice.
             for (var pass = 0; pass < 2; pass++)
@@ -1027,6 +1046,9 @@ namespace HockeyGM.Game
             _behind = Ease(_behind, Smooth(0.05f, 0.60f, _hand * i.Blade.x) * _play, 20, i.Dt);
             both = Vector3.Lerp(both, new Vector3(topSide * 0.40f, hip.y + 0.12f, i.Blade.z - 0.98f), _behind);
             var one = new Vector3(topSide * 0.35f, hip.y - 0.09f, hip.z + 0.11f + 0.22f * stroke * _pump);
+            // Leaning into a turn, he's a foot or so to the inside of his skates, and his hands are where he is.
+            var aside = _goalie ? 0 : Mathf.Sign(trunk.x) * Mathf.Max(0, Mathf.Abs(trunk.x) - 0.08f) * Smooth(8, 20, _lean);
+            (both.x, one.x) = (both.x + aside, one.x + aside);
             var easy = Vector3.Lerp(both, one, easyGoing);
             // A stick in the air is lifted by both hands: they come up with the blade.
             easy += new Vector3(0, 0.38f * _upper.Blade.y, 0.24f * Mathf.Clamp01(_upper.Blade.y));
@@ -1093,7 +1115,15 @@ namespace HockeyGM.Game
             asPosed = Mathf.Max(asPosed, Mathf.Clamp01(3 * _lift));
             var grip = asPosed > 0.999f ? posed : HoldIt(heel, easy, whole, shoulder, trunk, chest, _m.At(lowArm), 1 - easyGoing);
             if (asPosed > 0) grip = heel + (Vector3.Lerp(grip, posed, asPosed) - heel).normalized * whole;
-            _grip = _apart < 0 ? grip : Vector3.MoveTowards(Vector3.Lerp(_grip, grip, 1 - Mathf.Exp(-Mathf.Lerp(30, 95, _shot) * i.Dt)), grip, 0.5f * i.Dt);
+            if (_apart < 0) (_grip, _gripping) = (grip, Vector3.zero);
+            else
+            {
+                // It gathers speed and loses it, like any hand; shooting, it's thrown.
+                var thrown = _goalie || i.Cocked ? 1 : Mathf.Clamp01(5 * _shot);
+                var quick = Vector3.MoveTowards(Vector3.Lerp(_grip, grip, 1 - Mathf.Exp(-Mathf.Lerp(30, 95, _shot) * i.Dt)), grip, 0.5f * i.Dt);
+                _grip = thrown >= 1 ? quick : Vector3.Lerp(Vector3.SmoothDamp(_grip, grip, ref _gripping, 0.035f, 100, Mathf.Max(1e-5f, i.Dt)), quick, thrown);
+                if (thrown >= 1) _gripping = Vector3.zero;
+            }
             _grip = shoulder + Vector3.ClampMagnitude(_grip - shoulder, ArmReach);
             // Bent low over a blade at his feet, a stick's length would have that hand up over his shoulder, where no arm holds one: the hand
             // stays at his chest and the blade goes out along the ice instead.
@@ -1148,7 +1178,8 @@ namespace HockeyGM.Game
             hanging.Elbow = Vector3.Lerp(hanging.Elbow, new Vector3(topSide * 0.9f, -0.55f, -0.25f), Mathf.SmoothStep(0, 1, _tucked));
             (hanging.Round, hanging.Give) = (round, Mathf.Lerp(TopGive, ToeGive, toed));
             hanging.Whip = !Shots.Swung(_shotKind) ? 0 : _shot * Mathf.InverseLerp(0.20f, 0.06f, Mathf.Abs(_shotAt));
-            hanging.Calm = _shot < 0.05f && i.Action == ActionKind.None;
+            var calm = _shot < 0.05f && i.Action == ActionKind.None;
+            (hanging.Calm, hanging.Easy) = (calm, calm && _tucked < 0.01f && !i.Cocked && i.Drawback <= 0);
             Swung(ref hanging, _pose.TopElbow * _shot, topSide, heel + line * hold - _m.At(topArm));
             var gap = TopArm.Hold(heel + line * hold, -line, chest, hanging, i.Dt);
             var other = _m.At(lowArm);
@@ -1171,7 +1202,7 @@ namespace HockeyGM.Game
                 easyLow.Elbow = Vector3.Slerp(easyLow.Elbow.normalized, new Vector3(-topSide * 0.35f, -0.88f, 0.22f).normalized, across);
                 easyLow.Firm = Mathf.Max(4 * _down, 2 * across);
                 (easyLow.Round, easyLow.Give) = (loosely, LowGive);
-                easyLow.Calm = _shot < 0.05f && i.Action == ActionKind.None;
+                (easyLow.Calm, easyLow.Easy) = (calm, calm && _tucked < 0.01f && !i.Cocked && i.Drawback <= 0);
                 Swung(ref easyLow, _pose.LowElbow * _shot, -topSide, low_ - other);
                 var low = LowArm.Hold(low_, -line, chest, easyLow, i.Dt);
                 // How far that arm gets depends on the angle he has hold of it at: if it comes up short, the hand slides up the shaft.
@@ -1407,6 +1438,7 @@ namespace HockeyGM.Game
         /// <summary>Where his top hand was, and how fast it can go (m/s, past his body).</summary>
         private Vector3? _held;
         private const float HandSpeed = 9.5f, LazySpeed = 3.2f;
+        private Vector3 _gripping;
         private float _quick;
 
         /// <summary>The place a stick's length from the heel where his top hand is most comfortable: a coarse look round, then a fine one.</summary>
