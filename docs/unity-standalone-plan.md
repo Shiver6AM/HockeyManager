@@ -116,32 +116,31 @@ Two ways to have a skater, for every kind of game: *switching*, as now, or *one 
 
 ### S13: online for two
 
-- **A server runs the game**, not a player's computer: a small C# program around the match core, which already runs without Unity. Players send it their
-  controls and it sends back the state of the ice. It's hosted apart from the league site, so a match can't slow that down, near Toronto. The core's results only
-  have to repeat on the same build, so the computers don't have to agree to the last digit.
-- The league server handles sign-in, makes the game and tells everyone where to connect.
+- **A player's computer runs the game** (host-authoritative), decided by the owner on 2026-12-25: no paid server and no paid relay. The others send it their controls
+  and are sent the state of the ice. The core's results only have to repeat on the same build, so the computers don't have to agree to the last digit.
+- **They connect directly.** The league site, which is already running, only introduces them: who's playing, and at what address. Where a home router won't allow it,
+  the game tries the other player as the host, and then says plainly what to change. What works on real home routers is part of the trial below.
 - **Feel comes first.** Before menus, a trial with made-up lag: your own skater answers at once and is corrected quietly, and everyone else is drawn slightly in the past.
   The puck on your stick, pokes and hits are the hard part. The trial decides how much lag is playable, and the rest is built only if it feels right.
 - Friends join by invitation or a code. No strangers and no ranked play.
-- Everyone, and the server, needs the same version of the game: this uses the check for updates from S10.
-- A lost connection pauses the game, then the AI takes over until he's back.
+- Everyone needs the same version of the game: this uses the check for updates from S10.
+- A lost connection pauses the game, then the AI takes over until he's back. If the host goes, the game ends.
 
 ### S14: online team against team
 
 - A lobby: sides, positions, ready, and the AI for every empty place. Uneven sides are allowed.
 - Positions are kept by default once there are three or more people on a side, so nobody fights over the puck.
-- Joining late, leaving and coming back. How many games one server can run is measured before it's promised.
+- Joining late, leaving and coming back. The host's upload and computer have to carry up to nine others, measured before it's promised.
 
 ### S15: games that count
 
 - When two managers in a friends' league meet, they can agree to play it online. If they don't by the deadline, it's played as it is today.
-- Managers can invite friends onto their team for a game. The result comes from the match server, never from a player's computer.
+- Managers can invite friends onto their team for a game. The host's result is checked by the league site as now, and by the other side agreeing to it.
 - Solo leagues can use co-op from S12 on, since those games are still a person's team against the AI.
 
 ### For the owner to decide
 
-1. **Where the match server is hosted** (before S13). Roughly $5 to $15 US a month for a few friends, guessed on 2026-12-24 and to be measured.
-2. **Most people in one online game** (before S14). The plan says ten, five a side. *Recommended: get three a side right first.*
+1. **Most people in one online game** (before S14). The plan says ten, five a side. *Recommended: get three a side right first.*
 
 ## Risks
 
@@ -150,7 +149,8 @@ Two ways to have a skater, for every kind of game: *switching*, as now, or *one 
 - **Rebuilding 28 pages is most of the work**, more than the engine. S5 exists so that tables, filters and player cards are built once.
 - **Speed in a browser.** The website keeps its own pages for friends' leagues. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
 - **Lag can spoil the 3D game online.** Stick and puck control need quick answers. S13 starts with a trial for that reason, and S12 is worth having without it.
-- **A match server is one more thing to pay for and keep running**, and it has to be updated together with the game.
+- **Some home routers will stop a direct connection**, and without a paid relay there's no sure way round it. S13's trial finds out how often that is among the people who'll play.
+- **The host could cheat**, and has no lag himself, since his computer runs the game. That's accepted among friends, and it's one reason there's no play against strangers.
 - **A solo save can be edited by its owner.** That's fine for solo play, and it's why solo leagues can't be moved into a friends' league.
 
 ## Decided by the owner (2026-12-22)
