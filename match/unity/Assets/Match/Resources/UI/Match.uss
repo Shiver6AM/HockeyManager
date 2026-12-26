@@ -177,7 +177,7 @@
 .logo-sub { font-size: 26px; color: #8a9bb4; margin-bottom: 44px; }
 .menu-status { font-size: 18px; color: #fbbf24; white-space: normal; margin-top: 28px; width: 400px; }
 
-.menu-button, .button, .segment, .arrow, .list-button {
+.menu-button, .menu-update, .button, .segment, .arrow, .list-button {
     -unity-font-definition: url("Oswald-Medium.ttf");
     background-color: rgba(0, 0, 0, 0); border-width: 0; color: #b4c2d6; margin: 0; padding: 0;
     transition-property: background-color, color; transition-duration: 0.1s;
@@ -187,6 +187,8 @@
     border-left-width: 5px; border-left-color: rgba(0, 0, 0, 0); border-radius: 4px;
 }
 .menu-button:hover, .menu-button:focus { color: #f5f8fc; background-color: #1c2a44; border-left-color: #e5484d; }
+.menu-update { position: absolute; left: 96px; bottom: 12px; height: 34px; padding: 0 20px; font-size: 20px; color: #8a9bb4; -unity-text-align: middle-left; border-radius: 4px; }
+.menu-update:hover, .menu-update:focus { color: #f5f8fc; background-color: #1c2a44; }
 
 .panel {
     width: 860px; max-height: 94%; padding: 32px 40px 32px 40px;
@@ -466,7 +468,7 @@
 
 /* ---------------------------------------------------------------- with a gamepad: no pointer, so where you are has to be plain */
 
-.with-pad .menu-button:focus, .with-pad .button:focus, .with-pad .button.main:focus, .with-pad .segment:focus, .with-pad .segment.on:focus,
+.with-pad .menu-button:focus, .with-pad .menu-update:focus, .with-pad .button:focus, .with-pad .button.main:focus, .with-pad .segment:focus, .with-pad .segment.on:focus,
 .with-pad .arrow:focus, .with-pad .list-button:focus, .with-pad .small-button:focus, .with-pad .small-button.main:focus {
     background-color: #fbbf24; color: #0b1220;
 }
