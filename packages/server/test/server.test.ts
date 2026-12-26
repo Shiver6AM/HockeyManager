@@ -413,7 +413,8 @@ describe('multiplayer league flow', () => {
     const fa = await bob.offseason.freeAgents({ leagueId });
     expect(fa.canSign).toBe(true);
     if (fa.rosterCount! >= fa.rosterMax) return; // (random leagues: HAL may be full)
-    const p = fa.players.find((x) => x.deal!.estimate[x.deal!.ask.years - 1].salary * 1.3 <= fa.capRoom!)!;
+    const p = fa.players.find((x) => x.deal!.estimate[x.deal!.ask.years - 1].salary * 1.3 <= fa.capRoom!);
+    if (!p) return; // (nor may it have the cap room for anybody)
     const lowball = await bob.offseason.negotiateFreeAgent({ leagueId, playerId: p.id, salary: 775_000, years: 1 });
     expect(['reject', 'counter', 'accept']).toContain(lowball.result);
     if (lowball.result === 'accept') return;
