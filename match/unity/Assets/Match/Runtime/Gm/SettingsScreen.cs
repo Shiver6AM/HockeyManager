@@ -104,6 +104,13 @@ namespace HockeyGM.Game.Gm
             var minutes = RulesPage.Minutes.ToList();
             side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy").SetEnabled(r.Play);
             side.Text("Games with short periods have fewer goals and shots than simmed ones, and count that way in the stats.", "who-text soft");
+            if (o.MyTeam is { } mine)
+            {
+                side.Text("Your team", "side-title spaced");
+                side.Text("Give it up and the computer runs it. You can take over any other team, or this one again.", "who-text soft");
+                side.Press($"Give up {mine.City}", () => Frame.Sure($"Give up the {mine.Name}?", $"The computer runs {mine.City} from now on. Its lines, contracts and picks stay as they are, and you can pick another team.",
+                    "Give it up", () => Frame.Do(Frame.League.ReleaseTeam(), () => Frame.Go(new PickTeamScreen()))), "solid offer-make").name = "release";
+            }
             if (Frame.CopySave == null || Frame.DeleteSave == null) return;
             side.Text("League data", "side-title spaced");
             side.Text("A copy is another save you can open or keep, just as the league is now.", "who-text soft");

@@ -423,7 +423,9 @@ namespace HockeyGM.Season
         /// <summary>What its men did in other seasons, for the seasons any of them played, the latest first; and in all of them, with this one.</summary>
         public List<(double Season, Dictionary<string, (SkaterLine? Skater, GoalieLine? Goalie)> Men)> Past = new List<(double, Dictionary<string, (SkaterLine?, GoalieLine?)>)>();
         public Dictionary<string, (SkaterLine? Skater, GoalieLine? Goalie)> AllTime = new Dictionary<string, (SkaterLine?, GoalieLine?)>();
-        /// <summary>Its lines, pairs and goalies: "Line 1", and who.</summary>
+        /// <summary>Its forecheck, how it plays with the puck, its power play and its penalty kill, each with the one way it uses.</summary>
+        public List<SystemGroup> Systems = new List<SystemGroup>();
+        /// <summary>Its lines, pairs, goalies and special units: "Line 1", and who.</summary>
         public List<(string Unit, List<PlayerRef> Men)> Units = new List<(string, List<PlayerRef>)>();
 
         internal static TeamPage Of(League league, Team team, Team? viewer) => Memo.Within(() =>
@@ -455,6 +457,9 @@ namespace HockeyGM.Season
             for (var i = 0; i < team.Lines.Forwards.Count; i++) page.Units.Add(($"Line {i + 1}", Named(team.Lines.Forwards[i])));
             for (var i = 0; i < team.Lines.Defense.Count; i++) page.Units.Add(($"Pair {i + 1}", Named(team.Lines.Defense[i])));
             if (page.Units.Count > 0) page.Units.Add(("Goalies", Named(team.Lines.Goalies)));
+            for (var i = 0; page.Units.Count > 0 && i < (team.Lines.Pp?.Count ?? 0); i++) page.Units.Add(($"Power play {i + 1}", Named(team.Lines.Pp![i])));
+            for (var i = 0; page.Units.Count > 0 && i < (team.Lines.Pk?.Count ?? 0); i++) page.Units.Add(($"Penalty kill {i + 1}", Named(team.Lines.Pk![i])));
+            page.Systems = LineupPage.Used(team.Tactics ?? Season.Systems.DefaultTactics());
             return page;
         });
     }

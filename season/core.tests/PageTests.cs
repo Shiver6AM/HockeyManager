@@ -126,6 +126,11 @@ public sealed class PageTests : IDisposable
         Assert.Contains(mine.Players, p => p.Skater?.P > 5);
         Assert.Contains(mine.Players, p => p.GoalieStats?.SavePct is > 0.8 and < 1);
         await Assert.ThrowsAsync<InvalidOperationException>(() => league.Team("nobody"));
+        // Anybody can see how another team lines up and what it plays.
+        Assert.Equal(new[] { "Line 1", "Line 2", "Line 3", "Line 4", "Pair 1", "Pair 2", "Pair 3", "Goalies", "Power play 1", "Power play 2", "Penalty kill 1", "Penalty kill 2" }, other.Units.Select(u => u.Unit));
+        Assert.Equal(new[] { 5, 4 }, new[] { other.Units[8].Men.Count, other.Units[10].Men.Count });
+        Assert.Equal(new[] { "forecheck", "offense", "pp", "pk" }, other.Systems.Select(g => g.Id));
+        Assert.All(other.Systems, g => Assert.True(g.Choices.Single().On && g.Choices[0].Note != ""));
         // What a page holds doesn't change as the league moves on.
         var games = mine.Record.Gp;
         var scorer = mine.Players.First(p => p.Skater?.Gp > 5);

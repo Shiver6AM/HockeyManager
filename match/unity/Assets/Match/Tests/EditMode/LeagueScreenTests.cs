@@ -405,6 +405,24 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Man("spot Line 0 1") == one, "it undone");
         }
 
+        /// <summary>Another team's lines and systems are on its page; one's own can be given up, and another picked.</summary>
+        [UnityTest]
+        public IEnumerator AnotherTeamIsLookedOverAndOnesOwnGivenUp()
+        {
+            yield return Opened();
+            Season.OpenTeam("QUE");
+            yield return Until(() => Season.Page is TeamScreen && Find("Lines") != null, "the other team");
+            Press(Find("Lines"));
+            yield return Until(() => Find("way pk") != null, "how they play");
+            Press(Find("way pk"));
+            Assert.That(Find("way pk").ClassListContains("on"));
+            Season.Tab("Settings");
+            yield return Until(() => Find("release") != null, "the settings");
+            Press(Find("release"));
+            Press(Find("yes"));
+            yield return Until(() => Season.Page is PickTeamScreen && Season.Overview.MyTeam == null && Find("pick QUE") != null, "the teams to choose from");
+        }
+
         [UnityTest]
         public IEnumerator ALeagueIsCopiedAndDeletedFromItsSettings()
         {

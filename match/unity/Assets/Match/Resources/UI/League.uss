@@ -909,7 +909,7 @@
 .gm .team-moves .data-row.marked:hover, .gm .team-moves .data-row.marked:focus { background-color: #55523A; }
 .gm .team-moves-sum { flex-shrink: 0; margin: 14px 8px 0 8px; }
 .gm .team-unit { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 8px; }
-.gm .team-unit-name { width: 86px; font-size: 23px; color: #A2AAB5; flex-shrink: 0; }
+.gm .team-unit-name { width: 128px; font-size: 23px; color: #A2AAB5; flex-shrink: 0; }
 .gm .team-man { flex-grow: 1; flex-shrink: 1; flex-basis: 0; height: 44px; font-size: 22px; margin-right: 8px; padding: 0 8px; overflow: hidden; }
 .gm .team-tops { flex-direction: row; flex-shrink: 0; padding: 8px 20px 0 20px; }
 .gm .team-top { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: 34px; }
@@ -972,6 +972,8 @@
 .gm .way-top { flex-direction: row; align-items: center; height: 28px; }
 .gm .way-mark { width: 28px; flex-shrink: 0; }
 .gm .way-what { font-size: 20px; color: #A2AAB5; margin-right: 6px; }
+.gm .way-group { width: 160px; -unity-text-align: middle-left; }
+.gm .way-help.flush { margin-left: 0; }
 .gm .way-time { font-size: 21px; color: #EDEFF2; }
 .gm .way-help { font-size: 20px; color: #A2AAB5; margin-left: 28px; white-space: normal; -unity-text-align: upper-left; }
 .gm .role { flex-direction: row; align-items: center; height: 30px; }

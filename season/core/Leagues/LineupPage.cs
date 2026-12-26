@@ -182,6 +182,13 @@ namespace HockeyGM.Season
         private static string[] Ids(Tactics t) => new[] { t.Forecheck, t.Offense, t.Pp, t.Pk };
 
         /// <summary>How a team plays, in words.</summary>
+        /// <summary>How a team plays: each group of systems with the one it uses.</summary>
+        internal static List<SystemGroup> Used(Tactics t) => Ways.Select((g, i) =>
+        {
+            var way = g.Ways.First(w => w.Id == Ids(t)[i]);
+            return new SystemGroup { Id = g.Id, Name = g.Name, Choices = { new SystemChoice { Id = way.Id, Name = way.Name, Note = way.Note, On = true } } };
+        }).ToList();
+
         internal static List<(string What, string How)> Playing(Tactics t) => Ways.Select((g, i) => (g.Name, g.Ways.First(w => w.Id == Ids(t)[i]).Name)).ToList();
 
         /// <summary>Where <see cref="LineupMan.As"/> is about.</summary>

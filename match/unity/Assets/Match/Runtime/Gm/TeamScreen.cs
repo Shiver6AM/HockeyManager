@@ -583,21 +583,54 @@ namespace HockeyGM.Game.Gm
             }
             var two = sheet.Box("man-two pad");
             var beside = Team.Units.SelectMany(u => u.Men).Select(x => x.Id).Distinct().ToList();
-            void Side(string title, bool forwards)
+            void Side(VisualElement side, string title, params string[] kinds)
             {
-                var side = two.Box("man-column" + (forwards ? "" : " last"));
                 side.Text(title, "section");
                 foreach (var (unit, men) in Team.Units)
                 {
-                    if (unit.StartsWith("Line", StringComparison.Ordinal) != forwards) continue;
+                    if (!kinds.Any(k => unit.StartsWith(k, StringComparison.Ordinal))) continue;
                     var row = side.Box("team-unit");
                     row.Text(unit, "team-unit-name");
-                    foreach (var p in men) row.Press(p.Name, () => Frame.OpenPlayer(p.Id, beside), "solid team-man").name = $"man {p.Id}";
+                    foreach (var p in men) row.Press(men.Count > 3 ? Short(p.Name) : p.Name, () => Frame.OpenPlayer(p.Id, beside), "solid team-man").name = $"man {p.Id}";
                 }
             }
-            Side("Forwards", true);
-            Side("Defense and goalies", false);
+            var (left, right) = (two.Box("man-column"), two.Box("man-column last"));
+            Side(left, "Forwards", "Line");
+            Side(right, "Defense and goalies", "Pair", "Goalies");
+            Side(left, "Power play", "Power play");
+            Side(right, "Penalty kill", "Penalty kill");
+            // How it plays, with one board for all four: it shows the one that's pointed at.
+            two = sheet.Box("man-two pad");
+            (left, right) = (two.Box("man-column"), two.Box("man-column last"));
+            left.Text("How they play", "section");
+            var boards = Team.Systems.ToDictionary(g => g.Id, g => new SystemBoard(g.Id, Team.Systems[0].Choices[0].Id));
+            void See(SystemGroup g)
+            {
+                _way = g.Id;
+                foreach (var (id, board) in boards) board.style.display = id == g.Id ? DisplayStyle.Flex : DisplayStyle.None;
+                boards[g.Id].Show(g.Choices[0].Id, g.Choices[0].Name);
+                foreach (var row in left.Query<Button>(className: "way").ToList()) row.EnableInClassList("on", row.name == $"way {g.Id}");
+            }
+            foreach (var g in Team.Systems)
+            {
+                right.Add(boards[g.Id]);
+                var row = left.Press("", () => See(g), "way opens tall");
+                row.name = $"way {g.Id}";
+                var top = row.Box("way-top");
+                top.Text(g.Name, "way-what way-group");
+                top.Text(g.Choices[0].Name, "strong");
+                row.Text(g.Choices[0].Note, "way-help flush");
+                row.RegisterCallback<PointerEnterEvent>(_ => See(g));
+                row.RegisterCallback<FocusInEvent>(_ => See(g));
+            }
+            See(Team.Systems.Find(g => g.Id == _way) ?? Team.Systems[0]);
         }
+
+        /// <summary>D. Rushbrook: five to a row leaves no room for more.</summary>
+        private static string Short(string name) => name.IndexOf(' ') is var at && at > 0 ? $"{name[0]}. {name.Substring(at + 1)}" : name;
+
+        /// <summary>The system whose board is shown on another team's page.</summary>
+        private static string _way = "";
 
         // ------------------------------------------------------------------ the best it has had
 

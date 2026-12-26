@@ -41,8 +41,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 ## Still to do
 
-- Screens for people sharing a computer and for online play (S12, S13), then friends' leagues (S9).
-- Another team's lines and systems from its page; releasing a team, which the website can do.
+- Screens for online play (S13), then friends' leagues (S9). Sharing one computer (S12) was dropped by the owner on 2026-12-26.
 
 ## Know before changing it
 
