@@ -115,7 +115,6 @@ namespace HockeyGM.Game.Gm
                 {
                     var star = stars.Press("", () => Frame.OpenPlayer(p.Id, all), "star opens");
                     star.name = $"star {p.Id}";
-                    Frame.Portrait(star.Box("star-face"), p);
                     var words = star.Box("star-words");
                     words.Text(p.Name, "cell-name");
                     words.Text(did, "who-text");
@@ -258,7 +257,6 @@ namespace HockeyGM.Game.Gm
                 side.Text(what, "section" + (side.childCount > 0 ? " spaced" : ""));
                 var row = side.Press("", () => Frame.OpenPlayer(p.Id), "star wide opens");
                 row.name = $"man {p.Id}";
-                Frame.Portrait(row.Box("star-face"), p);
                 var words = row.Box("star-words");
                 words.Text(p.Name, "cell-name");
                 words.Text(said, "who-text");

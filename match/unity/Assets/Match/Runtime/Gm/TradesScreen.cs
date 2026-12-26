@@ -231,7 +231,6 @@ namespace HockeyGM.Game.Gm
                     var row = m.Press("", () => Toggle(a, mine), "deal-part opens");
                     row.name = "in " + a.Id;
                     row.tooltip = "Take it out";
-                    if (a.Player is { } man) Frame.Portrait(row.Box("deal-face"), man);
                     var words = row.Box("deal-words");
                     words.Text(a.Player?.Name ?? a.Label, "strong");
                     words.Text(a.Player is { } q ? $"{q.Positions}, {Words.N(q.Age)}, {Words.N(q.Overall)} overall. {(q.Salary is double s ? $"{Words.Money(s)}, {Words.Some(q.YearsLeft, "year")}" : "Unsigned")}" : a.From == Side(mine).Record.Team.City ? "Their own pick" : $"{a.From}'s pick", "deal-soft");

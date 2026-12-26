@@ -120,8 +120,7 @@ namespace HockeyGM.Game.Gm
                 var lead = page.Stories[0];
                 var top = sheet.Press("", () => Opens(lead)?.Invoke(), "lead opens first");
                 top.name = "story 0";
-                if (page.Lead != null) Frame.Portrait(top.Box("lead-face"), page.Lead);
-                else if (lead.Teams.Count > 0) top.Logo(lead.Teams[0], "crest-lead");
+                if (lead.Teams.Count > 0) top.Logo(lead.Teams[0], "crest-lead");
                 var words = top.Box("lead-words");
                 words.Text(lead.Headline, "lead-said").style.fontSize = Mathf.Clamp(2700f / lead.Headline.Length, 38, 60);
                 words.Text(When(lead.Season, lead.Day), "who-text");

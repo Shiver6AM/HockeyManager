@@ -51,17 +51,6 @@ namespace HockeyGM.Game.Gm
             }
         }
 
-        internal override void Behind(VisualElement back)
-        {
-            base.Behind(back);
-            if (!GameDay) return;
-            (string, string, Match.Design.Look) Man(SideInfo s) => s.Star is { } p ? (p.LastName, Words.N(Numbers.Of(s.Men)[p.Id]), LeagueView.LookOf(p)) : ("", "", Match.Design.Look.Of(""));
-            var f = Frame.Faceoff;
-            f.Want(Data.Mine!.Team, Man(Data.Us!), Data.Opponent!.Team, Man(Data.Them!), Data.Next!.Home.Id == Data.Mine.Team.Id);
-            foreach (var (picture, side) in new[] { (f.Us, "ours"), (f.Them, "theirs") })
-                if (picture != null) back.Box("rival " + side).style.backgroundImage = Background.FromRenderTexture(picture);
-        }
-
         internal override void Draw(VisualElement into)
         {
             if (GameDay) Tonight(into.Box("tonight"));
@@ -102,7 +91,7 @@ namespace HockeyGM.Game.Gm
             {
                 var how = own.Shootout ? ", in a shootout" : own.Overtime ? ", in overtime" : "";
                 var (ours, theirs) = own.Home ? (own.HomeScore, own.AwayScore) : (own.AwayScore, own.HomeScore);
-                page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "play-words");
+                page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "own-words");
             }
             if (plays) page.Press("Play it", () => Frame.Go(new PlayScreen()), "solid tall first");
             page.Press(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)), plays ? "solid tall quiet" : "solid tall first");

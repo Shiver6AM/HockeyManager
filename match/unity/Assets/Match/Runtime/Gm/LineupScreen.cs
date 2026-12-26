@@ -178,7 +178,6 @@ namespace HockeyGM.Game.Gm
             }
             var p = m.Player;
             var face = cell.Box("spot-face");
-            Frame.Portrait(face.Box("spot-photo"), p);
             var rated = Data.Skill(m, spot);
             face.Text(Words.N(rated), $"tag spot-tag {Heat.Of(rated)}");
             var words = cell.Box("spot-words");
@@ -227,7 +226,6 @@ namespace HockeyGM.Game.Gm
                     var cell = Cell(row, spot, "tall");
                     cell.Text(Label(spot), "strong");
                     if (Data.Man(LineupPage.At(Data.Lines, spot)) is not { } m) continue;
-                    Frame.Portrait(cell.Box("pp-face").Box("spot-photo"), m.Player);
                     cell.Text(m.Player.Name, "pp-name");
                     var line = cell.Box("pp-line");
                     line.Text($"{m.Player.Positions}, ", "spot-text");
