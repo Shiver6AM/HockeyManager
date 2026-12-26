@@ -545,7 +545,7 @@ namespace HockeyGM.Game.Gm
             Chart(s.PkRank > 0 ? $"Penalty kill, {Words.Place(s.PkRank)}" : "Penalty kill", $"{Words.N(s.Ppga)} allowed on {Words.N(s.Tsh)}. The last ten games.", least, 100, 20, v => $"{Words.N(v)}%",
                 new ChartLine { Name = "Average", At = Flat(t.LeaguePenaltyKill), Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = $"{us} {F(t.PenaltyKill[n - 1], "0")}%", At = t.PenaltyKill, Colour = White });
             var far = Math.Max(4, Math.Ceiling(t.Margin.Max(x => Math.Abs(x ?? 0)) / 2) * 2);
-            Chart("Goal difference, game by game", $"{Words.Signed(t.Margin.Sum(x => x ?? 0))} over the season.", -far, far, far / 2, Words.Signed,
+            Chart("Goal difference, game by game", $"{Words.Signed(Team.Record.Gf - Team.Record.Ga)} over the season.", -far, far, far / 2, Words.Signed,
                 new ChartLine { Name = "Even", At = Flat(0), Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = $"Last {Words.Signed(t.Margin[n - 1] ?? 0)}", At = t.Margin, Colour = White, Thick = 2 });
         }
 

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace HockeyGM.Game.Gm
 {
-    /// <summary>Every team in the league, to choose one to run. Each opens its own page, where you take it over.</summary>
+    /// <summary>Every team in the league, to choose one to run. Take one over from here, or have a look at it first.</summary>
     public sealed class PickTeamScreen : LeaguePage<List<TeamListing>>
     {
         public override string Title => "Choose a team";
@@ -32,6 +32,7 @@ namespace HockeyGM.Game.Gm
                     words.Text(t.Team.City, "line-name");
                     words.Text(t.Team.Name, "dim small");
                     row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "tag wide " + Heat.OfTeam(t.Rating));
+                    if (Frame.Overview!.MyTeam == null) row.Box().Acts(new[] { new RowAct("Manage", () => Frame.Do(Frame.League.ClaimTeam(t.Team.Id), () => Frame.Tab("Home"))) { Help = $"Take over {t.Team.City}" } });
                 }
             }
         }
