@@ -56,7 +56,8 @@ namespace HockeyGM.Game.Gm
                 Frame.GameSettings(sheet.Box("game-settings"), _view - 1);
                 return;
             }
-            bar.Text("1.0 is normal", "bar-words soft");
+            var changed = Data.Sliders.Count(Moved);
+            bar.Text(changed == 0 ? "1.0 is normal. Changes count from the next day simmed" : $"{changed} changed from normal", "bar-words soft");
             if (Option != null) bar.Option(Option, Opt);
             var first = true;
             foreach (var group in Data.Sliders.GroupBy(s => s.Slider.Group))
@@ -65,7 +66,7 @@ namespace HockeyGM.Game.Gm
                 foreach (var s in group)
                 {
                     var row = sheet.Box("slider-row");
-                    row.Add(new Dial(s.Slider.Label, s.Slider.Min, s.Slider.Max, s.Value, s.Slider.Step, v => Slide(s, v), v => v.ToString("0.0#")), first ? "first" : "");
+                    row.Add(new Dial(s.Slider.Label, s.Slider.Min, s.Slider.Max, s.Value, s.Slider.Step, v => Slide(s, v), v => v == 0 ? "Off" : v.ToString("0.0#")), first ? "first" : "");
                     row.Text(s.Slider.Help, "slider-help");
                     first = false;
                 }
@@ -87,21 +88,25 @@ namespace HockeyGM.Game.Gm
                 change();
                 Frame.Do(Frame.League.SetPlaying(r.Play, r.Easiest, r.Shortest));
             }
-            side.Text("Playing games yourself", "side-title");
-            side.Pick("Your own games", new[] { "On", "Off" }, r.Play ? 0 : 1, i => Set(() => r.Play = i == 0));
-            var levels = RulesPage.Levels.ToList();
-            side.Add(new Dial("Easiest level", 0, levels.Count - 1, Math.Max(0, levels.IndexOf(r.Easiest)), 1, v => Set(() => r.Easiest = levels[(int)v]), v => LevelNames[(int)v]), "wordy");
-            var minutes = RulesPage.Minutes.ToList();
-            side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy");
-            side.Text("Trades", "side-title spaced");
+            side.Text("Trades", "side-title");
             if (o.Phase == "regular-season" && o.DaysToDeadline >= 0)
             {
                 side.Add(new Dial("Deadline", o.Day + 1, r.LastDay, Math.Max(o.Day + 1, r.DeadlineDay), 1, v => Frame.Do(Frame.League.SetDeadline(v)), v => Words.Date(o.Season, v).Split(',').Last().Trim()), "wordy");
+                side.Text("Trades are frozen from then through the playoffs and during the draft.", "who-text soft");
                 if (r.DeadlineDay != r.UsualDeadline && r.UsualDeadline > o.Day) side.Press($"Back to {Words.Date(o.Season, r.UsualDeadline)}", () => Frame.Do(Frame.League.SetDeadline(null)), "solid offer-make").name = "usual";
             }
             else side.Text("This season's deadline has passed. It can be moved again once a new season begins.", "who-text soft");
+            side.Text("Playing games yourself", "side-title spaced");
+            side.Text("You can play your team's next game yourself, and the result counts.", "who-text soft");
+            side.Pick("Your own games", new[] { "On", "Off" }, r.Play ? 0 : 1, i => Set(() => r.Play = i == 0));
+            var levels = RulesPage.Levels.ToList();
+            side.Add(new Dial("Easiest level", 0, levels.Count - 1, Math.Max(0, levels.IndexOf(r.Easiest)), 1, v => Set(() => r.Easiest = levels[(int)v]), v => LevelNames[(int)v]), "wordy").SetEnabled(r.Play);
+            var minutes = RulesPage.Minutes.ToList();
+            side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy").SetEnabled(r.Play);
+            side.Text("Games with short periods have fewer goals and shots than simmed ones, and count that way in the stats.", "who-text soft");
             if (Frame.CopySave == null || Frame.DeleteSave == null) return;
-            side.Text("The save", "side-title spaced");
+            side.Text("League data", "side-title spaced");
+            side.Text("A copy is another save you can open or keep, just as the league is now.", "who-text soft");
             side.Press("Save a copy", () => Frame.CopySave!(), "solid offer-make").name = "copy";
             side.Press("Delete the league", () => Frame.Sure($"Delete {o.Name}?", "The league and all its seasons are gone for good. This can't be undone.", "Delete it", () => Frame.DeleteSave!()), "solid offer-make").name = "delete";
         }

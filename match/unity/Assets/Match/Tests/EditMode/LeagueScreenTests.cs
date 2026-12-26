@@ -325,6 +325,29 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator TwoPressesSwapTwoMenAndAThirdUndoesIt()
+        {
+            yield return Opened();
+            Season.Tab("Lineup");
+            yield return Until(() => Season.Page is LineupScreen && View(LineupScreen.Views[0]) != null, "the lineup");
+            Press(View(LineupScreen.Views[0]));
+            yield return Until(() => Find("spot Line 1 1") != null, "the lines");
+            string Man(string spot) => Find(spot).Q<Label>(className: "spot-name").text;
+            var (one, two) = (Man("spot Line 0 1"), Man("spot Line 1 1"));
+            Press(Find("spot Line 0 1"));
+            Assert.That(Find("spot Line 0 1").ClassListContains("chosen"), "he's picked up");
+            Press(Find("spot Line 1 1"));
+            yield return Until(() => Find("undo") is { enabledSelf: true } && Man("spot Line 1 1") == one, "the swap");
+            Assert.That(Man("spot Line 0 1"), Is.EqualTo(two));
+            var asked = Season.League.Lineup();
+            yield return Until(() => asked.IsCompleted, "the lines the league has");
+            Assert.That(asked.Result.Man(LineupPage.At(asked.Result.Lines, new Spot(UnitKind.Line, 1, 1))).Player.LastName, Is.EqualTo(one.Substring(3)));
+            yield return Until(() => Season.Page.Has && Find("undo") is { enabledSelf: true }, "the page after it");
+            Press(Find("undo"));
+            yield return Until(() => Man("spot Line 0 1") == one, "it undone");
+        }
+
+        [UnityTest]
         public IEnumerator ALeagueIsCopiedAndDeletedFromItsSettings()
         {
             yield return Opened();

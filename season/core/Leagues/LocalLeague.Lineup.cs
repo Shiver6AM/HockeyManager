@@ -14,7 +14,8 @@ namespace HockeyGM.Season
         {
             var team = Ours(league);
             var next = lines.Copy();
-            if (LineupPage.Wrong(league, team, next) is { } why) throw No(why);
+            // (The lines as they are only take over from the coach: whoever is hurt can be seen to after.)
+            if (!LineupPage.Same(next, team.Lines) && LineupPage.Wrong(league, team, next) is { } why) throw No(why);
             team.Lines = next;
             team.AutoLines = false;
         });

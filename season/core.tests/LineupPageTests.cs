@@ -102,6 +102,36 @@ public sealed class LineupPageTests : IDisposable
     }
 
     [Fact]
+    public async Task AMoveGoesAsOnTheWebsite()
+    {
+        using var league = Opening();
+        var page = await league.Lineup();
+        var (one, two) = (new Spot(UnitKind.PowerPlay, 0, 0), new Spot(UnitKind.PowerPlay, 1, 0));
+        var (first, second) = (LineupPage.At(page.Lines, one)!, LineupPage.At(page.Lines, two)!);
+        // From one unit to the other they swap; from the lines he's on both.
+        var next = LineupPage.Move(page.Lines, one, two, first);
+        Assert.Equal(second, LineupPage.At(next, one));
+        var from = LineupPage.Where(page.Lines, first, UnitKind.Line);
+        next = LineupPage.Move(page.Lines, from, two, first);
+        Assert.Equal(first, LineupPage.At(next, one));
+        Assert.Equal(first, LineupPage.At(next, two));
+        await league.SetLines(next);
+        page = await league.Lineup();
+        var goalie = page.Lines.Goalies[0];
+        Assert.False(page.Can(new Spot(UnitKind.Goalie, 0, 0), goalie, Center(0)));
+        Assert.True(page.Can(new Spot(UnitKind.Goalie, 0, 0), goalie, new Spot(UnitKind.Goalie, 0, 1)));
+        var scratch = page.Men.First(m => !m.Player.Goalie && LineupPage.Where(page.Lines, m.Player.Id, UnitKind.Line) == null);
+        Assert.False(page.Can(null, scratch.Player.Id, one));
+        Assert.True(page.Can(null, scratch.Player.Id, Center(0)));
+        // The best man sitting out is pointed out, with who's dressed instead.
+        var star = page.Men.Where(m => m.Ready && m.Player.Pos != "G" && m.Player.Pos != "D").First();
+        var group = scratch.Player.Pos == "D" ? page.Men.First(m => m.Ready && m.Player.Pos == "D") : star;
+        await league.SetLines(LineupPage.Put(page.Lines, LineupPage.Where(page.Lines, group.Player.Id, UnitKind.Line)!.Value, scratch.Player.Id));
+        page = await league.Lineup();
+        Assert.Contains(page.SittingOut, x => x.Out.Player.Id == group.Player.Id && x.In.Player.Overall <= group.Player.Overall - 5);
+    }
+
+    [Fact]
     public async Task LinesThatCantBePlayedAreRefused()
     {
         using var league = Opening();

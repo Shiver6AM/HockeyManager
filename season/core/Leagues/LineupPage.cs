@@ -69,6 +69,10 @@ namespace HockeyGM.Season
         /// <summary>Healthy men the coach would dress who aren't, and what's wrong with the lines as they are, if anything.</summary>
         public List<PlayerRef> Better = new List<PlayerRef>();
         public string? Trouble;
+        /// <summary>Healthy men sitting out who are clearly better than somebody who's dressed, each with the weakest of those. None while the coach sets the lines.</summary>
+        public List<(LineupMan Out, LineupMan In)> SittingOut = new List<(LineupMan, LineupMan)>();
+        /// <summary>Men on the farm team the coach has been told about: it still counts when they're back.</summary>
+        public List<LineupMan> Away = new List<LineupMan>();
         public TeamStatsRow Numbers = null!;
 
         public string Formation => Systems[2].Choices.Find(c => c.On)!.Id;
@@ -88,6 +92,9 @@ namespace HockeyGM.Season
                 page.Men.Add(man);
             }
             page.Men = page.Men.OrderByDescending(m => m.Player.Overall).ThenBy(m => m.Player.Id, StringComparer.Ordinal).ToList();
+            foreach (var e in team.LinePins?.Entries() ?? Enumerable.Empty<KeyValuePair<string, LinePin>>())
+                if (page.Man(e.Key) == null && league.Players.TryGet(e.Key, out var p) && p.TeamId == team.Id) page.Away.Add(new LineupMan { Player = PlayerInfo.Of(league, p, team), Placed = e.Value.Slot, PlacedAt = e.Value.Pos });
+            if (!page.Coach) page.SittingOut = Sitting(page.Men, team.Lines);
             foreach (var (key, games) in team.Chemistry?.Entries().Select(e => (e.Key, e.Value)) ?? Enumerable.Empty<(string, double)>()) page.Games[key] = games;
             var skaters = Farm.ActiveRoster(league, team).Where(p => p.Pos != "G").ToList();
             var tactics = team.Tactics ?? Season.Systems.DefaultTactics();
@@ -124,6 +131,22 @@ namespace HockeyGM.Season
                 // (Short of men until somebody is called up on game day.)
             }
             return page;
+        }
+
+        /// <summary>The twin of lineup-check.ts's betterScratches.</summary>
+        private static List<(LineupMan, LineupMan)> Sitting(List<LineupMan> men, Lines lines)
+        {
+            static char Group(LineupMan m) => m.Player.Pos switch { "G" => 'G', "D" => 'D', _ => 'F' };
+            var dressed = new HashSet<string>(lines.Skaters().Concat(lines.Goalies));
+            var (all, used) = (new List<(LineupMan, LineupMan)>(), new HashSet<string>());
+            foreach (var m in men.Where(m => m.Ready && !dressed.Contains(m.Player.Id)))
+            {
+                var weakest = men.Where(x => x.Ready && dressed.Contains(x.Player.Id) && Group(x) == Group(m) && !used.Contains(x.Player.Id)).OrderBy(x => x.Player.Overall).FirstOrDefault();
+                if (weakest == null || m.Player.Overall - weakest.Player.Overall < 5) continue;
+                all.Add((m, weakest));
+                used.Add(weakest.Player.Id);
+            }
+            return all;
         }
 
         /// <summary>The ways to play, in the order the engine has them (<see cref="Season.Systems.Forechecks"/> and so on).</summary>
@@ -270,6 +293,38 @@ namespace HockeyGM.Season
                     if (special.IndexOf(old) is var at && at >= 0 && !special.Contains(id)) special[at] = id;
             return next;
         }
+
+        /// <summary>
+        /// Can somebody go to a spot? From another spot, or with none, from the scratches. Goalies go in goal and nobody else does,
+        /// and a special unit is for skaters who are dressed.
+        /// </summary>
+        public bool Can(Spot? from, string id, Spot to)
+        {
+            if (Man(id) is not { } man || from is { } f && f.Equals(to)) return false;
+            if (to.Dresses) return man.Player.Goalie == (to.Kind == UnitKind.Goalie) && (from is not { } at || at.Dresses);
+            return from != null && !man.Player.Goalie;
+        }
+
+        /// <summary>
+        /// The lines with him moved from one spot to another, as the website does it: on the lines the two swap. On a special unit he
+        /// swaps with the other man if he's on it too, or came from another special unit; from the lines he just takes the place.
+        /// </summary>
+        public static Lines Move(Lines lines, Spot? from, Spot to, string id)
+        {
+            if (to.Dresses) return Put(lines, to, id);
+            var next = lines.Copy();
+            var unit = Unit(next, to.Kind, to.Unit);
+            if (unit == null || to.At >= unit.Count) return next;
+            var (old, at) = (unit[to.At], unit.IndexOf(id));
+            if (at >= 0) unit[at] = old;
+            unit[to.At] = id;
+            if (at < 0 && from is { Dresses: false } f && Unit(next, f.Kind, f.Unit) is { } his && !his.Contains(old)) his[f.At] = old;
+            return next;
+        }
+
+        /// <summary>They're the same lines, man for man.</summary>
+        public static bool Same(Lines a, Lines b) => All(a).SequenceEqual(All(b));
+        private static IEnumerable<string> All(Lines x) => x.Skaters().Concat(x.Goalies).Concat(x.Specials().SelectMany(u => u.Append("/")));
 
         /// <summary>Why a team can't play these lines; null if it can. The twin of data.ts's validateLines.</summary>
         internal static string? Wrong(League league, Team team, Lines lines)
