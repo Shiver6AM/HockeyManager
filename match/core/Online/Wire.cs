@@ -133,6 +133,9 @@ namespace HockeyGM.Match.Online
     {
     }
 
+    /// <summary>Why nobody's game moves: it hasn't begun, somebody has paused it, or somebody's connection has gone quiet.</summary>
+    public enum Halt : byte { None, Setting, Paused, Missing }
+
     internal enum Kind : byte { Hello = 1, Welcome, Refused, Piece, Pads, Ticks, Bye }
 
     /// <summary>A packet being written. The first bytes are always whose it is, what game, and what kind.</summary>

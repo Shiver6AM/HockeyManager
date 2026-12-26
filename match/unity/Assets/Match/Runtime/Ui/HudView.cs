@@ -54,6 +54,8 @@ namespace HockeyGM.Game
         private int _periodSeen;
         private float _bannerLeft, _toastLeft, _drawLeft;
         private readonly VisualElement _draw;
+        /// <summary>Online: what the game waits for.</summary>
+        private readonly Label _waiting;
         private readonly Label _drawTitle, _drawNote;
         private readonly (VisualElement Box, Label Name, Label Beats)[] _picks = new (VisualElement, Label, Label)[4];
         /// <summary>What the faceoff panel says, or "" when it's down (tests read this).</summary>
@@ -94,6 +96,7 @@ namespace HockeyGM.Game
             _bannerTitle = words.Text("", "banner-title");
             _bannerMain = words.Text("", "banner-main");
             _bannerSub = words.Text("", "banner-sub");
+            _waiting = Root.Text("", "waiting");
             _toast = Root.Box("toast");
             _toastText = _toast.Text("", "toast-text");
 
@@ -201,6 +204,8 @@ namespace HockeyGM.Game
             _clock.text = f.Phase == MatchPhase.Final ? "Final" : m.InShootout ? "" : Hud.Clock(f.ClockLeft);
             _period.Show(f.Phase != MatchPhase.Final);
             ShowStrength(m);
+            _waiting.text = app.OnlineNote;
+            _waiting.Show(_waiting.text != "");
             ShowPlayer(app, m);
             News(m, f);
             ShowDraw(app, m, dt);

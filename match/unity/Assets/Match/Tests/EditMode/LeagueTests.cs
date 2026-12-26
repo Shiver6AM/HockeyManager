@@ -24,7 +24,7 @@ namespace HockeyGM.Game.Tests
     public sealed class LeagueTests
     {
         /// <summary>Answers like the website does: what a test tells it to, call by call.</summary>
-        private sealed class Website : IDisposable
+        internal sealed class Website : IDisposable
         {
             private readonly HttpListener _listener = new HttpListener();
             public readonly List<(string What, string Body, string Auth)> Asked = new List<(string, string, string)>();

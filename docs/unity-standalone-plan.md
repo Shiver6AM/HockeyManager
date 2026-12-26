@@ -72,7 +72,7 @@ One pull request per stage, as with the match, each ending in something that run
 | S10 | Finish: a Windows download for friends, a check for updates, crash reports kept on the player's machine, settings, difficulty sliders, first-run help, weak laptops | a friend installs it and plays a season without asking anything |
 | S11 (core built, waits for Unity) | Several people in one match: the core takes any number of people on either side, instead of one person on one side | scripted games with 1 on 1, 2 together, 2 on 2 and 5 on 5 people run to the end, and a game with one person plays exactly as before |
 | S12 (dropped by the owner on 2026-12-26) | Together on one computer: co-op, head to head and team against team, one controller each | each of the three is played through as a full game on one screen |
-| S13 (core, connection and rooms built, waits for Unity and a trial between two houses) | Online for two: co-op and head to head, with invitations, lag and dropped connections dealt with | two people on different home connections finish a game of each, and agree it feels right |
+| S13 (built, waits for a trial between two houses) | Online for two: co-op and head to head, with invitations, lag and dropped connections dealt with | two people on different home connections finish a game of each, and agree it feels right |
 | S14 | Online team against team: up to five people a side, a lobby, positions | a game with at least three people a side is finished, with someone leaving and coming back |
 | S15 | Multiplayer games that count: friends' league games played by both managers, and team-mates invited in | a friends' league game between two managers is played online, and its result is in the standings |
 

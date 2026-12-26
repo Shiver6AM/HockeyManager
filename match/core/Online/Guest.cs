@@ -57,6 +57,13 @@ namespace HockeyGM.Match.Online
         public string? Refused { get; private set; }
         /// <summary>This game has come out different from the host's. It can't go on.</summary>
         public bool Differs { get; private set; }
+        /// <summary>The host has closed the game.</summary>
+        public bool Ended { get; private set; }
+        /// <summary>Why the host's game stands still, and for whom.</summary>
+        public Halt Halt { get; private set; } = Halt.Setting;
+        public int Who { get; private set; }
+        /// <summary>He asks for it to stand still.</summary>
+        public bool Pauses;
         /// <summary>Seconds since the host was last heard from.</summary>
         public double Silent { get; private set; }
         /// <summary>Ticks the host has played that haven't been here.</summary>
@@ -86,13 +93,19 @@ namespace HockeyGM.Match.Online
             Send();
         }
 
+        /// <summary>Nothing is being played: only say he's still here.</summary>
+        public void Idle()
+        {
+            if (Game != null) Send();
+        }
+
         private void Send()
         {
             var w = new Writer(Kind.Pads, _code);
             w.Int((int)_run);
             w.Int(_have);
             w.Int(_next);
-            w.Byte((byte)(Differs ? 1 : 0));
+            w.Byte((byte)((Differs ? 1 : 0) | (Pauses ? 2 : 0)));
             var from = Math.Max(0, _unplayed.Count - Again);
             w.Int(from < _unplayed.Count ? _unplayed[from].Number : _number);
             w.Byte((byte)(_unplayed.Count - from));
@@ -239,6 +252,9 @@ namespace HockeyGM.Match.Online
                 case Kind.Refused when Game == null:
                     Refused = r.Text();
                     break;
+                case Kind.Bye:
+                    Ended = true;
+                    break;
                 case Kind.Welcome when _pieces == null:
                     Person = r.Byte();
                     _size = r.Int();
@@ -254,7 +270,9 @@ namespace HockeyGM.Match.Online
                     else _hello = 0; // (ask for the next ones at once)
                     break;
                 case Kind.Ticks when Game != null:
-                    HostTick = Math.Max(HostTick, r.Int());
+                    var tickNow = r.Int();
+                    var (halt, who) = ((Halt)r.Byte(), (int)r.Byte());
+                    if (tickNow >= HostTick) (HostTick, Halt, Who) = (tickNow, halt, who);
                     var check = r.Int();
                     var hash = r.Long();
                     if (check > _check)

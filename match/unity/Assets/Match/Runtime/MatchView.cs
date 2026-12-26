@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
@@ -40,6 +41,9 @@ namespace HockeyGM.Game
         /// <summary>Whose names show on the ice.</summary>
         public Names Named = Names.Everyone;
         public Side You = Side.Home;
+        /// <summary>The skaters other people have, online, and their names.</summary>
+        public readonly List<(int Man, string Name)> Others = new List<(int, string)>();
+        private static readonly Color Friend = new Color(0.35f, 0.95f, 0.5f), Foe = new Color(1f, 0.45f, 0.2f);
         private Transform _puck = null!;
         private Transform _disc = null!;
         private Transform _shadow = null!;
@@ -171,6 +175,8 @@ namespace HockeyGM.Game
                 var named = Named == Names.Everyone || (Named == Names.YourTeam && _sides[i] == You);
                 f.Label.gameObject.SetActive(named);
                 if (camera != null && named) f.FaceCamera(camera.transform, _heights[i]);
+                var held = Others.FindIndex(o => o.Man == i);
+                f.HeldBy(held < 0 ? null : Others[held].Name, _sides[i] == You ? Friend : Foe, camera != null ? camera.transform : null, _heights[i]);
                 Spray(f, pos, velocity, dt);
             }
 

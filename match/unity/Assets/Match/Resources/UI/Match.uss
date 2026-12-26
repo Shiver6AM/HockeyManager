@@ -243,6 +243,15 @@
 .league-note { font-size: 20px; color: #7ee2a8; white-space: normal; min-height: 30px; margin-top: 12px; flex-shrink: 0; }
 .league-note.trouble { color: #fbbf24; }
 .league-field { max-width: 620px; }
+.online .team-card { padding: 8px 16px 10px 16px; }
+.online .team-card .dim { display: none; }
+.online .versus { margin-bottom: 8px; }
+.online .setting { height: 56px; }
+.online-or { font-size: 22px; color: #b4c2d6; margin: 14px 0 12px 0; }
+.online-code { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 96px; letter-spacing: 14px; color: #f5f8fc; margin: 4px 0 10px 0; }
+.online-state { font-size: 24px; color: #fbbf24; }
+.online-state.good { color: #7ee2a8; }
+.waiting { position: absolute; top: 150px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 30px; color: #f5f8fc; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-outline-width: 1px; -unity-text-outline-color: #0a1a3a; }
 .league-card { flex-direction: row; align-items: center; padding: 18px 22px; margin-bottom: 10px; background-color: #131e33; border-radius: 10px; }
 .league-words { flex-grow: 1; flex-shrink: 1; }
 .league-game { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 30px; color: #f5f8fc; margin-bottom: 4px; }

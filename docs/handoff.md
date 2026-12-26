@@ -7,7 +7,8 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - Playing your own league games in 3D (`Gm/PlayScreen.cs`, `season/core/Leagues/LocalLeague.Play.cs`).
 - Several people on one team, on one computer (`View/PeopleControl.cs`): the core only, no screens yet.
-- Online play hosted by a player's computer (`match/core/Online`, rooms in `packages/server/src/rooms.ts`): no screens yet.
+- Online play for two, hosted by a player's computer (`match/core/Online`, rooms in `packages/server/src/rooms.ts`, "Play online" on the main menu). The live website has no
+  rooms until this is merged.
 - Crash logs and the update check.
 - League screens laid out like the website. Rules in `docs/ui-parity/README.md`, an inventory for each group beside it.
 - Team systems, the board that shows them, and what everybody does on a turnover: `docs/team-systems.md`.
@@ -41,7 +42,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 ## Still to do
 
-- Screens for online play (S13), then friends' leagues (S9). Sharing one computer (S12) was dropped by the owner on 2026-12-26.
+- Friends' leagues (S9). Sharing one computer (S12) was dropped by the owner on 2026-12-26.
 
 ## Know before changing it
 

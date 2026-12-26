@@ -7,6 +7,7 @@ using HockeyGM.Match;
 using HockeyGM.Match.AI;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Online;
 using HockeyGM.Match.Recording;
 using HockeyGM.Match.Rink;
 using HockeyGM.Match.Scripted;
@@ -189,13 +190,17 @@ namespace HockeyGM.Game
         private PadState _lastPad;
         private bool _held;
 
+        /// <summary>The match as it's drawn: online, a moment ahead of the one the host has told us about.</summary>
+        private CoreMatch? Seen => Online?.Match.Shown?.Match ?? Match;
+
         /// <summary>The teammate a pass would go to now (ringed on the ice), or -1.</summary>
         public int PassTarget
         {
             get
             {
-                if (Match == null || Current != Mode.Live || Controlled < 0 || Match.Puck.Carrier != Controlled) return -1;
-                return PadControl.PassTarget(Match, Match.Players[Controlled], _lastPad.AimAt, _lastPad.Move);
+                var m = Seen;
+                if (m == null || Current != Mode.Live || Controlled < 0 || m.Puck.Carrier != Controlled) return -1;
+                return PadControl.PassTarget(m, m.Players[Controlled], _lastPad.AimAt, _lastPad.Move);
             }
         }
 
@@ -321,6 +326,83 @@ namespace HockeyGM.Game
             Begin(setup, MatchOptions.Default, false);
         }
 
+        /// <summary>The room of the game being played online, or null for any other game.</summary>
+        public OnlineRoom? Online { get; private set; }
+
+        /// <summary>
+        /// Play a match with somebody on another computer. It's never held up here by a goal shown again or an opening card: it goes on for the
+        /// other one too.
+        /// </summary>
+        public void StartOnline(OnlineRoom room)
+        {
+            Stop();
+            (NextSetup, RecordingPath) = (null, "");
+            Online = room;
+            var game = room.Match.Game!;
+            var setup = game.Match.Setup;
+            (Match, _person) = (game.Match, game.People[room.Match.Person]);
+            You = _person.Side;
+            _period = Match.Period;
+            // (Somebody who came late has missed the start of it, and a recording has to have it all.)
+            if (game.Played == 0) StartRecording(setup);
+            Show(Match);
+            Current = Mode.Live;
+            Status = "";
+        }
+
+        /// <summary>What to say over the ice about somebody else: the game waits for them, or the AI has their place.</summary>
+        public string OnlineNote
+        {
+            get
+            {
+                if (Online is not { } room || Match is not { IsOver: false }) return "";
+                var on = room.Match;
+                if (on.CatchingUp) return "Catching up with the game...";
+                if (on.Halt == Halt.Missing) return $"Waiting for {room.Name(on.Who)}: the connection has gone quiet";
+                if (on.Halt == Halt.Paused && on.Who != on.Person) return $"{room.Name(on.Who)} has paused the game";
+                for (var i = 0; i < on.Game!.People.Count; i++)
+                    if (i != on.Person && on.Game.People[i].Absent) return $"{room.Name(i)} has gone. The computer plays until they're back";
+                return "";
+            }
+        }
+
+        /// <summary>Everybody plays the same ticks, and who hosts says when. A menu here asks the others to wait.</summary>
+        private float OnlineUpdate(float dt)
+        {
+            var on = Online!.Match;
+            var away = Paused || PeriodOver;
+            on.Pauses = away && !Match!.IsOver;
+            on.Listen(dt);
+            _accumulator += Math.Min(dt, 0.25);
+            while (_accumulator >= CoreInfo.Dt)
+            {
+                _accumulator -= CoreInfo.Dt;
+                var state = away || Controlled < 0 ? default : Hands?.Invoke() ?? _reader.Take(_camera);
+                _lastPad = state;
+                on.Tick(Pad.Of(state, !away && _reader.SwitchPressed), Played);
+                _reader.SwitchPressed = false;
+                _person = on.Shown!.People[on.Person];
+                _prev.CopyFrom(_curr);
+                on.Draw(_curr);
+            }
+            _view!.Others.Clear();
+            for (var i = 0; i < on.Shown!.People.Count; i++)
+                if (i != on.Person && on.Shown.People[i].Controlled is >= 0 and var man) _view.Others.Add((man, Online.Name(i)));
+            if (Match!.IsOver && _recorder != null) EndRecording();
+            return (float)(_accumulator / CoreInfo.Dt);
+        }
+
+        private void Played()
+        {
+            var game = Online!.Match.Game!;
+            _recorder?.WriteTick(game.Input, game.Match.StateHash());
+            Listen(game.Match);
+            if (game.Match.Period > _period && !game.Match.IsOver) (_period, PeriodOver) = (game.Match.Period, true);
+        }
+
+        /// <summary>A line for the main menu.</summary>
+        public void Say(string status) => Status = status;
+
         private void Begin(MatchSetup setup, MatchOptions options, bool practice)
         {
             Match = new CoreMatch(setup, options);
@@ -436,7 +518,7 @@ namespace HockeyGM.Game
             _cursor = null;
             _ai = null;
             _overlay.Source = null;
-            League = null;
+            (League, Online) = (null, null);
             PeriodOver = false;
             _held = false;
             Current = Mode.Menu;
@@ -480,17 +562,20 @@ namespace HockeyGM.Game
             _reader.StickPixels = Prefs.StickTravel;
             if (Current == Mode.Live && !Paused)
             {
-                _reader.Puck = Match != null && (Match.Phase == MatchPhase.Faceoff || (Controlled >= 0 && Match.Puck.Carrier == Controlled));
+                _reader.Puck = Seen is { } seen && (seen.Phase == MatchPhase.Faceoff || (Controlled >= 0 && seen.Puck.Carrier == Controlled));
                 _reader.Receiving = _person.Receiving;
                 _reader.Sample(_camera);
             }
             var alpha = 1f;
-            var moving = Current == Mode.Replay ? !_paused : !PeriodOver;
+            var moving = Current == Mode.Replay ? !_paused : !PeriodOver && (Online == null || Online.Match.Halt == Halt.None);
             if ((Opening || Replaying) && !Paused && (Opening ? Game.Opening.Seconds - _opening : _replay.Age) > 0.35f && SkipPressed()) EndShow();
             switch (Current)
             {
                 case Mode.Menu when Match != null && !_hidden:
                     alpha = DemoUpdate(Time.deltaTime);
+                    break;
+                case Mode.Live when Online != null:
+                    alpha = OnlineUpdate(Time.deltaTime);
                     break;
                 case Mode.Live or Mode.Replay when Paused:
                     moving = false;

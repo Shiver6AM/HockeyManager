@@ -1141,10 +1141,15 @@ in, pads and the camera are S12's.
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
 
-## Online (stage S13, all but the screens)
+## Online (stage S13)
 
-`core/Online` is two to ten people playing one match from different computers. Nothing in Unity uses it yet. It's tested over a pretend connection and between two real
-sockets on one computer (`core.tests/OnlineTests.cs`), not yet between two houses.
+`core/Online` is two to ten people playing one match from different computers. The screens are for two so far: "Play online" on the main menu. It's tested over a pretend
+connection and between two programs on one computer (`core.tests/OnlineTests.cs`, `Tests/EditMode/OnlineTests.cs`), not yet between two houses.
+
+- **On screen:** `OnlineRoom` finds this computer's addresses, opens or joins the room on the website and asks who's there; `OnlineScreen` shows it. `OnlineMatch` is one face
+  for host and guest, and `MatchApp.OnlineUpdate` runs it: it always listens, and a pause or an intermission on one computer holds the game for both. Whoever joined can
+  leave and come back with the same code; when the host leaves it's over. There are no goal replays or opening card, since the game can't stop for one person.
+- **A computer with two networks** (Wi-Fi and a VPN) is reached by both at once. The host hears every way a guest has come by and answers the last one that worked.
 
 - **Only controls are sent.** The core gives the same game from the same setup and controls on the same version, so every computer plays all of it (`OnlineGame`), and
   the host decides which controls go into which tick. The whole match is there on each: the heads-up display, the report, replays. The states are compared once a second.
@@ -1171,4 +1176,4 @@ The trial with made-up lag, a scripted person on each side:
 - **What's left of the lag** is in the others: what they do shows late by about the time in the table, and somebody who turns suddenly is eased over. A poke that was there
   on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
 - **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
-- **Still to do:** the lobby, the game loop in `MatchApp`, asking a STUN server, and the first match between two houses, comparing `StateHash`.
+- **Still to do:** the first match between two houses. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.

@@ -83,6 +83,33 @@ namespace HockeyGM.Game
         }
 
         /// <summary>A flat ring on the ice around him, with an arrow the way he faces if asked.</summary>
+        private Transform? _whose;
+        private Renderer? _whoseRing;
+
+        /// <summary>Somebody else who's playing has him: their name over him, and a ring in their colour. Null and nobody has.</summary>
+        public void HeldBy(string? name, Color colour, Transform? camera, float height)
+        {
+            if (name == null && _whose == null) return;
+            if (_whose == null)
+            {
+                var number = Label.GetComponent<TextMesh>();
+                var t = new GameObject("Whose").AddComponent<TextMesh>();
+                (t.font, t.fontSize, t.characterSize, t.anchor) = (number.font, 48, 0.075f, TextAnchor.MiddleCenter);
+                if (number.font != null) t.GetComponent<MeshRenderer>().sharedMaterial = number.font.material;
+                _whose = t.transform;
+                _whose.SetParent(Root, false);
+                _whoseRing = Ring("Whose ring", colour, Marker.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, false).GetComponent<Renderer>();
+            }
+            _whose.gameObject.SetActive(name != null);
+            _whoseRing!.gameObject.SetActive(name != null);
+            if (name == null) return;
+            var words = _whose.GetComponent<TextMesh>();
+            (words.text, words.color, words.fontStyle) = (name, Color.Lerp(colour, Color.black, 0.35f), FontStyle.Bold);
+            if (camera == null) return;
+            _whose.position = Root.position + Vector3.up * (height + 0.15f) + camera.up * (Label.gameObject.activeSelf ? 1.55f : 0.9f);
+            _whose.rotation = camera.rotation;
+        }
+
         private Transform Ring(string name, Color colour, float radius, bool arrow)
         {
             const float height = 0.012f;

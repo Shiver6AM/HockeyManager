@@ -241,6 +241,9 @@ namespace HockeyGM.Game
         private Task<JToken> Call(string what, JObject? input, bool change) =>
             SignedIn ? Call(_saved.Server, _saved.Token, what, input, change) : Task.FromException<JToken>(new LeagueException("Sign in first"));
 
+        /// <summary>Ask the website for something as whoever is signed in; <paramref name="change"/> if it does something there.</summary>
+        internal Task<JToken> Question(string what, JObject input, bool change = true) => Call(what, input, change);
+
         // ------------------------------------------------------------------ signing in
 
         /// <summary>Sign in with a one-time code from the website's Play page.</summary>

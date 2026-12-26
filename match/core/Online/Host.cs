@@ -23,7 +23,9 @@ namespace HockeyGM.Match.Online
 
         private sealed class Place
         {
+            /// <summary>The way he was last heard from, which is the one he's answered by, and all he has come by: he tries every address he was given.</summary>
             public ILink? Link;
+            public readonly List<ILink> Ways = new List<ILink>();
             /// <summary>What his invitation has in it, and his packets begin with: nobody else has it.</summary>
             public ulong Code;
             public readonly Queue<(int Number, Pad Pad)> Pads = new Queue<(int, Pad)>();
@@ -39,6 +41,8 @@ namespace HockeyGM.Match.Online
             /// <summary>The fewest of his that were left waiting lately, over how many ticks, and since when he was last late.</summary>
             public int Spare = int.MaxValue, Over, SinceLate;
             public bool Told;
+            /// <summary>He has asked for the game to stand still.</summary>
+            public bool Pauses;
             public bool Absent = true;
         }
 
@@ -50,6 +54,9 @@ namespace HockeyGM.Match.Online
         private int _number;
 
         public OnlineGame Game { get; }
+        /// <summary>Why the game stands still, and for whom: the others are told. Whoever plays the ticks sets it (<see cref="OnlineMatch"/>).</summary>
+        public Halt Halt;
+        public int Who;
         /// <summary>Someone's game has come out different from this one: it can't go on for him.</summary>
         public bool Differs { get; private set; }
 
@@ -71,6 +78,8 @@ namespace HockeyGM.Match.Online
         {
             if (person == _mine) throw new ArgumentException("That's this computer's own place");
             _seats[person].Link = link;
+            _seats[person].Ways.Clear();
+            _seats[person].Ways.Add(link);
         }
 
         /// <summary>
@@ -84,6 +93,8 @@ namespace HockeyGM.Match.Online
                 var s = _seats[i];
                 if (i == _mine || !(Reader.Open(packet, s.Code, out _) is Kind.Hello or Kind.Pads)) continue;
                 s.Link = link;
+                s.Ways.Add(link);
+                if (s.Ways.Count > 12) s.Ways.RemoveAt(0);
                 try
                 {
                     Hear(i, s, packet);
@@ -99,13 +110,36 @@ namespace HockeyGM.Match.Online
         public bool Here(int person) => person == _mine || _seats[person].Here && _seats[person].Settled;
 
         /// <summary>Somebody who was here has gone quiet: hold the game a moment for him.</summary>
-        public bool Holding
+        public bool Holding => Missing >= 0;
+
+        /// <summary>Who has gone quiet, or -1.</summary>
+        public int Missing
         {
             get
             {
-                foreach (var s in _seats) if (s.Here && s.Settled && s.Silent > Quiet) return true;
-                return false;
+                for (var i = 0; i < _seats.Length; i++) if (_seats[i].Here && _seats[i].Settled && _seats[i].Silent > Quiet) return i;
+                return -1;
             }
+        }
+
+        /// <summary>Who has asked for a pause, or -1.</summary>
+        public int Pausing
+        {
+            get
+            {
+                for (var i = 0; i < _seats.Length; i++) if (_seats[i].Here && _seats[i].Pauses) return i;
+                return -1;
+            }
+        }
+
+        /// <summary>He's here or getting here; if he isn't, his addresses are worth trying.</summary>
+        public bool Heard(int person) => person == _mine || _seats[person].Here;
+
+        /// <summary>The game is over for everybody. Said a few times, since any of them can get lost.</summary>
+        public void Close()
+        {
+            foreach (var s in _seats)
+                for (var n = 0; n < 4 && s.Link != null; n++) s.Link.Send(new Writer(Kind.Bye, s.Code).Done());
         }
 
         /// <summary>Hear from everyone, and send what they haven't got. Once a frame.</summary>
@@ -116,14 +150,16 @@ namespace HockeyGM.Match.Online
                 var s = _seats[i];
                 if (s.Link == null) continue;
                 s.Silent += dt;
-                for (var n = 0; n < 200 && s.Link.Receive() is byte[] packet; n++)
-                    try
-                    {
-                        Hear(i, s, packet);
-                    }
-                    catch (BadPacket)
-                    {
-                    }
+                foreach (var way in s.Ways)
+                    for (var n = 0; n < 200 && way.Receive() is byte[] packet; n++)
+                        try
+                        {
+                            if (Reader.Open(packet, s.Code, out _) != null) s.Link = way;
+                            Hear(i, s, packet);
+                        }
+                        catch (BadPacket)
+                        {
+                        }
                 if (s.Here && s.Silent > Gone) Leave(s);
                 if (s.Here && !s.Told) Tell(s);
                 s.Told = false;
@@ -132,7 +168,7 @@ namespace HockeyGM.Match.Online
 
         private static void Leave(Place s)
         {
-            (s.Here, s.Settled, s.Absent) = (false, false, true);
+            (s.Here, s.Settled, s.Absent, s.Pauses) = (false, false, true, false);
             s.Pads.Clear();
             s.Last = default;
         }
@@ -172,7 +208,9 @@ namespace HockeyGM.Match.Online
                     var needs = r.Int();
                     if (needs < 0 || needs > _ticks.Count) throw new BadPacket();
                     s.Needs = Math.Max(s.Needs, needs);
-                    if (r.Byte() != 0) Differs = true;
+                    var said = r.Byte();
+                    if ((said & 1) != 0) Differs = true;
+                    s.Pauses = (said & 2) != 0;
                     // He's playing once he has nearly caught up.
                     if (!s.Settled && s.NeedsPiece * PieceSize >= _setup.Length && s.Needs >= _ticks.Count - CoreInfo.TickRate) (s.Settled, s.Absent) = (true, false);
                     var first = r.Int();
@@ -266,6 +304,8 @@ namespace HockeyGM.Match.Online
         {
             var w = new Writer(Kind.Ticks, s.Code);
             w.Int(_ticks.Count);
+            w.Byte((byte)Halt);
+            w.Byte((byte)Who);
             // The newest state he can compare with his own.
             w.Int(_hashes.Count);
             w.Long(_hashes.Count > 0 ? _hashes[_hashes.Count - 1] : 0);

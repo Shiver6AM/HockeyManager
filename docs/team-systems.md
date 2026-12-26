@@ -40,6 +40,7 @@ or more back. A defenseman who carries it past the red line has a forward stay b
 
 - The man nearest goes at the puck. The last man back doesn't, unless he's 6 m closer than anybody else.
 - With nobody behind him the last man gives ground in front of the carrier, at his speed, until the circles (`TeamAI.BackUp`).
+- Nobody goes off for a change while the other team is on its way, and one forward stays on their puck until somebody fresh is up there (`Match.Bench.cs`).
 - Nobody of theirs is left behind the last man (`TeamBrain.StayBack`), and the defensemen go hard as soon as one is closing on them.
 - Defensemen change only with the puck ours or deep in the other end, and turn back if it comes out.
 

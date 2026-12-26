@@ -31,6 +31,7 @@ namespace HockeyGM.Game
             Season,
             Matchup,
             League,
+            Online,
             Design,
             Shots,
             Replays,
@@ -58,6 +59,11 @@ namespace HockeyGM.Game
         /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
         private readonly SaveFolder? _saves;
         private LeaguesScreen? _leagues;
+        private OnlineScreen? _online;
+        /// <summary>The room he's in, before the game online and during it.</summary>
+        private OnlineRoom? _room;
+        /// <summary>How long the intermission has been on, online.</summary>
+        private float _between;
         /// <summary>The last league that was open, being saved.</summary>
         private Task _closing = Task.CompletedTask;
         private LocalLeague? _league;
@@ -255,6 +261,7 @@ namespace HockeyGM.Game
             _studio?.Update(dt);
             _shots?.Update(dt);
             _leagues?.Update();
+            Room(dt);
             if (Open == Page.Season) Season?.Update(dt);
             Prompts();
             Newer();
@@ -272,6 +279,36 @@ namespace HockeyGM.Game
             _scrub.SetValueWithoutNotify((float)_app.ReplayTick);
             _time.text = $"{Hud.Clock((int)(_app.ReplayTick / 60))} / {Hud.Clock(_app.ReplayLength / 60)}";
             foreach (var (b, s) in _speeds) b.EnableInClassList("on", Mathf.Approximately(s, _app.ReplaySpeed));
+        }
+
+        /// <summary>The room, once a frame: the start of the game for whoever joined it, and the end of it when it can't go on.</summary>
+        private void Room(float dt)
+        {
+            if (_room is not { } room) return;
+            var playing = _app.Online == room;
+            room.Update(dt, playing);
+            if (room.Trouble is { } trouble && _app.Match is not { IsOver: true })
+            {
+                Leave();
+                _app.Say(trouble + ".");
+                Draw(Page.Main);
+                return;
+            }
+            // (Somebody who has walked away in an intermission doesn't keep the others for good.)
+            _between = playing && Open == Page.Intermission ? _between + dt : 0;
+            if (_between > 60) NextPeriod();
+            if (playing) return;
+            _online?.Update();
+            if (!room.Match.Started) return;
+            _app.StartOnline(room);
+            Close();
+        }
+
+        private void LeaveRoom()
+        {
+            // (Whoever joined and leaves half way keeps their place, to come back to it.)
+            _room?.Leave(keep: _app.Online == _room && _app.Match is { IsOver: false });
+            _room = null;
         }
 
         /// <summary>Esc, or Start or B on a pad.</summary>
@@ -339,6 +376,7 @@ namespace HockeyGM.Game
 
         public void Leave()
         {
+            LeaveRoom();
             _app.Stop();
             _app.StartDemo();
             _back.Clear();
@@ -374,6 +412,8 @@ namespace HockeyGM.Game
             _sending = null;
             _update = null;
             _leagues = null;
+            _online = null;
+            if (page is Page.Main && _app.Online == null) LeaveRoom(); // (backed out of it)
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
@@ -386,6 +426,19 @@ namespace HockeyGM.Game
                 case Page.Season: _root.Add(Season!.Root); break;
                 case Page.Matchup: Matchup(); break;
                 case Page.League: _ = new LeagueScreen(Panel("LEAGUE GAME", "panel wide"), _app, _account, Back, Close); break;
+                case Page.Online:
+                    OnlineScreen? asking = null;
+                    asking = _online = new OnlineScreen(Panel("PLAY ONLINE", "panel wide online"), _account, _room, TeamCards, OnlineSetup, r =>
+                    {
+                        if (_online == null || _online != asking)
+                        {
+                            r.Leave(keep: false); // (he has left the page meanwhile)
+                            return false;
+                        }
+                        _room = r;
+                        return true;
+                    }, () => _room?.Match.Start(), Leave, Back);
+                    break;
                 case Page.Design: DesignTeam(); break;
                 case Page.Shots: ShotsPage(); break;
                 case Page.Replays: Replays(); break;
@@ -424,6 +477,7 @@ namespace HockeyGM.Game
             }
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button" + first);
             p.Press("Website league", () => Go(Page.League), "menu-button");
+            if (Site.Here == null) p.Press("Play online", () => Go(Page.Online), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
             if (Site.Here == null) p.Press("Shot studio", () => Go(Page.Shots), "menu-button");
@@ -560,6 +614,7 @@ namespace HockeyGM.Game
         /// <summary>The game is closing: see the league safely onto the disk first.</summary>
         public void Quit()
         {
+            LeaveRoom();
             Shut();
             try
             {
@@ -609,9 +664,40 @@ namespace HockeyGM.Game
             Close();
         }
 
+        /// <summary>The game somebody hosts, as it's been chosen: he's the first of its people.</summary>
+        private MatchSetup OnlineSetup(bool together)
+        {
+            var (mine, theirs) = (Math.Max(0, _teams.IndexOf(Prefs.Mine)), _teams.IndexOf(Prefs.Theirs));
+            if (theirs < 0 || theirs == mine) theirs = (mine + 1) % _teams.All.Count;
+            var home = Prefs.AtHome;
+            var setup = _teams.Exhibition(home ? mine : theirs, home ? theirs : mine);
+            var (here, there) = home ? ("home", "away") : ("away", "home");
+            setup.ControlledSide = null;
+            setup.People = new List<Person> { new Person { Side = here, Name = _account.Name }, new Person { Side = together ? here : there } };
+            setup.Difficulty = Prefs.Level;
+            setup.Rules.Sliders.Contact = Math.Round(_app.Contact, 2);
+            setup.Rules.PeriodSeconds = Prefs.Minutes * 60;
+            setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
+            return setup;
+        }
+
         private void Matchup()
         {
             var p = Panel("PLAY A GAME", "panel wide");
+            TeamCards(p);
+            p.Pick("Difficulty", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, Prefs.Level)), i => Prefs.Level = MatchApp.Levels[i]);
+            p.Pick("Periods", MatchApp.PeriodChoices.Select(n => $"{n} min").ToArray(), Math.Max(0, Array.IndexOf(MatchApp.PeriodChoices, Prefs.Minutes)), i => Prefs.Minutes = MatchApp.PeriodChoices[i]);
+            p.Pick("You play", new[] { "At home", "Away" }, Prefs.AtHome ? 0 : 1, i => Prefs.AtHome = i == 0);
+            p.Pick("You wear", new[] { "Usual jersey", "Third jersey" }, Prefs.Third ? 1 : 0, i => Prefs.Third = i == 1);
+            var foot = p.Box("foot");
+            foot.Press("Back", Back);
+            if (Site.Here == null) foot.Press("Design your team", () => Go(Page.Design));
+            foot.Press("Drop the puck", () => Play(practice: false), "button main first");
+        }
+
+        /// <summary>The two teams, each with arrows to choose another.</summary>
+        private void TeamCards(VisualElement p)
+        {
             var sides = p.Box("versus");
             var cards = new VisualElement[2];
             int Index(int k) => Math.Max(0, _teams.IndexOf(k == 0 ? Prefs.Mine : Prefs.Theirs));
@@ -655,14 +741,6 @@ namespace HockeyGM.Game
             cards[1] = sides.Box("team-card");
             Fill(0);
             Fill(1);
-            p.Pick("Difficulty", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, Prefs.Level)), i => Prefs.Level = MatchApp.Levels[i]);
-            p.Pick("Periods", MatchApp.PeriodChoices.Select(n => $"{n} min").ToArray(), Math.Max(0, Array.IndexOf(MatchApp.PeriodChoices, Prefs.Minutes)), i => Prefs.Minutes = MatchApp.PeriodChoices[i]);
-            p.Pick("You play", new[] { "At home", "Away" }, Prefs.AtHome ? 0 : 1, i => Prefs.AtHome = i == 0);
-            p.Pick("You wear", new[] { "Usual jersey", "Third jersey" }, Prefs.Third ? 1 : 0, i => Prefs.Third = i == 1);
-            var foot = p.Box("foot");
-            foot.Press("Back", Back);
-            if (Site.Here == null) foot.Press("Design your team", () => Go(Page.Design));
-            foot.Press("Drop the puck", () => Play(practice: false), "button main first");
         }
 
         private void DesignTeam()
@@ -861,6 +939,7 @@ namespace HockeyGM.Game
             p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
             p.Press(_app.Current == MatchApp.Mode.Replay ? "Leave the replay" : "Leave the game", Leave, "menu-button");
+            if (_app.Online != null) p.Text(_app.Online.Hosting ? "The game waits for you. It runs on your computer: if you leave, it's over for both of you." : "The game waits for you. If you leave, the computer plays for you until you join again with the same code.", "dim wrap note");
             if (_app.League != null) p.Text("This is a league game. If you leave, it starts over from the opening faceoff when you come back.", "dim wrap note");
         }
 
@@ -876,6 +955,7 @@ namespace HockeyGM.Game
             var m = _app.Match!;
             var p = Panel($"END OF THE {Hud.Period(m.Period - 1, false).ToUpperInvariant()}", "panel wide");
             Report.Build(p, m);
+            if (_app.Online != null) p.Text("The next period starts when you're both ready, or after a minute.", "dim wrap");
             p.Box("foot").Press("Next period", NextPeriod, "button main first");
         }
 
@@ -889,9 +969,11 @@ namespace HockeyGM.Game
             var solo = _app.League?.Solo == true;
             if (league) _sending = p.Text(solo ? Booked.Words : _account.Note, "league-note");
             var foot = p.Box("foot");
-            if (!solo) foot.Press("Main menu", Leave);
-            foot.Press("Watch the replay", () =>
+            if (!solo) foot.Press("Main menu", Leave, _app.Online != null ? "button main first" : "button");
+            var online = _app.Online != null;
+            if (_app.RecordingPath != "") foot.Press("Watch the replay", () =>
             {
+                LeaveRoom();
                 _app.StartReplay(_app.RecordingPath);
                 if (_app.Current == MatchApp.Mode.Replay) Close();
                 else Leave();
@@ -904,7 +986,7 @@ namespace HockeyGM.Game
                     Leave();
                     Go(Page.League);
                 }, "button main first");
-            else foot.Press("Play again", () => Play(practice: false), "button main first");
+            else if (!online) foot.Press("Play again", () => Play(practice: false), "button main first");
         }
     }
 }

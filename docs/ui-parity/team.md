@@ -50,7 +50,7 @@ The sheet beside the table is gone. Every table goes across the page, and what c
 | Open offers, seasons and status | Missing | Table |
 | Cap hit, one-way or two-way and the farm salary, seven seasons, interest and why | No cap hit or farm salary | All |
 | Only those running out | Missing | A button on the bar |
-| Lines (another team's) | Missing | A view |
+| Lines (another team's) | A view, with its systems | A view |
 | Prospects: potential, league, club, region, stats, drafted | No region or GAA | All |
 | Trends | No goal difference by game | All |
 | Schedule: last five, next five | Missing | A view |

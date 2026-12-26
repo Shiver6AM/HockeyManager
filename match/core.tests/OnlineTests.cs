@@ -382,6 +382,96 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(there, search.Found);
         }
 
+        /// <summary>A way out over two networks: everything goes by both until one answers, and then by that one only (as <see cref="Search"/> does).</summary>
+        private sealed class Both : ILink
+        {
+            private readonly List<ILink> _ways;
+            public Both(params ILink[] ways) => _ways = ways.ToList();
+            public void Send(byte[] packet) => _ways.ForEach(w => w.Send(packet));
+
+            public byte[]? Receive()
+            {
+                foreach (var w in _ways)
+                    if (w.Receive() is byte[] packet)
+                    {
+                        _ways.RemoveAll(x => x != w);
+                        return packet;
+                    }
+                return null;
+            }
+        }
+
+        /// <summary>On a computer with two networks (a VPN is one) a guest's first packets come from two addresses, and he stays with whichever answers first.</summary>
+        [Fact]
+        public void AGuestWithTwoWaysToTheHostGetsIn()
+        {
+            Wire.Now = 0;
+            var ((here1, there1), (here2, there2)) = (Wire.Pair(1, 0.02, 0, 0), Wire.Pair(5, 0.02, 0, 0));
+            var host = new Host(Setup(60, "home", "away"), 0, new ulong[] { 1, Code });
+            var guest = new Guest(new Both(there1, there2), Code);
+            var known = new HashSet<ILink>();
+            for (var i = 0; i < 300 && !host.Here(1); i++)
+            {
+                Wire.Now += CoreInfo.Dt;
+                foreach (var way in new ILink[] { here1, here2 })
+                    if (!known.Contains(way) && way.Receive() is byte[] packet && host.Knock(packet, way)) known.Add(way);
+                host.Listen(CoreInfo.Dt);
+                guest.Idle();
+                guest.Update(CoreInfo.Dt);
+            }
+            Assert.Equal((2, true), (known.Count, host.Here(1)));
+        }
+
+        /// <summary>A whole game as the screens run it: waiting for the start, a pause from either side, leaving.</summary>
+        [Fact]
+        public void AMatchIsStartedPausedPlayedAndLeft()
+        {
+            using var host = new OnlineMatch(new Door(), Setup(20, "home", "away"), 0, new ulong[] { 1, Code });
+            using var there = new Door();
+            using var guest = new OnlineMatch(there, new[] { new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, DoorOf(host).Port) }, Code);
+            host.Reach(1, new[] { new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, there.Port) });
+            var (one, two) = (new Rng(1), new Rng(2));
+            var heard = 0;
+            void Frame()
+            {
+                foreach (var m in new[] { host, guest })
+                {
+                    m.Listen(CoreInfo.Dt);
+                    if (m.Started) m.Tick(Hands(m.Shown!, m.Person, m == host ? one : two), () => heard += m == guest ? 1 : 0);
+                }
+            }
+            void Until(Func<bool> done, string what)
+            {
+                for (var i = 0; i < 40000 && !done(); i++)
+                {
+                    Frame();
+                    if (i % 20 == 0) Thread.Sleep(1);
+                }
+                Assert.True(done(), what);
+            }
+            Until(() => host.Here(1), "he gets in");
+            Assert.Equal((Halt.Setting, false, false, 0), (guest.Halt, host.Started, guest.Started, host.Game!.Played));
+            host.Start();
+            Until(() => guest.Started && guest.Game!.Played > 200, "it's going");
+            Assert.Equal((0, 1, Halt.None), (host.Person, guest.Person, host.Halt));
+            guest.Pauses = true;
+            Until(() => guest.Halt == Halt.Paused, "his pause");
+            var at = host.Game.Played;
+            for (var i = 0; i < 100; i++) Frame();
+            Assert.Equal((at, Halt.Paused, 1), (host.Game.Played, host.Halt, guest.Who));
+            guest.Pauses = false;
+            Until(() => host.Game.Played > at + 60, "on again");
+            Until(() => host.Game.Match.IsOver && guest.Game!.Match.IsOver, "the end");
+            Assert.Equal(host.Game.Match.StateHash(), guest.Game!.Match.StateHash());
+            Assert.InRange(heard, guest.Game.Played - 120, guest.Game.Played);
+            Assert.Null(guest.Trouble);
+            host.Leave();
+            Until(() => guest.Trouble != null, "the host has gone");
+            Assert.Contains("host has left", guest.Trouble);
+        }
+
+        private static Door DoorOf(OnlineMatch m) => (Door)typeof(OnlineMatch).GetField("_door", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(m)!;
+
         [Fact]
         public void TheDoorLearnsItsAddressFromOutside()
         {

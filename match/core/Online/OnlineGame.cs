@@ -23,6 +23,8 @@ namespace HockeyGM.Match.Online
         public Sim.Match Match { get; }
         public PeopleControl People { get; }
         public TeamAI Ai => _ai;
+        /// <summary>What everybody on the ice did in the last tick, for a recording.</summary>
+        public TickInput Input => _input;
         /// <summary>Ticks played. (The match's own count stands still while it's over.)</summary>
         public int Played { get; private set; }
 
