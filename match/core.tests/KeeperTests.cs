@@ -168,6 +168,21 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(MatchPhase.Play, m.Phase);
         }
 
+        /// <summary>He was skating somebody else when his goalie got it: that stick doesn't take the goalie out of his net.</summary>
+        [Fact]
+        public void TheStickHeWasHoldingDoesNotSkateHisGoalieOut()
+        {
+            var way = new Vec2(-1, 0);
+            var (m, g, person) = Holding(new PadState { Move = way });
+            var from = g.Position;
+            for (var t = 0; t < 60; t++) Tick(m, person, new PadState { Move = way });
+            Assert.Equal(g.Index, m.Puck.Carrier);
+            Assert.True(Vec2.Distance(g.Position, from) < 0.5, $"he went {Vec2.Distance(g.Position, from):0.0} m");
+            // Another way, or let go and pushed again, and he goes.
+            for (var t = 0; t < 40; t++) Tick(m, person, new PadState { Move = new Vec2(-0.5, 0.85) });
+            Assert.True(Vec2.Distance(g.Position, from) > 1.2, "he skates once he's told to");
+        }
+
         [Fact]
         public void HeDoesNotHoldItForEver()
         {

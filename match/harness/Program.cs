@@ -172,7 +172,7 @@ switch (args[0])
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
         var rs = new Dumps[n];
-        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Dumps.Play(setups[k % setups.Count], (uint)k));
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Dumps.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
         Dumps.Print(rs);
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;

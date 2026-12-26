@@ -112,6 +112,8 @@ namespace HockeyGM.Game
         {
             // At a faceoff he pulls it back, going for it as the puck lands.
             if (_app.Match is { Phase: MatchPhase.Faceoff } m) return new PadState { Move = m.DrawStick(_app.You, DrawMove.Pull), Pass = m.Draw.Ticks + 1 >= m.Draw.LandTick };
+            // His goalie stays home with it.
+            if (_app.Match is { Puck: { Carrier: >= 0 } } on && on.Players[on.Puck.Carrier].IsGoalie) return default;
             var way = new[] { new Vec2(1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(-1, 0) };
             return new PadState { Move = way[(int)(Time.time / 0.9f) % way.Length] };
         }

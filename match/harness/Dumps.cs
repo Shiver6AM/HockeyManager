@@ -16,14 +16,16 @@ using HockeyGM.Match.Sim;
 sealed class Dumps
 {
     private readonly Dictionary<string, double> _sum = new Dictionary<string, double>();
+    private readonly List<string> _costly = new List<string>();
     private void Add(string what, double x = 1) => _sum[what] = (_sum.TryGetValue(what, out var v) ? v : 0) + x;
     private double this[string what] => _sum.TryGetValue(what, out var v) ? v : 0;
 
-    public static Dumps Play(string json, uint k)
+    public static Dumps Play(string json, uint k, bool person = false)
     {
         var setup = ContractJson.ReadSetup(json);
         setup.Seed = setup.Seed * 2654435761u + k * 40503u + 1;
         var ai = new TeamAI(setup);
+        IInputSource source = person ? new HockeyGM.Match.Scripted.ScriptedPerson(ai, Side.Home, setup.Seed) : ai;
         var m = new Match(setup);
         var input = new TickInput();
         var d = new Dumps();
@@ -33,16 +35,38 @@ sealed class Dumps
         var trip = new int[2];
         var after = new int[2];
         var front = new bool[2];
+        var how = new string[2];
+        int[] strayed = new int[2], held = new int[2];
+        var told = new bool[2];
         while (!m.IsOver)
         {
             input.Clear();
-            ai.Produce(m, input);
+            source.Produce(m, input);
             m.Step(input);
             foreach (var side in new[] { Side.Home, Side.Away })
             {
                 var g = m.Players[m.Team(side).Goalie];
                 var i = (int)side;
-                if (after[i] > 0 && --after[i] >= 0 && m.GoalEvents.Count > goals && m.GoalEvents[m.GoalEvents.Count - 1].TeamId != m.Team(side).Setup.Id) { d.Add("cost"); after[i] = 0; }
+                var home = RinkGeometry.Net(-m.AttackSign(side)).GoalCentre;
+                if (m.Phase == MatchPhase.Play)
+                {
+                    if (g.OnIce && Vec2.Distance(g.Position, home) > 4) strayed[i]++;
+                    else strayed[i] = 0;
+                    if (m.Puck.Carrier == g.Index) (held[i], told[i]) = (m.Tick, m.Steered(g));
+                }
+                if (m.GoalEvents.Count > goals && m.GoalEvents[m.GoalEvents.Count - 1].TeamId != m.Team(side).Setup.Id && g.OnIce && Vec2.Distance(g.Position, home) > 4)
+                {
+                    d.Add("empty");
+                    d._costly.Add($"game {k}, {m.Tick / 60.0:0} s, {side}: goal with him {Vec2.Distance(g.Position, home):0.0} m from his net, away {strayed[i] / 60.0:0.0} s; he had the puck {(held[i] > 0 ? $"{(m.Tick - held[i]) / 60.0:0.0} s before" : "never")}{(told[i] ? ", a person steering him" : "")}, down {g.DownTicks}");
+                }
+                if (after[i] > 0) after[i]--;
+                if ((after[i] > 0 || trip[i] > 0) && m.GoalEvents.Count > goals && m.GoalEvents[m.GoalEvents.Count - 1].TeamId != m.Team(side).Setup.Id)
+                {
+                    d.Add(trip[i] > 0 ? "cost out" : "cost");
+                    var from = RinkGeometry.Net(-m.AttackSign(side)).GoalCentre;
+                    d._costly.Add($"game {k}, {m.Tick / 60.0:0} s: {(trip[i] > 0 ? $"still out after {trip[i] / 60.0:0.0} s" : $"back {(300 - after[i]) / 60.0:0.0} s")}, {Vec2.Distance(g.Position, from):0.0} m from his net; {how[i]}");
+                    after[i] = 0;
+                }
                 if (m.Phase != MatchPhase.Play || !g.OnIce) { if (trip[i] > 0) d.Add("trip whistle"); trip[i] = 0; continue; }
                 var net = RinkGeometry.Net(-m.AttackSign(side));
                 var u = Vec2.Dot(m.Puck.Position.XY - net.GoalCentre, net.Facing);
@@ -52,11 +76,12 @@ sealed class Dumps
                     d.Add(u < 0 ? "trip puck behind" : u < 8 ? "trip puck close" : "trip puck far");
                     if (m.Puck.LastTouch >= 0 && m.Players[m.Puck.LastTouch].Side == side) d.Add("trip ours");
                     front[i] = u > 0;
+                    how[i] = $"went for one {u:0.0} m out, {Math.Abs(m.Puck.Position.Y - net.GoalCentre.Y):0.0} m across";
                 }
                 if (!g.GoalieOut) { if (trip[i] > 0) { d.Add(trip[i] < 0 ? "" : "trip back"); after[i] = 300; } trip[i] = 0; continue; }
                 trip[i]++;
                 if (front[i] && u > 0 && u < 6 && Math.Abs(m.Puck.Position.Y) < 1.5) { front[i] = false; d.Add("trip across the front"); }
-                if (m.Puck.Carrier == g.Index && m.Puck.CarryTicks == 1) { d.Add("trip got it"); d.Add(u < 0 ? "got behind" : "got in front"); }
+                if (m.Puck.Carrier == g.Index && m.Puck.CarryTicks == 1) { d.Add("trip got it"); how[i] += $", got it {u:0.0} m out"; d.Add(u < 0 ? "got behind" : "got in front"); }
                 if (m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side != side && m.Puck.CarryTicks == 1) d.Add("trip beaten");
             }
             goals = m.GoalEvents.Count;
@@ -115,6 +140,8 @@ sealed class Dumps
         Console.WriteLine($"             a second and a half later {Per("in at 1.5", "at 1.5"):0.0} men are in the zone and {Per("off at 1.5", "at 1.5"):0.0} going off, the nearest {Per("near at 1.5", "at 1.5"):0.0} m from it; somebody went after it all out {Per("chased", "reached"):P0}; when they lost it their nearest man was {t["gap"] / Math.Max(1, t["lost"] + t["goalie"]):0.0} m off");
         Console.WriteLine($"  goalies    out {t["trips"] / n:0.0} times a game: puck behind the net {Per("trip puck behind", "trips"):P0}, close in front {Per("trip puck close", "trips"):P0}, further out {Per("trip puck far", "trips"):P0}; off his own side {Per("trip ours", "trips"):P0}");
         Console.WriteLine($"             it came across his front while he was out {Per("trip across the front", "trips"):P0}; he got it {Per("trip got it", "trips"):P0} ({t["got behind"] / n:0.0} a game behind, {t["got in front"] / n:0.0} in front), one of theirs did {Per("trip beaten", "trips"):P0}; goals against within 5 s of a trip {t["cost"] / n:0.00} a game");
+        Console.WriteLine($"             goals against while he's still out {t["cost out"] / n:0.00} a game, more than 4 m from his net for any reason {t["empty"] / n:0.00}");
+        foreach (var x in all.SelectMany(d => d._costly)) Console.WriteLine("               " + x);
         Console.WriteLine($"  goals      {t["goals"] / n:0.00} a game");
     }
 }

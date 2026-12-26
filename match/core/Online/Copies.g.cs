@@ -392,6 +392,7 @@ namespace HockeyGM.Match.View
             _taken = o._taken;
             _spent = o._spent;
             _flick = o._flick;
+            _was = o._was;
             _running = o._running;
             _way = o._way;
         }

@@ -158,7 +158,7 @@ namespace HockeyGM.Match.Scripted
             var angle = Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * f.Sign));
             var space = Decisions.Space(m, Side, me.Position);
             var held = (m.Tick - _hadSince) * CoreInfo.Dt;
-            if (dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
+            if (!me.IsGoalie && dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
             {
                 _aim = net + new Vec2(0.6 * f.Sign, _rng.Chance(0.5) ? 0.6 : -0.6); // the net itself, not the ice under it
                 _state.AimAt = _aim;
@@ -166,7 +166,7 @@ namespace HockeyGM.Match.Scripted
                 _shoot = 8;
                 return;
             }
-            if (space < 3.5 || held > 3)
+            if (me.IsGoalie || space < 3.5 || held > 3)
             {
                 PlayerState? to = null;
                 var best = 0.0;
@@ -186,6 +186,16 @@ namespace HockeyGM.Match.Scripted
                     _pass = 4;
                     return;
                 }
+            }
+            if (me.IsGoalie)
+            {
+                // Nobody to give it to: a person's goalie doesn't go up the ice with it. He covers it, or fires it out if he's too far from home to.
+                _aim = me.Position + new Vec2(9 * f.Sign, me.Position.Y >= 0 ? 8 : -8);
+                _state.AimAt = _aim;
+                if (space > 6 && held < 1.5) return;
+                if (Vec2.Distance(me.Position, f.OwnNet) < 2.6) _state.Protect = true;
+                else (_state.Shoot, _shoot) = (true, 3);
+                return;
             }
             // At the net, round whoever is in the way.
             var way = toNet.Normalized();

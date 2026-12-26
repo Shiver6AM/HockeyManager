@@ -82,6 +82,11 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - Online: a place somebody left can be taken again, one player with a different game doesn't end it for the rest, the router's opening is kept open, and "Gone quiet" says who has stopped answering.
 - League games are worn in the designs made here, a team's page opens the team editor on it, notices open what they're about, trade offers and the deadline show on every page.
 
+## Playtest-26 (core 0.38.1)
+
+- When your goalie gets the puck and you become him, the stick you were already holding doesn't skate him out of his net: let it go, or push it another way (`PadControl.Keeper`). The buttons already worked like that.
+- `npm run match -- dumps match/fixtures [--person]` lists every goal scored with the goalie more than 4 m from his net. The scripted person used to skate his goalie up the ice, which cost him a goal every three games; he passes or covers it now.
+
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
@@ -91,4 +96,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
-- The core is 0.38.0: recordings from older versions don't replay.
+- The core is 0.38.1: recordings from older versions don't replay.

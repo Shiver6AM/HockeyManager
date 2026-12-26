@@ -108,12 +108,17 @@ namespace HockeyGM.Match.View
 
         /// <summary>He has just got his goalie, and is still holding what he pressed as somebody else.</summary>
         private bool _taken, _spent, _flick;
+        /// <summary>The way he was pushing the left stick when he got his goalie, until he lets it go or pushes it another way: he was skating somebody else.</summary>
+        private Vec2 _was;
+        /// <summary>This far round is another way (radians), and this little is let go.</summary>
+        public const double AnotherWay = 1.0, LetGo = 0.3;
 
         private SkaterIntent Keeper(Sim.Match m, PlayerState me, PadState pad)
         {
             var flick = pad.StickMode && pad.Stick.Length > DrawPush;
             var held = flick || pad.Pass || pad.Saucer || pad.Shoot || pad.Protect || pad.Check || pad.Poke || pad.Block;
-            if (!_taken) (_taken, _spent) = (true, held);
+            if (!_taken) (_taken, _spent, _was) = (true, held, pad.Move);
+            if (_was.Length > 0 && (_was.Length < LetGo || pad.Move.Length < LetGo || Math.Abs(Skating.AngleBetween(_was, pad.Move)) > AnotherWay)) _was = Vec2.Zero;
             if (_spent)
             {
                 _spent = held;
@@ -137,7 +142,8 @@ namespace HockeyGM.Match.View
             if (!pad.Pass) _passHeld = 0;
             var cover = pad.Protect || pad.Check || pad.Poke || pad.Block;
             _prev = pad;
-            var intent = new SkaterIntent(SkaterIntent.Quantize(move.X), SkaterIntent.Quantize(move.Y), 0, 0, IntentButtons.Direct | (cover ? IntentButtons.Protect : IntentButtons.None));
+            var skate = _was.Length > 0 ? Vec2.Zero : move;
+            var intent = new SkaterIntent(SkaterIntent.Quantize(skate.X), SkaterIntent.Quantize(skate.Y), 0, 0, IntentButtons.Direct | (cover ? IntentButtons.Protect : IntentButtons.None));
             return action != ActionKind.None ? intent.WithAction(action, aim, loft) : intent;
         }
 
