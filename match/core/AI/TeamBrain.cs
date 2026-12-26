@@ -78,19 +78,19 @@ namespace HockeyGM.Match.AI
         private Zone _zone = Zone.Neutral;
 
         /// <summary>
-        /// Update the situation and roles if it's time. <paramref name="human"/> is the skater a
-        /// person controls on this team (or -1): he keeps whatever role suits where he is, and the
-        /// AI fills the others around him.
+        /// Update the situation and roles if it's time. <paramref name="humans"/> are the skaters
+        /// people control on this team: each keeps whatever role suits where he is, and the AI fills
+        /// the others around them.
         /// </summary>
         /// <summary>A teammate a pass is on its way to: he's the one who goes to get it.</summary>
         public int Receiver = -1;
 
-        public void Think(Sim.Match m, int human, LooseRead loose)
+        public void Think(Sim.Match m, IReadOnlyList<int> humans, LooseRead loose)
         {
             var carrier = m.Puck.Carrier;
             var key = 0;
             foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie && !p.Changing) key = key * 31 + p.Index + 1;
-            var due = m.Tick - _lastThink >= m.Level(Side).Ticks(human >= 0 && carrier == human ? ThinkTicks / 2 : ThinkTicks) || carrier != _lastCarrier || key != _onIceKey
+            var due = m.Tick - _lastThink >= m.Level(Side).Ticks(humans.Contains(carrier) ? ThinkTicks / 2 : ThinkTicks) || carrier != _lastCarrier || key != _onIceKey
                 || (carrier < 0 && loose.ExpectSide != _expectSide) || Receiver != _lastReceiver;
             _lastReceiver = Receiver;
             if (!due) return;
@@ -134,7 +134,7 @@ namespace HockeyGM.Match.AI
             Map.Build(m, Side);
             var tactics = Tactics;
             _nudge.Clear();
-            var support = human >= 0 && carrier == human;
+            var support = humans.Contains(carrier);
             if (Roles.Attacking(situation) && special == SpecialPlay.None)
                 foreach (var r in roles)
                 {
@@ -152,7 +152,7 @@ namespace HockeyGM.Match.AI
                 fixedRole[carrier] = Role.Carrier;
                 roles.Remove(Role.Carrier);
             }
-            else if (Loose && Receiver >= 0 && Receiver != human && roles.Contains(Role.Retrieve) && skaters.Any(p => p.Index == Receiver))
+            else if (Loose && Receiver >= 0 && !humans.Contains(Receiver) && roles.Contains(Role.Retrieve) && skaters.Any(p => p.Index == Receiver))
             {
                 // A pass is his: he goes for it whatever he was doing.
                 fixedRole[Receiver] = Role.Retrieve;
@@ -174,14 +174,15 @@ namespace HockeyGM.Match.AI
                 if (_role[to] != Role.Retrieve)
                     CarrierSlot = roles.Contains(_role[to]) ? _role[to] : roles.OrderBy(r => Cost(m, m.Players[to], r, loose) + Inside(m, m.Players[to], r, loose)).First();
                 roles.Remove(CarrierSlot);
-                if (to != human) fixedRole[to] = Role.Retrieve;
+                if (!humans.Contains(to)) fixedRole[to] = Role.Retrieve;
                 else fixedRole[to] = CarrierSlot;
             }
-            if (carrier < 0 && Receiver < 0 && !fixedRole.ContainsValue(Role.Retrieve)) SendOne(m, human, loose, skaters, roles, fixedRole);
-            else if (special == SpecialPlay.PenaltyKill && carrier >= 0 && !ours) PressTheCarrier(m, m.Players[carrier], human, skaters, roles, fixedRole);
-            else if (carrier >= 0 && !ours && roles.Contains(Role.Pressure)) SendAtCarrier(m, m.Players[carrier], human, skaters, roles, fixedRole);
-            if (human >= 0 && m.Players[human].OnIce && !fixedRole.ContainsKey(human) && roles.Count > 0)
+            if (carrier < 0 && Receiver < 0 && !fixedRole.ContainsValue(Role.Retrieve)) SendOne(m, humans, loose, skaters, roles, fixedRole);
+            else if (special == SpecialPlay.PenaltyKill && carrier >= 0 && !ours) PressTheCarrier(m, m.Players[carrier], humans, skaters, roles, fixedRole);
+            else if (carrier >= 0 && !ours && roles.Contains(Role.Pressure)) SendAtCarrier(m, m.Players[carrier], humans, skaters, roles, fixedRole);
+            foreach (var human in humans)
             {
+                if (!m.Players[human].OnIce || fixedRole.ContainsKey(human) || roles.Count == 0) continue;
                 var h = m.Players[human];
                 // The puck is only his to chase if he's the man on it: otherwise a teammate goes and he keeps the spot he's near.
                 var open = roles.Where(r => !Roles.Chases(r) || OnTheCarrier(m, h, skaters)).DefaultIfEmpty(roles[0]);
@@ -218,7 +219,7 @@ namespace HockeyGM.Match.AI
                     _since[i] = m.Tick;
                 }
             }
-            PickUpMen(m, human);
+            PickUpMen(m, humans);
         }
 
         /// <summary>A teammate leaves a loose puck to a person who is this much (seconds) nearer to it and going for it.</summary>
@@ -231,25 +232,30 @@ namespace HockeyGM.Match.AI
         /// three quarters of a second left the nearest one watching while another skated over from across the ice, and a
         /// person near the puck had it left to him whether he wanted it or not: the owner's second playtest.)
         /// </summary>
-        private void SendOne(Sim.Match m, int human, LooseRead loose, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        private void SendOne(Sim.Match m, IReadOnlyList<int> humans, LooseRead loose, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
         {
             var job = roles.Contains(Role.Retrieve) ? Role.Retrieve : Role.Pressure;
             PlayerState? first = null;
             var soonest = double.MaxValue;
             foreach (var p in skaters)
             {
-                if (p.Index == human || given.ContainsKey(p.Index)) continue;
+                if (humans.Contains(p.Index) || given.ContainsKey(p.Index)) continue;
                 var s = loose.SecondsFor(p.Index) - (Roles.Chases(_role[p.Index]) ? KeepGoing : 0) + (p.DownTicks > 0 ? 1 : 0);
                 if (s >= soonest) continue;
                 soonest = s;
                 first = p;
             }
-            if (human >= 0 && !given.ContainsKey(human) && m.Players[human].OnIce && skaters.Contains(m.Players[human]))
+            soonest -= LeaveIt;
+            foreach (var human in humans)
             {
+                if (given.ContainsKey(human) || !m.Players[human].OnIce || !skaters.Contains(m.Players[human])) continue;
                 var h = m.Players[human];
                 var to = loose.AtFor(human) - h.Position;
                 var going = to.Length < 1.5 || Vec2.Dot(h.Velocity, to.Normalized()) > 0.35 * h.Skating.TopSpeed;
-                if (first == null || (going && loose.SecondsFor(human) < soonest - LeaveIt)) first = h;
+                var his = loose.SecondsFor(human);
+                if (first != null && !(going && his < soonest)) continue;
+                first = h;
+                if (going) soonest = his; // of two people going for it, the nearer
             }
             if (first == null) return;
             // The kill's shapes have nobody to chase: he leaves the spot nearest him.
@@ -264,7 +270,7 @@ namespace HockeyGM.Match.AI
         public const double StayOn = 2;
 
         /// <summary>Somebody always goes at the man with the puck: the nearest, for choice from the goal side of him.</summary>
-        private void SendAtCarrier(Sim.Match m, PlayerState c, int human, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        private void SendAtCarrier(Sim.Match m, PlayerState c, IReadOnlyList<int> humans, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
         {
             if (c.IsGoalie) return;
             var f = Frame(m);
@@ -275,11 +281,11 @@ namespace HockeyGM.Match.AI
             foreach (var p in skaters)
             {
                 // Nobody leaves the front of the net to chase up high.
-                if (p.Index == human || given.ContainsKey(p.Index) || Situation == Situation.DefensiveZone && _role[p.Index] == Role.WeakD && Vec2.Distance(at, f.OwnNet) > 9) continue;
+                if (humans.Contains(p.Index) || given.ContainsKey(p.Index) || Situation == Situation.DefensiveZone && _role[p.Index] == Role.WeakD && Vec2.Distance(at, f.OwnNet) > 9) continue;
                 if (first == null || Away(p) < Away(first)) first = p;
             }
             // A person already on him does the job himself.
-            if (first == null || (human >= 0 && !given.ContainsKey(human) && skaters.Contains(m.Players[human]) && Vec2.Distance(m.Players[human].Position, at) < 2.5)) return;
+            if (first == null || humans.Any(h => !given.ContainsKey(h) && skaters.Contains(m.Players[h]) && Vec2.Distance(m.Players[h].Position, at) < 2.5)) return;
             roles.Remove(Role.Pressure);
             given[first.Index] = Role.Pressure;
         }
@@ -291,21 +297,21 @@ namespace HockeyGM.Match.AI
         private int _presser = -1;
 
         /// <summary>Killing a penalty: the nearest man pressures the puck and the other three hold the middle behind him.</summary>
-        private void PressTheCarrier(Sim.Match m, PlayerState c, int human, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
+        private void PressTheCarrier(Sim.Match m, PlayerState c, IReadOnlyList<int> humans, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
         {
             if (roles.Contains(Role.Pressure) || c.IsGoalie) return; // the aggressive kill always does
             PlayerState? first = null;
             var least = double.MaxValue;
             foreach (var p in skaters)
             {
-                if (p.Index == human || given.ContainsKey(p.Index) || p.DownTicks > 0) continue;
+                if (humans.Contains(p.Index) || given.ContainsKey(p.Index) || p.DownTicks > 0) continue;
                 var d = Vec2.Distance(p.Position + p.Velocity * 0.2, c.Position) - (p.Index == _presser ? 1.5 : 0);
                 if (d >= least) continue;
                 least = d;
                 first = p;
             }
             var reach = first != null && first.Index == _presser ? PressUntil : PressWithin + 5 * Math.Max(0, m.Puck.CarryTicks * CoreInfo.Dt - PressAfter);
-            if (first == null || least > reach || (human >= 0 && Vec2.Distance(m.Players[human].Position, c.Position) < 2.5))
+            if (first == null || least > reach || humans.Any(h => Vec2.Distance(m.Players[h].Position, c.Position) < 2.5))
             {
                 _presser = -1;
                 return;
@@ -454,7 +460,7 @@ namespace HockeyGM.Match.AI
 
         private static bool Marks(Role r) => r == Role.StrongD || r == Role.WeakD || r == Role.Slot || r == Role.High || r == Role.Contain;
 
-        private void PickUpMen(Sim.Match m, int human)
+        private void PickUpMen(Sim.Match m, IReadOnlyList<int> humans)
         {
             var before = (int[])_mark.Clone();
             for (var i = 0; i < _mark.Length; i++) _mark[i] = -1;
@@ -468,7 +474,7 @@ namespace HockeyGM.Match.AI
                 var least = MarkReach;
                 foreach (var p in m.Players)
                 {
-                    if (!p.OnIce || p.IsGoalie || p.Side != Side || p.Index == human || p.Changing || _mark[p.Index] >= 0 || !Marks(_role[p.Index])) continue;
+                    if (!p.OnIce || p.IsGoalie || p.Side != Side || humans.Contains(p.Index) || p.Changing || _mark[p.Index] >= 0 || !Marks(_role[p.Index])) continue;
                     var d = Vec2.Distance(p.Position + p.Velocity * 0.3, q.Position) - (before[p.Index] == q.Index ? 2.5 : 0); // he stays with his man
                     if (d >= least) continue;
                     least = d;

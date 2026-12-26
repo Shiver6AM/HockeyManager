@@ -1,3 +1,4 @@
+using System;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Sim;
 
@@ -12,17 +13,24 @@ namespace HockeyGM.Match.View
             var carrier = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
             if (carrier != null && carrier.Side == side && !carrier.IsGoalie) return carrier.Index;
             if (!switchNow && current >= 0 && m.Players[current].OnIce && !m.Players[current].Changing) return current;
+            var best = Nearest(m, side, switchNow ? current : -1, null);
+            return best >= 0 ? best : current;
+        }
+
+        /// <summary>The skater on this side nearest the puck who can be had, leaving out one man and anyone <paramref name="free"/> says no to; -1 if there's none.</summary>
+        public static int Nearest(Sim.Match m, Side side, int except, Func<PlayerState, bool>? free)
+        {
             var best = -1;
             var least = double.MaxValue;
             foreach (var p in m.Players)
             {
-                if (!p.OnIce || p.Side != side || p.IsGoalie || p.Changing || (switchNow && p.Index == current)) continue;
+                if (!p.OnIce || p.Side != side || p.IsGoalie || p.Changing || p.Index == except || (free != null && !free(p))) continue;
                 var d = Vec2.Distance(p.Position, m.Puck.Position.XY);
                 if (d >= least) continue;
                 least = d;
                 best = p.Index;
             }
-            return best >= 0 ? best : current;
+            return best;
         }
     }
 }

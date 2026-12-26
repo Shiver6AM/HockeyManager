@@ -119,7 +119,7 @@ goal comes from play.
   intercept along the predicted puck path, separation, and boards avoidance. Defencemen retreating
   while facing play skate backward. Each skater rethinks at 20 Hz, staggered, and only sends a new
   intent when it changes, which keeps a recording around 4 MB a game.
-- **The person** (`SetHuman`): the AI never drives his skater. He keeps the role nearest him and
+- **The person** (`SetHuman`; `AddHuman` for more of them): the AI never drives his skater. He keeps the role nearest him and
   his teammates take the rest.
 - **Failure checks** (`AiChecks`): swarming (three of a team within 4 m of the puck), double-chasing
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
@@ -1083,6 +1083,28 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
   `design.test.ts`; `server/test/phase47.test.ts` (saving, who may, what's refused, imports); `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
   a logo and a jersey with the pretend mouse.
 
+## Several people in one match (stage S11)
+
+The core takes any number of people on either side. This is the core only: the Unity app still has one person, and joining
+in, pads and the camera are S12's.
+
+- **`View/PeopleControl`** owns a `PersonControl` for each person. Each tick every person `Choose`s in order, then one `Produce`
+  has the AI play once around all of them (`TeamAI.SetHuman`, then `AddHuman` for the rest) and puts each person's own input
+  over it. The only person on a side plays exactly as he does without it. `Scripted/ScriptedPeople` stands in for them in tests.
+- **Two ways to have a skater:** *switching*, as before, or *one position* (LW, C, RW, LD, RD) all game: he plays whoever has
+  that place in the lines on the ice now, whichever line is on. While nobody does (a change, a penalty kill without it) his
+  `Controlled` is -1 and the AI plays.
+- **No two people have the same skater.** When an AI teammate gets the puck, the person whose skater is nearest him gets him;
+  if somebody has him already, nobody moves. Nobody switches into a position somebody else keeps. A person with nobody left to
+  have (five of them on a penalty kill) waits at -1.
+- **Passes:** to another person's skater, the pass is that person's to take and the passer stays where he is. Someone who keeps
+  a position stays with it, and the AI finishes his passes.
+- **Faceoffs and shootouts:** one person takes the draw; people who switch take turns in a shootout.
+- **Difficulty:** with people on both sides both teams' AI play at the setup's level.
+- **Contract:** `people` (side, name, and a position if he keeps one) is optional in the setup and the result, beside
+  `controlledSide`, which is null with people on both sides. `schemaVersion` is still 1: documents without the list read, and are
+  written, as before. A result's list has to match its setup's.
+
 ## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
@@ -1118,3 +1140,27 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
+
+## Online (stage S13, the engine only)
+
+`core/Online` is two to ten people playing one match from different computers. There are no screens for it and no real connection yet: it's tested over a
+pretend one (`core.tests/OnlineTests.cs`).
+
+- **Only controls are sent.** The core gives the same game from the same setup and controls on the same version, so every computer plays all of it (`OnlineGame`), and
+  the host decides which controls go into which tick. The whole match is there on each: the heads-up display, the report, replays. The states are compared once a second.
+- **`Host`** keeps every tick. Whoever comes late or comes back is sent them all and plays through to now. If someone goes quiet the game can hold (`Holding`), and after
+  15 seconds the AI plays for him until he's back.
+- **`Guest`** sends his controls sixty times a second, each one again until it has arrived, and keeps a few ticks waiting so an uneven connection doesn't show.
+- **`Ahead`** draws a guest's own skater where his controls have him already. Everyone else is drawn as the game has them, a moment ago.
+- **The trial with made-up lag**:
+
+| Connection | Round trip | A press is in the game after | Own skater drawn ahead | Worst 1% of corrections | Host sends, for each guest |
+|---|---|---|---|---|---|
+| Same city | 20 ms and up | 81 ms | 0.4 m | 4 cm | 5 KB/s |
+| Across the province | 40 ms and up | 118 ms | 0.6 m | 8 cm | 6 KB/s |
+| Coast to coast | 90 ms and up | 176 ms | 0.9 m | 12 cm | 9 KB/s |
+| Bad Wi-Fi | 60 ms and up, very uneven | 203 ms | 1.0 m | 14 cm | 10 KB/s |
+| Overseas | 160 ms and up | 283 ms | 1.5 m | 12 cm | 13 KB/s |
+
+- **What it can't hide:** skating answers at once, but a pass, shot or poke still happens after the time in the table. Only people playing can say how much of that is all right.
+- **Still to do:** the real connection and introductions through the league site, the screens, and the same match on two real computers (`StateHash` compared).

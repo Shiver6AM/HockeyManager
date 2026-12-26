@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using HockeyGM.Match.Contract;
+
+namespace HockeyGM.Match.Online
+{
+    /// <summary>
+    /// The computer the game runs on (stage S13). It decides which of everyone's controls go into which tick, plays the tick, and
+    /// tells the others. It keeps every tick there has been, so somebody who comes late, or comes back, is sent them all and
+    /// plays through to where the game is.
+    /// <para>One thread: <see cref="Listen"/> every frame, and <see cref="Step"/> sixty times a second.</para>
+    /// </summary>
+    public sealed class Host
+    {
+        /// <summary>Controls kept waiting for each guest, against his connection's unevenness, and the most there can be.</summary>
+        private const int Waiting = 2, MostWaiting = 5;
+        /// <summary>Silent for this long (seconds) he's having trouble, and the game waits. After the second it goes on with the AI in his place.</summary>
+        public const double Quiet = 1, Gone = 15;
+        /// <summary>Pieces of the setup sent at a time, and how many ticks someone catching up is sent in one packet's worth of time.</summary>
+        private const int PiecesAtOnce = 6, PacketsAtOnce = 4;
+        internal const int PieceSize = 1000;
+
+        private sealed class Place
+        {
+            public ILink? Link;
+            public readonly Queue<(int Number, Pad Pad)> Pads = new Queue<(int, Pad)>();
+            public Pad Last;
+            /// <summary>The number of the newest pad he has sent, and of the last one that was played.</summary>
+            public int Newest = -1, Used = -1;
+            /// <summary>He's here; the first tick he hasn't got; and the first piece of the setup.</summary>
+            public bool Here, Settled;
+            /// <summary>Which start of his game this is: he may have closed it and come back.</summary>
+            public uint Run;
+            public int Needs, NeedsPiece;
+            public double Silent;
+            public bool Absent = true;
+        }
+
+        private readonly ulong _code;
+        private readonly byte[] _setup;
+        private readonly Place[] _seats;
+        private readonly int _mine;
+        private readonly List<Share[]> _ticks = new List<Share[]>();
+        private readonly List<ulong> _hashes = new List<ulong>();
+        private int _number;
+
+        public OnlineGame Game { get; }
+        /// <summary>Someone's game has come out different from this one: it can't go on for him.</summary>
+        public bool Differs { get; private set; }
+
+        /// <param name="setup">The game, with everybody in its people.</param>
+        /// <param name="mine">Which of them is at this computer.</param>
+        /// <param name="code">The invitation: packets without it are ignored.</param>
+        public Host(MatchSetup setup, int mine, ulong code)
+        {
+            Game = new OnlineGame(setup);
+            _setup = Encoding.UTF8.GetBytes(ContractJson.Write(setup));
+            (_mine, _code) = (mine, code);
+            _seats = new Place[Game.People.Count];
+            for (var i = 0; i < _seats.Length; i++) _seats[i] = new Place();
+            _seats[mine].Absent = false;
+        }
+
+        /// <summary>Where a guest's packets come from and go to. Given again when he comes back another way.</summary>
+        public void Seat(int person, ILink link)
+        {
+            if (person == _mine) throw new ArgumentException("That's this computer's own place");
+            _seats[person].Link = link;
+        }
+
+        public bool Here(int person) => person == _mine || _seats[person].Here && _seats[person].Settled;
+
+        /// <summary>Somebody who was here has gone quiet: hold the game a moment for him.</summary>
+        public bool Holding
+        {
+            get
+            {
+                foreach (var s in _seats) if (s.Here && s.Settled && s.Silent > Quiet) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Hear from everyone, and send what they haven't got. Once a frame.</summary>
+        public void Listen(double dt)
+        {
+            for (var i = 0; i < _seats.Length; i++)
+            {
+                var s = _seats[i];
+                if (s.Link == null) continue;
+                s.Silent += dt;
+                for (var n = 0; n < 200 && s.Link.Receive() is byte[] packet; n++)
+                    try
+                    {
+                        Hear(i, s, packet);
+                    }
+                    catch (BadPacket)
+                    {
+                    }
+                if (s.Here && s.Silent > Gone) Leave(s);
+                if (s.Here) Tell(s);
+            }
+        }
+
+        private static void Leave(Place s)
+        {
+            (s.Here, s.Settled, s.Absent) = (false, false, true);
+            s.Pads.Clear();
+            s.Last = default;
+        }
+
+        private void Hear(int person, Place s, byte[] packet)
+        {
+            switch (Reader.Open(packet, _code, out var r))
+            {
+                case Kind.Hello:
+                    var version = r.Text();
+                    if (version != CoreInfo.Version)
+                    {
+                        var no = new Writer(Kind.Refused, _code);
+                        no.Text(CoreInfo.Version);
+                        s.Link!.Send(no.Done());
+                        return;
+                    }
+                    s.Silent = 0;
+                    var run = (uint)r.Int();
+                    if (!s.Here || s.Run != run)
+                    {
+                        // New, or back with nothing: he starts from the beginning.
+                        Leave(s);
+                        s.Run = run;
+                        (s.Here, s.Settled, s.Needs, s.NeedsPiece, s.Newest, s.Used) = (true, false, 0, 0, -1, -1);
+                    }
+                    var w = new Writer(Kind.Welcome, _code);
+                    w.Byte((byte)person);
+                    w.Int(_setup.Length);
+                    s.Link!.Send(w.Done());
+                    break;
+                case Kind.Pads:
+                    if ((uint)r.Int() != s.Run || s.Run == 0) return;
+                    s.Here = true; // (or he's back, with all he had)
+                    s.Silent = 0;
+                    s.NeedsPiece = Math.Max(s.NeedsPiece, r.Int());
+                    var needs = r.Int();
+                    if (needs < 0 || needs > _ticks.Count) throw new BadPacket();
+                    s.Needs = Math.Max(s.Needs, needs);
+                    if (r.Byte() != 0) Differs = true;
+                    // He's playing once he has nearly caught up.
+                    if (!s.Settled && s.NeedsPiece * PieceSize >= _setup.Length && s.Needs >= _ticks.Count - CoreInfo.TickRate) (s.Settled, s.Absent) = (true, false);
+                    var first = r.Int();
+                    int count = r.Byte();
+                    var pad = default(Pad);
+                    for (var n = 0; n < count; n++)
+                    {
+                        if (r.Byte() != 0) pad = Pad.Read(r);
+                        if (first + n <= s.Newest) continue;
+                        s.Newest = first + n;
+                        s.Pads.Enqueue((first + n, pad));
+                    }
+                    break;
+                case Kind.Bye:
+                    Leave(s);
+                    break;
+            }
+        }
+
+        /// <summary>Play one tick, with this computer's controls and the others' newest.</summary>
+        public void Step(Pad mine)
+        {
+            if (Game.Match.IsOver) return;
+            var tick = new Share[_seats.Length];
+            for (var i = 0; i < _seats.Length; i++)
+            {
+                var s = _seats[i];
+                if (i == _mine)
+                {
+                    tick[i] = new Share { Pad = mine, Upto = _number++ };
+                    continue;
+                }
+                var skipped = default(Pad);
+                // Too many waiting is lag: one is left out now and then, but not a switch asked for in it.
+                var skip = s.Pads.Count > MostWaiting ? s.Pads.Count - Waiting : s.Pads.Count > Waiting && _ticks.Count % 30 == 0 ? 1 : 0;
+                while (skip-- > 0) skipped = s.Pads.Dequeue().Pad.After(skipped);
+                if (s.Pads.Count > 0)
+                {
+                    var (number, pad) = s.Pads.Dequeue();
+                    (s.Last, s.Used) = (pad, number);
+                    tick[i].Pad = pad.After(skipped);
+                }
+                else tick[i].Pad = s.Last.Held(); // late: he's still doing what he was
+                tick[i].Upto = s.Used;
+                tick[i].Absent = s.Absent;
+            }
+            _ticks.Add(tick);
+            Game.Step(tick);
+            if (_ticks.Count % OnlineGame.CheckEvery == 0) _hashes.Add(Game.Match.StateHash());
+        }
+
+        private void Tell(Place s)
+        {
+            if (s.NeedsPiece * PieceSize < _setup.Length)
+            {
+                for (var i = 0; i < PiecesAtOnce && (s.NeedsPiece + i) * PieceSize < _setup.Length; i++)
+                {
+                    var at = (s.NeedsPiece + i) * PieceSize;
+                    var p = new Writer(Kind.Piece, _code);
+                    p.Int(s.NeedsPiece + i);
+                    var n = Math.Min(PieceSize, _setup.Length - at);
+                    p.Bytes(_setup, at, n);
+                    s.Link!.Send(p.Done());
+                }
+                return;
+            }
+            var from = s.Needs;
+            for (var n = 0; n < PacketsAtOnce; n++)
+            {
+                from = Ticks(s, from);
+                if (from >= _ticks.Count) break;
+            }
+        }
+
+        /// <summary>As many ticks from this one on as fit in a packet. Sent until he says he has them, so a lost packet costs nothing. Returns the next one.</summary>
+        private int Ticks(Place s, int from)
+        {
+            var w = new Writer(Kind.Ticks, _code);
+            w.Int(_ticks.Count);
+            // The newest state he can compare with his own.
+            w.Int(_hashes.Count);
+            w.Long(_hashes.Count > 0 ? _hashes[_hashes.Count - 1] : 0);
+            w.Int(from);
+            var count = w.Length;
+            w.Byte(0);
+            var n = 0;
+            for (; n < 255 && from + n < _ticks.Count && w.Room(_seats.Length * 18); n++)
+            {
+                var tick = _ticks[from + n];
+                for (var i = 0; i < tick.Length; i++)
+                {
+                    var before = n > 0 ? _ticks[from + n - 1][i] : default;
+                    var same = n > 0 && before.Pad.Equals(tick[i].Pad);
+                    var step = n > 0 ? tick[i].Upto - before.Upto : -1;
+                    var told = step >= 0 && step < 7;
+                    w.Byte((byte)((same ? 1 : 0) | (tick[i].Absent ? 2 : 0) | (told ? step + 1 : 0) << 2));
+                    if (!told) w.Int(tick[i].Upto);
+                    if (!same) tick[i].Pad.Write(w);
+                }
+            }
+            w.Patch(count, (byte)n);
+            s.Link!.Send(w.Done());
+            return from + n;
+        }
+    }
+}

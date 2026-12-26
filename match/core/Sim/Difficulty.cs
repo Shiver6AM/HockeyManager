@@ -59,12 +59,23 @@ namespace HockeyGM.Match.Sim
             throw new ArgumentException($"No such difficulty: {name}");
         }
 
-        /// <summary>The level a side plays at: the setup's for the team against a person, pro for everyone else.</summary>
+        /// <summary>
+        /// The level a side plays at: the setup's for the team against a person, pro for his own. With people on both
+        /// sides both play at the setup's, so neither gets better teammates.
+        /// </summary>
         public static Difficulty For(MatchSetup setup, Side side)
         {
-            if (setup.ControlledSide == null) return Pro;
-            var person = setup.ControlledSide == "home" ? Side.Home : Side.Away;
-            return side == person ? Pro : Named(setup.Difficulty);
+            var other = side == Side.Home ? Side.Away : Side.Home;
+            return HasPerson(setup, other) ? Named(setup.Difficulty) : Pro;
+        }
+
+        /// <summary>Somebody plays this side: by the list of people if there is one, else by the controlled side.</summary>
+        public static bool HasPerson(MatchSetup setup, Side side)
+        {
+            var name = side == Side.Home ? "home" : "away";
+            if (setup.People == null || setup.People.Count == 0) return setup.ControlledSide == name;
+            foreach (var p in setup.People) if (p.Side == name) return true;
+            return false;
         }
 
         /// <summary>A number of ticks at this level's rethink rate, at least one.</summary>

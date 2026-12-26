@@ -73,6 +73,7 @@ namespace HockeyGM.Match.Sim
                 Producer = new Producer { Name = "match-core", Version = CoreInfo.Version, InputHash = inputHash },
                 Difficulty = s.Difficulty,
                 ControlledSide = s.ControlledSide,
+                People = s.People,
                 HomeScore = m.Home.Score,
                 AwayScore = m.Away.Score,
                 Overtime = overtime,

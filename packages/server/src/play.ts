@@ -295,6 +295,7 @@ export const matchResultSchema = z
     producer: z.object({ name: z.enum(['match-core', 'stat-sim']), version: z.string().max(40), inputHash: z.string().max(200).optional() }).strict(),
     difficulty: z.enum(['rookie', 'pro', 'allstar', 'superstar']),
     controlledSide: side.nullable(),
+    people: z.array(z.object({ side, name: text, position: z.enum(['LW', 'C', 'RW', 'LD', 'RD']).optional() }).strict()).max(10).optional(),
     homeScore: n,
     awayScore: n,
     overtime: z.boolean(),

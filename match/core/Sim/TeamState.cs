@@ -6,6 +6,16 @@ using HockeyGM.Match.Contract;
 
 namespace HockeyGM.Match.Sim
 {
+    /// <summary>A position in the lines, in their order: forwards [LW, C, RW], then pairs [LD, RD].</summary>
+    public enum LineSlot
+    {
+        LW,
+        C,
+        RW,
+        LD,
+        RD,
+    }
+
     /// <summary>A penalty being served (or waiting to start behind two others).</summary>
     public sealed class Penalty
     {
@@ -63,6 +73,12 @@ namespace HockeyGM.Match.Sim
         public double[] ForwardShare { get; }
         public double[] DefenceShare { get; }
 
+        private readonly Dictionary<int, LineSlot> _slots = new Dictionary<int, LineSlot>();
+
+        /// <summary>The position this skater plays: his place on the first line or pair he's on, or his own if he's on none.</summary>
+        public LineSlot SlotOf(PlayerState p) => _slots.TryGetValue(p.Index, out var s) ? s
+            : p.Setup.Pos == "D" ? LineSlot.LD : p.Setup.Pos == "LW" ? LineSlot.LW : p.Setup.Pos == "RW" ? LineSlot.RW : LineSlot.C;
+
         // ---- Changes during the game ----
         public int Score;
         public int Shots;
@@ -117,6 +133,8 @@ namespace HockeyGM.Match.Sim
             var order = setup.Lines.Shootout.Select(indexOf).ToList();
             foreach (var f in ForwardLines.SelectMany(l => l)) if (!order.Contains(f)) order.Add(f);
             ShootoutOrder = order.ToArray();
+            foreach (var line in ForwardLines) for (var i = 0; i < line.Length && i < 3; i++) _slots.TryAdd(line[i], (LineSlot)i);
+            foreach (var pair in DefencePairs) for (var i = 0; i < pair.Length && i < 2; i++) _slots.TryAdd(pair[i], LineSlot.LD + i);
             PeriodGoals = new int[regulationPeriods];
             ForwardShare = Shares(ForwardUsage(setup.Tactics.FUsage), ForwardLines.Length);
             DefenceShare = Shares(DefenceUsage(setup.Tactics.DUsage), DefencePairs.Length);

@@ -10,6 +10,9 @@ namespace HockeyGM.Match.View
     /// tick. Unity and the scripted person both play through this.
     /// <para>When he passes, he has the man it's going to at once. The AI skates that man onto the pass until
     /// it arrives, and shoot pressed (or held) on the way is a one-timer, timed for him.</para>
+    /// <para>He can keep one position instead (stage S11): he plays whoever has it on the ice and never switches, and
+    /// while nobody does (a change, a penalty kill without it) he has no one and the AI plays. With more than one
+    /// person in the game, <see cref="PeopleControl"/> owns them all.</para>
     /// </summary>
     public sealed class PersonControl
     {
@@ -24,13 +27,27 @@ namespace HockeyGM.Match.View
         private bool _away, _called, _shootBefore, _drawing;
         private readonly ShotPicker _picker = new ShotPicker();
 
-        public PersonControl(TeamAI? ai, Side side)
+        private readonly PeopleControl? _people;
+
+        public PersonControl(TeamAI? ai, Side side, LineSlot? keeps = null) : this(ai, side, keeps, null) { }
+
+        internal PersonControl(TeamAI? ai, Side side, LineSlot? keeps, PeopleControl? people)
         {
             _ai = ai;
             _side = side;
+            Keeps = keeps;
+            _people = people;
         }
 
+        public Side Side => _side;
+        /// <summary>The position he keeps all game, or nothing if he switches.</summary>
+        public LineSlot? Keeps { get; }
+        /// <summary>The skater the AI has to leave to him: not the man his pass is on its way to, whom it takes to the puck.</summary>
+        internal int Leaves => _away ? -1 : Controlled;
+
         public int Controlled { get; private set; } = -1;
+        /// <summary>He isn't there (his connection is gone): he has nobody, and the AI plays until he's back.</summary>
+        public bool Absent;
         public PadControl Pad => _pad;
         /// <summary>His pass is on its way to the man he now has.</summary>
         public bool Receiving => _away;
@@ -42,8 +59,11 @@ namespace HockeyGM.Match.View
         /// <summary>Pick the skater for this tick, before the pad is read. Returns true if it changed.</summary>
         public bool Choose(Sim.Match m, bool switchNow)
         {
-            FollowThePass(m, switchNow);
-            var pick = m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
+            FollowThePass(m, switchNow || Absent);
+            var pick = Absent ? -1
+                : Keeps is LineSlot slot ? InPosition(m, slot)
+                : _people != null && _people.Shares(this) ? (_away ? _passTo : _people.Pick(m, this, switchNow))
+                : m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
             if (pick == Controlled) return false;
             // The skater he leaves stops: intents last until replaced, so he'd skate on otherwise.
             _released = Controlled;
@@ -52,8 +72,36 @@ namespace HockeyGM.Match.View
             return true;
         }
 
-        /// <summary>Everyone's input for this tick: the AI's players, and his from the pad.</summary>
+        /// <summary>The man in his position now: the one he has until he's called off, then the next to come on. -1 while there's none.</summary>
+        private int InPosition(Sim.Match m, LineSlot slot)
+        {
+            if (m.Phase == MatchPhase.Faceoff)
+            {
+                // Two of them on (a power play): he has the one taking the draw.
+                var draw = m.DrawMan(_side);
+                if (m.Team(_side).SlotOf(draw) == slot && Fit(m, draw) && (_people == null || _people.Free(this, draw))) return draw.Index;
+            }
+            if (Controlled >= 0 && Fit(m, m.Players[Controlled])) return Controlled;
+            foreach (var p in m.Players)
+                if (p.Side == _side && !p.IsGoalie && Fit(m, p) && m.Team(_side).SlotOf(p) == slot && (_people == null || _people.Free(this, p))) return p.Index;
+            return -1;
+        }
+
+        /// <summary>On the ice and staying there, or finishing his play with the puck first.</summary>
+        internal static bool Fit(Sim.Match m, PlayerState p) => p.OnIce && (!p.Changing || m.Puck.Carrier == p.Index);
+
+        /// <summary>Everyone's input for this tick: the AI's players, and his from the pad. For one person on his own: <see cref="PeopleControl"/> does it for several.</summary>
         public void Produce(Sim.Match m, PadState pad, TickInput into, bool othersPlay = true)
+        {
+            Ready(m, ref pad);
+            _ai?.SetHuman(_side, Leaves); // the AI takes him to the puck
+            if (othersPlay) _ai?.Produce(m, into);
+            LetGo(into);
+            Play(m, pad, into);
+        }
+
+        /// <summary>Before the AI plays: what his pad says about the pass on its way.</summary>
+        internal void Ready(Sim.Match m, ref PadState pad)
         {
             if (m.Phase == MatchPhase.Faceoff) _drawing = true;
             else if (_drawing)
@@ -71,10 +119,18 @@ namespace HockeyGM.Match.View
                 if (_called) _ai?.CallShot(_side, _picker.Spot);
             }
             else if (Controlled >= 0) _picker.Step(m, m.Players[Controlled], pad, false);
-            _ai?.SetHuman(_side, _away ? -1 : Controlled); // the AI takes him to the puck
-            if (othersPlay) _ai?.Produce(m, into);
+        }
+
+        /// <summary>The skater he has just left stops.</summary>
+        internal void LetGo(TickInput into)
+        {
             if (_released >= 0 && _released != Controlled) into.SetIntent(_released, SkaterIntent.Idle);
             _released = -1;
+        }
+
+        /// <summary>His own skater's input, over whatever the AI gave him.</summary>
+        internal void Play(Sim.Match m, PadState pad, TickInput into)
+        {
             if (Controlled < 0) return;
             if (_away && _ai != null)
             {
@@ -110,6 +166,13 @@ namespace HockeyGM.Match.View
             {
                 _passer = -1;
                 _away = false;
+                return;
+            }
+            if (loose && !_away && (Keeps != null || _people != null && !_people.Free(this, m.Players[_passTo])))
+            {
+                // It's for the man who has him, or for the AI if he can't leave his position: he stays where he is.
+                _ai?.ExpectPass(m, _passer, _passTo, false);
+                _passer = -1;
                 return;
             }
             if (loose && !_away)
