@@ -433,6 +433,7 @@ namespace HockeyGM.Game.Gm
             foreach (var (name, b) in _tabs) b.EnableInClassList("on", Page.Tab == name);
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             _title.text = Page.Title;
+            Crashes.Where = $"Season, {Page.Title}";
             Tell();
             _goBack.Show(!Device.Pad && _back.Count > 0 && Page.Tab == "");
             _date.text = o.Phase == "offseason" ? o.StageLabel : Words.Date(o.Season, o.Day);

@@ -368,6 +368,16 @@ don't commit those.
 all valid and 11/15 inside the 30% bars (power-play goals 11.8%, low), and a 1,000-game soak has no stuck
 games and no too-many-men, with 5.3 goals a game and 29 shots a team.
 
+**Newer versions and crash reports (S10).** Only the Windows build does either.
+
+- `UpdateCheck.cs` asks GitHub for the repo's latest release, at most once a day, and the main menu says so if its tag is newer than the
+  build. Pressing the line opens the release's page; nothing is downloaded. So a release's tag has to be the build's `CoreInfo.Version`
+  with a `v` before it (`v0.31.0`), and that number has to go up for every release, even one that only changes the interface.
+  Drafts and pre-releases don't count. It's turned off in the settings.
+- `CrashLog.cs` writes an error to `crashes` in the game's folder under `AppData\LocalLow` (the settings open it): the versions, Windows, the graphics
+  card, the screen, the stack and the last 50 lines of the log. Nothing is sent. Each error once, ten a run, the newest 20 files kept, and tokens,
+  sign-in codes, email addresses and the Windows user's name are taken out. If the whole program dies at once (a driver crash), only Unity's own `Player.log` has it.
+
 ## After the first playtest (0.12.1)
 
 The owner played the Windows build. What he said, and what changed:

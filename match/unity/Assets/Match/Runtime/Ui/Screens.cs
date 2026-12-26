@@ -51,6 +51,8 @@ namespace HockeyGM.Game
         private readonly LeagueAccount _account;
         /// <summary>Where the final screen says how sending a league's result is going.</summary>
         private Label? _sending;
+        /// <summary>The main menu's line about a newer version, if there is one.</summary>
+        private Button? _update;
         private Studio? _studio;
         private ShotStudio? _shots;
         /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
@@ -250,6 +252,7 @@ namespace HockeyGM.Game
             _leagues?.Update();
             if (Open == Page.Season) Season?.Update(dt);
             Prompts();
+            Newer();
             if (_sending != null)
             {
                 var (words, trouble) = _app.League?.Solo == true ? Booked : (_account.Note, _account.Trouble);
@@ -362,7 +365,9 @@ namespace HockeyGM.Game
             _shots?.Dispose();
             _shots = null;
             Open = page;
+            Crashes.Where = _app.Current == MatchApp.Mode.Menu || _app.Match is not { } m ? page.ToString() : $"{page}, {_app.Current}, {m.Setup.Away.Abbr} at {m.Setup.Home.Abbr}";
             _sending = null;
+            _update = null;
             _leagues = null;
             _root.Clear();
             _root.Show(page != Page.None);
@@ -424,6 +429,14 @@ namespace HockeyGM.Game
             else if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
             else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open Website league to send it.", "menu-status");
+            Newer();
+        }
+
+        /// <summary>Say at the foot of the main menu that there's a newer version, whenever the answer comes. Pressed, it opens the release's page.</summary>
+        private void Newer()
+        {
+            if (_update != null || Open != Page.Main || UpdateCheck.Newer is not { } newer) return;
+            _update = _root.Q(className: "menu")?.Press($"Version {newer.Version} is out. See it on GitHub.", () => Application.OpenURL(newer.Page), "menu-update");
         }
 
         // ------------------------------------------------------------------ a solo league
@@ -747,6 +760,12 @@ namespace HockeyGM.Game
                     if (i == 0) Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
                 });
+            if (Site.Here != null) return;
+            p.Pick("Look for new versions", new[] { "On", "Off" }, Prefs.Updates ? 0 : 1, i => Prefs.Updates = i == 0);
+            var crashes = p.Box("setting");
+            crashes.Text("Crash reports", "setting-label");
+            crashes.Press("Open the folder", Crashes.Show, "small-button");
+            crashes.Text("They stay on this computer.", "dim");
         }
 
         public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };
