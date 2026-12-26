@@ -16,31 +16,24 @@ namespace HockeyGM.Game.Gm
         public ScoutsPage? Scouts;
     }
 
-    /// <summary>The coming draft: its class all season, the player's list and their picks while it's held, and the scouts who watch it.</summary>
-    public sealed partial class DraftScreen : ManPage<DraftData>
+    /// <summary>
+    /// The coming draft: its class all season, the player's list and the order while it's held, Central Scouting's rankings, and the scouts who
+    /// watch it. The website's draft room and scouting page. While the draft is on, whose pick it is stands over every view.
+    /// </summary>
+    public sealed partial class DraftScreen : DraftRoom<DraftData>
     {
-        public static readonly string[] Views = { "The board", "My list", "Watching", "Taken", "Scouts" };
-        private const int Board = 0, Mine = 1, Watching = 2, Taken = 3, Scouts = 4;
+        public static readonly string[] Views = { "The board", "My list", "Watching", "Draft order", "Central Scouting", "Scouts" };
+        private const int Board = 0, Mine = 1, Watching = 2, Order = 3, Central = 4, Scouts = 5;
         private static int _view;
 
-        private static readonly string[] Positions = { "All", "Forwards", "C", "Wing", "D", "G" };
         private static int _pos, _only;
         private static string _region = "", _league = "";
-        private static bool _mineOnly;
 
         public override string Title => "Draft";
         public override string Tab => "Draft";
-        public override bool Turns => true;
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
-        public override bool Sorts => _view != Mine && base.Sorts;
-        public override string Press => Aside ? "Select" : _view switch { Mine => "Move him", Taken => "His page", Scouts => "Send him", _ => "Look at him" };
-        public override string? Option => _view switch
-        {
-            Board => "Filter", Mine when Listed => "Take him off", Watching when Data?.Draft.Watching > 0 => "Stop watching", Taken when Data?.Draft.Current > 0 => _mineOnly ? "Everybody's" : "Only yours", _ => null,
-        };
+        public override string Press => _what != "" ? "Select" : _view switch { Scouts => "Send him", Order => "Open", _ => "His page" };
         public override (string Words, Action Act)? Moves => Data == null ? null : DraftMoves.Next(Frame, Data.Draft);
-
-        private bool Listed => Data?.Draft.MyList.Contains(Him) == true;
 
         protected override async Task<DraftData> Read(ILeague league) => new DraftData
         {
@@ -51,244 +44,352 @@ namespace HockeyGM.Game.Gm
         {
             if (view == _view) return;
             (_view, At, Scroll) = (view, null, Vector2.zero);
+            Close(false);
             if (view == Scouts && Data?.Scouts == null) Frame.Again();
             else Frame.Reframe();
         }
 
-        public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts => DraftMoves.Facts(Data.Draft);
+        public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts => DraftMoves.Facts(Data.Draft, true);
 
         internal override void Draw(VisualElement into)
         {
-            var (sheet, _) = Sheets(into, _view is Mine or Scouts ? "" : "slim");
+            Begin();
             var d = Data.Draft;
-            var bar = sheet.Views(Views, _view, Show);
-            if (_view == Board) bar.Text(d.Class.Count(Fits) is var n && n < d.Class.Count ? $"{n} of {d.Class.Count} prospects" : $"{n} prospects", "bar-words soft");
-            if (Option != null) bar.Option(Option, Opt);
-            var list = Listing(sheet);
+            _strip = null;
+            if (d.On && !d.Over) DrawStrip(_strip = into.Box("roster draft-now"));
+            var sheet = into.Box("roster");
+            sheet.Views(Views, _view, Show);
             switch (_view)
             {
-                case Board:
-                    if (d.Class.Count == 0) list.Text(d.Over ? "This draft is over. The next class is known when the season begins." : "Nobody is known yet.", "dim");
-                    else if (!d.Class.Any(Fits)) list.Text("Nobody like that.", "dim");
-                    else Prospects(list, "prospects", d.Class.Where(Fits).ToList());
-                    break;
-                case Mine: MyList(list); break;
+                case Board: TheBoard(sheet); break;
+                case Mine: MyList(sheet); break;
                 case Watching:
-                    if (d.Watching == 0) list.Text("You're watching nobody yet. Open a prospect and press Watch him, and he's kept here all season.", "dim wrap");
-                    else Prospects(list, "prospects", d.Class.Where(r => r.Watched).ToList());
+                    if (d.Watching == 0) sheet.Text("You're watching nobody yet. Press Watch beside a prospect on the board, and he's kept here all season.", "dim wrap");
+                    else Prospects(sheet, "prospects", d.Class.Where(r => r.Watched).ToList());
                     break;
-                case Taken: AllTaken(list); break;
+                case Order: TheOrder(sheet); break;
+                case Central: Rankings(sheet); break;
                 default:
-                    if (Data.Scouts != null) Staff(list);
+                    if (Data.Scouts != null) Staff(sheet);
                     break;
             }
-            Keep();
         }
 
-        public override void Opt()
+        // ------------------------------------------------------------------ the clock, or the lottery
+
+        private VisualElement? _strip;
+        private Label? _time;
+        private int _shown = -1, _second;
+
+        private void DrawStrip(VisualElement strip) => _time = DraftMoves.Strip(strip, Frame, Data.Draft, out _shown);
+
+        internal override void Tick(float dt)
         {
-            if (Option == null) return;
-            var row = Data.Draft.Class.Find(r => r.Player.Id == Him);
-            switch (_view)
+            if (_strip == null || !DraftMoves.Ticked(Data.Draft, ref _second, _shown)) return;
+            if (_time != null)
             {
-                case Board: Filter(); break;
-                case Mine: Relist(Data.Draft.MyList.Where(id => id != Him).ToList()); break;
-                case Watching when row != null: Frame.Do(Frame.League.WatchProspect(Him, false), () => Frame.Say($"{row.Player.Name} is off your list.")); break;
-                case Taken:
-                    _mineOnly = !_mineOnly;
-                    (At, Scroll) = (null, Vector2.zero);
-                    Frame.Reframe();
-                    break;
+                DraftMoves.Tell(_time, Data.Draft);
+                return;
             }
-        }
-
-        private void Relist(IReadOnlyList<string> ids) => Frame.Do(Frame.League.SetDraftList(ids));
-
-        protected override bool About => _view is Mine or Scouts;
-
-        protected override void Pressed(string id)
-        {
-            if (_view is Board or Watching) Frame.Go(new ProspectScreen(id, Everybody));
-            else if (_view == Taken) Frame.OpenPlayer(id, Everybody);
-            else base.Pressed(id);
+            // (Another ball is out.)
+            var at = _strip.focusController?.focusedElement is Button b && _strip.Contains(b) ? b.name : null;
+            if (!DraftMoves.Drawing)
+            {
+                Frame.Redraw();
+                return;
+            }
+            _strip.Clear();
+            DrawStrip(_strip);
+            if (at != null) (_strip.Query<Button>().ToList().Find(x => x.name == at) ?? _strip.Q<Button>())?.Focus();
         }
 
         // ------------------------------------------------------------------ the class
 
-        private bool Fits(ClassRow r)
-        {
-            var p = r.Player.Pos;
-            return (_pos switch { 0 => true, 1 => p is not ("D" or "G"), 2 => p == "C", 3 => p is "LW" or "RW", 4 => p == "D", _ => p == "G" })
-                && (_region == "" || r.RegionId == _region) && (_league == "" || r.LeagueName == _league) && _only switch { 1 => r.Player.Scouted, 2 => !r.Player.Scouted, 3 => r.Climbed >= 3, _ => true };
-        }
+        private bool Fits(ClassRow r) =>
+            Plays(r.Player, _pos) && (_region == "" || r.RegionId == _region) && (_league == "" || r.LeagueName == _league) && _only switch { 1 => r.Player.Scouted, 2 => !r.Player.Scouted, 3 => r.Climbed >= 3, 4 => r.FollowedBy.Count > 0, _ => true };
 
-        internal static Column<T> Named<T>(Func<T, PlayerInfo> of, Func<T, bool> watched, int width = 176) => new Column<T>
+        internal static Column<T> Named<T>(Func<T, PlayerInfo> of, Func<T, bool> watched, int width = 176, Func<T, IReadOnlyList<string>>? followed = null) => new Column<T>
         {
-            Title = "Name", Width = width, Left = true, ByName = r => $"{of(r).LastName} {of(r).FirstName}",
+            Title = "Name", Help = followed == null ? "" : "★ you're watching him, F a scout of yours is following him", Width = width, Left = true, ByName = r => $"{of(r).LastName} {of(r).FirstName}",
             Draw = (cell, r) =>
             {
                 cell.Text(of(r).Name, "cell-name");
                 if (watched(r)) cell.Add(new Label("★") { tooltip = "You're watching him" }, "cell-star");
+                if (followed?.Invoke(r) is { Count: > 0 } by) cell.Add(new Label("F") { tooltip = $"{string.Join(" and ", by)} {(by.Count == 1 ? "is" : "are")} following him" }, "cell-star");
             },
         };
 
-        internal static Column<ClassRow> Points(int width = 48) => new Column<ClassRow>
+        /// <summary>Where Central Scouting has him, and how far that is from its last list.</summary>
+        private static Column<ClassRow> Ranked() => new Column<ClassRow>
         {
-            Title = "P", Help = "Points, or a goalie's save percentage", Width = width, By = r => r.Player.Goalie ? (r.SavePct ?? 0) - 1 : r.P, Text = r => r.Gp == 0 ? "–" : r.Player.Goalie ? Words.Pct(r.SavePct) : Words.N(r.P), Class = _ => "strong",
+            Title = "CSS", Help = "Central Scouting's ranking of the whole class, and the change since its last list", Width = 84, Left = true, By = r => r.Rank is double k ? -k : -9999,
+            Draw = (cell, r) =>
+            {
+                if (r.Rank is not double k)
+                {
+                    cell.Text("–", "soft");
+                    return;
+                }
+                (cell.pickingMode, cell.tooltip) = (PickingMode.Position, $"{Words.Place((int)k)} overall, {Words.Place((int)(r.InList ?? 0))} of the {ListName(r.List)}");
+                cell.Text(Words.N(k), "cell-plain strong");
+                Climbed(cell, r);
+            },
         };
+
+        private static void Climbed(VisualElement cell, ClassRow r)
+        {
+            var box = cell.Box("moved");
+            if (r.Climbed == 0) return;
+            box.Add(new Heat.Arrow(r.Climbed > 0), "moved-by " + Heat.OfGain(r.Climbed));
+            box.Text(Words.N(Math.Abs(r.Climbed)), "moved-text " + Heat.OfGain(r.Climbed));
+        }
+
+        internal static string ListName(string list) => list switch { "NA skaters" => "North American skaters", "Intl skaters" => "international skaters", "NA goalies" => "North American goalies", "Intl goalies" => "international goalies", _ => list };
+
+        private static Column<ClassRow> Overall() => new Column<ClassRow>
+        {
+            Title = "OVR", Help = "How good he is now, once your scouts have seen him", Width = 48, By = r => r.Player.Scouted ? r.Player.Overall : -1, Text = r => r.Player.Scouted ? Words.N(r.Player.Overall) : "?", Class = r => r.Player.Scouted ? "strong" : "soft",
+        };
+
+        private static Column<ClassRow> Grade() => new Column<ClassRow>
+        {
+            Title = "Grade", Help = "How good your scouts think he could get", Width = 56, Tags = true, By = r => r.Worth, Draw = (cell, r) => { if (r.Player.Scouted) cell.Pot(r.Player.Grade); else cell.Text("?", "soft"); },
+        };
+
+        private static Column<ClassRow> Projection() => Cells.Written<ClassRow>("Projection", "What your scouts see in him", r => r.Player.Scouted ? Words.First(r.Player.Projection) : "Not scouted", 188);
+        private static Column<ClassRow> Sure() => new Column<ClassRow> { Title = "Sure", Help = "How sure your scouts are of him", Width = 50, By = r => r.Sure, Text = r => $"{Words.N(r.Sure * 100)}%", Class = r => OfSure(r.Sure) };
+        private static Column<ClassRow> Position() => new Column<ClassRow> { Title = "Pos", Help = "Every position he plays, his best first", Width = 74, Left = true, ByName = r => r.Player.Positions, Text = r => r.Player.Positions };
 
         private static List<Column<ClassRow>> Columns()
         {
-            string Skater(ClassRow r, double v) => r.Player.Goalie ? "" : r.Gp == 0 ? "–" : Words.N(v);
+            static string Per(ClassRow r) => r.Player.Goalie || r.Gp == 0 ? "–" : (r.P / r.Gp).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             return new List<Column<ClassRow>>
             {
-                Named<ClassRow>(r => r.Player, r => r.Watched),
-                Cells.Pos<ClassRow>(r => r.Player),
-                Cells.Number<ClassRow>("Size", "Height, and weight in pounds", r => r.Player.Height * 1000 + r.Player.Weight, r => $"{Words.Height(r.Player.Height)}  {Words.N(r.Player.Weight)}", 88, 3),
-                Cells.Written<ClassRow>("Plays for", "His club and its league", r => $"{r.Club}, {r.LeagueName}", 206),
-                Cells.Number<ClassRow>("GP", "Games this season", r => r.Gp, r => r.Gp == 0 ? "–" : Words.N(r.Gp), 40),
-                Cells.Number<ClassRow>("G", "Goals", r => r.Player.Goalie ? -1 : r.G, r => Skater(r, r.G), 34),
-                Cells.Number<ClassRow>("A", "Assists", r => r.Player.Goalie ? -1 : r.A, r => Skater(r, r.A), 34),
-                Points(),
-                new Column<ClassRow> { Title = "OVR", Help = "How good he is now, once your scouts have seen him", Width = 48, By = r => r.Player.Scouted ? r.Player.Overall : -1, Text = r => r.Player.Scouted ? Words.N(r.Player.Overall) : "–", Class = r => r.Player.Scouted ? "strong " + Heat.Of(r.Player.Overall) : "soft" },
-                new Column<ClassRow> { Title = "Grade", Help = "How good your scouts think he could get", Width = 58, Tags = true, By = r => r.Worth, Draw = (cell, r) => { if (r.Player.Scouted) cell.Pot(r.Player.Grade); else cell.Text("–", "soft"); } },
-                Cells.Written<ClassRow>("Your scouts see", "", r => r.Player.Scouted ? Words.First(r.Player.Projection) : "Not watched yet", 188),
-                new Column<ClassRow> { Title = "Sure", Help = "How sure your scouts are of him", Width = 50, By = r => r.Sure, Text = r => $"{Words.N(r.Sure * 100)}%", Class = r => OfSure(r.Sure) },
-                Cells.Number<ClassRow>("CSS", "Central Scouting's ranking of the whole class", r => r.Rank is double k ? -k : -9999, r => r.Rank is double k ? Words.N(k) : "–", 46, style: "strong"),
-                new Column<ClassRow> { Title = "+/−", Help = "Places up or down since Central Scouting's last list", Width = 44, By = r => r.Climbed, Text = r => r.Climbed == 0 ? "" : Words.Signed(r.Climbed), Class = r => Heat.OfGain(r.Climbed) },
-                Cells.Written<ClassRow>("Style", "The kind of player he is", r => Words.Style(r.Player), 124, 2),
+                Named<ClassRow>(r => r.Player, r => r.Watched, 170, r => r.FollowedBy),
+                Position(),
+                Cells.Number<ClassRow>("Age", "On draft day", r => r.Age, width: 40),
+                Cells.Number<ClassRow>("Ht", "Height", r => r.Player.Height, r => Words.Height(r.Player.Height), 48, 3),
+                Cells.Number<ClassRow>("Wt", "Weight in pounds", r => r.Player.Weight, width: 42, spare: 3),
+                Cells.Written<ClassRow>("Nat", "Nationality", r => r.Player.Nationality, 46, 5),
+                Cells.Written<ClassRow>("League", "", r => r.LeagueName, 112),
+                Cells.Written<ClassRow>("Club", "", r => r.Club, 142),
+                Cells.Number<ClassRow>("GP", "Games this season", r => r.Gp, width: 38),
+                Cells.Number<ClassRow>("G", "Goals. For a goalie, wins", r => r.Player.Goalie ? r.W : r.G, width: 34),
+                Cells.Number<ClassRow>("A", "Assists. For a goalie, his save percentage", r => r.Player.Goalie ? r.SavePct ?? -1 : r.A, r => r.Player.Goalie ? Words.Pct(r.SavePct) : Words.N(r.A), 48),
+                Cells.Number<ClassRow>("P", "Points", r => r.Player.Goalie ? -1 : r.P, r => r.Player.Goalie ? "–" : Words.N(r.P), 38, style: "strong"),
+                Cells.Number<ClassRow>("P/GP", "Points a game", r => r.Player.Goalie || r.Gp == 0 ? -1 : r.P / r.Gp, Per, 54, 2),
+                Overall(), Grade(), Ranked(), Projection(), Sure(),
+                Cells.Written<ClassRow>("Style", "The kind of player he is", r => Words.Style(r.Player), 112, 4),
             };
         }
 
         internal static string OfSure(double sure) => sure >= 0.7 ? "hot-5" : sure >= 0.5 ? "hot-4" : sure >= 0.3 ? "hot-3" : sure >= 0.15 ? "hot-2" : "hot-1";
 
-        private void Prospects(VisualElement list, string kind, IReadOnlyList<ClassRow> rows) =>
-            Rows(list, new DataTable<ClassRow>(kind, Columns(), rows, r => r.Player.Id, (r, _) => Pressed(r.Player.Id), r => Data.Draft.MyList.Contains(r.Player.Id), "Grade"), r => r.Player.Id);
-
-        private void Filter()
+        /// <summary>What can be done about a prospect: take him if it's our turn, put him on the list while the draft is on, and watch him all year.</summary>
+        private IEnumerable<RowAct> Does(ClassRow r)
         {
-            var panel = Frame.OpenAsk("Who to show");
-            panel.AddToClassList("wide");
-            void Pick<TV>(string label, (string Words, TV To)[] options, TV now, Action<TV> set) => panel.Pick(label, options.Select(o => o.Words).ToArray(), Math.Max(0, Array.FindIndex(options, o => Equals(o.To, now))), i =>
+            var d = Data.Draft;
+            var p = r.Player;
+            if (Frame.Overview?.MyTeam == null) yield break;
+            if (d.MyTurn) yield return new RowAct("Draft", () => DraftMoves.Pick(Frame, p)) { Main = true, Help = $"Take {p.Name} with this pick" };
+            else if (d.On && !d.Over) yield return Listing(d.MyList, p.Id, Relist);
+            yield return r.Watched ? new RowAct("Watched", () => Frame.Do(Frame.League.WatchProspect(p.Id, false))) { On = true, Help = "Press to stop watching him" }
+                : new RowAct("Watch", () => Frame.Do(Frame.League.WatchProspect(p.Id, true))) { Help = "Keep him under Watching" };
+        }
+
+        private void Relist(IReadOnlyList<string> ids) => Frame.Do(Frame.League.SetDraftList(ids));
+
+        private static void Look(LeagueView frame, string id, IReadOnlyList<ClassRow> shown) => frame.Go(new ProspectScreen(id, shown.Select(r => r.Player.Id).ToList()));
+
+        private void Prospects(VisualElement sheet, string kind, IReadOnlyList<ClassRow> rows)
+        {
+            var columns = Columns();
+            columns.Add(Acts<ClassRow>(Data.Draft.On && !Data.Draft.Over ? 182 : 104, r => r.Player.Id, Does));
+            Put(sheet, new DataTable<ClassRow>(kind, columns, rows, r => r.Player.Id, (r, shown) => Look(Frame, r.Player.Id, shown), r => Data.Draft.MyList.Contains(r.Player.Id), "Grade"));
+        }
+
+        private static readonly (string Words, string Id)[] Regions =
+        {
+            ("All regions", ""), ("Western Canada", "west"), ("Ontario", "ontario"), ("Quebec & Maritimes", "quebec"), ("United States", "usa"), ("Sweden", "sweden"), ("Finland", "finland"), ("Russia", "russia"), ("Central Europe", "central"),
+        };
+
+        private void TheBoard(VisualElement sheet)
+        {
+            var d = Data.Draft;
+            if (d.Class.Count == 0)
             {
-                set(options[i].To);
-                (At, Scroll) = (null, Vector2.zero);
-                Frame.Reframe();
-            });
-            Pick("Position", Positions.Select((p, i) => (p, i)).ToArray(), _pos, v => _pos = v);
-            Pick("Region", new[] { ("All", ""), ("W. Canada", "west"), ("Ontario", "ontario"), ("Quebec", "quebec"), ("USA", "usa"), ("Sweden", "sweden"), ("Finland", "finland"), ("Russia", "russia"), ("Central", "central") }, _region, v =>
+                sheet.Text(d.Over ? "This draft is over. The next class is known when the season begins." : "Nobody is known yet.", "dim");
+                return;
+            }
+            var chips = Chips(sheet);
+            PositionChips(chips, _pos, v => _pos = v);
+            chips.Box("draft-gap");
+            Chip(chips, Regions.First(r => r.Id == _region).Words, _region != "", () => OneOf("Which region?", Regions, _region, v =>
             {
                 (_region, _league) = (v, "");
-                panel.schedule.Execute(Filter); // (its leagues are other ones)
+                Afresh();
+            }), "Only prospects who play in one region");
+            var leagues = d.Class.Where(r => r.RegionId == _region).Select(r => r.LeagueName).Distinct().OrderBy(x => x).ToList();
+            if (leagues.Count > 1) Chip(chips, _league == "" ? "All leagues" : _league, _league != "", () => OneOf("Which league?", leagues.Select(x => (x, x)).Prepend(("All leagues", "")).ToList(), _league, v =>
+            {
+                _league = v;
+                Afresh();
+            }));
+            chips.Box("draft-gap");
+            void Only(string words, int which) => Chip(chips, words, _only == which, () =>
+            {
+                _only = _only == which ? 0 : which;
+                Afresh();
             });
-            if (_region != "")
-            {
-                var leagues = Data.Draft.Class.Where(r => r.RegionId == _region).Select(r => r.LeagueName).Distinct().OrderBy(x => x).ToList();
-                if (leagues.Count > 1) Pick("League", leagues.Select(x => (x, x)).Prepend(("All", "")).ToArray(), _league, v => _league = v);
-            }
-            Pick("Only", new[] { ("Everybody", 0), ("Seen by your scouts", 1), ("Not seen yet", 2), ("Climbing", 3) }, _only, v => _only = v);
-            var foot = panel.Box("ask-foot");
-            foot.Press("Everybody", () =>
-            {
-                (_pos, _only, _region, _league, At) = (0, 0, "", "", null);
-                Frame.Shut();
-                Frame.Reframe();
-            }, "solid");
-            foot.Press("Done", () => Frame.Shut(), "solid first");
-            Frame.LandOn("");
+            Only("Scouted only", 1);
+            Only("Not scouted", 2);
+            Only("Climbing", 3);
+            if (d.Class.Any(r => r.FollowedBy.Count > 0) || _only == 4) Only("Followed", 4);
+            chips.Box("apart");
+            var rows = d.Class.Where(Fits).ToList();
+            chips.Text($"{Words.Some(rows.Count, "prospect")}, {rows.Count(r => r.Player.Scouted)} scouted", "bar-words soft");
+            sheet.Text("Prospects where your scouts have been show a grade and how sure they are of it. The rest are only names and numbers, and other teams saw things differently.", "draft-note");
+            if (rows.Count == 0) sheet.Text("Nobody like that.", "dim");
+            else Prospects(sheet, "prospects", rows);
         }
 
         // ------------------------------------------------------------------ the player's list
 
-        private void MyList(VisualElement list)
+        private void MyList(VisualElement sheet)
         {
             var d = Data.Draft;
-            if (!d.On) list.Text("Your list is made at the draft: who you'd take, in order. If you aren't there to pick, the first one left on it is yours. Until then, keep an eye on prospects under Watching.", "dim wrap");
-            else if (d.MyList.Count == 0) list.Text("Your list is empty. Open a prospect and press Put on my list. If time runs out on a pick, the first one left on it is yours; without one, your scouts choose.", "dim wrap");
+            if (!d.On) sheet.Text("Your list is made at the draft: who you'd take, in order. If you aren't there to pick, the first one left on it is yours. Until then, keep an eye on prospects under Watching.", "dim wrap");
+            else if (d.MyList.Count == 0) sheet.Text("Your list is empty. Press + List beside a prospect on the board. If time runs out on a pick, the first one left on it is yours; without one, your scouts choose.", "dim wrap");
             else
             {
-                var rows = d.MyList.Select(id => d.Class.Find(r => r.Player.Id == id)).Where(r => r != null).Select(r => r!).ToList();
+                sheet.Text("If time runs out on your pick, you get the first one left on this list.", "draft-note");
                 var columns = Columns();
                 // (It's in the player's own order, and stays in it.)
                 foreach (var c in columns) (c.By, c.ByName) = (null, null);
-                columns.Insert(0, new Column<ClassRow> { Title = "#", Width = 36, Place = true });
-                foreach (var c in columns.Where(c => c.Title is "Style" or "+/−" or "Size" or "G" or "A")) c.Spare = 5;
-                Rows(list, new DataTable<ClassRow>("my list", columns, rows, r => r.Player.Id, (r, _) => Pressed(r.Player.Id)), r => r.Player.Id);
+                foreach (var c in columns.Where(c => c.Title is "P/GP" or "G" or "A")) c.Spare = 1;
+                columns.Insert(0, new Column<ClassRow> { Title = "#", Width = 34, Place = true });
+                IEnumerable<RowAct> Can(ClassRow r) => (d.MyTurn ? Does(r).Take(1) : Array.Empty<RowAct>()).Concat(Moving(d.MyList, r.Player.Id, Relist));
+                columns.Add(Acts<ClassRow>(d.MyTurn ? 332 : 260, r => r.Player.Id, Can));
+                var rows = d.MyList.Select(id => d.Class.Find(r => r.Player.Id == id)).Where(r => r != null).Select(r => r!).ToList();
+                Put(sheet, new DataTable<ClassRow>("my list", columns, rows, r => r.Player.Id, (r, shown) => Look(Frame, r.Player.Id, shown)));
             }
         }
 
-        private void ListSheet(VisualElement side)
+        // ------------------------------------------------------------------ the order, and who's gone
+
+        private const int Taken = 8, Yours = 9, Lottery = 10;
+        /// <summary>A round, 0 for the one that's on, or one of those.</summary>
+        private static int _which;
+
+        private void TheOrder(VisualElement sheet)
         {
             var d = Data.Draft;
-            var at = d.MyList.IndexOf(Him);
-            if (at < 0 || d.Class.Find(r => r.Player.Id == Him) is not { } r)
+            if (d.Picks.Count == 0)
             {
-                DraftMoves.Sheet(side, Frame, d, ref _shown);
+                sheet.Text($"The {Words.N(d.Season)} draft is held after the Final. The teams that miss the playoffs draw for the first picks, and the order is known then.", "dim wrap");
+                sheet.Text("Your picks", "section draft-title");
+                if (d.MyPicks.Count == 0) sheet.Text("You've traded them all.", "dim");
+                var mine = sheet.Box("draft-picks");
+                foreach (var (round, from) in d.MyPicks) mine.Said($"{Words.Place((int)round)} round", from == null ? "Your own" : $"{from.City}'s");
                 return;
             }
-            side.Who(r.Player, $"{r.Club}, {r.LeagueName}. {(r.Player.Scouted ? $"Your scouts are {Words.N(r.Sure * 100)}% sure of him. " : "")}{(r.Rank is double k ? $"Central Scouting has him {Words.Place((int)k)}." : "")}");
-            side.Text($"{Words.Place(at + 1)} on your list", "section spaced");
-            void To(int place)
+            if (DraftMoves.Drawing)
             {
-                var ids = d.MyList.Where(id => id != Him).ToList();
-                ids.Insert(place, Him);
-                Relist(ids);
-            }
-            if (d.MyTurn) side.Press("Draft him", () => DraftMoves.Pick(Frame, r.Player), "solid first offer-make").name = "draft him";
-            var foot = side.Box("side-foot");
-            if (at > 0) foot.Press("Move up", () => To(at - 1), d.MyTurn ? "solid" : "solid first").name = "up";
-            if (at < d.MyList.Count - 1) foot.Press("Move down", () => To(at + 1), "solid").name = "down";
-            if (at > 1) foot.Press("To the top", () => To(0), "solid").name = "top";
-            foot = side.Box("side-foot");
-            foot.Press("Take him off", Opt, "solid").name = "off";
-            foot.Press("Look at him", () => Frame.Go(new ProspectScreen(Him, Everybody)), "solid").name = "look";
-        }
-
-        // ------------------------------------------------------------------ who's gone
-
-        private void AllTaken(VisualElement list)
-        {
-            var made = Data.Draft.Picks.Where(p => p.Player != null && (p.Mine || !_mineOnly)).ToList();
-            if (made.Count == 0)
-            {
-                list.Text(_mineOnly && Data.Draft.Current > 0 ? "You haven't picked anybody yet." : "Nobody has been taken yet.", "dim");
+                sheet.Text("The lottery is on. The order is here once it's drawn.", "dim");
                 return;
             }
-            PlayerInfo Of(PickRow p) => p.Player!;
-            Rows(list, new DataTable<PickRow>("taken", new List<Column<PickRow>>
+            var now = d.Over ? null : d.Now;
+            var rounds = (int)d.Picks.Max(p => p.Round);
+            var which = _which == 0 || _which == Lottery && d.Lottery.Count == 0 ? (int)(now?.Round ?? 1) : _which;
+            var chips = Chips(sheet);
+            void One(string words, int k) => Chip(chips, words, which == k, () =>
             {
-                Cells.Number<PickRow>("Pick", "Overall", p => -p.Overall, p => Words.N(p.Overall), 50, style: "strong"),
-                Cells.Number<PickRow>("Rd", "Round", p => -p.Round, p => Words.N(p.Round), 38),
-                Cells.Team<PickRow>("Team", p => p.Team, 170),
-                Cells.Written<PickRow>("From", "Whose pick it was", p => p.From == null ? "" : p.From.City, 130, 2, "soft"),
-                Named<PickRow>(Of, _ => false, 184),
-                Cells.Pos<PickRow>(Of),
-                Cells.Number<PickRow>("Age", "", p => p.Age ?? 0, width: 44),
-                Cells.Written<PickRow>("Played for", "His club and its league", p => $"{p.Club}, {p.LeagueName}", 200),
-                new Column<PickRow> { Title = "OVR", Help = "How good he is now", Width = 54, By = p => Of(p).Scouted ? Of(p).Overall : -1, Text = p => Of(p).Scouted ? Words.N(Of(p).Overall) : "–", Class = p => Of(p).Scouted ? "strong " + Heat.Of(Of(p).Overall) : "soft" },
-                Cells.Potential<PickRow>(Of),
-                Cells.Written<PickRow>("Your scouts see", "", p => Of(p).Scouted ? Words.First(Of(p).Projection) : "Not watched", 184),
-            }, made, p => Of(p).Id, (p, _) => Pressed(Of(p).Id), p => p.Mine, "Pick"), p => Of(p).Id);
+                _which = k;
+                Afresh();
+            });
+            for (var i = 1; i <= rounds; i++) One($"Round {i}", i);
+            chips.Box("draft-gap");
+            One("Taken", Taken);
+            One("Yours", Yours);
+            if (d.Lottery.Count > 0) One("The lottery", Lottery);
+            if (which == Lottery)
+            {
+                DraftMoves.Balls(sheet, Frame, d, DraftMoves.Shown(d));
+                return;
+            }
+            var rows = d.Picks.Where(p => which switch { Taken => p.Player != null, Yours => p.Mine, _ => p.Round == which }).ToList();
+            if (rows.Count == 0)
+            {
+                sheet.Text(which == Yours ? "You have no picks in this draft." : "Nobody has been taken yet.", "dim");
+                return;
+            }
+            PlayerInfo? Of(PickRow p) => p.Player;
+            void Trade(PickRow p) => Frame.Go(TradesScreen.For(Frame.League, p.Team.Id, p.Key));
+            bool Theirs(PickRow p) => !d.Over && p.Player == null && !p.Mine && Frame.Overview?.MyTeam != null;
+            var columns = new List<Column<PickRow>>
+            {
+                Cells.Number<PickRow>("Pick", "Overall", p => -p.Overall, p => Words.N(p.Overall), 54, style: "strong"),
+                Cells.Number<PickRow>("Rd", "Round", p => -p.Round, p => Words.N(p.Round), 40),
+                Cells.Team<PickRow>("Team", p => p.Team, 190),
+                Cells.Written<PickRow>("From", "Whose pick it was", p => p.From == null ? "" : p.From.City, 140, 2, "soft"),
+                new Column<PickRow> { Title = "Name", Width = 210, Left = true, ByName = p => p.Player == null ? "~" : $"{p.Player.LastName} {p.Player.FirstName}", Text = p => p.Player?.Name ?? (p == now ? "On the clock" : "–"), Class = p => p.Player != null || p == now ? "strong" : "soft" },
+                Cells.Over<PickRow, PlayerInfo>(Cells.Pos<PlayerInfo>(x => x), Of),
+                Cells.Number<PickRow>("Age", "", p => p.Age ?? 0, p => p.Age is double a ? Words.N(a) : "", 46),
+                Cells.Written<PickRow>("Played for", "His club and its league", p => p.Player == null ? "" : $"{p.Club}, {p.LeagueName}", 230, 1),
+                Cells.Over<PickRow, PlayerInfo>(new Column<PlayerInfo> { Title = "OVR", Help = "How good he is now", Width = 54, By = x => x.Scouted ? x.Overall : -1, Text = x => x.Scouted ? Words.N(x.Overall) : "?", Class = x => x.Scouted ? "strong" : "soft" }, Of),
+                Cells.Over<PickRow, PlayerInfo>(Cells.Potential<PlayerInfo>(x => x), Of),
+                Cells.Over<PickRow, PlayerInfo>(Cells.Written<PlayerInfo>("Projection", "What your scouts see in him", x => x.Scouted ? Words.First(x.Projection) : "Not scouted", 188), Of),
+                Acts<PickRow>(104, p => $"pick {p.Overall}", p => Theirs(p) ? new[] { new RowAct("Trade for", () => Trade(p)) { Help = $"Open a trade with {p.Team.City} with this pick in it" } } : Array.Empty<RowAct>()),
+            };
+            Put(sheet, new DataTable<PickRow>("draft order", columns, rows, p => $"pick {p.Overall}", (p, shown) =>
+            {
+                if (p.Player != null) Frame.OpenPlayer(p.Player.Id, shown.Where(x => x.Player != null).Select(x => x.Player!.Id).ToList());
+                else if (Theirs(p)) Trade(p);
+            }, p => p.Mine, style: p => p == now ? "cut" : ""));
         }
 
-        // ------------------------------------------------------------------ beside it
+        // ------------------------------------------------------------------ Central Scouting
 
-        private int _shown = -1;
-        private int _second;
+        private static bool _byList;
 
-        protected override void Sheet(VisualElement side)
+        /// <summary>The whole ranking, or its four lists, side by side.</summary>
+        private void Rankings(VisualElement sheet)
         {
-            if (_view == Mine) ListSheet(side);
-            else if (_view == Scouts) ScoutSheet(side);
-            else DraftMoves.Sheet(side, Frame, Data.Draft, ref _shown);
-        }
-
-        internal override void Tick(float dt)
-        {
-            if (DraftMoves.Ticked(Data.Draft, ref _second, _shown))
+            var d = Data.Draft;
+            var ranked = d.Class.Where(r => r.Rank != null).OrderBy(r => r.Rank).ToList();
+            var chips = Chips(sheet);
+            foreach (var (words, by) in new[] { ("Overall ranking", false), ("By list", true) })
+                Chip(chips, words, _byList == by, () =>
+                {
+                    _byList = by;
+                    Afresh();
+                });
+            chips.Text(d.Rankings == "Final" ? "The final rankings" : $"{(d.Rankings == "Preliminary" ? "The preliminary list" : d.Rankings)}{(d.RankedOn is double on ? $", published {Words.Date(Frame.Overview!.Season, on)}" : "")}", "bar-words soft");
+            sheet.Text("The league's own scouts rank everybody, the same list for all 32 teams, every two weeks through the season. They see every league but aren't perfect: yours can know better where they've spent time.", "draft-note");
+            if (ranked.Count == 0)
             {
-                Frame.Tell();
-                if (_view is Board or Watching or Taken) Beside();
+                sheet.Text("Nobody is ranked yet.", "dim");
+                return;
+            }
+            const int Long = 32;
+            var lists = _byList
+                ? new[] { "NA skaters", "Intl skaters", "NA goalies", "Intl goalies" }.Select(l => (Words.First(ListName(l)), ranked.Where(r => r.List == l).OrderBy(r => r.InList).Take(Long * 2).ToList())).ToList()
+                : Enumerable.Range(0, 4).Select(i => ($"{i * Long + 1} to {(i + 1) * Long}", ranked.Skip(i * Long).Take(Long).ToList())).ToList();
+            var row = sheet.Box("draft-lists");
+            foreach (var (heading, men) in lists)
+            {
+                var one = row.Box("draft-list");
+                if (men.Count == 0) continue;
+                var table = new DataTable<ClassRow>("central", new List<Column<ClassRow>>
+                {
+                    new Column<ClassRow> { Title = "#", Width = 38, Text = r => Words.N((_byList ? r.InList : r.Rank) ?? 0), Class = _ => "strong" },
+                    new Column<ClassRow> { Title = "+/−", Help = "Places up or down since the last list", Width = 48, Draw = Climbed },
+                    new Column<ClassRow> { Title = "Name", Heading = heading, Width = 182, Left = true, Text = r => r.Player.Name },
+                    new Column<ClassRow> { Title = "Pos", Width = 40, Left = true, Text = r => r.Player.Pos, Class = _ => "soft" },
+                    new Column<ClassRow> { Title = "League", Width = 74, Left = true, Spare = 1, Text = r => r.LeagueName, Class = _ => "soft" },
+                }, men, r => r.Player.Id, (r, _) => Look(Frame, r.Player.Id, ranked), r => r.Watched);
+                one.Add(table, "");
+                if (At != null) table.Reach(At);
             }
         }
     }
@@ -323,9 +424,14 @@ namespace HockeyGM.Game.Gm
             return true;
         }
 
-        public static IEnumerable<(string Strong, string Soft, bool Warn)> Facts(DraftPage d)
+        /// <param name="told">Whose pick it is stands on the page already.</param>
+        public static IEnumerable<(string Strong, string Soft, bool Warn)> Facts(DraftPage d, bool told = false)
         {
-            if (d.On && !d.LotteryHeld) yield return ("", "The lottery comes first", false);
+            if (told && d.On)
+            {
+                if (d.LotteryHeld && d.Now is { Mine: false } && d.MyNext is { } mineNext) yield return (Words.Place((int)mineNext.Overall), "is your next pick", false);
+            }
+            else if (d.On && !d.LotteryHeld) yield return ("", "The lottery comes first", false);
             else if (d.On && _draw >= 0) yield return ("", "The lottery is on", false);
             else if (d.On && d.Now is { } now)
             {
@@ -342,8 +448,8 @@ namespace HockeyGM.Game.Gm
         /// <summary>What the league does next while it's on.</summary>
         public static (string Words, Action Act)? Next(LeagueView frame, DraftPage d) => !d.On || d.Over ? null
             : !d.LotteryHeld ? ("Hold the lottery", () => Lottery(frame, true))
-            : d.MyTurn || d.MyNext == null ? ("Let your scouts finish it", () => Finish(frame, d))
-            : ("To your next pick", () => frame.Do(frame.League.RunDraft(DraftMove.ToMe)));
+            : d.MyTurn || d.MyNext == null ? ("Sim the rest of the draft", () => Finish(frame, d))
+            : ("Skip to your next pick", () => frame.Do(frame.League.RunDraft(DraftMove.ToMe)));
 
         private static void Lottery(LeagueView frame, bool shown) => frame.Do(frame.League.RunDraft(DraftMove.Lottery), () => _draw = shown ? UnityEngine.Time.realtimeSinceStartup : -1);
 
@@ -352,7 +458,7 @@ namespace HockeyGM.Game.Gm
             var mine = d.Picks.Skip(d.Current).Count(p => p.Mine);
             void Do() => frame.Do(frame.League.RunDraft(DraftMove.Finish), () => frame.Say("The draft is over. The week to keep your own men begins."));
             if (mine == 0) Do();
-            else frame.Sure("Let your scouts finish it?", $"You have {Words.Some(mine, "pick")} left. They take whoever is first on your list, and then whoever they like best.", "Finish the draft", Do);
+            else frame.Sure("Sim the rest of the draft?", $"You have {Words.Some(mine, "pick")} left. They take whoever is first on your list, and then whoever they like best.", "Finish the draft", Do);
         }
 
         public static void Pick(LeagueView frame, PlayerInfo p) => frame.Do(frame.League.MakePick(p.Id), () =>
@@ -361,116 +467,101 @@ namespace HockeyGM.Game.Gm
             frame.Tab("Draft");
         });
 
-        /// <summary>The order, who has taken whom, and what can be done about it; or the lottery, before that's known.</summary>
-        public static void Sheet(VisualElement side, LeagueView frame, DraftPage d, ref int shown)
+        internal static int Shown(DraftPage d) => Drawn(d);
+        internal static bool Drawing => _draw >= 0;
+
+        /// <summary>The time left, said again every second.</summary>
+        public static void Tell(Label time, DraftPage d)
+        {
+            var left = Left(d);
+            time.text = left is double ms ? Time(ms) : "";
+            time.EnableInClassList("warn", left < 30000 && d.Paused == null);
+        }
+
+        /// <summary>Whose pick it is and the time they have, with what moves the draft on; or the lottery, before that. Returns where the time is, if it runs.</summary>
+        public static Label? Strip(VisualElement strip, LeagueView frame, DraftPage d, out int shown)
         {
             shown = Drawn(d);
-            if (d.On && (!d.LotteryHeld || _draw >= 0))
+            if (!d.LotteryHeld || _draw >= 0)
             {
-                Balls(side, frame, d, shown);
-                return;
+                Balls(strip, frame, d, shown);
+                return null;
             }
-            if (d.Picks.Count == 0)
+            if (d.Now is not { } now) return null;
+            var row = DraftRoom<DraftData>.OnTheClock(strip, now, "");
+            Label? time = null;
+            if (d.Deadline != null)
             {
-                Before(side, d);
-                return;
+                var clock = row.Box("draft-time");
+                time = clock.Text("", "draft-left");
+                clock.Text(d.Paused != null ? "Paused" : "left", "who-text soft");
+                Tell(time, d);
             }
-            var now = d.Now;
-            side.Text(d.Over ? "Your picks" : "Picking now", "side-title");
-            if (d.Over || now == null)
-            {
-                foreach (var p in d.Picks.Where(p => p.Mine)) Row(side, p, false);
-                if (!d.Picks.Any(p => p.Mine)) side.Text("You had none.", "who-text soft");
-                return;
-            }
-            var time = Left(d) is double left ? $", {Time(left)} left" : "";
-            side.Text($"Round {Words.N(now.Round)}. {(now.Mine ? "You're" : now.Team.City + " is")} on the clock{time}.{(d.Paused != null ? " It's stopped." : "")}", "who-text");
-            if (now.Mine) side.Text("Open a prospect to draft him.", "who-text soft");
+            else row.Text(d.Started ? "The clock is stopped." : "Each pick gets 3 minutes once the clock starts.", "who-text soft");
+            row.Box("apart");
             var next = Next(frame, d);
-            if (!now.Mine && next != null) side.Press(next.Value.Words, next.Value.Act, "solid offer-make").name = "next pick";
-            var foot = side.Box("side-foot");
-            if (!d.Started) foot.Press("Start the clock", () => frame.Do(frame.League.RunDraft(DraftMove.Start)), "solid").name = "clock";
-            else if (d.Deadline != null) foot.Press(d.Paused != null ? "Start the clock" : "Stop the clock", () => frame.Do(frame.League.RunDraft(d.Paused != null ? DraftMove.Resume : DraftMove.Pause)), "solid").name = "clock";
-            if (d.MyNext != null) foot.Press("Finish it", () => Finish(frame, d), "solid").name = "finish";
-            if (!now.Mine && frame.Overview?.MyTeam != null) foot.Press("Trade for it", () => frame.Go(TradesScreen.With(frame.League, now.Team.Id)), "solid").name = "trade";
-            var from = Math.Max(0, d.Current - 3);
-            var round = -1.0;
-            foreach (var p in d.Picks.Skip(from).Take(22))
+            var mayMove = frame.Overview?.CanAdvance == true;
+            if (mayMove)
             {
-                if (p.Round != round && round > 0) side.Text($"Round {Words.N(p.Round)}", "section spaced");
-                round = p.Round;
-                Row(side, p, p == now);
+                if (!d.Started) row.Press("Start the draft", () => frame.Do(frame.League.RunDraft(DraftMove.Start)), "solid").name = "clock";
+                else if (d.Deadline != null) row.Press(d.Paused != null ? "Resume" : "Pause", () => frame.Do(frame.League.RunDraft(d.Paused != null ? DraftMove.Resume : DraftMove.Pause)), "solid").name = "clock";
+                if (!now.Mine && d.MyNext != null && next != null) row.Press(next.Value.Words, next.Value.Act, "solid first").name = "next pick";
+                row.Press("Sim the rest", () => Finish(frame, d), "solid").name = "finish";
             }
-        }
-
-        private static void Row(VisualElement side, PickRow p, bool now)
-        {
-            var row = side.Box("pick-row" + (now ? " now" : "") + (p.Mine ? " mine" : ""));
-            row.Text(Words.N(p.Overall), "pick-no");
-            row.Text(p.Team.City, "pick-team").tooltip = p.From == null ? "" : $"Was {p.From.City}'s";
-            row.Text(p.Player != null ? $"{p.Player.LastName}, {p.Player.Pos}" : p.Mine ? "Yours" : p.From != null ? $"from {p.From.Abbr}" : "", "pick-took");
-        }
-
-        private static void Before(VisualElement side, DraftPage d)
-        {
-            side.Text($"The {Words.N(d.Season)} draft", "side-title");
-            side.Text(d.Over ? "It's over." : $"It's held after the Final. Central Scouting ranks the class every two weeks: this is its {(d.Rankings == "Preliminary" ? "first list" : d.Rankings == "Final" ? "last list" : d.Rankings.ToLowerInvariant())}.", "who-text");
-            side.Text("Your picks", "section spaced");
-            if (d.MyPicks.Count == 0) side.Text("You've traded them all.", "who-text soft");
-            foreach (var (round, from) in d.MyPicks) side.Said($"{Words.Place((int)round)} round", from == null ? "" : $"{from.City}'s");
-            var best = d.Class.Where(r => r.Rank != null).OrderBy(r => r.Rank).Take(10).ToList();
-            if (best.Count > 0) side.Text("Central Scouting's ten", "section spaced");
-            foreach (var r in best)
-            {
-                var row = side.Box("pick-row");
-                row.Text(Words.N(r.Rank!.Value), "pick-no");
-                row.Text(r.Player.Name, "pick-team");
-                row.Text(r.Climbed == 0 ? r.Player.Pos : $"{r.Player.Pos}  {Words.Signed(r.Climbed)}", "pick-took " + Heat.OfGain(r.Climbed));
-            }
-            var up = d.Class.Where(r => r.Climbed > 0).OrderByDescending(r => r.Climbed).Take(5).ToList();
-            if (up.Count > 0) side.Text("Climbing", "section spaced");
-            foreach (var r in up) side.Said(r.Player.Name, $"{Words.N(r.Before!.Value)} to {Words.N(r.Rank!.Value)}", "gain");
+            if (!now.Mine && frame.Overview?.MyTeam != null) row.Press("Trade for this pick", () => frame.Go(TradesScreen.For(frame.League, now.Team.Id, now.Key)), "solid").name = "trade";
+            strip.Text((d.Current == 0 && d.Lottery.Count > 0 ? $"The lottery is drawn. {Winners(d)} " : "") + (now.Mine ? "Press Draft beside a prospect. If you run out of time, you get the first one left on your list, or your scouts' pick." : "Trades stay open all draft long, picks included."), "draft-note");
+            return time;
         }
 
         /// <summary>The lottery: the odds, and then where each team picks, the last first.</summary>
-        private static void Balls(VisualElement side, LeagueView frame, DraftPage d, int shown)
+        public static void Balls(VisualElement into, LeagueView frame, DraftPage d, int shown)
         {
-            side.Text("The lottery", "side-title");
-            side.Text(d.LotteryHeld ? "The draw is on, from the last pick to the first." : "The teams that missed the playoffs draw for the first picks. The worse the season, the better the odds.", "who-text");
-            if (d.LotteryHeld) side.Press("Show it all", () =>
+            var n = d.Lottery.Count;
+            var live = _draw >= 0;
+            var head = into.Box("draft-clock");
+            var words = head.Box("draft-who wide");
+            words.Text("Draft lottery", "draft-team");
+            words.Text(!d.LotteryHeld ? $"The {n} teams that missed the playoffs are in the draw. Two picks are drawn; a winner can move up at most 10 spots, and everyone else keeps their order."
+                : live ? shown == 0 ? "The draw is under way…" : n - shown == 1 ? "And the first overall pick goes to…" : n - shown == 2 ? "The second pick goes to…" : $"Pick {n - shown}…"
+                : Winners(d), "who-text");
+            if (live) head.Press("Show it all", () =>
             {
                 _draw = -1;
                 frame.Reframe();
-            }, "solid offer-make").name = "show all";
-            else
+            }, "solid first").name = "show all";
+            else if (!d.LotteryHeld && frame.Overview?.CanAdvance == true)
             {
-                side.Press("Watch the draw", () => Lottery(frame, true), "solid offer-make").name = "draw";
-                side.Press("Only the result", () => Lottery(frame, false), "solid offer-make").name = "result";
+                head.Press("Watch the draw", () => Lottery(frame, true), "solid first").name = "draw";
+                head.Press("Sim the lottery", () => Lottery(frame, false), "solid").name = "result";
             }
-            var head = side.Box("pick-row head");
-            head.Text("", "pick-no");
-            head.Text("Team", "pick-team");
-            head.Text("Odds", "pick-took");
-            if (!d.LotteryHeld)
+            // (Down one column and then the other.)
+            var two = into.Box("draft-balls");
+            var halves = new[] { two.Box("draft-half"), two.Box("draft-half") };
+            var teams = d.Lottery.Select((x, i) => (x, Seed: i + 1)).ToList();
+            if (d.LotteryHeld) teams = teams.OrderBy(t => t.x.Pick).ToList();
+            for (var i = 0; i < teams.Count; i++)
             {
-                foreach (var ((team, odds, _, owner), i) in d.Lottery.Select((x, i) => (x, i)))
+                var ((team, odds, pick, owner), seed) = teams[i];
+                var known = !d.LotteryHeld || pick > n - shown;
+                var mine = known && (owner ?? team).Id == frame.Overview?.MyTeam?.Id;
+                var row = halves[i < (teams.Count + 1) / 2 ? 0 : 1].Box("pick-row" + (mine ? " mine" : "") + (d.LotteryHeld && known && pick < seed ? " now" : ""));
+                row.Text($"{(d.LotteryHeld ? pick : seed)}", "pick-no");
+                if (known) row.Logo(team, "crest-row");
+                row.Text(!known ? "–" : owner == null ? $"{team.City} {team.Name}" : $"{team.City} {team.Name}, to {owner.City}", "pick-team");
+                if (d.LotteryHeld && known && pick != seed)
                 {
-                    var row = side.Box("pick-row" + ((owner ?? team).Id == frame.Overview?.MyTeam?.Id ? " mine" : ""));
-                    row.Text($"{i + 1}", "pick-no");
-                    row.Text(owner == null ? team.City : $"{team.City}, to {owner.Abbr}", "pick-team");
-                    row.Text($"{odds:0.0}%", "pick-took");
+                    row.Add(new Heat.Arrow(pick < seed), "moved-by " + (pick < seed ? "up" : "down"));
+                    row.Text($"from {seed}", "pick-took " + (pick < seed ? "up" : "down"));
                 }
-                return;
+                if (!d.LotteryHeld) row.Box("bar draft-odds").Box("bar-fill draft-chance").style.width = Length.Percent(Mathf.Min(100, (float)(odds / 18.5 * 100)));
+                row.Text(known ? $"{odds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}%" : "", "pick-took draft-percent");
             }
-            var n = d.Lottery.Count;
-            foreach (var x in d.Lottery.OrderBy(x => x.Pick))
-            {
-                var known = x.Pick > n - shown;
-                var row = side.Box("pick-row" + (known && (x.Owner ?? x.Team).Id == frame.Overview?.MyTeam?.Id ? " mine" : ""));
-                row.Text($"{x.Pick}", "pick-no");
-                row.Text(!known ? "" : x.Owner == null ? x.Team.City : $"{x.Team.City}, to {x.Owner.Abbr}", "pick-team");
-                row.Text(known ? $"{x.Odds:0.0}%" : "", "pick-took");
-            }
+        }
+
+        private static string Winners(DraftPage d)
+        {
+            var up = d.Lottery.Select((x, i) => (x.Team, x.Pick, Seed: i + 1)).Where(x => x.Pick < x.Seed).Select(x => $"{x.Team.City} to {Words.Place(x.Pick!.Value)}").ToList();
+            return up.Count == 0 ? "No team moved up." : $"Moved up: {string.Join(", ", up)}.";
         }
     }
 }
