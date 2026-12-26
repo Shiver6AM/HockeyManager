@@ -76,7 +76,7 @@ One pull request per stage, as with the match, each ending in something that run
 | S14 | Online team against team: up to five people a side, a lobby, positions | a game with at least three people a side is finished, with someone leaving and coming back |
 | S15 | Multiplayer games that count: friends' league games played by both managers, and team-mates invited in | a friends' league game between two managers is played online, and its result is in the standings |
 
-S11 to S15 were asked for by the owner on 2026-12-24; see [Multiplayer in 3D](#multiplayer-in-3d).
+S11 to S15 were asked for by the owner on 2026-12-24. S11 and S12 come right after S6, since they need nothing from S7 to S10; see [Multiplayer in 3D](#multiplayer-in-3d).
 
 Trades is the largest page (1,185 lines) and Simcast the most particular, since the 3D match can replace much of it: a game being simmed could be
 watched in 3D.
@@ -116,32 +116,32 @@ Two ways to have a skater, for every kind of game: *switching*, as now, or *one 
 
 ### S13: online for two
 
-- **One computer runs the game** (host-authoritative), as settled in [playable-3d-build-plan.md](playable-3d-build-plan.md): the others send
-  their controls and are sent the state of the ice. The core's results only have to repeat on the same build, so the computers don't have to agree to the last digit.
+- **A server runs the game**, not a player's computer: a small C# program around the match core, which already runs without Unity. Players send it their
+  controls and it sends back the state of the ice. It's hosted apart from the league site, so a match can't slow that down, near Toronto. The core's results only
+  have to repeat on the same build, so the computers don't have to agree to the last digit.
+- The league server handles sign-in, makes the game and tells everyone where to connect.
 - **Feel comes first.** Before menus, a trial with made-up lag: your own skater answers at once and is corrected quietly, and everyone else is drawn slightly in the past.
   The puck on your stick, pokes and hits are the hard part. The trial decides how much lag is playable, and the rest is built only if it feels right.
 - Friends join by invitation or a code. No strangers and no ranked play.
-- Both need the same version of the game: this uses the check for updates from S10.
-- A lost connection pauses the game, then the AI takes over until he's back. If the host goes, the game ends.
+- Everyone, and the server, needs the same version of the game: this uses the check for updates from S10.
+- A lost connection pauses the game, then the AI takes over until he's back.
 
 ### S14: online team against team
 
 - A lobby: sides, positions, ready, and the AI for every empty place. Uneven sides are allowed.
 - Positions are kept by default once there are three or more people on a side, so nobody fights over the puck.
-- Joining late, leaving and coming back. The host's upload and computer have to carry up to nine others, measured before it's promised.
+- Joining late, leaving and coming back. How many games one server can run is measured before it's promised.
 
 ### S15: games that count
 
 - When two managers in a friends' league meet, they can agree to play it online. If they don't by the deadline, it's played as it is today.
-- Managers can invite friends onto their team for a game. The host's result is checked by the server as now, and by the other side agreeing to it.
+- Managers can invite friends onto their team for a game. The result comes from the match server, never from a player's computer.
 - Solo leagues can use co-op from S12 on, since those games are still a person's team against the AI.
 
 ### For the owner to decide
 
-1. **How online computers find each other** (before S13). A relay service works from behind any home router and may cost money; connecting directly is free, but some
-   routers will stop it. *Recommended: a relay, with its price checked at the time.*
+1. **Where the match server is hosted** (before S13). Roughly $5 to $15 US a month for a few friends, guessed on 2026-12-24 and to be measured.
 2. **Most people in one online game** (before S14). The plan says ten, five a side. *Recommended: get three a side right first.*
-3. **When.** It's placed after S10 so that friends have an installed, updating game to play in. S11 and S12 need nothing from S7 to S10, and could come right after S6.
 
 ## Risks
 
@@ -150,7 +150,7 @@ Two ways to have a skater, for every kind of game: *switching*, as now, or *one 
 - **Rebuilding 28 pages is most of the work**, more than the engine. S5 exists so that tables, filters and player cards are built once.
 - **Speed in a browser.** The website keeps its own pages for friends' leagues. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
 - **Lag can spoil the 3D game online.** Stick and puck control need quick answers. S13 starts with a trial for that reason, and S12 is worth having without it.
-- **The host could cheat**, since his computer runs the game. That's accepted among friends, and it's one reason there's no play against strangers.
+- **A match server is one more thing to pay for and keep running**, and it has to be updated together with the game.
 - **A solo save can be edited by its owner.** That's fine for solo play, and it's why solo leagues can't be moved into a friends' league.
 
 ## Decided by the owner (2026-12-22)

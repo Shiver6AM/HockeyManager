@@ -150,4 +150,4 @@ The AI is tuned mostly by machine: thousands of headless games and a small set o
 - [ ] Should played games be optional per game, or only for marquee games (playoffs, rivalries)?
 - [ ] Which difficulty counts as normal for stats and development, and should commissioners set a minimum?
 - [ ] Desktop only, or also a Unity WebGL build later for players in the browser?
-- [x] Is online head-to-head ever a goal? Yes (2026-12-24), with co-op and team against team: S11 to S15 in [unity-standalone-plan.md](unity-standalone-plan.md#multiplayer-in-3d). One computer runs the game, so fixed-point maths isn't needed.
+- [x] Is online head-to-head ever a goal? Yes (2026-12-24), with co-op and team against team: S11 to S15 in [unity-standalone-plan.md](unity-standalone-plan.md#multiplayer-in-3d). A server runs the game, so fixed-point maths isn't needed.
