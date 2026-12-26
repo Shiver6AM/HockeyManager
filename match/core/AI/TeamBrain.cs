@@ -130,7 +130,7 @@ namespace HockeyGM.Match.AI
 
             var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
                 : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
-                : Roles.For(situation, skaters.Count, Loose, mine == 3 && theirs == 3, HasIt(m, carrier, ours) && (situation != Situation.OffensiveZone || Frame(m).U(PuckSpot) < Roles.High))).ToList();
+                : Roles.For(situation, skaters.Count, Loose, mine == 3 && theirs == 3, HasIt(m, carrier, ours) && Frame(m).U(PuckSpot) < (situation == Situation.OffensiveZone ? Roles.High : 0))).ToList();
             Map.Build(m, Side);
             var tactics = Tactics;
             _nudge.Clear();
@@ -225,6 +225,34 @@ namespace HockeyGM.Match.AI
         /// <summary>One of our defencemen has the puck, or a pass is on its way to him.</summary>
         private bool HasIt(Sim.Match m, int carrier, bool ours) => ours && (carrier >= 0 ? carrier : Receiver) is var who && who >= 0 && m.Players[who].Setup.Pos == "D";
 
+        /// <summary>The last man back leaves the puck to somebody else who is less than this much farther from it (metres).</summary>
+        public const double LastMan = 6;
+
+        /// <summary>The man nearest our net, with the puck still outside our end: if he goes for it and misses there's nobody behind him.</summary>
+        private PlayerState? LastBack(Sim.Match m, List<PlayerState> skaters, Vec2 puck)
+        {
+            var f = Frame(m);
+            if (f.U(puck) < -RinkGeometry.BlueLineX) return null;
+            PlayerState? last = null;
+            foreach (var p in skaters) if (last == null || f.U(p.Position) < f.U(last.Position)) last = p;
+            return last;
+        }
+
+        /// <summary>How far to our side of the opponent nearest our net the last man stays (metres), and how far back he'll go for it.</summary>
+        public const double Behind = 2, BehindTo = -14;
+
+        /// <summary>Nobody of theirs is left behind our last man, whoever has the puck; and with it loose and in doubt, both men back give some ground.</summary>
+        private Vec2 StayBack(Sim.Match m, Vec2 spot, Role r, AttackFrame f, LooseRead loose)
+        {
+            var u = f.U(spot);
+            if (Situation == Situation.Regroup && Loose && Receiver < 0 && loose.Lead(Side) < SafeLead) u -= 3;
+            if (r == Role.Cover || r == Role.WeakD)
+                foreach (var q in m.Players)
+                    if (q.OnIce && !q.IsGoalie && !q.Changing && q.Side != Side)
+                        u = System.Math.Min(u, System.Math.Max(BehindTo, f.U(q.Position + q.Velocity * 0.4) - Behind));
+            return u < f.U(spot) ? f.At(u, spot.Y) : spot;
+        }
+
         /// <summary>
         /// On the forecheck a defenceman leaves the line for the puck only as his system says, which is counted as so many metres
         /// farther away: in a 2-1-2 to come down the wall on it, otherwise when nobody else is near.
@@ -250,11 +278,12 @@ namespace HockeyGM.Match.AI
         {
             var job = roles.Contains(Role.Retrieve) ? Role.Retrieve : Role.Pressure;
             PlayerState? first = null;
+            var last = LastBack(m, skaters, loose.AtFor(Side));
             var soonest = double.MaxValue;
             foreach (var p in skaters)
             {
                 if (humans.Contains(p.Index) || given.ContainsKey(p.Index)) continue;
-                var s = loose.SecondsFor(p.Index) - (Roles.Chases(_role[p.Index]) ? KeepGoing : 0) + (p.DownTicks > 0 ? 1 : 0);
+                var s = loose.SecondsFor(p.Index) + (last == p ? LastMan / 8 : 0) - (Roles.Chases(_role[p.Index]) ? KeepGoing : 0) + (p.DownTicks > 0 ? 1 : 0);
                 if (s >= soonest) continue;
                 soonest = s;
                 first = p;
@@ -289,8 +318,9 @@ namespace HockeyGM.Match.AI
             if (c.IsGoalie) return;
             var f = Frame(m);
             var at = c.Position + c.Velocity * 0.5;
+            var last = LastBack(m, skaters, at);
             double Away(PlayerState p) => Vec2.Distance(p.Position + p.Velocity * 0.3, at) + (f.U(p.Position) > f.U(c.Position) + 1 ? WrongSide : 0)
-                - (_role[p.Index] == Role.Pressure ? StayOn : 0) + (p.DownTicks > 0 ? 6 : 0) + Leaves(p, f, at);
+                - (_role[p.Index] == Role.Pressure ? StayOn : 0) + (p.DownTicks > 0 ? 6 : 0) + (last == p ? LastMan : 0) + Leaves(p, f, at);
             PlayerState? first = null;
             foreach (var p in skaters)
             {
@@ -432,7 +462,7 @@ namespace HockeyGM.Match.AI
         /// </summary>
         private Vec2 HoldTheLine(Vec2 spot, Role r, AttackFrame f, Vec2 puck)
         {
-            var ahead = r == Role.StrongD ? 4.5 : 6.5;
+            var ahead = r == Role.StrongD ? 6.5 : 10;
             var u = System.Math.Min(f.U(spot), f.U(puck) - ahead);
             return f.At(System.Math.Max(-2, u), spot.Y);
         }
@@ -608,6 +638,7 @@ namespace HockeyGM.Match.AI
             }
             if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
             spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
+            if (Special == SpecialPlay.None && Roles.ForDefence(r) && Situation != Situation.DefensiveZone && Situation != Situation.Breakout) spot = StayBack(m, spot, r, f, loose);
             return Anchors.Onside(spot, f, m.Puck.Position.XY);
         }
 

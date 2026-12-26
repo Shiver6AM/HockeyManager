@@ -263,6 +263,18 @@ namespace HockeyGM.Match.Sim
             return true;
         }
 
+        /// <summary>The men at the back go only with the puck ours, or deep in the other end.</summary>
+        private bool SafeForDefence(Side side)
+        {
+            var u = Puck.Position.X * AttackSign(side);
+            return Puck.Carrier >= 0 && _players[Puck.Carrier].Side == side || u > RinkGeometry.GoalLineX - 10;
+        }
+
+        /// <summary>The other team has it and is out of its end: two defencemen both still this far from the bench (metres) turn back.</summary>
+        private const double TurnBack = 7;
+        private bool ComingBack(Side side) =>
+            Puck.Carrier >= 0 && _players[Puck.Carrier].Side != side && Puck.Position.X * AttackSign(side) < RinkGeometry.BlueLineX + 4;
+
         private void ComeOn(PlayerState p, Vec2 at, Vec2 velocity)
         {
             p.OnIce = true;
@@ -281,12 +293,16 @@ namespace HockeyGM.Match.Sim
         {
             var allowed = SkatersAllowed(t.Side);
             var target = TargetUnit(t);
+            var door = BenchDoor(t.Side);
             var onIce = new List<PlayerState>();
             foreach (var p in _players) if (p.OnIce && !p.IsGoalie && p.Side == t.Side) onIce.Add(p);
+            // Both or neither: a pair with one of them changed is two men on the same side.
+            var off = onIce.Where(p => p.Changing && IsDefence(p)).ToList();
+            var turn = off.Count > 1 && ComingBack(t.Side) && off.All(p => Vec2.Distance(p.Position, door) > TurnBack);
             foreach (var p in onIce)
             {
                 if (!p.Changing) continue;
-                if (Puck.Carrier == p.Index || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
+                if (Puck.Carrier == p.Index || turn && IsDefence(p) || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
                 {
                     p.Changing = false;
                     p.ChangeTicks = 0;
@@ -294,7 +310,6 @@ namespace HockeyGM.Match.Sim
             }
             var coming = new List<int>();
             foreach (var i in target) if (!_players[i].OnIce && !t.InBox(i)) coming.Add(i);
-            var door = BenchDoor(t.Side);
             var k = 0;
             // Swaps at the door: the new man only steps on as the old one steps off.
             for (var j = 0; j < onIce.Count; j++)
@@ -337,7 +352,11 @@ namespace HockeyGM.Match.Sim
             if (leaving.Count == 0) return;
             // Forwards and defence change separately; somebody always stays back.
             var wave = leaving.Where(p => !IsDefence(p)).ToList();
-            if (wave.Count == 0) wave = leaving;
+            if (wave.Count == 0)
+            {
+                if (!SafeForDefence(t.Side)) return;
+                wave = leaving;
+            }
             wave = wave.OrderBy(p => Vec2.Distance(p.Position, door)).ThenBy(p => p.Index).Take(Math.Min(coming.Count, onIce.Count - 1)).ToList();
             foreach (var p in wave)
             {

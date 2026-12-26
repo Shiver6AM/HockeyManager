@@ -334,7 +334,7 @@ namespace HockeyGM.Match.Tests
         public void CallingForThePuckGetsTheAiCarrierToPassToYou()
         {
             var calledFor = 0;
-            var quiet = 0;
+            var (after, quiet) = (0, 0);
             for (uint seed = 0; seed < 12; seed++)
             {
                 foreach (var call in new[] { true, false })
@@ -349,7 +349,7 @@ namespace HockeyGM.Match.Tests
                     var me = m.Players.First(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != carrier && p.Setup.Pos != "D");
                     ai.SetHuman(Side.Home, me.Index);
                     var pad = new PadControl();
-                    var got = false;
+                    var got = 120;
                     for (var t = 0; t < 120 && m.Phase == MatchPhase.Play; t++)
                     {
                         var input = new TickInput();
@@ -358,15 +358,16 @@ namespace HockeyGM.Match.Tests
                         m.Step(input);
                         if (m.Puck.Carrier == me.Index || (m.Puck.Carrier < 0 && m.Puck.ReleasedBy == carrier.Index && m.Puck.Velocity.XY.Length > 4 && Vec2.Dot(m.Puck.Velocity.XY, me.Position - m.Puck.Position.XY) > 0.9 * m.Puck.Velocity.XY.Length * (me.Position - m.Puck.Position.XY).Length))
                         {
-                            got = true;
+                            got = t;
                             break;
                         }
                     }
-                    if (got && call) calledFor++;
-                    if (got && !call) quiet++;
+                    if (got < 120 && call) calledFor++;
+                    if (call) after += got;
+                    else quiet += got;
                 }
             }
-            Assert.True(calledFor > quiet, $"a call gets the pass more often ({calledFor} vs {quiet} of 12)");
+            Assert.True(after < quiet, $"a call gets the pass sooner (after {after / 12} ticks, {quiet / 12} without)");
             Assert.True(calledFor >= 6, $"a call usually gets the pass ({calledFor} of 12)");
         }
     }

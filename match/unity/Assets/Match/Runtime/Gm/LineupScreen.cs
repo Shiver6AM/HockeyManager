@@ -713,7 +713,7 @@ namespace HockeyGM.Game.Gm
             {
                 two = sheet.Box("lines-two");
                 var column = two.Box("lines-part");
-                var board = new SystemBoard(g.Id);
+                var board = new SystemBoard(g.Id, Data.Systems[0].Choices.Find(c => c.On)?.Id ?? "balanced");
                 Group(column, g, board);
                 two.Box("lines-part").Add(board);
             }

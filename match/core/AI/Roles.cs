@@ -71,7 +71,7 @@ namespace HockeyGM.Match.AI
         /// <param name="threeOnThree">Overtime's open ice: nobody hangs back at the point, all three attack.</param>
         /// <param name="defenceHasIt">
         /// A defenceman has it, or is getting it, in our own end or up at the point of theirs: a winger goes to the wall for him, and
-        /// nobody else hangs back. (One who has gone down low with it isn't counted: a forward takes his point.)
+        /// nobody else hangs back. (One who has gone up with the rush or down low with it isn't counted: a forward stays back for him.)
         /// </param>
         public static Role[] For(Situation s, int skaters, bool loose, bool threeOnThree = false, bool defenceHasIt = false)
         {
@@ -79,6 +79,7 @@ namespace HockeyGM.Match.AI
                 ? new[] { loose ? Role.Retrieve : Role.Carrier, Role.Support, Role.Point, Role.Far, Role.Cover, Role.Wide }
                 : new[] { Role.Pressure, Role.StrongD, Role.WeakD, Role.High, Role.Contain, Role.Slot };
             if (defenceHasIt && s == Situation.Breakout) (all[4], all[5]) = (all[5], all[4]);
+            if (defenceHasIt && s == Situation.Regroup) (all[2], all[4], all[5]) = (Role.Cover, Role.Wide, Role.Point);
             if (defenceHasIt && s == Situation.OffensiveZone) (all[2], all[4], all[5]) = (Role.Cover, Role.Wide, Role.Point);
             if (threeOnThree && Attacking(s)) all = new[] { all[0], Role.Support, Role.Far };
             var n = Math.Max(1, Math.Min(all.Length, skaters));

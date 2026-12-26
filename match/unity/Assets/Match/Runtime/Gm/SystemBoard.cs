@@ -22,7 +22,7 @@ namespace HockeyGM.Game.Gm
         /// <summary>Which part of the game, and where the puck is, for each kind of system: kept while the page is drawn again.</summary>
         private static readonly Dictionary<string, (int Phase, int Board)> Seen = new Dictionary<string, (int, int)>();
 
-        private readonly string _group;
+        private readonly string _group, _forecheck;
         private readonly VisualElement _phases, _rink, _pucks, _jobs;
         private readonly Label _title;
         private readonly List<Label> _men = new List<Label>();
@@ -35,9 +35,10 @@ namespace HockeyGM.Game.Gm
         private bool _running;
         private double _since;
 
-        public SystemBoard(string group)
+        /// <param name="forecheck">How the team forechecks now: an offense shows what they do when the puck is lost.</param>
+        public SystemBoard(string group, string forecheck)
         {
-            _group = group;
+            (_group, _forecheck) = (group, forecheck);
             pickingMode = PickingMode.Ignore;
             AddToClassList("system-board");
             var top = this.Box("system-top");
@@ -54,14 +55,14 @@ namespace HockeyGM.Game.Gm
 
         private SystemsBook.Phase Phase => _show[_phase];
         private SystemsBook.Board Board => Phase.Boards[_board];
-        private SystemsBook.Board? Next => _board + 1 < Phase.Boards.Count ? Phase.Boards[_board + 1] : null;
+        private SystemsBook.Board? Next => _board + 1 < Phase.Boards.Count && !Phase.Boards[_board + 1].Apart ? Phase.Boards[_board + 1] : null;
 
         /// <summary>Show another way to play; the puck stays where it is, so they can be told apart.</summary>
         public void Show(string option, string name)
         {
             if (option == _option) return;
             var was = _show.Count > 0 ? Spots(1) : null;
-            (_option, _show, _title.text) = (option, SystemsBook.Show(_group, option), name);
+            (_option, _show, _title.text) = (option, SystemsBook.Show(_group, option, _forecheck), name);
             var (phase, board) = Seen.TryGetValue(_group, out var s) ? s : (0, 0);
             _phase = Math.Min(phase, _show.Count - 1);
             _board = Math.Min(board, Phase.Boards.Count - 1);
@@ -180,8 +181,8 @@ namespace HockeyGM.Game.Gm
                     if (next.Men.Find(x => x.Tag == m.Tag) is { } then) Arrow(p, To(V(m.At)), To(V(then.At)), To(new Vector2((float)RinkGeometry.GoalLineX * (Phase.To > 0 ? 1 : -1), 0)));
             }
             // The puck, and whoever of theirs has it when it isn't ours.
-            var beside = Phase.Ours ? puck + new Vector2(15, 13) : puck;
-            if (!Phase.Ours)
+            var beside = Board.Ours ? puck + new Vector2(15, 13) : puck;
+            if (!Board.Ours)
             {
                 (p.lineWidth, p.strokeColor, p.lineCap) = (3, Red, LineCap.Round);
                 foreach (var way in new[] { 1, -1 }) Line(p, puck + new Vector2(-10, -10 * way), puck + new Vector2(10, 10 * way));

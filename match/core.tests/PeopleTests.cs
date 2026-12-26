@@ -68,8 +68,8 @@ namespace HockeyGM.Match.Tests
                 if (m.Phase == MatchPhase.Play) play++;
                 m.Step(input);
             }
-            // Everyone has somebody to play nearly all the time (less at five a side: penalties and changes).
-            foreach (var h in had) Assert.True(h > play * 0.6, $"{h} of {play} ticks");
+            // Everyone has somebody to play nearly all the time (less at five a side: penalties, three on three and changes, which take up to half of a game this short).
+            foreach (var h in had) Assert.True(h > play * 0.45, $"{h} of {play} ticks");
         }
 
         [Fact]

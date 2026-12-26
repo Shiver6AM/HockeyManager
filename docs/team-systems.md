@@ -33,6 +33,19 @@ sets how early they stand up and who holds the middle.
 A defenseman with the puck up at the line keeps his job, and a forward goes to the wall for him; one who has gone down low with it is
 covered at the point by a forward.
 
+## Up the ice, and when it's lost
+
+Bringing it up, F1 is wide with it, F2 goes through the middle, F3 trails, D1 follows about 10 m behind and D2 is the last man, 14 m
+or more back. A defenseman who carries it past the red line has a forward stay back for him. When it's lost:
+
+- The man nearest goes at the puck. The last man back doesn't, unless he's 6 m closer than anybody else.
+- With nobody behind him the last man gives ground in front of the carrier, at his speed, until the circles (`TeamAI.BackUp`).
+- Nobody of theirs is left behind the last man (`TeamBrain.StayBack`), and the defensemen go hard as soon as one is closing on them.
+- Defensemen change only with the puck ours or deep in the other end, and turn back if it comes out.
+
+`npm run match -- turnovers match/fixtures` counts what comes of it (`--person` with somebody playing, `--trace` for each one). Clean
+breakaways after a turnover, both teams: 6.5 a game before this and 3.4 after; with a person playing, 14.9 and 4.3 (24 games of each).
+
 ## Our own end
 
 The same whatever the forecheck: one man on the puck, the center helping low, D2 in front of the net, the strong-side winger on the

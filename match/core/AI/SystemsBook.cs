@@ -137,12 +137,31 @@ namespace HockeyGM.Match.AI
             new Page("In front of us", -20, 0, (Hi, -13, 3), (Wall, -12, 10.5), (Net, -9, -8.5), (Sp, -23.5, -5), (Wp, -20, -4)),
         };
 
+        // ---- We bring it up the ice. F1 wide with it, F2 drives the middle, F3 trails; D1 follows well behind the puck, and D2 is the last man back. ----
+
+        private static readonly Page[] Up =
+        {
+            new Page("At our blue line", -6.5, 9, (Net, 1, -8), (Hi, -3, 1.5), (Sp, -15, 4), (Wp, -18.5, -3), (Wall, 1.5, 11)),
+            new Page("At the red line", 0, 10, (Net, 4.5, -5), (Hi, -1, 0.5), (Sp, -9.5, 4), (Wp, -14, -2.5), (Wall, 5, 6)),
+            new Page("At their blue line", 6.5, 10, (Net, 6, 0.5), (Hi, 0.5, -6.5), (Sp, -3.5, 4.5), (Wp, -9.5, -2), (Wall, 5.5, -8)),
+            new Page("Up the middle", 0, 0, (Net, 4, -8.5), (Hi, 3, 8.5), (Sp, -10, 3), (Wp, -14, -3), (Wall, 5, 10)),
+        };
+
+        private static readonly Page[] UpFast =
+        {
+            new Page("At our blue line", -6.5, 9, (Net, 4.5, -6), (Hi, -1.5, 1.5), (Sp, -14.5, 4), (Wp, -18.5, -2), (Wall, 4, 11)),
+            new Page("At the red line", 0, 10, (Net, 6, -2), (Hi, 0.5, -5), (Sp, -9, 3), (Wp, -14, -1.5), (Wall, 6, 6)),
+            new Page("At their blue line", 6.5, 10, (Net, 6.2, 0), (Hi, 2.5, -6.5), (Sp, -2, 2.5), (Wp, -9.5, -1), (Wall, 6, -8)),
+            new Page("Up the middle", 0, 0, (Net, 6, -8.5), (Hi, 5, 8.5), (Sp, -9, 3), (Wp, -14, -2), (Wall, 6, 10)),
+        };
+
         private static Page[]? Pages(Situation s, Tactics t) => s switch
         {
             Situation.Forecheck => t.Forecheck switch { "aggressive" => Hunt, "trap" => Trap, _ => Steady },
             Situation.NeutralDefence => t.Forecheck switch { "aggressive" => HuntMiddle, "trap" => TrapMiddle, _ => SteadyMiddle },
             Situation.OffensiveZone => t.Offense switch { "crash" => Crash, "perimeter" => Perimeter, "rush" => Rush, _ => Cycle },
             Situation.Breakout => Out,
+            Situation.Regroup => t.Offense == "rush" ? UpFast : Up,
             _ => null,
         };
 
@@ -155,7 +174,7 @@ namespace HockeyGM.Match.AI
             double side = strongSide >= 0 ? 1 : -1;
             var (pu, pv) = (f.U(puck), puck.Y * side);
             // How far he goes with the puck between one page and the next: all the way up the ice through the middle, a little in a zone (the defence at the line stays on it).
-            var follow = s == Situation.NeutralDefence ? 1.0 : s != Situation.Breakout && Roles.ForDefence(role) ? 0 : 0.25;
+            var follow = s == Situation.NeutralDefence || s == Situation.Regroup ? 1.0 : s != Situation.Breakout && Roles.ForDefence(role) ? 0 : 0.25;
             double total = 0, u = 0, v = 0;
             foreach (var page in pages)
             {
@@ -196,6 +215,10 @@ namespace HockeyGM.Match.AI
         public sealed class Board
         {
             public string Puck = "";
+            /// <summary>We have it.</summary>
+            public bool Ours;
+            /// <summary>It stands by itself: the puck doesn't come here from the board before.</summary>
+            public bool Apart;
             public Vec2 PuckAt;
             public List<Man> Men = new List<Man>();
         }
@@ -204,8 +227,6 @@ namespace HockeyGM.Match.AI
         public sealed class Phase
         {
             public string Name = "";
-            /// <summary>We have the puck.</summary>
-            public bool Ours;
             /// <summary>Which part of the ice to show: from and to, in metres toward the net attacked.</summary>
             public double From, To;
             public List<Board> Boards = new List<Board>();
@@ -213,18 +234,19 @@ namespace HockeyGM.Match.AI
 
         /// <summary>What a system asks of everybody.</summary>
         /// <param name="group">forecheck, offense, pp or pk, with one of its options as in <see cref="Tactics"/>.</param>
-        public static List<Phase> Show(string group, string option)
+        /// <param name="forecheck">How the team forechecks, for what an offense does when it loses the puck.</param>
+        public static List<Phase> Show(string group, string option, string forecheck = "balanced")
         {
             var t = new Tactics();
             var frame = new AttackFrame(1);
             var phases = new List<Phase>();
             Phase Of(string name, Situation s, bool ours, double from, double to)
             {
-                var phase = new Phase { Name = name, Ours = ours, From = from, To = to };
+                var phase = new Phase { Name = name, From = from, To = to };
                 foreach (var page in Pages(s, t)!)
                 {
                     var puck = new Vec2(page.U, page.V);
-                    var board = new Board { Puck = page.Puck, PuckAt = puck };
+                    var board = new Board { Puck = page.Puck, PuckAt = puck, Ours = ours, Apart = page.Puck == "Up the middle" || page.Puck == "Out in front" };
                     var first = ours ? Role.Carrier : Role.Pressure;
                     var point = s == Situation.OffensiveZone && page.U < Roles.High;
                     var defence = s == Situation.Breakout && page.U < -22 || point;
@@ -232,7 +254,7 @@ namespace HockeyGM.Match.AI
                     foreach (var (role, _, _) in page.Men)
                     {
                         // (When a defenseman has it the winger is on the wall; when a forward has, both defensemen are behind him.)
-                        if (s == Situation.Breakout && role == (defence ? Role.Cover : Role.Wide) || s == Situation.OffensiveZone && role == (point ? Role.Point : Role.Wide)) continue;
+                        if (s == Situation.Breakout && role == (defence ? Role.Cover : Role.Wide) || s == Situation.OffensiveZone && role == (point ? Role.Point : Role.Wide) || s == Situation.Regroup && role == Role.Wide) continue;
                         board.Men.Add(new Man { Tag = point && role == Role.Wide || s == Situation.Breakout && page.U > -19 && role == Role.Support ? "F1" : Tag(role, s, defence), Role = role, At = Spot(role, s, t, frame, puck, 1)!.Value, Job = Job(role, s, group, option, page.Puck), Defence = Roles.ForDefence(role) });
                     }
                     phase.Boards.Add(board);
@@ -243,14 +265,34 @@ namespace HockeyGM.Match.AI
             {
                 case "forecheck":
                     t.Forecheck = option;
-                    phases.Add(Of("They have it in their end", Situation.Forecheck, false, option == "trap" ? -9 : 0, GL + 3.4));
-                    phases.Add(Of("They bring it up the ice", Situation.NeutralDefence, false, -19, 11));
+                    phases.Add(Of("In their end", Situation.Forecheck, false, option == "trap" ? -9 : 0, GL + 3.4));
+                    phases.Add(Of("Through the middle", Situation.NeutralDefence, false, -19, 11));
                     phases.Add(OwnEnd(t, frame));
                     break;
                 case "offense":
                     t.Offense = option;
-                    phases.Add(Of("We have it in their end", Situation.OffensiveZone, true, 5, GL + 3.4));
-                    phases.Add(Of("Getting out of our end", Situation.Breakout, true, -GL - 3.4, 3));
+                    phases.Add(Of("In their end", Situation.OffensiveZone, true, 5, GL + 3.4));
+                    phases.Add(Of("Up the ice", Situation.Regroup, true, -20, 9));
+                    phases.Add(Of("Out of our end", Situation.Breakout, true, -GL - 3.4, 3));
+                    // What everybody does the moment it's lost: from where he is with it to where he has to be without it.
+                    Phase Lost(string name, double from, params (Phase Of, string Puck, string Name)[] steps)
+                    {
+                        var phase = new Phase { Name = name, From = from, To = GL + 3.4 };
+                        foreach (var (of, at, called) in steps)
+                        {
+                            var b = of.Boards.Find(x => x.Puck == at)!;
+                            var board = new Board { Puck = called, PuckAt = b.PuckAt, Ours = b.Ours, Men = b.Men.ConvertAll(m => new Man { Tag = m.Tag, Role = m.Role, At = m.At, Job = m.Job, OnPuck = m.OnPuck, Defence = m.Defence }) };
+                            if (phase.Boards.Count > 0) Trade(phase.Boards[^1], board, true);
+                            phase.Boards.Add(board);
+                        }
+                        return phase;
+                    }
+                    group = "forecheck";
+                    option = t.Forecheck = forecheck;
+                    var theirs = Of("", Situation.Forecheck, false, 0, 0);
+                    var middle = Of("", Situation.NeutralDefence, false, 0, 0);
+                    phases.Add(Lost("Lost in their end", -13, (phases[0], "In the corner", "We have it"), (theirs, "In the corner", "Lost"), (theirs, "On its way out", "They bring it out"), (middle, "At the red line", "Up the ice")));
+                    phases.Add(Lost("Lost on the rush", -20, (phases[1], "At their blue line", "We have it"), (middle, "At their blue line", "Lost"), (middle, "At the red line", "They come back"), (middle, "At our blue line", "At our line")));
                     break;
                 case "pp":
                 case "pk":
@@ -274,7 +316,7 @@ namespace HockeyGM.Match.AI
         /// </summary>
         private static Phase OwnEnd(Tactics t, AttackFrame f)
         {
-            var phase = new Phase { Name = "They have it in our end", From = -GL - 3.4, To = -5 };
+            var phase = new Phase { Name = "In our end", From = -GL - 3.4, To = -5 };
             foreach (var (name, u, v) in new[] { ("In the corner", -25.5, 9.5), ("Behind our net", -28.5, 1), ("Up the wall", -18.5, 11.5), ("At the point", -10, 8) })
             {
                 var puck = new Vec2(u, v);
@@ -298,12 +340,12 @@ namespace HockeyGM.Match.AI
         private static Phase Special(string group, string option, AttackFrame f)
         {
             var ours = group == "pp";
-            var phase = new Phase { Name = ours ? "Set up in their end" : "They're set up in our end", Ours = ours, From = ours ? 5 : -GL - 3.4, To = ours ? GL + 3.4 : -5 };
+            var phase = new Phase { Name = ours ? "Set up in their end" : "They're set up in our end", From = ours ? 5 : -GL - 3.4, To = ours ? GL + 3.4 : -5 };
             double s = ours ? 1 : -1;
             foreach (var (name, u, v) in new[] { ("At the point", BL + 2.5, 0.5), ("On the strong side", GL - 9, 10), ("Down low", GL - 1.5, 7), ("On the weak side", GL - 8.5, -9) })
             {
                 var puck = new Vec2(u * s, v);
-                var board = new Board { Puck = name, PuckAt = puck };
+                var board = new Board { Puck = name, PuckAt = puck, Ours = ours };
                 if (ours)
                 {
                     // The man nearest the puck has it.
@@ -330,15 +372,19 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>When the puck goes over to the other side two men trade jobs, they don't trade places: whoever is nearer takes it.</summary>
-        private static void Trade(Board before, Board now)
+        /// <param name="presses">The man on the puck stays on it: he's the one who lost it.</param>
+        private static void Trade(Board before, Board now, bool presses = false)
         {
-            foreach (var kind in new[] { "F", "D" })
+            double Far(Man m, string tag) => before.Men.Find(x => x.Tag == tag) is { } was ? Vec2.Distance(was.At, m.At) : 0;
+            for (var again = true; again;)
             {
-                var men = now.Men.FindAll(m => m.Tag.StartsWith(kind, StringComparison.Ordinal));
-                if (men.Count != 2) continue;
-                double Far(Man m, string tag) => Vec2.Distance(before.Men.Find(x => x.Tag == tag)!.At, m.At);
-                var (a, b) = (men[0].Tag, men[1].Tag);
-                if (Math.Max(Far(men[0], b), Far(men[1], a)) < Math.Max(Far(men[0], a), Far(men[1], b))) (men[0].Tag, men[1].Tag) = (b, a);
+                again = false;
+                foreach (var a in now.Men)
+                foreach (var b in now.Men)
+                {
+                    if (a == b || presses && (a.OnPuck || b.OnPuck) || a.Defence != b.Defence || a.Tag.Length != 2 || Math.Max(Far(a, b.Tag), Far(b, a.Tag)) >= Math.Max(Far(a, a.Tag), Far(b, b.Tag)) - 0.1) continue;
+                    (a.Tag, b.Tag, again) = (b.Tag, a.Tag, true);
+                }
             }
             now.Men.Sort((x, y) => (x.Defence, x.Tag).CompareTo((y.Defence, y.Tag)));
         }
@@ -396,6 +442,15 @@ namespace HockeyGM.Match.AI
                     Role.High => "Takes the middle, and any pass across.",
                     Role.StrongD => option == "trap" ? "The middle of the line, over toward the puck." : option == "aggressive" ? "Stands up to him early, at the line if he can." : "Keeps close in front of him, and meets him at our blue line.",
                     _ => option == "trap" ? "Deep in the middle, for whatever gets past or gets shot in." : "Holds the middle behind his partner.",
+                };
+            if (s == Situation.Regroup)
+                return r switch
+                {
+                    Role.Carrier => "Wide with speed, so the defenseman has to come over to him.",
+                    Role.Far => puck == "At their blue line" ? "Drives the middle for the far post, and takes a defender with him." : "Up the far side, level with the puck, then in to the middle.",
+                    Role.Support => option == "rush" ? "The late man, close behind: first pass if they back in." : "Trails the play. If it's lost he's the first forward back.",
+                    Role.Point => "Follows well behind the puck: there for a pass back, and in front of them if it's lost.",
+                    _ => "The last man back, in the middle. Nobody gets behind him.",
                 };
             if (s == Situation.Breakout)
                 return r switch
