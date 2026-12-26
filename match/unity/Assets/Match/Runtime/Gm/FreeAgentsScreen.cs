@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HockeyGM.Match.View;
 using HockeyGM.Season;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,22 +18,22 @@ namespace HockeyGM.Game.Gm
         public OwnDealsPage? Own;
     }
 
-    /// <summary>Who can be signed and what it takes: the market, restricted free agents, waivers, and the player's own before they get there.</summary>
-    public sealed class FreeAgentsScreen : ManPage<MarketData>
+    /// <summary>
+    /// Who can be signed and what it takes: the market, restricted free agents, waivers, and the player's own before they get there. The website's
+    /// free agents, waiver wire and re-signing pages, each a table as wide as the page with what can be done in the row.
+    /// </summary>
+    public sealed class FreeAgentsScreen : MovesPage<MarketData>
     {
-        public static readonly string[] Views = { "Overview", "Ratings", "Size and traits", "Restricted", "Waivers", "Your own" };
-        private const int Restricted = 3, Wire = 4, Own = 5;
+        public static readonly string[] Views = { "Overview", "Ratings", "Size and traits", "Signed", "Restricted", "Waivers", "Your own" };
+        private const int Done = 3, Restricted = 4, Wire = 5, Own = 6;
         private static int _view;
         /// <summary>The stage of the summer it was last opened in: a new one opens on what it's about.</summary>
         private static string? _stage;
-        private static readonly string[] Positions = { "All", "Forwards", "C", "Wing", "D", "G" };
 
-        /// <summary>Who's shown: the market, or those who have signed.</summary>
-        private static int _show, _pos;
-        private static double _overall, _oldest = 99, _asks = 1e9;
-        private static int _grade, _years, _only;
-
-        private readonly OfferForm _offer = new OfferForm();
+        // Who's shown. Before free agency opens, that's first of all those on their way to it.
+        private static bool _unsigned, _leaving, _oursToo, _keen;
+        private static string _pos = "", _type = "", _health = "";
+        private static Span _age = new Span(), _overall = new Span(), _grade = new Span(), _years = new Span(), _asks = new Span(), _points = new Span(), _games = new Span();
 
         public FreeAgentsScreen(string? stage = "")
         {
@@ -47,13 +46,11 @@ namespace HockeyGM.Game.Gm
         public override string Tab => "Free agents";
         public override bool Turns => true;
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
-        public override string Press => Aside ? "Select" : _view switch
-        {
-            Wire => "Claim him", < Restricted when _show == 1 || Data?.Market is { Bidding: false, Signing: false } => "His page", Own when Data?.Own is { Deciding: false } => "Make an offer", Own => "Decide", _ => "Make an offer",
-        };
-        public override string? Option => _view switch { < Restricted => "Filter", Own when Data?.Own is { Deciding: true } o && o.Players.Any(Undone) => "Qualify them all", _ => null };
+        public override string Press => "His page";
+        public override string? Option => _view == Own && Undone.Count > 0 ? "Qualify them all" : null;
 
-        private static bool Undone(OwnDealRow r) => r is { Status: "RFA", Qualified: false, LettingGo: false, Agreed: null };
+        /// <summary>Restricted, and nothing settled about them.</summary>
+        private List<OwnDealRow> Undone => Data?.Own is { Deciding: true } o ? o.Players.Where(r => r is { Status: "RFA", Qualified: false, LettingGo: false, Agreed: null }).ToList() : new List<OwnDealRow>();
 
         protected override async Task<MarketData> Read(ILeague league)
         {
@@ -72,15 +69,13 @@ namespace HockeyGM.Game.Gm
         {
             if (view == _view) return;
             var asked = Asked(view);
-            (_view, At, Scroll) = (view, null, Vector2.zero);
-            _offer.Forget();
+            (_view, At, Scroll, Open) = (view, null, Vector2.zero, "");
+            Offer.Forget();
             if (asked) Frame.Reframe();
             else Frame.Again();
         }
 
         private bool Asked(int view) => Data != null && view switch { Restricted => Data.Restricted != null, Wire => Data.Wire != null, Own => Data.Own != null, _ => Data.Market != null };
-
-        protected override void Chosen() => _offer.Forget();
 
         public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts
         {
@@ -89,7 +84,8 @@ namespace HockeyGM.Game.Gm
                 var r = Data.Room;
                 if (r.Days > 0) yield return ($"Day {Words.N(r.Day)}", $"of {Words.N(r.Days)}", false);
                 yield return (Words.Money(r.Room), "cap room", r.Room < 0);
-                if (r.Offers > 0) yield return (Words.Money(r.Offered), "in offers out", r.Offered > r.Room);
+                yield return (Words.Money(r.Payroll), "payroll", false);
+                if (r.Offers > 0) yield return (Words.Some(r.Offers, "offer"), $"out, {Words.Money(r.Offered)}", r.Offered > r.Room);
                 if (_view == Wire && Data.Wire != null) yield return (Words.Place(Data.Wire.Place), "in line to claim", false);
                 yield return ($"{r.Healthy} of {r.HealthyMost}", "healthy", r.Healthy > r.HealthyMost);
                 yield return ($"{r.Contracts} of {r.ContractsMost}", "contracts", r.Contracts >= r.ContractsMost);
@@ -98,75 +94,155 @@ namespace HockeyGM.Game.Gm
 
         internal override void Draw(VisualElement into)
         {
-            var (sheet, _) = Sheets(into);
+            Fresh();
+            var sheet = into.Box("two-sheets").Box("roster");
             var bar = sheet.Views(Views, _view, Show);
             if (!Asked(_view)) return; // (still being asked for)
-            if (_view < Restricted) bar.Text(Counted(), "bar-words soft");
             if (Option != null) bar.Option(Option, Opt);
-            var list = Listing(sheet);
-            if (_view == Restricted) RestrictedMen(list);
-            else if (_view == Wire) OnWaivers(list);
-            else if (_view == Own) Ours(list);
-            else if (_show == 1) Signed(list);
-            else Market(list);
-            Keep();
+            if (_view == Restricted) RestrictedMen(sheet);
+            else if (_view == Wire) OnWaivers(sheet);
+            else if (_view == Own) Ours(sheet);
+            else if (_view == Done) Signed(sheet);
+            else Market(sheet);
+            Settle();
         }
 
         public override void Opt()
         {
-            if (_view < Restricted) Filter();
-            else if (Option != null)
+            if (Option != null) Frame.Do(Frame.League.QualifyEveryone(true));
+        }
+
+        // ------------------------------------------------------------------ what the tables share
+
+        private static Column<T> Interest<T>(Func<T, DealTerms?> of) => new Column<T>
+        {
+            Title = "In you", Help = "How much he'd like to play for you", Width = 84, Left = true, By = r => of(r)?.InterestScore ?? Cells.None,
+            Draw = (cell, r) =>
             {
-                var n = Data.Own!.Players.Count(Undone);
-                Frame.Sure($"Qualify {(n == 1 ? "him" : $"all {n}")}?", "A qualifying offer is for one year. It keeps your right to match whatever another team offers him. If you make none, he's free to sign anywhere.", "Qualify", () => Frame.Do(Frame.League.QualifyEveryone(true)));
-            }
+                if (of(r) is not { } t) return;
+                cell.Add(new Label(ManSheet.Feeling(t.Interest)) { tooltip = string.Join("\n", t.Reasons.Select(x => $"{(x.Good ? "+" : "−")} {x.Why}")) }, "cell-text strong " + ManSheet.OfInterest(t.InterestScore));
+            },
+        };
+
+        private static Column<T> Asks<T>(Func<T, DealTerms?> of) => Cells.Number<T>("Asks", "What he asks you for, a year", r => of(r)?.AskSalary ?? 0, r => of(r) is { } t ? Words.Money(t.AskSalary) : "–", 78, style: "strong");
+        private static Column<T> Term<T>(Func<T, DealTerms?> of) => Cells.Number<T>("Yrs", "How many seasons he asks for", r => of(r)?.AskYears ?? 0, r => of(r) is { } t ? Words.N(t.AskYears) : "–", 38);
+
+        private static string Short(DealInfo d) => $"{Words.Money(d.Salary)} × {Words.N(d.Years)}";
+
+        private string? Full => Data.Room.Contracts >= Data.Room.ContractsMost ? $"You have {Data.Room.ContractsMost} contracts, which is as many as there may be. Release somebody first." : null;
+
+        /// <summary>A new deal for one of the player's own: he answers at once, or in the summer tomorrow.</summary>
+        private Task Extend(string id, OfferForm f)
+        {
+            var asked = Frame.League.OfferExtension(id, f.Salary, f.Years, f.TwoWay);
+            Frame.Do(asked, () =>
+            {
+                if (f.Answered(Frame, asked.Result)) Open = "";
+            });
+            return asked;
         }
 
         // ------------------------------------------------------------------ the market
 
-        /// <summary>Before it opens, those on their way are in it too.</summary>
-        private List<FreeAgentRow> All => Data.Market!.Coming.Concat(Data.Market.Players).ToList();
+        /// <summary>Those on their way to the market, until it opens, or those on it.</summary>
+        private bool Pending => Data.Market!.Coming.Count > 0 && !_unsigned;
 
         private bool Fits(FreeAgentRow r)
         {
             var p = r.Player;
-            return (_pos switch { 0 => true, 1 => p.Pos is not ("D" or "G"), 2 => p.Pos == "C", 3 => p.Pos is "LW" or "RW", 4 => p.Pos == "D", _ => p.Pos == "G" })
-                && p.Overall >= _overall && p.Age <= _oldest && r.Terms.AskSalary <= _asks && (_grade == 0 || Grades.IndexOf(p.Grade) <= _grade) && (_years == 0 || r.Terms.AskYears <= _years)
-                && _only switch { 1 => r.Mine != null, 2 => r.Terms.InterestScore >= 50, 3 => p.Injury == null, _ => true };
+            if (Pending && (_leaving && !r.LettingGo || !_oursToo && r.Ours)) return false;
+            return FilterBar.At(_pos, p.Pos) && (_type == "" || p.Archetype == _type) && _age.Has(p.Age) && _overall.Has(p.Overall) && _grade.Has(TargetAsk.Grades.ToList().IndexOf(p.Grade))
+                && _years.Has(r.Terms.AskYears) && _asks.Has(r.Terms.AskSalary) && _points.Has(p.Skater?.P ?? 0) && _games.Has(p.Skater?.Gp ?? p.GoalieStats?.Gp ?? 0)
+                && (_health == "" || _health == "injured" == (p.Injury != null)) && (!_keen || r.Terms.InterestScore >= 50);
         }
 
-        private static readonly List<string> Grades = new List<string> { "A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F" };
-
-        private string Counted()
+        private void Filters(VisualElement list, List<FreeAgentRow> all)
         {
-            var (all, fit) = (All.Count, All.Count(Fits));
-            return _show == 1 ? $"{Data.Market!.Signed.Count} have signed" : fit == all ? $"{all} players" : $"{fit} of {all} players";
+            var m = Data.Market!;
+            var bar = new FilterBar(Frame, Filtered);
+            bar.One("Position", FilterBar.Positions, _pos, v => _pos = v);
+            bar.One("Type", new[] { ("All", "") }.Concat(all.Select(r => r.Player.Archetype).Distinct().OrderBy(x => x, StringComparer.Ordinal).Select(x => (x, x))).ToList(), _type, v => _type = v);
+            bar.Range("Age", _age, 17, 45);
+            bar.Range("Overall", _overall, 40, 95);
+            bar.Range("Potential", _grade, 0, TargetAsk.Grades.Count - 1, 1, FilterBar.Grade);
+            bar.One("Health", FilterBar.Healths, _health, v => _health = v);
+            bar.Range("Years wanted", _years, 1, 8);
+            bar.Range("Asks", _asks, 0, 16_000_000, 250_000, Words.Money);
+            bar.Range("Points", _points, 0, 120);
+            bar.Range("Games", _games, 0, 84);
+            bar.Toggle("Interested in us", _keen, v => _keen = v);
+            if (Pending)
+            {
+                bar.Toggle("Only those being let go", _leaving, v => _leaving = v);
+                bar.Toggle("Include my own", _oursToo, v => _oursToo = v);
+            }
+            bar.Clear(() =>
+            {
+                (_pos, _type, _health, _keen, _leaving, _oursToo) = ("", "", "", false, false, false);
+                (_age, _overall, _grade, _years, _asks, _points, _games) = (new Span(), new Span(), new Span(), new Span(), new Span(), new Span(), new Span());
+            });
+            list.Add(bar);
         }
 
         private void Market(VisualElement list)
         {
             var m = Data.Market!;
-            var open = m.Bidding || m.Signing;
-            if (!open) list.Text(m.Coming.Count > 0 ? "Nobody can be signed yet. These are the men whose deals are up, and what their teams mean to do." : "Nobody can be signed just now.", "deal-asked");
-            var rows = All.Where(Fits).ToList();
-            var mine = rows.Where(r => r.Mine != null).ToList();
+            var r = Data.Room;
+            if (m.Coming.Count > 0)
+            {
+                // (Two lists of the website's, one above the other there: here one press goes from one to the other.)
+                var which = list.Box("moves-which");
+                void Which(string words, bool unsigned) => which.Press(words, () =>
+                {
+                    (_unsigned, Scroll) = (unsigned, Vector2.zero);
+                    Frame.Reframe();
+                }, "segment" + (_unsigned == unsigned ? " on" : ""));
+                var away = m.Coming.Count(x => x.LettingGo && !x.Ours);
+                Which($"Pending free agents ({m.Coming.Count(x => !x.Ours)})", false);
+                Which($"Available ({m.Players.Count})", true);
+                which.Text(Pending ? $"Not re-signed yet. Their teams have until free agency opens{(away > 0 ? $"; {away} are expected to hit the market" : "")}." : "Free agency opens after the re-signing week.", "moves-soft");
+            }
+            else
+                list.Text(m.Bidding ? "Offers are sealed. He listens for a few days after his first one, then takes the best he has. You can change yours or take it back until then. If none is good enough he comes back a little cheaper."
+                    : m.Signing ? "He answers at once, and signs on the spot if he says yes." : "Nobody can be signed just now.", "deal-asked");
+            if (m.Bidding && r.Offered > r.Room) list.Text("Your offers add up to more than your cap room. That's allowed, but once some are taken, those you can't afford any more are dropped.", "deal-asked warn");
+            var all = Pending ? m.Coming : m.Players;
+            Filters(list, all);
+            var rows = all.Where(Fits).ToList();
+            var mine = rows.Where(x => x.Mine != null).ToList();
             // (Those with an offer of yours in are over the others.)
-            if (mine.Count > 0) Men(list, "market", mine, r => r.Player, g => Columns(g, m), "OVR", "Your offers", marked: _ => true);
-            Men(list, "market", rows.Where(r => r.Mine == null).ToList(), r => r.Player, g => Columns(g, m), "OVR", mine.Count > 0 ? "Everybody else" : null);
+            Action<FreeAgentRow, VisualElement>? form = m.Bidding || m.Signing ? Bid : null;
+            if (mine.Count > 0) Men(list, "market", mine, x => x.Player, g => Columns(g, m, true), $"Your offers ({mine.Count})", marked: _ => true, below: form);
+            var rest = rows.Where(x => x.Mine == null).ToList();
+            Men(list, "market", rest, x => x.Player, g => Columns(g, m, mine.Count > 0), $"{(Pending ? "Pending" : "Available")} ({rows.Count}{(rows.Count == all.Count ? "" : $" of {all.Count}")})", below: form);
             if (rows.Count == 0) list.Text("Nobody like that.", "dim");
         }
 
-        private List<Column<FreeAgentRow>> Columns(bool goalies, FreeAgentsPage m)
+        private List<Column<FreeAgentRow>> Columns(bool goalies, FreeAgentsPage m, bool offered)
         {
             PlayerInfo Of(FreeAgentRow r) => r.Player;
-            var c = ManSheet.Him<FreeAgentRow>(Of);
+            var c = new List<Column<FreeAgentRow>> { Cells.Name<FreeAgentRow>(Of, 196) };
             if (_view == 0)
             {
-                c.Add(ManSheet.Style<FreeAgentRow>(Of, 4));
-                c.AddRange(ManSheet.Stats<FreeAgentRow>(Of, goalies).Take(m.Coming.Count > 0 ? 4 : 5));
+                c.Add(Cells.Traits<FreeAgentRow>(Of));
+                if (Pending) c.Add(Cells.Team<FreeAgentRow>("Team", r => r.Player.Team, 150, "Nobody"));
+                if (m.Bidding)
+                    c.Add(new Column<FreeAgentRow>
+                    {
+                        Title = "Offers", Help = "Teams with an offer in. He listens for a few days after the first, then decides", Width = 160, Left = true, By = r => -(r.DecidesIn ?? 99), Text = Standing,
+                        Class = r => r.DecidesIn is <= 0 ? "hot-1" : r.DecidesIn is <= 1 ? "hot-2" : r.DecidesIn == null ? "soft" : "",
+                    });
             }
-            else if (_view == 1) c.AddRange(ManSheet.Ratings<FreeAgentRow>(Of, goalies, 62));
-            else
+            c.AddRange(new[] { Cells.Pos<FreeAgentRow>(Of), Cells.Age<FreeAgentRow>(Of) });
+            c[^2].Width = 72;
+            if (_view == 0 && !Pending)
+            {
+                c.Add(Cells.Number<FreeAgentRow>("Ht", "Height", r => r.Player.Height, r => Words.Height(r.Player.Height), 54, 5));
+                c.Add(Cells.Number<FreeAgentRow>("Wt", "Weight, in pounds", r => r.Player.Weight, width: 48, spare: 5));
+            }
+            c.AddRange(new[] { Cells.Overall<FreeAgentRow>(Of), Cells.Potential<FreeAgentRow>(Of) });
+            if (_view == 1) c.AddRange(ManSheet.Ratings<FreeAgentRow>(Of, goalies, 62));
+            else if (_view == 2)
             {
                 c.Add(Cells.Number<FreeAgentRow>("Height", "", r => r.Player.Height, r => Words.Height(r.Player.Height), 64));
                 c.Add(Cells.Number<FreeAgentRow>("Weight", "In pounds", r => r.Player.Weight, width: 66));
@@ -174,37 +250,82 @@ namespace HockeyGM.Game.Gm
                 c.Add(ManSheet.Style<FreeAgentRow>(Of));
                 c.Add(Cells.Traits<FreeAgentRow>(Of));
                 c.Add(Cells.Written<FreeAgentRow>("Coaching", "How well he takes to being coached", r => r.Player.Coachability, 120));
-                c.Add(Cells.Number<FreeAgentRow>("Career", "Games he has played in the league", r => r.CareerGames, width: 66));
+                c.Add(Career());
             }
-            c.Add(Cells.Number<FreeAgentRow>("Asks", "What he asks you for, a year", r => r.Terms.AskSalary, r => Words.Money(r.Terms.AskSalary), 80, style: "strong"));
-            c.Add(Cells.Number<FreeAgentRow>("Yrs", "How many seasons he asks for", r => r.Terms.AskYears, width: 38));
-            if (_view != 0) return c;
-            c.Add(Interest<FreeAgentRow>(r => r.Terms));
-            if (m.Bidding)
+            else
             {
-                c.Add(Cells.Number<FreeAgentRow>("Offers", "Teams with an offer in", r => r.Offers, r => r.Offers == 0 ? "–" : Words.N(r.Offers), 54));
-                c.Add(new Column<FreeAgentRow>
+                c.Add(ManSheet.Style<FreeAgentRow>(Of, Pending ? 4 : 0));
+                if (!Pending) c.Add(Cells.Written<FreeAgentRow>("Nat", "Where he's from", r => r.Player.Nationality, 50, 7));
+            }
+            if (_view == 0 && Pending) c.Add(Cells.Written<FreeAgentRow>("Status", "What he is when his deal ends", r => r.Status, 62));
+            c.AddRange(new[] { Asks<FreeAgentRow>(r => r.Terms), Term<FreeAgentRow>(r => r.Terms) });
+            if (_view == 0)
+            {
+                c.Add(Interest<FreeAgentRow>(r => r.Terms));
+                c.AddRange(ManSheet.Stats<FreeAgentRow>(Of, goalies).Take(Pending ? 4 : 5));
+                if (!Pending)
                 {
-                    Title = "Decides", Help = "He listens for a few days after his first offer", Width = 76, By = r => -(r.DecidesIn ?? 99), Text = r => r.DecidesIn is double d ? Due(d) : r.Holdouts > 0 ? "Said no" : "–",
-                    Class = r => r.DecidesIn is <= 1 ? "hot-2" : "",
-                });
+                    c.Add(Career(6));
+                    c.Add(Cells.Written<FreeAgentRow>("Wants", "How long he wants it to be", r => r.Terms.Term, 150, 9));
+                }
+                else c.Add(Cells.Written<FreeAgentRow>("Outlook", "What his team means to do", Outlook, 190));
             }
-            else if (m.Coming.Count > 0)
-            {
-                c.Add(Cells.Team<FreeAgentRow>("With", r => r.Player.Team, 154, "Nobody"));
-                c.Add(Cells.Written<FreeAgentRow>("Then", "What he is when his deal ends, and what his team means to do", After, 110));
-            }
+            if (offered) c.Add(Cells.Written<FreeAgentRow>("Yours", "Your offer, a year and for how long", r => r.Mine == null ? "" : Short(r.Mine), 104, style: "strong"));
+            if (m.Bidding || m.Signing || Pending && _oursToo) c.Add(Rows.Acts<FreeAgentRow>(offered ? 164 : 82, r => Does(r, m)));
             return c;
         }
 
-        private static string After(FreeAgentRow r) => r.Status == "" ? "Free now" : r.LettingGo ? "Being let go" : r.Qualified ? "Qualified" : r.Status == "RFA" ? "Restricted" : "Free to go";
+        private static Column<FreeAgentRow> Career(int spare = 0) => Cells.Number<FreeAgentRow>("Career", "Games he has played in the league", r => r.CareerGames, width: 62, spare: spare);
 
-        private static Column<T> Interest<T>(Func<T, DealTerms> of) => new Column<T>
+        private static string Standing(FreeAgentRow r) => r.DecidesIn is double d ? $"{Words.Some(r.Offers, "offer")}, {(d <= 0 ? "decides today" : $"decides in {Words.N(d)}d")}" : r.Holdouts > 0 ? "Back on the market" : "No offers yet";
+
+        private static string Outlook(FreeAgentRow r) => r.Ours ? "Yours to decide" : r.LettingGo ? "Expected to be free" : r.Qualified ? "Qualified" : "Undecided";
+
+        private IEnumerable<RowAct> Does(FreeAgentRow r, FreeAgentsPage m)
         {
-            Title = "In you", Help = "How much he'd like to play for you", Width = 88, Left = true, By = r => of(r).InterestScore, Text = r => ManSheet.Feeling(of(r).Interest), Class = r => ManSheet.OfInterest(of(r).InterestScore),
-        };
+            var id = r.Player.Id;
+            if (Pending)
+            {
+                if (r.Ours) yield return Act("Decide", () => Show(Own), "He's one of yours: go to him under Your own");
+            }
+            else if (m.Signing) yield return Act("Offer", () => Under(id), "Offer him a deal: he answers at once", why: r.Terms.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
+            else if (r.Mine == null) yield return Act("Offer", () => Under(id), "Make him a sealed offer");
+            else
+            {
+                yield return Act("Change", () => Under(id), "Change what you've offered him");
+                yield return Act("Withdraw", () => Frame.Do(Frame.League.WithdrawBid(id), () =>
+                {
+                    if (Open == id) Open = "";
+                    Offer.Forget();
+                }), "Take your offer back", harsh: true);
+            }
+        }
 
-        private static string Due(double d) => d <= 0 ? "Today" : d <= 1 ? "Tomorrow" : $"{Words.N(d)} days";
+        private void Bid(FreeAgentRow r, VisualElement into)
+        {
+            var (m, t, id) = (Data.Market!, r.Terms, r.Player.Id);
+            Offer.For(id, t, r.Mine);
+            Offer.Under(into, new OfferTo
+            {
+                Terms = t, Sealed = m.Bidding, Counts = !m.Bidding, Make = m.Bidding ? r.Mine == null ? "Make the offer" : "Change it to" : "Offer", Room = Data.Room.Room, Blocked = Full, Close = () => Under(id),
+                Says = f =>
+                {
+                    var after = $"Cap room after: {Words.Money(Data.Room.Room - f.Salary)}.";
+                    if (!m.Bidding) return after;
+                    var others = r.Offers - (r.Mine != null ? 1 : 0);
+                    return $"{(others == 0 ? "Nobody else has made him an offer." : $"{Words.Some(others, "other team is", "other teams are")} in on him.")} {(r.Holdouts > 0 && r.DecidesIn == null ? "He turned down everybody before. " : "")}{after}";
+                },
+                Act = f =>
+                {
+                    var asked = Frame.League.OfferFreeAgent(id, f.Salary, f.Years, f.TwoWay);
+                    Frame.Do(asked, () =>
+                    {
+                        if (f.Answered(Frame, asked.Result)) Open = "";
+                    });
+                    return asked;
+                },
+            });
+        }
 
         private void Signed(VisualElement list)
         {
@@ -222,42 +343,18 @@ namespace HockeyGM.Game.Gm
                     Cells.Number<(double Day, PlayerRef Player, TeamInfo Team, DealInfo Deal, double Bidders)>("Offers", "Teams that had an offer in", r => r.Bidders, width: 80),
                     Cells.Number<(double Day, PlayerRef Player, TeamInfo Team, DealInfo Deal, double Bidders)>("Day", "The day of free agency he signed", r => r.Day, width: 70),
                 }, m.Signed, r => r.Player.Id, (r, _) => Frame.OpenPlayer(r.Player.Id, m.Signed.Select(x => x.Player.Id).ToList()), marked: r => r.Team.Id == Frame.Overview?.MyTeam?.Id);
-                table.Lead();
-                list.Add(table);
+                Listed(list, table, r => r.Player.Id);
             }
             if (m.Refused.Count == 0) return;
             list.Text("Turned down every offer", "side-title in spaced");
-            foreach (var r in m.Refused)
-                list.Box("in").Said(r.Player.Name, $"Day {Words.N(r.Day)}, {Words.Some(r.Bidders, "offer")}{(r.Mine ? ", one of them yours" : "")}{(r.Since ? ". He has signed since" : "")}");
-        }
-
-        private void Filter()
-        {
-            var panel = Frame.OpenAsk("Who to show");
-            void Pick<TV>(string label, (string Words, TV To)[] options, TV now, Action<TV> set) => panel.Pick(label, options.Select(o => o.Words).ToArray(), Math.Max(0, Array.FindIndex(options, o => Equals(o.To, now))), i =>
+            Listed(list, new DataTable<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>("refused", new List<Column<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>>
             {
-                set(options[i].To);
-                (At, Scroll) = (null, Vector2.zero);
-                Frame.Reframe();
-            });
-            panel.AddToClassList("wide");
-            Pick("Show", new[] { ("Who can be had", 0), ("Who has signed", 1) }, _show, v => _show = v);
-            Pick("Position", Positions.Select((p, i) => (p, i)).ToArray(), _pos, v => _pos = v);
-            Pick("Overall", new[] { ("Any", 0d), ("65 up", 65d), ("70 up", 70d), ("75 up", 75d), ("80 up", 80d) }, _overall, v => _overall = v);
-            Pick("Potential", new[] { ("Any", 0), ("A- or better", 2), ("B- or better", 5), ("C- or better", 8) }, _grade, v => _grade = v);
-            Pick("Age", new[] { ("Any", 99d), ("24 or less", 24d), ("28 or less", 28d), ("32 or less", 32d) }, _oldest, v => _oldest = v);
-            Pick("Asks", new[] { ("Any", 1e9), ("$1M or less", 1e6), ("$3M or less", 3e6), ("$6M or less", 6e6) }, _asks, v => _asks = v);
-            Pick("Years", new[] { ("Any", 0), ("1", 1), ("Up to 2", 2), ("Up to 4", 4) }, _years, v => _years = v);
-            Pick("Only", new[] { ("Everybody", 0), ("Your offers", 1), ("Who'd like it here", 2), ("Healthy", 3) }, _only, v => _only = v);
-            var foot = panel.Box("ask-foot");
-            foot.Press("Everybody", () =>
-            {
-                (_show, _pos, _overall, _oldest, _asks, _grade, _years, _only, At) = (0, 0, 0, 99, 1e9, 0, 0, 0, null);
-                Frame.Shut();
-                Frame.Reframe();
-            }, "solid");
-            foot.Press("Done", () => Frame.Shut(), "solid first");
-            Frame.LandOn("");
+                new Column<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)> { Title = "Name", Width = 230, Left = true, ByName = r => r.Player.LastName, Text = r => r.Player.Name, Class = _ => "strong" },
+                Cells.Written<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>("Pos", "", r => r.Player.Pos, 60),
+                Cells.Written<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>("", "", r => string.Join(", ", new[] { r.Mine ? "one was yours" : "", r.Since ? "has signed since" : "" }.Where(x => x != "")), 390),
+                Cells.Number<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>("Offers", "Offers he turned down", r => r.Bidders, width: 80),
+                Cells.Number<(double Day, PlayerRef Player, int Bidders, bool Mine, bool Since)>("Day", "The day of free agency he did", r => r.Day, width: 70),
+            }, m.Refused, r => r.Player.Id, (r, _) => Frame.OpenPlayer(r.Player.Id, m.Refused.Select(x => x.Player.Id).ToList()), marked: r => r.Mine), r => r.Player.Id);
         }
 
         // ------------------------------------------------------------------ restricted
@@ -265,101 +362,92 @@ namespace HockeyGM.Game.Gm
         private void RestrictedMen(VisualElement list)
         {
             var r = Data.Restricted!;
-            if (!r.Known)
-            {
-                list.Text("A restricted free agent's team can match what anybody offers him, if it has made him a qualifying offer. They're known when free agency opens. Until then, your own are under Your own.", "dim wrap");
-                Costs(list);
-                return;
-            }
+            list.Text(r.Known ? $"His team can match whatever another offers him. During free agency an offer sheet can be sent to another team's; if yours signs one, you match it or take the picks. You can walk away from an award of {Words.Money(r.WalkAway)} or more in training camp."
+                : "A restricted free agent's team can match what anybody offers him, if it has made him a qualifying offer. They're known when free agency opens. Until then, your own are under Your own.", "deal-asked");
+            var costs = r.Costs.Select(c => $"{(c.To == null ? $"{Words.Money(c.From)} up" : c.From == 0 ? $"under {Words.Money(c.To.Value)}" : Words.Money(c.From))}: {char.ToLowerInvariant(c.Picks[0])}{c.Picks.Substring(1)}{(c.Have ? "" : " (not all yours)")}");
+            list.Text($"An offer sheet that isn't matched costs your own picks, by the salary. {Words.First(string.Join("; ", costs))}.", "deal-asked");
+            if (!r.Known) return;
+            PlayerInfo Of(RestrictedRow x) => x.Player;
             List<Column<RestrictedRow>> C(bool goalies, bool ours)
             {
-                PlayerInfo Of(RestrictedRow x) => x.Player;
                 var c = ManSheet.Him<RestrictedRow>(Of);
-                if (!ours) c.Add(Cells.Team<RestrictedRow>("Team", x => x.Team, 154));
-                c.AddRange(ManSheet.Stats<RestrictedRow>(Of, goalies).Take(4));
+                if (!ours) c.Insert(1, Cells.Team<RestrictedRow>("Team", x => x.Team, 150));
+                c.AddRange(ManSheet.Stats<RestrictedRow>(Of, goalies, 2).Take(4));
                 c.Add(Cells.Salary<RestrictedRow>(Of, 3));
-                c.Add(Cells.Number<RestrictedRow>("Qualified", "His qualifying offer, for a year", x => x.Qualified, x => Words.Money(x.Qualified), 80));
-                c.Add(Cells.Number<RestrictedRow>("Asks", "What he asks you for, a year", x => x.Terms?.AskSalary ?? 0, x => x.Terms == null ? "–" : Words.Money(x.Terms.AskSalary), 80, style: "strong"));
-                c.Add(Cells.Number<RestrictedRow>("Yrs", "How many seasons he asks for", x => x.Terms?.AskYears ?? 0, x => x.Terms == null ? "–" : Words.N(x.Terms.AskYears), 38));
-                c.Add(Cells.Written<RestrictedRow>("Where it stands", "", x => Stands(x, ours), 152));
+                c.Add(Cells.Number<RestrictedRow>("Qualified", "His qualifying offer, for a year", x => x.Qualified, x => Words.Money(x.Qualified), 84));
+                c.AddRange(new[] { Asks<RestrictedRow>(x => x.Terms), Term<RestrictedRow>(x => x.Terms), Interest<RestrictedRow>(x => x.Terms) });
+                c.Add(Cells.Written<RestrictedRow>("Where it stands", "", x => Stands(x, ours), ours ? 420 : 220));
+                c.Add(Rows.Acts<RestrictedRow>(ours ? 200 : 180, x => Does(x, ours)));
                 return c;
             }
-            if (r.Ours.Count > 0) Men(list, "restricted ours", r.Ours, x => x.Player, g => C(g, true), "OVR", "Your own");
+            if (r.Ours.Count > 0) Men(list, "restricted ours", r.Ours, Of, g => C(g, true), $"Your own ({r.Ours.Count})", below: (x, into) => Sheet(x, into, true));
             else list.Text("None of yours are restricted free agents.", "dim");
-            if (r.Others.Count > 0) Men(list, "restricted", r.Others, x => x.Player, g => C(g, false), "OVR", "Other teams'", marked: x => x.Mine != null);
+            foreach (var x in r.Ours.Where(x => x.Sheet != null && x.Status == "unsigned"))
+                list.Box("in moves-said").Said(x.Player.Name, $"Signed an offer sheet with {x.SheetFrom!.City}: {ManSheet.Terms(x.Sheet!)}. If you don't match, you get {(x.Owed.Count == 0 ? "nothing" : string.Join(", ", x.Owed))}. {(x.Decision == null ? "Decide before the next day, or your assistant does." : "It's settled the next day.")}");
+            if (r.Others.Count > 0) Men(list, "restricted", r.Others, Of, g => C(g, false), $"Other teams' ({r.Others.Count})", marked: x => x.Mine != null, below: (x, into) => Sheet(x, into, false));
             else list.Text("No other team has one who isn't signed.", "dim");
-            Costs(list);
         }
 
-        private void Costs(VisualElement list)
+        private IEnumerable<RowAct> Does(RestrictedRow r, bool ours)
         {
-            var box = list.Box("next-cap");
-            box.Text("What an offer sheet costs", "section");
-            foreach (var (from, to, picks, have) in Data.Restricted!.Costs)
-                box.Said(to == null ? $"{Words.Money(from)} up" : from == 0 ? $"Under {Words.Money(to.Value)}" : $"{Words.Money(from)} to {Words.Money(to.Value)}", have ? picks : picks + " (not all yours)", have ? "" : "warn");
-            box.Text("You pay with your own picks. If his team matches, you pay nothing and he stays.", "who-text soft spaced");
+            var id = r.Player.Id;
+            if (ours && r.Sheet != null && r.Status == "unsigned")
+            {
+                yield return Act("Match", () => Frame.Do(Frame.League.DecideSheet(id, true)), "Keep him at those terms", main: r.Decision == null, on: r.Decision == "match");
+                yield return Act("Take the picks", () => Frame.Do(Frame.League.DecideSheet(id, false)), "Let him go for what they owe you", on: r.Decision == "decline");
+            }
+            else if (r.CanWalkAway)
+                yield return Act("Walk away", () => Frame.Sure($"Walk away from {r.Player.Name}?", "He's an unrestricted free agent from now on, and you get nothing for him.", "Walk away", () => Frame.Do(Frame.League.DeclineAward(id))), "Refuse what he was awarded", harsh: true);
+            else if (!ours && r.Mine != null) yield return Act("Withdraw", () => Frame.Do(Frame.League.WithdrawSheet(id), Offer.Forget), "Take your offer sheet back", harsh: true);
+            else if (r.Terms is { } t && (ours || !r.SignedSheet))
+                yield return Act(ours ? "Offer" : "Offer sheet", () => Under(id), ours ? "Offer him a deal" : "Offer him a deal his team has to match, or lose him", why: ours && t.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
         }
 
         private string Stands(RestrictedRow r, bool ours)
         {
-            if (r.Mine != null) return "Your sheet is with him";
-            if (r.SignedSheet) return !ours ? "Has signed a sheet" : r.Decision == "match" ? "You're matching" : r.Decision == "decline" ? "You're letting him go" : "Signed a sheet: decide";
+            if (r.Mine != null) return $"Your sheet: {Short(r.Mine)}";
+            if (r.SignedSheet && !ours) return "Signed a sheet, team deciding";
+            if (r.Sheet != null && r.Status == "unsigned") return $"{r.SheetFrom!.City}: {Short(r.Sheet)}. You'd get {(r.Owed.Count == 0 ? "nothing" : string.Join(", ", r.Owed))}";
             return r.Status switch
             {
-                "signed" => "Signed", "awarded" => $"Awarded {Words.Money(r.Award?.Salary ?? 0)}", "departed" => "Gone to another team", "walked" => "You walked away",
-                _ => r.Arbitration ? "Arbitration" : Data.Restricted!.Open ? "Open to a sheet" : "Holding out",
+                "signed" => "Signed", "awarded" => $"Awarded {(r.Award == null ? "a deal" : Short(r.Award))}", "departed" => "Left on an offer sheet", "walked" => "You walked away",
+                _ => r.Arbitration ? "Filed for arbitration" : ours ? "Unsigned, on his qualifying offer" : "Unsigned",
             };
         }
 
-        private void RestrictedSheet(VisualElement side)
+        private void Sheet(RestrictedRow r, VisualElement into, bool ours)
         {
-            var page = Data.Restricted!;
-            var r = page.Ours.Concat(page.Others).FirstOrDefault(x => x.Player.Id == Him);
-            if (r != null)
+            if (r.Terms is not { } t) return;
+            var (page, id) = (Data.Restricted!, r.Player.Id);
+            if (ours)
             {
-                var ours = page.Ours.Contains(r);
-                side.Who(r.Player, $"Qualified at {Words.Money(r.Qualified)} for a year. {(r.Arbitration ? "He has asked for arbitration, which settles it when training camp opens." : r.Status == "unsigned" ? "He's holding out for more." : "")}");
-                if (ours && r.Sheet != null)
-                {
-                    side.Text($"An offer sheet from {r.SheetFrom!.City}", "section spaced");
-                    side.Said("For", ManSheet.Terms(r.Sheet));
-                    side.Said("If you let him go, you get", r.Owed.Count == 0 ? "Nothing" : string.Join(", ", r.Owed));
-                    side.Text(r.Decision == "match" ? "You're matching it. It's done tomorrow." : r.Decision == "decline" ? "You're letting him go. It's done tomorrow." : "Decide before tomorrow, or your assistant does.", "who-text spaced");
-                    var foot = side.Box("side-foot");
-                    foot.Press("Match it", () => Frame.Do(Frame.League.DecideSheet(Him, true)), "solid first");
-                    foot.Press("Let him go", () => Frame.Do(Frame.League.DecideSheet(Him, false)), "solid");
-                }
-                else if (r.CanWalkAway)
-                {
-                    side.Text($"He was awarded {ManSheet.Terms(r.Award!)}. From {Words.Money(page.WalkAway)} a year up, you can walk away, and he's free to sign with anybody.", "who-text spaced");
-                    side.Press("Walk away from it", () => Frame.Sure($"Walk away from {r.Player.Name}?", "He's an unrestricted free agent from now on, and you get nothing for him.", "Walk away", () => Frame.Do(Frame.League.DeclineAward(Him))), "solid first offer-make");
-                }
-                else if (r.Terms is { } t)
-                {
-                    side.Wants(t, ours ? 8 : RestrictedFreeAgents.MaxSheetYears);
-                    if (ours)
-                    {
-                        _offer.For(Him, t, null);
-                        _offer.Draw(side, "Your offer", t, 8, true, f => $"{f.Against(t)}He'll hear you out {Words.Some(t.AttemptsLeft, "more time")}.", "Make the offer", f => Extend(f));
-                    }
-                    else
-                    {
-                        _offer.For(Him, t, r.Mine);
-                        if (r.Mine == null && _offer.Salary <= r.Qualified) _offer.Salary = r.Qualified + 100_000;
-                        _offer.Draw(side, r.Mine == null ? "An offer sheet" : $"Your sheet: {ManSheet.Terms(r.Mine)}", t, RestrictedFreeAgents.MaxSheetYears, false, f =>
-                        {
-                            var cost = page.CostOf(f.Salary);
-                            return $"{f.Against(t)}If {r.Team.City} don't match, you owe them {char.ToLowerInvariant(cost.Picks[0]) + cost.Picks.Substring(1)}{(cost.Have ? "" : ", which you no longer have")}. Cap room after: {Words.Money(Data.Room.Room - f.Salary)}.";
-                        }, r.Mine == null ? "Send the sheet" : "Change the sheet", f => Frame.Do(Frame.League.OfferSheet(Him, f.Salary, f.Years), () =>
-                        {
-                            _offer.Forget();
-                            Frame.Say($"The sheet is with {r.Player.Name}. If he signs it, {r.Team.City} have a day to match.");
-                        }));
-                        if (r.Mine != null) side.Press("Take it back", () => Frame.Do(Frame.League.WithdrawSheet(Him), _offer.Forget), "solid offer-make");
-                    }
-                }
-                HisPage(side);
+                Offer.For(id, t, null);
+                // (His old salary counts against the cap until he signs.)
+                Offer.Under(into, new OfferTo { Terms = t, Room = page.Room.Room + (r.Player.Salary ?? 0), Act = f => Extend(id, f), Close = () => Under(id) });
+                return;
             }
+            // (It has to beat his qualifying offer.)
+            Offer.For(id, t, new DealInfo { Salary = Math.Max(t.AskSalary, r.Qualified + 25_000), Years = Math.Min(RestrictedFreeAgents.MaxSheetYears, t.AskYears) });
+            Offer.Under(into, new OfferTo
+            {
+                Terms = t, Longest = RestrictedFreeAgents.MaxSheetYears, Kinds = false, Sealed = true, Counts = false, Make = "Send the sheet", Room = page.Room.Room, Blocked = Full, Close = () => Under(id),
+                Says = f =>
+                {
+                    var cost = page.CostOf(f.Salary);
+                    return $"If {r.Team.City} don't match, you owe them {char.ToLowerInvariant(cost.Picks[0]) + cost.Picks.Substring(1)}{(cost.Have ? "" : ", which you no longer have")}. Cap room after: {Words.Money(page.Room.Room - f.Salary)}.";
+                },
+                Act = f =>
+                {
+                    var asked = Frame.League.OfferSheet(id, f.Salary, f.Years);
+                    Frame.Do(asked, () =>
+                    {
+                        Open = "";
+                        f.Forget();
+                        Frame.Say($"The sheet is with {r.Player.Name}. If he signs it, {r.Team.City} have a day to match.");
+                    });
+                    return asked;
+                },
+            });
         }
 
         // ------------------------------------------------------------------ waivers
@@ -368,56 +456,55 @@ namespace HockeyGM.Game.Gm
         {
             var w = Data.Wire!;
             PlayerInfo Of(WaiverRow r) => r.Player;
+            list.Text($"A man who isn't exempt has to clear waivers before he can go to the farm. Any team can claim him, and his contract. If several do, the one with the worst record gets him, when the next day is played. You're {Words.Place(w.Place)} of {w.Order.Count}.", "deal-asked");
             if (!w.Open) list.Text("Waivers run from training camp to the end of the regular season.", "dim");
-            else if (w.Players.Count == 0) list.Text("Nobody is on waivers today.", "dim");
+            else if (w.Players.Count == 0) list.Text("Nobody is on waivers right now.", "dim");
             else
                 Men(list, "waivers", w.Players, Of, g =>
                 {
                     var c = ManSheet.Him<WaiverRow>(Of);
-                    c.Add(Cells.Team<WaiverRow>("From", r => r.From, 150));
+                    c.Insert(1, Cells.Traits<WaiverRow>(Of));
+                    c.Insert(2, Cells.Team<WaiverRow>("From", r => r.From, 150));
                     c.AddRange(ManSheet.Stats<WaiverRow>(Of, g, 2));
                     c.Add(Cells.Salary<WaiverRow>(Of));
                     c.Add(Cells.Years<WaiverRow>(Of));
                     c.Add(Cells.Written<WaiverRow>("Kind", "", r => Words.Deal(r.Player), 100));
-                    c.Add(Cells.Written<WaiverRow>("Put there", "", r => Words.Since(Frame.Overview!, r.Season, r.Day), 90, 1));
-                    c.Add(Cells.Written<WaiverRow>("", "", r => r.Ours ? "Yours" : r.Claimed ? "Claimed" : "", 80, style: "hot-3"));
+                    c.Add(Cells.Written<WaiverRow>("Placed", "", r => Words.Since(Frame.Overview!, r.Season, r.Day), 80, 1));
+                    c.Add(Cells.Written<WaiverRow>("", "", r => r.Ours ? "Yours" : r.Healthy > w.Room.HealthyMost ? "You'd have to send somebody down" : "", 270, style: "soft"));
+                    c.Add(Rows.Acts<WaiverRow>(140, Does));
                     return c;
-                }, "OVR", "On waivers today", marked: r => r.Claimed);
-            list.Text("Lately", "side-title in spaced");
-            if (w.Lately.Count == 0) list.Text("Nobody has been on waivers this season.", "dim");
+                }, $"On waivers ({w.Players.Count})", marked: r => r.Claimed);
+
+            var three = list.Box("moves-three");
+            var left = three.Box("moves-wide");
+            left.Text("Recent waiver moves", "side-title");
+            if (w.Lately.Count == 0) left.Text("No waiver moves yet this season.", "dim");
             else
-            {
-                var lately = new DataTable<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)>("lately", new List<Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)>>
+                Listed(left, new DataTable<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)>("lately", new List<Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)>>
                 {
                     new Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)> { Title = "When", Width = 80, Left = true, Text = t => Words.Since(Frame.Overview!, t.Season, t.Day) },
-                    new Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)> { Title = "Team", Width = 160, Left = true, Draw = (cell, t) => { cell.Logo(t.Team, "crest-row"); cell.Text(t.Team.City, "cell-plain"); } },
-                    new Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)> { Title = "What", Width = 560, Left = true, Text = t => t.Text, Class = _ => "strong" },
-                }, w.Lately, t => "lately " + t.PlayerId, (t, _) => Frame.OpenPlayer(t.PlayerId));
-                if (w.Players.Count == 0) lately.Lead();
-                list.Add(lately);
-            }
-        }
-
-        private void WaiverSheet(VisualElement side)
-        {
-            var w = Data.Wire!;
-            if (w.Players.Find(r => r.Player.Id == Him) is { } r)
-            {
-                side.Who(r.Player, $"{Words.Money(r.Player.Salary ?? 0)} a year for {Words.Some(r.Player.YearsLeft, "season")}, {Words.Deal(r.Player).ToLowerInvariant()}.");
-                var why = r.Ours ? "You put him there. If nobody claims him by tomorrow, he goes down." : !r.FitsContracts ? $"You have {w.Room.ContractsMost} contracts, which is as many as there may be." : !r.FitsCap ? "His salary doesn't fit under your cap." : null;
-                side.Text(why ?? $"He's yours tomorrow if no team before you in line claims him. You'd have {r.Healthy} healthy men of {w.Room.HealthyMost}{(r.Healthy > w.Room.HealthyMost ? ", so somebody would have to go down" : "")}.", "who-text spaced" + (why != null && !r.Ours ? " warn" : ""));
-                if (!r.Ours && (why == null || r.Claimed)) side.Press(r.Claimed ? "Take the claim back" : "Claim him", () => Frame.Do(Frame.League.ClaimWaiver(Him, !r.Claimed)), "solid first offer-make").name = "claim";
-                HisPage(side);
-            }
-            side.Text("Who's first in line", "side-title spaced");
+                    new Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)> { Title = "Team", Width = 150, Left = true, Draw = (cell, t) => { cell.Logo(t.Team, "crest-row"); cell.Text(t.Team.City, "cell-plain"); } },
+                    new Column<(double Season, double Day, TeamInfo Team, string PlayerId, string Text)> { Title = "What", Width = 520, Left = true, Text = t => t.Text, Class = t => t.Text.Contains("claimed off") ? "strong" : "" },
+                }, w.Lately, t => "lately " + t.PlayerId, (t, _) => Frame.OpenPlayer(t.PlayerId)), t => "lately " + t.PlayerId);
+            var line = three.Box("moves-narrow");
+            line.Text("Who's first in line", "side-title");
             foreach (var (t, i) in w.Order.Select((t, i) => (t, i)))
             {
-                var row = side.Said($"{i + 1}  {t.Team.City}", $"{Words.Record(t)}  ·  {Words.N(t.Pts)} pts");
+                var row = line.Said($"{i + 1}  {t.Team.City}", $"{Words.Record(t)}, {Words.N(t.Pts)} pts");
                 if (i + 1 == w.Place) row.AddToClassList("ours");
             }
             if (w.Free.Count == 0) return;
-            side.Text("Yours who can go down without it", "section spaced");
-            foreach (var (p, why) in w.Free) side.Said(p.Name, Words.First(why));
+            var free = three.Box("moves-narrow");
+            free.Text("Yours who can go down without it", "side-title");
+            foreach (var (p, why) in w.Free) free.Said(p.Name, Words.First(why));
+        }
+
+        private IEnumerable<RowAct> Does(WaiverRow r)
+        {
+            var id = r.Player.Id;
+            if (r.Ours) yield break;
+            if (r.Claimed) yield return Act("Withdraw claim", () => Frame.Do(Frame.League.ClaimWaiver(id, false)), on: true);
+            else yield return Act("Claim", () => Frame.Do(Frame.League.ClaimWaiver(id, true)), "He's yours if no team before you in line claims him", main: true, why: !r.FitsCap ? "Not enough cap room" : !r.FitsContracts ? $"You have {Data.Room.ContractsMost} contracts, which is as many as there may be" : null);
         }
 
         // ------------------------------------------------------------------ your own
@@ -426,128 +513,61 @@ namespace HockeyGM.Game.Gm
         {
             var o = Data.Own!;
             PlayerInfo Of(OwnDealRow r) => r.Player;
-            if (o.Players.Count == 0) list.Text(o.Room.Stage == "season" ? "Nobody of yours is in the last year of his deal." : "None of your deals are up.", "dim");
+            var left = o.Room.Cap - o.WithKept;
+            Line(list, (Words.Money(o.Committed), "committed next season", false), (Words.Money(o.WithKept), "with agreed deals and qualifying offers", false), (Words.Money(left), "cap room left", left < 0));
+            if (o.Deciding)
+                list.Text("He gets three offers from you, and answers the next day. A restricted man you qualify stays yours, though others can send him an offer sheet. Those you don't decide on, your assistant does when free agency opens.", "deal-asked");
+            if (Undone is { Count: > 0 } undone)
+                list.Text($"{Words.Some(undone.Count, "restricted man", "restricted men")} without a deal or a qualifying offer: {Words.Money(undone.Sum(r => r.MustOffer ?? 0))} to qualify {(undone.Count == 1 ? "him" : "them all")}.", "deal-asked");
+            if (o.Players.Count == 0) list.Text(o.Room.Stage == "season" ? "Nobody of yours is in the last year of his deal." : o.Deciding ? "None of your deals are up." : "That's been decided. Your restricted free agents are under Restricted.", "dim");
             Men(list, "own", o.Players, Of, g =>
             {
                 var c = ManSheet.Him<OwnDealRow>(Of);
-                c.Add(ManSheet.Style<OwnDealRow>(Of, 5));
-                c.AddRange(ManSheet.Stats<OwnDealRow>(Of, g).Take(4));
+                (c[0].Width, c[1].Width) = (180, 70);
                 c.Add(new Column<OwnDealRow> { Title = "Then", Help = "What he is if nothing is done: an unrestricted or a restricted free agent", Width = 48, Left = true, ByName = r => r.Status, Text = r => r.Status });
-                c.Add(Cells.Number<OwnDealRow>("Had", "What he makes now", r => r.Player.Salary ?? 0, r => Words.Money(r.Player.Salary ?? 0), 72, 3));
-                c.Add(Cells.Number<OwnDealRow>("Asks", "What he asks you for, a year", r => r.Terms.AskSalary, r => Words.Money(r.Terms.AskSalary), 74, style: "strong"));
-                c.Add(Cells.Number<OwnDealRow>("Yrs", "How many seasons he asks for", r => r.Terms.AskYears, width: 38));
-                c.Add(Cells.Number<OwnDealRow>("Must offer", "The qualifying offer that keeps your right to match", r => r.MustOffer ?? 0, r => r.MustOffer is double m ? Words.Money(m) : "–", 80));
                 c.Add(Interest<OwnDealRow>(r => r.Terms));
-                c.Add(new Column<OwnDealRow> { Title = "You", Width = 116, Left = true, ByName = Doing, Text = Doing, Class = r => Doing(r) switch { "Undecided" => "soft", "Letting go" => "hot-1", "He came back" => "hot-3", _ => "up" } });
+                c.AddRange(ManSheet.Stats<OwnDealRow>(Of, g, 3).Take(4));
+                c.Add(Cells.Number<OwnDealRow>("Had", "What he makes now", r => r.Player.Salary ?? 0, r => Words.Money(r.Player.Salary ?? 0), 72, 5));
+                c.AddRange(new[] { Asks<OwnDealRow>(r => r.Terms), Term<OwnDealRow>(r => r.Terms) });
+                c.Add(Cells.Written<OwnDealRow>("Qualifying offer", "What keeps your right to match for a year, and how he'd take it", Qualifying, 200));
+                c.Add(new Column<OwnDealRow> { Title = "Where it stands", Width = 190, Left = true, ByName = Doing, Text = Doing, Class = r => r.Agreed != null || r.Qualified ? "up" : r.Pending != null ? "" : r.LettingGo ? "hot-1" : r.Answer == "counter" ? "hot-3" : "soft" });
+                c.Add(Rows.Acts<OwnDealRow>(o.Players.Any(r => r.Counter != null && r.CanOffer && r.Agreed == null) ? 372 : !o.Deciding ? 158 : o.Players.Any(r => r.Pending != null) ? 320 : 236, Does));
                 return c;
-            }, "OVR", o.Room.Stage == "season" ? "Last year of his deal" : null);
-            var next = list.Box("next-cap");
-            next.Text("Next season's cap", "section");
-            next.Said("Signed for already", Words.Money(o.Committed));
-            next.Said("With new deals and qualifying offers", Words.Money(o.WithKept));
-            next.Said("Left under the cap", Words.Money(o.Room.Cap - o.WithKept), o.Room.Cap < o.WithKept ? "warn" : "up");
+            }, $"{(o.Room.Stage == "season" ? "Last year of his deal" : "Your expiring players")} ({o.Players.Count})", below: Renew);
+            var said = o.Players.Where(r => r.Said != "" && r.Agreed == null).ToList();
+            if (said.Count == 0) return;
+            list.Text("What they said", "side-title in spaced");
+            foreach (var r in said) list.Box("in moves-said").Said(r.Player.Name, r.Said);
         }
 
-        private static string Doing(OwnDealRow r) => r.Agreed != null ? $"Signed, {Words.Money(r.Agreed.Salary)}" : r.Pending != null ? "Offer made" : r.LettingGo ? "Letting go" : r.Answer == "counter" ? "He came back" : r.Qualified ? "Qualified" : "Undecided";
+        private static string Qualifying(OwnDealRow r) => r.MustOffer is not double must || r.Agreed != null ? "–"
+            : $"{Words.Money(must)}, {r.WouldAnswer switch { "accept" => "he'd take it", "arbitration" => $"arbitration ({Words.Money(r.Award ?? must)})", _ => "he'd hold out" }}";
 
-        private void OwnSheet(VisualElement side)
+        private static string Doing(OwnDealRow r) => r.Agreed != null ? $"Agreed: {Short(r.Agreed)}" : r.Pending != null ? $"Offer out: {Short(r.Pending)}" : r.LettingGo ? "Letting him go" : r.Answer == "counter" && r.Counter != null ? $"He'd take {Short(r.Counter)}" : r.Qualified ? "Qualified" : "Undecided";
+
+        private IEnumerable<RowAct> Does(OwnDealRow r)
         {
-            var o = Data.Own!;
-            if (o.Players.Find(x => x.Player.Id == Him) is not { } r) return;
-            var p = r.Player;
-            side.Who(p, $"{Words.Money(p.Salary ?? 0)} now. Then he's {(r.Status == "RFA" ? "a restricted" : "an unrestricted")} free agent.");
-            if (r.Agreed != null)
-            {
-                side.Text($"He has agreed to {ManSheet.Terms(r.Agreed)}.", "ask-answer");
-                HisPage(side);
-                return;
-            }
-            side.Wants(r.Terms);
-            if (r.MustOffer is double must)
-            {
-                side.Text($"Qualify him, for {Words.Money(must)} a year, and he'd {(r.WouldAnswer switch { "accept" => "take it", "arbitration" => $"go to arbitration, which would give him about {Words.Money(r.Award ?? must)}", _ => "hold out for more" })}.", "who-text spaced");
-            }
-            if (r.Said != "" && r.Pending == null) side.Text(r.Said, "ask-answer said-back");
-            if (r.Pending != null)
-            {
-                side.Text($"He's thinking about {ManSheet.Terms(r.Pending)}. You'll hear tomorrow.", "ask-answer said-back");
-                side.Press("Take the offer back", () => Frame.Do(Frame.League.WithdrawExtension(Him)), "solid first offer-make");
-            }
-            else if (r.CanOffer && !r.LettingGo)
-            {
-                if (r.Counter != null) side.Press($"Take his {ManSheet.Terms(r.Counter)}", () => Frame.Do(Frame.League.AcceptCounter(Him), () => Frame.Say($"{p.Name} stays.")), "solid offer-make").name = "accept counter";
-                _offer.For(Him, r.Terms, r.Counter);
-                _offer.Draw(side, "Your offer", r.Terms, 8, true, f => $"{f.Against(r.Terms)}{(o.NextDay ? "He answers tomorrow. " : "")}He'll hear you out {Words.Some(r.Terms.AttemptsLeft, "more time")}.", "Make the offer", Extend);
-            }
-            var foot = side.Box("side-foot");
-            if (o.Deciding)
-            {
-                if (r.Status == "RFA" && !r.LettingGo) foot.Press(r.Qualified ? "Don't qualify him" : "Qualify him", () => Frame.Do(Frame.League.Qualify(Him, !r.Qualified)), "solid").name = "qualify";
-                foot.Press(r.LettingGo ? "Keep talking" : "Let him go", () => Frame.Do(Frame.League.LetGo(Him, !r.LettingGo)), "solid").name = "let go";
-            }
-            HisPage(side, foot);
+            var (o, id) = (Data.Own!, r.Player.Id);
+            if (r.Agreed != null) yield break;
+            if (r.Counter != null && r.CanOffer && r.Pending == null) yield return Act("Take his price", () => Frame.Do(Frame.League.AcceptCounter(id), () => Frame.Say($"{r.Player.Name} stays.")), $"{ManSheet.Terms(r.Counter)}. {r.Said}", main: true);
+            yield return Act(r.Pending != null ? "Revise" : "Offer", () => Under(id), "Offer him a new deal", why: !r.CanOffer ? "He can't be offered a new deal now" : r.Terms.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
+            if (r.Pending != null) yield return Act("Withdraw", () => Frame.Do(Frame.League.WithdrawExtension(id), Offer.Forget), "Take the offer back", harsh: true);
+            if (!o.Deciding) yield break;
+            if (r.Status == "RFA") yield return Act("Qualify", () => Frame.Do(Frame.League.Qualify(id, !r.Qualified)), r.Qualified ? "Take the qualifying offer back" : $"Offer him {Words.Money(r.MustOffer ?? 0)} for a year, and keep the right to match", on: r.Qualified);
+            yield return r.LettingGo ? Act("Undo", () => Frame.Do(Frame.League.LetGo(id, false)), "Don't let him go", on: true) : Act("Let go", () => Frame.Do(Frame.League.LetGo(id, true)), "He's free to go. You can undo it until free agency opens", harsh: true);
         }
 
-        private void Extend(OfferForm f)
+        private void Renew(OwnDealRow r, VisualElement into)
         {
-            var asked = Frame.League.OfferExtension(Him, f.Salary, f.Years, f.TwoWay);
-            Frame.Do(asked, () => f.Answered(Frame, asked.Result));
-        }
-
-        // ------------------------------------------------------------------ beside it
-
-        protected override void Pressed(string id)
-        {
-            var closed = _view < Restricted && Data.Market is { Bidding: false, Signing: false };
-            if (closed && (Device.Pad || id == Him)) Frame.OpenPlayer(id, Everybody);
-            else base.Pressed(id);
-        }
-
-        protected override void Sheet(VisualElement side)
-        {
-            if (_view == Restricted) RestrictedSheet(side);
-            else if (_view == Wire) WaiverSheet(side);
-            else if (_view == Own) OwnSheet(side);
-            else MarketSheet(side);
-        }
-
-        private void HisPage(VisualElement side, VisualElement? foot = null)
-        {
-            var id = Him;
-            (foot ?? side.Box("side-foot")).Press("His page", () => Frame.OpenPlayer(id, Everybody), "solid").name = "his page";
-        }
-
-        private void MarketSheet(VisualElement side)
-        {
-            var m = Data.Market!;
-            if (All.Find(x => x.Player.Id == Him) is not { } r || _show == 1)
+            var (o, id) = (Data.Own!, r.Player.Id);
+            if (r.Said != "") into.Text(r.Said, "ask-answer said-back");
+            if (r.MustOffer != null)
+                into.Text($"Qualifying offer: {Qualifying(r)}.{(r.CanArbitrate ? "" : " He can't go to arbitration yet.")} Without one he's free to sign anywhere.", "who-text soft");
+            Offer.For(id, r.Terms, r.Counter ?? r.Pending);
+            Offer.Under(into, new OfferTo
             {
-                side.Text(_show == 1 ? "Signed so far" : "Free agents", "side-title");
-                side.Text("During free agency, offers are sealed. A man listens for a few days after his first one, then takes the one he likes best, or none. What's left can be signed on the spot from training camp on.", "who-text");
-                return;
-            }
-            var t = r.Terms;
-            side.Who(r.Player, r.Ours ? "He's yours until free agency opens." : null);
-            side.Wants(t);
-            if (m.Bidding || m.Signing)
-            {
-                _offer.For(Him, t, r.Mine);
-                var others = r.Offers - (r.Mine != null ? 1 : 0);
-                _offer.Draw(side, r.Mine == null ? "Your offer" : $"Your offer: {ManSheet.Terms(r.Mine)}", t, 8, true, f =>
-                {
-                    var after = $"Cap room after: {Words.Money(Data.Room.Room - f.Salary)}.";
-                    if (!m.Bidding) return $"{f.Against(t)}He'll hear you out {Words.Some(t.AttemptsLeft, "more time")}. {after}";
-                    var rivals = others == 0 ? "Nobody else has made him an offer. " : $"{Words.Some(others, "other team is", "other teams are")} in on him. ";
-                    var due = r.DecidesIn is double d ? $"He decides {(d <= 0 ? "today" : d <= 1 ? "tomorrow" : $"in {Words.N(d)} days")}. " : r.Holdouts > 0 ? "He turned down everybody before. " : "He'll listen for a few days. ";
-                    return f.Against(t) + rivals + due + after;
-                }, r.Mine == null ? "Make the offer" : "Change the offer", f =>
-                {
-                    var asked = Frame.League.OfferFreeAgent(Him, f.Salary, f.Years, f.TwoWay);
-                    Frame.Do(asked, () => f.Answered(Frame, asked.Result));
-                });
-                if (r.Mine != null) side.Press("Take it back", () => Frame.Do(Frame.League.WithdrawBid(Him), _offer.Forget), "solid offer-make");
-            }
-            HisPage(side);
+                Terms = r.Terms, Room = o.Room.Cap - o.WithKept, Act = f => Extend(id, f), Close = () => Under(id), Says = f => $"{(o.NextDay ? "He answers tomorrow. " : "")}Next season's cap room after: {Words.Money(o.Room.Cap - o.WithKept - f.Salary)}.",
+            });
         }
     }
 }

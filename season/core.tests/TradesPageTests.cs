@@ -70,7 +70,7 @@ public sealed class TradesPageTests : IDisposable
         Assert.Equal("Listening", page.Note);
         Assert.Equal(new[] { "D" }, page.Needs);
         Assert.Equal(32, page.Teams.Count);
-        var found = await league.TradeTargets(new TargetAsk { Fits = true, LeastOverall = 70, OldestAge = 30 });
+        var found = await league.TradeTargets(new TargetAsk { Fits = true, Unsigned = true, Overall = new Span { Least = 70 }, Age = new Span { Most = 30 } });
         Assert.NotEmpty(found);
         Assert.All(found, a => Assert.True(a.Player!.Pos == "D" && a.Player.Overall >= 70 && a.Player.Age <= 30 && a.Player.Team!.Id != "HAL"));
     }
