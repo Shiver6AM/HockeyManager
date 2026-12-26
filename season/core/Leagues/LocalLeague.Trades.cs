@@ -8,25 +8,6 @@ namespace HockeyGM.Season
     // Trades: the twins of trades.ts's.
     public sealed partial class LocalLeague
     {
-        private static List<TradeAsset> Parts(IReadOnlyList<DealPart> xs) => xs.Select(x => x.Asset).ToList();
-
-        public Task<TradesPage> TradeCenter() => Read(league => TradesPage.Of(league, Ours(league)));
-
-        public Task<DealTable> DealTable(string teamId) => Read(league => Memo.Within(() =>
-        {
-            var (mine, theirs) = (Ours(league), Their(league, teamId));
-            return new DealTable { Mine = DealSide.Of(league, mine, mine, theirs), Theirs = DealSide.Of(league, theirs, mine, mine) };
-        }));
-
-        public Task<DealCheck> CheckDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get) => Read(league => Memo.Within(() => DealCheck.Of(league, Ours(league), Their(league, teamId), Parts(give), Parts(get))));
-
-        public Task<List<AssetRow>> WhatWouldDoIt(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get) => Read(league =>
-        {
-            var (mine, theirs) = (Ours(league), Their(league, teamId));
-            if (theirs.Controller.Kind != "ai") throw No("Only teams run by the computer answer that");
-            var more = Trades.Ask(league, theirs.Id, mine.Id, Parts(give), Parts(get));
-            return Memo.Within(() => (more ?? new List<TradeAsset>()).Select(a => AssetRow.Of(league, mine, a)).ToList());
-        });
 
         public Task<DealRow> OfferDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get) => Change(league =>
         {
@@ -47,6 +28,5 @@ namespace HockeyGM.Season
             Players = assets.Where(a => !a.Contains(':')).ToList(), Picks = assets.Where(a => a.Contains(':')).ToList(), Needs = needs.ToList(), Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         }));
 
-        public Task<List<AssetRow>> TradeTargets(TargetAsk ask) => Read(league => Memo.Within(() => ask.Find(league, Ours(league))));
     }
 }

@@ -124,7 +124,7 @@ namespace HockeyGM.Game.Gm
             }, "solid").name = "running out";
             if (View is Men or Year or Rated && Team.Mine) bar.Press($"Roster moves ({Team.Active} of {Team.ActiveMax})", () => RosterMoves.Open(Frame, Team), "solid").name = "roster moves";
             if (!Team.Mine && Frame.Overview!.MyTeam != null) bar.Press("Their staff", Opt, "solid").name = "their staff";
-            if (!Team.Mine && Frame.Overview!.MyTeam == null) bar.Press("Manage this team", () => Frame.Do(Frame.League.ClaimTeam(Id), () => Frame.Tab("Home")), "solid first");
+            if (!Team.Mine && Frame.Overview!.MyTeam == null && Team.Team.Controller != "human") bar.Press("Manage this team", () => Frame.Do(Frame.League.ClaimTeam(Id), () => Frame.Tab("Home")), "solid first");
             _sort = null;
             switch (View)
             {
@@ -147,7 +147,7 @@ namespace HockeyGM.Game.Gm
             var words = new[]
             {
                 $"Payroll {Words.Money(Team.Payroll)} of {Words.Money(Team.SalaryCap)}, {(room >= 0 ? $"{Words.Money(room)} of room" : $"{Words.Money(-room)} over")}", $"{Team.Active} of {Team.ActiveMax} healthy (the hurt don't count)",
-                $"{Team.Signed} of {Team.SignedMax} contracts", $"Farm team: {Team.Affiliate}", Team.Mine ? "You run it" : Team.Team.Controller == "human" ? "Run by a manager" : "Run by the AI",
+                $"{Team.Signed} of {Team.SignedMax} contracts", $"Farm team: {Team.Affiliate}", Team.Mine ? "You run it" : Team.Team.Controller == "human" ? $"Run by {Frame.Overview!.Friends?.Members.Find(m => m.TeamId == Id)?.Name ?? "a manager"}" : "Run by the AI",
             };
             sheet.Text(string.Join(".  ", words) + ".", "team-line");
             if (Team.DeadNow > 0) sheet.Text($"{Words.Money(Team.DeadNow)} of the payroll goes to men who've left: {string.Join("; ", Team.Dead.Select(d => $"{d.Name}, {Words.Money(d.Amount)} through {Words.Season(d.Until)}"))}.", "team-line team-bad");

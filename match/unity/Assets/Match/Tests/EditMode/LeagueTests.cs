@@ -52,7 +52,8 @@ namespace HockeyGM.Game.Tests
                     while (true)
                     {
                         var c = _listener.GetContext();
-                        var what = c.Request.Url.AbsolutePath.Substring("/trpc/".Length);
+                        var what = c.Request.Url.AbsolutePath;
+                        if (what.StartsWith("/trpc/")) what = what.Substring("/trpc/".Length);
                         string body;
                         using (var r = new StreamReader(c.Request.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
                         lock (Asked) Asked.Add((what, body, c.Request.Headers["Authorization"] ?? ""));
@@ -259,7 +260,7 @@ namespace HockeyGM.Game.Tests
                 ui.Screens.Go(Screens.Page.Final);
                 ui.Tick(0.1f);
                 StringAssert.Contains("not sent yet", ui.Root.Q<Label>(className: "league-note").text);
-                Assert.That(ui.Root.Q<Button>("Website league"), Is.Not.Null);
+                Assert.That(ui.Root.Q<Button>("Friends' leagues"), Is.Not.Null);
                 ui.Screens.Leave();
                 Assert.That(app.League, Is.Null);
                 StringAssert.Contains("still to be sent", ui.Root.Q<Label>(className: "menu-status").text);

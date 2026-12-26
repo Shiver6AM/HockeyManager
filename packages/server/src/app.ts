@@ -5,11 +5,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { constants as zlib, gzipSync } from 'node:zlib';
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
-import Fastify from 'fastify';
+import Fastify, { type FastifyReply } from 'fastify';
 import { Scheduler } from './advance';
 import { newId, userFromToken } from './auth';
 import type { Db } from './db';
 import { subscribe } from './events';
+import { boxes, mirror } from './mirror';
 import { leagueMeta, readLeague, readLeagueJson } from './state';
 import { authRouter } from './routers/auth';
 import { dataRouter } from './routers/data';
@@ -120,6 +121,27 @@ export async function buildApp(opts: { db: Db; scheduler?: Scheduler; logger?: b
     // A comment line now and then keeps idle connections from being closed along the way.
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.raw.on('close', close);
+  });
+  // The desktop app's copy of a league: the pieces of it that have changed since it last asked (see mirror.ts), and box scores.
+  const forApp = async (req: { headers: { authorization?: string }; params: { id: string } }, reply: FastifyReply) => {
+    const user = await userFromToken(opts.db, req.headers.authorization?.replace(/^Bearer\s+/i, ''));
+    if (!user) return void reply.code(401).send({ error: 'Sign in first' });
+    const member = await opts.db.query('select 1 from league_members where league_id = $1 and user_id = $2', [req.params.id, user.id]);
+    if (!member[0]) return void reply.code(403).send({ error: 'You are not in this league' });
+    void reply.header('Cache-Control', 'no-store');
+    return user;
+  };
+  app.post<{ Params: { id: string }; Body: { have?: unknown; version?: unknown } }>('/api/leagues/:id/mirror', async (req, reply) => {
+    const user = await forApp(req, reply);
+    if (!user) return reply;
+    const have = Array.isArray(req.body?.have) ? req.body.have.filter((x): x is string => typeof x === 'string') : [];
+    return mirror(opts.db, req.params.id, user, new Set(have), typeof req.body?.version === 'number' ? req.body.version : undefined);
+  });
+  app.post<{ Params: { id: string }; Body: { season?: unknown; games?: unknown } }>('/api/leagues/:id/boxes', async (req, reply) => {
+    if (!(await forApp(req, reply))) return reply;
+    const games = Array.isArray(req.body?.games) ? [...new Set(req.body.games)].filter((x): x is number => Number.isInteger(x)) : [];
+    if (!Number.isInteger(req.body?.season) || !games.length || games.length > 120) return reply.code(400).send({ error: 'Which games?' });
+    return boxes(opts.db, req.params.id, req.body.season as number, games);
   });
   // Commissioner: download the whole league as a JSON file (it's stored compressed, so this is the way to look inside).
   app.get<{ Params: { id: string } }>('/api/leagues/:id/export', async (req, reply) => {

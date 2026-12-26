@@ -74,6 +74,10 @@ namespace HockeyGM.Game
             public string Url = "", Token = "";
             public string? Body;
             public UnityWebRequest? Web;
+            /// <summary>An address that keeps talking, instead of one answer.</summary>
+            public Live? Live;
+            /// <summary>Makes that, on the main thread, which is where it has to be made.</summary>
+            public Func<Live>? Makes;
             public readonly TaskCompletionSource<(int Status, string Text)> Done = new TaskCompletionSource<(int, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
@@ -160,7 +164,8 @@ namespace HockeyGM.Game
                 }
                 try
                 {
-                    a.Web = new UnityWebRequest(a.Url, a.Body == null ? "GET" : "POST") { downloadHandler = new DownloadHandlerBuffer(), timeout = TimeoutSeconds };
+                    a.Live = a.Makes?.Invoke();
+                    a.Web = new UnityWebRequest(a.Url, a.Body == null ? "GET" : "POST") { downloadHandler = a.Live ?? (DownloadHandler)new DownloadHandlerBuffer(), timeout = a.Live != null ? 0 : TimeoutSeconds };
                     if (!Website) a.Web.redirectLimit = 0;
                     // (No redirects: the session goes to the server you typed and nowhere else.)
                     if (a.Body != null)
@@ -181,14 +186,146 @@ namespace HockeyGM.Game
             for (var i = _out.Count - 1; i >= 0; i--)
             {
                 var (a, web) = (_out[i], _out[i].Web!);
+                if (a.Live is { Over: true } && !web.isDone) web.Abort();
                 if (!web.isDone) continue;
                 _out.RemoveAt(i);
                 // (An answer of 400 or 500 is still an answer; no status at all is nobody there.)
-                if (web.responseCode > 0 && web.result != UnityWebRequest.Result.DataProcessingError) a.Done.TrySetResult(((int)web.responseCode, web.downloadHandler.text ?? ""));
+                if (a.Live != null) a.Done.TrySetResult(((int)web.responseCode, ""));
+                else if (web.responseCode > 0 && web.result != UnityWebRequest.Result.DataProcessingError) a.Done.TrySetResult(((int)web.responseCode, web.downloadHandler.text ?? ""));
                 else a.Done.TrySetException(new IOException(web.error ?? "no answer"));
                 web.Dispose();
             }
         }
+
+        /// <summary>
+        /// Messages as the website sends them (server-sent events): each is a line that begins with "data: ". The website says something every
+        /// 25 seconds even when there's nothing to say, so silence means the connection has gone.
+        /// </summary>
+        private sealed class Live : DownloadHandlerScript
+        {
+            private readonly Action<string> _heard;
+            private readonly List<byte> _line = new List<byte>();
+            private readonly System.Diagnostics.Stopwatch _quiet = System.Diagnostics.Stopwatch.StartNew();
+            private bool _over;
+
+            public Live(Action<string> heard) : base(new byte[4096]) => _heard = heard;
+
+            public bool Over
+            {
+                get => _over || _quiet.Elapsed.TotalSeconds > 70;
+                set => _over = value;
+            }
+
+            protected override bool ReceiveData(byte[] data, int length)
+            {
+                _quiet.Restart();
+                for (var i = 0; i < length && !_over; i++)
+                {
+                    if (data[i] != '\n')
+                    {
+                        _line.Add(data[i]);
+                        continue;
+                    }
+                    var line = Encoding.UTF8.GetString(_line.ToArray()).TrimEnd('\r');
+                    _line.Clear();
+                    if (line.StartsWith("data: ")) _heard(line.Substring(6));
+                }
+                return !_over;
+            }
+        }
+
+        /// <summary>The website as a friends' league wants it: what it refuses comes back as an InvalidOperationException.</summary>
+        private sealed class Web : HockeyGM.Season.IWebsite
+        {
+            private readonly LeagueAccount _of;
+            public Web(LeagueAccount of) => _of = of;
+
+            public async Task<string> Ask(string what, string input, bool change)
+            {
+                try
+                {
+                    using var r = new JsonTextReader(new StringReader(input)) { DateParseHandling = DateParseHandling.None };
+                    return (await _of.Call(what, JObject.Load(r), change).ConfigureAwait(Here)).ToString(Formatting.None);
+                }
+                catch (LeagueException e)
+                {
+                    throw new InvalidOperationException(e.Message, e);
+                }
+            }
+
+            public async Task<string> Post(string path, string body)
+            {
+                var ask = new Ask { Url = _of.Server + path, Token = _of._saved.Token, Body = body };
+                lock (_of._asked) _of._asked.Enqueue(ask);
+                int status;
+                string text;
+                try
+                {
+                    (status, text) = await ask.Done.Task.ConfigureAwait(Here);
+                }
+                catch (IOException e)
+                {
+                    throw new InvalidOperationException("Can't reach the website. Check your connection and try again.", e);
+                }
+                if (status == 200) return text;
+                throw new InvalidOperationException(status switch
+                {
+                    401 => "Your sign-in has run out. Sign in again.",
+                    403 => "You aren't in this league any more",
+                    404 => "The website can't open leagues in the game yet",
+                    _ => "The website is having trouble. Try again in a minute.",
+                });
+            }
+
+            private sealed class Listening : IDisposable
+            {
+                public bool Over;
+                public Live? Now;
+                public void Dispose()
+                {
+                    Over = true;
+                    if (Now != null) Now.Over = true;
+                }
+            }
+
+            public IDisposable Listen(string path, Action<string> heard, Action<bool> connected)
+            {
+                var l = new Listening();
+                Keep(l, path, heard, connected);
+                return l;
+            }
+
+            private async void Keep(Listening l, string path, Action<string> heard, Action<bool> connected)
+            {
+                for (var wait = 1000; !l.Over; wait = Math.Min(wait * 2, 30_000))
+                {
+                    var on = false;
+                    // (Its first words are that it's there.)
+                    Live Make() => l.Now = new Live(said =>
+                    {
+                        if (!on) connected(on = true);
+                        heard(said);
+                    });
+                    var ask = new Ask { Url = _of.Server + path, Token = _of._saved.Token, Makes = Make };
+                    lock (_of._asked) _of._asked.Enqueue(ask);
+                    try
+                    {
+                        await ask.Done.Task.ConfigureAwait(Here);
+                    }
+                    catch (IOException)
+                    {
+                        // (Again in a moment.)
+                    }
+                    if (l.Over) return;
+                    connected(false);
+                    if (on) wait = 1000;
+                    await Task.Delay(wait).ConfigureAwait(Here);
+                }
+            }
+        }
+
+        /// <summary>The website, for a friends' league that's open in the game. It's asked as whoever is signed in.</summary>
+        public HockeyGM.Season.IWebsite ForLeagues() => new Web(this);
 
         /// <summary>The address as typed, made whole: https, unless it's this computer.</summary>
         public static string Address(string typed)
@@ -278,6 +415,21 @@ namespace HockeyGM.Game
         {
             var r = await Call("play.mine", null, false).ConfigureAwait(Here);
             return r["leagues"]!.Select(Read).ToList();
+        }
+
+        /// <summary>Every league you're in, those where you have no team yet too, the newest first.</summary>
+        public async Task<List<LeagueRow>> Leagues()
+        {
+            var games = await Games().ConfigureAwait(Here);
+            var all = await Call("leagues.mine", null, false).ConfigureAwait(Here);
+            return all.Select(l => games.Find(g => g.LeagueId == (string)l["id"]!) ?? new LeagueRow { LeagueId = (string)l["id"]!, Name = (string)l["name"]!, State = "no", Why = "You have no team yet" }).ToList();
+        }
+
+        /// <summary>Into a friend's league with its invite code: which one it is.</summary>
+        public async Task<string> Join(string code)
+        {
+            if (code.Trim() == "") throw new LeagueException("Type the invite code");
+            return (string)(await Call("leagues.join", new JObject { ["inviteCode"] = code.Trim() }, true).ConfigureAwait(Here))["id"]!;
         }
 
         private static LeagueRow Read(JToken l)

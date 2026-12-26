@@ -66,7 +66,7 @@ namespace HockeyGM.Game
         private float _between;
         /// <summary>The last league that was open, being saved.</summary>
         private Task _closing = Task.CompletedTask;
-        private LocalLeague? _league;
+        private ILeague? _league;
         /// <summary>The result of the game just played for it, being put into it.</summary>
         private Task? _booking;
         private readonly Stack<Page> _back = new Stack<Page>();
@@ -382,7 +382,7 @@ namespace HockeyGM.Game
             _back.Clear();
             if (Season != null)
             {
-                // The game was a solo league's, which has been open all along.
+                // The game was that league's, which has been open all along.
                 _back.Push(Page.Main);
                 Season.Tab("Home");
                 Draw(Page.Season);
@@ -425,7 +425,7 @@ namespace HockeyGM.Game
                 case Page.Leagues: _leagues = new LeaguesScreen(Panel("LEAGUES", "panel wide"), _saves!, _closing, Enter, Back); break;
                 case Page.Season: _root.Add(Season!.Root); break;
                 case Page.Matchup: Matchup(); break;
-                case Page.League: _ = new LeagueScreen(Panel("LEAGUE GAME", "panel wide"), _app, _account, Back, Close); break;
+                case Page.League: _ = new LeagueScreen(Panel(Site.Here != null ? "LEAGUE GAME" : "FRIENDS' LEAGUES", "panel wide"), _app, _account, Back, Close, Site.Here != null ? null : OpenFriends, Enter); break;
                 case Page.Online:
                     OnlineScreen? asking = null;
                     asking = _online = new OnlineScreen(Panel("PLAY ONLINE", "panel wide online"), _account, _room, TeamCards, OnlineSetup, r =>
@@ -476,7 +476,7 @@ namespace HockeyGM.Game
                 first = "";
             }
             p.Press("Play a game", () => Go(Page.Matchup), "menu-button" + first);
-            p.Press("Website league", () => Go(Page.League), "menu-button");
+            p.Press("Friends' leagues", () => Go(Page.League), "menu-button");
             if (Site.Here == null) p.Press("Play online", () => Go(Page.Online), "menu-button");
             p.Press("Practice", () => Play(practice: true), "menu-button");
             if (Site.Here == null) p.Press("Design a team", () => Go(Page.Design), "menu-button"); // (the website has its own editor)
@@ -487,7 +487,7 @@ namespace HockeyGM.Game
             if (Site.Here != null) p.Press("Back to the website", Site.Leave, "menu-button");
             else if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
-            else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open Website league to send it.", "menu-status");
+            else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open Friends' leagues to send it.", "menu-status");
             Newer();
         }
 
@@ -498,19 +498,27 @@ namespace HockeyGM.Game
             _update = _root.Q(className: "menu")?.Press($"Version {newer.Version} is out. See it on GitHub.", () => Application.OpenURL(newer.Page), "menu-update");
         }
 
-        // ------------------------------------------------------------------ a solo league
+        // ------------------------------------------------------------------ a league
 
         /// <summary>The league that's open, with its pages. It stays open while its games are played.</summary>
         public LeagueView? Season { get; private set; }
 
         /// <summary>Into a league: its first page, or choosing a team if it has none yet.</summary>
-        public void Enter(LocalLeague league)
+        public void Enter(ILeague league)
         {
             _league = league;
-            Season = new LeagueView(league, Exit, SettingsOf) { CopySave = CopyLeague, DeleteSave = DeleteLeague, PlayGame = PlayOwn };
+            Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn };
+            if (league is LocalLeague) (Season.CopySave, Season.DeleteSave) = (CopyLeague, DeleteLeague);
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Season);
+        }
+
+        /// <summary>Open a friends' league. What of it needn't be sent again is kept beside the sign-in.</summary>
+        private async Task<ILeague> OpenFriends(string id)
+        {
+            var folder = System.IO.Path.Combine(_account.Folder ?? Application.temporaryCachePath, "friends", string.Concat(id.Split(System.IO.Path.GetInvalidFileNameChars())));
+            return await ServerLeague.Open(_account.ForLeagues(), id, folder, HockeyGM.Match.CoreInfo.Version, () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
 
         /// <summary>Play the open league's next game on the ice. The league waits behind it, and isn't changed until there's a result.</summary>
@@ -519,7 +527,7 @@ namespace HockeyGM.Game
             if (_league is not { } league) return;
             var setup = ContractJson.ReadSetup(json);
             _booking = null;
-            _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true });
+            _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague });
             Close();
         }
 
@@ -538,10 +546,11 @@ namespace HockeyGM.Game
         /// <summary>Close the league that's open and go back to the list of them. It saves on the way.</summary>
         public void Exit()
         {
+            var friends = _league is ServerLeague;
             Shut();
             _back.Clear();
             _back.Push(Page.Main);
-            Draw(Page.Leagues);
+            Draw(friends ? Page.League : Page.Leagues);
         }
 
         /// <summary>Copy the league that's open. It's closed meanwhile, so the copy has everything, and opened again.</summary>
@@ -969,7 +978,7 @@ namespace HockeyGM.Game
             var solo = _app.League?.Solo == true;
             if (league) _sending = p.Text(solo ? Booked.Words : _account.Note, "league-note");
             var foot = p.Box("foot");
-            if (!solo) foot.Press("Main menu", Leave, _app.Online != null ? "button main first" : "button");
+            if (!league || Season == null) foot.Press("Main menu", Leave, _app.Online != null ? "button main first" : "button");
             var online = _app.Online != null;
             if (_app.RecordingPath != "") foot.Press("Watch the replay", () =>
             {
@@ -978,10 +987,10 @@ namespace HockeyGM.Game
                 if (_app.Current == MatchApp.Mode.Replay) Close();
                 else Leave();
             });
-            if (solo) foot.Press("Back to the league", Leave, "button main first");
+            if (league && Season != null) foot.Press("Back to the league", Leave, "button main first");
             else if (league && Site.Here != null) foot.Press("Back to the league", Site.Leave, "button main first");
             else if (league)
-                foot.Press("Website league", () =>
+                foot.Press("Friends' leagues", () =>
                 {
                     Leave();
                     Go(Page.League);

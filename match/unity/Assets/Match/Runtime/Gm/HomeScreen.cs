@@ -110,9 +110,10 @@ namespace HockeyGM.Game.Gm
                 page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "own-words");
             }
             if (plays) page.Press("Play it", () => Frame.Go(new PlayScreen()), "solid tall first");
-            page.Press(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)), plays ? "solid tall quiet" : "solid tall first");
+            var (words, on) = Frame.Onward(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)));
+            page.Press(words, on, plays ? "solid tall quiet" : "solid tall first");
             var two = page.Box("team-pair");
-            two.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
+            if (Frame.Overview!.Friends == null) two.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
             two.Press("Back to the room", Out, "solid tall quiet");
         }
 
@@ -262,6 +263,8 @@ namespace HockeyGM.Game.Gm
         /// <summary>Everywhere the league can be moved on to, a press each, as on the website's calendar.</summary>
         private void Further(VisualElement page, LeagueOverview o)
         {
+            if (!Frame.Running)
+                foreach (var line in Frame.Waiting()) page.Text(line, "home-words home-waits");
             if (!o.CanAdvance || Frame.Running || o.OffseasonStage is "draft" or "fantasy-draft") return;
             var row = page.Box("team-further");
             row.Text("Move on", "home-words");
@@ -282,7 +285,7 @@ namespace HockeyGM.Game.Gm
             {
                 static string These(List<string> x) => x.Count == 0 ? "nothing" : string.Join(", ", x);
                 var soonest = offers.Where(x => x.DaysLeft != null).Select(x => x.DaysLeft!.Value).DefaultIfEmpty(0).Min();
-                Box("trade offers", offers.Count == 1 ? $"{offers[0].From.City} {(offers[0].FromAi ? "called" : "sent an offer")}: you get {These(offers[0].YouGet)} for {These(offers[0].YouGive)}." : $"{offers.Count} trade offers, from {string.Join(", ", offers.Select(x => x.From.City))}.",
+                Box("trade offers", offers.Count == 1 ? $"{offers[0].From.City} {(offers[0].FromAi ? "called" : "sent an offer")}: you get {These(offers[0].YouGet)} for {These(offers[0].YouGive)}." : $"{offers.Count} trade offers, from {string.Join(", ", offers.Select(x => x.From.City).Distinct())}.",
                     $"{(soonest <= 0 ? "" : $"{(offers.Count > 1 ? "The first runs" : "It runs")} out {(soonest == 1 ? "when the next day is played" : $"in {Words.N(soonest)} days")}. ")}Press to look at {(offers.Count == 1 ? "it" : "them")}.", () => Frame.Tab("Trades"));
             }
             if (Data.HurtInLines.Count > 0)
@@ -315,7 +318,7 @@ namespace HockeyGM.Game.Gm
                 {
                     if (day <= 0) Into(-1);
                     else Frame.Advance(AdvanceTarget.For((int)day));
-                });
+                }, day <= 0);
                 return;
             }
             if (Data.Mine == null)
@@ -358,7 +361,7 @@ namespace HockeyGM.Game.Gm
                 page.Text(o.Phase != "playoffs" ? "The playoffs are next." : Data.Series is { Won: true } won ? $"In {Words.N(won.Wins + won.Losses)} games. The next round starts when the others are done." : "They go on without you.", "home-words");
             }
             if (o.OffseasonStage is "draft" or "fantasy-draft") Main(page, on, "Go to the draft", () => Frame.Tab("Draft"));
-            else Main(page, on, "Move the league on", Frame.OpenSim);
+            else Main(page, on, "Move the league on", Frame.OpenSim, false);
         }
 
         private static string Standing(SeriesInfo s) => s.Wins == s.Losses ? $"The series is tied {Words.N(s.Wins)}-{Words.N(s.Losses)}" : s.Wins > s.Losses ? $"You lead the series {Words.N(s.Wins)}-{Words.N(s.Losses)}" : $"They lead the series {Words.N(s.Losses)}-{Words.N(s.Wins)}";
@@ -376,8 +379,10 @@ namespace HockeyGM.Game.Gm
         /// <summary>A name as large as it can be on one line.</summary>
         private static void Sized(VisualElement words, string name) => words.Text(name, "home-name").style.fontSize = Mathf.Clamp(700f / name.Length, 30, 50);
 
-        private void Main(VisualElement page, bool running, string words, Action act)
+        /// <param name="anyone">It doesn't move the league on, so it's for everybody in a friends' league.</param>
+        private void Main(VisualElement page, bool running, string words, Action act, bool anyone = true)
         {
+            if (!anyone) (words, act) = Frame.Onward(words, act);
             var b = page.Press(running ? "Stop" : words, running ? () => Frame.League.CancelAdvance() : act, "solid first");
             b.name = "main";
         }

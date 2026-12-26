@@ -68,7 +68,7 @@ One pull request per stage, as with the match, each ending in something that run
 | S6 (built, playing your own games waits for a run in Unity) | A playable season: Dashboard, Team and lines, Standings, Calendar, Scores, Box score, Player, Play the match | **first milestone: a whole season, played or simmed, in one program** |
 | S7 | Building a team: Trades, Free agents, Re-sign, Waivers, Draft, Scouting, Off-season, Play-offs | ten seasons can be played through without the website |
 | S8 | The rest: Stats, History, News, Teams, League settings, Fantasy draft, Simcast, the team designer | every page of the website has its place, and the site stops offering new solo leagues |
-| S9 | Friends' leagues: sign-in, `ServerLeague`, live refresh, offers and notifications | one league, one manager on the website and one in Unity |
+| S9 (done) | Friends' leagues: sign-in, `ServerLeague`, live refresh, offers and notifications | one league, one manager on the website and one in Unity |
 | S10 | Finish: a Windows download for friends, a check for updates, crash reports kept on the player's machine, settings, difficulty sliders, first-run help, weak laptops | a friend installs it and plays a season without asking anything |
 | S11 (core built, waits for Unity) | Several people in one match: the core takes any number of people on either side, instead of one person on one side | scripted games with 1 on 1, 2 together, 2 on 2 and 5 on 5 people run to the end, and a game with one person plays exactly as before |
 | S12 (dropped by the owner on 2026-12-26) | Together on one computer: co-op, head to head and team against team, one controller each | each of the three is played through as a full game on one screen |

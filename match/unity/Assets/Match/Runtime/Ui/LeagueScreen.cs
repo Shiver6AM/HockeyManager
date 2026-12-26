@@ -2,6 +2,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using HockeyGM.Season;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -41,7 +42,7 @@ namespace HockeyGM.Game
             {
                 await work();
             }
-            catch (LeagueException e)
+            catch (Exception e) when (e is LeagueException || e is InvalidOperationException)
             {
                 Say(e.Message, true);
             }
@@ -83,16 +84,23 @@ namespace HockeyGM.Game
         }
     }
 
-    /// <summary>Your leagues' games: sign in with a code from the website, then play your team's next game for real.</summary>
+    /// <summary>
+    /// The leagues you're in on the website: sign in with a code from there, then open one to run your team, or go straight to playing its next
+    /// game. (Inside the website itself there are only the games.)
+    /// </summary>
     public sealed class LeagueScreen : WebsitePage
     {
         private readonly MatchApp _app;
         private readonly Action _back, _playing;
         private readonly VisualElement _panel;
+        private readonly Func<string, Task<ILeague>>? _open;
+        private readonly Action<ILeague> _enter;
 
-        public LeagueScreen(VisualElement panel, MatchApp app, LeagueAccount account, Action back, Action playing) : base(panel, account)
+        /// <param name="open">Opens a league by its id. Null where they can't be.</param>
+        /// <param name="enter">Goes into one that's open.</param>
+        public LeagueScreen(VisualElement panel, MatchApp app, LeagueAccount account, Action back, Action playing, Func<string, Task<ILeague>>? open, Action<ILeague> enter) : base(panel, account)
         {
-            (_app, _back, _playing) = (app, back, playing);
+            (_app, _back, _playing, _open, _enter) = (app, back, playing, open, enter);
             _panel = panel;
             Draw();
             if (Account.SignedIn) Refresh();
@@ -112,12 +120,38 @@ namespace HockeyGM.Game
                     Draw();
                     Say("");
                 }));
+                if (_open != null) Foot.Press("Join with a code", Join);
                 Foot.Press("Refresh", Refresh, "button first");
                 return;
             }
-            Body.Text("Play your team's next league game yourself, and the result counts.", "wrap");
+            Body.Text(_open != null ? "Run your team in a league with friends, and play its games yourself." : "Play your team's next league game yourself, and the result counts.", "wrap");
             Body.Text("On the website, open your league, press Play at the top, and get a code.", "dim wrap");
             SignIn(List);
+        }
+
+        /// <summary>Into a friend's league: the commissioner has the code, on the league's page and in its settings here.</summary>
+        private void Join()
+        {
+            Body.Clear();
+            Foot.Clear();
+            Say("");
+            Body.Text("Type the league's invite code. Whoever made the league has it.", "wrap");
+            var code = Field("Invite code", "invite", "", 20);
+            void Go() => Busy("Joining the league...", async () => await Open(await Account.Join(code.value)));
+            code.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) Go();
+            }, TrickleDown.TrickleDown);
+            Foot.Press("Back", Refresh);
+            Foot.Press("Join", Go, "button main first");
+        }
+
+        private async Task Open(string id)
+        {
+            Say("Getting the league...");
+            var league = await _open!(id);
+            if (_panel.parent == null) _ = league.Close(); // (he has left this screen meanwhile)
+            else _enter(league);
         }
 
         private void Refresh() => Busy("Asking the website for your games...", async () =>
@@ -128,12 +162,12 @@ namespace HockeyGM.Game
 
         private async Task List()
         {
-            var rows = await Account.Games();
+            var rows = _open != null ? await Account.Leagues() : await Account.Games();
             if (Account.Website && !string.IsNullOrEmpty(Site.Here?.LeagueId)) rows = rows.Where(r => r.LeagueId == Site.Here!.LeagueId).ToList();
             Draw();
             if (!Account.Website) Body.Text($"Signed in as {Account.Name}", "dim");
             var list = Body.Add(new ScrollView(ScrollViewMode.Vertical), "list").contentContainer;
-            if (rows.Count == 0) list.Text(Account.Website ? "You don't manage a team in this league yet." : "You don't manage a team in any league yet. Claim one on the website.", "wrap");
+            if (rows.Count == 0) list.Text(Account.Website ? "You don't manage a team in this league yet." : "You aren't in a league yet. Join a friend's with its invite code, or start one on the website.", "wrap");
             foreach (var row in rows) Row(list, row);
             Say(Account.Note, Account.Trouble);
         }
@@ -145,12 +179,17 @@ namespace HockeyGM.Game
             var card = list.Box("league-card");
             var words = card.Box("league-words");
             words.Text(row.Name, "dim");
-            words.Text(row.GameId < 0 ? row.Team : $"{row.Team}: {row.Opponent}", "league-game");
+            if (row.Team != "") words.Text(row.GameId < 0 ? row.Team : $"{row.Team}: {row.Opponent}", "league-game");
             var again = row.State == "playing";
             if (row.State != "ready" && !again)
             {
                 words.Text(row.Why, "dim wrap");
+                Opens();
                 return;
+            }
+            void Opens()
+            {
+                if (_open != null) card.Press("Open", () => Busy("Getting the league...", () => Open(row.LeagueId)), "button main").name = $"open {row.LeagueId}";
             }
             // The levels and lengths the commissioner allows, starting from the ones you used last.
             var levels = MatchApp.Levels.Skip(Math.Max(0, Array.IndexOf(MatchApp.Levels, row.MinDifficulty))).ToArray();
@@ -174,7 +213,8 @@ namespace HockeyGM.Game
                 if (_panel.parent == null) return; // he left this screen while it loaded: the game is there when he comes back
                 _app.StartLeague(setup, new LeagueGame { LeagueId = row.LeagueId, LeagueName = row.Name, GameId = row.GameId });
                 _playing();
-            }), "button main");
+            }), _open == null ? "button main" : "button");
+            Opens();
         }
     }
 }

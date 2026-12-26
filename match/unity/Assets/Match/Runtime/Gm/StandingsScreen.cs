@@ -199,7 +199,7 @@ namespace HockeyGM.Game.Gm
                                 else
                                 {
                                     cell.AddToClassList("row-acts");
-                                    cell.Text(r.Mine ? "You" : team.Controller == "human" ? "A manager" : "AI", r.Mine ? "cell-plain strong" : "cell-plain soft");
+                                    cell.Text(r.Mine ? "You" : team.Controller == "human" ? Frame.Overview!.Friends?.Members.Find(m => m.TeamId == team.Id)?.Name ?? "A manager" : "AI", r.Mine ? "cell-plain strong" : "cell-plain soft");
                                 }
                             },
                         },

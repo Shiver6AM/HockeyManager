@@ -96,7 +96,7 @@ namespace HockeyGM.Game
             _bannerTitle = words.Text("", "banner-title");
             _bannerMain = words.Text("", "banner-main");
             _bannerSub = words.Text("", "banner-sub");
-            _waiting = Root.Text("", "waiting");
+            _waiting = Root.Text("", "hud-waiting");
             _toast = Root.Box("toast");
             _toastText = _toast.Text("", "toast-text");
 

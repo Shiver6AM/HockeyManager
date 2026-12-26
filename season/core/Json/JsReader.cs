@@ -117,6 +117,26 @@ namespace HockeyGM.Season
 
         public void EndArray() => Take(']');
 
+        /// <summary>Whatever comes next, for small things that have no class: a dictionary, a list, a string, a number, true, false or null.</summary>
+        internal object? Any()
+        {
+            switch (Peek())
+            {
+                case '{':
+                    var of = new Dictionary<string, object?>();
+                    BeginObject();
+                    while (NextKey() is string key) of[key] = Any();
+                    return of;
+                case '[':
+                    return List(r => r.Any());
+                case '"': return String();
+                case 't':
+                case 'f': return Bool();
+                case 'n': return Null() ? null : throw Wrong("a value");
+                default: return Number();
+            }
+        }
+
         /// <summary>True, and past it, if the next value is null.</summary>
         public bool Null() => Peek() == 'n' && TakeWord("null");
 

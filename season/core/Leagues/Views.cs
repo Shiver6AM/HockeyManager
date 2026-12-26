@@ -23,6 +23,8 @@ namespace HockeyGM.Season
         /// <summary>The average overall of its lineup.</summary>
         public double Rating;
         public bool Mine;
+        /// <summary>It has a manager, the player or somebody else.</summary>
+        public bool Taken;
 
         /// <summary>How strong a team is at a glance: its skaters in the lineup and its starter.</summary>
         internal static double Rate(League league, Team t)
@@ -76,6 +78,40 @@ namespace HockeyGM.Season
         public int UnreadNotices;
         /// <summary>The player may move the league on. (In a friends' league that's up to the commissioner.)</summary>
         public bool CanAdvance;
+        /// <summary>What there is to know about the others in a friends' league. Null in a solo one.</summary>
+        public Friends? Friends;
+    }
+
+    /// <summary>A friends' league: who's in it, and who it's waiting for.</summary>
+    public sealed class Friends
+    {
+        /// <summary>The player made the league, and decides its settings.</summary>
+        public bool Commissioner;
+        public string InviteCode = "";
+        public List<Friend> Members = new List<Friend>();
+        /// <summary>The player has said he's ready.</summary>
+        public bool Ready;
+        /// <summary>The league moves on by itself: when, in milliseconds since 1970, and whether it does so early once everybody is ready.</summary>
+        public double? NextAdvance;
+        public bool Early;
+        /// <summary>The day's games being played on the ice now. The league waits for them.</summary>
+        public List<HeldGame> Playing = new List<HeldGame>();
+    }
+
+    public sealed class HeldGame
+    {
+        public double Id;
+        /// <summary>Who's playing it.</summary>
+        public string By = "";
+        public bool Mine;
+    }
+
+    public sealed class Friend
+    {
+        public string Name = "";
+        /// <summary>Null if he hasn't chosen a team.</summary>
+        public string? TeamId;
+        public bool Ready, Me;
     }
 
     /// <summary>One of the league's sliders and where it's set.</summary>

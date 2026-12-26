@@ -8,7 +8,6 @@ namespace HockeyGM.Season
     // The draft, the scouts, the fantasy draft and the league's own rules: the twins of routers/offseason.ts's, life.ts's and leagues.ts's.
     public sealed partial class LocalLeague
     {
-        public Task<DraftPage> Draft() => Read(league => DraftPage.Of(league, Mine(league), MostWatched));
 
         private static OffseasonState AtTheDraft(League league) =>
             league.Phase == "offseason" && league.Offseason is { Stage: "draft" } os ? os : throw No("The draft isn't on now");
@@ -62,8 +61,6 @@ namespace HockeyGM.Season
 
         // ---- Scouts ----
 
-        public Task<ScoutsPage> Scouts() => Read(league => ScoutsPage.Of(league, Ours(league)));
-
         public Task AssignScout(string scoutId, string region) => Change(league =>
         {
             if (region != "auto" && MinorLeague.Regions.All(r => r.Id != region)) throw No("Unknown region");
@@ -93,8 +90,6 @@ namespace HockeyGM.Season
         });
 
         // ---- The fantasy draft ----
-
-        public Task<FantasyPage?> Fantasy() => Read(league => FantasyPage.Of(league, Mine(league)));
 
         private static FantasyDraft AtTheFantasyDraft(League league) =>
             league.Phase == "offseason" && league.Offseason?.Stage == "fantasy-draft" && league.Fantasy != null ? league.Fantasy : throw No("There's no fantasy draft on");
@@ -127,8 +122,6 @@ namespace HockeyGM.Season
         });
 
         // ---- The league's rules ----
-
-        public Task<RulesPage> Rules() => Read(RulesPage.Of);
 
         public Task SetDeadline(double? day) => Change(league =>
         {

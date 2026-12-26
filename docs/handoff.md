@@ -40,9 +40,24 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - Line changes (core 0.33.0): nobody goes off while the other team is on its way, men still far from the bench turn back, and one forward stays on
   their puck until somebody fresh is up there (`Match.Bench.cs`).
 
+- Friends' leagues (S9), "Friends' leagues" in the main menu: sign in, join with a code, take a team, and run it on the same pages as a solo league
+  (`ServerLeague`). What the others do comes in by itself. Leagues are still made on the website, and simmed games are watched there. Tried with a local
+  server and two managers: joining, an offer accepted, a sim by the commissioner, and a game played while the league waited for it. It needs
+  the server on this branch, so it can't work with the live website until this is merged; the same goes for playing online by code.
+
+## Known faults
+
+- Once in a while a league starts a season with more than 24 men on a roster: `server.test.ts` ("runs an offseason with human decisions") uses random leagues, and
+  failed on that once in five runs on 26 December. The simulation wasn't touched on that branch, so it's older.
+
 ## Still to do
 
-- Friends' leagues (S9). Sharing one computer (S12) was dropped by the owner on 2026-12-26.
+- Sharing one computer (S12) was dropped by the owner on 2026-12-26.
+- Sticks that look like real ones (asked for on 2026-12-26, before the next build). Customizing them comes later, so keep the shaft, tape, blade and colours apart.
+
+### Backlog
+
+- A broad animation pass, asked for on 2026-12-26: above all skating, shooting, goalies' saves and celebrations.
 
 ## Know before changing it
 

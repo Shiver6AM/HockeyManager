@@ -78,8 +78,11 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 
 **S4, solo leagues.** `core/Leagues` does for one player on this computer what the website's server does for a group.
 
-- **`ILeague`** is all a screen knows about a league. `LocalLeague` is a solo one; a friends' league on the server will be
-  another (S9). What each screen reads and does is added with the screen.
+- **`ILeague`** is all a screen knows about a league. `LocalLeague` is a solo one and `ServerLeague` a friends' league on the
+  website (S9). What each screen reads and does is added with the screen.
+- **`LeagueReads`** is every page's reading, shared by the two. `ServerLeague` keeps a copy of the league with the others' secrets taken
+  out (`packages/server/src/mirror.ts`), brings over only the pieces that have changed, and asks the website to do whatever is done. The
+  website stays the referee.
 - **`LocalLeague`** works on other threads, one thing at a time, and raises its events on the thread it was opened on. A change
   that's refused or goes wrong half way leaves the league as it was. A long advance can be watched and stopped.
 - **`SaveFolder`** is the list of leagues: create, import, open, copy, rename, delete. Each has a folder:

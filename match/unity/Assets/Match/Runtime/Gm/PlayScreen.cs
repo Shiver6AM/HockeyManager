@@ -42,7 +42,7 @@ namespace HockeyGM.Game.Gm
                 Frame.Do(asked, () => play(asked.Result));
             }, "solid tall first");
             page.Press("Not now", () => Frame.Tab("Home"), "solid tall quiet");
-            page.Text("If you leave before the end, the game is still there to be played, from the opening faceoff.", "own-words");
+            page.Text($"If you leave before the end, the game is still there to be played, from the opening faceoff.{(Frame.Overview?.Friends == null ? "" : " The league waits a few hours for the result.")}", "own-words");
         }
     }
 }

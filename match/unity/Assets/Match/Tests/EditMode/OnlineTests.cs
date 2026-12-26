@@ -110,6 +110,42 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator AFriendsLeagueIsJoinedWithItsCodeAndRunHere()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            league.Teams["ATL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            string About(int version, bool ready) => $"\"about\":{{\"version\":{version},\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,\"ready\":{(ready ? "true" : "false")},"
+                + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":false,\"me\":false},{\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true}],"
+                + "\"playing\":[],\"next\":null,\"job\":null}";
+            var text = Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league));
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F1\"}");
+            _site.Data("sim.setReady", "{\"ok\":true}");
+            _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{text}}},{About(1, false)}}}");
+
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = " ABC ";
+            Press(Find("Join"));
+            yield return Until(() => Find("I'm ready") != null, "the league");
+            lock (_site.Asked) StringAssert.Contains("\"ABC\"", _site.Asked.Last(a => a.What == "leagues.join").Body);
+            StringAssert.Contains("Not ready yet: Sam.", Words("home-waits"));
+            Assert.That(Find("Watch"), Is.Null, "those are watched on the website");
+
+            // Saying so is asked of the website, and what it answers is what's shown.
+            _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":null,\"text\":{{}},{About(1, true)}}}");
+            Press(Find("I'm ready"));
+            yield return Until(() => Find("Not ready after all") != null, "being ready");
+            lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
+        }
+
+        [UnityTest]
         public IEnumerator ARoomIsOpenedAndTheGamePlayedWithAFriend()
         {
             yield return SignedIn();
@@ -134,12 +170,12 @@ namespace HockeyGM.Game.Tests
 
             // Either can pause it, and the other is told who.
             _friend.Pauses = true;
-            yield return Until(() => Words("waiting") == "Sam has paused the game", "Sam's pause");
+            yield return Until(() => Words("hud-waiting") == "Sam has paused the game", "Sam's pause");
             var at = _app.Match.Tick;
             for (var i = 0; i < 30; i++) Frame();
             Assert.That(_app.Match.Tick, Is.EqualTo(at));
             _friend.Pauses = false;
-            yield return Until(() => _app.Match.Tick > at && Words("waiting") == "", "going on");
+            yield return Until(() => _app.Match.Tick > at && Words("hud-waiting") == "", "going on");
             _ui.Screens.Escape();
             _app.Paused = true;
             yield return Until(() => _friend.Halt == Halt.Paused && _friend.Who == 0, "his own pause");

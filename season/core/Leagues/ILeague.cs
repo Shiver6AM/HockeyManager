@@ -6,14 +6,20 @@ namespace HockeyGM.Season
 {
     /// <summary>
     /// A league as the game's screens see it. They ask here and never touch the league itself, so they don't know whether it's
-    /// a solo league on this computer (<see cref="LocalLeague"/>) or a friends' league on the server. What each screen reads and
+    /// a solo league on this computer (<see cref="LocalLeague"/>) or a friends' league on the website (<see cref="ServerLeague"/>). What each screen reads and
     /// does is added with the screen.
     ///
     /// Something that isn't allowed is refused with an InvalidOperationException, whose message is for the player.
     /// </summary>
     public interface ILeague
     {
+        /// <summary>Which one: the name of its save, or of the league on the website.</summary>
+        string Id { get; }
         string Name { get; }
+        /// <summary>What's wrong with keeping it, for as long as it is: it can't be saved, or the website can't be reached.</summary>
+        string? Trouble { get; }
+        /// <summary>Save what's to be saved, and let go of it.</summary>
+        Task Close();
 
         /// <summary>The league has changed: what's on screen should be asked for again.</summary>
         event Action? Changed;
@@ -193,6 +199,11 @@ namespace HockeyGM.Season
         Task<string> PlayOwnGame(string level, double minutes);
         /// <summary>What came of it, as a MatchResult. The day uses it instead of simming the game.</summary>
         Task BookOwnGame(string result);
+
+        /// <summary>In a friends' league: tell the others the player is ready for the next day.</summary>
+        Task SetReady(bool ready);
+        /// <summary>There too: have the sim play a game somebody has started on the ice, which the league is waiting for. The player's own, or anybody's for whoever moves the league on.</summary>
+        Task GiveToSim(double gameId);
 
         /// <summary>Move the league on. It ends when the target is reached, or when it's cancelled or fails (which isn't thrown).</summary>
         Task<AdvanceProgress> Advance(AdvanceTarget target);

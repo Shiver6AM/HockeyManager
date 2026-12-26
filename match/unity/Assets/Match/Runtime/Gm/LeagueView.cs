@@ -84,6 +84,7 @@ namespace HockeyGM.Game.Gm
         private bool Pressing => _held > 0;
         private float _since, _saidFor, _typed = -1;
         private AdvanceProgress? _shown;
+        private string? _trouble;
         private Task<AdvanceProgress>? _advancing;
 
         /// <summary>What's open over the page: "", "sim", "ask", "look", "inbox" or "search".</summary>
@@ -295,7 +296,7 @@ namespace HockeyGM.Game.Gm
         private void Foot()
         {
             var (o, running) = (Overview, _shown is { Running: true });
-            var what = $"{Device.Pad} {Device.Sony} {Over} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words} {(Device.Pad ? Rows.Main(Focused(Scope))?.Words : "")}";
+            var what = $"{Device.Pad} {Device.Sony} {Over} {Follows} {ReadyWords} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words} {(Device.Pad ? Rows.Main(Focused(Scope))?.Words : "")}";
             if (what == _footed) return;
             _footed = what;
             foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
@@ -304,8 +305,8 @@ namespace HockeyGM.Game.Gm
             var news = o?.UnreadNotices > 0 ? $"Inbox, {o.UnreadNotices} new" : "Inbox";
             if (!Device.Pad)
             {
-                _sim.text = running ? "Stop" : Draft?.Words ?? (o?.Phase == "offseason" ? "Next step" : "Sim 1 day");
-                _sim.SetEnabled(o is { CanAdvance: true });
+                _sim.text = running ? "Stop" : Draft?.Words ?? (Follows ? ReadyWords : o?.Phase == "offseason" ? "Next step" : "Sim 1 day");
+                _sim.SetEnabled(o is { CanAdvance: true } || Follows && !running);
                 _more.Show(!running);
                 _inbox.text = news;
                 return;
@@ -328,7 +329,7 @@ namespace HockeyGM.Game.Gm
                     _hints.Text(Page.SortWords, "hint-words");
                 }
                 _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
-                _hints.Hint(PadKeys.Y, running ? "Stop" : "Move the league on");
+                _hints.Hint(PadKeys.Y, running ? "Stop" : Follows ? "Ready" : "Move the league on");
                 if (does == null) _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
                 _hints.Hint(PadKeys.Select, "Search");
             }
@@ -368,6 +369,7 @@ namespace HockeyGM.Game.Gm
             if (_typed >= 0 && (_typed -= dt) < 0) Look();
 
             if (!ReferenceEquals(_shown, League.Progress)) Strip(League.Progress!);
+            else if (League.Trouble != _trouble) Strip();
             _since += dt;
             if (_shown is { Running: true } && _since > Refresh) _stale = true;
 
@@ -547,6 +549,7 @@ namespace HockeyGM.Game.Gm
         {
             if (_shown is { Running: true }) League.CancelAdvance();
             else if (Draft is { } draft) draft.Act();
+            else if (Follows) SayReady();
             else Advance(AdvanceTarget.For(1));
         }
 
@@ -590,12 +593,12 @@ namespace HockeyGM.Game.Gm
         {
             if (_shown is { Running: true })
             {
-                League.CancelAdvance();
+                if (!Follows) League.CancelAdvance();
                 return;
             }
-            if (Overview is not { CanAdvance: true } o) return;
+            if (Overview is not { } o || !o.CanAdvance && !Follows) return;
             var p = Lay("sim", "pop pop-sim");
-            p.Text("Move the league on", "section");
+            p.Text(Follows ? "The next day" : "Move the league on", "section");
             if (Draft is { } draft)
             {
                 p.Press(draft.Words, () =>
@@ -605,7 +608,19 @@ namespace HockeyGM.Game.Gm
                 }, "pop-item first");
                 p.Text("Any further, and your scouts draft for you.", "pop-note");
             }
-            foreach (var (words, to) in Targets(o)) p.Press(words, () => Advance(to), "pop-item" + (p.childCount == 1 ? " first" : ""));
+            if (o.CanAdvance)
+                foreach (var (words, to) in Targets(o)) p.Press(words, () => Advance(to), "pop-item" + (p.childCount == 1 ? " first" : ""));
+            if (o.Friends is { } friends)
+            {
+                p.Press(ReadyWords, () =>
+                {
+                    Shut();
+                    SayReady();
+                }, "pop-item" + (p.childCount == 1 ? " first" : "")).name = "ready";
+                foreach (var g in friends.Playing.Where(g => g.Mine || o.CanAdvance))
+                    p.Press(g.Mine ? "Let the sim play your game" : $"Let the sim play {g.By}'s game", () => Sure("Let the sim play it?", $"What {(g.Mine ? "you have" : $"{g.By} has")} played of it won't count.", "Let the sim play it", () => Do(League.GiveToSim(g.Id))), "pop-item").name = $"sim game {Words.N(g.Id)}";
+                foreach (var line in Waiting()) p.Text(line, "pop-note");
+            }
             Land();
         }
 
@@ -613,14 +628,47 @@ namespace HockeyGM.Game.Gm
         {
             var was = _shown;
             _shown = p;
-            _strip.Show(p.Running || LeagueTrouble != null);
-            _fill.style.width = Length.Percent((float)p.Fraction * 100);
-            _stripText.text = p.Running ? $"Simming to {p.Label}  ·  {(p.Phase == "offseason" ? "off-season" : Words.Date(p.Season, p.Day))}  ·  {p.Games} games played" : LeagueTrouble ?? "";
+            Strip();
             if (p.Status == "failed") Say($"That didn't work, and the league is back as it was last saved. ({p.Error})");
             if (was?.Running != p.Running && Overview != null && _content.contentContainer.childCount > 0) Reframe();
         }
 
-        private string? LeagueTrouble => (League as LocalLeague)?.SaveProblem is { } why ? $"The league isn't being saved: {why}" : null;
+        /// <summary>The line under the page: how far a sim has got, or what's wrong with keeping the league.</summary>
+        private void Strip()
+        {
+            _trouble = League.Trouble;
+            var p = _shown is { Running: true } ? _shown : null;
+            _strip.Show(p != null || _trouble != null);
+            _fill.style.width = Length.Percent((float)(p?.Fraction ?? 0) * 100);
+            _stripText.text = p != null ? $"Simming to {p.Label}  ·  {(p.Phase == "offseason" ? "off-season" : Words.Date(p.Season, p.Day))}  ·  {p.Games} games played" : _trouble ?? "";
+        }
+
+        // ------------------------------------------------------------------ friends
+
+        /// <summary>In a friends' league it's the commissioner, or the schedule, that moves the league on. The others say they're ready.</summary>
+        private bool Follows => Overview is { CanAdvance: false, Friends: not null };
+
+        private string ReadyWords => Overview?.Friends?.Ready == true ? "Not ready after all" : "I'm ready";
+
+        private void SayReady()
+        {
+            var ready = Overview?.Friends?.Ready != true;
+            Do(League.SetReady(ready), () => Say(ready ? "The others can see you're ready." : "The others can see you aren't ready yet."));
+        }
+
+        /// <summary>Something that moves the league on, or what there is instead for somebody who can't do that.</summary>
+        internal (string Words, Action Act) Onward(string words, Action act) => Follows ? (ReadyWords, SayReady) : (words, act);
+
+        /// <summary>Who and what a friends' league is waiting for, a line each.</summary>
+        internal IEnumerable<string> Waiting()
+        {
+            if (Overview?.Friends is not { } f) yield break;
+            foreach (var g in f.Playing) yield return g.Mine ? "The league is waiting for the game you started." : $"{g.By} is playing a game now. The league waits for it.";
+            var not = f.Members.Where(m => m.TeamId != null && !m.Ready && !m.Me).Select(m => m.Name).ToList();
+            if (f.Members.Count(m => m.TeamId != null) > 1) yield return not.Count == 0 ? "Everybody else is ready." : $"Not ready yet: {string.Join(", ", not)}.";
+            if (f.NextAdvance is double at) yield return $"The league moves on by itself {DateTimeOffset.FromUnixTimeMilliseconds((long)at).ToLocalTime():ddd h:mm tt}{(f.Early ? ", or once everybody is ready" : "")}.";
+            else if (Follows) yield return "The commissioner moves the league on.";
+        }
 
         // ------------------------------------------------------------------ over the page
 

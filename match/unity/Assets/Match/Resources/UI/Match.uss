@@ -251,7 +251,7 @@
 .online-code { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 96px; letter-spacing: 14px; color: #f5f8fc; margin: 4px 0 10px 0; }
 .online-state { font-size: 24px; color: #fbbf24; }
 .online-state.good { color: #7ee2a8; }
-.waiting { position: absolute; top: 150px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 30px; color: #f5f8fc; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-outline-width: 1px; -unity-text-outline-color: #0a1a3a; }
+.hud-waiting { position: absolute; top: 150px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 30px; color: #f5f8fc; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-outline-width: 1px; -unity-text-outline-color: #0a1a3a; }
 .league-card { flex-direction: row; align-items: center; padding: 18px 22px; margin-bottom: 10px; background-color: #131e33; border-radius: 10px; }
 .league-words { flex-grow: 1; flex-shrink: 1; }
 .league-game { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 30px; color: #f5f8fc; margin-bottom: 4px; }

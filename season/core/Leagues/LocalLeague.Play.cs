@@ -21,7 +21,5 @@ namespace HockeyGM.Season
 
         public Task BookOwnGame(string result) => Change(league => PlayedGames.Book(league, Another(league), Ours(league), result, Me));
 
-        /// <summary>A copy to get teams ready on.</summary>
-        private static League Another(League league) => LeagueFile.Parse(LeagueFile.ToJson(league));
     }
 }

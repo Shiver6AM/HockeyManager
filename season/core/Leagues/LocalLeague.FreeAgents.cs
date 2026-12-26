@@ -7,17 +7,11 @@ namespace HockeyGM.Season
     // Free agents, restricted ones, waivers and the player's own deals: the twins of routers/offseason.ts's.
     public sealed partial class LocalLeague
     {
-        private static ContractOffer Deal(double salary, double years, bool twoWay) => new ContractOffer { Salary = Contracts.Round25K(salary), Years = years, TwoWay = twoWay ? true : (bool?)null };
 
         private static void RoomForOneMore(Team team)
         {
             if (team.Roster.Count >= Farm.ContractMax) throw No($"You're at the {Farm.ContractMax}-contract limit. Release a player first.");
         }
-
-        public Task<FreeAgentsPage> FreeAgents() => Read(league => FreeAgentsPage.Of(league, Ours(league)));
-        public Task<OwnDealsPage> OwnDeals() => Read(league => OwnDealsPage.Of(league, Ours(league)));
-        public Task<RestrictedPage> Restricted() => Read(league => RestrictedPage.Of(league, Ours(league)));
-        public Task<WaiversPage> WaiverWire() => Read(league => WaiversPage.Of(league, Ours(league)));
 
         public Task<OfferAnswer> OfferFreeAgent(string playerId, double salary, double years, bool twoWay = false) => Change(league =>
         {
@@ -26,8 +20,7 @@ namespace HockeyGM.Season
             if (league.Phase == "offseason" && league.Offseason?.Stage == "free-agency")
             {
                 FreeAgency.Bid(league, team, p, offer);
-                var due = FreeAgency.DecidesIn(league, p.Id) ?? 0;
-                return new OfferAnswer { Waiting = true, Message = $"Your offer to {Signings.Name(p)} is in. He decides {(due <= 0 ? "today" : due == 1 ? "tomorrow" : $"in {Js.Text(due)} days")}." };
+                return new OfferAnswer { Waiting = true, Message = BidIn(league, p) };
             }
             var reply = Signings.NegotiateWithFreeAgent(league, team, p, offer, FreeAgentsPage.Asks(league, p));
             var answer = OfferAnswer.Of(reply);

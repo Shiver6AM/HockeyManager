@@ -50,7 +50,7 @@ namespace HockeyGM.Game
             Directory.CreateDirectory(_dir);
             _app.RecordTo = _dir;
             yield return new WaitForSeconds(2);
-            yield return Click("Website league");
+            yield return Click("Friends' leagues");
             Expect(_ui.Screens.Open == Screens.Page.League, "the league screen");
             yield return Picture("league-sign-in");
             _ui.Root.Q<TextField>("website").value = website;

@@ -809,6 +809,19 @@ export const dataRouter = router({
       });
     }),
 
+  /** What one of my players looks like in the 3D game, as the game writes it. Null: how he looks by himself. */
+  setLook: memberProcedure.input(z.object({ playerId: z.string(), look: z.string().max(200).nullable() })).mutation(async ({ ctx, input }) => {
+    const teamId = ctx.membership.teamId;
+    if (!teamId) throw badRequest('You do not manage a team');
+    await mutateLeague(ctx.db, input.leagueId, (L) => {
+      const p = L.players[input.playerId];
+      if (!p || (p.teamId !== teamId && p.prospectOf !== teamId)) throw badRequest('Only his own team decides how he looks');
+      if (input.look) p.look = input.look;
+      else delete p.look;
+    });
+    return { ok: true };
+  }),
+
   setAutoLines: memberProcedure.input(z.object({ enabled: z.boolean() })).mutation(async ({ ctx, input }) => {
     const teamId = ctx.membership.teamId;
     if (!teamId) throw badRequest('You do not manage a team');

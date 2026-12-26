@@ -27,8 +27,11 @@ namespace HockeyGM.Game.Gm
         public override bool Turns => true;
         public override void Turn(int by) => Show(Mathf.Clamp(_view + by, 0, Views.Length - 1));
         public override string Press => "Change";
-        public override string? Option => _view == 0 && Data?.Sliders.Any(Moved) == true ? "Back to normal" : null;
+        public override string? Option => _view == 0 && Mine && Data?.Sliders.Any(Moved) == true ? "Back to normal" : null;
         public override IEnumerable<(string Strong, string Soft, bool Warn)> Facts => new[] { (Frame.Overview!.Name, "your league", false) };
+
+        /// <summary>In a friends' league the commissioner decides how it's played. The others can look.</summary>
+        private bool Mine => Frame.Overview?.Friends is not { Commissioner: false };
 
         private static bool Moved(SliderSetting s) => Math.Abs(s.Value - 1) > 0.001;
 
@@ -57,7 +60,7 @@ namespace HockeyGM.Game.Gm
                 return;
             }
             var changed = Data.Sliders.Count(Moved);
-            bar.Text(changed == 0 ? "1.0 is normal. Changes count from the next day simmed" : $"{changed} changed from normal", "bar-words soft");
+            bar.Text(!Mine ? "The commissioner sets these" : changed == 0 ? "1.0 is normal. Changes count from the next day simmed" : $"{changed} changed from normal", "bar-words soft");
             if (Option != null) bar.Option(Option, Opt);
             var first = true;
             foreach (var group in Data.Sliders.GroupBy(s => s.Slider.Group))
@@ -66,7 +69,7 @@ namespace HockeyGM.Game.Gm
                 foreach (var s in group)
                 {
                     var row = sheet.Box("slider-row");
-                    row.Add(new Dial(s.Slider.Label, s.Slider.Min, s.Slider.Max, s.Value, s.Slider.Step, v => Slide(s, v), v => v == 0 ? "Off" : v.ToString("0.0#")), first ? "first" : "");
+                    row.Add(new Dial(s.Slider.Label, s.Slider.Min, s.Slider.Max, s.Value, s.Slider.Step, v => Slide(s, v), v => v == 0 ? "Off" : v.ToString("0.0#")), first ? "first" : "").SetEnabled(Mine);
                     row.Text(s.Slider.Help, "slider-help");
                     first = false;
                 }
@@ -88,21 +91,29 @@ namespace HockeyGM.Game.Gm
                 change();
                 Frame.Do(Frame.League.SetPlaying(r.Play, r.Easiest, r.Shortest));
             }
-            side.Text("Trades", "side-title");
+            if (o.Friends is { } f)
+            {
+                side.Text("Who's here", "side-title");
+                foreach (var m in f.Members)
+                    side.Text($"{(m.Me ? "You" : m.Name)}: {(m.TeamId == null ? "no team yet" : o.Teams.Find(t => t.Id == m.TeamId)?.City)}{(m.Ready ? ", ready" : "")}", "who-text");
+                side.Text($"Friends join with the code {f.InviteCode}.", "who-text soft").name = "invite";
+                side.Text("Trades", "side-title spaced");
+            }
+            else side.Text("Trades", "side-title");
             if (o.Phase == "regular-season" && o.DaysToDeadline >= 0)
             {
-                side.Add(new Dial("Deadline", o.Day + 1, r.LastDay, Math.Max(o.Day + 1, r.DeadlineDay), 1, v => Frame.Do(Frame.League.SetDeadline(v)), v => Words.Date(o.Season, v).Split(',').Last().Trim()), "wordy");
+                side.Add(new Dial("Deadline", o.Day + 1, r.LastDay, Math.Max(o.Day + 1, r.DeadlineDay), 1, v => Frame.Do(Frame.League.SetDeadline(v)), v => Words.Date(o.Season, v).Split(',').Last().Trim()), "wordy").SetEnabled(Mine);
                 side.Text("Trades are frozen from then through the playoffs and during the draft.", "who-text soft");
-                if (r.DeadlineDay != r.UsualDeadline && r.UsualDeadline > o.Day) side.Press($"Back to {Words.Date(o.Season, r.UsualDeadline)}", () => Frame.Do(Frame.League.SetDeadline(null)), "solid offer-make").name = "usual";
+                if (Mine && r.DeadlineDay != r.UsualDeadline && r.UsualDeadline > o.Day) side.Press($"Back to {Words.Date(o.Season, r.UsualDeadline)}", () => Frame.Do(Frame.League.SetDeadline(null)), "solid offer-make").name = "usual";
             }
             else side.Text("This season's deadline has passed. It can be moved again once a new season begins.", "who-text soft");
             side.Text("Playing games yourself", "side-title spaced");
             side.Text("You can play your team's next game yourself, and the result counts.", "who-text soft");
-            side.Pick("Your own games", new[] { "On", "Off" }, r.Play ? 0 : 1, i => Set(() => r.Play = i == 0));
+            side.Pick("Your own games", new[] { "On", "Off" }, r.Play ? 0 : 1, i => Set(() => r.Play = i == 0)).SetEnabled(Mine);
             var levels = RulesPage.Levels.ToList();
-            side.Add(new Dial("Easiest level", 0, levels.Count - 1, Math.Max(0, levels.IndexOf(r.Easiest)), 1, v => Set(() => r.Easiest = levels[(int)v]), v => LevelNames[(int)v]), "wordy").SetEnabled(r.Play);
+            side.Add(new Dial("Easiest level", 0, levels.Count - 1, Math.Max(0, levels.IndexOf(r.Easiest)), 1, v => Set(() => r.Easiest = levels[(int)v]), v => LevelNames[(int)v]), "wordy").SetEnabled(r.Play && Mine);
             var minutes = RulesPage.Minutes.ToList();
-            side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy").SetEnabled(r.Play);
+            side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy").SetEnabled(r.Play && Mine);
             side.Text("Games with short periods have fewer goals and shots than simmed ones, and count that way in the stats.", "who-text soft");
             if (o.MyTeam is { } mine)
             {

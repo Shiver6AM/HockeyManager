@@ -199,7 +199,7 @@ namespace HockeyGM.Game.Tests
             // The days start and stop going by, and the page is asked to draw itself, before the league has answered.
             Press(Find("My team"));
             Assert.That(Season.Page, Is.InstanceOf<TeamScreen>());
-            void Call(string name, params object[] with) => typeof(LeagueView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Season, with);
+            void Call(string name, params object[] with) => typeof(LeagueView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance, null, with.Select(w => w.GetType()).ToArray(), null)!.Invoke(Season, with);
             foreach (var status in new[] { "running", "done" }) Call("Strip", new AdvanceProgress { Status = status, Season = Season.Overview.Season, Phase = "regular-season" });
             Call("Redraw");
             typeof(LeagueView).GetField("_shown", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(Season, null); // (the league itself never moved)

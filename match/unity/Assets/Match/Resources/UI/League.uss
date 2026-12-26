@@ -795,7 +795,7 @@
 .gm .team-pick:hover, .gm .team-pick:focus { background-color: #4A5462; }
 
 /* Offers, and deals that are done */
-.gm .offer-row { flex-direction: column; align-items: stretch; height: auto; min-height: 58px; padding: 6px 20px; font-size: 24px; -unity-text-align: middle-left; }
+.gm .offer-row { flex-direction: column; flex-shrink: 0; align-items: stretch; height: auto; min-height: 58px; padding: 6px 20px; font-size: 24px; -unity-text-align: middle-left; }
 .gm .offer-row.waiting { background-color: #2E2C24; }
 .gm .offer-row.waiting:hover, .gm .offer-row.waiting:focus { background-color: #3A424D; }
 .gm .offer-line { flex-direction: row; align-items: center; }
@@ -1268,3 +1268,5 @@
 .gm .hall .fame { flex-direction: row; align-items: center; width: 47.8%; margin: 0 1% 8px 1%; padding: 6px 0; }
 
 /* ==== end league ==== */
+.gm .pick-division .taken { width: 78px; -unity-text-align: middle-center; }
+.gm .home-waits { margin-bottom: 6px; }

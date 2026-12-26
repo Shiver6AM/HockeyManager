@@ -32,7 +32,8 @@ namespace HockeyGM.Game.Gm
                     words.Text(t.Team.City, "line-name");
                     words.Text(t.Team.Name, "dim small");
                     row.Text(t.Rating.ToString("0.0", CultureInfo.InvariantCulture), "tag wide " + Heat.OfTeam(t.Rating));
-                    if (Frame.Overview!.MyTeam == null) row.Box().Acts(new[] { new RowAct("Manage", () => Frame.Do(Frame.League.ClaimTeam(t.Team.Id), () => Frame.Tab("Home"))) { Help = $"Take over {t.Team.City}" } });
+                    if (t.Taken && !t.Mine) row.Text(Frame.Overview!.Friends?.Members.Find(m => m.TeamId == t.Team.Id)?.Name ?? "A manager", "dim small taken");
+                    else if (Frame.Overview!.MyTeam == null) row.Box().Acts(new[] { new RowAct("Manage", () => Frame.Do(Frame.League.ClaimTeam(t.Team.Id), () => Frame.Tab("Home"))) { Help = $"Take over {t.Team.City}" } });
                 }
             }
         }
