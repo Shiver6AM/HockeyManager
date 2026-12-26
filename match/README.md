@@ -119,7 +119,7 @@ goal comes from play.
   intercept along the predicted puck path, separation, and boards avoidance. Defencemen retreating
   while facing play skate backward. Each skater rethinks at 20 Hz, staggered, and only sends a new
   intent when it changes, which keeps a recording around 4 MB a game.
-- **The person** (`SetHuman`): the AI never drives his skater. He keeps the role nearest him and
+- **The person** (`SetHuman`; `AddHuman` for more of them): the AI never drives his skater. He keeps the role nearest him and
   his teammates take the rest.
 - **Failure checks** (`AiChecks`): swarming (three of a team within 4 m of the puck), double-chasing
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
@@ -1072,6 +1072,28 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Checks:** `DesignTests` (both renderers, any two teams told apart, numbers, the editor's logic) and
   `design.test.ts`; `server/test/phase47.test.ts` (saving, who may, what's refused, imports); `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
   a logo and a jersey with the pretend mouse.
+
+## Several people in one match (stage S11)
+
+The core takes any number of people on either side. This is the core only: the Unity app still has one person, and joining
+in, pads and the camera are S12's.
+
+- **`View/PeopleControl`** owns a `PersonControl` for each person. Each tick every person `Choose`s in order, then one `Produce`
+  has the AI play once around all of them (`TeamAI.SetHuman`, then `AddHuman` for the rest) and puts each person's own input
+  over it. The only person on a side plays exactly as he does without it. `Scripted/ScriptedPeople` stands in for them in tests.
+- **Two ways to have a skater:** *switching*, as before, or *one position* (LW, C, RW, LD, RD) all game: he plays whoever has
+  that place in the lines on the ice now, whichever line is on. While nobody does (a change, a penalty kill without it) his
+  `Controlled` is -1 and the AI plays.
+- **No two people have the same skater.** When an AI teammate gets the puck, the person whose skater is nearest him gets him;
+  if somebody has him already, nobody moves. Nobody switches into a position somebody else keeps. A person with nobody left to
+  have (five of them on a penalty kill) waits at -1.
+- **Passes:** to another person's skater, the pass is that person's to take and the passer stays where he is. Someone who keeps
+  a position stays with it, and the AI finishes his passes.
+- **Faceoffs and shootouts:** one person takes the draw; people who switch take turns in a shootout.
+- **Difficulty:** with people on both sides both teams' AI play at the setup's level.
+- **Contract:** `people` (side, name, and a position if he keeps one) is optional in the setup and the result, beside
+  `controlledSide`, which is null with people on both sides. `schemaVersion` is still 1: documents without the list read, and are
+  written, as before. A result's list has to match its setup's.
 
 ## The core so far (stages 2 to 8, 10 and 12)
 

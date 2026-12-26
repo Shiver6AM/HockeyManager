@@ -18,6 +18,7 @@ import {
   validateMatchResult,
   type Contract,
 } from '@hockey-gm/sim-core';
+import { matchResultSchema } from '../src/play';
 import { generateContractTypes } from '../../../tools/contract-types';
 import { checkMatches, contractValidators } from '../../../tools/check-match';
 
@@ -56,6 +57,20 @@ describe('phase 45: match contract', () => {
     const out = checkMatches([fixtures], { quiet: true });
     expect(out.problems).toEqual([]);
     expect(out.files).toBe(files.length);
+  });
+
+  it('takes a list of the people playing, and does without one', () => {
+    const { setup, result } = setupAndResult(4501);
+    expect('people' in setup || 'people' in result).toBe(false);
+    const people: Contract.Person[] = [{ side: 'home', name: 'Ann' }, { side: 'away', name: 'Bob', position: 'LD' }];
+    const s = { ...setup, controlledSide: null, people };
+    const r = { ...result, controlledSide: null, people: clone(people) };
+    expect(v.setup(s), JSON.stringify(v.setup.errors)).toBe(true);
+    expect(v.result(r), JSON.stringify(v.result.errors)).toBe(true);
+    expect(matchResultSchema.safeParse(r).success).toBe(true);
+    expect(matchResultSchema.safeParse(result).success).toBe(true);
+    expect(validateMatchResult(s, r)).toEqual([]);
+    expect(v.setup({ ...s, people: [{ side: 'home', name: 'Ann', position: 'G' }] })).toBe(false);
   });
 
   it('builds a setup that has every player its lines name', () => {
@@ -143,6 +158,7 @@ describe('phase 45: match contract', () => {
       r.awayScore = r.homeScore;
       r.box.away.goals = r.homeScore;
     })).not.toEqual([]);
+    expect(broken((r) => (r.people = [{ side: 'home', name: 'Someone' }]))).not.toEqual([]);
     // A goal credited to a player from the other team.
     expect(broken((r) => {
       const g = r.box.goals[0];

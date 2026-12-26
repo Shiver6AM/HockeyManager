@@ -233,6 +233,7 @@ export function statSimResult(league: League, setup: MatchSetup): MatchResult {
     producer: { name: 'stat-sim', version: '1' },
     difficulty: setup.difficulty,
     controlledSide: setup.controlledSide,
+    ...(setup.people ? { people: setup.people } : {}),
     homeScore: res.homeScore,
     awayScore: res.awayScore,
     overtime: res.overtime,
@@ -279,6 +280,8 @@ export function validateMatchResult(setup: MatchSetup, r: MatchResult): string[]
   if (r.seed !== setup.seed) bad('seed does not match the setup');
   if (r.difficulty !== setup.difficulty) bad('difficulty does not match the setup');
   if (r.controlledSide !== setup.controlledSide) bad('controlled side does not match the setup');
+  const who = (m: { people?: MatchSetup['people'] }) => JSON.stringify((m.people ?? []).map((p) => [p.side, p.name, p.position ?? null]));
+  if (who(r) !== who(setup)) bad('the people playing do not match the setup');
 
   const b = r.box;
   const teamOf = new Map<string, MatchSide>();

@@ -10,6 +10,10 @@ export type MatchContract = MatchSetup | MatchResult;
 export type Seed = number;
 export type Difficulty = 'rookie' | 'pro' | 'allstar' | 'superstar';
 export type Side = 'home' | 'away';
+/**
+ * Everyone playing, on either side. Left out when controlledSide says it all: nobody, or one person who switches between skaters.
+ */
+export type People = Person[];
 export type Color = string;
 export type Unit = string[];
 export type Position = 'C' | 'LW' | 'RW' | 'D' | 'G';
@@ -43,9 +47,10 @@ export interface MatchSetup {
   rules: Rules;
   difficulty: Difficulty;
   /**
-   * The side a person controls; null for an AI-vs-AI game.
+   * The side a person controls; null for an AI-vs-AI game, and with people on both sides.
    */
   controlledSide: Side | null;
+  people?: People;
   home: TeamSetup;
   away: TeamSetup;
 }
@@ -83,6 +88,14 @@ export interface Rules {
      */
     contact?: number;
   };
+}
+export interface Person {
+  side: Side;
+  name: string;
+  /**
+   * The position he keeps all game, whichever line is on; left out if he switches between skaters.
+   */
+  position?: 'LW' | 'C' | 'RW' | 'LD' | 'RD';
 }
 export interface TeamSetup {
   id: string;
@@ -488,6 +501,7 @@ export interface MatchResult {
   };
   difficulty: Difficulty;
   controlledSide: Side | null;
+  people?: People;
   homeScore: number;
   awayScore: number;
   overtime: boolean;

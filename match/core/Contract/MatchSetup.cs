@@ -17,10 +17,24 @@ namespace HockeyGM.Match.Contract
         public Rules Rules { get; set; } = new Rules();
         /// <summary>rookie | pro | allstar | superstar</summary>
         public string Difficulty { get; set; } = "pro";
-        /// <summary>home | away, or null for AI against AI.</summary>
+        /// <summary>home | away, or null for AI against AI (and with people on both sides).</summary>
         public string? ControlledSide { get; set; }
+        /// <summary>Everyone playing, on either side; null when <see cref="ControlledSide"/> says it all (nobody, or one person who switches).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<Person>? People { get; set; }
         public TeamSetup Home { get; set; } = new TeamSetup();
         public TeamSetup Away { get; set; } = new TeamSetup();
+    }
+
+    /// <summary>Somebody playing the game.</summary>
+    public sealed class Person
+    {
+        /// <summary>home | away</summary>
+        public string Side { get; set; } = "home";
+        public string Name { get; set; } = "";
+        /// <summary>LW | C | RW | LD | RD if he keeps one position all game; null if he switches.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Position { get; set; }
     }
 
     public sealed class LeagueInfo

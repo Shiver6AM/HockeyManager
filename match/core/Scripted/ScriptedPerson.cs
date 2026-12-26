@@ -37,15 +37,24 @@ namespace HockeyGM.Match.Scripted
         private int _nextLook, _shoot, _pass, _nextPoke, _hadSince;
         private Vec2 _aim;
 
-        public ScriptedPerson(TeamAI ai, Side side, uint seed)
+        public ScriptedPerson(TeamAI ai, Side side, uint seed) : this(ai, new PersonControl(ai, side), seed, "scripted-person") { }
+
+        internal ScriptedPerson(TeamAI ai, PersonControl person, uint seed, string stream)
         {
             Ai = ai;
-            Side = side;
-            _person = new PersonControl(ai, side);
-            _rng = new Rng(Rng.DeriveSeed(seed, "scripted-person"));
+            Side = person.Side;
+            _person = person;
+            _rng = new Rng(Rng.DeriveSeed(seed, stream));
         }
 
         public void Produce(Sim.Match m, TickInput into)
+        {
+            var pad = React(m);
+            _person.Produce(m, pad, into);
+        }
+
+        /// <summary>Picks his skater, and what he does with the controller this tick.</summary>
+        internal PadState React(Sim.Match m)
         {
             if (_person.Choose(m, WantsSwitch(m)))
             {
@@ -55,7 +64,7 @@ namespace HockeyGM.Match.Scripted
                 _hadSince = m.Tick;
             }
             Think(m);
-            _person.Produce(m, _state, into);
+            return _state;
         }
 
         /// <summary>What he does with the controller this tick.</summary>
