@@ -45,7 +45,7 @@ namespace HockeyGM.Game
             try
             {
                 Directory.CreateDirectory(Folder);
-                Application.OpenURL("file:///" + Folder);
+                Application.OpenURL(new Uri(Folder).AbsoluteUri); // (the path has a space in it)
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
