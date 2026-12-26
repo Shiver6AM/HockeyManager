@@ -98,8 +98,10 @@ namespace HockeyGM.Season
         /// <summary>The teams in the lottery, the worst first: their chance of a draw, where they pick once it's drawn, and who has the pick if they traded it.</summary>
         public List<(TeamInfo Team, double Odds, int? Pick, TeamInfo? Owner)> Lottery = new List<(TeamInfo, double, int?, TeamInfo?)>();
         public bool Drawn;
-        /// <summary>The player's own men whose deals are up, and how many of them nothing has been decided about.</summary>
-        public int Expiring, Undecided;
+        /// <summary>The player's own men whose deals are up.</summary>
+        public int Expiring;
+        /// <summary>What there is to do now. Null when it isn't summer.</summary>
+        public SummerNext? Next;
 
         internal static SummerPage Of(League league, Team? mine) => Memo.Within(() =>
         {
@@ -113,7 +115,7 @@ namespace HockeyGM.Season
             if (os != null)
             {
                 page.Expiring = mine == null ? 0 : os.Expiring.Keys().Count(id => league.Players.TryGet(id, out var p) && p.TeamId == mine.Id);
-                page.Undecided = mine == null ? 0 : os.Expiring.Keys().Count(id => league.Players.TryGet(id, out var p) && p.TeamId == mine.Id && p.Extension == null && !os.Resign.Has(id));
+                page.Next = SummerNext.Of(league, mine);
             }
             for (var i = 0; i < order.Count; i++)
                 page.Steps.Add(new SummerStep

@@ -18,6 +18,38 @@ public sealed class PageTests : IDisposable
 
     private LocalLeague Opening(string? team = "HAL") => _saves.Create(new NewLeague { Seed = 9, Name = "Pages", Start = "season" }, team);
 
+    /// <summary>In the summer the home page says what there is to do, and doesn't let your own men's deals run out without a word.</summary>
+    [Fact]
+    public async Task TheSummerSaysWhatThereIsToDo()
+    {
+        using var league = Opening();
+        Assert.Null((await league.Home()).Summer);
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.EndOfSeason));
+        for (var i = 0; i < 12 && (await league.Overview()).OffseasonStage != "re-sign"; i++)
+        {
+            var before = (await league.Home()).Summer!;
+            if ((await league.Overview()).OffseasonStage == "draft") Assert.Equal((SummerNext.Place.Draft, true), (before.Where, before.First));
+            await league.Advance(AdvanceTarget.For(1));
+        }
+        var now = (await league.Home()).Summer!;
+        Assert.Equal((SummerNext.Place.Own, true), (now.Where, now.First));
+        Assert.StartsWith(now.Undecided.ToString(), now.Say);
+        Assert.Equal(now.Undecided, (await league.Summer()).Next!.Undecided);
+
+        // Each one decided about is one less, and after the last nothing is lost by going on.
+        foreach (var r in (await league.OwnDeals()).Players)
+        {
+            if (r.Status == "RFA") await league.Qualify(r.Player.Id, true);
+            else await league.LetGo(r.Player.Id, true);
+        }
+        now = (await league.Home()).Summer!;
+        Assert.Equal((SummerNext.Place.Own, false, 0), (now.Where, now.First, now.Undecided));
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.FreeAgency));
+        Assert.Equal(SummerNext.Place.FreeAgents, (await league.Home()).Summer!.Where);
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.TrainingCamp));
+        Assert.Equal(SummerNext.Place.Team, (await league.Home()).Summer!.Where);
+    }
+
     [Fact]
     public async Task HomeFollowsTheSeason()
     {
@@ -71,7 +103,7 @@ public sealed class PageTests : IDisposable
             Assert.Null((await league.Player(id))!.Look);
             await league.SetLook(id, "chosen");
             Assert.Equal("chosen", (await league.Player(id))!.Look);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetLook(id, new string('x', 201)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetLook(id, new string('x', 261)));
             await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetLook("nobody", "chosen"));
             Assert.Equal("chosen", (await league.Player(id))!.Look);
         }

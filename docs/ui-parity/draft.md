@@ -76,14 +76,9 @@ Keeps its portrait and the board beside it. Everything on it stays as it was; th
 
 ## The off-season (Offseason.tsx)
 
-No page of its own: News, The summer has the steps, the biggest gains and drops, who retired and the lottery; moving on is Y, or the button at the bottom. Missing there
-(those files belong to another group):
-
-- What to do in this step, in a sentence, and a button to where it's done: the draft room, your expiring contracts, free agents, your team. One press from the summer page, and from
-  Home, which only shows the champions.
-- "You haven't decided about 3 of your own men" says so but leads nowhere: it should open Free agents, Your own.
-- While the draft is on, whose pick it is.
-- Retired: how many seasons he played (`SummerPage.Retired` has it), and a row that opens.
+No page of its own: News, The summer has the steps, the biggest gains and drops, who retired and the lottery; moving on is Y, or the button at the bottom. Since
+26 December both that page and Home say what there is to do now, with a button to where it's done (`SummerNext`): the draft room, and whose pick it is; your expiring contracts,
+and how many you haven't decided about; the free agents; your team. Who retired has his seasons, and his row opens.
 
 ## Different on purpose
 

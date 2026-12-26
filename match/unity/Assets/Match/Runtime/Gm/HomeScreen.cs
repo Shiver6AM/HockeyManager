@@ -240,7 +240,7 @@ namespace HockeyGM.Game.Gm
             }
             else if (o.Phase != "offseason") page.Text("No games today", "home-head");
             if (Data.Results.Count == 0 || Data.ResultsDay is not double day) return;
-            Head(page, day == o.Day - 1 ? "Last night" : o.Phase == "offseason" ? "The last game" : Words.Date(o.Season, day), "All scores", () => Frame.Tab("Schedule"));
+            Head(page, o.Phase == "offseason" ? "The last game" : day == o.Day - 1 ? "Last night" : Words.Date(o.Season, day), "All scores", () => Frame.Tab("Schedule"));
             All(Data.Results, g => $"{g.Away.Abbr} {Words.N(g.AwayScore)}, {g.Home.Abbr} {Words.N(g.HomeScore)}{(g.Shootout ? " SO" : g.Overtime ? " OT" : "")}");
         }
 
@@ -364,7 +364,7 @@ namespace HockeyGM.Game.Gm
             else if (o.Phase == "offseason")
             {
                 top.Text(o.StageLabel, "home-when");
-                if (o.OffseasonStage == "fantasy-draft") page.Text(o.FantasyOnClock == Data.Mine.Team.Id ? "You're on the clock." : "Every player is in the pool.", "home-big");
+                if (o.OffseasonStage == "fantasy-draft") page.Text(Data.Summer!.Say, "home-big");
                 else if (o.FreshStart)
                 {
                     page.Text("A new league", "home-big");
@@ -386,8 +386,14 @@ namespace HockeyGM.Game.Gm
                 page.Text(o.Phase != "playoffs" ? "No more games this season" : Data.Series is not { } last ? "You missed the playoffs" : last.Won == true ? $"You beat {Data.Opponent!.Team.City}" : $"{Data.Opponent!.Team.City} put you out", "home-big");
                 page.Text(o.Phase != "playoffs" ? "The playoffs are next." : Data.Series is { Won: true } won ? $"In {Words.N(won.Wins + won.Losses)} games. The next round starts when the others are done." : "They go on without you.", "home-words");
             }
+            // What the summer has him do now comes before moving on from it.
+            if (Data.Summer is { } summer && o.OffseasonStage != "fantasy-draft")
+            {
+                page.Text(summer.Say, summer.First ? "home-words home-now" : "home-words");
+                if (!on && summer.Where != SummerNext.Place.Draft && Frame.Doing(summer) is { } to) page.Press(to.Words, to.Act, summer.First ? "solid first now" : "solid now").name = "summer next";
+            }
             if (o.OffseasonStage is "draft" or "fantasy-draft") Main(page, on, "Go to the draft", () => Frame.Tab("Draft"));
-            else Main(page, on, "Move the league on", Frame.OpenSim, false);
+            else Main(page, on, "Move the league on", Frame.OpenSim, false, Data.Summer?.First == true);
         }
 
         private static string Standing(SeriesInfo s) => s.Wins == s.Losses ? $"The series is tied {Words.N(s.Wins)}-{Words.N(s.Losses)}" : s.Wins > s.Losses ? $"You lead the series {Words.N(s.Wins)}-{Words.N(s.Losses)}" : $"They lead the series {Words.N(s.Losses)}-{Words.N(s.Wins)}";
@@ -406,10 +412,11 @@ namespace HockeyGM.Game.Gm
         private static void Sized(VisualElement words, string name) => words.Text(name, "home-name").style.fontSize = Mathf.Clamp(700f / name.Length, 30, 50);
 
         /// <param name="anyone">It doesn't move the league on, so it's for everybody in a friends' league.</param>
-        private void Main(VisualElement page, bool running, string words, Action act, bool anyone = true)
+        /// <param name="quiet">Something else comes first.</param>
+        private void Main(VisualElement page, bool running, string words, Action act, bool anyone = true, bool quiet = false)
         {
             if (!anyone) (words, act) = Frame.Onward(words, act);
-            var b = page.Press(running ? "Stop" : words, running ? () => Frame.League.CancelAdvance() : act, "solid first");
+            var b = page.Press(running ? "Stop" : words, running ? () => Frame.League.CancelAdvance() : act, quiet && !running ? "solid" : "solid first");
             b.name = "main";
         }
 

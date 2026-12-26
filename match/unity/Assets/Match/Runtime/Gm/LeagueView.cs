@@ -563,6 +563,16 @@ namespace HockeyGM.Game.Gm
         private (string Words, Action Act)? Draft => Overview is not { Phase: "offseason", OffseasonStage: "draft" or "fantasy-draft" } ? null
             : (Page.Has ? Page.Moves : null) ?? ("Go to the draft", () => Tab("Draft"));
 
+        /// <summary>To where the summer's next thing is done. Null while there's nothing.</summary>
+        internal (string Words, Action Act)? Doing(SummerNext next) => next.Where switch
+        {
+            SummerNext.Place.Draft => ("Go to the draft", () => Tab("Draft")),
+            SummerNext.Place.Own => ("Your expiring contracts", () => Tab(ReSign)),
+            SummerNext.Place.FreeAgents => ("Go to the free agents", () => Tab("Free agents")),
+            SummerNext.Place.Team => ("Go to your team", () => Tab("My team")),
+            _ => null,
+        };
+
         /// <summary>The places it can be moved on to from here.</summary>
         public static List<(string Words, AdvanceTarget To)> Targets(LeagueOverview o)
         {

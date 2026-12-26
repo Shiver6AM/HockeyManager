@@ -315,6 +315,8 @@ namespace HockeyGM.Season
         public RecordInfo? Opponent;
         /// <summary>The same game, or the next of a series, for playing it on the ice. Null when there's none to come.</summary>
         public OwnGame? Own;
+        /// <summary>In the summer, what there is to do now.</summary>
+        public SummerNext? Summer;
         /// <summary>The player's team, and the other one if there's a next game or a series.</summary>
         public SideInfo? Us, Them;
         /// <summary>In the play-offs, its latest series. Null for a team that missed them.</summary>
@@ -350,6 +352,7 @@ namespace HockeyGM.Season
             // The player's own game comes first.
             List<GameInfo> On(double day, bool played) => games.Where(g => g.Day == day && g.Result != null == played).Select(g => GameInfo.Of(league, g)).OrderBy(g => g.Has(mine?.Id) ? 0 : 1).ToList();
             if (league.Phase != "offseason") page.Today = On(league.Day, false);
+            page.Summer = SummerNext.Of(league, mine);
             var done = games.Where(g => g.Result != null).Select(g => g.Day).ToList();
             if (done.Count > 0) page.Results = On((page.ResultsDay = done.Max()).Value, true);
             if (mine != null)

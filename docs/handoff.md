@@ -19,7 +19,8 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - It compiles; LeagueScreenTests, LeagueTests, InterfaceTests, UpkeepTests and the match core's tests pass.
 - Nearly every league view was looked at. Fixed: words cut short in tables (columns now share a row by what's in them), the gamepad
   jumping to the top after a press in a table that had dropped a column, a drag in Lineup landing on the wrong spot, overlapping boards
-  in Players, Awards. Not seen yet: the draft, the summer and the playoffs under way.
+  in Players, Awards. The playoffs, the draft and the summer were gone
+  through later that day, and Home now says what there is to do at each step of the summer.
 - A league game was started with "Play it" and part of a period played. On turnovers the nearest man closes and the others drop back; in
   2 of 12 one of theirs was a step behind everybody after three seconds.
 

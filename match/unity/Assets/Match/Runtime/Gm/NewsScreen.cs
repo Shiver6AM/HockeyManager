@@ -364,7 +364,12 @@ namespace HockeyGM.Game.Gm
                 box.Text(step.Name, "step-name");
                 box.Text(step.Note, "who-text");
             }
-            if (s.Undecided > 0) top.Text($"{Words.Some(s.Undecided, "of your own men has a deal", "of your own men have deals")} running out that you haven't decided about.", "who-hurt in");
+            if (s.Next is { } next)
+            {
+                var now = top.Box("summer-next");
+                now.Text(next.Say, next.First ? "who-hurt in" : "home-words");
+                if (Frame.Doing(next) is { } to) now.Press(to.Words, to.Act, "row-act" + (next.First ? " main" : "")).name = "summer next";
+            }
             var row = into.Box("two-sheets summer");
             if (!s.On)
             {
@@ -401,8 +406,9 @@ namespace HockeyGM.Game.Gm
                     new Column<(PlayerRef Player, TeamInfo? Team, double Best, double Seasons, double Points)> { Title = "Pos", Width = 46, Left = true, Text = r => r.Player.Pos },
                     Cells.Team<(PlayerRef Player, TeamInfo? Team, double Best, double Seasons, double Points)>("Team", r => r.Team, 150),
                     new Column<(PlayerRef Player, TeamInfo? Team, double Best, double Seasons, double Points)> { Title = "Best", Help = "His highest overall", Width = 54, Tags = true, Draw = (cell, r) => cell.Tag(r.Best) },
+                    new Column<(PlayerRef Player, TeamInfo? Team, double Best, double Seasons, double Points)> { Title = "Yrs", Help = "Seasons he played", Width = 46, Text = r => Words.N(r.Seasons) },
                     new Column<(PlayerRef Player, TeamInfo? Team, double Best, double Seasons, double Points)> { Title = "P", Help = "Points in the league", Width = 50, Text = r => Words.N(r.Points) },
-                }, s.Retired, r => $"retired {r.Player.Id}", tall: 32));
+                }, s.Retired, r => $"retired {r.Player.Id}", (r, shown) => Frame.OpenPlayer(r.Player.Id, shown.Select(x => x.Player.Id).ToList()), tall: 32));
             if (s.Lottery.Count > 0)
             {
                 var side = row.Box("roster summer-side");
