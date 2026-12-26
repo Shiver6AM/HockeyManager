@@ -24,6 +24,8 @@ namespace HockeyGM.Match.Online
         private sealed class Place
         {
             public ILink? Link;
+            /// <summary>What his invitation has in it, and his packets begin with: nobody else has it.</summary>
+            public ulong Code;
             public readonly Queue<(int Number, Pad Pad)> Pads = new Queue<(int, Pad)>();
             public Pad Last;
             /// <summary>The number of the newest pad he has sent, and of the last one that was played.</summary>
@@ -40,7 +42,6 @@ namespace HockeyGM.Match.Online
             public bool Absent = true;
         }
 
-        private readonly ulong _code;
         private readonly byte[] _setup;
         private readonly Place[] _seats;
         private readonly int _mine;
@@ -54,14 +55,14 @@ namespace HockeyGM.Match.Online
 
         /// <param name="setup">The game, with everybody in its people.</param>
         /// <param name="mine">Which of them is at this computer.</param>
-        /// <param name="code">The invitation: packets without it are ignored.</param>
-        public Host(MatchSetup setup, int mine, ulong code)
+        /// <param name="codes">Each one's invitation, hard to guess: packets without it are ignored. (This computer's own isn't used.)</param>
+        public Host(MatchSetup setup, int mine, IReadOnlyList<ulong> codes)
         {
             Game = new OnlineGame(setup);
             _setup = Encoding.UTF8.GetBytes(ContractJson.Write(setup));
-            (_mine, _code) = (mine, code);
+            _mine = mine;
             _seats = new Place[Game.People.Count];
-            for (var i = 0; i < _seats.Length; i++) _seats[i] = new Place();
+            for (var i = 0; i < _seats.Length; i++) _seats[i] = new Place { Code = codes[i] };
             _seats[mine].Absent = false;
         }
 
@@ -70,6 +71,29 @@ namespace HockeyGM.Match.Online
         {
             if (person == _mine) throw new ArgumentException("That's this computer's own place");
             _seats[person].Link = link;
+        }
+
+        /// <summary>
+        /// A packet from somewhere new. If it's from someone who was invited, that's where he is now: a guest finds the host, not the other
+        /// way round, and he may turn up from another address half way through.
+        /// </summary>
+        public bool Knock(byte[] packet, ILink link)
+        {
+            for (var i = 0; i < _seats.Length; i++)
+            {
+                var s = _seats[i];
+                if (i == _mine || !(Reader.Open(packet, s.Code, out _) is Kind.Hello or Kind.Pads)) continue;
+                s.Link = link;
+                try
+                {
+                    Hear(i, s, packet);
+                }
+                catch (BadPacket)
+                {
+                }
+                return true;
+            }
+            return false;
         }
 
         public bool Here(int person) => person == _mine || _seats[person].Here && _seats[person].Settled;
@@ -115,13 +139,13 @@ namespace HockeyGM.Match.Online
 
         private void Hear(int person, Place s, byte[] packet)
         {
-            switch (Reader.Open(packet, _code, out var r))
+            switch (Reader.Open(packet, s.Code, out var r))
             {
                 case Kind.Hello:
                     var version = r.Text();
                     if (version != CoreInfo.Version)
                     {
-                        var no = new Writer(Kind.Refused, _code);
+                        var no = new Writer(Kind.Refused, s.Code);
                         no.Text(CoreInfo.Version);
                         s.Link!.Send(no.Done());
                         return;
@@ -135,7 +159,7 @@ namespace HockeyGM.Match.Online
                         s.Run = run;
                         (s.Here, s.Settled, s.Needs, s.NeedsPiece, s.Newest, s.Used) = (true, false, 0, 0, -1, -1);
                     }
-                    var w = new Writer(Kind.Welcome, _code);
+                    var w = new Writer(Kind.Welcome, s.Code);
                     w.Byte((byte)person);
                     w.Int(_setup.Length);
                     s.Link!.Send(w.Done());
@@ -220,7 +244,7 @@ namespace HockeyGM.Match.Online
                 for (var i = 0; i < PiecesAtOnce && (s.NeedsPiece + i) * PieceSize < _setup.Length; i++)
                 {
                     var at = (s.NeedsPiece + i) * PieceSize;
-                    var p = new Writer(Kind.Piece, _code);
+                    var p = new Writer(Kind.Piece, s.Code);
                     p.Int(s.NeedsPiece + i);
                     var n = Math.Min(PieceSize, _setup.Length - at);
                     p.Bytes(_setup, at, n);
@@ -240,7 +264,7 @@ namespace HockeyGM.Match.Online
         /// <summary>As many ticks from this one on as fit in a packet. Sent until he says he has them, so a lost packet costs nothing. Returns the next one.</summary>
         private int Ticks(Place s, int from)
         {
-            var w = new Writer(Kind.Ticks, _code);
+            var w = new Writer(Kind.Ticks, s.Code);
             w.Int(_ticks.Count);
             // The newest state he can compare with his own.
             w.Int(_hashes.Count);

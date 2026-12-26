@@ -18,6 +18,7 @@ import { ImportError, IMPORT_MAX_BYTES, importLeague } from './leagueimport';
 import { inviteCode, leaguesRouter } from './routers/leagues';
 import { lifeRouter } from './routers/life';
 import { offseasonRouter } from './routers/offseason';
+import { onlineRouter } from './routers/online';
 import { playRouter } from './routers/play';
 import { simRouter } from './routers/sim';
 import { tradesRouter } from './routers/trades';
@@ -34,6 +35,7 @@ export const appRouter = router({
   simcast: simcastRouter,
   life: lifeRouter,
   design: designRouter,
+  online: onlineRouter,
   play: playRouter,
 });
 export type AppRouter = typeof appRouter;
