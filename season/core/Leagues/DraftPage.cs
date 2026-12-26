@@ -59,6 +59,8 @@ namespace HockeyGM.Season
     public sealed class PickRow
     {
         public double Round, Overall;
+        /// <summary>What a trade calls it: "2027:1:HAL".</summary>
+        public string Key = "";
         public TeamInfo Team = null!;
         /// <summary>Whose pick it was, if it was traded.</summary>
         public TeamInfo? From;
@@ -97,6 +99,8 @@ namespace HockeyGM.Season
         public List<(TeamInfo Team, double Odds, int? Pick, TeamInfo? Owner)> Lottery = new List<(TeamInfo, double, int?, TeamInfo?)>();
         /// <summary>Central Scouting's list: "Preliminary", "Update 3" or "Final".</summary>
         public string Rankings = "";
+        /// <summary>The day that list came out. Null for the last one.</summary>
+        public double? RankedOn;
         /// <summary>The player's picks in this draft before the order is known: the round, and whose it was.</summary>
         public List<(double Round, TeamInfo? From)> MyPicks = new List<(double, TeamInfo?)>();
         /// <summary>The player's own men, for what they have already where a prospect plays.</summary>
@@ -128,7 +132,8 @@ namespace HockeyGM.Season
             }
             var ids = draft?.ClassIds ?? league.DraftClass?.Ids ?? new List<string>();
             var ranks = DraftRankings.Of(league, page.Season);
-            page.Rankings = DraftRankings.Current(league).Label;
+            var update = DraftRankings.Current(league);
+            (page.Rankings, page.RankedOn) = (update.Label, update.Day);
             page.Class = ids.Where(id => !taken.Contains(id) && league.Players.TryGet(id, out var p) && Scouting.IsDraftClass(p))
                 .Select(id => ClassRow.Of(league, league.Players[id], mine, page.Season, ranks))
                 .OrderByDescending(r => r.Worth).ThenBy(r => r.Player.Id, StringComparer.Ordinal).ToList();
@@ -144,7 +149,7 @@ namespace HockeyGM.Season
 
         private static PickRow Pick(League league, DraftPick p, Team? mine, double season)
         {
-            var r = new PickRow { Round = p.Round, Overall = p.Overall, Team = new TeamInfo(league.Teams[p.TeamId]), Mine = p.TeamId == mine?.Id };
+            var r = new PickRow { Key = Trades.PickKey(season, p.Round, p.OriginalTeamId), Round = p.Round, Overall = p.Overall, Team = new TeamInfo(league.Teams[p.TeamId]), Mine = p.TeamId == mine?.Id };
             if (p.OriginalTeamId != p.TeamId && league.Teams.TryGet(p.OriginalTeamId, out var from)) r.From = new TeamInfo(from);
             if (string.IsNullOrEmpty(p.PlayerId) || !league.Players.TryGet(p.PlayerId!, out var man)) return r;
             var plays = MinorLeague.Of(league, man);
@@ -173,6 +178,10 @@ namespace HockeyGM.Season
         public double Skill, Salary, YearsLeft;
         /// <summary>The most he can learn about a region on his own, 0 to 1.</summary>
         public double Best;
+        /// <summary>What letting him go would cost: half of what's left on his deal after this season.</summary>
+        public double Settlement;
+        /// <summary>What he adds in a day to what's known of the region he's in. Null while he isn't in one.</summary>
+        public double? PerDay;
         /// <summary>How well he knows each region, 0 to 100, in the order of <see cref="ScoutsPage.Regions"/>.</summary>
         public double[] Knows = Array.Empty<double>();
         /// <summary>What he's been told to do: a region, "auto" or "players".</summary>
@@ -192,6 +201,8 @@ namespace HockeyGM.Season
         /// <summary>How sure the player's scouts are of it together, 0 to 1.</summary>
         public double Sure;
         public int Prospects;
+        /// <summary>The scouts who are there now.</summary>
+        public List<string> Here = new List<string>();
         /// <summary>Each scout's own read of it this season.</summary>
         public List<(string Scout, double Read)> Reads = new List<(string, double)>();
     }
@@ -206,6 +217,8 @@ namespace HockeyGM.Season
         public (string Name, double Skill)? Head;
         /// <summary>They can be sent after particular prospects: the season is on.</summary>
         public bool CanFollow;
+        /// <summary>Why they can't be. Null if they can.</summary>
+        public string? FollowNote;
         /// <summary>What new trips would cover. Null in the play-offs.</summary>
         public (double Weeks, bool NextSeason)? Window;
         public int MostScouts => Scouting.MaxScouts;
@@ -218,18 +231,24 @@ namespace HockeyGM.Season
             var ids = league.DraftClass?.Ids ?? league.Offseason?.Draft?.ClassIds ?? new List<string>();
             var counts = ids.Where(id => league.Players.TryGet(id, out var p) && p.DraftClass != null).GroupBy(id => Scouting.RegionOf(league, league.Players[id])).ToDictionary(g => g.Key, g => g.Count());
             var page = new ScoutsPage { Payroll = Scouting.Payroll(team), Season = league.Season, Day = league.Day, CanFollow = league.Phase != "offseason" };
+            page.FollowNote = page.CanFollow ? null
+                : league.Offseason?.Stage is "draft" or "fantasy-draft" ? "This class has stopped playing: the draft is on. Next season's class takes the ice on opening night."
+                : "Next season's draft class takes the ice on opening night. Until then you can plan regions; prospects can be followed once the season starts.";
             if (team.Staff != null && team.Staff.TryGet("scout", out var head) && head != null) page.Head = (head.Name, head.Rating);
             if (Scouting.PlanWindow(league) is { } w) page.Window = (w.Weeks, w.NextSeason);
             foreach (var (id, name, leagues) in MinorLeague.Regions)
                 page.Regions.Add(new RegionRow
                 {
                     Id = id, Name = name, Leagues = leagues, Sure = Scouting.RegionConfidence(league, team.Id, id), Prospects = counts.TryGetValue(id, out var n) ? n : 0,
+                    Here = (team.Scouts ?? new List<Scout>()).Where(s => where.TryGetValue(s.Id, out var at) && at == id).Select(s => s.Name).ToList(),
                     Reads = Scouting.RegionReads(league, team.Id, id).Select(x => (team.Scouts?.Find(s => s.Id == x.ScoutId)?.Name ?? "A former scout", x.Read)).ToList(),
                 });
             foreach (var s in team.Scouts ?? new List<Scout>())
             {
                 var r = Row(s);
                 r.RegionId = where.TryGetValue(s.Id, out var region) ? region : null;
+                if (r.RegionId != null) r.PerDay = Scouting.Rate(team, s, r.RegionId);
+                r.Settlement = Js.Round(s.Salary * Math.Max(0, s.YearsLeft - 1) / 2);
                 r.Assignment = s.Assignment;
                 if (s.Assignment == "players" && s.Targets != null)
                 {

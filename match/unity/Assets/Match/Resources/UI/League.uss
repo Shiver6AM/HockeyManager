@@ -919,7 +919,55 @@
 /* ==== end moves ==== */
 
 /* ==== draft ==== */
-
+/* Whose pick it is, over every view */
+.gm .draft-now { flex-grow: 0; flex-basis: auto; flex-shrink: 0; margin-bottom: 12px; padding: 10px 0 8px 0; }
+.gm .draft-clock { flex-direction: row; align-items: center; flex-shrink: 0; padding: 0 12px 0 18px; }
+.gm .draft-clock .solid, .gm .draft-foot .solid, .gm .trip .solid { height: 42px; font-size: 23px; padding: 0 16px; margin: 0 0 0 8px; flex-shrink: 0; }
+.gm .draft-clock .solid:disabled, .gm .draft-foot .solid:disabled, .gm .trip .solid:disabled, .gm .choice:disabled { opacity: 0.4; }
+.gm .draft-who { flex-shrink: 1; margin-right: 40px; }
+.gm .draft-who.wide { flex-grow: 1; flex-basis: 0; }
+.gm .draft-team { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 30px; color: #EDEFF2; }
+.gm .draft-clock.mine .draft-team { color: #F0DC64; }
+.gm .draft-time { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: 30px; }
+.gm .draft-left { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 42px; color: #EDEFF2; min-width: 84px; margin-right: 8px; }
+.gm .draft-left.warn, .gm .draft-total.warn { color: #F59078; }
+.gm .draft-note { font-size: 21px; color: #A2AAB5; white-space: normal; margin: 0 18px 8px 18px; flex-shrink: 0; }
+.gm .draft-now .draft-note { margin: 6px 18px 0 18px; }
+.gm .draft-title { margin: 20px 18px 6px 18px; flex-shrink: 0; }
+.gm .draft-picks { width: 520px; margin: 0 18px; }
+/* Who to show */
+.gm .draft-chips .view, .gm .draft-leagues .view, .gm .draft-clock .view { font-size: 23px; height: 36px; padding: 0 12px; margin: 0 2px; flex-shrink: 0; }
+.gm .draft-gap { width: 22px; flex-shrink: 0; }
+/* The lottery, in two columns; and a scout's prospects beside his schedule */
+.gm .draft-balls { flex-direction: row; flex-shrink: 0; padding: 6px 12px; }
+.gm .draft-half { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 12px; }
+.gm .draft-half .pick-row { height: 34px; }
+.gm .draft-odds { width: 120px; margin: 0 10px; flex-shrink: 0; }
+.gm .draft-chance { background-color: #CDD3DA; }
+.gm .draft-percent { width: 64px; -unity-text-align: middle-right; }
+.gm .pick-took.up { color: #5FD598; }
+.gm .pick-took.down { color: #F59078; }
+/* Central Scouting's lists */
+.gm .draft-lists { flex-direction: row; flex-shrink: 0; padding: 0 4px; }
+.gm .draft-list { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 3px; }
+/* What opens under a scout */
+.gm .draft-form .draft-clock { padding: 0; margin-bottom: 8px; }
+.gm .draft-form .draft-note { margin: 6px 0 0 0; }
+.gm .draft-form .draft-balls { padding: 12px 0 0 0; }
+.gm .draft-form .draft-half { margin: 0 24px 0 0; }
+.gm .draft-places { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; }
+.gm .draft-places .choice { width: 384px; height: 42px; margin: 0 8px 8px 0; padding: 0 14px; border-radius: 6px; background-color: #2C3239; }
+.gm .draft-places .choice:hover, .gm .draft-places .choice:focus { background-color: #4A5462; }
+.gm .draft-places .choice.on .choice-name { color: #F0DC64; }
+.gm .ask .draft-places .choice { width: 480px; }
+.gm .draft-leagues { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; margin-bottom: 8px; }
+.gm .trip { height: 48px; flex-shrink: 0; }
+.gm .trip .draft-where { width: 380px; }
+.gm .trip .dial-label { width: 46px; }
+.gm .trip .dial { margin-left: 20px; }
+.gm .draft-dates { width: 270px; flex-shrink: 0; margin-left: 16px; font-size: 22px; color: #A2AAB5; }
+.gm .draft-foot { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10px; }
+.gm .draft-total { margin-left: 18px; }
 /* ==== end draft ==== */
 
 /* ==== league ==== */

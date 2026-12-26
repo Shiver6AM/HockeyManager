@@ -276,6 +276,28 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator AProspectIsWatchedAndAScoutSentFromTheirOwnRows()
+        {
+            yield return Opened();
+            Season.Tab("Draft");
+            yield return Until(() => Season.Page is DraftScreen && Season.Page.Has && View("The board") != null, "the draft");
+            Press(View("The board"));
+            Button Act(string words) => _ui.Root.Query<Button>(className: "row-act").Where(b => b.text == words && b.enabledSelf).First();
+            yield return Until(() => Act("Watch") != null, "the class");
+            var name = Act("Watch").name;
+            Press(Act("Watch"));
+            yield return Until(() => Find(name)?.text == "Watched", "him on the list");
+
+            Press(View("Scouts"));
+            yield return Until(() => Act("Send") != null, "the scouts");
+            Press(Act("Send"));
+            yield return Until(() => Find("to sweden") != null, "where he could go");
+            Press(Find("to sweden"));
+            yield return Until(() => Find("to sweden") == null && Words("cell-text").Contains("Sweden"), "him in Sweden");
+            Press(View("The board"));
+        }
+
+        [UnityTest]
         public IEnumerator EveryPageAboutTheLeagueShowsSomethingInEveryView()
         {
             yield return Opened();
