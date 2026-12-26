@@ -101,12 +101,12 @@ namespace HockeyGM.Game
             var live = pad != null && Screens.PadIn(pad.rightStick.y.ReadValue(), Time.unscaledDeltaTime);
             if (kb?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true) Screens.Escape();
             else if (live && pad!.buttonEast.wasPressedThisFrame) Screens.Escape();
-            else if (pad?.selectButton.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && Screens.Open is Screens.Page.None or Screens.Page.Controls)
+            else if (pad?.selectButton.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && !_app.Watching && Screens.Open is Screens.Page.None or Screens.Page.Controls)
             {
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
                 else Screens.Back();
             }
-            else if (kb?.hKey.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live)
+            else if (kb?.hKey.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && !_app.Watching)
             {
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
                 else if (Screens.Open == Screens.Page.Controls) Screens.Back();

@@ -347,8 +347,8 @@ Stage 11 settled those.
 | allstar | 3.3-3.3 | 38-33 | 52% |
 | superstar | 3.0-2.6 | 33-33 | 57% |
 
-- **Known gaps:** all-star and superstar are about the same for him; whether a real person feels the
-  difference is for the next playtest. He has a teammate open on 92% of his looks (AI carriers 94%).
+- All-star and superstar were about the same for him then. On core 0.37.0, over 90 games each, he wins 44% on all-star (3.7-4.3) and
+  31% on superstar (3.2-4.6). Whether a real person feels the difference is for a playtest. He has a teammate open on 92% of his looks (AI carriers 94%).
 - **Short periods:** nerves and the goalie pull scale with the period length, so 5-minute periods play
   like a short game rather than the last minutes of a long one.
 
@@ -1242,3 +1242,13 @@ The trial with made-up lag, a scripted person on each side:
   inside edge; depth is C-cuts; turning to stay square is a step at a time, feet after shoulders. The research is in `docs/hockey-motion-notes.md`, "The goalie".
 - **Skating is more upright**: hips and knees go down for hard acceleration and come up for a glide or a stand. Goals are celebrated (`TeamAI.Celebrate`), the scorer his own way.
 - **`MoveTests`** covers the file, every joint, the mirror, undoing, and which save is picked.
+
+### Injuries, and taking a game up partway (core 0.37.0)
+
+- **Injuries** (`Match.Injuries.cs`): a man put down hard, or in the way of a hard shot, may be hurt. The chance grows with the hit, his proneness and the league's
+  injury slider. He goes off as soon as he's up, his place in the lines is filled, and he doesn't come back. What he has and for how long is drawn as the stat sim
+  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters, and goalies aren't hurt.
+- **`MatchSetup.start`** (`Match.Start.cs`) starts a game partway: period, clock, score, everybody's numbers so far, who is in the box and for how long, and who is
+  hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
+- **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as
+  the computer can. It has its own camera setting, broadcast to begin with.

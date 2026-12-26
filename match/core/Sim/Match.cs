@@ -129,11 +129,12 @@ namespace HockeyGM.Match.Sim
                 }
             }
             int IndexOf(string id) => _indexOf.TryGetValue(id, out var i) ? i : throw new ArgumentException($"Lines name {id}, who isn't dressed");
-            Home = new TeamState(Side.Home, setup.Home, IndexOf, setup.Rules.Periods);
-            Away = new TeamState(Side.Away, setup.Away, IndexOf, setup.Rules.Periods);
+            Home = new TeamState(Side.Home, setup.Home, IndexOf, setup.Rules.Periods, setup.Start?.Home.Out);
+            Away = new TeamState(Side.Away, setup.Away, IndexOf, setup.Rules.Periods, setup.Start?.Away.Out);
             _rng = new Rng(Rng.DeriveSeed(setup.Seed, "match-core"));
             foreach (var p in _players) PutOnBench(p);
-            StartPeriod(1);
+            if (setup.Start is GameStart start) TakeUp(start);
+            else StartPeriod(1);
         }
 
         public TeamState Team(Side side) => side == Side.Home ? Home : Away;

@@ -18,6 +18,7 @@ import {
   bookPlayedGame,
   buildMatchSetup,
   DIFFICULTIES,
+  INJURY_DAYS,
   nextPlayable,
   playableRules,
   validateMatchResult,
@@ -301,7 +302,7 @@ export async function openGame(db: Db, o: OpenRequest, busy: () => boolean) {
     const by = (await q.query<{ display_name: string }>('select display_name from users where id = $1', [o.userId]))[0].display_name;
     const setup = withPeople(buildMatchSetup(structuredClone(L), o.gameId, { difficulty: o.difficulty, controlledSide: n.side, periodMinutes: o.minutes }), n.side, by, o.people);
     // What managers aren't shown stays here: the match doesn't use it, and this goes to someone's computer.
-    for (const p of [...setup.home.players, ...setup.away.players]) p.hidden = { consistency: 0.5, injuryProneness: 0.5 };
+    for (const p of [...setup.home.players, ...setup.away.players]) p.hidden = { consistency: 0.5, injuryProneness: 0.3 };
     const made = await q.query<{ deadline: Date }>(
       `insert into played_games (league_id, season, game_id, day, user_id, team_id, side, difficulty, status, deadline, setup, rival_id, room)
        values ($1, $2, $3, $4, $5, $6, $7, $8, 'open', now() + make_interval(mins => $9), $10, $11, $12) returning deadline`,
@@ -347,6 +348,20 @@ export async function beginGame(db: Queryable, leagueId: string, gameId: number,
   await db.query(`update played_games set begun = true where league_id = $1 and game_id = $2 and user_id = $3 and status = 'open'`, [leagueId, gameId, userId]);
 }
 
+/** More than this many hurt on one side isn't a game of hockey. */
+const MOST_HURT = 6;
+
+/** Is everybody who was hurt out for as long as an injury like that takes? (Who they play for is checked with the rest of the box score.) */
+function injuryProblems(setup: Contract.MatchSetup, r: Contract.MatchResult): string[] {
+  const length = setup.rules.sliders.injuryLength;
+  const days = (d: number) => Math.max(1, Math.round(d * length));
+  const all = r.box.injuries;
+  const fits = all.every((i) => i.days >= days(INJURY_DAYS[i.severity][0]) && i.days <= days(INJURY_DAYS[i.severity][1]));
+  const once = new Set(all.map((i) => i.playerId)).size === all.length;
+  const few = [setup.home.id, setup.away.id].every((t) => all.filter((i) => i.teamId === t).length <= MOST_HURT);
+  return fits && once && few ? [] : ["the injuries can't be right"];
+}
+
 /** What two computers have to agree on. */
 const told = (r: Contract.MatchResult) => JSON.stringify([r.matchId, r.seed, r.homeScore, r.awayScore, r.overtime, r.shootout, r.box]);
 
@@ -364,7 +379,7 @@ export async function recordResult(q: Queryable, L: League, leagueId: string, us
   if (r.producer.name !== 'match-core' || !versionOk(r.producer.version)) throw new PlayError(UPDATE_MESSAGE);
   const setup = JSON.parse(unpack(row.setup)) as Contract.MatchSetup;
   const problems = validateMatchResult(setup, r);
-  if (r.box.injuries.length) problems.push('there are no injuries in played games yet');
+  problems.push(...injuryProblems(setup, r));
   for (const id of [...r.box.rosters.home, ...r.box.rosters.away]) if (!L.players[id]) problems.push(`${id} is no longer in the league`);
   if (problems.length) throw new PlayError(`This result can't be used: ${problems.slice(0, 3).join('; ')}`);
   if (row.rival_id) {

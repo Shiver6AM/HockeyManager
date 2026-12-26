@@ -60,6 +60,20 @@ namespace HockeyGM.Game.Gm
         internal Action? CopySave, DeleteSave;
         /// <summary>Start the match for the team's own game, from its MatchSetup. Whoever opened the league does that. Null where there's no ice.</summary>
         internal Action<string>? PlayGame;
+        /// <summary>Watch the AI play a game, from its MatchSetup, and whether it was taken up from its simcast.</summary>
+        internal Action<string, bool>? WatchGame;
+
+        /// <summary>One of today's games in 3D, the AI playing both teams: from its opening faceoff, or from this many seconds into its simcast.</summary>
+        internal void WatchOnIce(double gameId, double? from = null)
+        {
+            if (_watching is { IsCompleted: false } || WatchGame == null) return;
+            var asked = _watching = League.WatchOnIce(gameId, from);
+            Do(asked, () => WatchGame(asked.Result, from != null));
+        }
+
+        private Task<string>? _watching;
+        /// <summary>Whether games can be watched in 3D here. (In a friends' league only your own, from where it's played.)</summary>
+        internal bool Watches => WatchGame != null && Overview?.Friends == null;
         /// <summary>The same with friends, or against the other manager, on their own computers: a room is opened for it. Null for whoever isn't signed in to the website.</summary>
         internal Func<string, List<HockeyGM.Match.Contract.Person>, Task>? PlayTogether;
         /// <summary>Into the room the other manager has opened for it.</summary>

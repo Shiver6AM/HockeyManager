@@ -185,8 +185,7 @@ The original plan's layers 1, 2, 3 and 5.
 Built; see [match/README.md](../match/README.md#puck-decisions-contact-and-the-goalie-stage-6).
 Tests are in `match/core.tests/AiTests.cs` (`PuckPlayTests`, and the full games now held to the
 new checks). 40 AI-vs-AI games are within 30% of the targets for goals, shots, attempts, save %
-and blocks. Not done here: defenders taking passing lanes, and line change as a carrier option
-(it comes with shifts in stage 7).
+and blocks. Defenders taking passing lanes came later (`TeamBrain.PickUpMen`), and changing lines after a dump-in with stage 7.
 
 
 - Puck carrier options scored at 4–10 Hz by rating: shoot (with a target spot in the net),
@@ -351,8 +350,7 @@ See "Changes to HockeyManager" below for the server and web side.
   upload the MatchResult. If the upload fails, keep the result and retry.
 - **Exit:** a manager picks a scheduled game in the web app, plays it in the desktop app, and
   it shows up in standings, stats and box scores like a simmed game.
-- Left out: injuries in played games, how much played games count toward development, and a web link that
-  opens the app (it needs an installer: stage 15).
+- Injuries in played games came with core 0.37.0. A played game counts toward development as a simmed one does, by its box score.
 
 ### Stage 14: Presentation (done)
 

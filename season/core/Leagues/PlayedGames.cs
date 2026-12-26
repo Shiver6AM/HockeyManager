@@ -29,6 +29,8 @@ namespace HockeyGM.Season
         public string? Room;
         /// <summary>He has played it, and it counts when the league gets through the day.</summary>
         public bool Done;
+        /// <summary>It has a result already, for the day to use: he played it, or it was watched.</summary>
+        public bool Simmed;
         public double HomeScore, AwayScore;
         public bool Overtime, Shootout;
     }
@@ -87,7 +89,7 @@ namespace HockeyGM.Season
         private sealed class Expected
         {
             public string MatchId = "";
-            public double Seed;
+            public double Seed, InjuryLength = 1;
             public ScheduledGame Game = null!;
             public HashSet<string> Home = null!, Away = null!;
         }
@@ -106,6 +108,7 @@ namespace HockeyGM.Season
             var other = league.Teams[game.Home == team.Id ? game.Away : game.Home];
             var own = new OwnGame { Id = game.Id, Home = game.Home == team.Id, InDays = game.Day - league.Day, Easiest = rules.Easiest, Shortest = rules.Shortest };
             var pre = Kept(league, game.Id);
+            own.Simmed = pre != null;
             if (pre?.Result.Played != null)
             {
                 own.Done = true;
@@ -120,7 +123,7 @@ namespace HockeyGM.Season
             return own;
         }
 
-        private static PresimmedGame? Kept(League league, double gameId) =>
+        internal static PresimmedGame? Kept(League league, double gameId) =>
             league.Presimmed?.Find(x => x.GameId == gameId && x.Season == league.Season && x.Day == league.Day);
 
         private static string MatchId(League league, double gameId) => $"{league.Id}:{Js.Text(league.Season)}:{Js.Text(gameId)}";
@@ -133,7 +136,8 @@ namespace HockeyGM.Season
         /// </summary>
         /// <param name="side">The side a person plays, "home" or "away". Null for none.</param>
         /// <param name="minutes">How long a period is. Null for the league's 20.</param>
-        public static string Setup(League league, double gameId, string level, string? side, double? minutes)
+        /// <param name="start">Where a simcast has got to, for the match to take it up from there. Null for the opening faceoff.</param>
+        public static string Setup(League league, double gameId, string level, string? side, double? minutes, GameSoFar? start = null)
         {
             var g = Ready(league, gameId, out var yesterday);
             var playoff = !string.IsNullOrEmpty(g.SeriesId);
@@ -197,12 +201,72 @@ namespace HockeyGM.Season
             if (side == null) w.Null();
             else w.Value(side);
             w.Key("home");
-            TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home));
+            TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
             w.Key("away");
-            TeamSetup(w, league, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away));
+            TeamSetup(w, league, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away), start?.Away.Goalie);
+            if (start != null)
+            {
+                w.Key("start");
+                w.BeginObject();
+                Number("period", start.Period);
+                Number("clock", start.Clock);
+                w.Key("box");
+                start.Box.Write(w);
+                foreach (var (key, s) in new[] { ("home", start.Home), ("away", start.Away) })
+                {
+                    w.Key(key);
+                    w.BeginObject();
+                    w.Key("penalties");
+                    w.List(s.Box, (to, b) =>
+                    {
+                        to.BeginObject();
+                        to.Key("playerId");
+                        to.Value(b.Id);
+                        to.Key("minutes");
+                        to.Value(b.Minutes);
+                        to.Key("left");
+                        to.Value(b.Left);
+                        to.EndObject();
+                    });
+                    w.Key("out");
+                    w.List(s.Out, (to, id) => to.Value(id));
+                    w.EndObject();
+                }
+                w.Key("events");
+                w.List(start.Events, (to, e) => e.Write(to));
+                w.EndObject();
+            }
             w.EndObject();
             return w.ToString();
         }
+
+        /// <summary>
+        /// One of today's games for the match to play by itself, for somebody to watch. From a point in a simcast, it takes the simmed game up
+        /// there; otherwise it starts with the opening faceoff, and the game can't have been played yet.
+        /// </summary>
+        /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
+        public static string ToWatch(League copy, double gameId, double? from)
+        {
+            var pre = Kept(copy, gameId);
+            if (pre?.Result.Played != null) throw new InvalidOperationException("This game has already been played");
+            if (from == null)
+            {
+                if (pre != null) throw new InvalidOperationException("This game has already been played. It can still be watched from its simcast");
+                return Setup(copy, gameId, WatchedLevel, null, null);
+            }
+            if (pre?.Events == null) throw new InvalidOperationException("That game isn't being watched");
+            var g = Ready(copy, gameId, out var yesterday);
+            var at = GameSim.Upto(copy, copy.Teams[g.Home], copy.Teams[g.Away], GameDay.Seed(copy, g.Id), !string.IsNullOrEmpty(g.SeriesId), yesterday.Contains(g.Home), yesterday.Contains(g.Away), (int)from.Value)
+                ?? throw new InvalidOperationException("There's nothing left of this game to watch");
+            // (It's simmed again, up to there. A line changed since, or an end watched on the ice, makes another game of it.)
+            for (var i = 0; i < at.Events.Count; i++)
+                if (i >= pre.Events.Count || at.Events[i].T != pre.Events[i].T || at.Events[i].Type != pre.Events[i].Type || at.Events[i].Player != pre.Events[i].Player)
+                    throw new InvalidOperationException("This game isn't as it was simmed any more, so it can only be watched here");
+            return Setup(copy, gameId, WatchedLevel, null, null, at);
+        }
+
+        /// <summary>How well both teams think when nobody plays: what the match was tuned at.</summary>
+        private const string WatchedLevel = "pro";
 
         private static ScheduledGame Ready(League league, double gameId, out HashSet<string> yesterday)
         {
@@ -216,7 +280,7 @@ namespace HockeyGM.Season
         /// <summary>Everyone who dresses, skaters first.</summary>
         private static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
-        private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack)
+        private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {
             var tactics = team.Tactics ?? Systems.DefaultTactics();
             var skaters = team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Select(id => league.Players[id]).ToList();
@@ -273,7 +337,7 @@ namespace HockeyGM.Season
             // Who starts in goal: the same odds as in a simmed game, drawn from the match's seed.
             var rng = new Rng(Rng.DeriveSeed(seed, $"starting-goalie:{side}"));
             var backup = !playoff && l.Goalies.Count > 1 && rng.Chance(backToBack ? GameSim.BackupStartBackToBack : GameSim.BackupStart);
-            Text("startingGoalie", l.Goalies[backup ? 1 : 0]);
+            Text("startingGoalie", goalie ?? l.Goalies[backup ? 1 : 0]);
             w.Key("backToBack");
             w.Value(backToBack);
             w.Key("players");
@@ -315,7 +379,7 @@ namespace HockeyGM.Season
             w.Key("hidden");
             w.BeginObject();
             Number("consistency", 0.5);
-            Number("injuryProneness", 0.5);
+            Number("injuryProneness", 0.3); // (what's usual)
             w.EndObject();
             if (p.Skater != null)
             {
@@ -345,43 +409,74 @@ namespace HockeyGM.Season
         /// <param name="copy">Another copy of the league, to work out who was dressed.</param>
         public static void Book(League league, League copy, Team team, string json, string by)
         {
-            Result r;
-            try
-            {
-                r = Result.Read(json);
-            }
-            catch (JsFormatException e)
-            {
-                throw new InvalidOperationException($"This result can't be read: {e.Message}");
-            }
+            var r = Read(json);
             var own = Next(league, team);
             if (own == null || r.MatchId != MatchId(league, own.Id)) throw new InvalidOperationException("That isn't your team's next game");
             if (own.Why != null) throw new InvalidOperationException(own.Why);
             var level = RulesPage.Levels.ToList().IndexOf(r.Difficulty);
             if (level < 0 || level < RulesPage.Levels.ToList().IndexOf(own.Easiest)) throw new InvalidOperationException("This league asks for a harder level than that");
-            var game = Ready(copy, own.Id, out _);
-            var against = new Expected
-            {
-                MatchId = MatchId(league, own.Id), Seed = GameDay.Seed(league, own.Id), Game = game,
-                Home = new HashSet<string>(Dressed(copy.Teams[game.Home])), Away = new HashSet<string>(Dressed(copy.Teams[game.Away])),
-            };
-            var wrong = r.Kind != "MatchResult" || r.Schema != 1 || r.Producer != "match-core" || r.Box == null ? new List<string> { "it isn't from the match" } : Problems(against, r);
+            var wrong = Wrong(league, copy, own.Id, r);
             if (r.Side != (own.Home ? "home" : "away")) wrong.Add("it was played for the other side");
-            if (r.Box?.Injuries.Count > 0) wrong.Add("there are no injuries in played games yet");
+
             if (wrong.Count > 0) throw new InvalidOperationException($"This result can't be used: {string.Join("; ", wrong.Take(3))}");
 
-            var kept = league.Presimmed?.Where(x => x.Season == league.Season && x.Day == league.Day && x.GameId != own.Id).ToList() ?? new List<PresimmedGame>();
+            Keep(league, own.Id, r, new GameSummaryPlayed { By = by, Side = r.Side!, Difficulty = r.Difficulty });
+        }
+
+        private static Result Read(string json)
+        {
+            try
+            {
+                return Result.Read(json);
+            }
+            catch (JsFormatException e)
+            {
+                throw new InvalidOperationException($"This result can't be read: {e.Message}");
+            }
+        }
+
+        private static List<string> Wrong(League league, League copy, double gameId, Result r)
+        {
+            if (r.Kind != "MatchResult" || r.Schema != 1 || r.Producer != "match-core" || r.Box == null) return new List<string> { "it isn't from the match" };
+            var game = Ready(copy, gameId, out _);
+            return Problems(new Expected
+            {
+                MatchId = MatchId(league, gameId), InjuryLength = Sliders.Get(league, "injuryLength"), Seed = GameDay.Seed(league, gameId), Game = game,
+                Home = new HashSet<string>(Dressed(copy.Teams[game.Home])), Away = new HashSet<string>(Dressed(copy.Teams[game.Away])),
+            }, r);
+        }
+
+        private static void Keep(League league, double gameId, Result r, GameSummaryPlayed? played)
+        {
+            var kept = league.Presimmed?.Where(x => x.Season == league.Season && x.Day == league.Day && x.GameId != gameId).ToList() ?? new List<PresimmedGame>();
             kept.Add(new PresimmedGame
             {
-                Season = league.Season, Day = league.Day, GameId = own.Id, Events = r.Events,
-                Result = new GameSummary
-                {
-                    HomeScore = r.HomeScore, AwayScore = r.AwayScore, Overtime = r.Overtime, Shootout = r.Shootout, Box = r.Box,
-                    Played = new GameSummaryPlayed { By = by, Side = r.Side!, Difficulty = r.Difficulty },
-                },
+                Season = league.Season, Day = league.Day, GameId = gameId, Events = r.Events,
+                Result = new GameSummary { HomeScore = r.HomeScore, AwayScore = r.AwayScore, Overtime = r.Overtime, Shootout = r.Shootout, Box = r.Box, Played = played },
             });
             league.Presimmed = kept;
         }
+
+        /// <summary>Keep a game the match played by itself (<see cref="ToWatch"/>): the day uses it, instead of the sim's if it was taken up from a simcast.</summary>
+        public static void BookWatched(League league, League copy, string json)
+        {
+            var r = Read(json);
+            var game = LeagueYear.Upcoming(league).Find(g => MatchId(league, g.Id) == r.MatchId) ?? throw new InvalidOperationException("That game isn't on the next game day");
+            var pre = Kept(league, game.Id);
+            if (pre?.Result.Played != null) throw new InvalidOperationException("This game has already been played");
+            var wrong = Wrong(league, copy, game.Id, r);
+            if (r.Side != null) wrong.Add("somebody played in it");
+            // (Whoever was hurt in the simcast before it still is, unless the simcast hadn't got to that.)
+            if (wrong.Count > 0) throw new InvalidOperationException($"This result can't be used: {string.Join("; ", wrong.Take(3))}");
+            Keep(league, game.Id, r, null);
+        }
+
+        /// <summary>More than this many hurt on one side isn't a game of hockey.</summary>
+        private const int MostHurt = 6;
+
+        /// <summary>Is he out for as long as an injury like that takes?</summary>
+        private static bool CanBe(InjuryEvent i, double length) =>
+            GameSim.InjuryKinds.Any(k => k.Severity == i.Severity && i.Days >= Math.Max(1, Js.Round(k.Least * length)) && i.Days <= Math.Max(1, Js.Round(k.Most * length)));
 
         /// <summary>What can't be right about a result. Nothing if it can be used.</summary>
         private static List<string> Problems(Expected of, Result r)
@@ -408,7 +503,8 @@ namespace HockeyGM.Season
                 var goals = b.Goals.Where(g => g.TeamId == id).ToList();
                 if (goals.Count != played) wrong.Add($"{name}: {goals.Count} goals listed of {Js.Text(played)}");
                 if (line.PeriodGoals.Count != 3 || line.PeriodGoals.Sum() != goals.Count(g => g.Period <= 3)) wrong.Add($"{name}: the periods don't add up");
-                if (played > line.Shots || line.Shots > line.Attempts || line.PpGoals > line.PpOpps) wrong.Add($"{name}: the shots don't add up");
+                // (The sim counts one chance for a five on three, and two goals can come of it: a game taken up from a simcast has its count.)
+                if (played > line.Shots || line.Shots > line.Attempts || line.PpGoals > line.PpOpps && r.Side != null) wrong.Add($"{name}: the shots don't add up");
                 if (line.Shots > 90) wrong.Add($"{name}: {Js.Text(line.Shots)} shots");
                 foreach (var p in dressed.Where(p => !men.Contains(p))) wrong.Add($"{name}: {p} wasn't dressed");
                 var decisions = b.Goalies.Entries().Where(g => men.Contains(g.Key) && g.Value.Decision != null).Select(g => g.Value.Decision).ToList();
@@ -420,9 +516,11 @@ namespace HockeyGM.Season
                     if (g.Period > 3 + most) wrong.Add($"{name}: a goal in period {Js.Text(g.Period)}");
                 }
                 if (b.Penalties.Any(p => p.TeamId == id && !men.Contains(p.PlayerId))) wrong.Add($"{name}: a penalty to somebody who wasn't dressed");
+                var hurt = b.Injuries.Where(i => i.TeamId == id).ToList();
+                if (hurt.Count > MostHurt || hurt.Select(i => i.PlayerId).Distinct().Count() != hurt.Count || hurt.Any(i => !men.Contains(i.PlayerId) || !CanBe(i, of.InjuryLength))) wrong.Add($"{name}: the injuries");
             }
             bool Known(string team) => team == of.Game.Home || team == of.Game.Away;
-            if (b.Goals.Any(g => !Known(g.TeamId)) || b.Penalties.Any(p => !Known(p.TeamId))) wrong.Add("there's another team in it");
+            if (b.Goals.Any(g => !Known(g.TeamId)) || b.Penalties.Any(p => !Known(p.TeamId)) || b.Injuries.Any(i => !Known(i.TeamId))) wrong.Add("there's another team in it");
 
             var all = new HashSet<string>(b.Rosters.Home.Concat(b.Rosters.Away));
             foreach (var s in b.Skaters.Entries())

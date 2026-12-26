@@ -272,6 +272,8 @@ namespace HockeyGM.Season
 
         /// <summary>Several people watch those at once, on the website.</summary>
         public Task<WatchedGame> Watch(double gameId) => Task.FromException<WatchedGame>(No("In a friends' league, games are watched together on the website"));
+        public Task<string> WatchOnIce(double gameId, double? from) => Task.FromException<string>(No("In a friends' league, only your own game can be watched in 3D"));
+        public Task BookWatched(string result) => Task.FromException(No("In a friends' league, only your own game can be watched in 3D"));
 
         /// <summary>From here the league waits for the result, for as long as its rules say.</summary>
         public async Task<string> PlayOwnGame(string level, double minutes, IReadOnlyList<Chair>? people = null)

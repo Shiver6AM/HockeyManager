@@ -135,6 +135,8 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   MatchResult and keeps it in `presimmed`, where the day finds it instead of simming the game. The match is a library of its own, so the two only share the contract's JSON.
 - **`ILeague.PlayOwnGame` and `BookOwnGame`.** Nothing is written when a game starts, so leaving it half way loses nothing and it can't count twice.
 - **`Screens.PlayOwn` and `Book`** start it and hand back the result. The league stays open behind the match.
+- **`ILeague.WatchOnIce` and `BookWatched`** do the same for any of the day's games with nobody playing. `GameSim.Upto` plays a simcast again up to a second and
+  stops there, so the match can take it up (`MatchSetup.start`). Left before the end, nothing changes.
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

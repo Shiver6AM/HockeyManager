@@ -81,6 +81,8 @@ namespace HockeyGM.Season
         public BracketPage? Playoffs;
         /// <summary>The games that can be watched: today's.</summary>
         public List<double> Watchable = new List<double>();
+        /// <summary>Those of them that have a result already, from a simcast or the ice.</summary>
+        public List<double> Simmed = new List<double>();
         /// <summary>By game, what the player's team did in it.</summary>
         public Dictionary<double, GameNote> Notes = new Dictionary<double, GameNote>();
         /// <summary>Who's likely to be in goal for it next.</summary>
@@ -93,7 +95,7 @@ namespace HockeyGM.Season
             var page = new SchedulePage
             {
                 Season = league.Season, Today = league.Day, LastDay = GameDay.LastDay(league), Games = all.Select(g => GameInfo.Of(league, g)).ToList(), Table = RecordInfo.Table(league),
-                Dates = Calendar.Ahead(league), Playoffs = BracketPage.Of(league), Watchable = on.Select(g => g.Id).ToList(),
+                Dates = Calendar.Ahead(league), Playoffs = BracketPage.Of(league), Watchable = on.Select(g => g.Id).ToList(), Simmed = on.Where(g => PlayedGames.Kept(league, g.Id) != null).Select(g => g.Id).ToList(),
                 KeyDates = Key(league), Summer = SummerPage.Of(league, null).Steps,
             };
             if (viewer == null) return page;

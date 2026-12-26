@@ -83,6 +83,4 @@ Every setting is one press or a slide, and counts at once (web: change + Save sl
 **Was missing:** how many sliders are changed, "Off" at zero, what the trade deadline and short periods do; level and periods are now greyed when games by hand are off.
 **Left out, as they're for a league shared online:** how it advances, commissioner's trade approval, invites, members, advance history, how long the league waits. League history is under News.
 
-## Not done
-
-- Another team's lines and systems, which the web shows on its team page: `ILeague.Lineup` is only about your own team.
+Another team's lines and systems are on its own page (`TeamScreen`, "Lines").

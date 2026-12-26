@@ -24,6 +24,38 @@ namespace HockeyGM.Match.Contract
         public List<Person>? People { get; set; }
         public TeamSetup Home { get; set; } = new TeamSetup();
         public TeamSetup Away { get; set; } = new TeamSetup();
+        /// <summary>Take the game up from here; null for the opening faceoff.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public GameStart? Start { get; set; }
+    }
+
+    /// <summary>Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.</summary>
+    public sealed class GameStart
+    {
+        public int Period { get; set; } = 1;
+        /// <summary>Seconds into the period.</summary>
+        public int Clock { get; set; }
+        /// <summary>The box score so far, without decisions, stars or a winning goal.</summary>
+        public BoxScore Box { get; set; } = new BoxScore();
+        public SideStart Home { get; set; } = new SideStart();
+        public SideStart Away { get; set; } = new SideStart();
+        public List<PlayEvent> Events { get; set; } = new List<PlayEvent>();
+    }
+
+    public sealed class SideStart
+    {
+        /// <summary>Who is in the box, in the order they're served.</summary>
+        public List<ServedPenalty> Penalties { get; set; } = new List<ServedPenalty>();
+        /// <summary>Dressed players who are hurt and can't go on.</summary>
+        public List<string> Out { get; set; } = new List<string>();
+    }
+
+    public sealed class ServedPenalty
+    {
+        public string PlayerId { get; set; } = "";
+        public int Minutes { get; set; }
+        /// <summary>Seconds left of it.</summary>
+        public int Left { get; set; }
     }
 
     /// <summary>Somebody playing the game.</summary>

@@ -62,6 +62,13 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - Online with up to five a side (S14), and league games that count (S15): "Online" in `match/README.md`. A result between two managers counts once both computers have sent the
   same one; silence by the deadline is a yes, and a no gives the game to the sim. That was my choice, for the owner to confirm.
 
+- Any game of a solo league's day can be watched in 3D, AI against AI: from its opening faceoff, or from any second of its simcast (`GameSim.Upto` stops the
+  sim there, `MatchSetup.start` and `Match.TakeUp` carry on from it, `MatchApp.StartWatched` shows it, `ILeague.BookWatched` keeps how it ended). Leaving early
+  changes nothing: the simcast's result stands, or the game is still to be played. In a friends' league only your own game can be, from where it's played.
+
+- Men get hurt in games on the ice, about as many as in the sim (core 0.37.0, `Match.Injuries.cs`): put down hard, or blocking a hard shot. Before, whoever played
+  their own games never lost anybody. The league and the server check that the days fit the injury.
+
 ## Known faults
 
 - None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
@@ -75,4 +82,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
-- The core is 0.36.0: recordings from older versions don't replay.
+- The core is 0.37.0: recordings from older versions don't replay.

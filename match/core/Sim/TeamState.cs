@@ -67,6 +67,8 @@ namespace HockeyGM.Match.Sim
         /// <summary>Who goes on for the goalie, best first.</summary>
         public int[] ExtraAttacker { get; }
         public int[] ShootoutOrder { get; }
+        /// <summary>Which of <see cref="Players"/> are hurt, in this or before it took the game up: they don't play again.</summary>
+        private readonly bool[] _hurt;
         /// <summary>Every skater, lines first: who fills in when a unit is short.</summary>
         public int[] Depth { get; }
         /// <summary>Share of even-strength time for each forward line and defence pair (from the usage tactics).</summary>
@@ -103,11 +105,12 @@ namespace HockeyGM.Match.Sim
         public bool NoChange;
         public int Pim, PpGoals, PpOpps, Offsides, Icings, Penalties;
 
-        public TeamState(Side side, TeamSetup setup, Func<string, int> indexOf, int regulationPeriods)
+        public TeamState(Side side, TeamSetup setup, Func<string, int> indexOf, int regulationPeriods, List<string>? hurt = null)
         {
             Side = side;
             Setup = setup;
             Players = setup.Players.Select(p => indexOf(p.Id)).ToArray();
+            _hurt = setup.Players.Select(p => hurt != null && hurt.Contains(p.Id)).ToArray();
             Goalie = indexOf(setup.StartingGoalie);
             int[][] Units(List<List<string>> units) => units.Where(u => u.Count > 0).Select(u => u.Select(indexOf).ToArray()).ToArray();
             ForwardLines = Units(setup.Lines.Forwards);
@@ -176,6 +179,17 @@ namespace HockeyGM.Match.Sim
             return false;
         }
 
+        /// <summary>He can be sent on: not in the box, and not hurt.</summary>
+        public bool CanPlay(int player) => !InBox(player) && !IsHurt(player);
+
+        public bool IsHurt(int player)
+        {
+            var i = Array.IndexOf(Players, player);
+            return i >= 0 && _hurt[i];
+        }
+
+        internal void SetHurt(int player) => _hurt[Array.IndexOf(Players, player)] = true;
+
         /// <summary>Penalties putting the team a man short right now: only the first two that count run at once.</summary>
         public int ShortBy
         {
@@ -189,6 +203,7 @@ namespace HockeyGM.Match.Sim
 
         public void Write(BinaryWriter w)
         {
+            foreach (var h in _hurt) w.Write(h);
             w.Write(Score);
             w.Write(Shots);
             w.Write(ShotAttempts);
@@ -219,6 +234,7 @@ namespace HockeyGM.Match.Sim
 
         public void Read(BinaryReader r)
         {
+            for (var i = 0; i < _hurt.Length; i++) _hurt[i] = r.ReadBoolean();
             Score = r.ReadInt32();
             Shots = r.ReadInt32();
             ShotAttempts = r.ReadInt32();

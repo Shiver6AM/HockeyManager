@@ -166,6 +166,14 @@ namespace HockeyGM.Season
         Task<GamePage?> Game(double gameId);
         /// <summary>One of today's games, to be watched play by play. It's played now, and the day uses its result.</summary>
         Task<WatchedGame> Watch(double gameId);
+        /// <summary>
+        /// One of today's games for the 3D match to play by itself while the player watches: a MatchSetup, as for <see cref="PlayOwnGame"/>.
+        /// The league doesn't change until <see cref="BookWatched"/>.
+        /// </summary>
+        /// <param name="from">Seconds into its simcast to take it up from. Null for the opening faceoff of a game that hasn't been played yet.</param>
+        Task<string> WatchOnIce(double gameId, double? from);
+        /// <summary>How it ended. The day uses it, instead of the sim's result if there was one.</summary>
+        Task BookWatched(string result);
         /// <summary>Everybody's numbers.</summary>
         Task<StatsPage> Stats(StatsAsk ask);
         /// <summary>The best outside the league: prospects, or those still to be drafted.</summary>

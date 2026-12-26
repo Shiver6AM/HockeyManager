@@ -21,5 +21,8 @@ namespace HockeyGM.Season
 
         public Task BookOwnGame(string result) => Change(league => PlayedGames.Book(league, Another(league), Ours(league), result, Me));
 
+        public Task<string> WatchOnIce(double gameId, double? from) => Read(league => PlayedGames.ToWatch(Another(league), gameId, from));
+
+        public Task BookWatched(string result) => Change(league => PlayedGames.BookWatched(league, Another(league), result));
     }
 }

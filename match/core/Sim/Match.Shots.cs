@@ -435,6 +435,7 @@ namespace HockeyGM.Match.Sim
                 {
                     if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
+                    HurtByShot(b, Shot.Speed);
                     Shot.Active = false;
                     return;
                 }

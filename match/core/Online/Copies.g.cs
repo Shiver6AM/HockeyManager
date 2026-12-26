@@ -163,6 +163,7 @@ namespace HockeyGM.Match.Sim
             Draw.CopyFrom(o.Draw);
             KnockDowns = o.KnockDowns;
             Copy.List(o._goaliePath, _goaliePath);
+            Copy.Told(o._injuries, _injuries);
             Clashes = o.Clashes;
             Caught = o.Caught;
             Tangles = o.Tangles;
@@ -336,6 +337,7 @@ namespace HockeyGM.Match.Sim
             Copy.Array(o.PenaltyKill3, PenaltyKill3);
             Copy.Array(o.ExtraAttacker, ExtraAttacker);
             Copy.Array(o.ShootoutOrder, ShootoutOrder);
+            Copy.Array(o._hurt, _hurt);
             Copy.Array(o.Depth, Depth);
             Copy.Array(o.ForwardShare, ForwardShare);
             Copy.Array(o.DefenceShare, DefenceShare);

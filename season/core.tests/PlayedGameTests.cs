@@ -26,11 +26,12 @@ public sealed class PlayedGameTests : IDisposable
     }
 
     /// <summary>A result as the match sends it: the game as the sim plays it, in the contract's words.</summary>
-    private static Task<string> Result(LocalLeague league, Action<GameSummary>? spoil = null, string level = "pro") => league.Read(l =>
+    private static Task<string> Result(LocalLeague league, Action<GameSummary>? spoil = null, string level = "pro", double? watched = null) => league.Read(l =>
     {
         var copy = LeagueFile.Parse(LeagueFile.ToJson(l));
         var own = PlayedGames.Next(copy, LocalLeague.Mine(copy))!;
-        var (_, r, events) = LeagueYear.Presim(copy, own.Id);
+        var id = watched ?? own.Id;
+        var (_, r, events) = LeagueYear.Presim(copy, id);
         r.Box!.Injuries.Clear();
         spoil?.Invoke(r);
         var w = new JsWriter();
@@ -42,17 +43,17 @@ public sealed class PlayedGameTests : IDisposable
         w.BeginObject();
         Raw("kind", "\"MatchResult\"");
         Raw("schemaVersion", "1");
-        Raw("matchId", $"\"{copy.Id}:{copy.Season}:{own.Id}\"");
-        Raw("seed", Js.Text(HockeyGM.Season.GameDay.Seed(copy, own.Id)));
+        Raw("matchId", $"\"{copy.Id}:{copy.Season}:{id}\"");
+        Raw("seed", Js.Text(HockeyGM.Season.GameDay.Seed(copy, id)));
         Raw("producer", "{\"name\":\"match-core\",\"version\":\"0\"}");
         Raw("difficulty", $"\"{level}\"");
-        Raw("controlledSide", own.Home ? "\"home\"" : "\"away\"");
+        Raw("controlledSide", watched != null ? "null" : own.Home ? "\"home\"" : "\"away\"");
         Raw("homeScore", Js.Text(r.HomeScore));
         Raw("awayScore", Js.Text(r.AwayScore));
         Raw("overtime", r.Overtime ? "true" : "false");
         Raw("shootout", r.Shootout ? "true" : "false");
         w.Key("box");
-        r.Box.Write(w);
+        r.Box!.Write(w);
         w.Key("events");
         w.List(events, (to, e) => e.Write(to));
         w.EndObject();
@@ -74,7 +75,15 @@ public sealed class PlayedGameTests : IDisposable
     public async Task ItCountsOnceOnTheDay()
     {
         using var league = await GameDay();
-        var result = await Result(league);
+        // Somebody was hurt in it, and misses the games after it. (One who's out for a day with a torn knee ligament isn't believed.)
+        var hurt = await league.Read(l => l.Teams["HAL"].Lines.Forwards[0][0]);
+        Action<GameSummary> Hurt(double days) => r => r.Box!.Injuries.Add(new InjuryEvent
+        {
+            Period = 2, Time = 300, TeamId = "HAL", Type = "Torn ACL", Severity = "season-ending", Days = days,
+            PlayerId = hurt,
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await league.BookOwnGame(await Result(league, Hurt(1))));
+        var result = await Result(league, Hurt(150));
         await league.BookOwnGame(result);
         var home = await league.Home();
         var own = home.Own!;
@@ -89,7 +98,69 @@ public sealed class PlayedGameTests : IDisposable
         var game = home.Recent.Last();
         Assert.Equal((own.Id, own.HomeScore, own.AwayScore), (game.Id, game.HomeScore, game.AwayScore));
         Assert.Equal(("HAL", "pro"), game.PlayedFor);
+        Assert.Equal("Torn ACL", await league.Read(l => l.Players[hurt].Injury?.Type));
         await Assert.ThrowsAsync<InvalidOperationException>(() => league.BookOwnGame(result));
+    }
+
+    /// <summary>A game the match plays by itself: any of the day's, and the league only changes when it's over.</summary>
+    [Fact]
+    public async Task AnyGameOfTheDayCanBeWatched()
+    {
+        using var league = await GameDay();
+        var before = await league.Read(LeagueFile.ToJson);
+        var other = (await league.Home()).Today.First(g => !g.Has("HAL")).Id;
+        var setup = await league.WatchOnIce(other, null);
+        Assert.Contains("\"controlledSide\":null", setup);
+        Assert.DoesNotContain("\"start\":", setup);
+        Assert.Equal(before, await league.Read(LeagueFile.ToJson));
+
+        // One with a different end from the sim's.
+        var result = await Result(league, r => r.Box!.Stars.Reverse(), watched: other);
+        await league.BookWatched(result);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => league.WatchOnIce(other, null));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await league.BookWatched(await Result(league)));
+        var stars = await league.Read(l => l.Presimmed!.Single().Result.Box!.Stars.ToList());
+        await league.Advance(AdvanceTarget.For(1));
+        Assert.Equal(stars, (await league.Game(other))!.Stars.Select(s => s.Player.Id));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => league.BookWatched(result));
+    }
+
+    /// <summary>A simcast stopped anywhere is the same game up to there, and what's sent to the match says all of it.</summary>
+    [Fact]
+    public async Task ASimcastIsTakenUpWhereItHasGot()
+    {
+        using var league = await GameDay();
+        var today = (await league.Home()).Today.Take(5).ToList();
+        int boxes = 0, starts = 0;
+        foreach (var game in today)
+        {
+            var watched = await league.Watch(game.Id);
+            var end = watched.Plays[^1].T;
+            foreach (var share in new[] { 0, 0.2, 0.45, 0.7, 0.97 })
+            {
+                var at = Math.Floor(end * share);
+                var root = System.Text.Json.JsonDocument.Parse(await league.WatchOnIce(game.Id, at)).RootElement;
+                var start = root.GetProperty("start");
+                var last = watched.Plays.Last(p => p.T <= at);
+                var box = start.GetProperty("box");
+                double N(string side, string what) => box.GetProperty(side).GetProperty(what).GetDouble();
+                Assert.Equal((last.HomeScore, last.AwayScore, last.HomeShots, last.AwayShots), (N("home", "goals"), N("away", "goals"), N("home", "shots"), N("away", "shots")));
+                var length = last.Period <= 3 ? 1200 : 300;
+                Assert.Equal(at, (start.GetProperty("period").GetDouble() - 1) * 1200 + start.GetProperty("clock").GetDouble());
+                Assert.InRange(start.GetProperty("clock").GetDouble(), 0, length - 1);
+                Assert.Equal(watched.Plays.Count(p => p.T <= at), start.GetProperty("events").GetArrayLength());
+                foreach (var side in new[] { "home", "away" })
+                {
+                    var served = start.GetProperty(side).GetProperty("penalties").EnumerateArray().ToList();
+                    boxes += served.Count;
+                    Assert.All(served, p => Assert.InRange(p.GetProperty("left").GetDouble(), 1, p.GetProperty("minutes").GetDouble() * 60));
+                }
+                starts++;
+            }
+            await Assert.ThrowsAsync<InvalidOperationException>(() => league.WatchOnIce(game.Id, end));
+        }
+        Assert.Equal(25, starts);
+        Assert.True(boxes > 0);
     }
 
     [Fact]

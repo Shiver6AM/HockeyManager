@@ -111,7 +111,8 @@ namespace HockeyGM.Game.Gm
             if (g is { Played: true }) yield return new RowAct("Box score", () => Frame.OpenGame(g.Id));
             else if (g != null && Data.Watchable.Contains(g.Id))
             {
-                if (Frame.Overview?.Friends == null) yield return new RowAct("Watch", () => Frame.Go(new WatchScreen(g.Id))) { Help = "Watch it play by play. It counts as you see it.", Why = Frame.Running ? "The days are going by" : null };
+                if (Frame.Overview?.Friends == null) yield return new RowAct("Simcast", () => Frame.Go(new WatchScreen(g.Id))) { Help = "Watch it play by play. It counts as you see it.", Why = Frame.Running ? "The days are going by" : null };
+                if (Frame.Watches) yield return new RowAct("Watch in 3D", () => Frame.WatchOnIce(g.Id)) { Help = "Watch the AI play it on the ice. It counts if you see it out.", Why = Frame.Running ? "The days are going by" : Data.Simmed.Contains(g.Id) ? "It has been simmed: go in from its simcast" : null };
                 if (g.Has(Mine)) yield return new RowAct("Go to the game", () => Frame.Tab("Home")) { Help = "The day of the game: play it, or sim it" };
             }
             else if (Ahead(day)) yield return new RowAct("Sim to this day", () => Frame.Advance(AdvanceTarget.For(day - Data.Today))) { Help = $"Stops the morning of {Date(day)}, before its games", Why = Frame.Running ? "The days are going by already" : null };

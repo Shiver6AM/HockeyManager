@@ -114,6 +114,10 @@
         },
         "away": {
           "$ref": "#/$defs/TeamSetup"
+        },
+        "start": {
+          "$ref": "#/$defs/GameStart",
+          "description": "Take the game up from here. Without it, it starts with the opening faceoff."
         }
       }
     },
@@ -153,6 +157,94 @@
             "LD",
             "RD"
           ]
+        }
+      }
+    },
+    "GameStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.",
+      "required": [
+        "period",
+        "clock",
+        "box",
+        "home",
+        "away",
+        "events"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds into the period."
+        },
+        "box": {
+          "$ref": "#/$defs/BoxScore",
+          "description": "The box score so far, without decisions, stars or a winning goal."
+        },
+        "home": {
+          "$ref": "#/$defs/SideStart"
+        },
+        "away": {
+          "$ref": "#/$defs/SideStart"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlayEvent"
+          },
+          "description": "What has happened so far."
+        }
+      }
+    },
+    "SideStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "penalties",
+        "out"
+      ],
+      "properties": {
+        "penalties": {
+          "type": "array",
+          "description": "Who is in the box, in the order they are served.",
+          "items": {
+            "$ref": "#/$defs/ServedPenalty"
+          }
+        },
+        "out": {
+          "type": "array",
+          "description": "Dressed players who are hurt and can't go on.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ServedPenalty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "minutes",
+        "left"
+      ],
+      "properties": {
+        "playerId": {
+          "type": "string"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "left": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds left of it."
         }
       }
     },
@@ -578,7 +670,11 @@
         "pos": {
           "$ref": "#/$defs/Position"
         },
-        "look": { "type": "string", "maxLength": 260, "description": "What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id." },
+        "look": {
+          "type": "string",
+          "maxLength": 260,
+          "description": "What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id."
+        },
         "altPos": {
           "type": "array",
           "items": {

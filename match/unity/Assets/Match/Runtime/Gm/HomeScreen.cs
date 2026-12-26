@@ -109,11 +109,13 @@ namespace HockeyGM.Game.Gm
                 page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "own-words");
             }
             var plays = Ice(page, "Play it", "solid tall first", "solid tall quiet");
-            var (words, on) = Frame.Onward(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)));
+            var (words, on) = Frame.Onward(own is { Simmed: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)));
             page.Press(words, on, plays ? "solid tall quiet" : "solid tall first");
             var two = page.Box("team-pair");
-            if (Frame.Overview!.Friends == null) two.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
-            two.Press("Back to the room", Out, "solid tall quiet");
+            if (Frame.Overview!.Friends == null) two.Press("Simcast", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
+            var watch = Frame.Watches && own is { Simmed: false };
+            if (watch) two.Press("Watch in 3D", () => Frame.WatchOnIce(g.Id), "solid tall quiet").name = "on the ice";
+            (watch ? page : two).Press("Back to the room", Out, "solid tall quiet");
         }
 
         /// <summary>What can be done about the team's own game on the ice: play it, or answer the other manager about it. False if there's nothing.</summary>

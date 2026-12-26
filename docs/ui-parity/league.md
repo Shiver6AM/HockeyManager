@@ -136,4 +136,4 @@ On purpose: every move in the league has its own view, since the sheet beside th
 | Play by play with the team and the score | Right | No team or score | Both, for the period chosen |
 | Box score: every skater, goalies, +/- and ice time at the end | Under both | Seven skaters, goalies in words | Everybody, both teams at once |
 
-Pause, speed, skip and to the end are 1 press, as before. On purpose: no list of who's watching (that is the online league's), and games are picked on the schedule.
+Pause, speed, skip and to the end are 1 press, as before. New here, and not on the website: "Watch in 3D" takes the game up on the ice from that second. On purpose: no list of who's watching (that is the online league's), and games are picked on the schedule.

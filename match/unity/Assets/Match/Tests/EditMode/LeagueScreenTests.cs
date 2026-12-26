@@ -390,7 +390,7 @@ namespace HockeyGM.Game.Tests
             Assert.That(Season.Page.Title, Is.EqualTo("Tonight").Or.EqualTo("Coming up"));
             Assert.That(Words("game-city"), Does.Contain("Halifax"));
             if (Season.Page.Option == null) Season.Advance(AdvanceTarget.For(first.Day - Season.Overview.Day));
-            yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Option == "Watch it", "the day of the game");
+            yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Option == "Simcast", "the day of the game");
             Season.Page.Opt();
             yield return Until(() => Season.Page is WatchScreen && Find("to the end") != null, "the game on");
             Press(Find("to the end"));
@@ -402,6 +402,59 @@ namespace HockeyGM.Game.Tests
             Season.Advance(AdvanceTarget.For(1));
             yield return Until(() => Season.Page is GameScreen && Season.Page.Has && Season.Page.Title.StartsWith("Final", StringComparison.Ordinal), "the score sheet");
             Assert.That(_ui.Root.Query<Button>(className: "data-row").ToList().Count, Is.GreaterThanOrEqualTo(36), "both teams' men");
+        }
+
+        /// <summary>From late in a simcast onto the ice: the same score and clock, nobody playing, and how it ends there is how it ended.</summary>
+        [UnityTest]
+        public IEnumerator ASimcastIsWatchedOnTheIceAndCounts()
+        {
+            yield return Opened();
+            for (var i = 0; i < 10 && Find("Simcast") == null; i++)
+            {
+                var day = Season.Overview.Day;
+                Press(Find("Sim 1 day"));
+                yield return Until(() => Season.Overview.Day > day && Season.League.Progress is not { Running: true } && Season.Page.Has, "a day");
+                for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+            }
+            Assert.That(Find("on the ice"), Is.Not.Null, "it can be watched from the start too");
+            Press(Find("Simcast"));
+            yield return Until(() => Season.Page is WatchScreen { Has: true }, "the simcast");
+            var watch = (WatchScreen)Season.Page;
+            for (var i = 0; i < 2; i++) watch.Opt(); // (to the third period, and most of the way through it)
+            watch.Step(4);
+            for (var i = 0; i < 400 && watch.At < 3500; i++) _ui.Tick(0.1f);
+            var (at, score) = (watch.At, watch.Score);
+            Press(Find("on the ice"));
+            var app = _root.GetComponent<MatchApp>();
+            yield return Until(() => app.Watching, "the ice");
+            var m = app.Match;
+            Assert.That((m.GameSeconds, m.Away.Score, m.Home.Score), Is.EqualTo(((int)Math.Floor(at), (int)score.Away, (int)score.Home)));
+            Assert.That(app.Controlled, Is.EqualTo(-1));
+
+            // Left before the end, the simcast is where it was, waiting.
+            _ui.Screens.Leave();
+            yield return Until(() => Season.Page == watch && watch.Has && Find("on the ice") != null, "the simcast again");
+            Assert.That(watch.At, Is.EqualTo(at));
+            Press(Find("on the ice"));
+            yield return Until(() => app.Watching, "the ice again");
+            m = app.Match;
+            for (var i = 0; i < 40 && !m.IsOver; i++)
+            {
+                app.Hurry(6000);
+                app.Continue();
+                yield return null;
+            }
+            Assert.That(m.IsOver);
+            yield return Until(() => _ui.Root.Query<Label>(className: "league-note").ToList().Any(l => l.text.StartsWith("It's in the league", StringComparison.Ordinal)), "its result in the league");
+            _ui.Screens.Escape();
+            yield return Until(() => Season.Page is HomeScreen { Has: true }, "the home page");
+            var before = Season.Overview.Day;
+            Season.Advance(AdvanceTarget.For(1));
+            yield return Until(() => Season.Overview.Day > before && Season.League.Progress is not { Running: true }, "the day to be over");
+            var asked = Season.League.Game(watch.Id);
+            yield return Until(() => asked.IsCompleted, "the score sheet");
+            Assert.That((asked.Result.Away.Goals, asked.Result.Home.Goals), Is.EqualTo(((double)m.Away.Score, (double)m.Home.Score)));
+            Assert.That(asked.Result.Goals.Count, Is.EqualTo(m.GoalEvents.Count));
         }
 
         [UnityTest]

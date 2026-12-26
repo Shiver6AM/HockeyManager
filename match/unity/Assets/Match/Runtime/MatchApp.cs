@@ -51,7 +51,14 @@ namespace HockeyGM.Game
 
         public Mode Current { get; private set; } = Mode.Menu;
         public CoreMatch? Match { get; private set; }
-        public int Controlled => Current == Mode.Live ? _person.Controlled : -1;
+        public int Controlled => Current == Mode.Live && !Watching ? _person.Controlled : -1;
+        /// <summary>Nobody plays in this game: the AI has both teams, and you watch.</summary>
+        public bool Watching { get; private set; }
+        public static readonly float[] WatchSpeeds = { 1, 2, 4, 8 };
+        /// <summary>How fast a game you're watching goes.</summary>
+        public float WatchSpeed { get; set; } = 1;
+        /// <summary>The rest of a game you're watching goes by as fast as this computer can play it.</summary>
+        public bool ToTheEnd { get; set; }
         /// <summary>The side you play in a live game.</summary>
         public Side You = Side.Home;
         /// <summary>The game to play next; without one, the file at <see cref="SetupPath"/>.</summary>
@@ -104,7 +111,7 @@ namespace HockeyGM.Game
                 _broadcast.View = value;
                 if (Application.isPlaying && Hands == null)
                 {
-                    PlayerPrefs.SetInt("view", (int)value);
+                    PlayerPrefs.SetInt(Watching ? "view.watch" : "view", (int)value);
                     Prefs.Keep();
                 }
                 _broadcast.Snap(_view != null ? _view.Puck.position : Vector3.zero, Attack);
@@ -374,6 +381,22 @@ namespace HockeyGM.Game
             Begin(setup, MatchOptions.Default, false);
         }
 
+        /// <summary>
+        /// Watch a league's game, the AI playing for both teams: from the opening faceoff, or from where its simcast has got to. It's filmed as
+        /// on television unless you'd rather have another view, which is remembered apart from the one you play in.
+        /// </summary>
+        public void StartWatched(MatchSetup setup, LeagueGame game, Side? yours)
+        {
+            Stop();
+            NextSetup = null;
+            League = game;
+            if (game.Solo) TuneUp(setup.Rules.Sliders);
+            You = yours ?? Side.Home;
+            (Watching, WatchSpeed) = (true, 1);
+            if (Application.isPlaying) _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view.watch", (int)GameView.Broadcast), 0, ViewNames.Length - 1);
+            Begin(setup, MatchOptions.Default, false);
+        }
+
         /// <summary>The room of the game being played online, or null for any other game.</summary>
         public OnlineRoom? Online { get; private set; }
 
@@ -456,7 +479,7 @@ namespace HockeyGM.Game
             Match = new CoreMatch(setup, options);
             _ai = practice ? null : new TeamAI(Match);
             _person = new PersonControl(_ai, You);
-            _period = practice ? int.MaxValue : 1;
+            _period = practice ? int.MaxValue : Match.Period;
             if (!practice) StartRecording(setup);
             Show(Match);
             _overlay.Source = _ai;
@@ -553,6 +576,8 @@ namespace HockeyGM.Game
         public void Stop()
         {
             EndRecording();
+            if (Watching && Application.isPlaying) _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
+            Watching = ToTheEnd = false;
             if (_view != null)
             {
                 if (Application.isPlaying) Destroy(_view.gameObject);
@@ -654,7 +679,7 @@ namespace HockeyGM.Game
                     _replay.Step(_view, _camera, Paused ? 0 : Time.deltaTime, !_free.enabled);
                     if (!_replay.On) EndShow();
                 }
-                else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : 1) : 0, ShotSpot);
+                else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : Watching ? WatchSpeed : 1) : 0, ShotSpot);
                 if (show)
                 {
                     if (Opening && !_free.enabled) Game.Opening.Film(_camera, 1 - _opening / Game.Opening.Seconds);
@@ -681,6 +706,11 @@ namespace HockeyGM.Game
             var across = (pad.dpad.right.isPressed ? 1 : 0) - (pad.dpad.left.isPressed ? 1 : 0);
             if (Current == Mode.Live)
             {
+                if (Watching && !ToTheEnd)
+                {
+                    var by = (pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
+                    if (by != 0) WatchSpeed = WatchSpeeds[Mathf.Clamp(Array.IndexOf(WatchSpeeds, WatchSpeed) + by, 0, WatchSpeeds.Length - 1)];
+                }
                 if (across == 0) return;
                 _broadcast.Zoom = Mathf.Clamp(_broadcast.Zoom * Mathf.Exp(-across * Time.unscaledDeltaTime), GameCamera.MinZoom, GameCamera.MaxZoom);
                 PlayerPrefs.SetFloat("zoom", _broadcast.Zoom);
@@ -809,9 +839,12 @@ namespace HockeyGM.Game
         private float LiveUpdate(float dt)
         {
             var m = Match!;
-            _accumulator += Math.Min(dt, 0.25);
+            if (ToTheEnd) return Rush(m);
+            _accumulator += Math.Min(dt, 0.25) * (Watching ? WatchSpeed : 1);
             // A goal, some joy, and then a look at it again; the last goal of a game too, though its clock has stopped.
             if (_goalTick >= 0 && m.IsOver && (_afterGoal += dt) > GoalReplay.Wait * CoreInfo.Dt) Roll();
+            var hurrying = _hurrying;
+            _hurrying |= Watching && WatchSpeed > 2; // (no sounds, and no goals shown again, when it goes by that fast)
             while (_accumulator >= CoreInfo.Dt && !m.IsOver && !PeriodOver && !Replaying)
             {
                 _accumulator -= CoreInfo.Dt;
@@ -819,9 +852,23 @@ namespace HockeyGM.Game
                 if (_goalTick >= 0 && m.Tick - _goalTick >= GoalReplay.Wait) Roll();
                 if (m.Period > _period && !m.IsOver) (_period, PeriodOver) = (m.Period, true);
             }
+            _hurrying = hurrying;
             if (PeriodOver || m.IsOver) _accumulator = Math.Min(_accumulator, CoreInfo.Dt);
             if (m.IsOver && _recorder != null) EndRecording();
             return (float)(_accumulator / CoreInfo.Dt);
+        }
+
+        /// <summary>As much of the game as fits in a frame, so it can still be seen going by.</summary>
+        private float Rush(CoreMatch m)
+        {
+            var spent = System.Diagnostics.Stopwatch.StartNew();
+            var hurrying = _hurrying;
+            _hurrying = true;
+            while (!m.IsOver && spent.ElapsedMilliseconds < 24) StepLive(m);
+            _hurrying = hurrying;
+            (_goalTick, _accumulator, _period, PeriodOver) = (-1, 0, m.Period, false);
+            if (m.IsOver && _recorder != null) EndRecording();
+            return 1;
         }
 
         private void Roll()
@@ -834,12 +881,13 @@ namespace HockeyGM.Game
         /// <summary>One live tick: the controlled skater from the pad, the others from the wander bot (or nothing).</summary>
         public void StepLive(CoreMatch m, PadState? forced = null)
         {
-            _person.Choose(m, _reader.SwitchPressed);
+            if (!Watching) _person.Choose(m, _reader.SwitchPressed);
             _reader.SwitchPressed = false;
             var input = new TickInput();
             var state = Controlled >= 0 ? forced ?? _reader.Take(_camera) : default;
             _lastPad = state;
-            _person.Produce(m, state, input);
+            if (Watching) _ai!.Produce(m, input);
+            else _person.Produce(m, state, input);
             _prev.CopyFrom(_curr);
             var goals = m.GoalEvents.Count;
             m.Step(input);

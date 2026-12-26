@@ -73,6 +73,14 @@ namespace HockeyGM.Game.Gm
                 var opened = _asked = Frame.League.PlayOwnGame(level, length, people.Select(p => new Chair { Home = p.Side == "home", Position = p.Position }).ToList());
                 Frame.Do(opened, () => Frame.Do(Frame.PlayTogether!(opened.Result, people)));
             }, "solid tall first");
+            // (In a league of your own that's asked for beside this, and for anybody's game.)
+            if (own.Why == null && Frame.Overview?.Friends != null && Frame.WatchGame is { } watch)
+                page.Press("Let the computer play, and watch", () =>
+                {
+                    if (_asked is { IsCompleted: false }) return;
+                    var asked = _asked = Frame.League.PlayOwnGame(level, length);
+                    Frame.Do(asked, () => watch(asked.Result, false));
+                }, "solid tall quiet").name = "on the ice";
             page.Press("Not now", () => Frame.Tab("Home"), "solid tall quiet");
             if (Frame.PlayTogether == null && Site.Here == null) page.Text("To play it with friends on their own computers, sign in under Friends' leagues on the main menu first.", "own-words");
             else if (own.Rival != null) page.Text($"{own.Rival} has the other team. Against them, it counts once both of your computers have sent the same result.", "own-words");

@@ -454,7 +454,11 @@ namespace HockeyGM.Match.Sim
             p.Knock = knock;
             var lasts = BodyContact.Lasts(knock);
             var down = knock.Kind >= KnockKind.Fall;
-            if (down) (p.DownTicks, p.StumbleTicks) = (lasts, 0);
+            if (down)
+            {
+                (p.DownTicks, p.StumbleTicks) = (lasts, 0);
+                HurtByFall(p, knock);
+            }
             else p.StumbleTicks = Math.Max(p.StumbleTicks, lasts);
             if (knock.Kind >= KnockKind.Stumble && !BodyContact.Hitting(p)) p.Action = ActionKind.None;
             // The harder he's rocked, the likelier it comes off his stick; good hands keep more of them.

@@ -26,6 +26,9 @@ namespace HockeyGM.Game.Gm
         /// <summary>How far into the game it is, and how many of the plays have been told.</summary>
         private double _at;
         private int _told;
+        /// <summary>Seconds of the game that have gone by, and the score then.</summary>
+        public double At => _at;
+        public (double Away, double Home) Score => (Now.AwayScore, Now.HomeScore);
         private bool _paused;
         private float _since;
         private PlayRow Now => Data.Plays[Math.Max(0, _told - 1)];
@@ -69,6 +72,13 @@ namespace HockeyGM.Game.Gm
             Frame.Redraw();
         }
 
+        /// <summary>From a line of text to the game itself: the same score, clock and penalties, and the AI plays it out.</summary>
+        private void OnIce()
+        {
+            if (!_paused) Pause(); // (and it's still here if he comes back before the end)
+            Frame.WatchOnIce(Id, Math.Floor(_at));
+        }
+
         private void Pause()
         {
             _paused = !_paused;
@@ -100,7 +110,7 @@ namespace HockeyGM.Game.Gm
             if (Only != _shownPeriod || Now.Period != _reached) Retell();
             else
                 for (var i = was; i < _told; i++) Tell(Data.Plays[i]);
-            Score();
+            Scored();
             _rink!.Upto(_told, Only);
             if (Over) Frame.Reframe();
             else if (_since > 1) Numbers();
@@ -161,7 +171,7 @@ namespace HockeyGM.Game.Gm
             return h.Count > 0 ? $"{full - h.Count} on {full - h.Count}, {Words.Time(h.Concat(a).Min() - gone)}" : "";
         }
 
-        private void Score()
+        private void Scored()
         {
             var now = Now;
             (_away!.text, _home!.text) = (Words.N(now.AwayScore), Words.N(now.HomeScore));
@@ -178,7 +188,10 @@ namespace HockeyGM.Game.Gm
             row.Text($"{(p.Period > 3 ? "OT" : Words.Place((int)p.Period))}  {Words.Time(Math.Max(0, length - p.Clock))}", "play-when long");
             if (p.Home is bool home) row.Logo((home ? Data.Home : Data.Away).Team, "crest-play");
             else row.Box("crest crest-play");
-            row.Text(p.Kind is "goal" or "period-end" or "final" ? $"{p.Text} ({Data.Away.Team.Abbr} {Words.N(p.AwayScore)}, {Data.Home.Team.Abbr} {Words.N(p.HomeScore)})" : p.Text, "play-words" + big);
+            var words = row.Text(p.Kind is "goal" or "period-end" or "final" ? $"{p.Text} ({Data.Away.Team.Abbr} {Words.N(p.AwayScore)}, {Data.Home.Team.Abbr} {Words.N(p.HomeScore)})" : p.Text, "play-words" + big);
+            // (A row stays one line high whatever its words need, unless it's told.)
+            words.RegisterCallback<GeometryChangedEvent>(_ =>
+                row.style.minHeight = Mathf.Max(34, words.MeasureTextSize(words.text, words.contentRect.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y + 8));
             _plays!.Insert(0, row);
             if (_plays.childCount > 400) _plays.RemoveAt(400);
         }
@@ -224,6 +237,7 @@ namespace HockeyGM.Game.Gm
             else
             {
                 _pause = does.Press(_paused ? "Go on" : "Pause", Pause, "solid first");
+                _pause.style.flexShrink = 0;
                 _pause.name = "pause";
                 var speeds = does.Box("speeds");
                 if (Device.Pad) speeds.Cap(Match.View.PadKeys.LB);
@@ -236,6 +250,11 @@ namespace HockeyGM.Game.Gm
                 if (Device.Pad) speeds.Cap(Match.View.PadKeys.RB);
                 does.Press("Skip the period", Opt, "solid").name = "skip";
                 does.Press("To the end", () => Skip(Data.Plays.Count), "solid").name = "to the end";
+                if (Frame.Watches)
+                {
+                    var ice = does.Press("Watch in 3D", OnIce, "solid");
+                    (ice.name, ice.tooltip) = ("on the ice", "The AI plays the rest of it on the ice, from this second. If you see it out, that's how it ends.");
+                }
                 does.Box("apart");
                 does.Press("Leave", () => Frame.Escape(), "solid").name = "leave";
                 _progress = sheet.Box("bar watch-progress").Box("watch-gone");
@@ -249,7 +268,7 @@ namespace HockeyGM.Game.Gm
             // (Under both of them: everybody who has dressed, and the whole width for it.)
             _tables = into.Box("roster watch-below").Box("game-men");
             Time();
-            Score();
+            Scored();
             Numbers();
         }
 

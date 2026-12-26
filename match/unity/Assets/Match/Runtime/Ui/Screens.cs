@@ -73,6 +73,9 @@ namespace HockeyGM.Game
         private readonly Stack<Page> _back = new Stack<Page>();
         private readonly List<(Button Button, float Speed)> _speeds = new List<(Button, float)>();
         private readonly Label _time;
+        /// <summary>For a game that's only watched: how fast it goes.</summary>
+        private readonly VisualElement _watch;
+        private readonly List<(Button Button, float Speed)> _paces = new List<(Button, float)>();
         private readonly Slider _scrub;
         private readonly Button _play;
 
@@ -95,6 +98,8 @@ namespace HockeyGM.Game
             _scrub.RegisterValueChangedCallback(e => _app.ScrubTo(e.newValue));
             _time = _bar.Text("", "bar-text");
             _bar.Press("Exit", Leave, "segment");
+            _watch = parent.Box("replay-bar watch-bar");
+            _watch.Show(false);
             _prompts = parent.Box("prompts");
             _prompts.Show(false);
             // A list follows whoever goes down it with a pad.
@@ -272,6 +277,7 @@ namespace HockeyGM.Game
                 _sending.text = words;
                 _sending.EnableInClassList("trouble", trouble);
             }
+            Watching(dt);
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             _bar.Show(replay);
             if (!replay) return;
@@ -280,6 +286,40 @@ namespace HockeyGM.Game
             _scrub.SetValueWithoutNotify((float)_app.ReplayTick);
             _time.text = $"{Hud.Clock((int)(_app.ReplayTick / 60))} / {Hud.Clock(_app.ReplayLength / 60)}";
             foreach (var (b, s) in _speeds) b.EnableInClassList("on", Mathf.Approximately(s, _app.ReplaySpeed));
+        }
+
+        private bool? _watchPad;
+
+        /// <summary>The speeds, while a game is watched. (A pad's shoulder buttons go through them.)</summary>
+        private void Watching(float dt)
+        {
+            var on = _app.Watching && Open == Page.None && _app.Match is { IsOver: false } && !_app.Replaying && !_app.Opening;
+            _watch.Show(on);
+            // (Nobody has to press anything for the next period, as nobody is playing.)
+            if (_app.Watching && Open == Page.Intermission && (_between += dt) > 12) NextPeriod();
+            else if (_app.Watching && Open != Page.Intermission) _between = 0;
+            if (!on) return;
+            if (_watchPad != Device.Pad)
+            {
+                _watchPad = Device.Pad;
+                _watch.Clear();
+                _paces.Clear();
+                if (Device.Pad) _watch.Cap(PadKeys.LB);
+                foreach (var s in MatchApp.WatchSpeeds)
+                {
+                    var b = _watch.Press($"{s}×", () => (_app.WatchSpeed, _app.ToTheEnd) = (s, false), "segment");
+                    b.focusable = false;
+                    _paces.Add((b, s));
+                }
+                if (Device.Pad) _watch.Cap(PadKeys.RB);
+                else
+                {
+                    var end = _watch.Press("To the end", () => _app.ToTheEnd = true, "segment");
+                    end.focusable = false;
+                    _paces.Add((end, 0));
+                }
+            }
+            foreach (var (b, s) in _paces) b.EnableInClassList("on", _app.ToTheEnd ? s == 0 : Mathf.Approximately(s, _app.WatchSpeed));
         }
 
         /// <summary>The room, once a frame: the start of the game for whoever joined it, and the end of it when it can't go on.</summary>
@@ -385,6 +425,7 @@ namespace HockeyGM.Game
         public void Leave()
         {
             LeaveRoom();
+            var early = _app.Watching && _app.Match is { IsOver: false };
             _app.Stop();
             _app.StartDemo();
             _back.Clear();
@@ -392,7 +433,7 @@ namespace HockeyGM.Game
             {
                 // The game was that league's, which has been open all along.
                 _back.Push(Page.Main);
-                Season.Tab("Home");
+                if (!early) Season.Tab("Home"); // (stopped watching: back to where it was asked for)
                 Draw(Page.Season);
                 return;
             }
@@ -516,7 +557,7 @@ namespace HockeyGM.Game
         public void Enter(ILeague league)
         {
             _league = league;
-            Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn };
+            Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn, WatchGame = Watch };
             if (_account.SignedIn && Site.Here == null) (Season.PlayTogether, Season.JoinRoom) = (PlayTogether, room => Lobby(() => OnlineRoom.Join(_account, room)));
             if (league is LocalLeague) (Season.CopySave, Season.DeleteSave) = (CopyLeague, DeleteLeague);
             _back.Clear();
@@ -543,6 +584,18 @@ namespace HockeyGM.Game
         {
             _booking = null;
             _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague });
+            Close();
+        }
+
+        /// <summary>Watch a game of the open league, played by the AI. From a simcast, the page it was left on is there again if it isn't watched to the end.</summary>
+        private void Watch(string json, bool taken)
+        {
+            if (_league is not { } league) return;
+            var setup = ContractJson.ReadSetup(json);
+            var mine = Season?.Overview?.MyTeam?.Id;
+            _booking = null;
+            _app.StartWatched(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague, Watched = true, Taken = taken },
+                mine == setup.Home.Id ? Side.Home : mine == setup.Away.Id ? Side.Away : (Side?)null);
             Close();
         }
 
@@ -586,13 +639,13 @@ namespace HockeyGM.Game
         /// <summary>The game just played goes into the league that's open.</summary>
         public void Book(MatchResult result)
         {
-            if (_league != null) _booking = _league.BookOwnGame(ContractJson.Write(result));
+            if (_league != null) _booking = _app.League?.Watched == true ? _league.BookWatched(ContractJson.Write(result)) : _league.BookOwnGame(ContractJson.Write(result));
         }
 
         /// <summary>How that's going, and whether it went wrong.</summary>
         private (string Words, bool Trouble) Booked => _booking is not { } b ? ("", false)
             : !b.IsCompleted ? ("Putting it in the league...", false)
-            : b.IsFaulted ? ($"{b.Exception!.GetBaseException().Message}. The game is still there to be played.", true)
+            : b.IsFaulted ? ($"{b.Exception!.GetBaseException().Message}. {(_app.League?.Taken == true ? "The simcast's result counts." : "The game is still there to be played.")}", true)
             : ("It's in the league, and counts once the day is finished.", false);
 
         /// <summary>Close the league that's open and go back to the list of them. It saves on the way.</summary>
@@ -1086,12 +1139,19 @@ namespace HockeyGM.Game
         {
             var p = Panel("PAUSED", "panel slim");
             p.Press("Resume", Close, "menu-button first");
+            if (_app.Watching)
+                p.Press("To the end", () =>
+                {
+                    _app.ToTheEnd = true;
+                    Close();
+                }, "menu-button");
             p.Press("Box score", () => Go(Page.Box), "menu-button");
-            p.Press("Controls", () => Go(Page.Controls), "menu-button");
+            if (!_app.Watching) p.Press("Controls", () => Go(Page.Controls), "menu-button");
             p.Press("Settings", () => Go(Page.Settings), "menu-button");
             p.Press(_app.Current == MatchApp.Mode.Replay ? "Leave the replay" : "Leave the game", Leave, "menu-button");
             if (_app.Online != null) p.Text(_app.Online.Hosting ? "The game waits for you. It runs on your computer: if you leave, it's over for both of you." : "The game waits for you. If you leave, the computer plays for you until you join again with the same code.", "dim wrap note");
-            if (_app.League != null) p.Text("This is a league game. If you leave, it starts over from the opening faceoff when you come back.", "dim wrap note");
+            if (_app.League is { Watched: true } seen) p.Text(seen.Taken ? "If you leave, it ends as it did in the simcast." : "If you leave before the end, the game is still there to be played.", "dim wrap note");
+            else if (_app.League != null) p.Text("This is a league game. If you leave, it starts over from the opening faceoff when you come back.", "dim wrap note");
         }
 
         private void BoxPage()

@@ -518,7 +518,7 @@
 .gm .plays { flex-grow: 1; flex-basis: 0; }
 .gm .play { flex-direction: row; flex-shrink: 0; min-height: 34px; padding: 3px 0; border-bottom-width: 1px; border-bottom-color: #2C3239; }
 .gm .play-when { width: 70px; font-size: 22px; color: #A2AAB5; flex-shrink: 0; }
-.gm .play-words { flex-grow: 1; flex-shrink: 1; font-size: 23px; color: #CDD3DA; white-space: normal; }
+.gm .play-words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; font-size: 23px; color: #CDD3DA; white-space: normal; }
 .gm .play-words.strong { color: #EDEFF2; }
 .gm .play-words.play-goal { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #F0DC64; }
 .gm .play-words.play-warn { color: #F2A950; }

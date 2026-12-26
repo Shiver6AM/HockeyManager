@@ -51,7 +51,8 @@ namespace HockeyGM.Game
         private CoreMatch? _match;
         private int _goals, _penalties;
         private MatchPhase _phase;
-        private int _periodSeen;
+        private int _periodSeen, _hurt;
+        private bool _watching;
         private float _bannerLeft, _toastLeft, _drawLeft;
         private readonly VisualElement _draw;
         /// <summary>Online: what the game waits for.</summary>
@@ -152,6 +153,14 @@ namespace HockeyGM.Game
                 if (Device.Pad) _drawKeys[k].Box("stick-cap").Box("stick-nub nub-" + "wasd"[k]);
                 else _drawKeys[k].Text("WASD"[k].ToString(), "draw-letter");
             }
+            if (_watching)
+            {
+                _keys.Clear();
+                if (Device.Pad) _keys.Hint(PadKeys.Up, "Camera");
+                else Key(_keys, "V", "Camera");
+                if (Device.Pad) _keys.Hint(PadKeys.Start, "Menu");
+                else Key(_keys, "Esc", "Menu");
+            }
             _drawHow.text = Device.Pad ? $"Flick the right stick as the puck lands, or hold the left one and press {Device.Name(PadKeys.A)}" : "Hold a key, and click as the puck lands";
         }
 
@@ -189,6 +198,11 @@ namespace HockeyGM.Game
                 return;
             }
             var f = app.Frame;
+            if (_watching != app.Watching)
+            {
+                _watching = app.Watching;
+                Redevice();
+            }
             if (m != _match) Begin(m, f);
             (ShowsReplay, ShowsCard) = (app.Replaying, app.Opening);
             _tag.Show(ShowsReplay);
@@ -228,6 +242,7 @@ namespace HockeyGM.Game
             _away.Set(m.Setup.Away);
             _home.Set(m.Setup.Home);
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
+            _hurt = m.InjuryEvents.Count;
             _bannerLeft = _toastLeft = _drawLeft = 0;
         }
 
@@ -359,10 +374,12 @@ namespace HockeyGM.Game
         {
             if (m.GoalEvents.Count == _goals + 1) Goal(m, m.GoalEvents[^1]);
             else if (m.PenaltyEvents.Count == _penalties + 1) Penalty(m, m.PenaltyEvents[^1]);
+            else if (m.InjuryEvents.Count == _hurt + 1) Injury(m, m.InjuryEvents[^1]);
             else if (f.Phase == MatchPhase.Stoppage && _phase != MatchPhase.Stoppage && f.Stoppage != StoppageReason.None && f.Stoppage != StoppageReason.Penalty) Say(Whistle(f.Stoppage));
             else if (f.Phase == MatchPhase.Shootout && _phase != MatchPhase.Shootout) Say("Shootout");
             else if (f.Period != _periodSeen && f.Period == _periodSeen + 1) Say(f.Period > m.Setup.Rules.Periods ? "Overtime" : $"{Hud.Period(f.Period, false)} period");
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
+            _hurt = m.InjuryEvents.Count;
         }
 
         public static string Whistle(StoppageReason r) => r switch
@@ -394,6 +411,12 @@ namespace HockeyGM.Game
         {
             var team = p.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
             Raise(team, $"{team.City} penalty", Name(m, p.PlayerId), $"{p.Minutes} minutes, {p.Infraction.ToLowerInvariant()}", 3.2f);
+        }
+
+        private void Injury(CoreMatch m, InjuryEvent e)
+        {
+            var team = e.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
+            Raise(team, $"{team.City} injury", Name(m, e.PlayerId), $"{e.Type}. He won't be back tonight", 3.2f);
         }
 
         private void Raise(TeamSetup team, string title, string main, string sub, float seconds)

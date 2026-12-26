@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Gm
         public override string Title => Data == null ? "Game" : !G.Played ? (G.Day == Frame.Overview!.Day ? "Tonight" : "Coming up") : G.Shootout ? "Final, shootout" : G.Overtime ? "Final, overtime" : "Final";
         public override string? Steps => "Another game";
         public override string Press => "Player page";
-        public override string? Option => Data is { CanWatch: true } ? "Watch it" : null;
+        public override string? Option => Data is { CanWatch: true } ? "Simcast" : null;
 
         protected override async Task<GamePage> Read(ILeague league) => await league.Game(Id).ConfigureAwait(false) ?? throw new InvalidOperationException("That game isn't on the schedule any more.");
 
@@ -211,7 +211,8 @@ namespace HockeyGM.Game.Gm
             var does = sheet.Box("game-does");
             var ours = G.Has(o.MyTeam?.Id);
             if (G.Day == o.Day && ours) does.Press("Go to the game", () => Frame.Tab("Home"), "solid first");
-            if (Data.CanWatch && !Device.Pad) does.Press("Watch it", Opt, "solid" + (ours ? "" : " first"));
+            if (Data.CanWatch && !Device.Pad) does.Press("Simcast", Opt, "solid" + (ours ? "" : " first"));
+            if (Data.CanWatch && !Data.Simmed && Frame.Watches && !Frame.Running) does.Press("Watch in 3D", () => Frame.WatchOnIce(Id), "solid" + (Device.Pad && !ours ? " first" : "")).name = "on the ice";
             if (G.Day > o.Day && G.Series == null && o.CanAdvance) does.Press("Sim to this day", () => Frame.Advance(AdvanceTarget.For((int)(G.Day - o.Day))), "solid first");
 
             var three = sheet.Box("ahead");

@@ -9,7 +9,7 @@ namespace HockeyGM.Season
     /// the players on the ice make it. The twin of sim-core's game.ts, draw for draw: every sum and every call to the random
     /// numbers has to stay in the same order.
     /// </summary>
-    public sealed class GameSim
+    public sealed partial class GameSim
     {
         // The tuning is sim-core's TUNING, and has to stay the same.
         /// <summary>How often the backup starts, and on the second of two nights running.</summary>
@@ -31,7 +31,7 @@ namespace HockeyGM.Season
         };
         private static readonly double[] InfractionWeights = Infractions.Select(x => x.Weight).ToArray();
 
-        private static readonly (string Severity, double Least, double Most, string[] Types)[] InjuryKinds =
+        internal static readonly (string Severity, double Least, double Most, string[] Types)[] InjuryKinds =
         {
             ("day-to-day", 1, 4, new[] { "Upper-body", "Lower-body", "Illness", "Bruised foot" }),
             ("short-term", 5, 20, new[] { "Upper-body", "Lower-body", "Groin strain", "Ankle sprain", "Hand" }),
@@ -987,6 +987,11 @@ namespace HockeyGM.Season
             var others = penalty + penalty + 2 * hit + stop + fight + 2 * injury + 2 * goalieInjury;
             while (_clock < length)
             {
+                if (_gameT >= _until)
+                {
+                    _stopped = true;
+                    return;
+                }
                 _clock++;
                 _gameT++;
                 Clock(_home);
@@ -1098,6 +1103,7 @@ namespace HockeyGM.Season
                         e.Other = s.Goalie;
                     }
                 PlayPeriod();
+                if (_stopped) return null!;
             }
             _period = 3;
             var shootout = false;
@@ -1109,7 +1115,11 @@ namespace HockeyGM.Season
                 _home.GoalieIn = _away.GoalieIn = true;
                 // In the play-offs, 20-minute periods until someone scores.
                 var last = _playoff ? 13 : 4;
-                for (_period = 4; _period <= last && _home.Line.Goals == _away.Line.Goals; _period++) PlayPeriod();
+                for (_period = 4; _period <= last && _home.Line.Goals == _away.Line.Goals; _period++)
+                {
+                    PlayPeriod();
+                    if (_stopped) return null!;
+                }
                 _period = Math.Min(_period, last);
                 if (_home.Line.Goals == _away.Line.Goals)
                 {

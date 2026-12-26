@@ -73,6 +73,8 @@ namespace HockeyGM.Season
         public SeriesRow? Series;
         /// <summary>It's on today and can be watched.</summary>
         public bool CanWatch;
+        /// <summary>It has a result already, which its simcast shows.</summary>
+        public bool Simmed;
         /// <summary>The game before and after it: of the player's team if it's one of theirs, or else that day's.</summary>
         public double? Before, After;
 
@@ -84,7 +86,7 @@ namespace HockeyGM.Season
             var table = RecordInfo.Table(league);
             var page = new GamePage
             {
-                Game = GameInfo.Of(league, of), Season = league.Season, CanWatch = on.Any(g => g.Id == id),
+                Game = GameInfo.Of(league, of), Season = league.Season, CanWatch = on.Any(g => g.Id == id), Simmed = PlayedGames.Kept(league, id) != null,
                 Meetings = all.Where(g => g.Id != id && (g.Home == of.Home && g.Away == of.Away || g.Home == of.Away && g.Away == of.Home)).Select(g => GameInfo.Of(league, g)).ToList(),
                 Series = BracketPage.Of(league) is { Expected: false } b ? b.Rounds.SelectMany(r => r).FirstOrDefault(s => s.Id == of.SeriesId) : null,
             };

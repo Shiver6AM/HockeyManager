@@ -53,6 +53,7 @@ export interface MatchSetup {
   people?: People;
   home: TeamSetup;
   away: TeamSetup;
+  start?: GameStart;
 }
 export interface Rules {
   periods: number;
@@ -519,32 +520,26 @@ export interface GoalieDesign {
     layers?: DesignLayer[];
   };
 }
-export interface MatchResult {
-  kind: 'MatchResult';
-  schemaVersion: 1;
-  matchId: string;
-  seed: Seed;
+/**
+ * Take the game up from here. Without it, it starts with the opening faceoff.
+ */
+export interface GameStart {
+  period: number;
   /**
-   * What played the game: the playable match core and its build, or the statistical sim.
+   * Seconds into the period.
    */
-  producer: {
-    name: 'match-core' | 'stat-sim';
-    version: string;
-    /**
-     * Hash of the recorded inputs, for replays.
-     */
-    inputHash?: string;
-  };
-  difficulty: Difficulty;
-  controlledSide: Side | null;
-  people?: People;
-  homeScore: number;
-  awayScore: number;
-  overtime: boolean;
-  shootout: boolean;
+  clock: number;
   box: BoxScore;
+  home: SideStart;
+  away: SideStart;
+  /**
+   * What has happened so far.
+   */
   events: PlayEvent[];
 }
+/**
+ * The box score so far, without decisions, stars or a winning goal.
+ */
 export interface BoxScore {
   home: TeamGameLine;
   away: TeamGameLine;
@@ -634,6 +629,24 @@ export interface GoalieGameLine {
   toi: number;
   decision: 'W' | 'L' | 'OTL' | null;
 }
+export interface SideStart {
+  /**
+   * Who is in the box, in the order they are served.
+   */
+  penalties: ServedPenalty[];
+  /**
+   * Dressed players who are hurt and can't go on.
+   */
+  out: string[];
+}
+export interface ServedPenalty {
+  playerId: string;
+  minutes: number;
+  /**
+   * Seconds left of it.
+   */
+  left: number;
+}
 export interface PlayEvent {
   /**
    * Seconds since the opening faceoff.
@@ -686,4 +699,51 @@ export interface PlayEvent {
     away: number[];
   };
   pulled?: Side;
+}
+export interface MatchResult {
+  kind: 'MatchResult';
+  schemaVersion: 1;
+  matchId: string;
+  seed: Seed;
+  /**
+   * What played the game: the playable match core and its build, or the statistical sim.
+   */
+  producer: {
+    name: 'match-core' | 'stat-sim';
+    version: string;
+    /**
+     * Hash of the recorded inputs, for replays.
+     */
+    inputHash?: string;
+  };
+  difficulty: Difficulty;
+  controlledSide: Side | null;
+  people?: People;
+  homeScore: number;
+  awayScore: number;
+  overtime: boolean;
+  shootout: boolean;
+  box: BoxScore1;
+  events: PlayEvent[];
+}
+export interface BoxScore1 {
+  home: TeamGameLine;
+  away: TeamGameLine;
+  overtime: boolean;
+  shootout: boolean;
+  goals: GoalEvent[];
+  penalties: PenaltyEvent[];
+  injuries: InjuryEvent[];
+  rosters: {
+    home: Unit;
+    away: Unit;
+  };
+  skaters: {
+    [k: string]: SkaterGameLine;
+  };
+  goalies: {
+    [k: string]: GoalieGameLine;
+  };
+  gwg: string | null;
+  stars: Unit;
 }

@@ -565,3 +565,8 @@
 .online-side:last-child { margin-right: 0; }
 .online-side .league-card { padding: 8px 14px; margin-bottom: 8px; }
 .online-place { width: 52px; font-size: 28px; color: #f5f8fc; -unity-font-definition: url("Oswald-Bold.ttf"); }
+
+/* ---------------------------------------------------------------- how fast a watched game goes */
+
+.watch-bar { left: auto; right: 32px; bottom: 24px; height: 52px; padding: 0 6px 0 8px; }
+.watch-bar .segment { height: 40px; }
