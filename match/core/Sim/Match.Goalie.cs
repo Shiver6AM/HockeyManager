@@ -10,7 +10,8 @@ namespace HockeyGM.Match.Sim
     /// <summary>
     /// Stage 10's goalie, on top of the basic one in Match.Shots: he reads a pass across and starts
     /// for the receiver before the puck gets there, his nerves show after goals against and late in
-    /// close games, and he goes behind the net for a dumped-in puck when he has the time.
+    /// close games, and he goes out for a dumped-in puck, in front of his net or behind it, when he has the time. A
+    /// person has him while he has the puck.
     /// </summary>
     public sealed partial class Match
     {
@@ -90,33 +91,143 @@ namespace HockeyGM.Match.Sim
             return past > 0 && Math.Abs(p.Y) < 3.35 + 0.27 * past;
         }
 
+        /// <summary>How far in front of his goal line he steps out to stop a puck, and how far to either side of the middle (metres).</summary>
+        public const double StepsOut = 7.5, StepsAcross = 6;
+        /// <summary>Hardest puck he goes out to stop: behind his net, where it comes off the boards, and in front with his body behind his stick (m/s).</summary>
+        public const double StopsBehind = 7, StopsInFront = 15;
+        /// <summary>One of theirs this near the front of his net keeps him in it (metres).</summary>
+        public const double Challenger = 9;
+        /// <summary>He leaves it for one of his own who'll be there no later than this after him (seconds).</summary>
+        public const double LeavesIt = 0.8;
+        /// <summary>A puck going by this close in front of his net is no puck to leave it for (metres out, and either side).</summary>
+        private const double FrontOut = 6, FrontAcross = 5;
+
         /// <summary>
-        /// The spot behind his net where he can stop a loose puck comfortably before anyone on the
-        /// other team gets there, or null to stay home.
+        /// The spot, in front of his net or behind it, where he can stop a loose puck comfortably before anyone on the
+        /// other team gets there, or null to stay home. He goes for one the other team has put in, or one lying dead; what his own men
+        /// are moving or can get themselves is theirs. And he never leaves for one that's crossing in front of him.
         /// </summary>
         private Vec2? GoaliePuckSpot(PlayerState g)
         {
             if (InShootout || Puck.Carrier >= 0 || Puck.InNet || (Shot.Active && Shot.OnNet) || Puck.ReleasedBy == g.Index) return null;
             var net = RinkGeometry.Net(-AttackSign(g.Side));
-            if (Vec2.Dot(Puck.Position.XY - net.GoalCentre, net.Facing) > 20) return null;
-            PuckPrediction.Predict(Puck.Position, Puck.Velocity, false, 150, _goaliePath);
+            double Out(Vec2 p) => Vec2.Dot(p - net.GoalCentre, net.Facing);
+            if (Out(Puck.Position.XY) > 45) return null;
+            var ours = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side == g.Side;
+            if (ours && !g.GoalieOut && Puck.Velocity.XY.Length > 2.5) return null;
+            // Somebody in front of his net: he stays there with him.
+            foreach (var q in _players)
+                if (q.OnIce && !q.IsGoalie && q.Side != g.Side && Vec2.Distance(q.Position + q.Velocity * 0.4, net.GoalCentre) < (g.GoalieOut ? 0.6 * Challenger : Challenger)) return null;
+            PuckPrediction.Predict(Puck.Position, Puck.Velocity, false, 150, _goaliePath, feel: Feel);
             var margin = g.GoalieOut ? 0.4 : 1.2; // once he's gone, he doesn't change his mind over nothing
+            Vec2? front = null;
+            var spare = 0.0;
+            var going = Puck.Velocity.XY;
+            var atHim = -Vec2.Dot(going, net.Facing) > 1.5 * Math.Abs(going.Y); // put in on him, not across
+            // Time yet: he watches it come before he leaves.
+            Vec2? Go(Vec2? spot) => g.GoalieOut || spare <= 0.7 ? spot : null;
             for (var i = 0; i < _goaliePath.Count; i++)
             {
                 var at = _goaliePath[i].XY;
-                if (!InTrapezoid(at) || (at.X > 0) != (net.GoalCentre.X > 0) || _goaliePath[i].Z > 0.5 || InNetBox(net, at, 0.1)) continue;
+                if ((at.X > 0) != (net.GoalCentre.X > 0) || InNetBox(net, at, 0.1)) continue;
+                var u = Out(at);
+                var before = u > 1 && u < StepsOut && Math.Abs(at.Y) < StepsAcross;
+                if (!before && !InTrapezoid(at))
+                {
+                    // It's going by in front, too quick for him to meet: he stays with it.
+                    if (u > 0 && u < FrontOut && Math.Abs(at.Y) < FrontAcross && (front == null || !atHim)) return null;
+                    continue;
+                }
                 var resting = i == _goaliePath.Count - 1;
-                if (!resting && Vec2.Distance(at, _goaliePath[i + 1].XY) / (3 * CoreInfo.Dt) > 7) continue; // too hard to stop
+                var speed = resting ? 0 : Vec2.Distance(at, _goaliePath[i + 1].XY) / (3 * CoreInfo.Dt);
+                var here = _goaliePath[i].Z < 0.5 && speed < (before ? StopsInFront : StopsBehind);
                 var way = GoalieWay(net, g.Position, at);
-                var mine = (Vec2.Distance(g.Position, way) + Vec2.Distance(way, at)) / GoalieSkate + 0.3;
-                if (!resting && mine > i * 3 * CoreInfo.Dt + 0.2) continue;
-                var theirs = double.MaxValue;
-                foreach (var q in _players)
-                    if (q.OnIce && !q.IsGoalie && q.Side != g.Side) theirs = Math.Min(theirs, Vec2.Distance(q.Position, at) / q.Skating.TopSpeed);
-                return Math.Max(mine, i * 3 * CoreInfo.Dt) + margin < theirs ? at : (Vec2?)null;
+                var mine = (Vec2.Distance(g.Position, way) + Vec2.Distance(way, at)) / GoalieSkate + (g.GoalieOut ? 0 : 0.3);
+                if (here && (resting || mine <= i * 3 * CoreInfo.Dt + 0.2))
+                {
+                    var then = Math.Max(mine, i * 3 * CoreInfo.Dt);
+                    foreach (var q in _players)
+                    {
+                        if (!q.OnIce || q.IsGoalie || q.DownTicks > 0) continue;
+                        var his = Vec2.Distance(q.Position, at) / q.Skating.TopSpeed;
+                        if (q.Side != g.Side ? his < then + margin : !g.GoalieOut && !q.Changing && his < then + LeavesIt) return null;
+                    }
+                    // In front he waits for it as near home as he can, but clear of his crease.
+                    if (front == null || (before && u > 3.4)) (front, spare) = (at, then - mine);
+                    if (!before || resting) return Go(front);
+                    continue;
+                }
+                if (before && front == null && !atHim && u < FrontOut && Math.Abs(at.Y) < FrontAcross) return null; // it gets to his front before he can meet it
             }
-            return null;
+            return Go(front);
         }
+
+        /// <summary>He's outside his crease with the puck: no place to stand holding it.</summary>
+        private bool FarFromHome(PlayerState g) =>
+            Vec2.Distance(g.Position, RinkGeometry.Net(-AttackSign(g.Side)).GoalCentre) > 2.6;
+
+        // ------------------------------------------------------------------ a person has him
+
+        /// <summary>A person can hold it this long (ticks) before he has to do something with it: on his stick, and in his glove or under it.</summary>
+        public const int KeeperTicks = 240, KeeperHoldTicks = 78;
+        /// <summary>He skates with it no further out than this from his goal line (metres).</summary>
+        public const double KeeperRoams = 16;
+
+        /// <summary>A person has this goalie: he has the puck, and somebody is steering him.</summary>
+        public bool Steered(PlayerState g) => g.IsGoalie && Puck.Carrier == g.Index && !InShootout && g.Intent.Has(IntentButtons.Direct);
+
+        /// <summary>
+        /// With a person steering him he skates where he's told, passes or clears where he's told, or covers it for the whistle
+        /// (<see cref="IntentButtons.Protect"/>). A puck in his glove goes down on the ice once he moves.
+        /// </summary>
+        private void SteerGoalie(PlayerState g, NetGeometry net)
+        {
+            var move = g.Intent.Move;
+            if (move.Length > 0.3 && g.Keeper.Hold != HoldKind.Stick) (g.Keeper.Hold, _froze) = (HoldKind.Stick, false);
+            var wish = move * GoalieSkate;
+            // He can't go out past his own territory with it, nor into a corner.
+            var next = g.Position + wish * 0.15;
+            if (Vec2.Dot(next - net.GoalCentre, net.Facing) > KeeperRoams && Vec2.Dot(wish, net.Facing) > 0) wish -= net.Facing * Vec2.Dot(wish, net.Facing);
+            if (Vec2.Dot(next - net.GoalCentre, net.Facing) < 0 && !InTrapezoid(next)) wish = Vec2.Zero;
+            g.Velocity += (wish - g.Velocity).ClampLength(GoaliePush * CoreInfo.Dt);
+            var at = net.KeepOut(g.Position + g.Velocity * CoreInfo.Dt, 0.45, out var way);
+            var into = Vec2.Dot(g.Velocity, way);
+            if (into < 0) g.Velocity -= way * into;
+            g.Position = RinkGeometry.ClampInside(at, g.Radius);
+            var look = move.Length > 0.3 ? move : g.Velocity.Length > 1 ? g.Velocity : net.Facing;
+            g.Facing = Skating.Normalize(Skating.TurnToward(g.Facing, look.Angle, 9 * CoreInfo.Dt));
+        }
+
+        /// <summary>What he does with it for a person this tick. False if nothing, and he has had it too long.</summary>
+        private bool PlayAsTold(PlayerState g)
+        {
+            var asked = g.Intent.Action;
+            var fresh = asked != g.LastRequest;
+            g.LastRequest = asked;
+            if (fresh && asked != ActionKind.None)
+            {
+                var spec = ActionSpec.Of(asked);
+                var aim = g.Intent.Aim;
+                if (aim.Length > 0.05 && (spec.IsPass || asked == ActionKind.Dump))
+                {
+                    var speed = spec.IsPass ? spec.PassSpeed(null, aim.Length) : KeeperClears;
+                    var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * g.Intent.LoftFraction;
+                    ClearFrom(g, aim, speed * DetMath.Cos(lift));
+                    Puck.Velocity = new Vec3(Puck.Velocity.XY, speed * DetMath.Sin(lift));
+                    return true;
+                }
+            }
+            if (g.Intent.Has(IntentButtons.Protect) && !FarFromHome(g) && Puck.CarryTicks > 6)
+            {
+                Puck.Velocity = Vec3.Zero;
+                Stop(StoppageReason.Frozen, EndDot(g.Side, Puck.Position.Y));
+                return true;
+            }
+            return Puck.CarryTicks < (_froze ? KeeperHoldTicks : KeeperTicks);
+        }
+
+        /// <summary>How hard he fires it out when a person tells him to get rid of it, m/s.</summary>
+        public const double KeeperClears = 22;
 
         private static bool InNetBox(NetGeometry net, Vec2 p, double grow)
         {
@@ -160,12 +271,16 @@ namespace HockeyGM.Match.Sim
                 if (q.OnIce && !q.IsGoalie && q.Side != g.Side && (near == null || Vec2.Distance(q.Position, g.Position) < Vec2.Distance(near.Position, g.Position))) near = q;
             var side = near == null || near.Position.Y <= g.Position.Y ? 1 : -1;
             var end = Math.Sign(g.Position.X);
-            ClearFrom(g, new Vec2(end * (RinkGeometry.GoalLineX + 2), side * 9) - Puck.Position.XY, 13);
+            // Out in front, never back past his own net: up the boards.
+            if (Math.Abs(Puck.Position.X) < RinkGeometry.GoalLineX) ClearFrom(g, new Vec2(end * (RinkGeometry.GoalLineX - 13), side * RinkGeometry.HalfWidth) - Puck.Position.XY, 17);
+            else ClearFrom(g, new Vec2(end * (RinkGeometry.GoalLineX + 2), side * 9) - Puck.Position.XY, 13);
         }
 
         private void ClearFrom(PlayerState g, Vec2 to, double speed)
         {
             Puck.Carrier = -1;
+            Puck.Position = new Vec3(Puck.Position.XY, 0);
+            g.Keeper.Hold = HoldKind.None;
             Puck.Velocity = new Vec3(to.Normalized() * speed, 0);
             Puck.LastTouch = g.Index;
             Puck.ReleasedBy = g.Index;

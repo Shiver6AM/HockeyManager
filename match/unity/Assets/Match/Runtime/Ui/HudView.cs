@@ -284,6 +284,7 @@ namespace HockeyGM.Game
             {
                 var to = app.PassTarget;
                 hint = to >= 0 ? $"Pass to {m.Players[to].Setup.LastName}" : "Pass into space";
+                if (me.IsGoalie) hint += Device.Pad ? $"   {Device.Name(PadLayout.KeyFor(Prefs.Scheme, PadActs.Protect, true))}: cover it" : "   Z: cover it";
             }
             _hint.text = hint;
             _hint.EnableInClassList("hot", app.Person.OneTimerCalled);

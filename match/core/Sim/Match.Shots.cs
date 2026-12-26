@@ -256,7 +256,7 @@ namespace HockeyGM.Match.Sim
             for (var t = 0; t < ShotTicks && !inNet; t++)
             {
                 var before = pos;
-                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, Feel);
                 if (inNet)
                 {
                     Shot.OnNet = (before.X - net.GoalCentre.X) * net.Sign < 0.5; // in through the mouth, not round the back

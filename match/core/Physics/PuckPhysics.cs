@@ -65,6 +65,19 @@ namespace HockeyGM.Match.Physics
         }
     }
 
+    /// <summary>How this game's puck differs from a real one, from the player's own sliders. Nothing set is a real one.</summary>
+    public readonly struct PuckFeel
+    {
+        private readonly double _bounce, _friction;
+
+        /// <param name="bounce">Times what the boards and glass give back.</param>
+        /// <param name="glide">Divides the friction of the ice.</param>
+        public PuckFeel(double bounce, double glide) => (_bounce, _friction) = (bounce - 1, 1 / glide - 1);
+
+        public double Bounce => 1 + _bounce;
+        public double Friction => 1 + _friction;
+    }
+
     /// <summary>
     /// A loose puck in 3D: gravity, ice friction and air drag, bounces off the ice, boards and
     /// glass (different restitution), posts and the crossbar, the outside of the net, and bodies;
@@ -114,7 +127,7 @@ namespace HockeyGM.Match.Physics
             Step(ref pos, ref vel, ref inNet, dt, bodies, ReadOnlySpan<GearPlate>.Empty, out bodyHit, out _, out _);
 
         /// <param name="gearHit">The first plate it struck, or -1, and <paramref name="into"/> how fast it went into it.</param>
-        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, out int bodyHit, out int gearHit, out double into)
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, out int bodyHit, out int gearHit, out double into, PuckFeel feel = default)
         {
             bodyHit = -1;
             gearHit = -1;
@@ -127,14 +140,14 @@ namespace HockeyGM.Match.Physics
             var h = dt / n;
             for (var i = 0; i < n; i++)
             {
-                contact |= SubStep(ref pos, ref vel, ref inNet, h, bodies, gear, ref bodyHit, ref gearHit, ref into);
+                contact |= SubStep(ref pos, ref vel, ref inNet, h, bodies, gear, ref bodyHit, ref gearHit, ref into, feel);
                 if ((contact & PuckContact.OutOfPlay) != 0) break;
             }
             return contact;
         }
 
-        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt) =>
-            Step(ref pos, ref vel, ref inNet, dt, ReadOnlySpan<PuckObstacle>.Empty, out _);
+        public static PuckContact Step(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double dt, PuckFeel feel = default) =>
+            Step(ref pos, ref vel, ref inNet, dt, ReadOnlySpan<PuckObstacle>.Empty, ReadOnlySpan<GearPlate>.Empty, out _, out _, out _, feel);
 
         /// <summary>Take <paramref name="by"/> off its speed along a surface, down to nothing.</summary>
         private static Vec2 Rub(Vec2 v, double by)
@@ -143,7 +156,7 @@ namespace HockeyGM.Match.Physics
             return s <= by || s < 1e-9 ? Vec2.Zero : v * (1 - by / s);
         }
 
-        private static PuckContact SubStep(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double h, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, ref int bodyHit, ref int gearHit, ref double into)
+        private static PuckContact SubStep(ref Vec3 pos, ref Vec3 vel, ref bool inNet, double h, ReadOnlySpan<PuckObstacle> bodies, ReadOnlySpan<GearPlate> gear, ref int bodyHit, ref int gearHit, ref double into, PuckFeel feel)
         {
             var contact = PuckContact.None;
             var prev = pos;
@@ -157,7 +170,8 @@ namespace HockeyGM.Match.Physics
             {
                 var flat = v.XY;
                 var fs = flat.Length;
-                flat = fs > IceFriction * h ? flat * (1 - IceFriction * h / fs) : Vec2.Zero;
+                var rub = IceFriction * feel.Friction * h;
+                flat = fs > rub ? flat * (1 - rub / fs) : Vec2.Zero;
                 v = new Vec3(flat, 0);
             }
             else v = new Vec3(v.X, v.Y, v.Z - Gravity * h);
@@ -194,14 +208,14 @@ namespace HockeyGM.Match.Physics
             }
 
             // Last, so nothing above can leave the puck through the boards.
-            contact |= Boards(ref pos, ref v);
+            contact |= Boards(ref pos, ref v, feel);
 
             vel = v;
             return contact;
         }
 
         /// <summary>Boards and glass bounce the puck back; above the glass it carries on, and once clear of the boards it's out of play.</summary>
-        private static PuckContact Boards(ref Vec3 pos, ref Vec3 v)
+        private static PuckContact Boards(ref Vec3 pos, ref Vec3 v, PuckFeel feel)
         {
             var contact = PuckContact.None;
             var xy = pos.XY;
@@ -225,7 +239,7 @@ namespace HockeyGM.Match.Physics
                         contact |= glass ? PuckContact.Glass : PuckContact.Boards;
                         // It rubs along the wall by how hard it's pressed on it, so a rim runs round the corner and a shot straight in dies.
                         var wall = glass ? Glass : Dasher;
-                        var e = wall.Back(-vn);
+                        var e = Math.Min(0.95, wall.Back(-vn) * feel.Bounce);
                         var tangent = Rub(new Vec2(v.X - nrm.X * vn, v.Y - nrm.Y * vn), wall.Grip * -vn * (1 + e));
                         v = new Vec3(tangent - nrm * (vn * e), v.Z * 0.9);
                     }

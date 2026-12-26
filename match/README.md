@@ -1180,3 +1180,14 @@ The trial with made-up lag, a scripted person on each side:
   on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
 - **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
 - **Still to do:** the first match between two houses. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.
+
+### Goalies with the puck, dump-ins, and your own physics (core 0.34.0)
+
+- **A goalie leaves his net** (`Match.Goalie.cs`, `GoaliePuckSpot`) for a puck the other team has put in and nobody can contest: out in front for one coming at him, behind
+  only inside the trapezoid. He stays for one crossing in front of him, with one of theirs within 9 m of his net, or when a teammate can get it.
+- **You have your goalie while he has the puck** (`PlayerSwitch.Keeps`, `PadControl.Keeper`): the left stick skates him, pass and saucer are the same, shoot or the right stick fires it
+  out, protect covers it for a whistle. Buttons held when he becomes yours don't count until they're let go. After four seconds he decides for himself.
+- **After its own dump-in** a side goes after it (`TeamAI.AfterIt`): the first man flat out, the second with him, even if it plays the trap. The corner is the one its men can win.
+- **Your hits line up** (`Match.LineUp`): the man within 3.6 m you're nearly pointing at. The step on to him goes on a little longer if he's right there.
+- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
+- **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).

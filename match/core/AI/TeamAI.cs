@@ -170,11 +170,14 @@ namespace HockeyGM.Match.AI
                 && !(_passTick == m.Tick && _passFrom == _lastCarrier)) ReadPersonsPass(m, _lastCarrier);
             _lastCarrier = m.Puck.Carrier;
             if (restart || carrierChanged || m.Tick % 6 == 0) _loose.Read(m);
+            foreach (var side in _humans) side.RemoveAll(i => m.Players[i].IsGoalie); // a goalie with the puck is theirs, but he plays no skater's part
+            WatchForDumps(m, restart);
             // A pass in flight belongs to its receiver until someone has it or it's had time to arrive.
             var passLive = m.Puck.Carrier < 0 && _passTo >= 0 && m.Tick - _passTick < 100 && m.Puck.LastTouch == _passFrom;
             foreach (var b in _brains)
             {
                 b.Receiver = passLive && m.Players[_passTo].Side == b.Side ? _passTo : -1;
+                b.AfterIt = AfterIt(m, b.Side);
                 b.Think(m, _humans[(int)b.Side], _loose);
             }
 
@@ -186,6 +189,37 @@ namespace HockeyGM.Match.AI
                 if (Differs(intent, p.Intent)) into.SetIntent(p.Index, intent);
             }
         }
+
+        /// <summary>The side that put the puck in deep keeps after it this long (ticks), or until the other side has had it this long.</summary>
+        public const int ChaseTicks = 330, ChaseLost = 100;
+        private readonly int[] _dumpedAt = { -1000, -1000 };
+
+        /// <summary>A side has just put the puck in deep: from outside the other team's zone, loose, and not a pass to anybody.</summary>
+        private void WatchForDumps(Sim.Match m, bool restart)
+        {
+            foreach (var b in _brains)
+            {
+                var i = (int)b.Side;
+                if (restart || m.Phase != MatchPhase.Play) { _dumpedAt[i] = -1000; continue; }
+                var f = b.Frame(m);
+                var u = f.U(m.Puck.Position.XY);
+                var ours = m.Puck.LastTouch >= 0 && m.Players[m.Puck.LastTouch].Side == b.Side;
+                if (m.Puck.Carrier >= 0)
+                {
+                    // Ours again, or theirs for good.
+                    if (ours || m.Puck.CarryTicks > ChaseLost || u < RinkGeometry.BlueLineX) _dumpedAt[i] = -1000;
+                    continue;
+                }
+                if (m.Tick - _dumpedAt[i] < ChaseTicks) continue;
+                var fast = f.U(m.Puck.Velocity.XY);
+                if (ours && fast > 7 && u > -2 && u < RinkGeometry.BlueLineX + 6 && u + fast * 1.2 > RinkGeometry.BlueLineX + 10 && !m.Shot.Active
+                    && (_passTo < 0 || m.Tick - _passTick > 100 || _passFrom != m.Puck.LastTouch))
+                    _dumpedAt[i] = m.Tick;
+            }
+        }
+
+        /// <summary>This side dumped it in and is going after it. Short of a man it doesn't.</summary>
+        public bool AfterIt(Sim.Match m, Side side) => m.Tick - _dumpedAt[(int)side] < ChaseTicks && m.SkatersFor(side) >= m.SkatersFor(side == Side.Home ? Side.Away : Side.Home);
 
         private Breakaway _alone, _move;
         private int _inAlone = -1, _inAloneAt;
@@ -404,6 +438,9 @@ namespace HockeyGM.Match.AI
                 // He eases up as he nears the line rather than overrunning it.
                 var room = Math.Max(0, Sim.Match.ZoneEdge - 0.6 - u0);
                 var most = Math.Sqrt(2 * p.Skating.Braking * 0.35 * room);
+                // It's on its way in ahead of them: he times it, to cross flat out right behind it.
+                if (brain.AfterIt && f.U(m.Puck.Velocity.XY) is var into && into > 5)
+                    most = Math.Max(most, room / (Math.Max(0, Sim.Match.ZoneEdge + 0.4 - f.U(m.Puck.Position.XY)) / into + 0.05));
                 if (f.U(v) > most) v = f.At(f.U(p.Velocity) > most ? -1.5 : most, v.Y);
             }
             var hustle = Hustles(m, p, role, carrier, f, v, target);
@@ -443,6 +480,8 @@ namespace HockeyGM.Match.AI
             var mine = Vec2.Distance(p.Position, target);
             bool go;
             if (m.DelayedOffside == p.Side) go = mine > 3;
+            // We put it in: the first man goes for it as hard as he can, and the second comes in behind him.
+            else if (_brains[(int)p.Side].AfterIt && (Roles.Chases(role) && mine > 2 || role == Role.Contain && !spent && mine > 4 && f.U(target) > f.U(p.Position))) go = true;
             else if (carrier == p)
             {
                 // Room to run and a reason to: nobody in front of him, or a man on his heels.
@@ -646,7 +685,8 @@ namespace HockeyGM.Match.AI
             if (dBody > 3.2) return intent;
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
-            if (dBody < 3.0 && closing > 0.8 && _rng.Chance(0.56 * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            // The more speed he has on him, the likelier he is to finish it.
+            if (dBody < 3.0 && closing > 0.8 && !carrier.IsGoalie && _rng.Chance((0.27 + 0.05 * Math.Min(6, closing)) * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());

@@ -87,6 +87,26 @@ export interface Rules {
      * How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it.
      */
     contact?: number;
+    /**
+     * How hard body checks land. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    hitting?: number;
+    /**
+     * How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    skating?: number;
+    /**
+     * How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    shotPower?: number;
+    /**
+     * How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    bounce?: number;
+    /**
+     * How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    glide?: number;
   };
 }
 export interface Person {

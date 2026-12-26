@@ -45,10 +45,14 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
   server and two managers: joining, an offer accepted, a sim by the commissioner, and a game played while the league waited for it. It needs
   the server on this branch, so it can't work with the live website until this is merged; the same goes for playing online by code.
 
+- The rest of the 23 December playtest list (core 0.34.0): goalies step out for a puck dumped in on them and stay home for one crossing in front; you have your goalie
+  while he has the puck (skate, pass, fire it out, cover it); a side goes after what it dumps in; your hits line up with the man you're nearly pointing at; and
+  "How it plays" in Settings has sliders for hitting power, skating, shots, boards, puck slide and contact. They count in your own games and solo leagues,
+  never in a friends' league. A man lying on the ice no longer twitches (`SkaterMotion.Ease`).
+
 ## Known faults
 
-- Once in a while a league starts a season with more than 24 men on a roster: `server.test.ts` ("runs an offseason with human decisions") uses random leagues, and
-  failed on that once in five runs on 26 December. The simulation wasn't touched on that branch, so it's older.
+- None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
 
 ## Still to do
 
@@ -62,5 +66,5 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 ## Know before changing it
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
-- After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`.
-- The core is 0.33.0: recordings from older versions don't replay.
+- After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
+- The core is 0.34.0: recordings from older versions don't replay.

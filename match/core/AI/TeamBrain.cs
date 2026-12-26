@@ -85,6 +85,9 @@ namespace HockeyGM.Match.AI
         /// <summary>A teammate a pass is on its way to: he's the one who goes to get it.</summary>
         public int Receiver = -1;
 
+        /// <summary>We put the puck in deep and are going after it: nobody hangs back for it, whatever the system.</summary>
+        public bool AfterIt;
+
         public void Think(Sim.Match m, IReadOnlyList<int> humans, LooseRead loose)
         {
             var carrier = m.Puck.Carrier;
@@ -315,7 +318,7 @@ namespace HockeyGM.Match.AI
         /// <summary>Somebody always goes at the man with the puck: the nearest, for choice from the goal side of him.</summary>
         private void SendAtCarrier(Sim.Match m, PlayerState c, IReadOnlyList<int> humans, List<PlayerState> skaters, List<Role> roles, Dictionary<int, Role> given)
         {
-            if (c.IsGoalie) return;
+            if (c.IsGoalie && !c.GoalieOut) return; // out of his net with it he's fair game, for a stick
             var f = Frame(m);
             var at = c.Position + c.Velocity * 0.5;
             var last = LastBack(m, skaters, at);
@@ -557,6 +560,7 @@ namespace HockeyGM.Match.AI
                 var up = m.Team(Side).Score - m.Opponent(Side).Score;
                 if (up > 0 && left < SitOnLead || up == 0 && left < PlayForPoint) forecheck = "trap";
             }
+            if (AfterIt && forecheck == "trap" && mine >= theirs) forecheck = "balanced"; // no sense putting it in to wait for it
             if (forecheck == t.Forecheck) return t;
             if (_shape == null || _shape.Forecheck != forecheck)
                 _shape = new Contract.Tactics { Forecheck = forecheck, Offense = t.Offense, Pp = t.Pp, Pk = t.Pk, FUsage = t.FUsage, DUsage = t.DUsage };
@@ -719,7 +723,7 @@ namespace HockeyGM.Match.AI
                 _sideAt[0] = _sideAt[1] = At;
                 return;
             }
-            PuckPrediction.Predict(m.Puck.Position, m.Puck.Velocity, m.Puck.InNet, Horizon, Path, Every);
+            PuckPrediction.Predict(m.Puck.Position, m.Puck.Velocity, m.Puck.InNet, Horizon, Path, Every, m.Feel);
             double best = double.MaxValue, bestHome = double.MaxValue, bestAway = double.MaxValue;
             foreach (var p in m.Players)
             {

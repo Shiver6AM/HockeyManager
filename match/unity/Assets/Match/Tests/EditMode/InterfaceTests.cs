@@ -330,6 +330,30 @@ namespace HockeyGM.Game.Tests
             finally { _app.Contact = was; }
         }
 
+        /// <summary>So are how hard hits land and the rest of the physics: in games you set up and your own leagues', never a friends' league's.</summary>
+        [Test]
+        public void PhysicsAreSlidersForYourOwnGames()
+        {
+            var hits = _app.Tunings.Single(t => t.Name == "Hitting power");
+            try
+            {
+                _ui.Screens.Go(Screens.Page.Settings);
+                foreach (var t in _app.Tunings) Assert.That(_ui.Root.Query<Dial>().ToList().Single(d => d.name == t.Name).Value, Is.EqualTo(100), t.Name);
+                _app.Tune(hits, 1.6f);
+                _app.StartLive(practice: false);
+                Assert.That(_app.Match.Hitting, Is.EqualTo(1.6).Within(1e-6));
+                Assert.That(_app.Match.Setup.Rules.Sliders.Skating, Is.Null, "what's normal is left out");
+                foreach (var solo in new[] { true, false })
+                {
+                    _app.StartLeague(HockeyGM.Match.Contract.ContractJson.ReadSetup(Fixtures.Setup("game-243")), new LeagueGame { Solo = solo });
+                    Assert.That(_app.Match.Hitting, Is.EqualTo(solo ? 1.6 : 1).Within(1e-6));
+                }
+                _app.Tune(hits, 9);
+                Assert.That(_app.Tuned(hits), Is.EqualTo(2));
+            }
+            finally { _app.Tune(hits, 1); }
+        }
+
         /// <summary>The camera's angle is set on a slider under the view it belongs to. Straight down has none.</summary>
         [Test]
         public void TheCameraAngleIsASliderForEachView()

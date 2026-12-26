@@ -211,6 +211,10 @@
 .angle .dial-label { width: 250px; color: #b4c2d6; flex-shrink: 0; }
 .settings .angle .dial-label { width: 280px; }
 .angle .dial-track { max-width: 420px; }
+.physics .angle .dial { height: 46px; }
+.physics .note { margin: 0 0 6px 0; }
+.physics .note.under { margin: -6px 0 12px 280px; }
+.game-settings .physics .note.under { margin-left: 292px; }
 .segments { flex-direction: row; background-color: #0f1829; border-radius: 8px; padding: 4px; }
 .segment { font-size: 22px; height: 44px; min-width: 104px; padding: 0 20px; border-radius: 6px; -unity-text-align: middle-center; color: #8a9bb4; }
 .segment:hover, .segment:focus { color: #f5f8fc; background-color: #1c2a44; }

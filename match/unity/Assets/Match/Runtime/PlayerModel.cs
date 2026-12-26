@@ -246,6 +246,20 @@ namespace HockeyGM.Game
         public Quaternion Facing(Bone b) => _bones[(int)b].rotation * Quaternion.Inverse(_restTurn[(int)b]);
         public Transform this[Bone b] => _bones[(int)b];
 
+        /// <summary>How a bone is turned from its rest pose against the bone it hangs from: the axis, as long as the turn is in degrees.</summary>
+        public Vector3 Swung(Bone b)
+        {
+            var q = Quaternion.Inverse(b == Bone.Hips ? Root.rotation : Facing(Joints.Parent(b))) * Facing(b);
+            if (q.w < 0) q = new Quaternion(-q.x, -q.y, -q.z, -q.w);
+            var v = new Vector3(q.x, q.y, q.z);
+            var sin = v.magnitude;
+            return sin < 1e-6f ? Vector3.zero : v / sin * (2 * Mathf.Atan2(sin, q.w) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>Turn it to that, or as near to it as the joint goes. Set parents first.</summary>
+        public void Swing(Bone b, Vector3 to) =>
+            Turn(b, (b == Bone.Hips ? Quaternion.identity : Quaternion.Inverse(Root.rotation) * Facing(Joints.Parent(b))) * Quaternion.AngleAxis(to.magnitude, to));
+
         /// <summary>A joint as he has it now, in the numbers it's judged by (<see cref="Joints.Read"/>).</summary>
         public Vector3 Joint(Bone b) => Joints.Read(b, Quaternion.Inverse(Facing(Joints.Parent(b)) * _straight[(int)b]) * Facing(b) * _inside[(int)b], _along[(int)b]);
 

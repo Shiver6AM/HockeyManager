@@ -86,6 +86,21 @@ namespace HockeyGM.Match.Contract
         /// <summary>How much sticks, arms and legs that meet do to each other, 0 (they pass through) to 2; null is 1. The player's own setting: leagues don't send it.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Contact { get; set; }
+        /// <summary>The rest of the player's own physics, each 1 when it's left out: how hard body checks land (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Hitting { get; set; }
+        /// <summary>how fast everybody skates (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Skating { get; set; }
+        /// <summary>how hard shots leave the stick (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? ShotPower { get; set; }
+        /// <summary>how lively the boards and glass are (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Bounce { get; set; }
+        /// <summary>and how far a loose puck slides (0.25 to 2: at 2 the ice has half the friction).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Glide { get; set; }
     }
 
     public sealed class TeamSetup

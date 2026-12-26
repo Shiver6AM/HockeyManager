@@ -88,7 +88,7 @@ namespace HockeyGM.Match.View
         }
 
         /// <summary>On the ice and staying there, or finishing his play with the puck first.</summary>
-        internal static bool Fit(Sim.Match m, PlayerState p) => p.OnIce && (!p.Changing || m.Puck.Carrier == p.Index);
+        internal static bool Fit(Sim.Match m, PlayerState p) => p.OnIce && (!p.IsGoalie || PlayerSwitch.Keeps(m, p)) && (!p.Changing || m.Puck.Carrier == p.Index);
 
         /// <summary>Everyone's input for this tick: the AI's players, and his from the pad. For one person on his own: <see cref="PeopleControl"/> does it for several.</summary>
         public void Produce(Sim.Match m, PadState pad, TickInput into, bool othersPlay = true)

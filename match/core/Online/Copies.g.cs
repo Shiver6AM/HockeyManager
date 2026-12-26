@@ -1,4 +1,4 @@
-// Written by `npm run match -- copies` (harness/Copies.cs). Don't edit it.
+// Written by `npm run match -- copies match/core/Online/Copies.g.cs` (harness/Copies.cs). Don't edit it.
 using HockeyGM.Match.Online;
 
 namespace HockeyGM.Match.AI
@@ -60,6 +60,7 @@ namespace HockeyGM.Match.AI
             Copy.Array(o._shotAim, _shotAim);
             _personsPass = o._personsPass;
             _tick = o._tick;
+            Copy.Array(o._dumpedAt, _dumpedAt);
             _alone = o._alone;
             _move = o._move;
             _inAlone = o._inAlone;
@@ -94,6 +95,7 @@ namespace HockeyGM.Match.AI
             StrongSide = o.StrongSide;
             _zone = o._zone;
             Receiver = o.Receiver;
+            AfterIt = o.AfterIt;
             _presser = o._presser;
             _walk = o._walk;
             _walkTick = o._walkTick;
@@ -384,6 +386,8 @@ namespace HockeyGM.Match.View
             _skill.CopyFrom(o._skill);
             _picker.CopyFrom(o._picker);
             LastFlick = o.LastFlick;
+            _taken = o._taken;
+            _spent = o._spent;
         }
     }
 

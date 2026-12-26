@@ -263,6 +263,36 @@
               "minimum": 0,
               "maximum": 2,
               "description": "How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "hitting": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How hard body checks land. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "skating": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "shotPower": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "bounce": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "glide": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 2,
+              "description": "How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it."
             }
           }
         }

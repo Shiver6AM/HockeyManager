@@ -185,13 +185,13 @@ namespace HockeyGM.Match.View
     public static class PuckPrediction
     {
         /// <summary>Where a loose puck will go over the next ticks if nothing touches it (bodies ignored).</summary>
-        public static void Predict(Vec3 pos, Vec3 vel, bool inNet, int ticks, List<Vec3> into, int every = 3)
+        public static void Predict(Vec3 pos, Vec3 vel, bool inNet, int ticks, List<Vec3> into, int every = 3, PuckFeel feel = default)
         {
             into.Clear();
             into.Add(pos);
             for (var t = 1; t <= ticks; t++)
             {
-                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, feel);
                 if (t % every == 0 || (c & (PuckContact.OutOfPlay | PuckContact.EnteredNet)) != 0) into.Add(pos);
                 if ((c & PuckContact.OutOfPlay) != 0 || inNet || vel.Length < 0.05) break;
             }

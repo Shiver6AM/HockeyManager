@@ -214,6 +214,24 @@ namespace HockeyGM.Match.AI
             return false;
         }
 
+        /// <summary>How hard he puts it in (of all he can), and what a second's start on the other team to it is worth to him.</summary>
+        public const double DumpPower = 0.6, ChaseWorth = 0.006;
+
+        /// <summary>How many seconds sooner his side gets to a spot deep in the zone than theirs, as everybody is skating now.</summary>
+        private static double ChaseRace(Sim.Match m, PlayerState p, Vec2 at)
+        {
+            var (mine, theirs) = (9.0, 9.0);
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Changing || q.DownTicks > 0) continue;
+                // He gets there from where half a second at his speed takes him; the man who dumps it loses a stride.
+                var s = Vec2.Distance(q.Position + q.Velocity * 0.6, at) / q.Skating.TopSpeed + (q == p ? 0.4 : 0);
+                if (q.Side == p.Side) mine = Math.Min(mine, s);
+                else theirs = Math.Min(theirs, s);
+            }
+            return theirs - mine;
+        }
+
         /// <summary>Distance from a spot to the nearest opponent skater.</summary>
         public static double Space(Sim.Match m, Side side, Vec2 at)
         {
@@ -534,8 +552,17 @@ namespace HockeyGM.Match.AI
             // Dump it in: from past centre (from behind it would be icing), and only with a defender in his way. With ice in front he carries it in.
             if (u > 0.5 && u < RinkGeometry.BlueLineX + 1 && !offsideMate && Challenged(m, p, f))
             {
-                var corner = f.At(RinkGeometry.GoalLineX + 1.5, (p.Position.Y >= 0 ? -1 : 1) * 9);
-                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * 0.75, Loft = 0.3, To = -1, Value = (powerPlay ? -0.03 : 0.008) + 0.004 * pressure, Label = "dump" });
+                // Into the corner somebody of his can get to first; with nobody near enough to go after it, it only gives the puck away.
+                var far = p.Position.Y >= 0 ? -1 : 1;
+                var (corner, race) = (Vec2.Zero, double.MinValue);
+                foreach (var s in new[] { far, -far })
+                {
+                    var c = f.At(RinkGeometry.GoalLineX + 1.5, s * 9);
+                    var r1 = Math.Max(-1, Math.Min(1, ChaseRace(m, p, c)));
+                    if (r1 <= race + 0.1) continue;
+                    (corner, race) = (c, r1);
+                }
+                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * DumpPower, Loft = 0.3, To = -1, Value = (powerPlay ? -0.03 : 0.010) + 0.004 * pressure + ChaseWorth * race, Label = "dump" });
             }
             // Killing a penalty: icing is allowed, so fire it down the ice.
             if (shortHanded && u < RinkGeometry.BlueLineX && pressure > (u < 0 ? 0.55 : 0.15))

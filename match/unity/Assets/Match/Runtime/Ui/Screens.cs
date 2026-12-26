@@ -684,7 +684,7 @@ namespace HockeyGM.Game
             setup.ControlledSide = null;
             setup.People = new List<Person> { new Person { Side = here, Name = _account.Name }, new Person { Side = together ? here : there } };
             setup.Difficulty = Prefs.Level;
-            setup.Rules.Sliders.Contact = Math.Round(_app.Contact, 2);
+            _app.TuneUp(setup.Rules.Sliders);
             setup.Rules.PeriodSeconds = Prefs.Minutes * 60;
             setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             return setup;
@@ -836,8 +836,6 @@ namespace HockeyGM.Game
                 var (least, most) = GameCamera.Tilts(_app.View);
                 if (least < most) angle.Add(new Dial("Camera angle", least, most, Math.Round(_app.Tilt), 1, v => _app.Tilt = (float)v, v => $"{v:0}\u00b0"));
             }
-            p.Box("angle").Add(new Dial("Stick, arm and leg contact", 0, 200, Math.Round(_app.Contact * 100), 10, v => _app.Contact = (float)v / 100, v => v <= 0 ? "Off" : $"{v:0}%"));
-            p.Text(_app.Current == MatchApp.Mode.Live ? "This game keeps what it started with; the next one takes the new setting." : "100% is normal. Off, they pass through each other.", "dim note");
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
             if (!Application.isEditor)
@@ -852,12 +850,35 @@ namespace HockeyGM.Game
                     if (i == 0) Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                     else Screen.SetResolution(r.width * 3 / 4, r.height * 3 / 4, FullScreenMode.Windowed);
                 });
+            Physics(p.Box("physics"));
             if (Site.Here != null) return;
             p.Pick("Look for new versions", new[] { "On", "Off" }, Prefs.Updates ? 0 : 1, i => Prefs.Updates = i == 0);
             var crashes = p.Box("setting");
             crashes.Text("Crash reports", "setting-label");
             crashes.Press("Open the folder", Crashes.Show, "small-button");
             crashes.Text("They stay on this computer.", "dim");
+        }
+
+        /// <summary>The sliders over how a game plays, each in per cent of normal.</summary>
+        private void Physics(VisualElement p)
+        {
+            p.Clear();
+            p.Text("HOW IT PLAYS", "section");
+            p.Text(_app.Current == MatchApp.Mode.Live ? "This game keeps what it started with; the next one takes the new settings." : "100% is normal. For your own games and leagues; in a friends' league everybody's are the same.", "dim note");
+            void One(string name, float least, float most, float now, Action<float> set, string help)
+            {
+                p.Box("angle").Add(new Dial(name, Math.Round(least * 100), Math.Round(most * 100), Math.Round(now * 100), 10, v => set((float)v / 100), v => v <= 0 ? "Off" : $"{v:0}%"));
+                if (help != "") p.Text(help, "dim note under");
+            }
+            foreach (var t in _app.Tunings) One(t.Name, t.Least, t.Most, _app.Tuned(t), v => _app.Tune(t, v), t.Help);
+            One("Stick, arm and leg contact", 0, 2, _app.Contact, v => _app.Contact = v, "Off, they pass through each other.");
+            p.Box("setting").Press("Back to normal", () =>
+            {
+                foreach (var t in _app.Tunings) _app.Tune(t, 1);
+                _app.Contact = 1;
+                Physics(p);
+                p.Query<Button>().Last()?.Focus();
+            }, "small-button");
         }
 
         public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };
@@ -888,6 +909,10 @@ namespace HockeyGM.Game
             ("Block a shot", "B", "", PadActs.Block),
             ("Skate backward", "X", "", PadActs.Backskate),
             ("Call for the puck", "Q", "", PadActs.Call),
+            ("Your goalie, with the puck: skate", "W A S D", "Left stick", PadActs.None),
+            ("...pass it", "Left button", "", PadActs.Pass),
+            ("...fire it out", "Right button", "Right stick up", PadActs.Shoot),
+            ("...cover it for a whistle", "Z", "", PadActs.Protect),
             ("Faceoff: pick and go", "W A S D, then left button", "Flick the right stick as it lands", PadActs.None),
             ("Faceoff: pick first", "W A S D before the drop", "Hold the left stick, then A", PadActs.None),
             ("Camera and zoom", "V, mouse wheel", "D-pad", PadActs.None),

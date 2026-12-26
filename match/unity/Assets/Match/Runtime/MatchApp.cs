@@ -130,6 +130,45 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>One of the physics sliders in Settings: where it's kept, what it says, and where it goes in a game's setup.</summary>
+        public sealed class Tuning
+        {
+            public string Key = "", Name = "", Help = "";
+            public float Least, Most = 2;
+            public Action<HockeyGM.Match.Contract.Sliders, double?> Into = null!;
+            internal float Value = 1;
+        }
+
+        /// <summary>
+        /// How your games play, beside <see cref="Contact"/>: 1 is normal for each. For the games you set up and those of a league of
+        /// your own, from the next one on.
+        /// </summary>
+        public readonly Tuning[] Tunings =
+        {
+            new Tuning { Key = "tune.hits", Name = "Hitting power", Help = "How hard body checks land. More men go down.", Into = (s, v) => s.Hitting = v },
+            new Tuning { Key = "tune.skating", Name = "Skating speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.Skating = v },
+            new Tuning { Key = "tune.shots", Name = "Shot speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.ShotPower = v },
+            new Tuning { Key = "tune.boards", Name = "Lively boards", Help = "How hard the puck comes off them.", Into = (s, v) => s.Bounce = v },
+            new Tuning { Key = "tune.glide", Name = "Puck slide", Least = 0.3f, Help = "How far a loose puck slides on the ice.", Into = (s, v) => s.Glide = v },
+        };
+
+        public float Tuned(Tuning t) => t.Value;
+
+        public void Tune(Tuning t, float value)
+        {
+            t.Value = Mathf.Clamp(value, t.Least, t.Most);
+            if (!Application.isPlaying || Hands != null || Prefs.ReadOnly) return;
+            PlayerPrefs.SetFloat(t.Key, t.Value);
+            Prefs.Keep();
+        }
+
+        /// <summary>Put your physics into a game's setup. What's normal is left out.</summary>
+        public void TuneUp(HockeyGM.Match.Contract.Sliders into)
+        {
+            into.Contact = Math.Round(Contact, 2);
+            foreach (var t in Tunings) t.Into(into, Mathf.Approximately(t.Value, 1) ? (double?)null : Math.Round(t.Value, 2));
+        }
+
         private static readonly string[] TiltKeys = { "tilt.overhead", "", "tilt.broadcast" };
 
         /// <summary>How far down the camera looks in this view, in degrees. Overhead and Broadcast each keep their own between runs.</summary>
@@ -252,6 +291,7 @@ namespace HockeyGM.Game
                 _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
                 _broadcast.Zoom = Mathf.Clamp(PlayerPrefs.GetFloat("zoom", 1), GameCamera.MinZoom, GameCamera.MaxZoom);
                 _contact = Mathf.Clamp(PlayerPrefs.GetFloat("contact", 1), 0, 2);
+                foreach (var t in Tunings) t.Value = Mathf.Clamp(PlayerPrefs.GetFloat(t.Key, 1), t.Least, t.Most);
                 foreach (var v in new[] { GameView.Overhead, GameView.Broadcast })
                     _broadcast.Tilt(v, PlayerPrefs.GetFloat(TiltKeys[(int)v], _broadcast.Tilt(v)));
             }
@@ -302,7 +342,7 @@ namespace HockeyGM.Game
             if (practice) You = Side.Home;
             setup.ControlledSide = You == Side.Home ? "home" : "away";
             setup.Difficulty = Level;
-            setup.Rules.Sliders.Contact = Math.Round(Contact, 2);
+            TuneUp(setup.Rules.Sliders);
             setup.Rules.PeriodSeconds = PeriodMinutes * 60;
             if (NewSeeds) setup.Seed = unchecked((uint)DateTime.UtcNow.Ticks);
             var options = practice ? new MatchOptions { EmptyNets = true, NoShiftChanges = true, HomeWinsFaceoffs = true } : MatchOptions.Default;
@@ -313,14 +353,15 @@ namespace HockeyGM.Game
         public LeagueGame? League { get; private set; }
 
         /// <summary>
-        /// Play a league's game exactly as the league set it up: its seed, level, side and periods, and the
-        /// jerseys its teams wear there.
+        /// Play a league's game as the league set it up: its seed, level, side and periods, and the jerseys its teams wear there. In a
+        /// league of your own it's played with your physics; in a friends' league everybody's games are the same.
         /// </summary>
         public void StartLeague(MatchSetup setup, LeagueGame game)
         {
             Stop();
             NextSetup = null;
             League = game;
+            if (game.Solo) TuneUp(setup.Rules.Sliders);
             You = setup.ControlledSide == "away" ? Side.Away : Side.Home;
             (Level, PeriodMinutes) = (setup.Difficulty, setup.Rules.PeriodSeconds / 60);
             Begin(setup, MatchOptions.Default, false);

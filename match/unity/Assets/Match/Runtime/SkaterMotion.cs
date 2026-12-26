@@ -238,6 +238,7 @@ namespace HockeyGM.Game
             _started = false;
             _doll.Drop();
             (_limp, _sway, _swaying, _shoved, _knocked) = (0, Vector3.zero, Vector3.zero, Vector3.zero, int.MaxValue);
+            _laid = false;
             (_twist, _twisting, _wrung) = (0, 0, 0);
             (_tilt, _tilting, _leanTo) = (Vector3.zero, Vector3.zero, Vector3.forward);
             (_feet[0], _feet[1], _held) = (null, null, null);
@@ -981,7 +982,7 @@ namespace HockeyGM.Game
         private Vector3 _sway, _swaying;
         private int _knocked = int.MaxValue;
         private static readonly Bone[] Bones = (Bone[])System.Enum.GetValues(typeof(Bone));
-        private readonly Quaternion[] _posed = new Quaternion[Bones.Length];
+        private readonly Vector3[] _posed = new Vector3[Bones.Length];
         /// <summary>Seconds he takes to gather himself and get up, at the end of the time he's down.</summary>
         private const float Rising = 0.85f;
 
@@ -1031,13 +1032,19 @@ namespace HockeyGM.Game
         /// <summary>Put his body where the ragdoll is, as far as it still has him; the rest is the pose he's getting up into.</summary>
         private void Flop(in MotionInput i, float dt)
         {
-            if (!_doll.Live) return;
+            if (!_doll.Live)
+            {
+                // Up again: what's left of the way to where he's standing.
+                if (_laid) _laid = Ease(_hand > 0 ? Bone.HandR : Bone.HandL, i, dt);
+                return;
+            }
             _m.Bow(Vector3.zero);
             _doll.Step(i.Velocity, i.Wall, i.WallOff, dt);
             var top = _hand > 0 ? 1 : 0;
             var hand = top == 1 ? Bone.HandR : Bone.HandL;
             var home = Quaternion.Inverse(_m.Root.rotation);
-            for (var b = 0; b < Bones.Length; b++) _posed[b] = home * _m.Facing(Bones[b]);
+            // Joint by joint, each within its own range: turned in the room, a body half way between two poses is in neither.
+            for (var b = 0; b < Bones.Length; b++) _posed[b] = _m.Swung(Bones[b]);
             var hips = _m.At(Bone.Hips);
             var (stickAt, stickTurn) = InHand(hand);
 
@@ -1062,13 +1069,56 @@ namespace HockeyGM.Game
             {
                 var (lyingAt, lyingTurn) = InHand(hand);
                 var at = Vector3.Lerp(hips, _m.At(Bone.Hips), _limp);
-                for (var b = 0; b < Bones.Length; b++) _posed[b] = Quaternion.Slerp(_posed[b], home * _m.Facing(Bones[b]), _limp);
+                for (var b = 0; b < Bones.Length; b++) _posed[b] = Vector3.Lerp(Near(_posed[b], _m.Swung(Bones[b])), _m.Swung(Bones[b]), _limp);
+                for (var b = 0; b < Bones.Length; b++) _m.Swing(Bones[b], _posed[b]);
                 _m.MoveHips(at);
-                for (var b = 0; b < Bones.Length; b++) _m.Turn(Bones[b], _posed[b]);
                 _m.Stick.rotation = _m[hand].rotation * Quaternion.Slerp(stickTurn, lyingTurn, _limp);
                 _m.Stick.position = _m[hand].TransformPoint(Vector3.Lerp(stickAt, lyingAt, _limp));
             }
+            Ease(hand, i, dt);
             HandGap = 0;
+        }
+
+        /// <summary>The same turn, said the way round that's nearer to <paramref name="to"/>: 170 degrees one way is 190 the other.</summary>
+        private static Vector3 Near(Vector3 v, Vector3 to)
+        {
+            var much = v.magnitude;
+            if (much < 1) return v;
+            var other = v * ((much - 360) / much);
+            return (other - to).sqrMagnitude < (v - to).sqrMagnitude ? other : v;
+        }
+
+        /// <summary>How fast any part of a limp body turns, at most, degrees a second.</summary>
+        private const float FlopSpeed = 500;
+        private bool _laid;
+        private readonly Vector3[] _lying = new Vector3[Bones.Length];
+
+        /// <summary>
+        /// The weights he's laid on can cross each other in a tick, and which way his chest or an elbow faces goes over with them. The body
+        /// drawn follows, but no faster than a body turns. True while it's behind.
+        /// </summary>
+        private bool Ease(Bone hand, in MotionInput i, float dt)
+        {
+            var (at, turn) = InHand(hand);
+            var late = false;
+            for (var b = 0; b < Bones.Length; b++)
+            {
+                var want = _m.Swung(Bones[b]);
+                var now = _laid ? Vector3.MoveTowards(_lying[b], Near(want, _lying[b]), FlopSpeed * dt) : want;
+                late |= (now - Near(want, now)).sqrMagnitude > 0.01f;
+                _lying[b] = now;
+            }
+            _laid = true;
+            if (!late) return false;
+            for (var b = 0; b < Bones.Length; b++)
+            {
+                _m.Swing(Bones[b], _lying[b]);
+                _lying[b] = Near(_m.Swung(Bones[b]), _lying[b]);
+            }
+            _m.Stick.rotation = _m[hand].rotation * turn;
+            _m.Stick.position = _m[hand].TransformPoint(at);
+            _m.Stick.position += _m.Root.TransformVector(_doll.Surface(_m, i.Wall, i.WallOff));
+            return true;
         }
 
         private (Vector3 At, Quaternion Turn) InHand(Bone hand) =>

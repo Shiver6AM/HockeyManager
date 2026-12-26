@@ -65,6 +65,8 @@ namespace HockeyGM.Match.View
     /// the aim: longer, in the way, and a quick sweep across the puck knocks it loose. Flick the skill stick, or press the
     /// other of the two buttons, to jab again from there. Letting go never passes a puck he won that way. One hand can't catch a hard pass or shoot.</item>
     /// <item>Pass: to the teammate nearest where you aim (or into the space there); hold for a saucer.</item>
+    /// <item>The goalie, while he has the puck: skate, pass and saucer are the same, shoot fires it out the way you're pushing (up the
+    /// boards if you aren't), and any of protect, check, poke or block covers it for the whistle.</item>
     /// </list>
     /// </summary>
     public sealed partial class PadControl
@@ -104,9 +106,45 @@ namespace HockeyGM.Match.View
         /// <summary>How far a shot is wound up, by the button or the stick: 0 not at all, 1 a slap shot. For the heads-up display.</summary>
         public double Charge => Math.Min(1, Math.Max(_shootHeld / (double)SlapHoldTicks, _skill.Back / (double)SkillStick.SlapTicks));
 
+        /// <summary>He has just got his goalie, and is still holding what he pressed as somebody else.</summary>
+        private bool _taken, _spent, _flick;
+
+        private SkaterIntent Keeper(Sim.Match m, PlayerState me, PadState pad)
+        {
+            var flick = pad.StickMode && pad.Stick.Length > DrawPush;
+            var held = flick || pad.Pass || pad.Saucer || pad.Shoot || pad.Protect || pad.Check || pad.Poke || pad.Block;
+            if (!_taken) (_taken, _spent) = (true, held);
+            if (_spent)
+            {
+                _spent = held;
+                (pad.Pass, pad.Saucer, pad.Shoot, pad.Protect, pad.Check, pad.Poke, pad.Block) = (false, false, false, false, false, false, false);
+                flick = false;
+            }
+            var flicked = flick && !_flick;
+            _flick = flick;
+            var move = pad.Move.ClampLength(1);
+            var (action, aim, loft) = (ActionKind.None, Vec2.Zero, 0.0);
+            if (pad.Pass) _passHeld++;
+            if (!pad.Pass && _prev.Pass) (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, _passHeld >= SaucerHoldTicks ? ActionKind.SaucerPass : ActionKind.ForehandPass);
+            else if (Pressed(pad.Saucer, _prev.Saucer)) (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, ActionKind.SaucerPass);
+            else if (flicked || Pressed(pad.Shoot, _prev.Shoot))
+            {
+                // Out: the way he's pointing, else up the boards on the side it's on.
+                var up = new Vec2(m.AttackSign(me.Side), 0);
+                var way = flicked && Vec2.Dot(pad.Stick, up) > 0 ? pad.Stick : pad.AimAt is Vec2 at ? at - me.Position : move.Length > 0.3 ? move : up + new Vec2(0, me.Position.Y >= 0 ? 0.8 : -0.8);
+                (action, aim, loft) = (ActionKind.Dump, way.Normalized(), 0.25);
+            }
+            if (!pad.Pass) _passHeld = 0;
+            var cover = pad.Protect || pad.Check || pad.Poke || pad.Block;
+            _prev = pad;
+            var intent = new SkaterIntent(SkaterIntent.Quantize(move.X), SkaterIntent.Quantize(move.Y), 0, 0, IntentButtons.Direct | (cover ? IntentButtons.Protect : IntentButtons.None));
+            return action != ActionKind.None ? intent.WithAction(action, aim, loft) : intent;
+        }
+
         public SkaterIntent Produce(Sim.Match m, int player, PadState pad)
         {
             var me = m.Players[player];
+            if (me.IsGoalie) return Keeper(m, me, pad);
             var hasPuck = m.Puck.Carrier == player;
             var buttons = IntentButtons.Direct;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;

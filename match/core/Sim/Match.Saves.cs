@@ -559,16 +559,24 @@ namespace HockeyGM.Match.Sim
             if (!has) g.Keeper.Hold = HoldKind.None;
             var behind = Vec2.Dot(g.Position - net.GoalCentre, net.Facing) < 0;
             var play = GoaliePuckSpot(g);
-            g.GoalieOut = play != null || (has && behind);
+            g.GoalieOut = play != null || (has && (behind || FarFromHome(g)));
             var target = GoalieSpot(g, g.Track);
-            if (g.GoalieOut || behind || (Vec2.Distance(g.Position, target) > 2 && g.Keeper.Stance == GoalieStance.Stand))
+            if (Steered(g) && (g.Keeper.Hold == HoldKind.Stick || g.Intent.Move.Length > 0.3))
+            {
+                if (g.Keeper.Stance != GoalieStance.Stand || g.Keeper.Recover > 0) (g.Keeper.Stance, g.Keeper.Down, g.Keeper.Recover, g.Keeper.Side) = (GoalieStance.Stand, 0, 0, 0);
+                (g.Keeper.Sprawl, g.Keeper.Committed, g.Keeper.Guess) = (0, 0, -1);
+                g.Keeper.Move = GoalieMove.Push;
+                g.Keeper.Cover = 0;
+                SteerGoalie(g, net);
+            }
+            else if (g.GoalieOut || behind || (Vec2.Distance(g.Position, target) > 2 && g.Keeper.Stance == GoalieStance.Stand))
             {
                 // Out of his crease he skates like anyone: to a puck behind his net, or home round it.
                 if (g.Keeper.Stance != GoalieStance.Stand || g.Keeper.Recover > 0) (g.Keeper.Stance, g.Keeper.Down, g.Keeper.Recover, g.Keeper.Side) = (GoalieStance.Stand, 0, 0, 0);
                 (g.Keeper.Sprawl, g.Keeper.Committed, g.Keeper.Guess) = (0, 0, -1);
                 g.Keeper.Move = GoalieMove.Push;
                 g.Keeper.Cover = 0;
-                target = has && behind ? g.Position : GoalieWay(net, g.Position, play ?? target);
+                target = has && g.GoalieOut ? g.Position : GoalieWay(net, g.Position, play ?? target);
                 var wish = (target - g.Position) * 6;
                 g.Velocity += (wish.ClampLength(GoalieSkate) - g.Velocity).ClampLength(GoaliePush * CoreInfo.Dt);
                 g.Position += g.Velocity * CoreInfo.Dt;
@@ -598,10 +606,11 @@ namespace HockeyGM.Match.Sim
         private void GoalieHolds(PlayerState g, bool behind)
         {
             if (Puck.Carrier != g.Index || InShootout) return;
+            if (Steered(g) && PlayAsTold(g)) return;
             // With nobody near he drops it and plays on, as he must.
             if (_froze && Puck.CarryTicks == FreezeTicks && NearestOpponent(g, g.Position) > 9 && PlayItOut(g)) return;
             if (!_froze && Puck.CarryTicks == FreezeTicks / 2 && PlayItOut(g)) return;
-            if (behind)
+            if (behind || FarFromHome(g))
             {
                 if (Puck.CarryTicks >= FreezeTicks / 2) PlayFromBehind(g);
                 return;

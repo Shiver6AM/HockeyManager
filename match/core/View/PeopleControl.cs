@@ -93,6 +93,7 @@ namespace HockeyGM.Match.View
         private bool Open(Sim.Match m, PersonControl who, PlayerState man)
         {
             if (!Free(who, man)) return false;
+            if (man.IsGoalie) return true; // nobody's position
             var slot = m.Team(man.Side).SlotOf(man);
             foreach (var p in _all) if (p.Side == man.Side && p.Keeps == slot && !p.Absent) return false;
             return true;
@@ -105,7 +106,7 @@ namespace HockeyGM.Match.View
         internal int Pick(Sim.Match m, PersonControl who, bool switchNow)
         {
             var up = m.Phase == MatchPhase.Faceoff ? m.DrawMan(who.Side) : m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
-            if (up != null && up.Side == who.Side && !up.IsGoalie && Open(m, who, up) && Whose(m, up) == who) return up.Index;
+            if (up != null && up.Side == who.Side && (!up.IsGoalie || PlayerSwitch.Keeps(m, up)) && Open(m, who, up) && Whose(m, up) == who) return up.Index;
             var has = who.Controlled >= 0 && PersonControl.Fit(m, m.Players[who.Controlled]);
             if (has && !switchNow) return who.Controlled;
             var next = PlayerSwitch.Nearest(m, who.Side, who.Controlled, p => Open(m, who, p));

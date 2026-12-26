@@ -61,7 +61,7 @@ namespace HockeyGM.Match.Tests
                     if (men[i] < 0) continue;
                     var p = m.Players[men[i]];
                     Assert.Equal(i < home ? Side.Home : Side.Away, p.Side);
-                    Assert.False(p.IsGoalie);
+                    Assert.True(!p.IsGoalie || m.Puck.Carrier == p.Index); // his goalie only while he has the puck
                     if (keep) Assert.Equal(Slots[i < home ? i : i - home], m.Team(p.Side).SlotOf(p).ToString());
                     if (m.Phase == MatchPhase.Play) had[i]++;
                 }
