@@ -7,6 +7,8 @@ import { createSession } from '../auth';
 import type { Db } from '../db';
 import { publish } from '../events';
 import {
+  answerResult,
+  beginGame,
   createLinkCode,
   heldGames,
   matchResultSchema,
@@ -89,13 +91,23 @@ export const playRouter = router({
         difficulty: g.difficulty,
         until: g.deadline,
         starts: g.starts,
+        rival: g.rival,
       })),
     };
   }),
 
   /** Open my team's game: the setup to play it from. The league waits for the result until the deadline. */
   open: memberProcedure
-    .input(z.object({ gameId: z.number().int(), difficulty, minutes, version: z.string().max(40) }))
+    .input(
+      z.object({
+        gameId: z.number().int(),
+        difficulty,
+        minutes,
+        version: z.string().max(40),
+        /** To play it online: everybody's place, his own first. */
+        people: z.array(z.object({ side: z.enum(['home', 'away']), position: z.enum(['LW', 'C', 'RW', 'LD', 'RD']).optional() })).min(2).max(10).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       if (!versionOk(input.version)) throw badRequest(UPDATE_MESSAGE); // (before he plays it, not after)
       const teamId = ctx.membership.teamId;
@@ -106,17 +118,30 @@ export const playRouter = router({
   submit: memberProcedure.input(z.object({ gameId: z.number().int(), result: matchResultSchema })).mutation(async ({ ctx, input }) => {
     const res = await orRefuse(
       mutateLeague(ctx.db, input.leagueId, (L, q) =>
-        recordResult(q, L, input.leagueId, ctx.user.id, ctx.user.displayName, input.result as Contract.MatchResult, input.gameId),
+        recordResult(q, L, input.leagueId, ctx.user.id, input.result as Contract.MatchResult, input.gameId),
       ),
     );
     // The league may have been waiting only for this. (Not part of the answer: the app needn't wait for a sim.)
     void settle(ctx, input.leagueId);
-    return { ok: true, again: res === 'already' };
+    return { ok: true, again: res === 'already', ...(res === 'waiting' ? { waiting: true } : {}) };
   }),
 
-  /** Give a game to the sim: my own, or anyone's for those who can advance the league. */
-  release: memberProcedure.input(z.object({ gameId: z.number().int() })).mutation(async ({ ctx, input }) => {
-    if (!(await releaseGame(ctx.db, input.leagueId, input.gameId, { userId: ctx.user.id, commissioner: ctx.membership.canAdvance })))
+  /** The puck has been dropped in my online game. */
+  begin: memberProcedure.input(z.object({ gameId: z.number().int() })).mutation(async ({ ctx, input }) => {
+    await beginGame(ctx.db, input.leagueId, input.gameId, ctx.user.id);
+    return { ok: true };
+  }),
+
+  /** The other manager has sent the result of the game we played: it's right, or the sim should play it. */
+  answer: memberProcedure.input(z.object({ gameId: z.number().int(), agreed: z.boolean() })).mutation(async ({ ctx, input }) => {
+    await orRefuse(mutateLeague(ctx.db, input.leagueId, (L, q) => answerResult(q, L, input.leagueId, ctx.user.id, input.gameId, input.agreed)));
+    void settle(ctx, input.leagueId);
+    return { ok: true };
+  }),
+
+  /** Give a game to the sim: my own, or anyone's for those who can advance the league. (`unstarted`: only call it off, if it's online and hasn't begun.) */
+  release: memberProcedure.input(z.object({ gameId: z.number().int(), unstarted: z.boolean().optional() })).mutation(async ({ ctx, input }) => {
+    if (!(await releaseGame(ctx.db, input.leagueId, input.gameId, { userId: ctx.user.id, commissioner: ctx.membership.canAdvance, unstarted: input.unstarted })))
       throw badRequest("That game isn't being played");
     void settle(ctx, input.leagueId);
     return { ok: true };

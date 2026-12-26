@@ -149,7 +149,7 @@ export async function mirror(db: Db, leagueId: string, user: { id: string }, hav
       members: members.map((m) => ({ name: m.display_name, teamId: m.team_id, ready: m.ready, me: m.user_id === user.id })),
       /** Who's playing one of the day's games in the app now. The league waits for them. */
       playing: (await heldGames(db, leagueId)).map((g) => ({ by: g.by, mine: g.userId === user.id, gameId: g.gameId })),
-      next: next && { gameId: next.gameId, state: next.state, why: next.why },
+      next: next && { gameId: next.gameId, state: next.state, why: next.why, rival: next.rival, online: next.online, room: next.room },
       job: job && (job.status === 'running' || Date.now() - (job.finishedAt ?? 0) < 60_000) ? jobView(job) : null,
     },
   };

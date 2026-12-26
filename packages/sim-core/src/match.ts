@@ -49,8 +49,11 @@ export interface PlayableGame {
   why: string | null;
 }
 
-/** This team's next game, and whether its manager can play it himself now. */
-export function nextPlayable(league: League, teamId: string): PlayableGame | null {
+/**
+ * This team's next game, and whether its manager can play it himself now. Against another manager's team that takes the commissioner's leave,
+ * unless the two of them play it together, online.
+ */
+export function nextPlayable(league: League, teamId: string, bothManagers = false): PlayableGame | null {
   const mine = (g: ScheduledGame) => g.home === teamId || g.away === teamId;
   let game = upcomingGames(league).find(mine) ?? null;
   if (!game && league.phase === 'regular-season') {
@@ -65,7 +68,7 @@ export function nextPlayable(league: League, teamId: string): PlayableGame | nul
     ? 'The commissioner has turned played games off'
     : inDays > 0
       ? `The league gets to it in ${inDays} day${inDays === 1 ? '' : 's'}`
-      : other.controller.kind === 'human' && !rules.versusManagers
+      : other.controller.kind === 'human' && !rules.versusManagers && !bothManagers
         ? `${other.city} has a manager too, so the sim plays this one`
         : league.presimmed?.some((x) => x.gameId === game.id && x.season === league.season && x.day === league.day)
           ? 'This game has already been played'

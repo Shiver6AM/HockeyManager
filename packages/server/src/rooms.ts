@@ -11,6 +11,8 @@ export interface SeatWanted {
   side: 'home' | 'away';
   /** The position he keeps all game; without one he switches. */
   position?: string;
+  /** Whose it is, in a league's game: the other team's manager. Nobody else can take it. */
+  kept?: { id: string; name: string };
 }
 
 interface Seat extends SeatWanted {
@@ -27,6 +29,8 @@ interface Room {
   version: string;
   seats: Seat[];
   touched: number;
+  /** The league's game it is. Only the managers whose game it is are told: the result comes from their computers. */
+  league?: { leagueId: string; gameId: number; name: string };
 }
 
 /** No letters or digits that look alike. */
@@ -44,7 +48,7 @@ export class Rooms {
   constructor(private readonly now: () => number = Date.now) {}
 
   /** The host opens one: seat 0 is his. Opening another closes the one before. */
-  open(userId: string, name: string, version: string, seats: SeatWanted[], addresses: string[]) {
+  open(userId: string, name: string, version: string, seats: SeatWanted[], addresses: string[], league?: Room['league']) {
     this.sweep();
     for (const r of this.rooms.values()) if (r.seats[0].userId === userId) this.rooms.delete(r.id);
     if (this.rooms.size >= MOST) throw new RoomError('Too many games are being set up right now. Try again in a few minutes.');
@@ -52,7 +56,7 @@ export class Rooms {
     do id = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     while (this.rooms.has(id));
     const now = this.now();
-    const room: Room = { id, version, touched: now, seats: seats.map((s) => ({ ...s, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 })) };
+    const room: Room = { id, version, touched: now, league, seats: seats.map((s) => ({ ...s, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 })) };
     Object.assign(room.seats[0], { userId, name, addresses, seen: now });
     this.rooms.set(id, room);
     return this.look(userId, id);
@@ -69,12 +73,35 @@ export class Rooms {
       throw new RoomError("There's no game with that code. It may have ended.");
     }
     if (room.version !== version) throw new RoomError(`The host plays version ${room.version} and you have ${version}. Everyone needs the same one.`);
-    const free = room.seats.filter((s) => !s.userId);
-    const seat = room.seats.find((s) => s.userId === userId) ?? (side ? free.find((s) => s.side === side) : free[0]);
+    const free = room.seats.filter((s) => !s.userId && !s.kept);
+    const seat = room.seats.find((s) => s.userId === userId) ?? room.seats.find((s) => s.kept?.id === userId) ?? (side ? free.find((s) => s.side === side) : free[0]);
     if (!seat) throw new RoomError(side && free.length ? 'That side is full' : 'The game is full');
     Object.assign(seat, { userId, name, addresses, seen: this.now() });
     room.touched = this.now();
     return this.look(userId, room.id);
+  }
+
+  /** Move to another free seat before the game (stage S14). He gets that one's code: to the host he's whoever sits there. The host stays where he is. */
+  sit(userId: string, id: string, to: number) {
+    const room = this.rooms.get(id);
+    const from = room?.seats.findIndex((s) => s.userId === userId) ?? -1;
+    if (!room || from < 0) throw new RoomError("You're not in that game any more");
+    if (from === 0) throw new RoomError("The host's place is part of the game. Open another room to change it.");
+    const seat = room.seats[to];
+    if (!seat) throw new RoomError("There's no such place");
+    if (to === from) return this.look(userId, id);
+    if (seat.userId) throw new RoomError('Somebody has that place already');
+    if (seat.kept && seat.kept.id !== userId) throw new RoomError(`That place is ${seat.kept.name}'s`);
+    const { name, addresses } = room.seats[from];
+    Object.assign(seat, { userId, name, addresses, seen: this.now() });
+    this.empty(room, from);
+    return this.look(userId, id);
+  }
+
+  /** (With a new code, so whoever sits there next isn't taken for him.) */
+  private empty(room: Room, i: number): void {
+    const { side, position, kept } = room.seats[i];
+    room.seats[i] = { side, position, kept, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 };
   }
 
   /** Who's there, for somebody in it. The host gets everybody's addresses and codes; the others get his, and their own code. */
@@ -89,10 +116,12 @@ export class Rooms {
     return {
       room: room.id,
       seat: me,
+      league: room.league && (me === 0 || mine.kept?.id === userId) ? room.league : null,
       seats: room.seats.map((s, i) => ({
         side: s.side,
         position: s.position ?? null,
         name: s.name ?? null,
+        keptFor: s.kept?.name ?? null,
         here: !!s.userId && now - s.seen < GONE,
         code: me === 0 || i === me ? s.code : null,
         addresses: me === 0 || i === 0 ? s.addresses : [],
@@ -106,8 +135,7 @@ export class Rooms {
     const i = room?.seats.findIndex((s) => s.userId === userId) ?? -1;
     if (!room || i < 0) return;
     if (i === 0) this.rooms.delete(id);
-    // (With a new code, so whoever sits there next isn't taken for him.)
-    else room.seats[i] = { side: room.seats[i].side, position: room.seats[i].position, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 };
+    else this.empty(room, i);
   }
 
   private sweep(): void {
