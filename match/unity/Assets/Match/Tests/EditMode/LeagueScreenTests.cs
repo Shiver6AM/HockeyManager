@@ -216,7 +216,7 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => _ui.Root.Query<Button>(className: "data-row").ToList().Count > 0, "their names");
             var rows = _ui.Root.Query<Button>(className: "data-row").ToList();
             Press(rows[0]);
-            yield return Until(() => Season.Page is PlayerScreen && Words("man-name") != "", "his page"); // (he was the one beside the table already)
+            yield return Until(() => Season.Page is PlayerScreen && Words("man-name") != "", "his page");
             string Man() => Words("man-name");
             var first = Man();
             foreach (var view in PlayerScreen.Views)
@@ -233,13 +233,15 @@ namespace HockeyGM.Game.Tests
             Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
             Press(Find("Cancel"));
             _ui.Screens.Escape();
-            yield return Until(() => Season.Page is TeamScreen && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 1 && Words("who-name") != "", "back to the team, with somebody beside the table");
+            yield return Until(() => Season.Page is TeamScreen && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 1, "back to the team");
+            // Everything about him is in his row: letting him go is a press, and one to be sure.
             var second = _ui.Root.Query<Button>(className: "data-row").ToList()[1];
+            Assert.That(second.Query<Button>(className: "row-act").ToList().Select(b => b.text), Does.Contain("Send down").And.Contain("Release"));
+            Press(second.Q<Button>("Release"));
+            Assert.That(Season.Over, Is.EqualTo("ask"), "it asks first");
+            Press(Find("Cancel"));
             Press(second);
-            Assert.That(Season.Page, Is.InstanceOf<TeamScreen>(), "choosing him only shows him beside the table");
-            yield return Until(() => Words("who-name") != first, "him beside the table");
-            Press(Find("his page"));
-            yield return Until(() => Season.Page is PlayerScreen && Man() != first && Man() != "", "his page");
+            yield return Until(() => Season.Page is PlayerScreen && Man() != first && Man() != "", "his page, in one press");
 
             Season.Search(first);
             yield return Until(() => Starting("found ") != null, "him to be found");
