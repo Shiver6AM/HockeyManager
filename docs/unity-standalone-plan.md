@@ -70,9 +70,77 @@ One pull request per stage, as with the match, each ending in something that run
 | S8 | The rest: Stats, History, News, Teams, League settings, Fantasy draft, Simcast, the team designer | every page of the website has its place, and the site stops offering new solo leagues |
 | S9 | Friends' leagues: sign-in, `ServerLeague`, live refresh, offers and notifications | one league, one manager on the website and one in Unity |
 | S10 | Finish: a Windows download for friends, a check for updates, crash reports kept on the player's machine, settings, difficulty sliders, first-run help, weak laptops | a friend installs it and plays a season without asking anything |
+| S11 | Several people in one match: the core takes any number of people on either side, instead of one person on one side | scripted games with 1 on 1, 2 together, 2 on 2 and 5 on 5 people run to the end, and a game with one person plays exactly as before |
+| S12 | Together on one computer: co-op, head to head and team against team, one controller each | each of the three is played through as a full game on one screen |
+| S13 | Online for two: co-op and head to head, with invitations, lag and dropped connections dealt with | two people on different home connections finish a game of each, and agree it feels right |
+| S14 | Online team against team: up to five people a side, a lobby, positions | a game with at least three people a side is finished, with someone leaving and coming back |
+| S15 | Multiplayer games that count: friends' league games played by both managers, and team-mates invited in | a friends' league game between two managers is played online, and its result is in the standings |
+
+S11 to S15 were asked for by the owner on 2026-12-24. S11 and S12 come right after S6, since they need nothing from S7 to S10; see [Multiplayer in 3D](#multiplayer-in-3d).
 
 Trades is the largest page (1,185 lines) and Simcast the most particular, since the 3D match can replace much of it: a game being simmed could be
 watched in 3D.
+
+## Multiplayer in 3D
+
+Asked for by the owner on 2026-12-24. None of it is built. Today one person plays one side, and everyone else on the ice is the AI.
+
+| Way to play | Who's on the ice | On one computer | Online |
+|---|---|---|---|
+| **Co-op** | two or more people on the same team, against the AI | S12 | S13 for two, S14 for more |
+| **Head to head** | one person on each team | S12 | S13 |
+| **Team against team** | two or more people on each team, even or uneven | S12, as many as there are controllers for | S14, up to five a side |
+
+The AI plays every skater nobody has, and both goalies. People playing in goal isn't part of this.
+
+### S11: several people in one match
+
+Nothing new to see, but the rest stands on it. One person a side is built into these:
+
+- `TeamAI` keeps one human for each side (`_human`, `SetHuman`). It needs a set of them, and brains that leave all of them alone.
+- `PersonControl` picks a skater as if nobody else were picking. Two people must never have the same man, and a pass to a team-mate someone
+  else is playing goes to that person instead of switching the passer to him.
+- `Difficulty.For` plays the side without a person at the chosen level. With people on both sides, both AIs play at the same level.
+- `MatchSetup.controlledSide` and its twin in `MatchResult` name one side. The contract needs a list of people: side, name, and a position if he keeps one. Old
+  setups and results still have to be read, by the server too.
+- `MatchApp` has one `PersonControl`, and `Device` one gamepad.
+
+Two ways to have a skater, for every kind of game: *switching*, as now, or *one position* kept all game, with the AI taking it over when his line is off.
+
+### S12: together on one computer
+
+- Press a button to join, then pick a side. Any mix of gamepads, and one person on keyboard and mouse.
+- One camera for everyone, which keeps all of them in the picture. No split screen. The skill stick already goes by the player, not the screen.
+- A ring, a name and a colour for each person; pass targets, shot aim and rumble go to the right one.
+- Anyone can pause. A controller that comes unplugged pauses the game, and the AI can take over.
+
+### S13: online for two
+
+- **A player's computer runs the game** (host-authoritative), decided by the owner on 2026-12-25: no paid server and no paid relay. The others send it their controls
+  and are sent the state of the ice. The core's results only have to repeat on the same build, so the computers don't have to agree to the last digit.
+- **They connect directly.** The league site, which is already running, only introduces them: who's playing, and at what address. Where a home router won't allow it,
+  the game tries the other player as the host, and then says plainly what to change. What works on real home routers is part of the trial below.
+- **Feel comes first.** Before menus, a trial with made-up lag: your own skater answers at once and is corrected quietly, and everyone else is drawn slightly in the past.
+  The puck on your stick, pokes and hits are the hard part. The trial decides how much lag is playable, and the rest is built only if it feels right.
+- Friends join by invitation or a code. No strangers and no ranked play.
+- Everyone needs the same version of the game: this uses the check for updates from S10.
+- A lost connection pauses the game, then the AI takes over until he's back. If the host goes, the game ends.
+
+### S14: online team against team
+
+- A lobby: sides, positions, ready, and the AI for every empty place. Uneven sides are allowed.
+- Positions are kept by default once there are three or more people on a side, so nobody fights over the puck.
+- Joining late, leaving and coming back. The host's upload and computer have to carry up to nine others, measured before it's promised.
+
+### S15: games that count
+
+- When two managers in a friends' league meet, they can agree to play it online. If they don't by the deadline, it's played as it is today.
+- Managers can invite friends onto their team for a game. The host's result is checked by the league site as now, and by the other side agreeing to it.
+- Solo leagues can use co-op from S12 on, since those games are still a person's team against the AI.
+
+### For the owner to decide
+
+1. **Most people in one online game** (before S14). The plan says ten, five a side. *Recommended: get three a side right first.*
 
 ## Risks
 
@@ -80,6 +148,9 @@ watched in 3D.
   drift fails at once. New engine features are best held until S3 is done, or added to TypeScript first.
 - **Rebuilding 28 pages is most of the work**, more than the engine. S5 exists so that tables, filters and player cards are built once.
 - **Speed in a browser.** The website keeps its own pages for friends' leagues. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
+- **Lag can spoil the 3D game online.** Stick and puck control need quick answers. S13 starts with a trial for that reason, and S12 is worth having without it.
+- **Some home routers will stop a direct connection**, and without a paid relay there's no sure way round it. S13's trial finds out how often that is among the people who'll play.
+- **The host could cheat**, and has no lag himself, since his computer runs the game. That's accepted among friends, and it's one reason there's no play against strangers.
 - **A solo save can be edited by its owner.** That's fine for solo play, and it's why solo leagues can't be moved into a friends' league.
 
 ## Decided by the owner (2026-12-22)
