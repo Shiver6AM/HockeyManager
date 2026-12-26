@@ -51,6 +51,17 @@ namespace HockeyGM.Game.Gm
             }
         }
 
+        internal override void Behind(VisualElement back)
+        {
+            base.Behind(back);
+            if (!GameDay) return;
+            (string, string, Match.Design.Look) Man(SideInfo s) => s.Star is { } p ? (p.LastName, Words.N(Numbers.Of(s.Men)[p.Id]), LeagueView.LookOf(p)) : ("", "", Match.Design.Look.Of(""));
+            var f = Frame.Faceoff;
+            f.Want(Data.Mine!.Team, Man(Data.Us!), Data.Opponent!.Team, Man(Data.Them!), Data.Next!.Home.Id == Data.Mine.Team.Id);
+            foreach (var (picture, side) in new[] { (f.Us, "ours"), (f.Them, "theirs") })
+                if (picture != null) back.Box("rival " + side).style.backgroundImage = Background.FromRenderTexture(picture);
+        }
+
         internal override void Draw(VisualElement into)
         {
             if (GameDay) Tonight(into.Box("tonight"));
