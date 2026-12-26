@@ -130,7 +130,7 @@ namespace HockeyGM.Match.AI
 
             var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
                 : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
-                : Roles.For(situation, skaters.Count, Loose, mine == 3 && theirs == 3)).ToList();
+                : Roles.For(situation, skaters.Count, Loose, mine == 3 && theirs == 3, HasIt(m, carrier, ours) && (situation != Situation.OffensiveZone || Frame(m).U(PuckSpot) < Roles.High))).ToList();
             Map.Build(m, Side);
             var tactics = Tactics;
             _nudge.Clear();
@@ -222,6 +222,20 @@ namespace HockeyGM.Match.AI
             PickUpMen(m, humans);
         }
 
+        /// <summary>One of our defencemen has the puck, or a pass is on its way to him.</summary>
+        private bool HasIt(Sim.Match m, int carrier, bool ours) => ours && (carrier >= 0 ? carrier : Receiver) is var who && who >= 0 && m.Players[who].Setup.Pos == "D";
+
+        /// <summary>
+        /// On the forecheck a defenceman leaves the line for the puck only as his system says, which is counted as so many metres
+        /// farther away: in a 2-1-2 to come down the wall on it, otherwise when nobody else is near.
+        /// </summary>
+        private double Leaves(PlayerState p, AttackFrame f, Vec2 puck)
+        {
+            if (Situation != Situation.Forecheck || p.Setup.Pos != "D") return 0;
+            var wall = System.Math.Abs(puck.Y) > 8.5 && f.U(puck) < RinkGeometry.GoalLineX - 6;
+            return Tactics?.Forecheck switch { "aggressive" => wall ? 0 : 4, "trap" => 9, _ => wall ? 3 : 6 };
+        }
+
         /// <summary>A teammate leaves a loose puck to a person who is this much (seconds) nearer to it and going for it.</summary>
         public const double LeaveIt = 0.15;
         /// <summary>The man already going for it keeps going unless another gets there this much (seconds) sooner.</summary>
@@ -276,7 +290,7 @@ namespace HockeyGM.Match.AI
             var f = Frame(m);
             var at = c.Position + c.Velocity * 0.5;
             double Away(PlayerState p) => Vec2.Distance(p.Position + p.Velocity * 0.3, at) + (f.U(p.Position) > f.U(c.Position) + 1 ? WrongSide : 0)
-                - (_role[p.Index] == Role.Pressure ? StayOn : 0) + (p.DownTicks > 0 ? 6 : 0);
+                - (_role[p.Index] == Role.Pressure ? StayOn : 0) + (p.DownTicks > 0 ? 6 : 0) + Leaves(p, f, at);
             PlayerState? first = null;
             foreach (var p in skaters)
             {

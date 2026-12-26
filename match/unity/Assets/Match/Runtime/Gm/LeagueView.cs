@@ -219,7 +219,7 @@ namespace HockeyGM.Game.Gm
         private void Leaving()
         {
             Page.Scroll = _content.scrollOffset;
-            Page.At = Focused(_content)?.name;
+            Page.At = Focused(_content) is { } on ? Rows.Name(on) : null;
         }
 
         private static VisualElement? Focused(VisualElement within) =>
@@ -505,7 +505,7 @@ namespace HockeyGM.Game.Gm
                 if (!ReferenceEquals(page, Page)) return;
                 _content.scrollOffset = page.Scroll;
                 if (Over != "" || same && at == null || Focused(_search) != null) return;
-                var to = (at == null ? null : into.Query<Button>().ToList().Find(b => b.name == at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
+                var to = (at == null ? null : Rows.Find(into, at)) ?? into.Q<Button>(className: "first") ?? into.Query<Button>().ToList().Find(b => !b.ClassListContains("view"));
                 if (to != null && (same || Device.Pad)) to.Focus();
                 _content.scrollOffset = page.Scroll;
             });

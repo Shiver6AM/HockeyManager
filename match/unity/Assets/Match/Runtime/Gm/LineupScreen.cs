@@ -707,18 +707,18 @@ namespace HockeyGM.Game.Gm
         {
             sheet.Text("Fit is how well your best players suit a system. What matters is how much better they suit one than the others: the number in rating points is roughly what that's worth to everyone on the ice, "
                 + "and playing against the grain can cost several wins a season. Changes apply from the next game." + (Data.Coach ? " Your assistant coach is setting the lines, so special units are rebuilt to suit each change." : ""), "dim wrap");
-            var two = sheet.Box("lines-two");
-            foreach (var groups in new[] { new[] { Data.IceTime[0], Data.Systems[0], Data.Systems[2] }, new[] { Data.IceTime[1], Data.Systems[1], Data.Systems[3] } })
+            // The systems, each with its board beside it: it shows how they play, or the one that's pointed at.
+            VisualElement two;
+            foreach (var g in Data.Systems)
             {
+                two = sheet.Box("lines-two");
                 var column = two.Box("lines-part");
-                foreach (var g in groups)
-                {
-                    var head = column.Box("lines-head");
-                    head.Text(Groups[g.Id].Name, "lines-title");
-                    head.Text(Groups[g.Id].Note, "lines-note");
-                    foreach (var c in g.Choices) Way(column, g, c);
-                }
+                var board = new SystemBoard(g.Id);
+                Group(column, g, board);
+                two.Box("lines-part").Add(board);
             }
+            two = sheet.Box("lines-two");
+            foreach (var g in Data.IceTime) Group(two.Box("lines-part"), g, null);
             Section(sheet, "Role skills", "What the spots and the systems ask for.");
             two = sheet.Box("lines-two");
             foreach (var from in new[] { 0, Words.Roles.Length / 2 })
@@ -733,8 +733,31 @@ namespace HockeyGM.Game.Gm
             }
         }
 
+        private void Group(VisualElement into, SystemGroup g, SystemBoard? board)
+        {
+            var head = into.Box("lines-head");
+            head.Text(Groups[g.Id].Name, "lines-title");
+            head.Text(Groups[g.Id].Note, "lines-note");
+            var ways = into.Box();
+            foreach (var c in g.Choices)
+            {
+                var row = Way(ways, g, c);
+                if (board == null) continue;
+                row.RegisterCallback<PointerEnterEvent>(_ => board.Show(c.Id, c.Name));
+                row.RegisterCallback<FocusInEvent>(_ => board.Show(c.Id, c.Name));
+            }
+            if (board == null) return;
+            void Theirs()
+            {
+                if (g.Choices.Find(c => c.On) is { } now) board.Show(now.Id, now.Name);
+            }
+            ways.pickingMode = PickingMode.Position;
+            ways.RegisterCallback<PointerLeaveEvent>(_ => Theirs());
+            Theirs();
+        }
+
         /// <summary>A way to play, to press: ticked if it's how they do.</summary>
-        private void Way(VisualElement into, SystemGroup g, SystemChoice c)
+        private Button Way(VisualElement into, SystemGroup g, SystemChoice c)
         {
             var row = into.Press("", () =>
             {
@@ -756,6 +779,7 @@ namespace HockeyGM.Game.Gm
             }
             row.Text(c.Note, "way-help");
             if (g.Id == "pp") row.Text("Spots: " + string.Join(", ", HockeyGM.Season.Systems.PowerPlaySlots(c.Id).Select(s => s.Label.ToLowerInvariant())) + ".", "way-help");
+            return row;
         }
     }
 

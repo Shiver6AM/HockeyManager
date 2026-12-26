@@ -54,6 +54,24 @@ namespace HockeyGM.Game.Gm
         private static VisualElement? Row(VisualElement at) => at.ClassListContains("data-row") ? at : at.GetFirstAncestorOfType<VisualElement>() is { } up ? Row(up) : null;
         private static List<Button> In(VisualElement row) => row.Query<Button>(className: "row-act").Where(b => b.enabledSelf).ToList();
 
+        /// <summary>
+        /// What to look for once the page has been drawn again. The buttons in every row say the same, so one of those goes by whose row
+        /// it is and which row that was.
+        /// </summary>
+        internal static string Name(VisualElement on) =>
+            Row(on) is { } row && row != on && row.name != "" ? $"{row.name}\n{on.name}\n{row.parent.IndexOf(row)}" : on.name;
+
+        /// <summary>The same button in the same row. When the row has gone, the one now in its place, but never its buttons: a second press would be about somebody else.</summary>
+        internal static VisualElement? Find(VisualElement page, string name)
+        {
+            var parts = name.Split('\n');
+            if (parts.Length < 3) return page.Query<Button>().ToList().Find(b => b.name == name);
+            var rows = page.Query(className: "data-row").ToList();
+            if (rows.Find(r => r.name == parts[0]) is { } row) return row.Query<Button>().ToList().Find(b => b != row && b.name == parts[1]) ?? (row.focusable ? row : null);
+            var i = int.Parse(parts[2]);
+            return rows.Where(r => r.focusable && r.parent.IndexOf(r) <= i).LastOrDefault();
+        }
+
         /// <summary>What X does on the row a gamepad is on, if there's anything.</summary>
         public static RowAct? Main(VisualElement? at)
         {
@@ -74,7 +92,7 @@ namespace HockeyGM.Game.Gm
             var to = rows.IndexOf(row) + (by.y > 0 ? 1 : -1);
             if (to < 0 || to >= rows.Count) return null;
             var there = In(rows[to]);
-            return there.Find(x => x.name == from.name) ?? (there.Count > 0 ? there[Math.Min(i, there.Count - 1)] : rows[to].focusable ? rows[to] : null);
+            return there.Find(x => (x.userData as RowAct)?.Words == (from.userData as RowAct)?.Words) ?? (there.Count > 0 ? there[Math.Min(i, there.Count - 1)] : rows[to].focusable ? rows[to] : null);
         }
     }
 }

@@ -69,17 +69,26 @@ namespace HockeyGM.Match.AI
 
         /// <summary>The roles for a situation with this many skaters, most important first (3 to 6).</summary>
         /// <param name="threeOnThree">Overtime's open ice: nobody hangs back at the point, all three attack.</param>
-        public static Role[] For(Situation s, int skaters, bool loose, bool threeOnThree = false)
+        /// <param name="defenceHasIt">
+        /// A defenceman has it, or is getting it, in our own end or up at the point of theirs: a winger goes to the wall for him, and
+        /// nobody else hangs back. (One who has gone down low with it isn't counted: a forward takes his point.)
+        /// </param>
+        public static Role[] For(Situation s, int skaters, bool loose, bool threeOnThree = false, bool defenceHasIt = false)
         {
             Role[] all = Attacking(s)
                 ? new[] { loose ? Role.Retrieve : Role.Carrier, Role.Support, Role.Point, Role.Far, Role.Cover, Role.Wide }
                 : new[] { Role.Pressure, Role.StrongD, Role.WeakD, Role.High, Role.Contain, Role.Slot };
+            if (defenceHasIt && s == Situation.Breakout) (all[4], all[5]) = (all[5], all[4]);
+            if (defenceHasIt && s == Situation.OffensiveZone) (all[2], all[4], all[5]) = (Role.Cover, Role.Wide, Role.Point);
             if (threeOnThree && Attacking(s)) all = new[] { all[0], Role.Support, Role.Far };
             var n = Math.Max(1, Math.Min(all.Length, skaters));
             var r = new Role[n];
             Array.Copy(all, r, n);
             return r;
         }
+
+        /// <summary>A puck short of this in their zone, in metres up the ice, is up at the point.</summary>
+        public const double High = 15;
 
         /// <summary>Roles a defenceman plays naturally; forwards play the rest.</summary>
         public static bool ForDefence(Role r) => r == Role.Point || r == Role.Cover || r == Role.StrongD || r == Role.WeakD
@@ -124,7 +133,7 @@ namespace HockeyGM.Match.AI
             var rush = t.Offense == "rush";
             var trap = t.Forecheck == "trap"; // clogs the middle of the neutral zone
             var aggression = t.Forecheck == "aggressive" ? 1.0 : t.Forecheck == "trap" ? 0.3 : 0.65;
-            if (s == Situation.Forecheck && Playbook.ForecheckSpot(role, t.Forecheck, f, puck, strongSide) is Vec2 shape) return shape;
+            if (SystemsBook.Spot(role, s, t, f, puck, strongSide) is Vec2 page) return page;
             double u, v;
             switch (role)
             {
@@ -195,9 +204,9 @@ namespace HockeyGM.Match.AI
                 case Role.Contain:
                     if (s == Situation.DefensiveZone) 
                     {
-                        // Between the strong point and the middle; with the puck up there, right in the shooting lane.
+                        // Between the strong point and the middle; with the puck up there, in the shooting lane behind the man who goes out to it.
                         u = -GL + 14; v = side * 5.5;
-                        if (pu > -GL + 12) { u = Math.Max(-GL + 11, pu - 3); v = pv * 0.8; }
+                        if (pu > -GL + 12) { u = Math.Max(-GL + 9.5, pu - 6); v = pv * 0.6; }
                     }
                     else if (s == Situation.NeutralDefence) { u = pu - (trap ? 4 : 5); v = side * (trap ? 5 : 7); }
                     else { u = pu - 8 + 3 * aggression; v = side * 9; } // up the strong-side wall

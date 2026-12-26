@@ -971,6 +971,22 @@
 .gm .way-time { font-size: 21px; color: #EDEFF2; }
 .gm .way-help { font-size: 20px; color: #A2AAB5; margin-left: 28px; white-space: normal; -unity-text-align: upper-left; }
 .gm .role { flex-direction: row; align-items: center; height: 30px; }
+/* The coach's board beside a system */
+.gm .system-board { margin-bottom: 18px; }
+.gm .system-top { flex-direction: row; align-items: center; height: 40px; }
+.gm .system-tabs { flex-direction: row; align-items: center; flex-shrink: 1; }
+.gm .system-tabs.pucks { height: 38px; margin-top: 4px; }
+.gm .system-tabs .view { font-size: 20px; height: 30px; padding: 0 9px; margin: 0 1px; }
+.gm .system-tabs .dim { font-size: 20px; margin-right: 8px; }
+.gm .system-rink { flex-shrink: 0; }
+.gm .system-man { width: 30px; height: 30px; border-radius: 15px; flex-shrink: 0; background-color: #CDD3DA; color: #121417; font-size: 19px; -unity-text-align: middle-center; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .system-rink .system-man { position: absolute; }
+.gm .system-man.back { background-color: #2C3239; color: #EDEFF2; border-width: 2px; border-color: #CDD3DA; }
+.gm .system-man.on { background-color: #F0DC64; color: #121417; border-color: #F0DC64; }
+.gm .system-job { flex-direction: row; align-items: center; min-height: 34px; }
+.gm .system-job .system-man { margin-right: 10px; }
+.gm .system-name { width: 104px; font-size: 21px; flex-shrink: 0; }
+.gm .system-does { font-size: 21px; color: #CDD3DA; white-space: normal; flex-shrink: 1; }
 .gm .role-name { width: 180px; font-size: 22px; flex-shrink: 0; }
 .gm .role-help { font-size: 21px; color: #A2AAB5; }
 
