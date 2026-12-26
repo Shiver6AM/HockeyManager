@@ -196,7 +196,8 @@ namespace HockeyGM.Season
         /// The team's next game, to be played on the ice: a MatchSetup in the match's own JSON (match/contract). The league doesn't
         /// change until <see cref="BookOwnGame"/>, so a game that's left half way is simply still to be played.
         /// </summary>
-        Task<string> PlayOwnGame(string level, double minutes);
+        /// <param name="people">To play it online: everybody's place, the player's own first. In a league on this computer whoever opens the room puts them in.</param>
+        Task<string> PlayOwnGame(string level, double minutes, IReadOnlyList<Chair>? people = null);
         /// <summary>What came of it, as a MatchResult. The day uses it instead of simming the game.</summary>
         Task BookOwnGame(string result);
 
@@ -204,6 +205,10 @@ namespace HockeyGM.Season
         Task SetReady(bool ready);
         /// <summary>There too: have the sim play a game somebody has started on the ice, which the league is waiting for. The player's own, or anybody's for whoever moves the league on.</summary>
         Task GiveToSim(double gameId);
+        /// <summary>There too: call off an online game whose puck hasn't been dropped. It's there to be played as it was before.</summary>
+        Task CallOff(double gameId);
+        /// <summary>There too: the other manager has sent the result of a game you played against each other. It's right, or the sim plays the game.</summary>
+        Task Answer(double gameId, bool agreed);
 
         /// <summary>Move the league on. It ends when the target is reached, or when it's cancelled or fails (which isn't thrown).</summary>
         Task<AdvanceProgress> Advance(AdvanceTarget target);

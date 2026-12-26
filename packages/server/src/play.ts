@@ -201,7 +201,7 @@ export async function myNextGame(db: Queryable, leagueId: string, L: League, tea
     rival: rival ?? null,
     online,
     /** Where it's being played online. */
-    room: both && row?.status === 'open' && !row.late ? row.room : null,
+    room: both && row?.status === 'open' && !row.late ? row.room || null : null,
     why:
       state === 'played'
         ? 'Played. It counts when the league sims this day.'
@@ -264,6 +264,8 @@ export async function openGame(db: Db, o: OpenRequest, busy: () => boolean) {
       L.day,
     ]);
     const row = await oneGame(q, o.leagueId, L.season, o.gameId);
+    // (Online its room is opened next. Until then it has an empty name, which says it can still be called off.)
+    const room = o.people ? '' : null;
     const against = !!o.people?.some((p) => p.side !== o.people![0].side);
     const n = nextPlayable(L, o.teamId, against);
     const other = n && L.teams[n.side === 'home' ? n.game.away : n.game.home].controller;
@@ -279,9 +281,9 @@ export async function openGame(db: Db, o: OpenRequest, busy: () => boolean) {
     if (row) {
       if (row.rival_id && !rival && n?.why) throw new PlayError(n.why);
       const again = await q.query<{ setup: Uint8Array }>(
-        `update played_games set starts = starts + (case when begun or room is null then 1 else 0 end), begun = false, room = null, rival_id = $4
+        `update played_games set starts = starts + (case when begun or room is null then 1 else 0 end), begun = false, room = $5, rival_id = $4
          where league_id = $1 and season = $2 and game_id = $3 returning setup`,
-        [o.leagueId, L.season, o.gameId, rival],
+        [o.leagueId, L.season, o.gameId, rival, room],
       );
       const kept = JSON.parse(unpack(again[0].setup)) as Contract.MatchSetup;
       const setup = withPeople(kept, row.side, row.display_name, o.people);
@@ -301,9 +303,9 @@ export async function openGame(db: Db, o: OpenRequest, busy: () => boolean) {
     // What managers aren't shown stays here: the match doesn't use it, and this goes to someone's computer.
     for (const p of [...setup.home.players, ...setup.away.players]) p.hidden = { consistency: 0.5, injuryProneness: 0.5 };
     const made = await q.query<{ deadline: Date }>(
-      `insert into played_games (league_id, season, game_id, day, user_id, team_id, side, difficulty, status, deadline, setup, rival_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, 'open', now() + make_interval(mins => $9), $10, $11) returning deadline`,
-      [o.leagueId, L.season, o.gameId, L.day, o.userId, o.teamId, n.side, o.difficulty, Math.round(rules.hours * 60), await pack(JSON.stringify(setup)), rival],
+      `insert into played_games (league_id, season, game_id, day, user_id, team_id, side, difficulty, status, deadline, setup, rival_id, room)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, 'open', now() + make_interval(mins => $9), $10, $11, $12) returning deadline`,
+      [o.leagueId, L.season, o.gameId, L.day, o.userId, o.teamId, n.side, o.difficulty, Math.round(rules.hours * 60), await pack(JSON.stringify(setup)), rival, room],
     );
     return { setup, deadline: new Date(made[0].deadline) };
   });
@@ -322,7 +324,7 @@ export async function releaseGame(db: Queryable, leagueId: string, gameId: numbe
   if (off.length > 0 || by.unstarted) return true;
   const rows = await db.query(
     `update played_games set status = 'released', setup = null, result = null, finished_at = now()
-     where league_id = $1 and game_id = $2 and status = 'open' and (user_id = $3 or $4) returning game_id`,
+     where league_id = $1 and game_id = $2 and status = 'open' and (user_id = $3 or rival_id = $3 or $4) returning game_id`,
     [leagueId, gameId, by.userId, by.commissioner],
   );
   return rows.length > 0;

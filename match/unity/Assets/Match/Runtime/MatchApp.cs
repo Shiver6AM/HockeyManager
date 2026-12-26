@@ -385,7 +385,7 @@ namespace HockeyGM.Game
         {
             Stop();
             (NextSetup, RecordingPath) = (null, "");
-            Online = room;
+            (Online, League) = (room, room.League);
             var game = room.Match.Game!;
             var setup = game.Match.Setup;
             (Match, _person) = (game.Match, game.People[room.Match.Person]);
@@ -409,7 +409,7 @@ namespace HockeyGM.Game
                 if (on.Halt == Halt.Missing) return $"Waiting for {room.Name(on.Who)}: the connection has gone quiet";
                 if (on.Halt == Halt.Paused && on.Who != on.Person) return $"{room.Name(on.Who)} has paused the game";
                 for (var i = 0; i < on.Game!.People.Count; i++)
-                    if (i != on.Person && on.Game.People[i].Absent) return $"{room.Name(i)} has gone. The computer plays until they're back";
+                    if (i != on.Person && room.Names[i] != "" && on.Game.People[i].Absent && room.Was(i)) return $"{room.Name(i)} has gone. The computer plays until they're back";
                 return "";
             }
         }

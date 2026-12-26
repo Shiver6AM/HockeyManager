@@ -7,7 +7,7 @@ namespace HockeyGM.Season
     {
         // (Nothing is written down when a game is started: until its result is in, the league hasn't changed, so leaving it
         // half way costs nothing and the same game is there again.)
-        public Task<string> PlayOwnGame(string level, double minutes) => Read(league =>
+        public Task<string> PlayOwnGame(string level, double minutes, System.Collections.Generic.IReadOnlyList<Chair>? people = null) => Read(league =>
         {
             var team = Ours(league);
             var own = PlayedGames.Next(league, team) ?? throw No("Your team has no game to play");

@@ -13,8 +13,8 @@ using Newtonsoft.Json.Linq;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// Two people about to play each other, or together, from different computers (stage S13). One opens a room on the website and the other joins
-    /// with its six letters; the website tells each where the other is, and from there on they talk to each other directly
+    /// People about to play each other, or together, from different computers (stages S13 and S14). One opens a room on the website and the others join
+    /// with its six letters; the website tells each where the host is, and from there on they talk to each other directly
     /// (<see cref="OnlineMatch"/>). All on the main thread, <see cref="Update"/> once a frame.
     /// </summary>
     public sealed class OnlineRoom
@@ -38,6 +38,21 @@ namespace HockeyGM.Game
         /// <summary>By person: the name, empty while nobody has the place, and the side.</summary>
         public string[] Names { get; private set; } = Array.Empty<string>();
         public string[] Sides { get; private set; } = Array.Empty<string>();
+        /// <summary>And the position kept all game, empty for somebody who switches.</summary>
+        public string[] Positions { get; private set; } = Array.Empty<string>();
+        /// <summary>And whose it is and nobody else's, in a league's game: the other team's manager. Empty for the rest.</summary>
+        public string[] KeptFor { get; private set; } = Array.Empty<string>();
+        /// <summary>
+        /// The league's game it is, on the computers its result comes from: the host's, and the other manager's if they play against each other.
+        /// </summary>
+        public LeagueGame? League { get; private set; }
+        /// <summary>Who has been in the game at some time: a place nobody has had yet hasn't been left by anybody.</summary>
+        private readonly HashSet<int> _been = new HashSet<int>();
+        public bool Was(int person) => _been.Contains(person);
+        /// <summary>More than two people are playing it now.</summary>
+        public bool Many => Match.Game is { } g && Enumerable.Range(0, g.People.Count).Count(i => !g.People[i].Absent) > 2;
+        /// <summary>Everybody who has joined has the game, and there's somebody besides the host. The computer plays in the places left.</summary>
+        public bool Ready => Hosting && Enumerable.Range(0, Names.Length).All(i => KeptFor[i] == "" || Names[i] != "") && Names.Where((n, i) => i != Me && n != "").Any() && Enumerable.Range(0, Names.Length).All(i => Names[i] == "" || Match.Here(i));
         public int Me { get; private set; }
         /// <summary>Why it can't be played any more, or null.</summary>
         public string? Trouble => _gone ?? Match.Trouble;
@@ -49,17 +64,20 @@ namespace HockeyGM.Game
         private OnlineRoom(LeagueAccount account, Door door) => (_account, _door) = (account, door);
 
         /// <summary>Open a room for this game. Its people are in the setup, whoever is here first.</summary>
-        public static async Task<OnlineRoom> Open(LeagueAccount account, MatchSetup setup)
+        /// <param name="league">The league's game it is, if it's one's.</param>
+        public static async Task<OnlineRoom> Open(LeagueAccount account, MatchSetup setup, LeagueGame? league = null)
         {
-            var room = new OnlineRoom(account, OnlineMatch.Open());
+            var room = new OnlineRoom(account, OnlineMatch.Open()) { League = league };
             try
             {
                 var at = await room.Addresses();
-                var r = await room.Ask("online.open", new JObject
+                var ask = new JObject
                 {
                     ["version"] = CoreInfo.Version, ["addresses"] = at,
-                    ["seats"] = new JArray(setup.People!.Select(p => new JObject { ["side"] = p.Side })),
-                });
+                    ["seats"] = new JArray(setup.People!.Select(p => p.Position is { } position ? new JObject { ["side"] = p.Side, ["position"] = position } : new JObject { ["side"] = p.Side })),
+                };
+                if (league is { Solo: false }) ask["league"] = new JObject { ["leagueId"] = league.LeagueId, ["gameId"] = league.GameId };
+                var r = await room.Ask("online.open", ask);
                 room.Match = new OnlineMatch(room._door, setup, 0, r["seats"]!.Select(s => Code((string)s["code"]!)).ToList());
                 room.Read(r);
                 return room;
@@ -91,6 +109,30 @@ namespace HockeyGM.Game
             {
                 room._door.Dispose();
                 throw;
+            }
+        }
+
+        private bool _moving;
+
+        /// <summary>
+        /// Take another free place before the game. To the host he's whoever sits there, so he starts again with that place's invitation: he
+        /// has left the old one, and is sent the game anew.
+        /// </summary>
+        public async Task Sit(int seat)
+        {
+            if (Hosting || _moving || seat == Me) return;
+            _moving = true;
+            try
+            {
+                var r = await Ask("online.sit", new JObject { ["room"] = Id, ["seat"] = seat });
+                Match.Leave();
+                var me = (int)r["seat"]!;
+                Match = new OnlineMatch(_door, Where(r["seats"]![0]!), Code((string)r["seats"]![me]!["code"]!));
+                Read(r);
+            }
+            finally
+            {
+                _moving = false;
             }
         }
 
@@ -151,6 +193,9 @@ namespace HockeyGM.Game
             var seats = r["seats"]!;
             Names = seats.Select(s => (bool)s["here"]! || (string?)s["name"] != null ? (string?)s["name"] ?? "" : "").ToArray();
             Sides = seats.Select(s => (string)s["side"]!).ToArray();
+            Positions = seats.Select(s => (string?)s["position"] ?? "").ToArray();
+            KeptFor = seats.Select(s => (string?)s["keptFor"] ?? "").ToArray();
+            if (League == null && r["league"] is JObject l) League = new LeagueGame { LeagueId = (string)l["leagueId"]!, GameId = (int)l["gameId"]!, LeagueName = (string)l["name"]! };
             if (!Hosting) return;
             var i = 0;
             foreach (var s in seats)
@@ -167,19 +212,31 @@ namespace HockeyGM.Game
         public void Update(float dt, bool playing)
         {
             if (!playing) Match.Listen(dt);
+            if (Match.Game is { } game && playing)
+                for (var i = 0; i < game.People.Count; i++) if (!game.People[i].Absent) _been.Add(i);
             var there = Names.Where((n, i) => i != Me && n != "").Any();
-            var reached = Hosting ? Enumerable.Range(0, Names.Length).All(Match.Here) : Match.Here(Me);
+            var reached = Hosting ? Ready : Match.Here(Me);
             _trying = there && !reached && !playing ? _trying + dt : 0;
             if (_asked is { IsCompleted: true } done)
             {
                 _asked = null;
-                if (!done.IsFaulted) Read(done.Result);
+                if (_moving || !done.IsFaulted && (int)done.Result["seat"]! != Me)
+                {
+                    // (Asked before he moved.)
+                }
+                else if (!done.IsFaulted) Read(done.Result);
                 else if (!reached && !playing && done.Exception!.GetBaseException() is LeagueException { Final: true } e) _gone = e.Message;
                 // (Once they've found each other the website isn't needed.)
             }
             if (_asked != null || (_next -= dt) > 0) return;
             _next = playing ? Seldom : Often;
             _asked = Ask("online.look", new JObject { ["room"] = Id });
+        }
+
+        /// <summary>The puck is dropped. A friends' league is told, so its game isn't called off any more.</summary>
+        public void Begin()
+        {
+            if (Hosting && League is { Solo: false } g) _ = Quietly(Ask("play.begin", new JObject { ["leagueId"] = g.LeagueId, ["gameId"] = g.GameId }));
         }
 
         /// <param name="keep">He may be back: his place in the room stays his. The host's room goes either way.</param>

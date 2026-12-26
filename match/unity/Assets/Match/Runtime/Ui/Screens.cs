@@ -291,22 +291,29 @@ namespace HockeyGM.Game
             if (room.Trouble is { } trouble && _app.Match is not { IsOver: true })
             {
                 Leave();
-                _app.Say(trouble + ".");
-                Draw(Page.Main);
+                if (Season != null) Season.Say(trouble + ".");
+                else
+                {
+                    _app.Say(trouble + ".");
+                    Draw(Page.Main);
+                }
                 return;
             }
             // (Somebody who has walked away in an intermission doesn't keep the others for good.)
             _between = playing && Open == Page.Intermission ? _between + dt : 0;
-            if (_between > 60) NextPeriod();
+            if (_between > (room.Many ? 30 : 60)) NextPeriod();
             if (playing) return;
             _online?.Update();
             if (!room.Match.Started) return;
+            room.Begin();
             _app.StartOnline(room);
             Close();
         }
 
         private void LeaveRoom()
         {
+            // A friends' league doesn't wait for a game that never started.
+            if (_room is { Hosting: true, League: { Solo: false } g } r && !r.Match.Started && _league is { } l && l.Id == g.LeagueId) Season?.Do(l.CallOff(g.GameId));
             // (Whoever joined and leaves half way keeps their place, to come back to it.)
             _room?.Leave(keep: _app.Online == _room && _app.Match is { IsOver: false });
             _room = null;
@@ -414,7 +421,7 @@ namespace HockeyGM.Game
             _update = null;
             _leagues = null;
             _online = null;
-            if (page is Page.Main && _app.Online == null) LeaveRoom(); // (backed out of it)
+            if (page is Page.Main or Page.Season or Page.League && _app.Online == null) LeaveRoom(); // (backed out of it)
             _root.Clear();
             _root.Show(page != Page.None);
             _root.EnableInClassList("side", page == Page.Main);
@@ -426,7 +433,7 @@ namespace HockeyGM.Game
                 case Page.Leagues: _leagues = new LeaguesScreen(Panel("LEAGUES", "panel wide"), _saves!, _closing, Enter, Back); break;
                 case Page.Season: _root.Add(Season!.Root); break;
                 case Page.Matchup: Matchup(); break;
-                case Page.League: _ = new LeagueScreen(Panel(Site.Here != null ? "LEAGUE GAME" : "FRIENDS' LEAGUES", "panel wide"), _app, _account, Back, Close, Site.Here != null ? null : OpenFriends, Enter); break;
+                case Page.League: _ = new LeagueScreen(Panel(Site.Here != null ? "LEAGUE GAME" : "FRIENDS' LEAGUES", "panel wide"), _app, _account, Back, Close, Site.Here != null ? null : OpenFriends, Enter, room => Lobby(() => OnlineRoom.Join(_account, room))); break;
                 case Page.Online:
                     OnlineScreen? asking = null;
                     asking = _online = new OnlineScreen(Panel("PLAY ONLINE", "panel wide online"), _account, _room, TeamCards, OnlineSetup, r =>
@@ -510,6 +517,7 @@ namespace HockeyGM.Game
         {
             _league = league;
             Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn };
+            if (_account.SignedIn && Site.Here == null) (Season.PlayTogether, Season.JoinRoom) = (PlayTogether, room => Lobby(() => OnlineRoom.Join(_account, room)));
             if (league is LocalLeague) (Season.CopySave, Season.DeleteSave) = (CopyLeague, DeleteLeague);
             _back.Clear();
             _back.Push(Page.Main);
@@ -536,6 +544,43 @@ namespace HockeyGM.Game
             _booking = null;
             _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague });
             Close();
+        }
+
+        /// <summary>Play it online: a room is opened for it, and the puck is dropped from there. The league that's on this computer lets anybody help its manager.</summary>
+        private Task PlayTogether(string json, List<Person> people)
+        {
+            if (_league is not { } league) return Task.CompletedTask;
+            var setup = ContractJson.ReadSetup(json);
+            var solo = league is LocalLeague;
+            if (solo)
+            {
+                people[0].Name = _account.Name;
+                setup.People = people;
+                _app.TuneUp(setup.Rules.Sliders);
+            }
+            return Lobby(() => OnlineRoom.Open(_account, setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = solo }));
+        }
+
+        /// <summary>Into a room for a league's game, from whichever page that was asked on.</summary>
+        private async Task Lobby(Func<Task<OnlineRoom>> find)
+        {
+            var (from, league) = (Open, _league);
+            OnlineRoom room;
+            try
+            {
+                room = await find();
+            }
+            catch (LeagueException e) when (from == Page.Season)
+            {
+                throw new InvalidOperationException(e.Message, e);
+            }
+            _room = room;
+            if (Open == from && _league == league)
+            {
+                _booking = null;
+                Go(Page.Online);
+            }
+            else LeaveRoom(); // (he has gone somewhere else meanwhile)
         }
 
         /// <summary>The game just played goes into the league that's open.</summary>
@@ -681,7 +726,7 @@ namespace HockeyGM.Game
         }
 
         /// <summary>The game somebody hosts, as it's been chosen: he's the first of its people.</summary>
-        private MatchSetup OnlineSetup(bool together)
+        private MatchSetup OnlineSetup()
         {
             var (mine, theirs) = (Math.Max(0, _teams.IndexOf(Prefs.Mine)), _teams.IndexOf(Prefs.Theirs));
             if (theirs < 0 || theirs == mine) theirs = (mine + 1) % _teams.All.Count;
@@ -689,7 +734,7 @@ namespace HockeyGM.Game
             var setup = _teams.Exhibition(home ? mine : theirs, home ? theirs : mine);
             var (here, there) = home ? ("home", "away") : ("away", "home");
             setup.ControlledSide = null;
-            setup.People = new List<Person> { new Person { Side = here, Name = _account.Name }, new Person { Side = together ? here : there } };
+            setup.People = OnlineScreen.People(here, there, _account.Name, Prefs.Mates, Prefs.Rivals, Prefs.Place);
             setup.Difficulty = Prefs.Level;
             _app.TuneUp(setup.Rules.Sliders);
             setup.Rules.PeriodSeconds = Prefs.Minutes * 60;
@@ -1061,7 +1106,7 @@ namespace HockeyGM.Game
             var m = _app.Match!;
             var p = Panel($"END OF THE {Hud.Period(m.Period - 1, false).ToUpperInvariant()}", "panel wide");
             Report.Build(p, m);
-            if (_app.Online != null) p.Text("The next period starts when you're both ready, or after a minute.", "dim wrap");
+            if (_app.Online != null) p.Text(_app.Online.Many ? "The next period starts when everybody's ready, or after half a minute." : "The next period starts when you're both ready, or after a minute.", "dim wrap");
             p.Box("foot").Press("Next period", NextPeriod, "button main first");
         }
 

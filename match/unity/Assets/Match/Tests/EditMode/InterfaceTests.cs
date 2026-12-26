@@ -600,7 +600,16 @@ namespace HockeyGM.Game.Tests
                 Assert.That(look, Is.Not.EqualTo(before));
                 editor.Undo();
                 Assert.That(editor.Look.Write(), Is.EqualTo(before));
+                // On the stick's tab only the stick is changed, and on the others only he is.
+                string Him() => editor.Look.Write().Split(';')[0];
+                var him = Him();
+                editor.Show(LookEditor.Tab.Stick);
                 editor.Randomize();
+                Assert.That((Him(), editor.Look.Write().Contains(";")), Is.EqualTo((him, true)));
+                var stick = editor.Look.Write().Split(';')[1];
+                editor.Show(LookEditor.Tab.Face);
+                editor.Randomize();
+                Assert.That((Him() == him, editor.Look.Write().Split(';')[1]), Is.EqualTo((false, stick)));
                 look = editor.Look.Write();
                 studio.Close();
                 var changed = team.Players.Single(p => p.Look != null);
@@ -611,7 +620,11 @@ namespace HockeyGM.Game.Tests
                 // His own again is no choice at all.
                 studio = new Studio(root = new VisualElement(), teams, "REG", null, () => { });
                 studio.Show(Studio.Tab.Players);
-                root.Q<LookEditor>().Reset();
+                editor = root.Q<LookEditor>();
+                editor.Reset();
+                Assert.That(editor.Look.Write(), Does.EndWith(";" + stick), "the stick is chosen for itself");
+                editor.Show(LookEditor.Tab.Stick);
+                editor.Reset();
                 studio.Close();
                 Assert.That(team.Players.All(p => p.Look == null));
             }

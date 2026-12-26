@@ -196,6 +196,109 @@ namespace HockeyGM.Match.Tests
             room.Finish();
         }
 
+        /// <summary>
+        /// Stage S14's check: three a side and one place nobody has taken, each keeping a position. One goes without a word, and the others
+        /// aren't kept waiting long; he comes back into it, somebody else comes late, and it ends the same for all of them.
+        /// </summary>
+        [Fact]
+        public void ThreeASideIsFinishedWithSomeoneGoingAndComingBack()
+        {
+            var setup = Setup(60, "home", "home", "home", "home", "away", "away", "away");
+            var places = new[] { "C", "LW", "RW", "LD", "C", "LW", "RW" };
+            for (var i = 0; i < places.Length; i++) setup.People![i].Position = places[i];
+            var room = new Room(setup, 0.04, 0.02, 0.02);
+            // The third guest's place is empty until later.
+            void Cut(int guest, bool cut) => room.Theirs[guest].Cut = room.Theirs[guest].Other.Cut = cut;
+            Cut(2, true);
+            room.Until(() => new[] { 1, 2, 4, 5, 6 }.All(room.Host.Here), false);
+            for (var i = 0; i < 600; i++) room.Frame();
+            Assert.Equal(-1, room.Host.Game.People[3].Controlled);
+            for (var i = 0; i < setup.People!.Count; i++)
+                if (room.Host.Game.People[i].Controlled is >= 0 and var man)
+                {
+                    var m = room.Host.Game.Match;
+                    Assert.Equal(places[i], m.Team(m.Players[man].Side).SlotOf(m.Players[man]).ToString());
+                }
+
+            Cut(4, true);
+            var waited = 0;
+            for (var i = 0; i < 600; i++)
+            {
+                room.Frame();
+                if (room.Host.Holding) waited++;
+            }
+            Assert.InRange(waited / 60.0, 1, Host.GoneFromMany);
+            Assert.False(room.Host.Here(5));
+            Cut(4, false);
+            Cut(2, false);
+            room.Until(() => room.Host.Here(5) && room.Host.Here(3), true);
+            Assert.Equal((0, 0), (Enumerable.Range(0, 7).Count(i => room.Host.Game.People[i].Absent), room.Guests.Count(g => g.Differs)));
+            room.Finish();
+        }
+
+        /// <summary>One person's pause doesn't keep five others for good. Two people wait for each other as long as it takes.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APauseEndsByItselfWhenThereAreMany(bool many)
+        {
+            var room = new Room(many ? Setup(60, "home", "home", "away") : Setup(60, "home", "away"), 0.02, 0, 0);
+            room.Gather();
+            for (var i = 0; i < 60; i++) room.Frame();
+            room.Guests[0].Pauses = true;
+            for (var i = 0; i < 60; i++) room.Frame(false);
+            Assert.Equal(1, room.Host.Pausing);
+            for (var i = 0; i < 60 * (Host.PauseOfMany + 1); i++) room.Frame(false);
+            Assert.Equal(many ? -1 : 1, room.Host.Pausing);
+        }
+
+        /// <summary>Before the game somebody takes another place: he comes the same way, with that place's invitation.</summary>
+        [Fact]
+        public void SomebodyCanMoveToAnotherPlace()
+        {
+            var room = new Room(Setup(20, "home", "home", "away"), 0.02, 0, 0);
+            room.Theirs[1].Cut = room.Theirs[1].Other.Cut = true;
+            room.Until(() => room.Host.Here(1), false);
+            room.Guests[0].Leave();
+            room.Guests[0] = new Guest(room.Theirs[0], Code + 2);
+            room.Until(() => room.Host.Here(2) && !room.Host.Here(1), false);
+            Assert.Equal(2, room.Guests[0].Person);
+        }
+
+        /// <summary>What the host's computer and connection have to do for nine others: read it with a detailed logger.</summary>
+        [Fact]
+        public void TenPeopleAreNotTooManyForOneHost()
+        {
+            var room = new Room(Setup(60, "home", "home", "home", "home", "home", "away", "away", "away", "away", "away"), 0.05, 0.02, 0.01);
+            room.Gather();
+            var before = room.Theirs.Sum(w => w.Other.Bytes + 28 * w.Other.Sent);
+            var host = new System.Diagnostics.Stopwatch();
+            const int seconds = 30;
+            var rng = new Rng(5);
+            for (var i = 0; i < seconds * 60; i++)
+            {
+                Wire.Now += CoreInfo.Dt;
+                host.Start();
+                room.Host.Listen(CoreInfo.Dt);
+                room.Host.Step(Hands(room.Host.Game, 0, rng));
+                host.Stop();
+                foreach (var g in room.Guests)
+                {
+                    g.Press(Hands(g.Game!, g.Person, rng));
+                    g.Update(CoreInfo.Dt, null);
+                }
+            }
+            // (With 28 bytes of address on every packet.)
+            var up = (room.Theirs.Sum(w => w.Other.Bytes + 28 * w.Other.Sent) - before) * 8 / 1e6 / seconds;
+            var tick = host.Elapsed.TotalMilliseconds / (seconds * 60);
+            _out.WriteLine($"ten people: {up:0.00} Mbit/s up from the host, {tick:0.00} ms of its time a tick");
+            Assert.InRange(up, 0.1, 5);
+            Assert.InRange(tick, 0, 8);
+        }
+
+        private readonly Xunit.Abstractions.ITestOutputHelper _out;
+        public OnlineTests(Xunit.Abstractions.ITestOutputHelper output) => _out = output;
+
         [Fact]
         public void RubbishAndStrangersAreIgnored()
         {

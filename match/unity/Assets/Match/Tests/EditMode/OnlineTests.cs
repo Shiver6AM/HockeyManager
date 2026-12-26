@@ -43,7 +43,7 @@ namespace HockeyGM.Game.Tests
             typeof(MatchApp).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(_app, null);
             _app.RecordTo = Path.Combine(_dir, "games");
             _ui = _root.AddComponent<GameUi>();
-            _ui.Build(_app, new VisualElement(), new LeagueAccount(Path.Combine(_dir, "account")));
+            _ui.Build(_app, new VisualElement(), new LeagueAccount(Path.Combine(_dir, "account")), new HockeyGM.Season.SaveFolder(Path.Combine(_dir, "leagues")));
             _ui.Screens.Go(Screens.Page.Main);
             _door = new Door();
         }
@@ -60,7 +60,16 @@ namespace HockeyGM.Game.Tests
             _site.Dispose();
             OnlineRoom.Tellers = _tellers;
             Prefs.ReadOnly = false;
-            if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+            // (A league left open is closed, which takes a moment.)
+            for (var n = 0; Directory.Exists(_dir); n++)
+                try
+                {
+                    Directory.Delete(_dir, true);
+                }
+                catch (Exception e) when (n < 50 && e is IOException or UnauthorizedAccessException)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
         }
 
         private Button Find(string name) => _ui.Root.Query<Button>().ToList().Find(b => b.name == name || b.text == name);
@@ -96,8 +105,8 @@ namespace HockeyGM.Game.Tests
         }
 
         private string At(Door d) => $"\"127.0.0.1:{d.Port}\"";
-        private static string Seat(string side, string name, string code, string at) =>
-            $"{{\"side\":\"{side}\",\"position\":null,\"name\":{(name == "" ? "null" : $"\"{name}\"")},\"here\":{(name == "" ? "false" : "true")},\"code\":\"{code}\",\"addresses\":[{at}]}}";
+        private static string Seat(string side, string name, string code, string at, string kept = "", string place = "") =>
+            $"{{\"side\":\"{side}\",\"position\":{(place == "" ? "null" : $"\"{place}\"")},\"keptFor\":{(kept == "" ? "null" : $"\"{kept}\"")},\"name\":{(name == "" ? "null" : $"\"{name}\"")},\"here\":{(name == "" ? "false" : "true")},\"code\":\"{code}\",\"addresses\":[{at}]}}";
         private static string Room(int seat, params string[] seats) => $"{{\"room\":\"QWERTY\",\"seat\":{seat},\"seats\":[{string.Join(",", seats)}]}}";
 
         private IEnumerator SignedIn()
@@ -145,6 +154,125 @@ namespace HockeyGM.Game.Tests
             lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
         }
 
+        /// <summary>
+        /// Stage S15: the league on this computer has its game played with a friend on the same team. Leaving before the end changes nothing, and
+        /// what comes of it is the league's.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ASoloLeaguesGameIsPlayedWithAFriend()
+        {
+            yield return SignedIn();
+            Press(Find("Back"));
+            Press(Find("Leagues"));
+            yield return Until(() => Find("New league") != null, "the list");
+            Press(Find("New league"));
+            Press(Find("Make the league"));
+            yield return Until(() => Find("pick HAL") != null, "teams to choose from");
+            Press(Find("pick HAL"));
+            yield return Until(() => Find("Manage this team") != null, "the team's page");
+            Press(Find("Manage this team"));
+            yield return Until(() => Find("Play it") != null || Find("Sim 1 day") is { enabledSelf: true }, "the home page");
+            for (var i = 0; i < 10 && Find("Play it") == null; i++)
+            {
+                var day = _ui.Screens.Season.Overview.Day;
+                Press(Find("Sim 1 day"));
+                yield return Until(() => _ui.Screens.Season.Overview.Day > day && _ui.Screens.Season.League.Progress is not { Running: true } && _ui.Screens.Season.Page.Has, "a day");
+                for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+            }
+            Press(Find("Play it"));
+            yield return Until(() => Find("Drop the puck") != null, "who plays");
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text == "Against"), Is.False, "nobody else has a team here");
+            Press(Find("2 people"));
+            string mine = null;
+            yield return Until(() => Find("Open a room") != null, "the way to a room");
+            mine = Words("tonight-when").Contains("at home") ? "home" : "away";
+            _site.Data("online.open", Room(0, Seat(mine, "Pat", "00000000000000a1", ""), Seat(mine, "", "00000000000000b2", "")));
+            _site.Data("online.look", Room(0, Seat(mine, "Pat", "00000000000000a1", ""), Seat(mine, "Sam", "00000000000000b2", At(_door))));
+            Press(Find("Open a room"));
+            yield return Until(() => Words("online-code") == "QWERTY", "the room");
+            lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What.StartsWith("play.") && a.What != "play.link"), Is.False, "the website has nothing to do with this league");
+            var room = (OnlineRoom)typeof(Screens).GetField("_room", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
+            _friend = new OnlineMatch(_door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xb2);
+            yield return Until(() => Find("Drop the puck") is { enabledSelf: true }, "Sam");
+            Press(Find("Drop the puck"));
+            yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 60 && _friend.Started, "the game");
+            var setup = _app.Match.Setup;
+            Assert.That((_app.League.Solo, setup.ControlledSide, setup.People.Count, setup.People[0].Name), Is.EqualTo((true, mine, 2, "Pat")));
+            Assert.That(_friend.Game.Match.Setup.Seed, Is.EqualTo(setup.Seed));
+            _ui.Screens.Leave();
+            Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Season));
+            yield return Until(() => Find("Play it") != null, "the same game again");
+
+            // What the two of them make of it counts as the manager's own. (Here the rest is played by the computer.)
+            var end = new HockeyGM.Match.Sim.Match(setup, MatchOptions.Default);
+            var (ai, input) = (new HockeyGM.Match.AI.TeamAI(end), new TickInput());
+            for (var t = 0; t < 400000 && !end.IsOver; t++)
+            {
+                ai.Produce(end, input);
+                end.Step(input);
+            }
+            Assert.That(end.IsOver);
+            var result = ResultBuilder.Build(end);
+            _ui.Screens.Book(result);
+            var home = _ui.Screens.Season.League.Home();
+            yield return Until(() => home.IsCompleted, "the league to have it");
+            Assert.That((home.Result.Own.Done, home.Result.Own.HomeScore), Is.EqualTo((true, (double)result.HomeScore)));
+        }
+
+        /// <summary>And in a friends' league the other manager is waiting in a room to play you: one press, and your computer sends the result too.</summary>
+        [UnityTest]
+        public IEnumerator TheOtherManagersInvitationIsOnePress()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            var game = league.Schedule.First(g => g.Day == league.Day);
+            league.Teams[game.Away].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams[game.Home].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            string About(int version, string next) => $"\"about\":{{\"version\":{version},\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,\"ready\":false,"
+                + $"\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{{\"name\":\"Sam\",\"teamId\":\"{game.Away}\",\"ready\":false,\"me\":false}},{{\"name\":\"Pat\",\"teamId\":\"{game.Home}\",\"ready\":false,\"me\":true}}],"
+                + $"\"playing\":[],\"next\":{{\"gameId\":{game.Id},\"rival\":\"Sam\",{next}}},\"job\":null}}";
+            var text = Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league));
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F1\"}");
+            _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{text}}},{About(1, "\"state\":\"invited\",\"why\":\"Sam wants to play this one against you, online\",\"online\":false,\"room\":\"QWERTY\"")}}}");
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = "ABC";
+            Press(Find("Join"));
+            yield return Until(() => Find("Join Sam") != null, "the invitation");
+            StringAssert.Contains("Sam wants to play this one", Words("own-words"));
+
+            var setup = Teams.Load().Exhibition(0, 1);
+            setup.ControlledSide = null;
+            setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new() { Side = "away", Name = "Sam" }, new() { Side = "home" } };
+            _friend = new OnlineMatch(_door, setup, 0, new ulong[] { 1, 0xb2 });
+            var there = Room(1, Seat("away", "Sam", "00000000000000a1", At(_door)), Seat("home", "Pat", "00000000000000b2", "", "Pat")).Replace("\"seat\":1", $"\"seat\":1,\"league\":{{\"leagueId\":\"F1\",\"gameId\":{game.Id},\"name\":\"Thursday\"}}");
+            _site.Data("online.join", there);
+            _site.Data("online.look", there);
+            Press(Find("Join Sam"));
+            yield return Until(() => _friend.Here(1) && Words("online-state").Contains("Connected"), "getting in");
+            _friend.Start();
+            yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 30, "the game");
+            Assert.That((_app.League.LeagueId, (double)_app.League.GameId, _app.League.Solo, _app.You), Is.EqualTo(("F1", game.Id, false, Side.Home)));
+            _friend.Leave();
+            yield return Until(() => _ui.Screens.Open == Screens.Page.Season, "back in the league when Sam goes");
+
+            // It has been played, and Sam's result came first.
+            _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":null,\"text\":{{}},{About(1, "\"state\":\"agree\",\"why\":\"Played. Sam's result is 3-2 for you\",\"online\":false,\"room\":null")}}}");
+            _site.Data("play.answer", "{\"ok\":true}");
+            _site.Data("play.release", "{\"ok\":true}");
+            Press(Find("Not this time") ?? Find("That's right"));
+            yield return Until(() => Find("That's right") != null, "the result");
+            StringAssert.Contains("3-2 for you", Words("own-words"));
+            Press(Find("That's right"));
+            yield return Until(() => _site.Asked.Any(a => a.What == "play.answer"), "the answer");
+            lock (_site.Asked) StringAssert.Contains("\"agreed\":true", _site.Asked.Last(a => a.What == "play.answer").Body);
+        }
+
         [UnityTest]
         public IEnumerator ARoomIsOpenedAndTheGamePlayedWithAFriend()
         {
@@ -154,7 +282,8 @@ namespace HockeyGM.Game.Tests
             Press(Find("Open a room"));
             yield return Until(() => Words("online-code") == "QWERTY", "the room");
             Assert.That(Find("Drop the puck").enabledSelf, Is.False, "nobody to play yet");
-            StringAssert.Contains("Waiting for them", Words("online-state"));
+            StringAssert.Contains("Free", Words("online-state"));
+            StringAssert.Contains("The computer", Words("league-game"));
 
             // Sam joins.
             _site.Data("online.look", Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", "Sam", "00000000000000b2", At(_door))));
@@ -190,21 +319,34 @@ namespace HockeyGM.Game.Tests
             var setup = Teams.Load().Exhibition(0, 1);
             setup.ControlledSide = null;
             setup.Rules.PeriodSeconds = 60;
-            setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new() { Side = "home" }, new() { Side = "home" } };
-            _friend = new OnlineMatch(_door, setup, 0, new ulong[] { 1, 0xb2 });
+            setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new() { Side = "home" }, new() { Side = "home" }, new() { Side = "away" }, new() { Side = "away" } };
+            _friend = new OnlineMatch(_door, setup, 0, new ulong[] { 1, 0xb2, 0xc3, 0xd4 });
             yield return SignedIn();
             _site.No("online.join", 400, "There's no game with that code. It may have ended.");
             _ui.Root.Q<TextField>("room").value = "abcdef";
             Press(Find("Join"));
             yield return Until(() => Words("league-note").Contains("no game with that code"), "the refusal");
 
-            var there = Room(1, Seat("home", "Sam", "00000000000000a1", At(_door)), Seat("home", "Pat", "00000000000000b2", ""));
+            var host = Seat("home", "Sam", "00000000000000a1", At(_door));
+            var there = Room(1, host, Seat("home", "Pat", "00000000000000b2", ""), Seat("away", "", "", ""), Seat("away", "", "", "", "Lou"));
             _site.Data("online.join", there);
             _site.Data("online.look", there);
             _ui.Root.Q<TextField>("room").value = "qwe-rty";
             Press(Find("Join"));
             yield return Until(() => _friend.Here(1) && Words("online-state").Contains("Connected"), "getting in");
-            StringAssert.Contains("both on the same team", Words("dim"));
+            Assert.That(Words("league-game"), Is.EqualTo("Sam\nPat (you)\nThe computer\nLou"));
+
+            // Another place is free: he takes it, and is somebody else to the host. The one kept for Lou he can't have.
+            Assert.That((Find("Take 2") != null, Find("Take 3")), Is.EqualTo((true, (Button)null)));
+            var moved = Room(2, host, Seat("home", "", "", ""), Seat("away", "Pat", "00000000000000c3", ""), Seat("away", "", "", "", "Lou"));
+            _site.Data("online.sit", moved);
+            _site.Data("online.look", moved);
+            Press(Find("Take 2"));
+            yield return Until(() => _friend.Here(2) && !_friend.Here(1) && Words("online-state").Contains("Connected"), "the other place");
+            _site.Data("online.sit", there);
+            _site.Data("online.look", there);
+            Press(Find("Take 1"));
+            yield return Until(() => _friend.Here(1) && !_friend.Here(2) && Words("online-state").Contains("Connected"), "the first place again");
             _friend.Start();
             yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 120, "the game");
             Assert.That((_app.You, _app.Person.Side), Is.EqualTo((Side.Home, Side.Home)));

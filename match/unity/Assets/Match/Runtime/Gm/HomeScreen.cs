@@ -102,19 +102,43 @@ namespace HockeyGM.Game.Gm
             string Goalie(SideInfo side) => side.Goalie is not { } p ? "–" : p.GoalieStats?.SavePct is double pct ? $"{p.LastName}, {Words.Pct(pct)}" : p.LastName;
             Row("In goal", Goalie(Data.Us), Goalie(Data.Them!));
             var own = Data.Own;
-            var plays = own is { Why: null } && Frame.PlayGame != null;
             if (own is { Done: true })
             {
                 var how = own.Shootout ? ", in a shootout" : own.Overtime ? ", in overtime" : "";
                 var (ours, theirs) = own.Home ? (own.HomeScore, own.AwayScore) : (own.AwayScore, own.HomeScore);
                 page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "own-words");
             }
-            if (plays) page.Press("Play it", () => Frame.Go(new PlayScreen()), "solid tall first");
+            var plays = Ice(page, "Play it", "solid tall first", "solid tall quiet");
             var (words, on) = Frame.Onward(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)));
             page.Press(words, on, plays ? "solid tall quiet" : "solid tall first");
             var two = page.Box("team-pair");
             if (Frame.Overview!.Friends == null) two.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
             two.Press("Back to the room", Out, "solid tall quiet");
+        }
+
+        /// <summary>What can be done about the team's own game on the ice: play it, or answer the other manager about it. False if there's nothing.</summary>
+        private bool Ice(VisualElement page, string play, string main, string quiet)
+        {
+            if (Data.Own is not { Done: false } own || Frame.PlayGame == null) return false;
+            switch (own.State)
+            {
+                case "invited":
+                    page.Text($"{own.Why}.", "own-words");
+                    if (own.Room is { } room && Frame.JoinRoom is { } join) page.Press($"Join {own.Rival}", () => Frame.Do(join(room)), main);
+                    page.Press("Not this time", () => Frame.Do(Frame.League.GiveToSim(own.Id)), quiet);
+                    return true;
+                case "agree":
+                    page.Text($"{own.Why}.", "own-words");
+                    page.Press("That's right", () => Frame.Do(Frame.League.Answer(own.Id, true)), main);
+                    page.Press("It isn't", () => Frame.Sure("Give it to the sim?", "The game you played doesn't count then, for either of you.", "Give it to the sim", () => Frame.Do(Frame.League.Answer(own.Id, false))), quiet);
+                    return true;
+                case "waiting":
+                    page.Text($"{own.Why}.", "own-words");
+                    return false;
+            }
+            if (own.Why != null && !(own.Online && Frame.PlayTogether != null)) return false;
+            page.Press(play, () => Frame.Go(new PlayScreen()), main);
+            return true;
         }
 
         // ------------------------------------------------------------------ any other day
@@ -332,7 +356,9 @@ namespace HockeyGM.Game.Gm
             {
                 top.Text(o.StageLabel, "home-when");
                 Club(page, them, Standing(series));
-                if (!on && Frame.PlayGame != null && Data.Own is { Why: null }) page.Press("Play tonight's game", () => Frame.Go(new PlayScreen()), "solid");
+                if (!on && Ice(page, "Play tonight's game", "solid", "solid"))
+                {
+                }
                 else if (Data.Own is { Done: true }) page.Text("You've played tonight's game. It counts once the day is finished.", "home-words");
             }
             else if (o.Phase == "offseason")

@@ -60,6 +60,10 @@ namespace HockeyGM.Game.Gm
         internal Action? CopySave, DeleteSave;
         /// <summary>Start the match for the team's own game, from its MatchSetup. Whoever opened the league does that. Null where there's no ice.</summary>
         internal Action<string>? PlayGame;
+        /// <summary>The same with friends, or against the other manager, on their own computers: a room is opened for it. Null for whoever isn't signed in to the website.</summary>
+        internal Func<string, List<HockeyGM.Match.Contract.Person>, Task>? PlayTogether;
+        /// <summary>Into the room the other manager has opened for it.</summary>
+        internal Func<string, Task>? JoinRoom;
         private readonly List<LeaguePage> _back = new List<LeaguePage>();
         private readonly List<(Task Task, Action? Then)> _doing = new List<(Task, Action?)>();
         private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _side, _strip, _fill, _foot, _hints, _over, _tip;

@@ -95,12 +95,14 @@ namespace HockeyGM.Game
         private readonly VisualElement _panel;
         private readonly Func<string, Task<ILeague>>? _open;
         private readonly Action<ILeague> _enter;
+        private readonly Func<string, Task> _join;
 
         /// <param name="open">Opens a league by its id. Null where they can't be.</param>
         /// <param name="enter">Goes into one that's open.</param>
-        public LeagueScreen(VisualElement panel, MatchApp app, LeagueAccount account, Action back, Action playing, Func<string, Task<ILeague>>? open, Action<ILeague> enter) : base(panel, account)
+        /// <param name="join">Goes into the room another manager has opened to play you.</param>
+        public LeagueScreen(VisualElement panel, MatchApp app, LeagueAccount account, Action back, Action playing, Func<string, Task<ILeague>>? open, Action<ILeague> enter, Func<string, Task> join) : base(panel, account)
         {
-            (_app, _back, _playing, _open, _enter) = (app, back, playing, open, enter);
+            (_app, _back, _playing, _open, _enter, _join) = (app, back, playing, open, enter, join);
             _panel = panel;
             Draw();
             if (Account.SignedIn) Refresh();
@@ -184,6 +186,14 @@ namespace HockeyGM.Game
             if (row.State != "ready" && !again)
             {
                 words.Text(row.Why, "dim wrap");
+                if (row.State == "invited" && row.Room != "" && _open != null) card.Press($"Join {row.Rival}", () => Busy("Looking for the game...", () => _join(row.Room)), "button");
+                if (row.State == "agree")
+                    foreach (var (says, agreed) in new[] { ("That's right", true), ("Give it to the sim", false) })
+                        card.Press(says, () => Busy("Telling the league...", async () =>
+                        {
+                            await Account.Answer(row, agreed);
+                            await List();
+                        }), "button");
                 Opens();
                 return;
             }

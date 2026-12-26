@@ -39,8 +39,10 @@ namespace HockeyGM.Game
         public string Opponent = "";
         public bool Home;
         public int GameId = -1;
-        /// <summary>ready, playing, played, taken, late, given-up or no.</summary>
+        /// <summary>ready, playing, played, taken, late, given-up or no; or against another manager invited, agree or waiting.</summary>
         public string State = "";
+        /// <summary>The room that manager is waiting in, or empty; and their name.</summary>
+        public string Room = "", Rival = "";
         public string Why = "";
         public string MinDifficulty = "rookie", Difficulty = "";
         public int MinMinutes = 5;
@@ -456,6 +458,7 @@ namespace HockeyGM.Game
             row.State = (string)n["state"]!;
             row.Why = (string?)n["why"] ?? "";
             row.Difficulty = (string?)n["difficulty"] ?? "";
+            (row.Room, row.Rival) = ((string?)n["room"] ?? "", (string?)n["rival"] ?? "");
             if (n["deadline"]?.Type == JTokenType.String)
                 row.Deadline = DateTime.Parse((string)n["deadline"]!, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
@@ -475,6 +478,9 @@ namespace HockeyGM.Game
             }, true).ConfigureAwait(Here);
             return ContractJson.ReadSetup(r["setup"]!.ToString(Formatting.None));
         }
+
+        /// <summary>To the other manager's result: it's right, or the sim should play the game.</summary>
+        public Task Answer(LeagueRow row, bool agreed) => Call("play.answer", new JObject { ["leagueId"] = row.LeagueId, ["gameId"] = row.GameId, ["agreed"] = agreed }, true);
 
         // ------------------------------------------------------------------ results
 
@@ -548,10 +554,10 @@ namespace HockeyGM.Game
                 Tell("Sending the result to the league...");
                 try
                 {
-                    await Call("play.submit", (JObject)kept["send"]!, true).ConfigureAwait(Here);
+                    var answer = await Call("play.submit", (JObject)kept["send"]!, true).ConfigureAwait(Here);
                     File.Delete(file);
                     Site.Save();
-                    Tell($"{league} has the result. It counts when the league sims this day.");
+                    Tell((bool?)answer["waiting"] == true ? $"{league} has your result. It counts once the other manager's computer has sent the same one." : $"{league} has the result. It counts when the league sims this day.");
                 }
                 catch (LeagueException e) when (e.Final)
                 {

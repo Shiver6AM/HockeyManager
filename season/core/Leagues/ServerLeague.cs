@@ -329,7 +329,12 @@ namespace HockeyGM.Season
         public override Task<HomePage> Home() => Read(league =>
         {
             var page = HomePage.Of(league, Mine(league));
-            if (page.Own is { } own && _about["next"] is Dictionary<string, object?> next && N(next, "gameId") == own.Id) own.Why = S(next, "state") is "ready" or "playing" ? null : S(next, "why") ?? own.Why;
+            if (page.Own is { } own && _about["next"] is Dictionary<string, object?> next && N(next, "gameId") == own.Id)
+            {
+                own.State = S(next, "state") ?? "no";
+                own.Why = own.State is "ready" or "playing" ? null : S(next, "why") ?? own.Why;
+                (own.Rival, own.Online, own.Room) = (S(next, "rival"), own.State == "playing" || B(next, "online"), S(next, "room"));
+            }
             return page;
         });
 

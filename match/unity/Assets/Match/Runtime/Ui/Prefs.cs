@@ -33,8 +33,10 @@ namespace HockeyGM.Game
         public static string Theirs { get => PlayerPrefs.GetString("theirs", "MIL"); set => Text("theirs", value); }
         public static string Level { get => PlayerPrefs.GetString("level", "pro"); set => Text("level", value); }
         public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
-        /// <summary>Online, on the same team rather than against each other.</summary>
-        public static bool Together { get => Get("together", 0, 1) == 1; set => Set("together", value ? 1 : 0); }
+        /// <summary>Online: people on your team, yourself too, and on the other one; and the position you keep when everybody keeps one.</summary>
+        public static int Mates { get => Mathf.Max(1, Get("mates", 1, 5)); set => Set("mates", value); }
+        public static int Rivals { get => Get("rivals", 1, 5); set => Set("rivals", value); }
+        public static string Place { get => PlayerPrefs.GetString("place", "C"); set => Text("place", value); }
         public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
 
         public static readonly string[] VolumeNames = { "Off", "Low", "Medium", "High" };

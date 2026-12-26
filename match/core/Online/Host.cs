@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using HockeyGM.Match.Contract;
 
@@ -17,6 +18,12 @@ namespace HockeyGM.Match.Online
         private const int Patience = 120, MostWaiting = 6;
         /// <summary>Silent for this long (seconds) he's having trouble, and the game waits. After the second it goes on with the AI in his place.</summary>
         public const double Quiet = 1, Gone = 15;
+        /// <summary>With more than two playing, one of them isn't waited for as long: he comes back into a game that has gone on.</summary>
+        public const double GoneFromMany = 4;
+        private double Patient => Many ? GoneFromMany : Gone;
+        /// <summary>And a pause of one of them is over after this long, or somebody who's off making tea keeps everybody waiting.</summary>
+        public const double PauseOfMany = 45;
+        private bool Many => _seats.Count(s => !s.Absent) > 2;
         /// <summary>Pieces of the setup sent at a time, and how many ticks someone catching up is sent in one packet's worth of time.</summary>
         private const int PiecesAtOnce = 6, PacketsAtOnce = 4;
         internal const int PieceSize = 1000;
@@ -41,8 +48,9 @@ namespace HockeyGM.Match.Online
             /// <summary>The fewest of his that were left waiting lately, over how many ticks, and since when he was last late.</summary>
             public int Spare = int.MaxValue, Over, SinceLate;
             public bool Told;
-            /// <summary>He has asked for the game to stand still.</summary>
+            /// <summary>He has asked for the game to stand still, and for how long (seconds) it has.</summary>
             public bool Pauses;
+            public double Paused;
             public bool Absent = true;
         }
 
@@ -93,6 +101,7 @@ namespace HockeyGM.Match.Online
                 var s = _seats[i];
                 if (i == _mine || !(Reader.Open(packet, s.Code, out _) is Kind.Hello or Kind.Pads)) continue;
                 s.Link = link;
+                s.Ways.Remove(link);
                 s.Ways.Add(link);
                 if (s.Ways.Count > 12) s.Ways.RemoveAt(0);
                 try
@@ -127,7 +136,7 @@ namespace HockeyGM.Match.Online
         {
             get
             {
-                for (var i = 0; i < _seats.Length; i++) if (_seats[i].Here && _seats[i].Pauses) return i;
+                for (var i = 0; i < _seats.Length; i++) if (_seats[i].Here && _seats[i].Pauses && !(Many && _seats[i].Paused > PauseOfMany)) return i;
                 return -1;
             }
         }
@@ -150,17 +159,24 @@ namespace HockeyGM.Match.Online
                 var s = _seats[i];
                 if (s.Link == null) continue;
                 s.Silent += dt;
-                foreach (var way in s.Ways)
+                s.Paused = s.Pauses ? s.Paused + dt : 0;
+                foreach (var way in s.Ways.ToArray())
                     for (var n = 0; n < 200 && way.Receive() is byte[] packet; n++)
                         try
                         {
-                            if (Reader.Open(packet, s.Code, out _) != null) s.Link = way;
+                            if (Reader.Open(packet, s.Code, out _) == null)
+                            {
+                                // Somebody who has moved to another place still comes the same way.
+                                Knock(packet, way);
+                                continue;
+                            }
+                            s.Link = way;
                             Hear(i, s, packet);
                         }
                         catch (BadPacket)
                         {
                         }
-                if (s.Here && s.Silent > Gone) Leave(s);
+                if (s.Here && s.Silent > Patient) Leave(s);
                 if (s.Here && !s.Told) Tell(s);
                 s.Told = false;
             }

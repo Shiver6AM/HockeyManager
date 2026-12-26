@@ -7,7 +7,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - Playing your own league games in 3D (`Gm/PlayScreen.cs`, `season/core/Leagues/LocalLeague.Play.cs`).
 - Several people on one team, on one computer (`View/PeopleControl.cs`): the core only, no screens yet.
-- Online play for two, hosted by a player's computer (`match/core/Online`, rooms in `packages/server/src/rooms.ts`, "Play online" on the main menu). The live website has no
+- Online play, hosted by a player's computer (`match/core/Online`, rooms in `packages/server/src/rooms.ts`, "Play online" on the main menu). The live website has no
   rooms until this is merged.
 - Crash logs and the update check.
 - League screens laid out like the website. Rules in `docs/ui-parity/README.md`, an inventory for each group beside it.
@@ -57,6 +57,10 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - The animation pass (core 0.36.0): skating more upright, shots, goalies who push off and turn on their edges, twenty saves by where the puck comes, celebrations. **The animation studio** in the main menu moves and
   turns every joint in shots, passes, skating and saves, and new saves are made in it (`match/README.md`, "The animation studio").
 
+- Sticks are customized in the look editor's "Stick" tab: colours, blade tape, grip and print (`Look.StickPart`, `PlayerModel.DressStick`). What isn't chosen stays the team's.
+- Online with up to five a side (S14), and league games that count (S15): "Online" in `match/README.md`. A result between two managers counts once both computers have sent the
+  same one; silence by the deadline is a yes, and a no gives the game to the sim. That was my choice, for the owner to confirm.
+
 ## Known faults
 
 - None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
@@ -64,7 +68,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
-- Customizing sticks, when the owner asks. They were remade on 26 December (`match/art/build_sticks.py`): shaft, print, blade, tape and grip are separate materials.
+- The first online game between two houses, and with more people. It needs the website on this branch, so it waits for the merge to `main`.
 
 ## Know before changing it
 

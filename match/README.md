@@ -1014,8 +1014,8 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
   Each piece of gear is its own material slot (jersey, pants, socks, gloves, helmet, pads, mask and so on), so
   uniforms can colour them one by one, and the sweater's UVs are laid out for patterns, crests and numbers.
 - **Sticks.** `art/build_sticks.py`, run the same way. The wide faces of the shaft are in line with the blade, and the shaft, the print, the
-  blade, its tape and the grip are five materials, so each can be somebody's choice later. For now the team's two stick colours are used for
-  all of them (`TeamKit.Dress`).
+  blade, its tape and the grip are five materials. Tape and print are pieces of their own, shown or hidden by what he chose in the look editor's
+  "Stick" tab (`Look.StickPart`, `PlayerModel.DressStick`). It's written after a ";" in his look, and what he leaves alone is the team's.
 - **Motion** is computed, not recorded: `SkaterMotion` poses the bones every frame from what the core says, so it
   can't disagree with the game. The reasons behind each motion are in
   [docs/hockey-motion-notes.md](../docs/hockey-motion-notes.md).
@@ -1142,9 +1142,9 @@ in, pads and the camera are S12's.
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
 
-## Online (stage S13)
+## Online (stages S13 to S15)
 
-`core/Online` is two to ten people playing one match from different computers. The screens are for two so far: "Play online" on the main menu. It's tested over a pretend
+`core/Online` is two to ten people playing one match from different computers, up to five a side: "Play online" on the main menu. It's tested over a pretend
 connection and between two programs on one computer (`core.tests/OnlineTests.cs`, `Tests/EditMode/OnlineTests.cs`), not yet between two houses.
 
 - **On screen:** `OnlineRoom` finds this computer's addresses, opens or joins the room on the website and asks who's there; `OnlineScreen` shows it. `OnlineMatch` is one face
@@ -1157,6 +1157,14 @@ connection and between two programs on one computer (`core.tests/OnlineTests.cs`
 - **What you do happens at once.** A `Guest` keeps two games: `Game` has only what the host has said, and `Shown`, which is drawn, is that one played on through his own
   controls that haven't got there yet, with everybody else going on as they were. Sixty times a second `Shown` is made again from `Game`, and where the guess
   was wrong the drawing is eased over. Shots, passes and pokes are in it, not only skating. Copying a match takes about 0.015 ms and a tick 0.02 ms (.NET 8 on a 2.1 GHz server).
+- **More than two (S14):** the host says how many people are on each team, and the others take a place in the lobby (`OnlineRoom.Sit`; to the host whoever moves is a
+  new guest with that place's code). From three people on a team each keeps a position; fewer go from man to man. The computer has the empty places. With more than two
+  playing nobody waits long for one of them: 4 seconds for a lost connection, 45 for a pause, half a minute between periods. `core.tests/OnlineTests.cs` plays three a side to
+  the end with somebody going, coming back and coming late. Ten people cost the host 2.8 Mbit/s of upload and next to no time.
+- **A league's own game (S15)** is played this way from its page in GM mode (`Gm/PlayScreen.cs`): with friends on your team, in a solo league too, or in a friends' league
+  against the other team's manager, whose home page then has "Join". The website keeps that manager's place (`Seat.kept`) and tells only the two of them which game it is, so
+  only their computers send the result (`OnlineRoom.League`). Against each other it counts once both have sent the same one. If only one arrives the other manager is asked;
+  no answer by the deadline is a yes, and a no gives the game to the sim. Until the puck is dropped either can call it off (`server/src/play.ts`, `phase55.test.ts`).
 - **After adding a field to anything a match keeps**, run `npm run match -- copies match/core/Online/Copies.g.cs`. A test fails until then.
 - **`Host`** plays everyone's controls as they come and sends each tick at once. It keeps every tick, so whoever comes late or comes back is sent them all and plays
   through to now. If someone goes quiet the game can hold (`Holding`), and after 15 seconds the AI plays for him until he's back.
@@ -1177,7 +1185,7 @@ The trial with made-up lag, a scripted person on each side:
 - **What's left of the lag** is in the others: what they do shows late by about the time in the table, and somebody who turns suddenly is eased over. A poke that was there
   on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
 - **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
-- **Still to do:** the first match between two houses. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.
+- **Still to do:** the first match between two houses, and one between more. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.
 
 ### Goalies with the puck, dump-ins, and your own physics (core 0.34.0)
 

@@ -334,6 +334,8 @@ namespace HockeyGM.Season
 
         /// <summary>A game that's left half way holds nothing up.</summary>
         public Task GiveToSim(double gameId) => Task.CompletedTask;
+        public Task CallOff(double gameId) => Task.CompletedTask;
+        public Task Answer(double gameId, bool agreed) => Task.CompletedTask;
 
         public string? Trouble => SaveProblem is { } why ? $"The league isn't being saved: {why}" : null;
 

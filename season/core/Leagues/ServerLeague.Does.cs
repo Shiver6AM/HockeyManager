@@ -274,10 +274,14 @@ namespace HockeyGM.Season
         public Task<WatchedGame> Watch(double gameId) => Task.FromException<WatchedGame>(No("In a friends' league, games are watched together on the website"));
 
         /// <summary>From here the league waits for the result, for as long as its rules say.</summary>
-        public async Task<string> PlayOwnGame(string level, double minutes)
+        public async Task<string> PlayOwnGame(string level, double minutes, IReadOnlyList<Chair>? people = null)
         {
             var id = await Read(league => (PlayedGames.Next(league, Ours(league)) ?? throw No("Your team has no game to play")).Id).ConfigureAwait(false);
-            var r = new JsReader(await Do("play.open", i => i.Add("gameId", id).Add("difficulty", level).Add("minutes", minutes).Add("version", _match)).ConfigureAwait(false));
+            var r = new JsReader(await Do("play.open", i =>
+            {
+                i.Add("gameId", id).Add("difficulty", level).Add("minutes", minutes).Add("version", _match);
+                return people == null ? i : i.Add("people", w => Chair.Write(w, people));
+            }).ConfigureAwait(false));
             r.BeginObject();
             while (r.NextKey() is string key)
                 if (key == "setup") return r.Raw();
@@ -292,6 +296,8 @@ namespace HockeyGM.Season
         }
 
         public Task GiveToSim(double gameId) => Do("play.release", i => i.Add("gameId", gameId));
+        public Task CallOff(double gameId) => Do("play.release", i => i.Add("gameId", gameId).Add("unstarted", true));
+        public Task Answer(double gameId, bool agreed) => Do("play.answer", i => i.Add("gameId", gameId).Add("agreed", agreed));
 
         // ---- Moving it on ----
 

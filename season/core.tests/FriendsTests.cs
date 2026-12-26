@@ -20,7 +20,8 @@ public sealed class FriendsTests : IDisposable
         public readonly Dictionary<string, string> Answers = new();
         public readonly List<string> Boxes = new();
         public int Version = 1, Sent;
-        public string? No, About = "";
+        public string? No;
+        public string About = "";
         public Action<string>? Say;
         public Action<bool>? Connected;
 
@@ -60,7 +61,7 @@ public sealed class FriendsTests : IDisposable
             var same = body.Contains($"\"version\":{Version}");
             return Task.FromResult($"{{\"pieces\":{(same ? "null" : $"[{string.Join(",", names)}]")},\"text\":{{{(same ? "" : sent)}}},\"about\":{{\"version\":{Version},\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,"
                 + $"\"ready\":false,\"early\":false,\"nextAdvanceAt\":null,\"unread\":2,\"members\":[{{\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":true,\"me\":false}},{{\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true}}],"
-                + $"\"playing\":[{{\"by\":\"Sam\",\"mine\":false,\"gameId\":4}}],\"next\":null,\"job\":null{About}}}}}");
+                + $"\"playing\":[{{\"by\":\"Sam\",\"mine\":false,\"gameId\":4}}],\"job\":null{(About == "" ? ",\"next\":null" : About)}}}}}");
         }
 
         private sealed class Nothing : IDisposable
@@ -119,6 +120,34 @@ public sealed class FriendsTests : IDisposable
         Assert.Single(_site.Asked);
         _site.No = "Only the commissioner can do that";
         Assert.Equal(_site.No, (await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetDeadline(90))).Message);
+        await league.Close();
+    }
+
+    /// <summary>Stage S15: the two managers whose teams meet can play it online, and both have to agree to the result.</summary>
+    [Fact]
+    public async Task AGameAgainstAnotherManagerIsOfferedPlayedAndAnswered()
+    {
+        var own = PlayedGames.Next(_site.League, _site.League.Teams["HAL"])!;
+        void Next(string state, string rest) => (_site.Version, _site.About) = (_site.Version + 1, $",\"next\":{{\"gameId\":{own.Id},\"state\":\"{state}\",\"why\":\"so\",\"rival\":\"Sam\",{rest}}}");
+        Next("no", "\"online\":true,\"room\":null");
+        var league = await Open();
+        var page = (await league.Home()).Own!;
+        Assert.Equal(("no", "so", "Sam", true, null), (page.State, page.Why, page.Rival, page.Online, page.Room));
+
+        _site.Answers["play.open"] = "{\"setup\":{\"kind\":\"match-setup\"},\"deadline\":null}";
+        Assert.Equal("{\"kind\":\"match-setup\"}", await league.PlayOwnGame("pro", 10, new[] { new Chair { Home = own.Home, Position = "LD" }, new Chair { Home = !own.Home } }));
+        var (mine, theirs) = own.Home ? ("home", "away") : ("away", "home");
+        Assert.EndsWith($"\"people\":[{{\"side\":\"{mine}\",\"position\":\"LD\"}},{{\"side\":\"{theirs}\"}}]}}", _site.Asked.Last(a => a.What == "play.open").Input);
+        await league.CallOff(own.Id);
+        Assert.Equal(("play.release", $"{{\"leagueId\":\"L1\",\"gameId\":{own.Id},\"unstarted\":true}}"), _site.Asked.Last());
+        await league.Close();
+
+        Next("invited", "\"online\":false,\"room\":\"QWERTY\"");
+        league = await Open();
+        page = (await league.Home()).Own!;
+        Assert.Equal(("invited", "QWERTY", false), (page.State, page.Room, page.Online));
+        await league.Answer(own.Id, true);
+        Assert.Equal(("play.answer", $"{{\"leagueId\":\"L1\",\"gameId\":{own.Id},\"agreed\":true}}"), _site.Asked.Last());
         await league.Close();
     }
 

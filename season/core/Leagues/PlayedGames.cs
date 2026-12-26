@@ -16,6 +16,17 @@ namespace HockeyGM.Season
         /// <summary>The easiest level and the shortest periods the league's settings allow.</summary>
         public string Easiest = "";
         public double Shortest;
+        /// <summary>
+        /// How it stands in a friends' league: ready, playing (started on the ice, and the league waits for it), invited (the other manager
+        /// wants to play it against you), agree (played, and the other manager's result is to be agreed to), waiting (yours is), or no.
+        /// </summary>
+        public string State = "ready";
+        /// <summary>The other team's manager in a friends' league, if it has one.</summary>
+        public string? Rival;
+        /// <summary>It can be played online: with friends on your team, and against that manager if there is one, which may be when it can't be played otherwise.</summary>
+        public bool Online;
+        /// <summary>The room the other manager is waiting in.</summary>
+        public string? Room;
         /// <summary>He has played it, and it counts when the league gets through the day.</summary>
         public bool Done;
         public double HomeScore, AwayScore;
@@ -105,6 +116,7 @@ namespace HockeyGM.Season
                 : other.Controller.Kind == "human" && league.Settings.Playable?.VersusManagers != true ? $"{other.City} has a manager too, so the sim plays this one"
                 : pre != null ? "This game has already been played"
                 : null;
+            own.Online = own.Why == null;
             return own;
         }
 
