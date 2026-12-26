@@ -306,6 +306,7 @@ switch (args[0])
         Console.WriteLine($"{"tactic",-22} {"goals for",9} {"against",8} {"shots for",9} {"against",8}  points %");
         foreach (var (kind, value) in new[] { ("offense", "cycle"), ("offense", "crash"), ("offense", "perimeter"), ("offense", "rush"), ("forecheck", "aggressive"), ("forecheck", "trap") })
         {
+            if (Opt(args, "--only") is string only && !only.Split(',').Contains(value)) continue;
             var rs = new (double Gf, double Ga, double Sf, double Sa, double Pts)[n];
             System.Threading.Tasks.Parallel.For(0, n, k =>
             {

@@ -101,11 +101,11 @@ namespace HockeyGM.Match.AI
 
         private static readonly Page[] Crash =
         {
-            new Page("In the corner", 25.5, 9.5, (Net, 24.8, 0.8), (Hi, 21, -1.5), (Sp, 10.8, 8), (Wp, 9.8, -4), (Wall, 22, 5)),
-            new Page("Up the wall", 18.5, 11.5, (Net, 24.9, 0.6), (Hi, 21.8, -2.8), (Sp, 9.8, 6.5), (Wp, 9.8, -5), (Wall, 23, 5)),
-            new Page("At the point", 9.8, 8, (Net, 25.1, 0.4), (Hi, 21.3, -2), (Sp, 9.8, 7), (Wp, 9.8, -5.5), (Wall, 21, 8)),
-            new Page("In the slot", 20, 1, (Net, 24.8, -0.8), (Hi, 21.5, 4), (Sp, 9.8, 6.5), (Wp, 9.8, -5.5), (Wall, 22, 8)),
-            new Page("Behind the net", 28.5, 1.5, (Net, 24, 1.8), (Hi, 20.8, -2.5), (Sp, 10.5, 6.5), (Wp, 9.8, -5), (Wall, 22.5, 6.5)),
+            new Page("In the corner", 25.5, 9.5, (Net, 24.8, 0.8), (Hi, 19, -1.5), (Sp, 10.8, 8), (Wp, 9.8, -4), (Wall, 22, 5)),
+            new Page("Up the wall", 18.5, 11.5, (Net, 24.9, 0.6), (Hi, 20, -3.5), (Sp, 9.8, 6.5), (Wp, 9.8, -5), (Wall, 23, 5)),
+            new Page("At the point", 9.8, 8, (Net, 25.1, 0.4), (Hi, 19.8, -3), (Sp, 9.8, 7), (Wp, 9.8, -5.5), (Wall, 21, 8)),
+            new Page("In the slot", 20, 1, (Net, 24.8, -0.8), (Hi, 20, 5), (Sp, 9.8, 6.5), (Wp, 9.8, -5.5), (Wall, 22, 8)),
+            new Page("Behind the net", 28.5, 1.5, (Net, 24, 1.8), (Hi, 19.5, -3), (Sp, 10.5, 6.5), (Wp, 9.8, -5), (Wall, 22.5, 6.5)),
         };
 
         private static readonly Page[] Perimeter =
