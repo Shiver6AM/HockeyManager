@@ -42,6 +42,7 @@ namespace HockeyGM.Game
         }
 
         /// <summary>The meshes made for one man go when he does.</summary>
+        [ExecuteAlways]
         private sealed class Owned : MonoBehaviour
         {
             public readonly List<Mesh> Meshes = new List<Mesh>();

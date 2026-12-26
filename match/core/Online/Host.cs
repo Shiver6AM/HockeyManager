@@ -52,6 +52,8 @@ namespace HockeyGM.Match.Online
             public bool Pauses;
             public double Paused;
             public bool Absent = true;
+            /// <summary>His game has come out different from this one: he can only start it again from the beginning.</summary>
+            public bool Differs;
         }
 
         private readonly byte[] _setup;
@@ -65,8 +67,11 @@ namespace HockeyGM.Match.Online
         /// <summary>Why the game stands still, and for whom: the others are told. Whoever plays the ticks sets it (<see cref="OnlineMatch"/>).</summary>
         public Halt Halt;
         public int Who;
-        /// <summary>Someone's game has come out different from this one: it can't go on for him.</summary>
-        public bool Differs { get; private set; }
+        /// <summary>
+        /// Someone's game has come out different from this one: it can't go on for him, and the AI has his place. It's over when he was
+        /// the only other one.
+        /// </summary>
+        public bool Differs => _seats.Any(s => s.Differs) && _seats.Count(s => !s.Absent) < 2;
 
         /// <param name="setup">The game, with everybody in its people.</param>
         /// <param name="mine">Which of them is at this computer.</param>
@@ -88,6 +93,18 @@ namespace HockeyGM.Match.Online
             _seats[person].Link = link;
             _seats[person].Ways.Clear();
             _seats[person].Ways.Add(link);
+        }
+
+        /// <summary>
+        /// The invitation a place has now. The website gives it another when somebody leaves it, so whoever sat there is out and whoever comes
+        /// next gets in. (The ways he came by are kept: he may have only moved to another place, and still comes by them.)
+        /// </summary>
+        public void Invite(int person, ulong code)
+        {
+            var s = _seats[person];
+            if (person == _mine || s.Code == code) return;
+            Leave(s);
+            (s.Code, s.Link, s.Run, s.Differs) = (code, null, 0, false);
         }
 
         /// <summary>
@@ -157,7 +174,7 @@ namespace HockeyGM.Match.Online
             for (var i = 0; i < _seats.Length; i++)
             {
                 var s = _seats[i];
-                if (s.Link == null) continue;
+                if (s.Ways.Count == 0) continue;
                 s.Silent += dt;
                 s.Paused = s.Pauses ? s.Paused + dt : 0;
                 foreach (var way in s.Ways.ToArray())
@@ -208,7 +225,7 @@ namespace HockeyGM.Match.Online
                     {
                         // New, or back with nothing: he starts from the beginning.
                         Leave(s);
-                        s.Run = run;
+                        (s.Run, s.Differs) = (run, false);
                         (s.Here, s.Settled, s.Needs, s.NeedsPiece, s.Newest, s.Used) = (true, false, 0, 0, -1, -1);
                     }
                     var w = new Writer(Kind.Welcome, s.Code);
@@ -217,15 +234,22 @@ namespace HockeyGM.Match.Online
                     s.Link!.Send(w.Done());
                     break;
                 case Kind.Pads:
-                    if ((uint)r.Int() != s.Run || s.Run == 0) return;
+                    if ((uint)r.Int() != s.Run || s.Run == 0 || s.Differs) return;
+                    var piece = r.Int();
+                    if (piece < 0 || piece > (_setup.Length + PieceSize - 1) / PieceSize) throw new BadPacket();
                     s.Here = true; // (or he's back, with all he had)
                     s.Silent = 0;
-                    s.NeedsPiece = Math.Max(s.NeedsPiece, r.Int());
+                    s.NeedsPiece = Math.Max(s.NeedsPiece, piece);
                     var needs = r.Int();
                     if (needs < 0 || needs > _ticks.Count) throw new BadPacket();
                     s.Needs = Math.Max(s.Needs, needs);
                     var said = r.Byte();
-                    if ((said & 1) != 0) Differs = true;
+                    if ((said & 1) != 0)
+                    {
+                        Leave(s);
+                        s.Differs = true;
+                        return;
+                    }
                     s.Pauses = (said & 2) != 0;
                     // He's playing once he has nearly caught up.
                     if (!s.Settled && s.NeedsPiece * PieceSize >= _setup.Length && s.Needs >= _ticks.Count - CoreInfo.TickRate) (s.Settled, s.Absent) = (true, false);

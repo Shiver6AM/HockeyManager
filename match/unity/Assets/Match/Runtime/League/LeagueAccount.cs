@@ -203,6 +203,13 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>The game is closing and there are no more frames: a moment for what has been asked to get there.</summary>
+        public void Finish(int milliseconds)
+        {
+            var end = System.Diagnostics.Stopwatch.StartNew();
+            for (Tick(); _out.Exists(a => a.Live == null) && end.ElapsedMilliseconds < milliseconds; Tick()) System.Threading.Thread.Sleep(5);
+        }
+
         /// <summary>
         /// Messages as the website sends them (server-sent events): each is a line that begins with "data: ". The website says something every
         /// 25 seconds even when there's nothing to say, so silence means the connection has gone.

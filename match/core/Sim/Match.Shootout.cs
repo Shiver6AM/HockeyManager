@@ -63,6 +63,7 @@ namespace HockeyGM.Match.Sim
             foreach (var t in new[] { Home, Away })
             {
                 t.GoaliePulled = false;
+                RelieveGoalie(t);
                 t.Box.Clear();
             }
             _pending.Clear();

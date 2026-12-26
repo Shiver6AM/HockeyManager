@@ -492,6 +492,7 @@ namespace HockeyGM.Match.Sim
             Shot.Active = false;
             _lastSave = Tick;
             Emit("shot", Shot.Side, shooter.Id, g.Id, rebound: Shot.Rebound, at: Shot.From);
+            HurtBySave(g);
             // A save isn't possession: the shooter still gets an assist on a rebound goal.
             Puck.LastTouch = g.Index;
         }

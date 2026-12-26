@@ -297,6 +297,8 @@ namespace HockeyGM.Match.Sim
             }
             _faceoffSpot = RinkGeometry.CentreDot;
             Emit("period-start", null);
+            if (period > 1 && period == Setup.Rules.Periods)
+                foreach (var t in new[] { Home, Away }) PullStarter(t);
             StartFaceoff();
         }
 

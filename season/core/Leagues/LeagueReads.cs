@@ -82,6 +82,20 @@ namespace HockeyGM.Season
             };
         }
 
+        public Task<Dictionary<string, string>> Designs() => Read(league =>
+        {
+            var all = new Dictionary<string, string>();
+            if (league.Designs == null) return all;
+            foreach (var t in league.Teams.Values())
+                if (league.Designs.TryGet(t.Id, out var d))
+                {
+                    var w = new JsWriter();
+                    d.Write(w);
+                    all[t.Abbr] = w.ToString();
+                }
+            return all;
+        });
+
         public virtual Task<HomePage> Home() => Read(league => HomePage.Of(league, Mine(league)));
 
         public Task<TeamPage> Team(string teamId) => Read(league =>

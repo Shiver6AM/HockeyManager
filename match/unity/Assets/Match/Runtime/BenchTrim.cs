@@ -251,8 +251,9 @@ namespace HockeyGM.Game
                 const float low = 1.5f, high = 2.56f;
                 _pane.Quad(P(side, x, 0.16f, low), P(side, x, 2.30f, low), P(side, x, 2.30f, high), P(side, x, 0.16f, high));
                 foreach (var o in new[] { 0.16f, 1.23f, 2.30f }) Block(_steel, P(side, x, o, (low + high) / 2), 0.03f, high - low, 0.035f);
-                Block(_steel, P(side, x, 1.23f, high), 0.022f, 0.018f, 2.16f);
-                Block(_steel, P(side, x, 1.23f, low + 0.01f), 0.075f, 0.03f, 2.14f);
+                // (Not steel along the top: from straight above it's a mirror for the lights in the roof.)
+                Block(_black, P(side, x, 1.23f, high), 0.022f, 0.018f, 2.16f);
+                Block(_black, P(side, x, 1.23f, low + 0.01f), 0.075f, 0.03f, 2.14f);
             }
         }
     }

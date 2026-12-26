@@ -908,10 +908,21 @@ def goalie_gear(b):
 PAD = [(0.280, 0.050, 0.118, 0.018, "foot"), (0.272, 0.062, 0.130, 0.024, "foot"), (0.236, 0.112, 0.136, 0.026, "foot"), (0.187, 0.168, 0.139, 0.027, "foot"), (0.151, 0.210, 0.140, 0.027, 1), (0.139, 0.250, 0.140, 0.027, 1),
        (0.139, 0.350, 0.140, 0.027, 1), (0.143, 0.440, 0.140, 0.027, 1), (0.146, 0.468, 0.140, 0.0275, 1), (0.146, 0.476, 0.140, 0.0205, 1), (0.147, 0.484, 0.140, 0.0275, 1), (0.152, 0.560, 0.140, 0.0275, 0.95),
        (0.155, 0.618, 0.1395, 0.0270, 0.85), (0.156, 0.626, 0.1390, 0.0200, 0.85), (0.157, 0.634, 0.1385, 0.0268, 0.8), (0.166, 0.720, 0.134, 0.0250, 0.6), (0.186, 0.790, 0.128, 0.0215, 0.5), (0.193, 0.822, 0.122, 0.0185, 0.5), (0.195, 0.836, 0.112, 0.0120, 0.5)]
+# How thick the pillow is, half of it, up the pad: about 7 cm of foam, and nearly as much over the thigh, square to the top. (The table's own
+# figure is where its back lies against the leg; the rest of this goes on the front.)
+PILLOW = [(0.050, 0.022), (0.062, 0.029), (0.112, 0.033), (0.168, 0.035), (0.210, 0.036), (0.440, 0.036), (0.468, 0.037), (0.476, 0.029), (0.484, 0.037), (0.560, 0.037),
+          (0.618, 0.0365), (0.626, 0.0285), (0.634, 0.0365), (0.720, 0.0360), (0.790, 0.0345), (0.822, 0.0320), (0.836, 0.0230)]
+
+
+def pillow(z):
+    for (a, s), (c, e) in zip(PILLOW, PILLOW[1:]):
+        if z <= c:
+            return s + (e - s) * max(0.0, (z - a) / (c - a))
+    return PILLOW[-1][1]
 
 
 def leg_pads(b):
-    """A thin square slab the height of the leg, kicked forward over the skate, with the wraps for the calf and knee behind it."""
+    """A thick square slab the height of the leg, kicked forward over the skate, with the wraps for the calf and knee behind it."""
     for s, m in (("L", 1), ("R", -1)):
         x = m * PAD_X
         shin = {"Pad." + s: 1}  # the pad with its wraps and straps: all of it turns together
@@ -919,13 +930,14 @@ def leg_pads(b):
         def goes(k):
             return shin
         at = [Vector((x, -y, z)) for y, z, *_ in PAD]
-        rings, front = [], []
-        for i, (y, z, w, t, k) in enumerate(PAD):
+        rings, front, half_ = [], [], [pillow(q[1]) for q in PAD]
+        for i in range(len(PAD)):
             up = (at[min(i + 1, len(at) - 1)] - at[max(i - 1, 0)]).normalized()
             face = up.cross(X).normalized()
-            face = face if face.y < 0 else -face
-            front.append(face)
-            rings.append((at[i], X * m, face, w, t, 0.86, goes(k)))
+            front.append(face if face.y < 0 else -face)
+        at = [p + f * (h - q[3]) for p, f, h, q in zip(at, front, half_, PAD)]
+        for i, (y, z, w, t, k) in enumerate(PAD):
+            rings.append((at[i], X * m, front[i], w, half_[i], 0.90, goes(k)))
         whole = len(b.bm.faces)
         b.loft(rings, "Pads", n=32, mid="front", bump=lambda t, v: 0.0045 * max(0.0, math.sin(t)) ** 6 * math.sin(math.pi * v))
         # the outer roll: it stands up from the face down the outside of the pad, broken at the boot and the knee, with the maker's name on it
@@ -945,7 +957,7 @@ def leg_pads(b):
             made = []
             for i, k, off in roll:
                 z_ = (at[min(i + 1, len(at) - 1)] - at[max(i - 1, 0)]).normalized()
-                made.append((at[i] + X * (m * (PAD[i][2] - .0285)) + front[i] * (PAD[i][3] + .001) + z_ * off, X * m, front[i], .0265, .0105 * k, .62, shin))
+                made.append((at[i] + X * (m * (PAD[i][2] - .0285)) + front[i] * (half_[i] + .001) + z_ * off, X * m, front[i], .0265, .0105 * k, .62, shin))
                 along.append((run[i] + off) / run[-1])
             start = len(b.bm.faces)
             b.loft(made, "Pads", n=16, cap=(True, True))
@@ -960,19 +972,19 @@ def leg_pads(b):
             h = .345 + a * m * -1
             i = next(q for q in range(len(PAD) - 1) if PAD[q + 1][1] >= h)
             k = (h - PAD[i][1]) / (PAD[i + 1][1] - PAD[i][1])
-            return at[i].lerp(at[i + 1], k) + X * (m * (.1115) + c * m) + front[i] * (PAD[i][3] + .0118), front[i]
+            return at[i].lerp(at[i + 1], k) + X * (m * (.1115) + c * m) + front[i] * (half_[i] + .0118), front[i]
         embroider(b, "HGM", on_roll, .150, .030, "Cuffs", shin, thread=.0065)
         # one binding round its face, down both edges and over the top
-        half = lambda i: at[i] + front[i] * (PAD[i][3] - 0.002)
+        half = lambda i: at[i] + front[i] * (half_[i] - 0.002)
         ways = list(range(1, len(PAD) - 2))
-        b.tube([half(i) - X * (PAD[i][2] - .0025) for i in ways] + [at[-2] + front[-2] * (PAD[-2][3] + .0005) + X * (PAD[-2][2] * q) for q in (-.86, -.5, 0, .5, .86)] + [half(i) + X * (PAD[i][2] - .0025) for i in reversed(ways)], 0.0040, "Trim", shin, n=6)
-        # behind: a wrap each side of the calf, the block he kneels on inside the knee, and a smaller one outside
+        b.tube([half(i) - X * (PAD[i][2] - .0025) for i in ways] + [at[-2] + front[-2] * (half_[-2] + .0005) + X * (PAD[-2][2] * q) for q in (-.86, -.5, 0, .5, .86)] + [half(i) + X * (PAD[i][2] - .0025) for i in reversed(ways)], 0.0040, "Trim", shin, n=6)
+        # behind: a wrap each side of the calf, the stack he kneels on inside the knee (down, it is between his knee and the ice), and a smaller one outside
         for q in (1, -1):
             inner = q == -1
             wall = [(0.150, 0.030, 0.026), (0.165, 0.046, 0.031), (0.260, 0.062, 0.033), (0.400, 0.066, 0.033), (0.452, 0.064, 0.032), (0.464, 0.050, 0.027)]
             b.loft([(Vector((x + m * q * (0.095 if inner else 0.103), -(0.112 - d), z)), X, F, w * 0.92, d, 0.72, shin) for z, d, w in wall], "Trim", n=14)
-            top = [(0.478, 0.048, 0.030), (0.488, 0.062, 0.035), (0.560, 0.066, 0.036), (0.632, 0.060, 0.034), (0.644, 0.046, 0.028)] if inner else [(0.480, 0.032, 0.024), (0.490, 0.044, 0.029), (0.600, 0.044, 0.029), (0.612, 0.030, 0.024)]
-            b.loft([(Vector((x + m * q * (0.094 if inner else 0.104), -(0.120 - d), z)), X, F, w * 0.92, d, 0.72, shin) for z, d, w in top], "Pads" if inner else "Trim", n=14, area=(0.02, 0.02, 0.06, 0.06))
+            top = [(0.474, 0.030, 0.050), (0.484, 0.037, 0.058), (0.560, 0.038, 0.060), (0.636, 0.036, 0.057), (0.648, 0.028, 0.048)] if inner else [(0.480, 0.032, 0.024), (0.490, 0.044, 0.029), (0.600, 0.044, 0.029), (0.612, 0.030, 0.024)]
+            b.loft([(Vector((x + m * q * (0.106 if inner else 0.104), -(0.120 - d), z)), X, F, w * 0.92, d, 0.72, shin) for z, d, w in top], "Pads" if inner else "Trim", n=14, area=(0.02, 0.02, 0.06, 0.06))
         for z, back in ((0.235, 0.078), (0.330, 0.092), (0.425, 0.090), (0.540, 0.080)):
             strap = [(m * 0.128, 0.004), (m * 0.112, back * 0.55), (m * 0.060, back), (0, back + 0.006), (-m * 0.060, back), (-m * 0.112, back * 0.55), (-m * 0.128, 0.004)]
             line = curved([(x + h, y, z + 0.012 * h / 0.12 * m) for h, y in strap], 3)

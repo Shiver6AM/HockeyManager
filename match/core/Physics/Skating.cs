@@ -59,8 +59,10 @@ namespace HockeyGM.Match.Physics
         public const double DirectTurn = 0.38;
         /// <summary>How much harder he digs in to stop.</summary>
         public const double DirectBrake = 1.6;
-        /// <summary>The first strides: quicker off the mark up to half his top speed.</summary>
-        public const double DirectStart = 1.25;
+        /// <summary>The first strides: quicker off the mark up to half his top speed, and the extra fades from there instead of stopping dead.</summary>
+        public const double DirectStart = 1.25, DirectStartFades = 0.95;
+        /// <summary>A person holding the stick right over means it: his ordinary pace is nearly all he has, where the computer's paces itself (<see cref="Cruise"/>).</summary>
+        public const double DirectCruise = 0.94;
         /// <summary>A hard cut costs speed, but never below this (m/s).</summary>
         public const double DirectCutSpeed = 4.0;
 
@@ -83,6 +85,7 @@ namespace HockeyGM.Match.Physics
             var speed = v.Length;
             var want0 = p.Intent.Move.Length;
             var direct = p.Intent.Has(IntentButtons.Direct);
+            var person = p.Intent.Has(IntentButtons.Person);
             var easy = !backward && !p.Intent.Has(IntentButtons.Hustle);
 
             if (p.DownTicks > 0 || speedScale <= 0)
@@ -93,11 +96,11 @@ namespace HockeyGM.Match.Physics
             {
                 var top = (backward ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
                 var accel = (backward ? lim.BackwardAcceleration : lim.Acceleration) * f;
-                if (direct && speed < top * 0.5) accel *= DirectStart;
+                if (direct) accel *= 1 + (DirectStart - 1) * Math.Max(0, Math.Min(1, person ? (DirectStartFades - speed / top) / (DirectStartFades - 0.5) : speed < top * 0.5 ? 1 : 0));
                 if (easy)
                 {
-                    top *= Cruise;
-                    accel *= CruisePush;
+                    top *= person ? DirectCruise : Cruise;
+                    if (!person) accel *= CruisePush;
                 }
                 var desired = p.Intent.Move * top;
                 var want = desired.Length;

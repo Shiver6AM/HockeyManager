@@ -125,7 +125,7 @@ namespace HockeyGM.Game
         public void Update()
         {
             if (_room is not { } room) return;
-            string State(int i) => i == room.Me ? "Here" : room.Names[i] == "" ? "Free"
+            string State(int i) => i == room.Me ? "Here" : room.Names[i] == "" ? "Free" : !room.There(i) && !(room.Hosting && room.Match.Here(i)) ? "Gone quiet"
                 : (room.Hosting ? room.Match.Here(i) : room.Match.Here(room.Me)) ? "Connected" : "Connecting...";
             var now = string.Join("|", room.Names.Select((n, i) => $"{n} {State(i)}")) + room.Stuck;
             if (now == _drawn) return;

@@ -27,6 +27,8 @@ namespace HockeyGM.Season
         event Action<AdvanceProgress>? Advancing;
 
         Task<LeagueOverview> Overview();
+        /// <summary>What the teams that have been designed wear, by abbreviation, as match.schema.json has it. Ask again when the overview's Designs moves.</summary>
+        Task<Dictionary<string, string>> Designs();
         Task<List<TeamListing>> Teams();
 
         Task<HomePage> Home();

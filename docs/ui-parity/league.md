@@ -137,3 +137,5 @@ On purpose: every move in the league has its own view, since the sheet beside th
 | Box score: every skater, goalies, +/- and ice time at the end | Under both | Seven skaters, goalies in words | Everybody, both teams at once |
 
 Pause, speed, skip and to the end are 1 press, as before. New here, and not on the website: "Watch in 3D" takes the game up on the ice from that second. On purpose: no list of who's watching (that is the online league's), and games are picked on the schedule.
+
+Notices: a press opens the page it's about, and each player named in one is a link. While he's on another page a trade offer says so as it comes in, "Trades" on the rail counts the offers waiting, and the days to the deadline are on every page for the last three weeks.

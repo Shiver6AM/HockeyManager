@@ -27,6 +27,7 @@ namespace HockeyGM.Game
     /// before the camera's own picture. The ice shader reads it back to front.
     /// </summary>
     [DefaultExecutionOrder(1000)]
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class IceMirror : MonoBehaviour
     {
         private static readonly int Mirror = Shader.PropertyToID("_Mirror"), On = Shader.PropertyToID("_MirrorOn");
@@ -60,7 +61,10 @@ namespace HockeyGM.Game
             return m;
         }
 
-        private void LateUpdate() => Follow();
+        private void LateUpdate()
+        {
+            if (Application.isPlaying) Follow();
+        }
 
         public void Follow()
         {

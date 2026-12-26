@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using TeamDesign = HockeyGM.Match.Contract.TeamDesign;
 using HockeyGM.Match.Design;
 using HockeyGM.Season;
 using UnityEngine;
@@ -26,15 +27,20 @@ namespace HockeyGM.Game.Gm
         private static readonly Dictionary<string, Mark> Known = new Dictionary<string, Mark>();
         private static readonly List<Mark> Busy = new List<Mark>();
 
+        /// <summary>The same design read again has the same picture.</summary>
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TeamDesign, string> Looks = new System.Runtime.CompilerServices.ConditionalWeakTable<TeamDesign, string>();
+        private static string Look(TeamDesign d) => Looks.GetValue(d, HockeyGM.Match.Contract.ContractJson.Write);
+
         public static VisualElement Logo(this VisualElement parent, TeamInfo team, string classes) => parent.Logo(team.Abbr, team.Colors, classes);
 
         public static VisualElement Logo(this VisualElement parent, string abbr, (string, string) colours, string classes)
         {
             var e = parent.Box("crest " + classes);
-            var key = $"{abbr} {colours}";
+            var made = Designs.Made(abbr);
+            var key = $"{abbr} {colours} {(made == null ? "" : Look(made))}";
             if (!Known.TryGetValue(key, out var logo) || logo.Painting == null && logo.Picture == null)
             {
-                var d = Designs.Parts.Default(abbr, new[] { colours.Item1, colours.Item2 });
+                var d = Designs.Worn(abbr, colours);
                 logo = Known[key] = new Mark { Painting = Work.Run(Designs.LogoPainter(d, d.Logo, Size, "#f4f6fa")) };
                 Busy.Add(logo);
             }

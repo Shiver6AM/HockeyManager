@@ -462,6 +462,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Who's on for the faceoff: changes at the stoppage (not for a team that iced it), the goalie in or out.</summary>
         private void LineUp(TeamState t)
         {
+            RelieveGoalie(t);
             var g = _players[t.Goalie];
             var wasPulled = t.GoaliePulled;
             // Late in a game the goalie stays off unless the faceoff is in his own end.

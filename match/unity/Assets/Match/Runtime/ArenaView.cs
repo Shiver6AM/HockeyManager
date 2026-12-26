@@ -14,6 +14,7 @@ namespace HockeyGM.Game
     /// (more than half in the home team's colours), and the roof with its lamps and banners. Built once; a new game only
     /// changes colours. The people move in the crowd shader, so they cost nothing here.
     /// </summary>
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class ArenaView : MonoBehaviour
     {
         /// <summary>A deck of seats: where it starts (metres out from the boards, and up), and its steps.</summary>

@@ -150,6 +150,8 @@
 .gm .tip-text { font-size: 21px; color: #121417; white-space: normal; }
 .gm .notice { flex-direction: column; align-items: flex-start; flex-shrink: 0; margin: 0; padding: 10px 14px 10px 0; border-width: 0; border-radius: 0; border-bottom-width: 1px; border-bottom-color: #2C3239; background-color: rgba(0, 0, 0, 0); }
 .gm .notice-text { font-size: 23px; color: #CDD3DA; white-space: normal; -unity-text-align: upper-left; width: 100%; }
+.gm .notice-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.gm .notice-name { font-size: 22px; margin-left: 18px; }
 .gm .notice.unread .notice-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #EDEFF2; }
 .gm .notice.opens:hover, .gm .notice.opens:focus { background-color: #3A424D; padding-left: 14px; }
 

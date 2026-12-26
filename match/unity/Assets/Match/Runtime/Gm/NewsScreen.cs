@@ -230,14 +230,7 @@ namespace HockeyGM.Game.Gm
         private void Inbox(VisualElement sheet, List<Notice> all)
         {
             if (all.Count == 0) sheet.Text("Nothing yet. Injuries, offers and results that matter to you turn up here.", "dim");
-            foreach (var n in all)
-            {
-                var row = n.Players.Count > 0 ? sheet.Press("", () => Frame.OpenPlayer(n.Players[0].Id, n.Players.Select(x => x.Id).ToList()), "notice opens") : sheet.Box("notice");
-                row.name = $"notice {Words.N(n.Id)}";
-                if (!n.Read) row.AddToClassList("unread");
-                row.Text(n.Text, "notice-text");
-                row.Text(Words.Ago(n.At, DateTimeOffset.UtcNow), "dim");
-            }
+            foreach (var n in all) Frame.Told(sheet, n);
             if (all.Any(n => !n.Read)) Frame.Do(Frame.League.MarkRead());
         }
 

@@ -173,6 +173,14 @@ namespace HockeyGM.Match.Online
             foreach (var a in addresses) _ways.Add((a, door.To(a)));
         }
 
+        /// <summary>He may be at these too, or by now. (Once he's found it doesn't matter.)</summary>
+        public void Also(Door door, IEnumerable<IPEndPoint> addresses)
+        {
+            if (Found != null) return;
+            foreach (var a in addresses)
+                if (_ways.Count < 20 && !_ways.Exists(w => w.At.Equals(a))) _ways.Add((a, door.To(a)));
+        }
+
         public void Send(byte[] packet)
         {
             foreach (var w in _ways) w.Link.Send(packet);

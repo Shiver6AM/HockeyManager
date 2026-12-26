@@ -456,7 +456,8 @@ namespace HockeyGM.Game
             var floor = Mats.Hard(new Color(0.09f, 0.10f, 0.12f), 0.25f);
             var wood = Mats.Hard(new Color(0.42f, 0.30f, 0.19f), 0.5f);
             var wall = Mats.Hard(new Color(0.16f, 0.18f, 0.22f), 0.35f);
-            var steel = Mats.Hard(new Color(0.62f, 0.65f, 0.70f), 0.6f, 0.8f);
+            // (Painted, not polished: from straight above steel is a mirror for the lights in the roof.)
+            var rail = Mats.Hard(new Color(0.30f, 0.32f, 0.36f), 0.35f);
             void Block(string name, Material? m, double x, double y, float up, double wide, float deep, float tall)
             {
                 var b = Shapes.Primitive(PrimitiveType.Cube, name, transform, m);
@@ -469,7 +470,7 @@ namespace HockeyGM.Game
                 Block(name, floor, x, side * (w + 1.25), 0.17f, wide, 2.1f, 0.34f);
                 Block(name + " seat", wood, x, side * (w + 1.42), 0.77f, wide - 0.3, 0.32f, 0.04f);
                 Block(name + " back", wall, x, side * (w + 2.32), 0.75f, wide, 0.08f, 1.5f);
-                Block(name + " rail", steel, x, side * (w + 2.30), 1.53f, wide, 0.12f, 0.05f);
+                Block(name + " rail", rail, x, side * (w + 2.30), 1.53f, wide, 0.12f, 0.05f);
                 foreach (var end in new[] { range.From, range.To }) Block(name + " end", wall, end, side * (w + 1.25), 0.75f, 0.07, 2.1f, 1.5f);
             }
             Box("Home bench", RinkGeometry.HomeBench, 1);

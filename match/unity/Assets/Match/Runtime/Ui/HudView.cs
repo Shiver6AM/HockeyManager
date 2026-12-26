@@ -52,6 +52,7 @@ namespace HockeyGM.Game
         private int _goals, _penalties;
         private MatchPhase _phase;
         private int _periodSeen, _hurt;
+        private (int Home, int Away) _inGoal = (-1, -1);
         private bool _watching;
         private float _bannerLeft, _toastLeft, _drawLeft;
         private readonly VisualElement _draw;
@@ -242,7 +243,7 @@ namespace HockeyGM.Game
             _away.Set(m.Setup.Away);
             _home.Set(m.Setup.Home);
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
-            _hurt = m.InjuryEvents.Count;
+            (_hurt, _inGoal) = (m.InjuryEvents.Count, (m.Home.Goalie, m.Away.Goalie));
             _bannerLeft = _toastLeft = _drawLeft = 0;
         }
 
@@ -375,11 +376,13 @@ namespace HockeyGM.Game
             if (m.GoalEvents.Count == _goals + 1) Goal(m, m.GoalEvents[^1]);
             else if (m.PenaltyEvents.Count == _penalties + 1) Penalty(m, m.PenaltyEvents[^1]);
             else if (m.InjuryEvents.Count == _hurt + 1) Injury(m, m.InjuryEvents[^1]);
+            else if (m.Home.Goalie != _inGoal.Home && _inGoal.Home >= 0) Relief(m, m.Home);
+            else if (m.Away.Goalie != _inGoal.Away && _inGoal.Away >= 0) Relief(m, m.Away);
             else if (f.Phase == MatchPhase.Stoppage && _phase != MatchPhase.Stoppage && f.Stoppage != StoppageReason.None && f.Stoppage != StoppageReason.Penalty) Say(Whistle(f.Stoppage));
             else if (f.Phase == MatchPhase.Shootout && _phase != MatchPhase.Shootout) Say("Shootout");
             else if (f.Period != _periodSeen && f.Period == _periodSeen + 1) Say(f.Period > m.Setup.Rules.Periods ? "Overtime" : $"{Hud.Period(f.Period, false)} period");
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
-            _hurt = m.InjuryEvents.Count;
+            (_hurt, _inGoal) = (m.InjuryEvents.Count, (m.Home.Goalie, m.Away.Goalie));
         }
 
         public static string Whistle(StoppageReason r) => r switch
@@ -418,6 +421,8 @@ namespace HockeyGM.Game
             var team = e.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
             Raise(team, $"{team.City} injury", Name(m, e.PlayerId), $"{e.Type}. He won't be back tonight", 3.2f);
         }
+
+        private void Relief(CoreMatch m, TeamState t) => Raise(t.Setup, $"{t.Setup.City} change goalies", Name(m, m.Players[t.Goalie].Id), "He takes over in goal", 3.2f);
 
         private void Raise(TeamSetup team, string title, string main, string sub, float seconds)
         {

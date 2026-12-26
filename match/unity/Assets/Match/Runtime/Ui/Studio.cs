@@ -27,6 +27,7 @@ namespace HockeyGM.Game
         }
 
         private static readonly string[] TabNames = { "Logo", "Second logo", "Home", "Away", "Third", "Players" };
+        private int Tabs => _teams.Just ? (int)Tab.Players : TabNames.Length;
         /// <summary>Paint the player this long after the last change (seconds).</summary>
         private const float Settle = 0.12f;
 
@@ -116,13 +117,13 @@ namespace HockeyGM.Game
             CloseMixer();
             _top.Clear();
             var team = _top.Box("studio-team");
-            team.Press("<", () => Turn(-1), "arrow small");
+            if (!_teams.Just) team.Press("<", () => Turn(-1), "arrow small");
             var names = team.Box("studio-names");
             names.Text(Team.City, "team-city");
             names.Text(Team.Name.ToUpperInvariant(), "studio-name");
-            team.Press(">", () => Turn(1), "arrow small");
+            if (!_teams.Just) team.Press(">", () => Turn(1), "arrow small");
             var tabs = _top.Box("segments");
-            for (var i = 0; i < TabNames.Length; i++)
+            for (var i = 0; i < Tabs; i++)
             {
                 var t = (Tab)i;
                 tabs.Press(TabNames[i], () => Show(t), "segment tab").EnableInClassList("on", t == _tab);

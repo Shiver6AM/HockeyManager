@@ -141,14 +141,28 @@ namespace HockeyGM.Match.View
             return action != ActionKind.None ? intent.WithAction(action, aim, loft) : intent;
         }
 
+        /// <summary>The stick held right over, one way, for this long (ticks): he's going somewhere, and goes all out without being asked. Not once he's this tired.</summary>
+        public const int RunsAfter = 40;
+        public const double RunsAbove = 25, RunsPush = 0.92, RunsTurn = 0.45;
+        private int _running;
+        private Vec2 _way;
+
+        private bool Runs(PlayerState me, Vec2 move)
+        {
+            if (move.Length < RunsPush || me.DownTicks > 0 || me.Energy < RunsAbove) _running = 0;
+            else if (_running++ == 0 || Math.Abs(Skating.AngleBetween(_way, move)) > RunsTurn) (_running, _way) = (1, move);
+            else _way = _way * 0.95 + move * 0.05; // (a long curve is still one way)
+            return _running > RunsAfter;
+        }
+
         public SkaterIntent Produce(Sim.Match m, int player, PadState pad)
         {
             var me = m.Players[player];
             if (me.IsGoalie) return Keeper(m, me, pad);
             var hasPuck = m.Puck.Carrier == player;
-            var buttons = IntentButtons.Direct;
+            var buttons = IntentButtons.Direct | IntentButtons.Person;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;
-            if (pad.Hustle) buttons |= IntentButtons.Hustle;
+            if (pad.Hustle || Runs(me, pad.Move)) buttons |= IntentButtons.Hustle;
             if (pad.Protect && hasPuck) buttons |= IntentButtons.Protect;
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
             if (pad.Shoot && hasPuck) buttons |= IntentButtons.Shoot;

@@ -443,7 +443,7 @@ namespace HockeyGM.Game
             var on = Online!.Match;
             var away = Paused || PeriodOver;
             on.Pauses = away && !Match!.IsOver;
-            on.Listen(dt);
+            on.Listen(dt, Missed);
             _accumulator += Math.Min(dt, 0.25);
             while (_accumulator >= CoreInfo.Dt)
             {
@@ -469,6 +469,14 @@ namespace HockeyGM.Game
             _recorder?.WriteTick(game.Input, game.Match.StateHash());
             Listen(game.Match);
             if (game.Match.Period > _period && !game.Match.IsOver) (_period, PeriodOver) = (game.Match.Period, true);
+        }
+
+        /// <summary>The connection was gone for a while, and this is a tick of what happened meanwhile: only the recording needs it.</summary>
+        private void Missed()
+        {
+            var game = Online!.Match.Game!;
+            _recorder?.WriteTick(game.Input, game.Match.StateHash());
+            _period = Math.Max(_period, game.Match.Period);
         }
 
         /// <summary>A line for the main menu.</summary>

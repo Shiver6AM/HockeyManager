@@ -265,6 +265,64 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(2, room.Guests[0].Person);
         }
 
+        /// <summary>
+        /// Somebody leaves the lobby and comes back, or another sits where he was: the website has given the place a new invitation by then, and
+        /// the old one is no good. Both may come by a way the host knows already.
+        /// </summary>
+        [Fact]
+        public void APlaceThatWasLeftCanBeTakenAgain()
+        {
+            var room = new Room(Setup(20, "home", "home", "away"), 0.02, 0, 0);
+            room.Gather();
+            var old = room.Guests[0];
+            room.Host.Invite(1, Code + 50);
+            Assert.False(room.Host.Here(1));
+            for (var i = 0; i < 60; i++) room.Frame(false);
+            Assert.False(room.Host.Here(1));
+            room.Guests[0] = new Guest(room.Theirs[0], Code + 50);
+            room.Until(() => room.Host.Here(1) && room.Host.Here(2), false);
+            Assert.Equal(1, room.Guests[0].Person);
+            Assert.NotSame(old.Game, room.Guests[0].Game);
+            for (var i = 0; i < 60; i++) room.Frame();
+            Assert.Equal(-1, room.Host.Missing);
+        }
+
+        /// <summary>Somebody whose game came out different, or who says so: the others play on, and the AI has his place. With two it's over.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OneWhoseGameDiffersDoesntEndItForTheRest(bool three)
+        {
+            var room = new Room(three ? Setup(60, "home", "home", "away") : Setup(60, "home", "away"), 0.02, 0, 0);
+            room.Gather();
+            for (var i = 0; i < 60; i++) room.Frame();
+            typeof(Guest).GetProperty(nameof(Guest.Differs))!.SetValue(room.Guests[0], true);
+            for (var i = 0; i < 120; i++) room.Frame();
+            Assert.Equal(!three, room.Host.Differs);
+            Assert.False(room.Host.Here(1));
+            Assert.True(room.Host.Game.People[1].Absent);
+            if (three) Assert.True(room.Host.Here(2) && !room.Host.Game.People[2].Absent);
+        }
+
+        /// <summary>Someone with an invitation says he has more pieces of the setup than there are.</summary>
+        [Fact]
+        public void ANumberThatCantBeIsIgnored()
+        {
+            var room = new Room(Setup(60, "home", "away"), 0.02, 0, 0);
+            room.Gather();
+            var have = typeof(Guest).GetField("_have", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            var was = have.GetValue(room.Guests[0]);
+            foreach (var wrong in new[] { int.MaxValue, -5 })
+            {
+                have.SetValue(room.Guests[0], wrong);
+                for (var i = 0; i < 20; i++) room.Frame();
+            }
+            have.SetValue(room.Guests[0], was);
+            for (var i = 0; i < 60; i++) room.Frame();
+            Assert.True(room.Host.Here(1));
+            Assert.Equal(-1, room.Host.Missing);
+        }
+
         /// <summary>What the host's computer and connection have to do for nine others: read it with a detailed logger.</summary>
         [Fact]
         public void TenPeopleAreNotTooManyForOneHost()
@@ -532,7 +590,7 @@ namespace HockeyGM.Match.Tests
             using var host = new OnlineMatch(new Door(), Setup(20, "home", "away"), 0, new ulong[] { 1, Code });
             using var there = new Door();
             using var guest = new OnlineMatch(there, new[] { new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, DoorOf(host).Port) }, Code);
-            host.Reach(1, new[] { new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, there.Port) });
+            host.Reach(1, new[] { new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, there.Port) }, Code);
             var (one, two) = (new Rng(1), new Rng(2));
             var heard = 0;
             void Frame()

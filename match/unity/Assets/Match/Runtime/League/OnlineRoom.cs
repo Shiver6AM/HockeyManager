@@ -23,6 +23,16 @@ namespace HockeyGM.Game
         public static string[] Tellers = { "stun.l.google.com:19302", "stun.cloudflare.com:3478" };
         /// <summary>The website is asked who's there this often (seconds) before the game, and while it's on.</summary>
         private const float Often = 1.5f, Seldom = 10;
+        /// <summary>A router forgets a way out that isn't used, some within half a minute. Until the game is on it's used this often (seconds).</summary>
+        private const float KeepOpen = 12;
+        private float _open = KeepOpen;
+        private readonly List<IPEndPoint> _tellers = new List<IPEndPoint>();
+        private string _told = "";
+        /// <summary>By person: the website has heard from them lately. A program that crashed or was closed stays in its place, and nobody waits for it.</summary>
+        private bool[] _there = Array.Empty<bool>();
+        /// <summary>The league hasn't answered yet that the puck was dropped.</summary>
+        private bool _begun;
+        private Task? _beginning;
         /// <summary>Two routers that let each other in do it well within this many seconds.</summary>
         private const float Patience = 20;
 
@@ -52,7 +62,10 @@ namespace HockeyGM.Game
         /// <summary>More than two people are playing it now.</summary>
         public bool Many => Match.Game is { } g && Enumerable.Range(0, g.People.Count).Count(i => !g.People[i].Absent) > 2;
         /// <summary>Everybody who has joined has the game, and there's somebody besides the host. The computer plays in the places left.</summary>
-        public bool Ready => Hosting && Enumerable.Range(0, Names.Length).All(i => KeptFor[i] == "" || Names[i] != "") && Names.Where((n, i) => i != Me && n != "").Any() && Enumerable.Range(0, Names.Length).All(i => Names[i] == "" || Match.Here(i));
+        public bool Ready => Hosting && Everybody.Any(i => i != Me && Match.Here(i)) && Everybody.All(i => Match.Here(i) || KeptFor[i] == "" && !There(i));
+        private IEnumerable<int> Everybody => Enumerable.Range(0, Names.Length);
+        /// <summary>Somebody has this place, and their program is running.</summary>
+        public bool There(int person) => Names[person] != "" && _there[person];
         public int Me { get; private set; }
         /// <summary>Why it can't be played any more, or null.</summary>
         public string? Trouble => _gone ?? Match.Trouble;
@@ -162,7 +175,7 @@ namespace HockeyGM.Game
         /// <summary>Where this computer can be found: inside the house, and from outside if one of the servers says so in time.</summary>
         private async Task<JArray> Addresses()
         {
-            var tellers = new List<IPEndPoint>();
+            var tellers = _tellers;
             foreach (var t in Tellers)
                 try
                 {
@@ -181,6 +194,13 @@ namespace HockeyGM.Game
                 await Task.Delay(100);
                 _door.Listen((_, _) => { });
             }
+            var at = At();
+            _told = at.ToString();
+            return at;
+        }
+
+        private JArray At()
+        {
             var all = _door.Inside();
             if (_door.Outside != null) all.Add(_door.Outside);
             return new JArray(all.Select(a => a.ToString()));
@@ -192,15 +212,20 @@ namespace HockeyGM.Game
             Me = (int)r["seat"]!;
             var seats = r["seats"]!;
             Names = seats.Select(s => (bool)s["here"]! || (string?)s["name"] != null ? (string?)s["name"] ?? "" : "").ToArray();
+            _there = seats.Select(s => (bool)s["here"]!).ToArray();
             Sides = seats.Select(s => (string)s["side"]!).ToArray();
             Positions = seats.Select(s => (string?)s["position"] ?? "").ToArray();
             KeptFor = seats.Select(s => (string?)s["keptFor"] ?? "").ToArray();
             if (League == null && r["league"] is JObject l) League = new LeagueGame { LeagueId = (string)l["leagueId"]!, GameId = (int)l["gameId"]!, LeagueName = (string)l["name"]! };
-            if (!Hosting) return;
+            if (!Hosting)
+            {
+                Match.Reach(Where(seats[0]!));
+                return;
+            }
             var i = 0;
             foreach (var s in seats)
             {
-                if (i != Me) Match.Reach(i, Where(s));
+                if (i != Me) Match.Reach(i, Where(s), Code((string)s["code"]!));
                 i++;
             }
         }
@@ -214,7 +239,13 @@ namespace HockeyGM.Game
             if (!playing) Match.Listen(dt);
             if (Match.Game is { } game && playing)
                 for (var i = 0; i < game.People.Count; i++) if (!game.People[i].Absent) _been.Add(i);
-            var there = Names.Where((n, i) => i != Me && n != "").Any();
+            Tell();
+            if (!playing && _tellers.Count > 0 && (_open -= dt) <= 0)
+            {
+                _open = KeepOpen;
+                _door.Ask(_tellers[0]);
+            }
+            var there = Everybody.Any(i => i != Me && There(i));
             var reached = Hosting ? Ready : Match.Here(Me);
             _trying = there && !reached && !playing ? _trying + dt : 0;
             if (_asked is { IsCompleted: true } done)
@@ -230,13 +261,31 @@ namespace HockeyGM.Game
             }
             if (_asked != null || (_next -= dt) > 0) return;
             _next = playing ? Seldom : Often;
-            _asked = Ask("online.look", new JObject { ["room"] = Id });
+            var look = new JObject { ["room"] = Id };
+            var at = At();
+            if (!playing && at.ToString() != _told) (_told, look["addresses"]) = (at.ToString(), at);
+            _asked = Ask("online.look", look);
         }
 
         /// <summary>The puck is dropped. A friends' league is told, so its game isn't called off any more.</summary>
         public void Begin()
         {
-            if (Hosting && League is { Solo: false } g) _ = Quietly(Ask("play.begin", new JObject { ["leagueId"] = g.LeagueId, ["gameId"] = g.GameId }));
+            _begun = Hosting && League is { Solo: false };
+            Tell();
+        }
+
+        /// <summary>Until the league has answered, whatever it says: a result isn't taken from a game that never began.</summary>
+        private void Tell()
+        {
+            if (!_begun || _beginning is { IsCompleted: false }) return;
+            if (_beginning is { } done && (!done.IsFaulted || done.Exception!.GetBaseException() is LeagueException { Final: true })) _begun = false;
+            else _beginning = Telling(_beginning == null ? 0 : 5000);
+        }
+
+        private async Task Telling(int wait)
+        {
+            await Task.Delay(wait);
+            await Ask("play.begin", new JObject { ["leagueId"] = League!.LeagueId, ["gameId"] = League.GameId });
         }
 
         /// <param name="keep">He may be back: his place in the room stays his. The host's room goes either way.</param>

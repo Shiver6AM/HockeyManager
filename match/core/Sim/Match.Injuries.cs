@@ -10,7 +10,7 @@ namespace HockeyGM.Match.Sim
     /// <summary>
     /// Men who get hurt: put down hard, or in the way of a hard shot. Whoever it is goes off as soon as he's up, his place in the lines is
     /// filled, and he doesn't come back. What he has, and for how long, is drawn as the stat sim draws it, and about as many are hurt a game.
-    /// (Goalies aren't: in the sim it's one in eighty games.)
+    /// A goalie, one in eighty games, finishes the play and gives way to the backup at the whistle.
     /// </summary>
     public sealed partial class Match
     {
@@ -18,6 +18,8 @@ namespace HockeyGM.Match.Sim
         private const double FallHurts = 0.017;
         /// <summary>The same for blocking a shot, from the speed that hurts (m/s) up, for each m/s over it.</summary>
         private const double BlockHurts = 0.0021, HardShot = 24;
+        /// <summary>The same for a goalie, for each shot on him.</summary>
+        private const double SaveHurts = 0.00045;
         /// <summary>A side keeps this many healthy skaters, whatever happens.</summary>
         public const int FewestHealthy = 14;
         /// <summary>How much longer he stays down.</summary>
@@ -44,6 +46,40 @@ namespace HockeyGM.Match.Sim
 
         private void HurtByShot(PlayerState p, double speed) => MayBeHurt(p, BlockHurts * Math.Max(0, speed - HardShot));
 
+        private void HurtBySave(PlayerState g) => MayBeHurt(g, SaveHurts);
+
+        /// <summary>The other goalie, if he's fit, or -1.</summary>
+        private int Backup(TeamState t)
+        {
+            foreach (var i in t.Players) if (i != t.Goalie && _players[i].IsGoalie && !t.IsHurt(i)) return i;
+            return -1;
+        }
+
+        /// <summary>At a whistle: if the man in goal is hurt, the other one takes over.</summary>
+        private void RelieveGoalie(TeamState t)
+        {
+            if (t.IsHurt(t.Goalie)) ChangeGoalie(t);
+        }
+
+        /// <summary>A starter who has had a bad night doesn't come out for the last period: the stat sim's rule (`GameSim.Run`).</summary>
+        private void PullStarter(TeamState t)
+        {
+            var g = _players[t.Goalie];
+            var bad = g.GoalsAgainst >= 5 || g.GoalsAgainst >= 4 && g.ShotsAgainst <= 22 && new Rng(Rng.DeriveSeed(Setup.Seed, $"pull {t.Goalie}")).Chance(0.5);
+            if (bad && !Options.EmptyNets) ChangeGoalie(t);
+        }
+
+        private void ChangeGoalie(TeamState t)
+        {
+            var to = Backup(t);
+            if (to < 0) return;
+            var from = _players[t.Goalie];
+            PutOnBench(from);
+            t.Goalie = to;
+            ResetBody(_players[to]);
+            Emit("goalie-change", t.Side, from.Id, _players[to].Id);
+        }
+
         /// <summary>
         /// Is he hurt? It has random numbers of its own, from the moment and the man, so a game in which nobody is goes as it always did.
         /// </summary>
@@ -51,10 +87,10 @@ namespace HockeyGM.Match.Sim
         {
             var t = Team(p.Side);
             var s = Setup.Rules.Sliders;
-            if (p.IsGoalie || Phase != MatchPhase.Play || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
+            if (Phase != MatchPhase.Play || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
             var rng = new Rng(Rng.DeriveSeed(Setup.Seed, $"hurt {Tick} {p.Index}"));
             if (!rng.Chance(chance * s.InjuryRate * (0.4 + 2 * p.Setup.Hidden.InjuryProneness))) return false;
-            if (t.Players.Count(i => !_players[i].IsGoalie && !t.IsHurt(i)) <= FewestHealthy) return false;
+            if (p.IsGoalie ? Backup(t) < 0 : t.Players.Count(i => !_players[i].IsGoalie && !t.IsHurt(i)) <= FewestHealthy) return false;
             t.SetHurt(p.Index);
             var kind = InjuryKinds[rng.Weighted(SeverityWeights)];
             var days = rng.Int(kind.Least, kind.Most);

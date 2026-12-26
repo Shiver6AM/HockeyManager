@@ -41,6 +41,34 @@ namespace HockeyGM.Game
             return Parts.Default(t.Abbr, t.Colors);
         }
 
+        /// <summary>What the league that's open has its teams wear, by abbreviation, and whether what's made on this computer goes before it.</summary>
+        private static Dictionary<string, TeamDesign> _league = new Dictionary<string, TeamDesign>();
+        private static bool _here = true;
+        private static readonly Dictionary<string, TeamDesign?> Known = new Dictionary<string, TeamDesign?>();
+
+        /// <summary>
+        /// A league has been opened, or somebody in it has designed something. In a friends' league everybody sees what its managers have made on
+        /// the website, not what's made here.
+        /// </summary>
+        public static void In(Dictionary<string, string>? league, bool here)
+        {
+            (_league, _here) = (new Dictionary<string, TeamDesign>(), here);
+            Known.Clear();
+            foreach (var (abbr, json) in league ?? new Dictionary<string, string>())
+                if (Read(json, out var problem) is { } d) _league[abbr] = d;
+                else Debug.LogWarning($"{abbr}'s design can't be used: {problem}");
+        }
+
+        /// <summary>What was designed for a team of the league that's open, or null: it wears what every team starts with.</summary>
+        public static TeamDesign? Made(string abbr)
+        {
+            if (!Known.TryGetValue(abbr, out var d)) Known[abbr] = d = (_here ? Saved(abbr) : null) ?? (_league.TryGetValue(abbr, out var l) ? l : null);
+            return d;
+        }
+
+        /// <summary>What a team of the league that's open wears.</summary>
+        public static TeamDesign Worn(string abbr, (string, string) colours) => Made(abbr) ?? Parts.Default(abbr, new[] { colours.Item1, colours.Item2 });
+
         /// <summary>The design made here for a team, or null.</summary>
         public static TeamDesign? Saved(string abbr)
         {
@@ -81,6 +109,7 @@ namespace HockeyGM.Game
         {
             var path = PathOf(abbr);
             if (path == null) return;
+            Known.Clear();
             Directory.CreateDirectory(Folder!);
             if (d == null) File.Delete(path);
             else File.WriteAllText(path, ContractJson.Write(d));

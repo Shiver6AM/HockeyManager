@@ -45,6 +45,13 @@ namespace HockeyGM.Game.Gm
             if (!own) _view = stage == "draft" ? Own : 0;
         }
 
+        /// <summary>One of its views, for something that's about it. The stage is the summer's, so that it isn't opened on what that is about.</summary>
+        internal static FreeAgentsScreen On(string? stage, bool waivers)
+        {
+            (_stage, _view) = (stage, waivers ? Wire : Own);
+            return new FreeAgentsScreen();
+        }
+
         public override string Title => Tab;
         public override string Tab => _view == Own && Frame.On(LeagueView.ReSign) ? LeagueView.ReSign : "Free agents";
         public override bool Turns => true;

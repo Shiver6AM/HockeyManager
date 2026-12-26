@@ -91,6 +91,83 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Season.Overview?.MyTeam?.Id == team && Season.Page is HomeScreen && Words("rail-name") != "" && Starting("team ") != null, "the home page");
         }
 
+        /// <summary>A team is designed from its page, and wears that all over the league and on the ice.</summary>
+        [UnityTest]
+        public IEnumerator ATeamDesignedFromItsPageWearsItInTheLeague()
+        {
+            var folder = Designs.Folder;
+            Designs.Folder = Path.Combine(_dir, "designs");
+            try
+            {
+                yield return Opened();
+                Assert.That(Designs.Made("HAL"), Is.Null);
+                Press(Find("My team"));
+                yield return Until(() => Find("uniforms") != null, "the team's page");
+                Press(Find("uniforms"));
+                var team0 = (HockeyGM.Match.Contract.TeamSetup)typeof(Studio).GetProperty("Team", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens.Studio);
+                Assert.That((_ui.Screens.Open, team0.Abbr), Is.EqualTo((Screens.Page.Design, "HAL")));
+                _ui.Screens.Back();
+                yield return Until(() => _ui.Screens.Open == Screens.Page.Season && Season.Page is TeamScreen { Has: true }, "the team's page again");
+                var d = Designs.Copy(Designs.Worn("HAL", ("#112233", "#445566")));
+                d.Palette[0] = "#a01020";
+                Designs.Save("HAL", d);
+                Assert.That(Designs.Made("HAL").Palette[0], Is.EqualTo("#a01020"));
+                Press(Find("Home"));
+                var app = _root.GetComponent<MatchApp>();
+                for (var i = 0; i < 10 && Find("Play it") == null; i++)
+                {
+                    var day = Season.Overview.Day;
+                    Press(Find("Sim 1 day"));
+                    yield return Until(() => Season.Overview.Day > day && Season.League.Progress is not { Running: true } && Season.Page.Has, "a day");
+                    for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+                }
+                Press(Find("Play it"));
+                yield return Until(() => Find("Drop the puck") != null, "the level to choose");
+                Press(Find("Drop the puck"));
+                yield return Until(() => app.League != null && app.Match != null, "the ice");
+                var team = new[] { app.Match.Setup.Home, app.Match.Setup.Away }.Single(t => t.Abbr == "HAL");
+                Assert.That((team.Design.Palette[0], team.Colors[0]), Is.EqualTo(("#a01020", "#a01020")));
+                // What a friends' league says goes there, and nothing made here.
+                Designs.In(new System.Collections.Generic.Dictionary<string, string> { ["BOS"] = HockeyGM.Match.Contract.ContractJson.Write(d) }, false);
+                Assert.That((Designs.Made("HAL") == null, Designs.Made("BOS")?.Palette[0]), Is.EqualTo((true, "#a01020")));
+            }
+            finally
+            {
+                Designs.Folder = folder;
+                Designs.In(null, true);
+            }
+        }
+
+        /// <summary>What you're told opens the page it's about, and the names in it their players.</summary>
+        [UnityTest]
+        public IEnumerator ANoticeOpensWhatItsAbout()
+        {
+            yield return Opened();
+            var asked = Season.League.TeamContracts("HAL");
+            yield return Until(() => asked.IsCompleted, "the team");
+            var him = asked.Result.Players[0].Player;
+            void Told(string link)
+            {
+                var n = new Notice { Id = 1, Kind = "x", Text = "Something about " + him.Name, Link = link, At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                n.Players.Add((him.Id, him.Name));
+                Season.Root.Q("told")?.RemoveFromHierarchy();
+                var box = new VisualElement { name = "told" };
+                Season.Root.Add(box);
+                typeof(LeagueView).GetMethod("Told", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Season, new object[] { box, n });
+            }
+            foreach (var (link, page) in new[] { ("/trades", typeof(TradesScreen)), ("/draft", typeof(DraftScreen)), ("/waivers", typeof(FreeAgentsScreen)), ("/free-agents", typeof(FreeAgentsScreen)), ("/team/ATL", typeof(TeamScreen)), ("/player/" + him.Id, typeof(PlayerScreen)), (null, typeof(PlayerScreen)) })
+            {
+                Press(Find("Home"));
+                yield return Until(() => Season.Page is HomeScreen { Has: true }, "home");
+                Told(link);
+                Press(Find("notice 1"));
+                yield return Until(() => Season.Page.GetType() == page && Season.Page.Has, link ?? "the player");
+            }
+            Told("/trades");
+            Press(Season.Root.Q("told").Q<Button>(className: "link"));
+            yield return Until(() => Season.Page is PlayerScreen { Has: true }, "the name in it");
+        }
+
         /// <summary>Whoever runs a team for the first time is told where everything is, once.</summary>
         [UnityTest]
         public IEnumerator TheFirstTeamComesWithAWelcome()

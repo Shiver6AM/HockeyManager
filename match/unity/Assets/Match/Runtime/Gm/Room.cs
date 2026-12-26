@@ -72,8 +72,8 @@ namespace HockeyGM.Game.Gm
         /// <summary>There's still something to paint.</summary>
         public bool Busy => _job != null;
 
-        /// <summary>The design a team of the league wears: the one made for it here, or the one it starts with.</summary>
-        public static TeamDesign DesignOf(TeamInfo t) => Designs.Saved(t.Abbr) ?? Designs.Parts.Default(t.Abbr, new[] { t.Colors.Item1, t.Colors.Item2 });
+        /// <summary>The design a team of the league wears: the one made for it, or the one it starts with.</summary>
+        public static TeamDesign DesignOf(TeamInfo t) => Designs.Worn(t.Abbr, t.Colors);
 
         public void Want(RoomView? view)
         {

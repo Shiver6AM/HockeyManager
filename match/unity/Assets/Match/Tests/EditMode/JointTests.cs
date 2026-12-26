@@ -131,6 +131,39 @@ namespace HockeyGM.Game.Tests
         }
 
         /// <summary>
+        /// He closes the ice by driving his knees into it: whatever pad lies flat, the knee behind it is down on its stack, not sticking up over
+        /// the top edge or out through the face, and the skate is out behind the toe of it.
+        /// </summary>
+        [Test]
+        public void HisKneesAreDownWhenHisPadsAre([Values(GoalieStance.Butterfly, GoalieStance.Rvh, GoalieStance.Vh)] GoalieStance stance, [Values(0f, 1.5f, -1.5f)] float slide)
+        {
+            var root = new GameObject("Goalie").transform;
+            try
+            {
+                var fig = new SkaterFigure("Goalie", true, 1, 1.85f, 0.4f, root, null);
+                var body = new GoalieBody();
+                body.Reset();
+                (body.Stance, body.Side, body.Down) = (stance, stance == GoalieStance.Butterfly ? 0 : 1, 1);
+                (body.Glove, body.Blocker) = GoalieGear.Hands(stance, body.Side);
+                for (var k = 0; k < 90; k++) fig.Draw(Vector3.zero, Math.PI / 2, new MotionInput { Keeper = body, Blade = new Vector3(0, 0, 0.55f), Watch = new Vector3(0, 0, 8), Velocity = new Vector3(slide, 0, 0), Dt = 1 / 60f });
+                for (var k = 0; k < 2; k++)
+                {
+                    if (stance == GoalieStance.Rvh && k == 1 || stance == GoalieStance.Vh && k == 0) continue; // that leg's up
+                    var (middle, turn) = fig.Model.PadAt(k);
+                    var knee = fig.Model.At(k == 0 ? Bone.ShinL : Bone.ShinR);
+                    var ankle = fig.Model.At(k == 0 ? Bone.FootL : Bone.FootR);
+                    Assert.That(Mathf.Abs((turn * Vector3.up).y), Is.LessThan(0.15f), "the pad lies flat");
+                    Assert.That(knee.y, Is.LessThan(0.19f), $"knee {k}, {knee}: the top edge of the pad is at 0.28");
+                    var behind = Quaternion.Inverse(turn) * (knee - middle);
+                    Assert.That(behind.z, Is.LessThan(-0.03f), $"knee {k} is behind the pad: {behind}");
+                    Assert.That(Mathf.Abs(ankle.x), Is.GreaterThan(Mathf.Abs(knee.x) + 0.15f), $"the skate's out past the knee: {ankle}, {knee}");
+                    Assert.That(ankle.z, Is.LessThan(knee.z), "and behind it");
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root.gameObject); }
+        }
+
+        /// <summary>
         /// A minute of AI hockey, with its hits and falls and saves: no joint of anybody is ever out of range, and it isn't only because
         /// they were stopped there: the animation seldom asks for more, and it doesn't cost him his hold of the stick.
         /// </summary>

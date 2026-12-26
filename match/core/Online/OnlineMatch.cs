@@ -21,6 +21,7 @@ namespace HockeyGM.Match.Online
         private readonly Door _door;
         private readonly Host? _host;
         private readonly Guest? _guest;
+        private readonly Search? _search;
         private readonly List<IPEndPoint>[] _at;
         private double _knock, _due;
         private bool _begun;
@@ -39,7 +40,7 @@ namespace HockeyGM.Match.Online
         public OnlineMatch(Door door, IEnumerable<IPEndPoint> host, ulong code)
         {
             _door = door;
-            _guest = new Guest(new Search(door, host), code);
+            _guest = new Guest(_search = new Search(door, host), code);
             _at = Array.Empty<List<IPEndPoint>>();
         }
 
@@ -89,14 +90,18 @@ namespace HockeyGM.Match.Online
             : null;
 
         /// <summary>Where one of the guests may be: his router lets us in once he has sent something here, and ours lets him in once we have.</summary>
-        public void Reach(int person, IEnumerable<IPEndPoint> addresses)
+        public void Reach(int person, IEnumerable<IPEndPoint> addresses, ulong code)
         {
+            _host!.Invite(person, code);
             _at[person].Clear();
             _at[person].AddRange(addresses);
         }
 
-        /// <summary>Hear from the others and answer them.</summary>
-        public void Listen(double dt)
+        /// <summary>Where the host may be, for a guest who hasn't got to him yet: his router may have given him another address meanwhile.</summary>
+        public void Reach(IEnumerable<IPEndPoint> host) => _search?.Also(_door, host);
+
+        /// <summary>Hear from the others and answer them. <paramref name="missed"/> is called after each tick a guest who had fallen behind catches up on.</summary>
+        public void Listen(double dt, Action? missed = null)
         {
             if (_host != null)
             {
@@ -121,7 +126,7 @@ namespace HockeyGM.Match.Online
             for (; _due >= CoreInfo.Dt; _due -= CoreInfo.Dt)
             {
                 _guest.Idle();
-                _guest.Update(CoreInfo.Dt);
+                _guest.Update(CoreInfo.Dt, missed);
             }
         }
 

@@ -52,7 +52,8 @@ namespace HockeyGM.Match.Sim
         public TeamSetup Setup { get; }
         /// <summary>Player indices of this team's dressed players, in setup order.</summary>
         public int[] Players { get; }
-        public int Goalie { get; }
+        /// <summary>Who's in goal: the starter, until he's hurt or pulled for the backup.</summary>
+        public int Goalie { get; internal set; }
         /// <summary>Even-strength forward lines [LW, C, RW] and defence pairs, as player indices.</summary>
         public int[][] ForwardLines { get; }
         public int[][] DefencePairs { get; }
@@ -204,6 +205,7 @@ namespace HockeyGM.Match.Sim
         public void Write(BinaryWriter w)
         {
             foreach (var h in _hurt) w.Write(h);
+            w.Write(Goalie);
             w.Write(Score);
             w.Write(Shots);
             w.Write(ShotAttempts);
@@ -235,6 +237,7 @@ namespace HockeyGM.Match.Sim
         public void Read(BinaryReader r)
         {
             for (var i = 0; i < _hurt.Length; i++) _hurt[i] = r.ReadBoolean();
+            Goalie = r.ReadInt32();
             Score = r.ReadInt32();
             Shots = r.ReadInt32();
             ShotAttempts = r.ReadInt32();

@@ -56,6 +56,8 @@ namespace HockeyGM.Game
         /// <summary>The main menu's line about a newer version, if there is one.</summary>
         private Button? _update;
         private Studio? _studio;
+        /// <summary>The team of a league it's opened for.</summary>
+        private Teams? _designing;
         private MoveStudio? _shots;
         /// <summary>Where solo leagues are kept. Null where there can't be any (in a browser).</summary>
         private readonly SaveFolder? _saves;
@@ -63,6 +65,7 @@ namespace HockeyGM.Game
         private OnlineScreen? _online;
         /// <summary>The room he's in, before the game online and during it.</summary>
         private OnlineRoom? _room;
+        private bool _background;
         /// <summary>How long the intermission has been on, online.</summary>
         private float _between;
         /// <summary>The last league that was open, being saved.</summary>
@@ -350,12 +353,20 @@ namespace HockeyGM.Game
             Close();
         }
 
+        private void Take(OnlineRoom room)
+        {
+            _room = room;
+            // (Somebody looks away to send a friend the code, and the others can't have their game stop for it.)
+            (_background, Application.runInBackground) = (Application.runInBackground, true);
+        }
+
         private void LeaveRoom()
         {
             // A friends' league doesn't wait for a game that never started.
             if (_room is { Hosting: true, League: { Solo: false } g } r && !r.Match.Started && _league is { } l && l.Id == g.LeagueId) Season?.Do(l.CallOff(g.GameId));
             // (Whoever joined and leaves half way keeps their place, to come back to it.)
             _room?.Leave(keep: _app.Online == _room && _app.Match is { IsOver: false });
+            if (_room != null) Application.runInBackground = _background;
             _room = null;
         }
 
@@ -452,6 +463,7 @@ namespace HockeyGM.Game
             {
                 _studio.Close();
                 _studio = null;
+                Season?.Again(); // (a team there may look different now)
                 if (_app.Current == MatchApp.Mode.Menu && page == Page.Main) _app.StartDemo(); // in the new jerseys
             }
             _shots?.Dispose();
@@ -484,7 +496,7 @@ namespace HockeyGM.Game
                             r.Leave(keep: false); // (he has left the page meanwhile)
                             return false;
                         }
-                        _room = r;
+                        Take(r);
                         return true;
                     }, () => _room?.Match.Start(), Leave, Back);
                     break;
@@ -560,6 +572,11 @@ namespace HockeyGM.Game
             Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn, WatchGame = Watch };
             if (_account.SignedIn && Site.Here == null) (Season.PlayTogether, Season.JoinRoom) = (PlayTogether, room => Lobby(() => OnlineRoom.Join(_account, room)));
             if (league is LocalLeague) (Season.CopySave, Season.DeleteSave) = (CopyLeague, DeleteLeague);
+            if (league is LocalLeague) Season.DesignTeam = (team, skater, goalie) =>
+            {
+                _designing = _teams.JustThis(team, (skater.LastName, skater.Id), (goalie.LastName, goalie.Id));
+                Go(Page.Design);
+            };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Season);
@@ -572,11 +589,21 @@ namespace HockeyGM.Game
             return await ServerLeague.Open(_account.ForLeagues(), id, folder, HockeyGM.Match.CoreInfo.Version, () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
 
+        /// <summary>A game of the open league, its teams in what was designed for them here: that goes before the league's own in a league on this computer.</summary>
+        private MatchSetup Dressed(string json)
+        {
+            var setup = ContractJson.ReadSetup(json);
+            if (_league is not LocalLeague) return setup;
+            Designs.Wear(setup.Home);
+            Designs.Wear(setup.Away);
+            return setup;
+        }
+
         /// <summary>Play the open league's next game on the ice. The league waits behind it, and isn't changed until there's a result.</summary>
         private void PlayOwn(string json)
         {
             if (_league is not { } league) return;
-            var setup = ContractJson.ReadSetup(json);
+            var setup = Dressed(json);
             Shown(() => PlayOwn(league, setup));
         }
 
@@ -591,7 +618,7 @@ namespace HockeyGM.Game
         private void Watch(string json, bool taken)
         {
             if (_league is not { } league) return;
-            var setup = ContractJson.ReadSetup(json);
+            var setup = Dressed(json);
             var mine = Season?.Overview?.MyTeam?.Id;
             _booking = null;
             _app.StartWatched(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = league is LocalLeague, Watched = true, Taken = taken },
@@ -603,7 +630,7 @@ namespace HockeyGM.Game
         private Task PlayTogether(string json, List<Person> people)
         {
             if (_league is not { } league) return Task.CompletedTask;
-            var setup = ContractJson.ReadSetup(json);
+            var setup = Dressed(json);
             var solo = league is LocalLeague;
             if (solo)
             {
@@ -627,7 +654,7 @@ namespace HockeyGM.Game
             {
                 throw new InvalidOperationException(e.Message, e);
             }
-            _room = room;
+            Take(room);
             if (Open == from && _league == league)
             {
                 _booking = null;
@@ -728,7 +755,9 @@ namespace HockeyGM.Game
         /// <summary>The game is closing: see the league safely onto the disk first.</summary>
         public void Quit()
         {
+            var room = _room != null;
             LeaveRoom();
+            if (room) _account.Finish(2000);
             Shut();
             try
             {
@@ -859,11 +888,13 @@ namespace HockeyGM.Game
 
         private void DesignTeam()
         {
-            var t = _teams.All[Math.Max(0, _teams.IndexOf(Prefs.Mine))];
+            var teams = _designing ?? _teams;
+            _designing = null;
+            var t = teams.All[Math.Max(0, teams.IndexOf(Prefs.Mine))];
             var numbers = KitCheck.Numbers(t);
             (string, string) Who(PlayerSetup p) => (p.LastName, numbers[p.Id].ToString());
             var stage = new KitStage(1000, 1000, Who(t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First()), Who(t.Players.First(o => o.IsGoalie)));
-            _studio = new Studio(_root, _teams, t.Abbr, stage, Back);
+            _studio = new Studio(_root, teams, t.Abbr, stage, Back);
         }
 
         private void ShotsPage()
@@ -1051,7 +1082,7 @@ namespace HockeyGM.Game
         {
             ("Skate and aim", "W A S D, and the cursor aims", "Left stick", PadActs.None),
             ("Pick a corner, shot started", "The cursor, over the net", "Left stick: up is high", PadActs.None),
-            ("Skate all out (tires him)", "Hold Left Shift", "", PadActs.Hustle),
+            ("Skate all out at once (held over, he does after a moment)", "Hold Left Shift", "", PadActs.Hustle),
             ("Handle the puck (his left and right)", "Hold middle button, move mouse", "Right stick, left and right", PadActs.None),
             ("Snap or wrist shot", "Middle button, mouse up", "Right stick up", PadActs.None),
             ("Slap shot", "Middle button, mouse down, then up", "Right stick down, then up", PadActs.None),

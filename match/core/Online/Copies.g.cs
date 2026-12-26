@@ -327,6 +327,7 @@ namespace HockeyGM.Match.Sim
         internal void CopyFrom(TeamState o)
         {
             Copy.Array(o.Players, Players);
+            Goalie = o.Goalie;
             for (var i = 0; i < ForwardLines.Length; i++) Copy.Array(o.ForwardLines[i], ref ForwardLines[i]);
             for (var i = 0; i < DefencePairs.Length; i++) Copy.Array(o.DefencePairs[i], ref DefencePairs[i]);
             for (var i = 0; i < ThreeOnThree.Length; i++) Copy.Array(o.ThreeOnThree[i], ref ThreeOnThree[i]);
@@ -391,6 +392,8 @@ namespace HockeyGM.Match.View
             _taken = o._taken;
             _spent = o._spent;
             _flick = o._flick;
+            _running = o._running;
+            _way = o._way;
         }
     }
 

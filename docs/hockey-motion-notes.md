@@ -21,6 +21,26 @@ motions join. Where a line has no source it's marked as our own choice.
   inside skate on its outside edge. The deeper the knees, the quicker the stop
   ([Wikipedia](https://en.wikipedia.org/wiki/Hockey_stop), [How To Hockey](https://howtohockey.com/how-to-hockey-stop/)).
 
+### How the body goes with a stride (`SkaterStride.cs`)
+
+The owner's rule: understand how the body moves and build from that; don't copy frames, and don't pin him to poses. Not every stride looks alike.
+
+- **Arms.** Without the puck the arm goes forward as the leg on its own side pushes back, like walking, so the two turn him opposite ways and
+  he goes straight. It goes slantwise, from beside the hip to in front, elbow bent about 90 degrees all out, and doesn't cross his middle
+  ([Competitive Edge](https://compedgept.com/blog/arm-swing-mechanics-in-hockey-skating-a-biomechanical-framework-for-speed-efficiency-and-performance/),
+  [Clark Skate](https://clarkskate.com/arm-swing-and-upper-body-movement-in-forward-skating/)). Coaches don't agree on forward-and-back or sideways; ours is in between.
+- **Chest and hips.** The hips turn with the pushing leg, the shoulders against them, a moment later. Nobody gives degrees: 6 and 12 all out are our
+  choice, 5 with both hands on the stick.
+- **Weight** goes over the skate he's gliding on, one long sway from side to side, and his trunk tips over it.
+- **Lean.** Faster skaters lean further forward ([Competitive Edge](https://compedgept.com/blog/ice-hockey-biomechanics/)). Ours: 13 degrees or so coasting, 30 all out, nearly 60 for the first strides.
+- **Starting.** The first three or four strides are short, quick and like running, the skates turned right out; after that they lengthen and go out to the side.
+- **With the puck** we found no measurements. Ours: the legs do the skating, a little narrower, and the shoulders keep to a third of their turn; one hand on the stick gives him some of the swing back.
+
+What makes it flow: the tables in `SkaterMotion` say roughly where a skate goes, and `Cycle` turns each into three slow waves, so nothing starts or stops
+short. Everything above the legs is a wave on the same clock, a little later the further it is from them. Weights change by `Flow`, which gathers speed and loses it.
+Reach has a soft end (`Nearer`), not a wall. `StrideTests` holds how suddenly anything may change direction. Each man has his own length, width, rhythm, arms and
+bend (`Own`), and his strides wander a little.
+
 ### Edges, frame by frame (stage 15.19)
 
 Read off video from the front, the side and behind; angles are by eye.

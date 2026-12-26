@@ -13,6 +13,7 @@ namespace HockeyGM.Game
     /// clap and jump up. Everyone is one of them in clothes and colours of his own: the graphics card bends him, and he's drawn
     /// as finely as he's near.
     /// </summary>
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class Fans : MonoBehaviour
     {
         public const int Bones = 11;
@@ -220,6 +221,7 @@ namespace HockeyGM.Game
 
         private void LateUpdate()
         {
+            if (!Application.isPlaying) return;
             var cam = For != null ? For : Camera.main;
             if (cam == null)
                 foreach (var c in Camera.allCameras)

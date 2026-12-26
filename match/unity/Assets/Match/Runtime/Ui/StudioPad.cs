@@ -112,7 +112,7 @@ namespace HockeyGM.Game
             if (Mixing || Library_ != null) return;
             if (shoulder != 0)
             {
-                Show((Tab)(((int)_tab + shoulder + TabNames.Length) % TabNames.Length));
+                Show((Tab)(((int)_tab + shoulder + Tabs) % Tabs));
                 Land();
                 return;
             }

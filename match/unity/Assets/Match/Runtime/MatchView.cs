@@ -20,6 +20,7 @@ namespace HockeyGM.Game
     /// their skates, and the puck. It reads frames only, so live play and replays draw the same way,
     /// between two ticks.
     /// </summary>
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class MatchView : MonoBehaviour
     {
         /// <summary>
@@ -97,6 +98,7 @@ namespace HockeyGM.Game
                 _goalies[i] = p.IsGoalie ? (int)p.Side : -1;
                 _figures[i] = new SkaterFigure(Label(p.Setup), p.IsGoalie, p.IsGoalie ? 1 : p.Hand, _heights[i], (float)(p.IsGoalie ? 0.5 : p.Radius), transform, font, faced: false);
                 _figures[i].Model.Detail = People.Detail.Streamed;
+                _figures[i].Motion.Own(p.Setup.LastName + p.Id);
                 (p.Side == Side.Home ? Home : Away).Dress(_figures[i].Model, p.Setup.LastName, numbers[(int)p.Side][p.Id].ToString(), look: Match.Design.Look.Of(p.Setup));
             }
 
@@ -134,6 +136,7 @@ namespace HockeyGM.Game
 
         private void Update()
         {
+            if (!Application.isPlaying) return;
             Home.Step();
             Away.Step();
         }

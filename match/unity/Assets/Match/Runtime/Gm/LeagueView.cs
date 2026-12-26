@@ -58,6 +58,8 @@ namespace HockeyGM.Game.Gm
         internal readonly Action<VisualElement, int> GameSettings;
         /// <summary>Copy this league's save, or delete it. Whoever opened it does that.</summary>
         internal Action? CopySave, DeleteSave;
+        /// <summary>Open the team editor on this team, with two of its men to wear it. Not in a friends' league: its managers design on the website.</summary>
+        internal Action<TeamInfo, PlayerInfo, PlayerInfo>? DesignTeam;
         /// <summary>Start the match for the team's own game, from its MatchSetup. Whoever opened the league does that. Null where there's no ice.</summary>
         internal Action<string>? PlayGame;
         /// <summary>Watch the AI play a game, from its MatchSetup, and whether it was taken up from its simcast.</summary>
@@ -95,6 +97,8 @@ namespace HockeyGM.Game.Gm
         private string _footed = "";
 
         private Task<LeagueOverview>? _asking;
+        private double _designs;
+        private HashSet<string> _offers = new HashSet<string>();
         private Task? _askingPage;
         private bool _stale = true;
         /// <summary>Counts down once the mouse button is let go: a page isn't drawn again under a press, or before the press has been heard.</summary>
@@ -116,6 +120,7 @@ namespace HockeyGM.Game.Gm
         public LeagueView(ILeague league, Action leave, Action<VisualElement, int> settings)
         {
             (League, _leave, GameSettings) = (league, leave, settings);
+            Designs.In(null, league is LocalLeague);
             Root.AddToClassList("gm");
             _picture = Root.Box("room-picture");
             _behind = Root.Box("behind");
@@ -192,6 +197,7 @@ namespace HockeyGM.Game.Gm
         public void Close()
         {
             League.Changed -= Stale;
+            Designs.In(null, true);
             _room.Dispose();
             Faceoff.Dispose();
             _faces.Dispose();
@@ -408,6 +414,16 @@ namespace HockeyGM.Game.Gm
                 }
                 var opened = Overview == null;
                 Overview = o.Result;
+                if (Overview.Designs != _designs)
+                {
+                    _designs = Overview.Designs;
+                    var made = League.Designs();
+                    Do(made, () => Designs.In(made.Result, League is LocalLeague));
+                }
+                // One that came while another page was open would run out unseen.
+                if (!opened && Page is not (HomeScreen or TradesScreen) && Overview.TradeOffers.Find(x => !_offers.Contains(x.Id)) is { } offer)
+                    Say($"{offer.From.City} {(offer.FromAi ? "called" : "sent an offer")} about a trade: see Trades.");
+                _offers = new HashSet<string>(Overview.TradeOffers.Select(x => x.Id));
                 if (opened && Overview.MyTeam == null)
                 {
                     // Nobody to manage yet: that comes first.
@@ -471,6 +487,7 @@ namespace HockeyGM.Game.Gm
                 b.EnableInClassList("on", Page.Tab == name);
             }
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
+            if (_tabs.TryGetValue("Trades", out var trades)) trades.text = o.TradeOffers.Count > 0 ? $"Trades ({o.TradeOffers.Count})" : "Trades";
             _title.text = Page.Title;
             Crashes.Where = $"Season, {Page.Title}";
             Tell();
@@ -492,6 +509,13 @@ namespace HockeyGM.Game.Gm
                 var f = _facts.Box("top-fact");
                 if (strong != "") f.Text(strong, "top-strong" + (warn ? " warn" : ""));
                 f.Text(soft, "top-soft");
+            }
+            // The last weeks before it, on every page. (Trades says so itself.)
+            if (Overview is { Phase: "regular-season", DaysToDeadline: >= 0 and <= 21 } o && Page is not TradesScreen)
+            {
+                var f = _facts.Box("top-fact");
+                f.Text(o.DaysToDeadline == 0 ? "Today" : Words.Some(o.DaysToDeadline!.Value, "day"), "top-strong" + (o.DaysToDeadline <= 3 ? " warn" : ""));
+                f.Text(o.DaysToDeadline == 0 ? "is the trade deadline" : "to the trade deadline", "top-soft");
             }
         }
 
@@ -923,6 +947,39 @@ namespace HockeyGM.Game.Gm
             Shut();
         }
 
+        /// <summary>One thing you've been told. Press it for the page it's about; the names in it go to the players.</summary>
+        internal void Told(VisualElement into, Notice n)
+        {
+            void Him(string id) => OpenPlayer(id, n.Players.Select(x => x.Id).ToList());
+            var to = About(n.Link);
+            if (to == null && n.Players.Count > 0) to = () => Him(n.Players[0].Id);
+            var row = to != null ? into.Press("", to, "notice opens") : into.Box("notice");
+            row.name = $"notice {Words.N(n.Id)}";
+            if (!n.Read) row.AddToClassList("unread");
+            row.Text(n.Text, "notice-text");
+            var foot = row.Box("notice-foot");
+            foot.Text(Words.Ago(n.At, DateTimeOffset.UtcNow), "dim");
+            if (n.Link?.StartsWith("/player/") != true) foreach (var p in n.Players.Take(4)) foot.Link(p.Name, () => Him(p.Id), "notice-name");
+        }
+
+        /// <summary>The page the website would open for this, or null if there's none here.</summary>
+        private Action? About(string? link)
+        {
+            if (string.IsNullOrEmpty(link) || Overview == null) return null;
+            var parts = link!.Split('/');
+            return parts[1] switch
+            {
+                "player" when parts.Length > 2 => () => OpenPlayer(parts[2], new[] { parts[2] }),
+                "team" when parts.Length > 2 => () => Go(new TeamScreen(parts[2])),
+                "trades" => () => Tab("Trades"),
+                "draft" => () => Tab("Draft"),
+                "free-agents" => () => Tab("Free agents"),
+                "waivers" => () => Go(FreeAgentsScreen.On(Overview.OffseasonStage, true)),
+                "re-sign" => () => Go(FreeAgentsScreen.On(Overview.OffseasonStage, false)),
+                _ => null,
+            };
+        }
+
         private void OpenInbox()
         {
             var p = Lay("inbox", "drawer");
@@ -933,15 +990,7 @@ namespace HockeyGM.Game.Gm
                 if (_panel != p) return;
                 var list = p.Add(new ScrollView(ScrollViewMode.Vertical), "drawer-list").contentContainer;
                 if (asked.Result.Count == 0) list.Text("Nothing yet. Injuries, offers and results that matter to you turn up here.", "dim wrap");
-                foreach (var n in asked.Result)
-                {
-                    // About a player or a team we have a page for: press it to go there.
-                    var row = n.Players.Count > 0 ? list.Press("", () => OpenPlayer(n.Players[0].Id, n.Players.Select(x => x.Id).ToList()), "notice opens") : list.Box("notice");
-                    row.name = $"notice {Words.N(n.Id)}";
-                    if (!n.Read) row.AddToClassList("unread");
-                    row.Text(n.Text, "notice-text");
-                    row.Text(Words.Ago(n.At, DateTimeOffset.UtcNow), "dim");
-                }
+                foreach (var n in asked.Result) Told(list, n);
                 p.Box("foot").Press("Close", () => Shut(), "button first");
                 Land();
                 if (asked.Result.Any(n => !n.Read)) Do(League.MarkRead());

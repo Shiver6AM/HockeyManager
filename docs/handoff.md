@@ -73,6 +73,15 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - None open. (The roster with more than 24 men was the test counting players who were still on waivers.)
 
+## Playtest-25 (core 0.38.0)
+
+- Goalies: thicker pads, knees driven down to the ice in the butterfly and at the posts; they get hurt or pulled, and the backup comes in.
+- From the owner's playtest, "hitting is broken" and "way slower than the AI": see "Your hits line up" and "Two speeds" in `match/README.md`. `npm run match -- feel match/fixtures` measures both.
+- Skating is one flowing motion now (`SkaterStride.cs`; "How the body goes with a stride" in `docs/hockey-motion-notes.md`): arms against legs, shoulders against hips, a stride of his own for every man. The owner wants it built from how a body moves, not from frames, and doesn't want their own "Striding" edit used.
+- The editor's tests free what they make (`[ExecuteAlways]` on the views): before that a whole run used up 57 GB and took the editor down.
+- Online: a place somebody left can be taken again, one player with a different game doesn't end it for the rest, the router's opening is kept open, and "Gone quiet" says who has stopped answering.
+- League games are worn in the designs made here, a team's page opens the team editor on it, notices open what they're about, trade offers and the deadline show on every page.
+
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
@@ -82,4 +91,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`; `dumps match/fixtures` for dump-ins and goalies leaving their nets.
-- The core is 0.37.0: recordings from older versions don't replay.
+- The core is 0.38.0: recordings from older versions don't replay.

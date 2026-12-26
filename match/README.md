@@ -249,7 +249,7 @@ and tested headless (`core.tests/ControlTests`).
 | Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
 | **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
 | Space / Z / X | body check / protect the puck / skate backward | |
-| Left Shift (left stick click) | skate all out; it tires you (stage 15.13) | the same |
+| Left Shift (left stick click) | skate all out at once; it tires you (stage 15.13). Holding the stick right over one way does it after two thirds of a second | the same |
 | Q / E or Tab | call for the puck / switch player | |
 | C / B / R / F | stick lift / block / saucer pass / poke | |
 
@@ -803,7 +803,8 @@ What the video and the reading showed, with links, is in `docs/hockey-motion-not
 
 **Skaters** (`SkaterMotion.cs`)
 
-- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back.
+- **One motion** (`SkaterStride.cs`): the legs are slow waves, and hips, shoulders and arms follow them, each a little later. With the puck he keeps his shoulders still. No two men skate quite alike.
+- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back. A person's man (`IntentButtons.Person`) has an ordinary pace of 94% of his top speed instead of 84%, and goes all out by himself once the stick has been held right over one way for 40 ticks (`PadControl.Runs`): in the playtest nobody clicked, and the computer, all out a third of the time, was always a step faster. `npm run match -- feel match/fixtures` compares the two, and throws hits from every distance.
 - **Hands.** The top hand has the knob, held like a sword; the bottom hand is halfway down, or swings. Two hands are the rule: one comes off for skating all out, or in his own end
   to put his stick in a passing lane (`Physics/Grip.cs`). Pokes, shielding the puck and gloving one down are one-handed too. When an arm can't get to the shaft the hand slides up it.
 - **On the puck:** standing, a wide base with weight and hands going with it; at speed it's pushed out ahead with few touches. Without it he stands taller and looks around.
@@ -885,7 +886,11 @@ Asked for by the owner. The code is `core/Physics/GoalieGear.cs` (his gear and s
   shooter at a dead angle. Dropping takes 0.2 s, getting up 0.45 to 0.75 s.
 - **Edges:** shuffles for short moves, T-pushes over 0.55 m, slides when he's down, each with a push, a top speed and a stop.
 - Every goalie catches with his left hand on the ice, as the model does, whatever his setup says.
-- **The model:** each pad is a stiff piece on its own bone. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **The model:** each pad is a stiff piece on its own bone, about 7 cm of foam from the boot to the thigh and square at the top (`PILLOW` in `build_models.py`), with a stack inside the
+  knee to kneel on. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **Down, he's on his knees** (`SkaterMotion.GoalieBody`): the knee's place is set, on the stack behind the pad and close under him, and the rest follows. The thigh turns in at the hip as far as a goalie's
+  goes, so the shin runs out and back more than the pad does; the pad turns a quarter round the leg to lie flat; the skate trails with its toe out, partly from the ankle and partly from the
+  shin turning under a bent knee. `JointTests.HisKneesAreDownWhenHisPadsAre` holds it for the butterfly and both post stances.
 - **The puck** is frozen rubber: what gives is the other thing. Each `Surface` has a hardness, falling with the speed of the hit, and a grip: steel posts ring,
   boards give back about a fifth of a hard shot, glass less, netting almost nothing, ice next to nothing. It rubs along a wall by how hard it's pressed on it, so a rim still
   goes round the corner. The starting points were a puck patent's 27 to 35% loss of bounce when frozen and WSU's finding that speed and temperature
@@ -1195,6 +1200,9 @@ The trial with made-up lag, a scripted person on each side:
   out, protect covers it for a whistle. Buttons held when he becomes yours don't count until they're let go. After four seconds he decides for himself.
 - **After its own dump-in** a side goes after it (`TeamAI.AfterIt`): the first man flat out, the second with him, even if it plays the trap. The corner is the one its men can win.
 - **Your hits line up** (`Match.LineUp`): the man within 3.6 m you're nearly pointing at. The step on to him goes on a little longer if he's right there.
+  Since 0.38.0 the last stride also closes on him however he's skating, and if you meet before the windup is done the hit goes off early instead of leaving you standing in it
+  (`BodyContact.Hitting`): pressed with the man 1.2 to 1.6 m away it used to land one time in six and put the hitter off balance four times in ten. Now it lands over nine times in ten and seldom costs him his feet.
+  Your man also sees anybody coming who isn't right behind him. All of it goes with `IntentButtons.Person`, which the computer never gets.
 - **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
 - **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).
 
@@ -1247,7 +1255,7 @@ The trial with made-up lag, a scripted person on each side:
 
 - **Injuries** (`Match.Injuries.cs`): a man put down hard, or in the way of a hard shot, may be hurt. The chance grows with the hit, his proneness and the league's
   injury slider. He goes off as soon as he's up, his place in the lines is filled, and he doesn't come back. What he has and for how long is drawn as the stat sim
-  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters, and goalies aren't hurt.
+  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
 - **`MatchSetup.start`** (`Match.Start.cs`) starts a game partway: period, clock, score, everybody's numbers so far, who is in the box and for how long, and who is
   hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
 - **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as

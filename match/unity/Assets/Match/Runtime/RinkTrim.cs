@@ -16,6 +16,7 @@ namespace HockeyGM.Game
     /// What turns a rink into this team's building: the boards' advertisements (every sponsor invented), the men on the
     /// benches and in the penalty boxes, the goal lights, and a scoreboard above the stands at each end.
     /// </summary>
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class RinkTrim : MonoBehaviour
     {
         private static readonly (string Words, string Font, string Ground, string Ink)[] Sponsors =

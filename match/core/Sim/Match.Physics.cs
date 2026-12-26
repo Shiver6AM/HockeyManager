@@ -44,12 +44,15 @@ namespace HockeyGM.Match.Sim
         /// <summary>How the puck comes off the boards and slides.</summary>
         public PuckFeel Feel => new PuckFeel(Within(Setup.Rules.Sliders.Bounce, 0), Within(Setup.Rules.Sliders.Glide, 0.25));
 
+        /// <summary>The share of his speed a man keeps with the puck on his stick.</summary>
+        public const double CarryPace = 0.95;
+
         internal double SpeedScale(PlayerState p) => OwnSpeed(p) * SkatingPace;
 
         private double OwnSpeed(PlayerState p)
         {
             var carrying = Puck.Carrier == p.Index;
-            var scale = carrying ? 0.95 : 1.0;
+            var scale = carrying ? CarryPace : 1.0;
             if (carrying && p.Intent.Has(IntentButtons.Protect)) scale *= ProtectSpeed; // shielding it, low and slow
             if (p.StumbleTicks > 0) scale *= StumbleSpeed;
             else scale *= 1 - RockedSpeed * p.Rocked;
@@ -146,6 +149,8 @@ namespace HockeyGM.Match.Sim
         public const double LineUpPush = 45;
         /// <summary>...and how much longer he drives through it when the man is only a step away, ticks.</summary>
         public const int ReachesFor = 14;
+        /// <summary>...and the last stride into him: from this far off (metres between them), closing at least this fast (m/s), as hard as his legs can (m/s²).</summary>
+        public const double LungeFrom = 1.0, Lunge = 2.6, LungePush = 14;
 
         /// <summary>
         /// Aim help for a person's hit, as for his shot: from overhead half a metre off is a miss, and a shoulder that only catches
@@ -156,6 +161,7 @@ namespace HockeyGM.Match.Sim
             var aim = p.ActionAim.Normalized();
             var least = LineUpCone;
             Vec2? at = null;
+            PlayerState? mark = null;
             foreach (var q in _players)
             {
                 if (!q.OnIce || q.IsGoalie || q.Side == p.Side || q.DownTicks > 0) continue;
@@ -167,11 +173,19 @@ namespace HockeyGM.Match.Sim
                 if (off >= least) continue;
                 least = off;
                 at = to;
+                mark = q;
             }
             if (!(at is Vec2 way) || way.Length < 1e-6) return false;
             p.ActionAim = way.Normalized() * p.ActionAim.Length;
             // His speed comes round onto it with him.
             p.Velocity += (p.ActionAim.Normalized() * p.Velocity.Length - p.Velocity).ClampLength(LineUpPush * CoreInfo.Dt);
+            // Into it: his last stride closes on the man, however he's going, or a man skating away is never quite reached.
+            if (p.Intent.Has(IntentButtons.Person) && mark is PlayerState him && way.Length < 2 * p.Radius + LungeFrom)
+            {
+                var n = way.Normalized();
+                var short_ = Lunge - Vec2.Dot(p.Velocity - him.Velocity, n);
+                if (short_ > 0) p.Velocity += n * Math.Min(short_, LungePush * CoreInfo.Dt);
+            }
             return way.Length < 2 * p.Radius + 1.3;
         }
 
@@ -448,7 +462,7 @@ namespace HockeyGM.Match.Sim
         {
             if (Phase != MatchPhase.Play || p.DownTicks > 0) return false;
             var luck = (_rng.Next() + _rng.Next() + _rng.Next() - 1.5) * 2;
-            var blow = check || BodyContact.Hitting(p) || p.Action == ActionKind.BodyCheck ? 1 : saw ? BodyContact.RideOff : BodyContact.Blindside;
+            var blow = check || BodyContact.Hitting(p) || p.Action == ActionKind.BodyCheck && !p.Intent.Has(IntentButtons.Person) ? 1 : saw ? BodyContact.RideOff : BodyContact.Blindside;
             var knock = BodyContact.Judge(p, way, met.Shove * blow * (check ? Hitting : 1), met.Across, hold, luck);
             if (knock.Kind == KnockKind.None || (knock.Kind == KnockKind.Bump && !check)) return false; // leaning on each other
             p.Knock = knock;

@@ -13,6 +13,7 @@ namespace HockeyGM.Game
     /// shots in a row are the same) and, for what has none, sounds made on other threads as the app starts; until one is
     /// ready it's simply not heard. How loud each kind is comes from the settings.
     /// </summary>
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class SoundBooth : MonoBehaviour
     {
         private const int Voices = 28;

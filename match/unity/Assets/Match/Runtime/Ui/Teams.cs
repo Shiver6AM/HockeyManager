@@ -53,9 +53,32 @@ namespace HockeyGM.Game
             return t;
         }
 
+        /// <summary>A league's team by itself, for the team editor: it needn't be one that comes with the game, and two of its men model what it wears.</summary>
+        public Teams JustThis(HockeyGM.Season.TeamInfo team, (string Name, string Id) skater, (string Name, string Id) goalie)
+        {
+            TeamSetup Make()
+            {
+                var t = Fresh(0);
+                (t.Id, t.Abbr, t.City, t.Name, t.Colors, t.Design) = (team.Id, team.Abbr, team.City, team.Name, new List<string> { team.Colors.Item1, team.Colors.Item2 }, null);
+                var men = new[] { (t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First(), skater), (t.Players.First(o => o.IsGoalie), goalie) };
+                // (With no number of their own they get the one they wear on the ice, which comes from who they are.)
+                foreach (var (man, (name, id)) in men) (man.LastName, man.Id, man.Number) = (name, id, null);
+                return t;
+            }
+            var just = new Teams { _made = Make };
+            just.All.Add(Make());
+            Designs.Wear(just.All[0]);
+            return just;
+        }
+
+        private Func<TeamSetup>? _made;
+        /// <summary>It's a league's team (<see cref="JustThis"/>): there are no others to turn to, and its players' faces are changed on their own pages.</summary>
+        public bool Just => _made != null;
+
         /// <summary>A team as it comes with the game.</summary>
         private TeamSetup Fresh(int i)
         {
+            if (_made != null) return _made();
             var s = ContractJson.ReadSetup(_files[_where[i].File]);
             return _where[i].Home ? s.Home : s.Away;
         }

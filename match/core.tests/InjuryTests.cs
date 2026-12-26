@@ -102,6 +102,45 @@ namespace HockeyGM.Match.Tests
                 Assert.All(time, t => Assert.InRange(t / (double)time.Sum(), 0.08, share));
         }
 
+        /// <summary>A goalie who is hurt plays to the whistle and the backup finishes; one with five against him doesn't come out for the last period.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheBackupTakesOver(bool hurt)
+        {
+            var setup = Fixtures.Setup("game-243");
+            setup.ControlledSide = null;
+            (setup.Rules.Sliders.InjuryRate, setup.Rules.PeriodSeconds) = (0, 300);
+            var m = new Sim.Match(setup);
+            var ai = new TeamAI(m);
+            var (first, seen) = (m.Home.Goalie, 0);
+            byte[]? kept = null;
+            while (!m.IsOver)
+            {
+                if (hurt && m.Tick == 600) m.Home.SetHurt(first);
+                if (!hurt && m.Period == 1 && m.Tick == 600) m.Players[first].GoalsAgainst = m.Players[first].ShotsAgainst = 5;
+                var input = new TickInput();
+                ai.Produce(m, input);
+                m.Step(input);
+                Assert.True(m.Players.Count(p => p.IsGoalie && p.OnIce && p.Side == Side.Home) <= 1);
+                if (m.Home.Goalie == first) continue;
+                if (seen++ == 0) Assert.Equal(hurt ? 1 : 3, m.Period);
+                Assert.False(m.Players[first].OnIce);
+                if (seen != 100) continue;
+                using var to = new MemoryStream();
+                m.WriteSnapshot(new BinaryWriter(to));
+                kept = to.ToArray();
+            }
+            Assert.True(seen > 0);
+            var change = Assert.Single(m.Events, e => e.Type == "goalie-change" && e.Side == "home");
+            Assert.Equal((m.Players[first].Id, m.Players[m.Home.Goalie].Id), (change.Player, change.Other));
+            var goalies = ResultBuilder.Build(m).Box.Goalies;
+            Assert.Equal(2, goalies.Keys.Count(id => setup.Home.Players.Any(p => p.Id == id)));
+            Assert.Equal(2, goalies.Values.Count(g => g.Decision != null));
+            m.ReadSnapshot(new BinaryReader(new MemoryStream(kept!)));
+            Assert.NotEqual(first, m.Home.Goalie);
+        }
+
         [Fact]
         public void NobodyIsWithTheSliderAtNothing() => Assert.Empty(Played(0).InjuryEvents);
     }

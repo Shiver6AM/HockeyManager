@@ -189,6 +189,10 @@ switch (args[0])
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
+    case "feel":
+        // A person's skater next to the computer's: speed along the same way, and hits thrown from different distances.
+        Feel.Print(Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToArray(), int.Parse(Opt(args, "--tries") ?? "200"), int.Parse(Opt(args, "--games") ?? "48"));
+        return 0;
     case "hits":
     {
         // How hard men meet, and what it does to them.

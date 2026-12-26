@@ -265,7 +265,8 @@ namespace HockeyGM.Match.Tests
                 // He gives up few but good chances: 12.5 to 16% over 60 games a level.
                 // 60 games are about 1,000 shots, so one standard error is 1.2 points.
                 if (!easy) Assert.InRange(ga / sa, 0.05, 0.18);
-                Assert.True(easy || gf < 6.5, $"{level}: {gf:0.0} goals a game is stat inflation");
+                // (6.5 until 0.38.0, when a person was given the pace and the hits the players round him have: on pro he went from 5.7 goals to 6.5.)
+                Assert.True(easy || gf < 7, $"{level}: {gf:0.0} goals a game is stat inflation");
                 Assert.True(easy || ga < 7.5, $"{level}: {ga:0.0} against");
                 Assert.True(open > 1.8 && open > 0.8 * theirs, $"{level}: {open:0.00} teammates open, AI carriers get {theirs:0.00}");
                 Assert.True(nobody < 0.12, $"{level}: nobody open {nobody:P0} of the time");

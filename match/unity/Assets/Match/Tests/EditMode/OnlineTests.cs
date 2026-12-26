@@ -313,6 +313,51 @@ namespace HockeyGM.Game.Tests
             Assert.That((_ui.Screens.Open, _app.Online), Is.EqualTo((Screens.Page.Main, (OnlineRoom)null)));
         }
 
+        /// <summary>
+        /// Somebody who closed the program in the lobby isn't waited for; and when they're back, the place has another invitation. Meanwhile
+        /// the game goes on while its window isn't the one in front.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator NobodyWaitsForSomebodyWhoClosedTheGame()
+        {
+            var (background, rivals) = (Application.runInBackground, Prefs.Rivals);
+            void Against(int people) => (Prefs.ReadOnly, Prefs.Rivals, Prefs.ReadOnly) = (false, people, true);
+            Against(2);
+            try
+            {
+                yield return SignedIn();
+                string Now(string sam, string code) => Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", sam, code, At(_door)),
+                    Seat("away", "Alex", "00000000000000c3", "").Replace("\"here\":true", "\"here\":false"));
+                _site.Data("online.open", Now("Sam", "00000000000000b2"));
+                _site.Data("online.look", Now("Sam", "00000000000000b2"));
+                Press(Find("Open a room"));
+                yield return Until(() => Words("online-code") == "QWERTY", "the room");
+                Assert.That(Application.runInBackground, Is.True);
+                StringAssert.Contains("Gone quiet", Words("online-state"));
+                var room = (OnlineRoom)typeof(Screens).GetField("_room", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
+                Assert.That((room.Match.Game.People.Count, room.Ready), Is.EqualTo((3, false)));
+                _friend = new OnlineMatch(_door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xb2);
+                yield return Until(() => Find("Drop the puck").enabledSelf, "Sam, and not Alex");
+
+                // Sam goes, and somebody else has the place.
+                _friend.Leave();
+                _friend = null;
+                _site.Data("online.look", Now("Kim", "00000000000000d4"));
+                yield return Until(() => !Find("Drop the puck").enabledSelf, "Sam to be gone");
+                using var door = new Door();
+                _friend = new OnlineMatch(door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xd4);
+                yield return Until(() => Find("Drop the puck").enabledSelf, "Kim");
+                Press(Find("Drop the puck"));
+                yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 60 && _friend.Started, "the game");
+                _ui.Screens.Leave();
+                Assert.That(Application.runInBackground, Is.EqualTo(background));
+            }
+            finally
+            {
+                Against(rivals);
+            }
+        }
+
         [UnityTest]
         public IEnumerator AFriendsGameIsJoinedWithACode()
         {
