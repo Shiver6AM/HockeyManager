@@ -96,7 +96,16 @@ namespace HockeyGM.Game.Gm
             Row(scored ? "Top scorer" : "To watch", Star(Data.Us), Star(Data.Them!));
             string Goalie(SideInfo side) => side.Goalie is not { } p ? "–" : p.GoalieStats?.SavePct is double pct ? $"{p.LastName}, {Words.Pct(pct)}" : p.LastName;
             Row("In goal", Goalie(Data.Us), Goalie(Data.Them!));
-            page.Press("Sim it", () => Frame.Advance(AdvanceTarget.For(1)), "solid tall first");
+            var own = Data.Own;
+            var plays = own is { Why: null } && Frame.PlayGame != null;
+            if (own is { Done: true })
+            {
+                var how = own.Shootout ? ", in a shootout" : own.Overtime ? ", in overtime" : "";
+                var (ours, theirs) = own.Home ? (own.HomeScore, own.AwayScore) : (own.AwayScore, own.HomeScore);
+                page.Text($"You {(ours > theirs ? "won" : "lost")} it {Words.N(Math.Max(ours, theirs))}-{Words.N(Math.Min(ours, theirs))}{how}. It counts once the day is finished.", "play-words");
+            }
+            if (plays) page.Press("Play it", () => Frame.Go(new PlayScreen()), "solid tall first");
+            page.Press(own is { Done: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)), plays ? "solid tall quiet" : "solid tall first");
             page.Press("Watch it", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
             page.Press("Back to the room", Out, "solid tall quiet");
         }
@@ -227,6 +236,8 @@ namespace HockeyGM.Game.Gm
             {
                 top.Text(o.StageLabel, "home-when");
                 Club(page, them, Standing(series));
+                if (!on && Frame.PlayGame != null && Data.Own is { Why: null }) page.Press("Play tonight's game", () => Frame.Go(new PlayScreen()), "solid");
+                else if (Data.Own is { Done: true }) page.Text("You've played tonight's game. It counts once the day is finished.", "home-words");
             }
             else if (o.Phase == "offseason")
             {

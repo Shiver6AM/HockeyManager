@@ -313,6 +313,8 @@ namespace HockeyGM.Season
         /// <summary>Its next game, and how the other team is doing.</summary>
         public GameInfo? Next;
         public RecordInfo? Opponent;
+        /// <summary>The same game, or the next of a series, for playing it on the ice. Null when there's none to come.</summary>
+        public OwnGame? Own;
         /// <summary>The player's team, and the other one if there's a next game or a series.</summary>
         public SideInfo? Us, Them;
         /// <summary>In the play-offs, its latest series. Null for a team that missed them.</summary>
@@ -364,6 +366,7 @@ namespace HockeyGM.Season
                     page.Series = new SeriesInfo { Round = series.Round, Wins = high ? series.HighWins : series.LowWins, Losses = high ? series.LowWins : series.HighWins, Won = series.Winner == null ? (bool?)null : series.Winner == mine.Id };
                     page.Opponent = table.Find(r => r.Team.Id == (high ? series.Low : series.High));
                 }
+                page.Own = PlayedGames.Next(league, mine);
                 page.Us = SideInfo.Of(league, mine, mine);
                 if (page.Opponent != null) page.Them = SideInfo.Of(league, league.Teams[page.Opponent.Team.Id], mine);
                 page.Injured = mine.Roster.Select(id => league.Players[id]).Where(p => p.Injury != null).Select(p => PlayerInfo.Of(league, p, mine)).OrderByDescending(p => p.Overall).ToList();

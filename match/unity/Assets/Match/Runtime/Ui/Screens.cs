@@ -59,6 +59,8 @@ namespace HockeyGM.Game
         /// <summary>The last league that was open, being saved.</summary>
         private Task _closing = Task.CompletedTask;
         private LocalLeague? _league;
+        /// <summary>The result of the game just played for it, being put into it.</summary>
+        private Task? _booking;
         private readonly Stack<Page> _back = new Stack<Page>();
         private readonly List<(Button Button, float Speed)> _speeds = new List<(Button, float)>();
         private readonly Label _time;
@@ -233,7 +235,7 @@ namespace HockeyGM.Game
                 _prompts.Text(Device.Sony ? "R" : "RS", "cap");
                 _prompts.Text("Scroll", "hint-words");
             }
-            if (Open != Page.Main) _prompts.Hint(PadKeys.B, Open switch { Page.Pause => "Resume", Page.Intermission => "Play on", Page.Final => "Main menu", _ => "Back" });
+            if (Open != Page.Main) _prompts.Hint(PadKeys.B, Open switch { Page.Pause => "Resume", Page.Intermission => "Play on", Page.Final => Season != null ? "Back to the league" : "Main menu", _ => "Back" });
         }
 
         /// <summary>The team editor, while it's open.</summary>
@@ -250,8 +252,9 @@ namespace HockeyGM.Game
             Prompts();
             if (_sending != null)
             {
-                _sending.text = _account.Note;
-                _sending.EnableInClassList("trouble", _account.Trouble);
+                var (words, trouble) = _app.League?.Solo == true ? Booked : (_account.Note, _account.Trouble);
+                _sending.text = words;
+                _sending.EnableInClassList("trouble", trouble);
             }
             var replay = _app.Current == MatchApp.Mode.Replay && Open == Page.None;
             _bar.Show(replay);
@@ -331,6 +334,14 @@ namespace HockeyGM.Game
             _app.Stop();
             _app.StartDemo();
             _back.Clear();
+            if (Season != null)
+            {
+                // The game was a solo league's, which has been open all along.
+                _back.Push(Page.Main);
+                Season.Tab("Home");
+                Draw(Page.Season);
+                return;
+            }
             Draw(Page.Main);
         }
 
@@ -424,11 +435,33 @@ namespace HockeyGM.Game
         public void Enter(LocalLeague league)
         {
             _league = league;
-            Season = new LeagueView(league, Exit, SettingsOf) { CopySave = CopyLeague, DeleteSave = DeleteLeague };
+            Season = new LeagueView(league, Exit, SettingsOf) { CopySave = CopyLeague, DeleteSave = DeleteLeague, PlayGame = PlayOwn };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Season);
         }
+
+        /// <summary>Play the open league's next game on the ice. The league waits behind it, and isn't changed until there's a result.</summary>
+        private void PlayOwn(string json)
+        {
+            if (_league is not { } league) return;
+            var setup = ContractJson.ReadSetup(json);
+            _booking = null;
+            _app.StartLeague(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true });
+            Close();
+        }
+
+        /// <summary>The game just played goes into the league that's open.</summary>
+        public void Book(MatchResult result)
+        {
+            if (_league != null) _booking = _league.BookOwnGame(ContractJson.Write(result));
+        }
+
+        /// <summary>How that's going, and whether it went wrong.</summary>
+        private (string Words, bool Trouble) Booked => _booking is not { } b ? ("", false)
+            : !b.IsCompleted ? ("Putting it in the league...", false)
+            : b.IsFaulted ? ($"{b.Exception!.GetBaseException().Message}. The game is still there to be played.", true)
+            : ("It's in the league, and counts once the day is finished.", false);
 
         /// <summary>Close the league that's open and go back to the list of them. It saves on the way.</summary>
         public void Exit()
@@ -493,6 +526,15 @@ namespace HockeyGM.Game
         {
             Season?.Close();
             Season = null;
+            try
+            {
+                _booking?.Wait(10000); // (a game that has just ended)
+            }
+            catch (AggregateException e)
+            {
+                Debug.LogException(e.GetBaseException());
+            }
+            _booking = null;
             if (_league != null) _closing = _league.Close();
             _league = null;
         }
@@ -820,16 +862,18 @@ namespace HockeyGM.Game
             var p = Panel(how, "panel wide");
             Report.Build(p, m);
             var league = _app.League != null;
-            if (league) _sending = p.Text(_account.Note, "league-note");
+            var solo = _app.League?.Solo == true;
+            if (league) _sending = p.Text(solo ? Booked.Words : _account.Note, "league-note");
             var foot = p.Box("foot");
-            foot.Press("Main menu", Leave);
+            if (!solo) foot.Press("Main menu", Leave);
             foot.Press("Watch the replay", () =>
             {
                 _app.StartReplay(_app.RecordingPath);
                 if (_app.Current == MatchApp.Mode.Replay) Close();
                 else Leave();
             });
-            if (league && Site.Here != null) foot.Press("Back to the league", Site.Leave, "button main first");
+            if (solo) foot.Press("Back to the league", Leave, "button main first");
+            else if (league && Site.Here != null) foot.Press("Back to the league", Site.Leave, "button main first");
             else if (league)
                 foot.Press("Website league", () =>
                 {

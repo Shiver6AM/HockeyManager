@@ -27,6 +27,8 @@ namespace HockeyGM.Game
         public string LeagueId = "";
         public string LeagueName = "";
         public int GameId;
+        /// <summary>It belongs to the solo league that's open on this computer, not to one on the website.</summary>
+        public bool Solo;
     }
 
     /// <summary>One of your leagues, and your team's next game there.</summary>

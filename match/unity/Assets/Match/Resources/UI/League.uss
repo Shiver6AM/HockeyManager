@@ -258,6 +258,9 @@
 .gm .compare-ours, .gm .compare-theirs { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; color: #EDEFF2; flex-basis: 0; flex-grow: 1; -unity-text-align: middle-right; }
 .gm .compare-theirs { -unity-text-align: middle-left; }
 .gm .compare-what { font-size: 24px; color: #A2AAB5; width: 150px; -unity-text-align: middle-center; }
+.gm .play-words { font-size: 23px; color: #A2AAB5; margin: 0 0 14px 0; white-space: normal; -unity-text-align: middle-center; }
+.gm .play-choices { width: 760px; margin: 30px 0 22px 0; padding: 14px 20px; border-radius: 8px; background-color: #1C2025; }
+.gm .play-choices .setting-label { width: 160px; font-size: 24px; }
 .gm .solid.tall { width: 480px; height: 66px; font-size: 28px; margin-bottom: 10px; }
 
 /* ---------------------------------------------------------------- a team */

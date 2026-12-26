@@ -12,9 +12,11 @@ namespace HockeyGM.Season
     public sealed class GameSim
     {
         // The tuning is sim-core's TUNING, and has to stay the same.
+        /// <summary>How often the backup starts, and on the second of two nights running.</summary>
+        internal const double BackupStart = 0.12, BackupStartBackToBack = 0.6;
         private const double DriveEffect = 0.13, BlockBase = 0.25, MissBase = 0.34, ShooterEffect = 0.13, SupportEffect = 0.1, GoalieEffect = 0.19,
             DefenseShotFactor = 0.62, ReboundChance = 0.07, ReboundBoost = 1.9, FreezeChance = 0.36, MissStoppage = 0.15, RandomStoppagesPer60 = 18,
-            PenaltiesPer60 = 3.35, HitsPer60 = 21, FightsPerGame = 0.15, HomeIce = 1.1, ScoreEffect = 0.12, BackupStart = 0.12, BackupStartBackToBack = 0.6,
+            PenaltiesPer60 = 3.35, HitsPer60 = 21, FightsPerGame = 0.15, HomeIce = 1.1, ScoreEffect = 0.12,
             EmptyNetShot = 0.92;
         private const double DrainPerSec = 0.5, RecoverPerSec = 0.2, TiredBelow = 80, TiredPerPoint = 0.15, IntermissionRecovery = 35, BackToBackStart = 92, BackToBackDrain = 1.1;
         private const double SkaterInjuries = 0.32, GoalieInjuries = 0.012, SkaterForm = 3, GoalieForm = 4.5;

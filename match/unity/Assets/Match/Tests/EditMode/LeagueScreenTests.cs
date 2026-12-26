@@ -92,6 +92,54 @@ namespace HockeyGM.Game.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheTeamsOwnGameIsPlayedOnTheIceAndCounts()
+        {
+            yield return Opened();
+            for (var i = 0; i < 10 && Find("Play it") == null; i++)
+            {
+                var day = Season.Overview.Day;
+                Press(Find("Sim 1 day"));
+                yield return Until(() => Season.Overview.Day > day && Season.League.Progress is not { Running: true } && Season.Page.Has, "a day");
+                for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+            }
+            var app = _root.GetComponent<MatchApp>();
+
+            // Left half way, it's still there.
+            Press(Find("Play it"));
+            yield return Until(() => Find("Drop the puck") != null, "the level to choose");
+            Press(Find("Drop the puck"));
+            yield return Until(() => app.League != null, "the game to start");
+            Assert.That((app.League.Solo, _ui.Screens.Open), Is.EqualTo((true, Screens.Page.None)));
+            _ui.Screens.Escape();
+            _ui.Screens.Leave();
+            Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Season));
+            yield return Until(() => Find("Play it") != null, "the same game again");
+
+            // Played to the end, it's in the league.
+            Press(Find("Play it"));
+            yield return Until(() => Find("Drop the puck") != null, "the level again");
+            Press(Find("Drop the puck"));
+            yield return Until(() => app.League != null, "the game to start again");
+            for (var i = 0; i < 40 && !app.Match.IsOver; i++)
+            {
+                app.Hurry(200000);
+                app.Continue();
+            }
+            Assert.That(app.Match.IsOver);
+            _ui.Tick(0.1f);
+            _ui.Screens.Go(Screens.Page.Final);
+            yield return Until(() => Words("league-note").Contains("counts once"), "the league to have it");
+            Press(Find("Back to the league"));
+            yield return Until(() => Find("Finish the day") != null, "the day to finish");
+            var before = Season.Overview.Day;
+            Press(Find("Finish the day"));
+            yield return Until(() => Season.Overview.Day > before && Season.League.Progress is not { Running: true }, "the day to be over");
+            var home = Season.League.Home();
+            yield return Until(() => home.IsCompleted, "the results");
+            Assert.That(home.Result.Recent.Last().PlayedFor?.TeamId, Is.EqualTo("HAL"));
+        }
+
+        [UnityTest]
         public IEnumerator ALeagueIsMadeATeamTakenOverAndTheDaysGoBy()
         {
             yield return Opened();

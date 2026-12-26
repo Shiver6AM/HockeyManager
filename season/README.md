@@ -126,5 +126,12 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`LeaguesScreen`** lists the leagues on this computer: new, open, rename, copy, delete, and bring one from the website. New
   leagues begin on opening night, at the draft or in the week before free agency, with ready-made rosters or a fantasy draft.
 
+**Playing the team's own games (S6).** "Play it" on the day of a game, or in a series, asks for a level and a length (`PlayScreen`) and starts the 3D match.
+
+- **`PlayedGames`** is sim-core's `match.ts` in C#: `Next` says whether the next game can be played, `Setup` writes a MatchSetup, and `Book` checks a
+  MatchResult and keeps it in `presimmed`, where the day finds it instead of simming the game. The match is a library of its own, so the two only share the contract's JSON.
+- **`ILeague.PlayOwnGame` and `BookOwnGame`.** Nothing is written when a game starts, so leaving it half way loses nothing and it can't count twice.
+- **`Screens.PlayOwn` and `Book`** start it and hand back the result. The league stays open behind the match.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

@@ -132,11 +132,15 @@ namespace HockeyGM.Game
             Account.Tick();
             if (_app.League != null && _app.Match is { IsOver: true } done && !ReferenceEquals(done, _kept))
             {
-                // A league's game is over: its result goes to disk at once, and then to the league.
+                // A league's game is over: its result goes to disk at once, and then to the league. (A solo league is on this disk.)
                 _kept = done;
-                Account.Keep(_app.League, ResultBuilder.Build(done));
-                _ = Account.Send();
-                _again = 0;
+                if (_app.League.Solo) Screens.Book(ResultBuilder.Build(done));
+                else
+                {
+                    Account.Keep(_app.League, ResultBuilder.Build(done));
+                    _ = Account.Send();
+                    _again = 0;
+                }
             }
             if (Account.Trouble && (_app.Current != MatchApp.Mode.Live || _app.Match is { IsOver: true }) && (_again += dt) > Resend)
             {

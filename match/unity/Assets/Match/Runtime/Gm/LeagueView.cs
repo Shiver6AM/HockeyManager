@@ -50,6 +50,8 @@ namespace HockeyGM.Game.Gm
         internal readonly Action<VisualElement, int> GameSettings;
         /// <summary>Copy this league's save, or delete it. Whoever opened it does that.</summary>
         internal Action? CopySave, DeleteSave;
+        /// <summary>Start the match for the team's own game, from its MatchSetup. Whoever opened the league does that. Null where there's no ice.</summary>
+        internal Action<string>? PlayGame;
         private readonly List<LeaguePage> _back = new List<LeaguePage>();
         private readonly List<(Task Task, Action? Then)> _doing = new List<(Task, Action?)>();
         private readonly VisualElement _behind, _picture, _rail, _brand, _top, _facts, _side, _strip, _fill, _foot, _hints, _over, _tip;

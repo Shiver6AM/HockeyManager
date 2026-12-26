@@ -186,6 +186,14 @@ namespace HockeyGM.Season
         Task<List<SliderSetting>> SimSettings();
         Task UpdateSimSettings(IReadOnlyDictionary<string, double> values);
 
+        /// <summary>
+        /// The team's next game, to be played on the ice: a MatchSetup in the match's own JSON (match/contract). The league doesn't
+        /// change until <see cref="BookOwnGame"/>, so a game that's left half way is simply still to be played.
+        /// </summary>
+        Task<string> PlayOwnGame(string level, double minutes);
+        /// <summary>What came of it, as a MatchResult. The day uses it instead of simming the game.</summary>
+        Task BookOwnGame(string result);
+
         /// <summary>Move the league on. It ends when the target is reached, or when it's cancelled or fails (which isn't thrown).</summary>
         Task<AdvanceProgress> Advance(AdvanceTarget target);
         void CancelAdvance();
