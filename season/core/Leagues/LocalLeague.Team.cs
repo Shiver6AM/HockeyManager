@@ -29,7 +29,8 @@ namespace HockeyGM.Season
         public Task<RecordsPage> TeamRecords(string teamId) => Read(league => RecordsPage.Of(league, Their(league, teamId)));
 
         public Task<PlayerPage?> PlayerPage(string playerId) => Read(league =>
-            league.Players.TryGet(playerId, out var p) ? HockeyGM.Season.PlayerPage.Of(league, p, Mine(league), g => Box(league.Season, g.Id)) : null);
+            league.Players.TryGet(playerId, out var p) ? HockeyGM.Season.PlayerPage.Of(league, p, Mine(league), g => Box(league.Season, g.Id))
+            : league.Retired != null && league.Retired.TryGet(playerId, out var gone) ? HockeyGM.Season.PlayerPage.Of(league, gone) : null);
 
         // ---- Deals ----
 

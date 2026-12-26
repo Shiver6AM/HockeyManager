@@ -30,12 +30,12 @@ namespace HockeyGM.Season
     /// <summary>A goalie's numbers for a season.</summary>
     public sealed class GoalieLine
     {
-        public readonly double Gp, W, L, Otl, Sa, Ga, So, Toi;
+        public readonly double Gp, Gs, W, L, Otl, Sa, Ga, So, Toi;
         /// <summary>Null before he's faced a shot.</summary>
         public double? SavePct => Sa > 0 ? 1 - Ga / Sa : (double?)null;
         public double? Average => Toi > 0 ? Ga * 3600 / Toi : (double?)null;
 
-        internal GoalieLine(GoalieSeasonStats s) => (Gp, W, L, Otl, Sa, Ga, So, Toi) = (s.Gp, s.W, s.L, s.Otl, s.Sa, s.Ga, s.So, s.Toi);
+        internal GoalieLine(GoalieSeasonStats s) => (Gp, Gs, W, L, Otl, Sa, Ga, So, Toi) = (s.Gp, s.Gs, s.W, s.L, s.Otl, s.Sa, s.Ga, s.So, s.Toi);
     }
 
     public sealed class TraitInfo
@@ -324,6 +324,8 @@ namespace HockeyGM.Season
         public List<PlayerInfo> Injured = new List<PlayerInfo>();
         /// <summary>Those of them who are still in the lines, and what they play there: "Line 1".</summary>
         public List<(PlayerInfo Player, string Where)> HurtInLines = new List<(PlayerInfo, string)>();
+        /// <summary>Healthy men sitting out while somebody clearly worse plays. (The coach never does that.)</summary>
+        public List<BenchedMan> Benched = new List<BenchedMan>();
         public double CapRoom, SalaryCap;
         /// <summary>What's ahead this season: the day, and what happens. The soonest first.</summary>
         public List<(double Day, string What)> Dates = new List<(double, string)>();
@@ -380,6 +382,7 @@ namespace HockeyGM.Season
                         PlayerPage.Use(mine.Lines, p.Id, plays);
                         if (plays.Count > 0) page.HurtInLines.Add((p, plays[0]));
                     }
+                page.Benched = BenchedMan.Of(league, mine);
             }
             page.Dates = Calendar.Ahead(league);
             var stats = league.Phase == "playoffs" ? league.PlayoffSkaterStats : league.SkaterStats;
@@ -412,11 +415,21 @@ namespace HockeyGM.Season
         public string Affiliate = "";
         public List<PlayerInfo> Players = new List<PlayerInfo>();
         public List<GameInfo> Recent = new List<GameInfo>(), Upcoming = new List<GameInfo>();
+        /// <summary>What its manager needs to know to move each man, by his id.</summary>
+        public Dictionary<string, RosterNote> Notes = new Dictionary<string, RosterNote>();
+        /// <summary>Of the payroll, what goes to men who've left: in all, and who, how much and until when.</summary>
+        public double DeadNow;
+        public List<(string Name, double Amount, double Until)> Dead = new List<(string, double, double)>();
+        /// <summary>What its men did in other seasons, for the seasons any of them played, the latest first; and in all of them, with this one.</summary>
+        public List<(double Season, Dictionary<string, (SkaterLine? Skater, GoalieLine? Goalie)> Men)> Past = new List<(double, Dictionary<string, (SkaterLine?, GoalieLine?)>)>();
+        public Dictionary<string, (SkaterLine? Skater, GoalieLine? Goalie)> AllTime = new Dictionary<string, (SkaterLine?, GoalieLine?)>();
+        /// <summary>Its lines, pairs and goalies: "Line 1", and who.</summary>
+        public List<(string Unit, List<PlayerRef> Men)> Units = new List<(string, List<PlayerRef>)>();
 
         internal static TeamPage Of(League league, Team team, Team? viewer) => Memo.Within(() =>
         {
             var games = GameInfo.All(league).Where(g => g.Home == team.Id || g.Away == team.Id).OrderBy(g => g.Day).ToList();
-            return new TeamPage
+            var page = new TeamPage
             {
                 Team = new TeamInfo(team),
                 Mine = viewer?.Id == team.Id,
@@ -433,7 +446,16 @@ namespace HockeyGM.Season
                 Players = team.Roster.Select(id => PlayerInfo.Of(league, league.Players[id], viewer ?? team)).ToList(),
                 Recent = games.Where(g => g.Result != null).Reverse().Take(5).Reverse().Select(g => GameInfo.Of(league, g)).ToList(),
                 Upcoming = games.Where(g => g.Result == null).Take(5).Select(g => GameInfo.Of(league, g)).ToList(),
+                DeadNow = Contracts.DeadCap(league, team),
+                Dead = ContractsPage.StillPaid(league, team),
             };
+            foreach (var id in team.Roster) page.Notes[id] = RosterNote.Of(league, team, league.Players[id], page.Mine);
+            RosterNote.Seasons(league, team, page);
+            List<PlayerRef> Named(IEnumerable<string> ids) => ids.Where(league.Players.Has).Select(id => HomePage.Named(league, id)).ToList();
+            for (var i = 0; i < team.Lines.Forwards.Count; i++) page.Units.Add(($"Line {i + 1}", Named(team.Lines.Forwards[i])));
+            for (var i = 0; i < team.Lines.Defense.Count; i++) page.Units.Add(($"Pair {i + 1}", Named(team.Lines.Defense[i])));
+            if (page.Units.Count > 0) page.Units.Add(("Goalies", Named(team.Lines.Goalies)));
+            return page;
         });
     }
 
