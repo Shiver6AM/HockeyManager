@@ -132,6 +132,7 @@ namespace HockeyGM.Game
             _stickRest = stick.transform.localRotation;
             OwnMaterials(body);
             OwnMaterials(stick);
+            DressStick(new Look());
             Head = new People.Head(Root, new[] { this[Bone.Head], this[Bone.Neck], this[Bone.Chest] }, goalie);
             if (faced) Face(new Look());
         }
@@ -222,6 +223,23 @@ namespace HockeyGM.Game
         /// <summary>The material of one piece ("Jersey", "Socks", "Pads"...), or null if he doesn't wear it.</summary>
         public Material? Piece(string name) => _materials.TryGetValue(name, out var m) ? m : null;
         public IEnumerable<string> Pieces => _materials.Keys;
+
+        /// <summary>What's on his stick: tape, grip and print, as he's chosen them. (Each is an object of its own in the model: match/art/build_sticks.py.)</summary>
+        public void DressStick(Look look)
+        {
+            var (tape, grip, print) = (look.Taping, look[Look.StickPart.Gripped], look[Look.StickPart.Printed]);
+            foreach (var t in Stick.GetComponentsInChildren<Transform>(true))
+            {
+                bool? on = t.name switch
+                {
+                    "TapeHeel" => tape.Heel, "TapeMid" => tape.Mid, "TapeFront" => tape.Front, "TapeToe" => tape.Toe,
+                    "GripTape" => grip != 2, "GripLong" => grip == 1,
+                    "Mark" => print < 2, "Flash" => print % 2 == 0,
+                    _ => null,
+                };
+                if (on is bool b && t.gameObject.activeSelf != b) t.gameObject.SetActive(b);
+            }
+        }
 
         public void Paint(string piece, Color colour)
         {
@@ -552,7 +570,7 @@ namespace HockeyGM.Game
             if (_bent == null)
             {
                 var all = new List<Bent>();
-                foreach (var f in Stick.GetComponentsInChildren<MeshFilter>())
+                foreach (var f in Stick.GetComponentsInChildren<MeshFilter>(true))
                 {
                     var b = new Bent { On = f, Straight = f.sharedMesh, Own = UnityEngine.Object.Instantiate(f.sharedMesh) };
                     b.Own.MarkDynamic();
@@ -567,7 +585,7 @@ namespace HockeyGM.Game
             foreach (var b in _bent)
             {
                 b.On.sharedMesh = bowed ? b.Own : b.Straight;
-                if (!bowed) continue;
+                if (!bowed || !b.On.gameObject.activeSelf) continue;
                 var by = b.On.transform.InverseTransformVector(Root.TransformVector(bow));
                 for (var i = 0; i < b.At.Length; i++) b.Now[i] = b.At[i] + by * b.Share[i];
                 b.Own.vertices = b.Now;

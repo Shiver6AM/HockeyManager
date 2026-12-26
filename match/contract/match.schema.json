@@ -578,7 +578,7 @@
         "pos": {
           "$ref": "#/$defs/Position"
         },
-        "look": { "type": "string", "maxLength": 200, "description": "What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id." },
+        "look": { "type": "string", "maxLength": 260, "description": "What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id." },
         "altPos": {
           "type": "array",
           "items": {

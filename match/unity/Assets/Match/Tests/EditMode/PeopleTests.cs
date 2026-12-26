@@ -199,6 +199,41 @@ namespace HockeyGM.Game.Tests
             Assert.That(trim.GetComponentsInChildren<MeshRenderer>().Count(r => r.name == "Face"), Is.GreaterThanOrEqualTo(6), "and so have their coaches");
         }
 
+        /// <summary>Whatever he picks about his stick is seen on it, a goalie's too, and what he leaves alone stays the team's.</summary>
+        [Test]
+        public void AStickIsDressedAsHeChose([Values] bool goalie)
+        {
+            var man = new PlayerModel(goalie, _root.transform);
+            var design = Designs.Parts.Default("HAL", new[] { "#1c4a9e", "#f0c820" });
+            var kit = new TeamKit(design, design.Home, "HAL");
+            string On(Look l)
+            {
+                kit.Stick(man, l);
+                return string.Join(" ", man.Stick.GetComponentsInChildren<MeshRenderer>().Select(r => r.name).Where(n => !n.EndsWith("Stick")).OrderBy(n => n));
+            }
+            var look = new Look();
+            Assert.That(On(look), Is.EqualTo("Flash GripTape Mark TapeFront TapeHeel TapeMid"));
+            foreach (var (part, choices) in new[] { (Look.StickPart.Taped, Look.Tapes), (Look.StickPart.Gripped, Look.Grips), (Look.StickPart.Printed, Look.Prints) })
+            {
+                var seen = Enumerable.Range(0, choices.Length).Select(i =>
+                {
+                    var l = new Look();
+                    l[part] = i;
+                    return On(l);
+                }).ToList();
+                Assert.That(seen.Distinct().Count(), Is.EqualTo(choices.Length), string.Join(" | ", seen));
+            }
+            var (shaft, tape) = (kit.StickOf(look, Look.StickPart.Shaft), kit.StickOf(look, Look.StickPart.Tape));
+            look[Look.StickPart.Shaft] = Look.Find(Look.StickColours, "Red");
+            Assert.That(kit.StickOf(look, Look.StickPart.Shaft), Is.Not.EqualTo(shaft));
+            Assert.That(kit.StickOf(look, Look.StickPart.Blade), Is.EqualTo(kit.StickOf(look, Look.StickPart.Shaft)), "the blade goes with the shaft");
+            Assert.That(kit.StickOf(look, Look.StickPart.Tape), Is.EqualTo(tape));
+            look[Look.StickPart.Blade] = Look.Find(Look.StickColours, "White");
+            Assert.That(kit.StickOf(look, Look.StickPart.Blade), Is.Not.EqualTo(kit.StickOf(look, Look.StickPart.Shaft)));
+            On(look);
+            Assert.That(man.Stick.GetComponentsInChildren<MeshRenderer>().SelectMany(r => r.sharedMaterials).Any(m => m.name.StartsWith("Blade")));
+        }
+
         /// <summary>The crowd is drawn as finely as it's near, nobody behind the camera is, and everyone in view is.</summary>
         [Test]
         public void TheCrowdIsDrawnForWhoeverLooks()

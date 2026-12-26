@@ -63,6 +63,39 @@ namespace HockeyGM.Match.Design
             "Apart", "Tilt", "Corners", "MouthLow", "", "Tip", "", "", "", "",
         };
 
+        /// <summary>What his stick can be painted: the first is however his team has it.</summary>
+        public static readonly (string Name, string Hex)[] StickColours =
+        {
+            ("The team's", ""), ("Black", "#0E0E10"), ("Carbon", "#2C2E33"), ("Grey", "#6B7178"), ("Silver", "#B4B9BF"), ("White", "#ECECE8"), ("Red", "#B01E2A"), ("Burgundy", "#5C1522"),
+            ("Orange", "#D9601A"), ("Gold", "#B98A2E"), ("Yellow", "#E6C229"), ("Lime", "#A6D62B"), ("Green", "#1F7A3D"), ("Teal", "#12787C"), ("Sky", "#5BAEDD"), ("Blue", "#1F4FB0"),
+            ("Navy", "#14234A"), ("Purple", "#5A2C8C"), ("Pink", "#E0559B"), ("Wood", "#B98F5E"),
+        };
+        /// <summary>How the blade is taped, the end of the shaft, and what's printed down it.</summary>
+        public static readonly (string Name, string Model)[] Tapes = { ("Heel to toe", ""), ("The whole blade", ""), ("Middle", ""), ("Front half", ""), ("Just the toe", ""), ("Bare", "") };
+        public static readonly (string Name, string Model)[] Grips = { ("Taped", ""), ("Taped long", ""), ("Only a knob", "") };
+        public static readonly (string Name, string Model)[] Prints = { ("Name and stripes", ""), ("Name", ""), ("Stripes", ""), ("Plain", "") };
+        /// <summary>What can be chosen about his stick, in the order it's written down.</summary>
+        public enum StickPart { Shaft, Blade, Print, Tape, Grip, Taped, Gripped, Printed }
+        private static readonly int[] StickHas = { StickColours.Length, StickColours.Length, StickColours.Length, StickColours.Length, StickColours.Length, Tapes.Length, Grips.Length, Prints.Length };
+
+        /// <summary>One number for each <see cref="StickPart"/>, all nought for the stick his team gives him.</summary>
+        public int[] Stick { get; set; } = new int[StickHas.Length];
+
+        public int this[StickPart p]
+        {
+            get => Stick[(int)p];
+            set => Stick[(int)p] = Math.Clamp(value, 0, StickHas[(int)p] - 1);
+        }
+
+        /// <summary>The colour chosen for a part of his stick, or null if it's the team's.</summary>
+        public string? StickColour(StickPart p) => this[p] == 0 ? null : StickColours[this[p]].Hex;
+
+        /// <summary>Which lengths of the blade have tape on them: the heel, the middle, the front, and round the toe.</summary>
+        public (bool Heel, bool Mid, bool Front, bool Toe) Taping => this[StickPart.Taped] switch
+        {
+            0 => (true, true, true, false), 1 => (true, true, true, true), 2 => (false, true, false, false), 3 => (false, true, true, true), 4 => (false, false, true, true), _ => (false, false, false, false),
+        };
+
         public int Skin { get; set; }
         public int Hair { get; set; }
         public int HairColour { get; set; }
@@ -88,6 +121,7 @@ namespace HockeyGM.Match.Design
         {
             var copy = (Look)MemberwiseClone();
             copy.Face = (double[])Face.Clone();
+            copy.Stick = (int[])Stick.Clone();
             return copy;
         }
 
@@ -108,14 +142,18 @@ namespace HockeyGM.Match.Design
             return f;
         }
 
+        /// <summary>No look is longer than this written down (the website holds it to the same).</summary>
+        public const int MostText = 260;
+
         private static int Part(double x) => (int)Math.Round(x * 100);
 
         /// <summary>
         /// In a line of text, to keep with the player: "2:" and then the numbers, in hundredths where they're parts of one. (So the
-        /// lists above can be added to at their ends, but not put in another order.)
+        /// lists above can be added to at their ends, but not put in another order.) His stick comes after a ";", if it's not only the team's.
         /// </summary>
         public string Write() => "2:" + string.Join(",", new[] { Skin, Hair, HairColour, Beard, BeardColour, Eyes, Part(Grey), Part(Age), Part(Recede), Part(Brows), From, Toward, Part(Blend) }
-            .Concat(Face.Select(Part)).Select(n => n.ToString(CultureInfo.InvariantCulture)));
+            .Concat(Face.Select(Part)).Select(n => n.ToString(CultureInfo.InvariantCulture)))
+            + (Stick.Any(n => n != 0) ? ";" + string.Join(",", Stick.Select(n => n.ToString(CultureInfo.InvariantCulture))) : "");
 
         /// <summary>
         /// One that was written down, or null if it isn't a look. Numbers past the ends of the lists are brought back inside them.
@@ -123,15 +161,21 @@ namespace HockeyGM.Match.Design
         /// </summary>
         public static Look? Read(string? text)
         {
-            if (text == null || text.Length > 200) return null;
+            if (text == null || text.Length > MostText) return null;
             var first = text.StartsWith("1:", StringComparison.Ordinal);
             if (!first && !text.StartsWith("2:", StringComparison.Ordinal)) return null;
-            var n = new List<int>();
-            foreach (var part in text.Substring(2).Split(','))
+            var halves = text.Substring(2).Split(';');
+            List<int> n = new List<int>(), stick = new List<int>();
+            static bool Numbers(string of, List<int> to)
             {
-                if (!int.TryParse(part, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k)) return null;
-                n.Add(k);
+                foreach (var part in of.Split(','))
+                {
+                    if (!int.TryParse(part, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var k)) return false;
+                    to.Add(k);
+                }
+                return true;
             }
+            if (halves.Length > 2 || !Numbers(halves[0], n) || halves.Length > 1 && !Numbers(halves[1], stick)) return null;
             if (n.Count < (first ? 7 : 13)) return null;
             static int In(int k, int count) => Math.Clamp(k, 0, count - 1);
             static double Of1(int k) => Math.Clamp(k, 0, 100) / 100.0;
@@ -140,6 +184,7 @@ namespace HockeyGM.Match.Design
                 Skin = In(n[0], Skins.Length), Hair = In(n[1], Hairs.Length), HairColour = In(n[2], HairColours.Length), Beard = In(n[3], Beards.Length), BeardColour = In(n[4], HairColours.Length),
                 Eyes = In(n[5], EyeColours.Length), Grey = Of1(n[6]),
             };
+            for (var i = 0; i < StickHas.Length && i < stick.Count; i++) look[(StickPart)i] = stick[i];
             if (first)
             {
                 var d = new Dice(text);

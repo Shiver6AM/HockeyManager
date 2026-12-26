@@ -38,6 +38,34 @@ public class LookTests
         Assert.Equal(most.Write(), Look.Read(most.Write())!.Write());
     }
 
+    /// <summary>His stick is the team's until he chooses something about it, and looks without one are written as they always were.</summary>
+    [Fact]
+    public void AStickIsKeptWithTheLook()
+    {
+        var look = Look.Of("Coleford", 27);
+        var plain = look.Write();
+        Assert.DoesNotContain(";", plain);
+        Assert.All(Enum.GetValues<Look.StickPart>(), p => Assert.Equal(0, look[p]));
+        Assert.Null(look.StickColour(Look.StickPart.Shaft));
+        (look[Look.StickPart.Blade], look[Look.StickPart.Taped], look[Look.StickPart.Printed]) = (Look.Find(Look.StickColours, "White"), Look.Find(Look.Tapes, "Just the toe"), 3);
+        var back = Look.Read(look.Write())!;
+        Assert.Equal(look.Write(), back.Write());
+        Assert.Equal(look.Stick, back.Stick);
+        Assert.Equal(("#ECECE8", (false, false, true, true)), (back.StickColour(Look.StickPart.Blade), back.Taping));
+        // A copy's stick is its own.
+        var copy = back.Copy();
+        copy[Look.StickPart.Blade] = 0;
+        Assert.NotEqual(copy.Write(), back.Write());
+        // More than there are of something is the last of it; what isn't numbers isn't a look.
+        Assert.Equal(Look.Tapes.Length - 1, Look.Read(plain + ";0,0,0,0,0,99")![Look.StickPart.Taped]);
+        foreach (var wrong in new[] { ";", ";x", ";1;1" }) Assert.Null(Look.Read(plain + wrong));
+        var most = new Look { Skin = 9, Hair = 10, HairColour = 10, Beard = 12, BeardColour = 10, Eyes = 6, Grey = 1, Age = 1, Recede = 1, Brows = 1, From = 31, Toward = 31, Blend = 1 };
+        Array.Fill(most.Face, -1);
+        foreach (var p in Enum.GetValues<Look.StickPart>()) most[p] = 99;
+        Assert.InRange(most.Write().Length, 100, Look.MostText);
+        Assert.Equal(most.Write(), Look.Read(most.Write())!.Write());
+    }
+
     /// <summary>Looks chosen before faces came from scans still give a man the hair, beard and skin somebody picked.</summary>
     [Fact]
     public void AnOldLookIsStillRead()

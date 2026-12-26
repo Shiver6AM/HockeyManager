@@ -20,6 +20,18 @@ namespace HockeyGM.Game
         public float Turn;
         /// <summary>1 is his head and shoulders; more comes closer.</summary>
         public float Near = 1;
+        /// <summary>What the picture is of.</summary>
+        public enum Of { Face, Stick, Shaft, Blade, Grip }
+        public Of What
+        {
+            get => _what;
+            set
+            {
+                _what = value;
+                if (_man != null) _man.Model.Stick.gameObject.SetActive(value != Of.Face);
+            }
+        }
+        private Of _what;
 
         private readonly Vector3 _place;
         private readonly GameObject _root;
@@ -77,13 +89,16 @@ namespace HockeyGM.Game
                 _man.Label.gameObject.SetActive(false);
                 _man.Root.Find("Shadow")?.gameObject.SetActive(false);
                 _man.Track.enabled = false;
-                _man.Model.Stick.gameObject.SetActive(false);
+                _man.Model.Stick.gameObject.SetActive(_what != Of.Face);
             }
             _kit?.Dispose();
             _kit = new TeamKit(design, design.Home, team);
             _kit.Dress(_man.Model, name, number, now: true);
             Pose(0.001f);
         }
+
+        /// <summary>The team's own colour for a part of his stick.</summary>
+        public Color TeamStick(Look.StickPart p) => _kit?.StickOf(new Look(), p) ?? Color.gray;
 
         /// <param name="bare">Without his helmet or mask.</param>
         public void Face(Look look, bool bare)
@@ -92,6 +107,7 @@ namespace HockeyGM.Game
             _man.Model.Bare(bare);
             _man.Model.Face(look, bare ? People.Hat.None : (People.Hat?)null);
             _man.Model.Head.Sweat(0.06f);
+            _kit!.Stick(_man.Model, look);
         }
 
         private void Pose(float dt)
@@ -117,6 +133,17 @@ namespace HockeyGM.Game
 
             var m = _man.Model;
             var head = m.Root.TransformPoint(m.At(Bone.Head)) + new Vector3(0, Mathf.Lerp(0.015f, 0.075f, Mathf.InverseLerp(1, 1.8f, _near)), 0);
+            var stick = m.Stick;
+            var far = _goalie ? SkaterMotion.GoalieStickLength : SkaterMotion.StickLength;
+            var middle = _what switch
+            {
+                Of.Stick => stick.position + stick.forward * (far * 0.58f),
+                Of.Shaft => stick.position + stick.forward * (far * 0.66f),
+                Of.Blade => Blade(stick, stick.position + stick.forward * far),
+                Of.Grip => stick.position + stick.forward * 0.17f,
+                _ => head,
+            };
+            head = middle;
             // He stands still: the camera and the lamps go round him.
             var round = Quaternion.Euler(0, -_turn, 0);
             _camera.transform.position = head + round * new Vector3(0, 0.02f, -4.1f / _near);
@@ -124,9 +151,12 @@ namespace HockeyGM.Game
             for (var i = 0; i < _lamps.Count; i++)
             {
                 _lamps[i].transform.localPosition = round * Stands[i];
-                _lamps[i].transform.LookAt(_place + new Vector3(0, 1.62f, 0));
+                _lamps[i].transform.LookAt(_what == Of.Face ? _place + new Vector3(0, 1.62f, 0) : head);
             }
 
+            // Close up, it's the stick alone: his glove is over most of the grip.
+            var bare = _what < Of.Shaft ? new List<Renderer>() : _man.Root.GetComponentsInChildren<Renderer>().Where(r => r.enabled && !r.transform.IsChildOf(stick)).ToList();
+            foreach (var r in bare) r.enabled = false;
             var building = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.enabled && !_lamps.Contains(l)).ToList();
             foreach (var l in building) l.enabled = false;
             foreach (var l in _lamps) l.enabled = true;
@@ -149,7 +179,16 @@ namespace HockeyGM.Game
                 (RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor) = was;
                 foreach (var l in _lamps) l.enabled = false;
                 foreach (var l in building) l.enabled = true;
+                foreach (var r in bare) r.enabled = true;
             }
+        }
+
+        /// <summary>The middle of the blade, which is where the tape is.</summary>
+        private static Vector3 Blade(Transform stick, Vector3 heel)
+        {
+            foreach (var f in stick.GetComponentsInChildren<MeshFilter>(true))
+                if (f.name == "TapeMid" && f.sharedMesh != null) return f.transform.TransformPoint(f.sharedMesh.bounds.center);
+            return heel;
         }
 
         public static RenderTexture Paper(int size) => new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4, name = "Portrait" };
@@ -178,9 +217,10 @@ namespace HockeyGM.Game
             public bool Goalie, Bare = true;
             public Look Look = null!;
             public float Near = 2, Turn = 14;
+            public Bust.Of What;
 
             internal string Clothes => $"{Team} {ContractJson.Write(Design)}";
-            internal string Key => $"{Look.Write()} {Goalie} {Bare} {Near} {Turn} {Clothes}";
+            internal string Key => $"{Look.Write()} {Goalie} {Bare} {Near} {Turn} {What} {Clothes}";
         }
 
         private readonly int _size;
@@ -223,7 +263,7 @@ namespace HockeyGM.Game
                 _bust ??= new Bust();
                 _bust.Dress(who.Design, who.Team, who.Goalie, who.Name, who.Number);
                 _bust.Face(who.Look, who.Bare);
-                (_bust.Turn, _bust.Near) = (who.Turn, who.Near);
+                (_bust.Turn, _bust.Near, _bust.What) = (who.Turn, who.Near, who.What);
                 (_sitting, _frames) = (key, 0);
             }
             if (++_frames < Settle)

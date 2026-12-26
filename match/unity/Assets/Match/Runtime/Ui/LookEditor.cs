@@ -17,9 +17,9 @@ namespace HockeyGM.Game
     /// </summary>
     public sealed class LookEditor : VisualElement, IDisposable
     {
-        public enum Tab { Face, Shape, Skin, Hair, Beard }
+        public enum Tab { Face, Shape, Skin, Hair, Beard, Stick }
 
-        private static readonly string[] TabNames = { "Face", "Shape", "Skin and eyes", "Hair", "Beard" };
+        private static readonly string[] TabNames = { "Face", "Shape", "Skin", "Hair", "Beard", "Stick" };
         /// <summary>The ways to shape a face, by the part of it they're about, and how he's best turned to see each.</summary>
         private static readonly (string Part, float Turn, float Near, (string Shape, string Name)[] Dials)[] Parts =
         {
@@ -122,19 +122,41 @@ namespace HockeyGM.Game
         {
             (_changed, _settle) = (true, redraw ? 0 : 0.35f);
             _undo.SetEnabled(_past.Count > 0);
-            _own.SetEnabled(_look.Write() != _who.Own.Write());
+            Owns();
             if (redraw) Draw();
+        }
+
+        /// <summary>The button that puts back what he had: his stick while that's being changed, and otherwise the rest of him.</summary>
+        private void Owns()
+        {
+            _own.text = _tab == Tab.Stick ? "The team's stick" : "His own look";
+            var back = _look.Copy();
+            Take(back, _who.Own);
+            _own.SetEnabled(_tab == Tab.Stick ? _look.Stick.Any(n => n != 0) : back.Write() != _look.Write());
         }
 
         /// <summary>Somebody else: only another face, while it's his face that's being worked on.</summary>
         public void Randomize() => Set("", l =>
         {
+            if (_tab == Tab.Stick)
+            {
+                foreach (Look.StickPart p in Enum.GetValues(typeof(Look.StickPart)))
+                {
+                    var colours = p < Look.StickPart.Taped;
+                    l[p] = colours ? UnityEngine.Random.value < 0.35f ? 0 : UnityEngine.Random.Range(1, Look.StickColours.Length) : UnityEngine.Random.Range(0, 6) % (p == Look.StickPart.Taped ? 6 : p == Look.StickPart.Gripped ? 3 : 4);
+                }
+                return;
+            }
             var r = Look.Of(Guid.NewGuid().ToString(), UnityEngine.Random.Range(19, 39));
             if (_tab is Tab.Face or Tab.Shape) (l.From, l.Toward, l.Blend, l.Face) = (r.From, r.Toward, r.Blend, r.Face);
             else Take(l, r);
         });
 
-        public void Reset() => Set("", l => Take(l, _who.Own));
+        public void Reset() => Set("", l =>
+        {
+            if (_tab == Tab.Stick) l.Stick = new int[l.Stick.Length];
+            else Take(l, _who.Own);
+        });
 
         private static void Take(Look to, Look from)
         {
@@ -159,7 +181,7 @@ namespace HockeyGM.Game
             _changed = true;
         }
 
-        private void Closer(float by) => _bust.Near = Mathf.Clamp(_bust.Near * by, 0.75f, 2.2f);
+        private void Closer(float by) => _bust.Near = _tab == Tab.Stick ? Mathf.Clamp(_bust.Near * by, 0.4f, 3f) : Mathf.Clamp(_bust.Near * by, 0.75f, 2.2f);
 
         /// <summary>Keep what was changed, if anything was.</summary>
         public void Keep()
@@ -174,7 +196,9 @@ namespace HockeyGM.Game
         {
             _tab = tab;
             _what = "";
-            (_bust.Near, _shown) = (tab == Tab.Hair ? 1.15f : tab == Tab.Beard ? 1.35f : 1.55f, -1);
+            (_bust.Near, _shown) = (tab == Tab.Hair ? 1.15f : tab == Tab.Beard ? 1.35f : tab == Tab.Stick ? 0.58f : 1.55f, -1);
+            _bust.What = tab == Tab.Stick ? Bust.Of.Stick : Bust.Of.Face;
+            Owns();
             for (var i = 0; i < _tabs.childCount; i++) _tabs[i].EnableInClassList("on", i == (int)tab);
             _side.contentContainer.Clear();
             _side.scrollOffset = Vector2.zero;
@@ -214,6 +238,22 @@ namespace HockeyGM.Game
                     Tiles(p, Look.Beards, l => l.Beard, (l, i) => l.Beard = i, 2.15f);
                     Swatches(p, "Colour", Look.HairColours, l => l.BeardColour, (l, i) => l.BeardColour = i);
                     Grey(p);
+                    break;
+                case Tab.Stick:
+                    void Paint(string title, Look.StickPart part) => Swatches(p, title, Look.StickColours, l => l[part], (l, i) => l[part] = i, "", _bust.TeamStick(part));
+                    void Choose(string title, (string, string)[] list, Look.StickPart part, Bust.Of what, float near, float turn)
+                    {
+                        p.Box("looks-head").Text(title, "looks-title");
+                        Tiles(p, list, l => l[part], (l, i) => l[part] = i, near, what: what, turn: turn);
+                    }
+                    Paint("Shaft", Look.StickPart.Shaft);
+                    Paint("Blade", Look.StickPart.Blade);
+                    Choose("Print", Look.Prints, Look.StickPart.Printed, Bust.Of.Shaft, 1.35f, 40);
+                    Paint("Print colour", Look.StickPart.Print);
+                    Choose("Blade tape", Look.Tapes, Look.StickPart.Taped, Bust.Of.Blade, 2f, 20);
+                    Paint("Tape colour", Look.StickPart.Tape);
+                    Choose("Grip", Look.Grips, Look.StickPart.Gripped, Bust.Of.Grip, 1.8f, 20);
+                    Paint("Grip colour", Look.StickPart.Grip);
                     break;
                 case Tab.Skin:
                     Swatches(p, "Skin", Look.Skins, l => l.Skin, (l, i) => l.Skin = i, "large");
@@ -283,7 +323,7 @@ namespace HockeyGM.Game
 
         private void Grey(VisualElement p) => p.Add(new Dial("Grey", 0, 100, Math.Round(_look.Grey * 100), 5, v => Set("Grey", l => l.Grey = v / 100), v => $"{v:0}%"));
 
-        private void Tiles(VisualElement p, (string Name, string Model)[] list, Func<Look, int> get, Action<Look, int> set, float near, bool plain = false)
+        private void Tiles(VisualElement p, (string Name, string Model)[] list, Func<Look, int> get, Action<Look, int> set, float near, bool plain = false, Bust.Of what = Bust.Of.Face, float? turn = null)
         {
             var grid = p.Box("looks-grid");
             for (var i = 0; i < list.Length; i++)
@@ -296,13 +336,13 @@ namespace HockeyGM.Game
                 set(him, i);
                 // A face as it is: without what's been done to his, or the hair and beard they'd have in common, one is easily told from another.
                 if (plain) (him.From, him.Blend, him.Hair, him.Beard, him.Recede, him.Face) = (i, 0, 1, 0, 0, new double[Look.Shapes.Length]);
-                _tiles.Add((b.Box("looks-picture"), new Portraits.Sitter { Design = _who.Design, Team = _who.Team, Name = _who.Last, Number = _who.Number, Goalie = _who.Goalie, Look = him, Near = near, Turn = plain ? 22 : 30 }));
+                _tiles.Add((b.Box("looks-picture"), new Portraits.Sitter { Design = _who.Design, Team = _who.Team, Name = _who.Last, Number = _who.Number, Goalie = _who.Goalie, Look = him, Near = near, Turn = turn ?? (plain ? 22 : 30), What = what }));
                 b.Text(list[i].Name, "looks-tile-name");
             }
             Hang();
         }
 
-        private void Swatches(VisualElement p, string title, (string Name, string Hex)[] list, Func<Look, int> get, Action<Look, int> set, string classes = "")
+        private void Swatches(VisualElement p, string title, (string Name, string Hex)[] list, Func<Look, int> get, Action<Look, int> set, string classes = "", Color? first = null)
         {
             var head = p.Box("looks-head");
             head.Text(title, "looks-title");
@@ -313,7 +353,8 @@ namespace HockeyGM.Game
                 var k = i;
                 var b = row.Press("", () => Set("", l => set(l, k)), "looks-swatch");
                 (b.name, b.tooltip) = ($"{title} {list[i].Name}", list[i].Name);
-                b.style.backgroundColor = Shapes.Parse(list[i].Hex, Color.gray);
+                b.style.backgroundColor = Shapes.Parse(list[i].Hex, first ?? Color.gray);
+                if (first != null && i == 0) b.Text("Team", "looks-swatch-word");
                 b.EnableInClassList("on", get(_look) == i);
             }
         }

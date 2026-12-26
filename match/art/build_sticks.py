@@ -12,6 +12,9 @@ Every part that could one day be somebody's choice is a material of its own:
     Blade      the blade, up to where it goes into the shaft
     Tape       the tape on the blade
     Grip       the knob and the tape under the top hand
+
+What can be left off is an object of its own, shown or not by the game (PlayerModel.Dressed): Mark and Flash (what's printed), TapeHeel, TapeMid,
+TapeFront and TapeToe (the blade's tape, in four lengths), GripTape and GripLong (the tape below the knob, and more of it).
 """
 import math
 import os
@@ -141,8 +144,14 @@ def printed(b, words, middle, face, long, tall, bold):
 
 def stick(name, goalie=False):
     s = Shape(goalie)
-    b = Body(name)
-    b.vert = lambda at, weights: b.bm.verts.new(at)
+    made = []
+
+    def piece(called):
+        p = Body(called)
+        p.vert = lambda at, weights: p.bm.verts.new(at)
+        made.append(p)
+        return p
+    b = piece(name)
     down = lambda y: Vector((0, -y, 0))
     n = 12
 
@@ -159,7 +168,7 @@ def stick(name, goalie=False):
     b.loft([(down(y), X, Z, w + f, d + f, 0.95, NONE) for y, f in ((end - .0030, .0001), (end - .0022, .0006), (end + .0022, .0006), (end + .0030, .0001))], "StickTrim", n=n, cap=(False, False))
 
     # tape on the blade, heel to toe with the toe left bare, each turn over the last and leaning a little
-    first, last = 9.0, len(edges) - (8.4 if goalie else 7.6)
+    first, last = 9.0, len(edges) - 2.6
     path = [between(edges, first + (last - first) * k / 60) for k in range(61)]
     far = [0.0]
     for p, q in zip(path, path[1:]):
@@ -171,7 +180,18 @@ def stick(name, goalie=False):
         return tuple(a + (c - a) * f for a, c in zip(path[i], path[i + 1]))
     # (the top edge a little ahead of the bottom one)
     ahead = .005
-    b.loft([s.ring(spot(max(0, x - ahead))[0], spot(min(far[-1], x + ahead))[1], f) for x, f in turns(far[-1], .0185, .0006, .0008)], "Tape", n=n)
+    wide = .0185
+    full = round((far[-1] - (.040 if goalie else .034)) / wide)  # this many turns, and then the toe
+    cuts = [0, round(full / 3), round(full * 2 / 3), full]
+    wound = turns(far[-1], wide, .0006, .0008)
+    for called, a, z in (("TapeHeel", cuts[0], cuts[1]), ("TapeMid", cuts[1], cuts[2]), ("TapeFront", cuts[2], cuts[3]), ("TapeToe", cuts[3], None)):
+        # (each begins under the end of the one before, so that nothing shows between them)
+        part = wound[max(0, a * 2 - 1):None if z is None else z * 2]
+        rings = [s.ring(spot(max(0, x - ahead))[0], spot(min(far[-1], x + ahead))[1], f) for x, f in part]
+        if z is None:
+            # round the toe it follows the edge itself
+            rings = rings[:2] + [s.ring(*e, .0011) for e in edges[next(i for i, e in enumerate(edges) if i > 9 and (sum(e, Vector()) / 2 - sum(path[0], Vector()) / 2).length > part[1][0] + .008):]]
+        piece(called).loft(rings, "Tape", n=n, cap=(False, z is None))
 
     # the grip: a knob on the butt, then tape down to under the hand
     long = .165 if not goalie else .130
@@ -181,21 +201,24 @@ def stick(name, goalie=False):
         knob = tuple((y * 1.35, f * 1.45) for y, f in knob)
     b.loft([(down(y), X, Z, w * .80 + f, d * .80 + f, .35, NONE) for y, f in knob], "Grip", n=n)
     skew = lambda y: Vector((1, -.30, 0))
-    b.loft([(down(.014 + y), skew(y), Z, w + f, d + f, .85, NONE) for y, f in turns(long, .0165, .0007, .0011)], "Grip", n=n)
+    taped = turns(long * 2, .0165, .0007, .0011)
+    for called, some in (("GripTape", taped[:20 if not goalie else 16]), ("GripLong", taped[19 if not goalie else 15:])):
+        piece(called).loft([(down(.014 + y), skew(y), Z, w + f, d + f, .85, NONE) for y, f in some], "Grip", n=n)
 
     # printed on: the maker's mark along both faces, and a slanted flash above the neck
+    mark, sweep = piece("Mark"), piece("Flash")
     for q in (1, -1):
         if goalie:
-            printed(b, "HGM", (.86, s.thin + .0001), q, .22, .046, .0110)
+            printed(mark, "HGM", (.86, s.thin + .0001), q, .22, .046, .0110)
         else:
-            printed(b, "HGM", (.80, s.shaft(.80)[1] + .0001), q, .150, .0180, .0050)
+            printed(mark, "HGM", (.80, s.shaft(.80)[1] + .0001), q, .150, .0180, .0050)
     lean = Vector((1, -1.5, 0))
     flash = ((.685, .012), (.705, .006), (1.020, .006), (1.034, .016)) if goalie else ((.655, .008), (.672, .020), (.925, .020), (.954, .008), (1.02, .070), (1.105, .020), (1.140, .008))
     for y, long_ in flash:
         k = (.0004, .0004)
         rings = [y, y + long_] if long_ < .03 else [y, y + long_ / 2, y + long_]
-        b.loft([(down(r), lean if not goalie else Vector((1, -.55, 0)), Z, s.shaft(r)[0] + k[0], s.shaft(r)[1] + k[1], 0.95, NONE) for r in rings], "StickTrim", n=n, cap=(False, False))
-    return b.finish(None)
+        sweep.loft([(down(r), lean if not goalie else Vector((1, -.55, 0)), Z, s.shaft(r)[0] + k[0], s.shaft(r)[1] + k[1], 0.95, NONE) for r in rings], "StickTrim", n=n, cap=(False, False))
+    return [p.finish(None) for p in made]
 
 
 def pictures(sticks):
@@ -219,7 +242,8 @@ def pictures(sticks):
     m.use_nodes = True
     m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.42, 0.46, 0.5, 1)
     floor.data.materials.append(m)
-    sticks[1].location.x = .55
+    for o in sticks[1]:
+        o.location.x = .55
     shots = {"whole": ((.35, -.68, 0), (.35, -.68, 3.1), (900, 1500), 60), "blade": ((.10, -1.42, 0), (.02, -1.95, .62), (1400, 900), 50), "grip": ((0, -.12, 0), (.22, -.32, .34), (1200, 900), 50),
              "goalie": ((.66, -1.20, 0), (.60, -1.95, .85), (1400, 1000), 50), "edge": ((.10, -1.45, 0), (.9, -2.0, .10), (1400, 700), 60)}
     for name, (target, at, size, lens) in shots.items():
@@ -230,8 +254,13 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT, exist_ok=True)
     sticks = [stick("SkaterStick"), stick("GoalieStick", True)]
-    for o in sticks:
-        export(o.name, [o])
+    for parts in sticks:
+        # (The pieces are called the same on both, which is how the game finds them.)
+        for o in parts:
+            o.name = o.data.name = o.name.split(".")[0]
+        export(parts[0].name, parts)
+        for o in parts:
+            o.name = o.data.name = "exported"
     if PREVIEW:
         pictures(sticks)
 

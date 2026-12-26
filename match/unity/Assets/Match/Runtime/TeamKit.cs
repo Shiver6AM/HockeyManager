@@ -305,7 +305,7 @@ namespace HockeyGM.Game
         /// <summary>What's printed on a shaft: the first of the team's colours that shows on it.</summary>
         private Color Printed(string shaft)
         {
-            var on = Tone.Parse(_kit.Colour(shaft));
+            var on = Tone.Parse(shaft);
             foreach (var c in new[] { Uniform.Jersey.Base.A, "0", "1", "2" })
                 if (Tone.Apart(Tone.Parse(_kit.Colour(c)), on) > 40) return Colour(c);
             return Color.white;
@@ -324,7 +324,8 @@ namespace HockeyGM.Game
                 Gear.Colour(mat, Color.white);
             }
             var u = Uniform;
-            m.Face(look ?? Look.Of(name));
+            var him = look ?? Look.Of(name);
+            m.Face(him);
             if (!keep) Sweater(m, null);
             Wear("Socks", _pictures["Socks"]);
             // The legs fill the lower 70% of the pants' picture; the waist above them is plain.
@@ -344,12 +345,7 @@ namespace HockeyGM.Game
             m.Paint("Rolls", Colour(u.Gloves.Rolls));
             m.Paint("Skates", Colour(u.Skates));
             m.Paint("Holders", Colour(u.Holders));
-            m.Paint("Stick", Colour(u.Stick.Shaft));
-            m.Paint("Tape", Colour(u.Stick.Tape));
-            // (Each its own piece, for when they can be chosen: until then the blade goes with the shaft and the grip with the tape.)
-            m.Paint("Blade", Colour(u.Stick.Shaft));
-            m.Paint("Grip", Colour(u.Stick.Tape));
-            m.Paint("StickTrim", Printed(u.Stick.Shaft));
+            Stick(m, him);
             if (m.Piece("Jersey") is not Material jersey || (name == "" && number == "")) return;
             // Drawn here (the library isn't for sharing between threads), painted there.
             var (letters, sleeve) = (_kit.Letters(name, number), _kit.SleeveNumber(number));
@@ -362,6 +358,30 @@ namespace HockeyGM.Game
             }
             if (now) PutOn(Paint(), jersey);
             else _waiting.Add((Work.Run(Paint), jersey));
+        }
+
+        /// <summary>
+        /// His stick, in the team's colours but for what he's chosen. What he hasn't goes with what he has: the blade with the shaft, the
+        /// grip with the tape, and the print in whichever of the team's colours shows on it.
+        /// </summary>
+        public void Stick(PlayerModel m, Look look)
+        {
+            m.DressStick(look);
+            m.Paint("Stick", StickOf(look, Look.StickPart.Shaft));
+            m.Paint("Blade", StickOf(look, Look.StickPart.Blade));
+            m.Paint("Tape", StickOf(look, Look.StickPart.Tape));
+            m.Paint("Grip", StickOf(look, Look.StickPart.Grip));
+            m.Paint("StickTrim", StickOf(look, Look.StickPart.Print));
+        }
+
+        /// <summary>The colour one part of it comes out in.</summary>
+        public Color StickOf(Look look, Look.StickPart p)
+        {
+            var u = Uniform.Stick;
+            var shaft = look.StickColour(Look.StickPart.Shaft) ?? _kit.Colour(u.Shaft);
+            var tape = look.StickColour(Look.StickPart.Tape) ?? _kit.Colour(u.Tape);
+            if (p == Look.StickPart.Print) return look.StickColour(p) is string print ? Shapes.Parse(print, Color.white) : Printed(shaft);
+            return Shapes.Parse(look.StickColour(p) ?? (p == Look.StickPart.Tape || p == Look.StickPart.Grip ? tape : shaft), Color.black);
         }
 
         private static Drawing PantsSheet(Kit kit)

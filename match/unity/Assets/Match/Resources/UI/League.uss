@@ -865,6 +865,7 @@
 .looks-swatch:hover { border-color: #6E7782; }
 .looks-swatch.on { border-color: #F0DC64; }
 .looks-swatch:focus { border-color: #EDEFF2; scale: 1.12 1.12; }
+.looks-swatch-word { flex-grow: 1; font-size: 15px; color: #EDEFF2; -unity-text-align: middle-center; background-color: rgba(16, 18, 20, 0.55); margin-top: 16px; padding: 0; }
 .looks-two { flex-direction: row; margin-bottom: 6px; }
 .looks-one { flex-grow: 1; flex-basis: 0; height: 78px; margin: 0 10px 0 0; padding: 8px 16px; border-width: 0; border-left-width: 4px; border-color: rgba(0, 0, 0, 0); border-radius: 0; background-color: rgba(162, 170, 181, 0.08); align-items: flex-start; }
 
