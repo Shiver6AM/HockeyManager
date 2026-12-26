@@ -285,11 +285,12 @@ namespace HockeyGM.Season
         public string Message = "";
         /// <summary>What he'd take instead.</summary>
         public double? CounterSalary, CounterYears;
+        public bool CounterTwoWay;
         public double AttemptsLeft;
 
         internal static OfferAnswer Of(OfferReply r) => new OfferAnswer
         {
-            Accepted = r.Result == "accept", Over = r.Result == "refuse", Message = r.Message, CounterSalary = r.Counter?.Salary, CounterYears = r.Counter?.Years, AttemptsLeft = r.AttemptsLeft,
+            Accepted = r.Result == "accept", Over = r.Result == "refuse", Message = r.Message, CounterSalary = r.Counter?.Salary, CounterYears = r.Counter?.Years, CounterTwoWay = r.Counter?.TwoWay == true, AttemptsLeft = r.AttemptsLeft,
         };
     }
 }

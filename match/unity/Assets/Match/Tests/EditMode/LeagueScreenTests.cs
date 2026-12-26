@@ -263,12 +263,12 @@ namespace HockeyGM.Game.Tests
         {
             yield return Opened();
             Season.Tab("Trades");
-            yield return Until(() => Season.Page is TradesScreen && View("Find a player") != null, "the trade center");
-            Press(View("Find a player"));
-            yield return Until(() => View("Find a player")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
+            yield return Until(() => Season.Page is TradesScreen && View("Search players") != null, "the trade center");
+            Press(View("Search players"));
+            yield return Until(() => View("Search players")?.ClassListContains("on") == true && _ui.Root.Query<Button>(className: "data-row").ToList().Count > 20, "players to trade for");
             var row = _ui.Root.Query<Button>(className: "data-row").ToList()[20];
             var id = row.name;
-            Press(row);
+            Press(row.Query<Button>(className: "row-act").ToList().Single(b => b.name == "Trade for"));
             yield return Until(() => Find("in " + id) != null && _ui.Root.Q(className: "deal-says") != null, "him in a deal, and what they'd say");
             Assert.That(Find("send").enabledInHierarchy, Is.EqualTo(!_ui.Root.Q(className: "deal-says").ClassListContains("no")), "it can be sent if it's allowed");
             Press(Find("in " + id));
