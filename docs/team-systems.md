@@ -26,7 +26,7 @@ sets how early they stand up and who holds the middle.
 | --- | --- | --- | --- | --- |
 | F1 | Brings it up the wall and sends it back down | Gets it to the net | Works it up to the point | Wide with speed |
 | F2 | Gets the puck sent down | On top of the goalie | In the goalie's eyes | Drives the far post |
-| F3 | High; goes to the net when F1 comes up | The other side of the net | Halfway up the wall, or the weak circle | The trailer |
+| F3 | High; goes down into the slot when F1 comes up | The other side of the net | Halfway up the wall, or the weak circle | The trailer |
 | D1 | Keeps it in | Keeps it in | Shoots, or across to D2 | Keeps it in |
 | D2 | Safety | Safety | The second shot | Joins on the weak side |
 

@@ -275,9 +275,9 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>Seconds before he moves for a shot he sees clean: the slowest, and what the best reflexes take off.</summary>
-        public const double ReactSlow = 0.120, ReactQuick = 0.08;
+        public const double ReactSlow = 0.108, ReactQuick = 0.074;
         /// <summary>How far off he first reads where it's going (metres): the worst, and what the best positioning takes off.</summary>
-        public const double MisreadMost = 0.23, MisreadLess = 0.15;
+        public const double MisreadMost = 0.185, MisreadLess = 0.12;
         /// <summary>What each body in his eyes, and being on the move, add to how long he takes and how far off he reads it. This is what a power play is after: he stops most of what he sees clean.</summary>
         public const double ScreenSlows = 1.0, ScreenFools = 1.3, MovingSlows = 0.6, MovingFools = 0.8;
         /// <summary>Three a side there's room to pick a spot, and he's facing it alone.</summary>

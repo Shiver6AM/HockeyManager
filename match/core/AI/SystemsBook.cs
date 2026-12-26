@@ -93,38 +93,38 @@ namespace HockeyGM.Match.AI
             // F2 is ready for the puck sent back down the wall behind F1.
             new Page("In the corner", 25.5, 9.5, (Net, 24, 3.2), (Hi, 17, 3.5), (Sp, 9.8, 8.5), (Wp, 9.8, -4.5), (Wall, 22, 5)),
             // He has brought it up the wall: F2 takes the corner he left, F3 goes to the net, and F1 will be the high man.
-            new Page("Up the wall", 18.5, 11.5, (Net, 25, 8), (Hi, 24, -0.8), (Sp, 9.8, 6.5), (Wp, 10.2, -5), (Wall, 24, 5.5)),
-            new Page("At the point", 9.8, 8, (Net, 25, 0.3), (Hi, 19.5, -5), (Sp, 9.8, 7), (Wp, 9.8, -6), (Wall, 20, 11)),
-            new Page("In the slot", 20, 1, (Net, 24.5, -2), (Hi, 20.5, -6), (Sp, 9.8, 6.5), (Wp, 9.8, -6), (Wall, 21, 8.5)),
-            new Page("Behind the net", 28.5, 1.5, (Net, 23.5, 4), (Hi, 20, -4), (Sp, 10, 7), (Wp, 11, -5.5), (Wall, 22.5, 7)),
+            new Page("Up the wall", 18.5, 11.5, (Net, 25, 8), (Hi, 21, -2), (Sp, 9.8, 6.5), (Wp, 10.2, -5), (Wall, 24, 5.5)),
+            new Page("At the point", 9.8, 8, (Net, 25, 0.3), (Hi, 18, -4), (Sp, 9.8, 7), (Wp, 9.8, -6), (Wall, 20, 11)),
+            new Page("In the slot", 20, 1, (Net, 25, 0.6), (Hi, 17.5, -5), (Sp, 9.8, 6.5), (Wp, 9.8, -6), (Wall, 21, 8.5)),
+            new Page("Behind the net", 28.5, 1.5, (Net, 23.5, 4), (Hi, 18.5, -2.5), (Sp, 10, 7), (Wp, 11, -5.5), (Wall, 22.5, 7)),
         };
 
         private static readonly Page[] Crash =
         {
             new Page("In the corner", 25.5, 9.5, (Net, 24.8, 0.8), (Hi, 21, -1.5), (Sp, 10.8, 8), (Wp, 9.8, -4), (Wall, 22, 5)),
-            new Page("Up the wall", 18.5, 11.5, (Net, 24.9, 0.6), (Hi, 23, -3.5), (Sp, 9.8, 6.5), (Wp, 9.8, -5), (Wall, 23, 5)),
-            new Page("At the point", 9.8, 8, (Net, 25.1, 0.4), (Hi, 22.5, -2), (Sp, 9.8, 7), (Wp, 9.8, -5.5), (Wall, 21, 8)),
-            new Page("In the slot", 20, 1, (Net, 24.6, -2.2), (Hi, 23, 3.2), (Sp, 9.8, 6.5), (Wp, 9.8, -5.5), (Wall, 22, 8)),
-            new Page("Behind the net", 28.5, 1.5, (Net, 24, 1.8), (Hi, 22, -3), (Sp, 10.5, 6.5), (Wp, 9.8, -5), (Wall, 22.5, 6.5)),
+            new Page("Up the wall", 18.5, 11.5, (Net, 24.9, 0.6), (Hi, 21.8, -2.8), (Sp, 9.8, 6.5), (Wp, 9.8, -5), (Wall, 23, 5)),
+            new Page("At the point", 9.8, 8, (Net, 25.1, 0.4), (Hi, 21.3, -2), (Sp, 9.8, 7), (Wp, 9.8, -5.5), (Wall, 21, 8)),
+            new Page("In the slot", 20, 1, (Net, 24.8, -0.8), (Hi, 21.5, 4), (Sp, 9.8, 6.5), (Wp, 9.8, -5.5), (Wall, 22, 8)),
+            new Page("Behind the net", 28.5, 1.5, (Net, 24, 1.8), (Hi, 20.8, -2.5), (Sp, 10.5, 6.5), (Wp, 9.8, -5), (Wall, 22.5, 6.5)),
         };
 
         private static readonly Page[] Perimeter =
         {
             new Page("In the corner", 25.5, 9.5, (Net, 24.8, 1), (Hi, 17.5, 6.5), (Sp, 9.8, 7.5), (Wp, 10, -4.5), (Wall, 20, 5)),
             new Page("Up the wall", 18.5, 11.5, (Net, 24.9, 0.5), (Hi, 18.5, -4.5), (Sp, 9.8, 6), (Wp, 10, -5), (Wall, 21, 5)),
-            new Page("At the point", 9.8, 8, (Net, 25.1, 0.3), (Hi, 19.5, -6), (Sp, 9.8, 7), (Wp, 10, -5), (Wall, 18.5, 11)),
-            new Page("In the slot", 20, 1, (Net, 24.6, -1.8), (Hi, 17.5, -6), (Sp, 9.8, 6.5), (Wp, 9.8, -6), (Wall, 19, 9.5)),
+            new Page("At the point", 9.8, 8, (Net, 25.1, 0.3), (Hi, 17.5, -5.5), (Sp, 9.8, 7), (Wp, 10, -5), (Wall, 18.5, 11)),
+            new Page("In the slot", 20, 1, (Net, 25, 0.5), (Hi, 17.5, -6), (Sp, 9.8, 6.5), (Wp, 9.8, -6), (Wall, 19, 9.5)),
             new Page("Behind the net", 28.5, 1.5, (Net, 24.5, 1), (Hi, 18.5, 4), (Sp, 10, 7), (Wp, 10, -7), (Wall, 21, 8)),
         };
 
         private static readonly Page[] Rush =
         {
             // The middle man drives the far post and takes a defender with him; F3 trails into the room he leaves, and the weak D joins.
-            new Page("In the corner", 25.5, 9.5, (Net, 24.3, -2.5), (Hi, 18, 0.5), (Sp, 9.8, 7), (Wp, 13, -6.5), (Wall, 22, 4.5)),
-            new Page("Up the wall", 18.5, 11.5, (Net, 24.4, -2), (Hi, 17.5, -0.5), (Sp, 9.5, 6), (Wp, 13.5, -7), (Wall, 22.5, 5)),
-            new Page("At the point", 9.8, 8, (Net, 25, 0.3), (Hi, 20, -5.5), (Sp, 9.8, 7), (Wp, 11, -6), (Wall, 19.5, 10.5)),
-            new Page("In the slot", 20, 1, (Net, 24.4, -2.5), (Hi, 19.5, -6.5), (Sp, 9.8, 6), (Wp, 11, -6), (Wall, 20.5, 9)),
-            new Page("Behind the net", 28.5, 1.5, (Net, 23.8, -3.5), (Hi, 19, 3), (Sp, 9.8, 6), (Wp, 12.5, -6), (Wall, 22, 7)),
+            new Page("In the corner", 25.5, 9.5, (Net, 24.2, -1.2), (Hi, 18, 0.5), (Sp, 9.8, 7), (Wp, 13, -6.5), (Wall, 22, 4.5)),
+            new Page("Up the wall", 18.5, 11.5, (Net, 24.5, -0.9), (Hi, 17.5, -0.5), (Sp, 9.5, 6), (Wp, 13.5, -7), (Wall, 22.5, 5)),
+            new Page("At the point", 9.8, 8, (Net, 25, 0.3), (Hi, 18, -5), (Sp, 9.8, 7), (Wp, 11, -6), (Wall, 19.5, 10.5)),
+            new Page("In the slot", 20, 1, (Net, 24.6, -1.2), (Hi, 18, -5.5), (Sp, 9.8, 6), (Wp, 11, -6), (Wall, 20.5, 9)),
+            new Page("Behind the net", 28.5, 1.5, (Net, 23.8, -1.8), (Hi, 19, 3), (Sp, 9.8, 6), (Wp, 12.5, -6), (Wall, 22, 7)),
         };
 
         // ---- We have it in our own end. ----
@@ -411,7 +411,7 @@ namespace HockeyGM.Match.AI
             {
                 Role.Carrier => option switch { "crash" => "Gets it to the net, by himself or with a shot for the rebound.", "perimeter" => "Works it back up to the point.", "rush" => "Takes it wide with speed and makes the first defender choose.", _ => wall ? "Has come up the wall: sends it back down behind him, and is the high man next." : "Protects it on the wall, then up and off it." },
                 Role.Far => option switch { "crash" => "On top of the goalie.", "perimeter" => "In the goalie's eyes for the shot from the point.", "rush" => "Straight to the far post, taking a defender with him.", _ => wall ? "Goes to the corner for the puck sent back down." : puck == "At the point" ? "In front of the goalie." : "Off the near post, ready to go and get it in the corner." },
-                Role.Support => option switch { "crash" => "The other side of the net, for the rebound.", "perimeter" => puck == "In the corner" ? "Halfway up the wall, to pass it on to the point." : "The weak circle, for the pass across.", "rush" => "The trailer: into the room the middle drive leaves.", _ => wall ? "Down to the net while F1 is up high." : "High in the slot: open for the pass out, and first man back." },
+                Role.Support => option switch { "crash" => "The other side of the net, for the rebound.", "perimeter" => puck == "In the corner" ? "Halfway up the wall, to pass it on to the point." : "The weak circle, for the pass across.", "rush" => "The trailer: into the room the middle drive leaves.", _ => wall ? "Down into the slot while F1 is up high." : "High in the slot: open for the pass out, and first man back." },
                 Role.Point => option == "perimeter" ? "Shoots, or moves it across to his partner." : "Keeps it in on the puck's side, and is there for the pass back.",
                 _ => option == "rush" ? "Joins in on the weak side as the fourth man." : "The middle of the line: safety first, then the shot from the weak side.",
             };
