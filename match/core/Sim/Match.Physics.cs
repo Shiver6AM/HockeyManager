@@ -33,7 +33,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>How much of his speed a man rocked by a bump goes without, at most.</summary>
         public const double RockedSpeed = 0.35;
 
-        private double SpeedScale(PlayerState p)
+        internal double SpeedScale(PlayerState p)
         {
             var carrying = Puck.Carrier == p.Index;
             var scale = carrying ? 0.95 : 1.0;

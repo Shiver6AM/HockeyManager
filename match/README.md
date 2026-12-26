@@ -1130,3 +1130,27 @@ in, pads and the camera are S12's.
 - **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
+
+## Online (stage S13, the engine only)
+
+`core/Online` is two to ten people playing one match from different computers. There are no screens for it and no real connection yet: it's tested over a
+pretend one (`core.tests/OnlineTests.cs`).
+
+- **Only controls are sent.** The core gives the same game from the same setup and controls on the same version, so every computer plays all of it (`OnlineGame`), and
+  the host decides which controls go into which tick. The whole match is there on each: the heads-up display, the report, replays. The states are compared once a second.
+- **`Host`** keeps every tick. Whoever comes late or comes back is sent them all and plays through to now. If someone goes quiet the game can hold (`Holding`), and after
+  15 seconds the AI plays for him until he's back.
+- **`Guest`** sends his controls sixty times a second, each one again until it has arrived, and keeps a few ticks waiting so an uneven connection doesn't show.
+- **`Ahead`** draws a guest's own skater where his controls have him already. Everyone else is drawn as the game has them, a moment ago.
+- **The trial with made-up lag**:
+
+| Connection | Round trip | A press is in the game after | Own skater drawn ahead | Worst 1% of corrections | Host sends, for each guest |
+|---|---|---|---|---|---|
+| Same city | 20 ms and up | 81 ms | 0.4 m | 4 cm | 5 KB/s |
+| Across the province | 40 ms and up | 118 ms | 0.6 m | 8 cm | 6 KB/s |
+| Coast to coast | 90 ms and up | 176 ms | 0.9 m | 12 cm | 9 KB/s |
+| Bad Wi-Fi | 60 ms and up, very uneven | 203 ms | 1.0 m | 14 cm | 10 KB/s |
+| Overseas | 160 ms and up | 283 ms | 1.5 m | 12 cm | 13 KB/s |
+
+- **What it can't hide:** skating answers at once, but a pass, shot or poke still happens after the time in the table. Only people playing can say how much of that is all right.
+- **Still to do:** the real connection and introductions through the league site, the screens, and the same match on two real computers (`StateHash` compared).

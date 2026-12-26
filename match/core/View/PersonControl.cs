@@ -46,6 +46,8 @@ namespace HockeyGM.Match.View
         internal int Leaves => _away ? -1 : Controlled;
 
         public int Controlled { get; private set; } = -1;
+        /// <summary>He isn't there (his connection is gone): he has nobody, and the AI plays until he's back.</summary>
+        public bool Absent;
         public PadControl Pad => _pad;
         /// <summary>His pass is on its way to the man he now has.</summary>
         public bool Receiving => _away;
@@ -57,8 +59,9 @@ namespace HockeyGM.Match.View
         /// <summary>Pick the skater for this tick, before the pad is read. Returns true if it changed.</summary>
         public bool Choose(Sim.Match m, bool switchNow)
         {
-            FollowThePass(m, switchNow);
-            var pick = Keeps is LineSlot slot ? InPosition(m, slot)
+            FollowThePass(m, switchNow || Absent);
+            var pick = Absent ? -1
+                : Keeps is LineSlot slot ? InPosition(m, slot)
                 : _people != null && _people.Shares(this) ? (_away ? _passTo : _people.Pick(m, this, switchNow))
                 : m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
             if (pick == Controlled) return false;

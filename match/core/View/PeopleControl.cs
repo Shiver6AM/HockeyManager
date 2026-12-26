@@ -78,7 +78,7 @@ namespace HockeyGM.Match.View
         /// <summary>Somebody else plays on his side.</summary>
         internal bool Shares(PersonControl who)
         {
-            foreach (var p in _all) if (p != who && p.Side == who.Side) return true;
+            foreach (var p in _all) if (p != who && p.Side == who.Side && !p.Absent) return true;
             return false;
         }
 
@@ -94,7 +94,7 @@ namespace HockeyGM.Match.View
         {
             if (!Free(who, man)) return false;
             var slot = m.Team(man.Side).SlotOf(man);
-            foreach (var p in _all) if (p.Side == man.Side && p.Keeps == slot) return false;
+            foreach (var p in _all) if (p.Side == man.Side && p.Keeps == slot && !p.Absent) return false;
             return true;
         }
 
@@ -124,7 +124,7 @@ namespace HockeyGM.Match.View
             var switchers = 0;
             foreach (var p in _all)
             {
-                if (p.Side != man.Side || p.Keeps != null) continue;
+                if (p.Side != man.Side || p.Keeps != null || p.Absent) continue;
                 if (p.Controlled == man.Index) return p;
                 switchers++;
                 var d = p.Controlled < 0 || !m.Players[p.Controlled].OnIce ? -1 : Vec2.Distance(m.Players[p.Controlled].Position, man.Position);
@@ -136,7 +136,7 @@ namespace HockeyGM.Match.View
             var score = m.ShootoutScore;
             var turn = (man.Side == Side.Home ? score.HomeTaken : score.AwayTaken) % switchers;
             foreach (var p in _all)
-                if (p.Side == man.Side && p.Keeps == null && turn-- == 0) return p;
+                if (p.Side == man.Side && p.Keeps == null && !p.Absent && turn-- == 0) return p;
             return best;
         }
     }
