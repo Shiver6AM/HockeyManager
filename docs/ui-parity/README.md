@@ -11,7 +11,7 @@ order, every action and where it is, how many presses it takes, what Unity had, 
    Nobody has to be chosen first. No page has a sheet beside its table that has to be used to do something.
 3. **What needs a form** (an offer) opens right under the row (`DataTable.Below`), with the usual answer filled in, so taking his asking price is two presses.
 4. **A row opens the player's page** with one press.
-5. **No portraits**, except on a player's own page.
+5. **No portraits**, except on a player's own page and behind the day of a game, where the two teams' best men stay (the owner, 2026-12-25).
 6. **Quiet.** One table across the page rather than panels round it. Summaries are a line over the table, not a sheet.
 7. **A gamepad does the big steps as before:** LB and RB from section to section, LT and RT from view to view, the right stick sorts, Y moves the league on. On a row, A opens
    it, X does its first action, and right on the d-pad goes along its buttons.
