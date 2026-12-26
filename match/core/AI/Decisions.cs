@@ -77,7 +77,7 @@ namespace HockeyGM.Match.AI
         /// <summary>...and this much more for each teammate in front of the goalie, who can't see it and may have it tipped past him.</summary>
         public const double TrafficShot = 0.010;
         /// <summary>With less of a way through than this, the point shot only hits shin pads.</summary>
-        public const double PointLane = 0.3;
+        public const double PointLane = 0.36;
         /// <summary>A man covered this long (seconds) moves it: skating nowhere with a stick in his ribs isn't a choice any more.</summary>
         public const double CoveredFor = 0.45;
         /// <summary>...and on the power play this long: there's an open man somewhere, and time to find him.</summary>
@@ -176,6 +176,11 @@ namespace HockeyGM.Match.AI
 
         /// <summary>The worth of having the puck this far up the ice (attack frame u), shooting aside.</summary>
         public static double Advance(double u) => 0.010 + 0.018 * (u + RinkGeometry.GoalLineX) / (2 * RinkGeometry.GoalLineX);
+
+        /// <summary>What it costs to go back with it, on our side of their line, when a man further up is open: less with somebody on him.</summary>
+        public const double BackCost = 0.012;
+        /// <summary>What a pass that might not get there costs on top of the puck, whoever ends up with it (by how likely that is).</summary>
+        public const double RiskCost = 0.003;
 
         /// <summary>A pass back to the point is for a man at least this far inside the line (metres).</summary>
         public const double LineRoom = 1.5;
@@ -289,7 +294,7 @@ namespace HockeyGM.Match.AI
                     if (up * tau - 4.9 * tau * tau > Sim.Match.StickHeight) continue; // over his stick
                     var at = from + d * t;
                     var drift = q.Velocity * (0.8 * (windup + tau));
-                    var acts = tau - Sim.Match.StickReaction * 0.75; // since he saw it go
+                    var acts = tau - Sim.Match.LaneRead; // since he saw it go
                     double off, reach;
                     if (q.IsGoalie) { off = Vec2.Distance(q.Position, at); reach = 0.9; }
                     else if (acts <= 0) { off = Vec2.Distance(q.Blade + drift, at); reach = 0.7; } // it has to hit his stick
@@ -470,6 +475,12 @@ namespace HockeyGM.Match.AI
                     if (q.OnIce && !q.IsGoalie && q.Side == p.Side && q != p && f.U(q.Position) > zoneEdge + Sim.Match.OffsideMargin) offsideMate = true;
             var shortHanded = m.SkatersFor(p.Side) < m.SkatersFor(p.Side == Side.Home ? Side.Away : Side.Home);
 
+            // Somebody further up he could give it to now.
+            var openAhead = false;
+            if (u < RinkGeometry.BlueLineX)
+                foreach (var q in m.Players)
+                    if (!openAhead && f.U(q.Position) > u + 3 && IsOpen(m, p, q)) openAhead = true;
+
             // Pass to each teammate.
             foreach (var q in m.Players)
             {
@@ -513,6 +524,8 @@ namespace HockeyGM.Match.AI
                 if (q.Index == lastPassedToMe) value *= 0.6; // no ping-pong
                 if (q.Index == callingForIt) value += CallBonus;
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
+                if (openAhead && f.U(lead) < u - 2) value -= BackCost * (1 - 0.5 * pressure);
+                value -= RiskCost * (1 - success);
                 if (arch.Contains("Playmaker")) value *= 1.15;
                 var power = PassPower(d);
                 scratch.Add(new PuckOption { Action = kind, Aim = (lead - from).Normalized() * power, Loft = passLoft, To = q.Index, Value = value, Success = success, Label = stretch ? "stretch pass" : kind == ActionKind.SaucerPass ? "saucer pass" : "pass" });

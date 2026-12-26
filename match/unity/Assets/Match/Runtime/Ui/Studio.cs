@@ -49,7 +49,7 @@ namespace HockeyGM.Game
         private float _wait;
         private string _said = "";
 
-        private TeamSetup Team => _teams.All[_team];
+        internal TeamSetup Team => _teams.All[_team];
         private Uniform Kit => _tab == Tab.Away ? _design.Away : _tab == Tab.Third ? _design.Third : _design.Home;
         private bool OnLogo => _tab <= Tab.Alternate;
         private bool OnKit => _tab > Tab.Alternate && _tab < Tab.Players;

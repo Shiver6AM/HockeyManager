@@ -325,25 +325,37 @@ namespace HockeyGM.Match.View
         private static Vec2 Lead(PlayerState me, PlayerState q) => q.Blade + q.Velocity * (Vec2.Distance(me.Blade, q.Blade) / 18.0);
 
         /// <summary>
+        /// Pushed one way, a pass is for a teammate within this much of it (radians, either side); with nobody there it goes where he's
+        /// pointing, into space, as hard as one meant to be met this far off (metres).
+        /// </summary>
+        public const double PassCone = 0.7, SpacePass = 15;
+        /// <summary>What a teammate behind somebody's stick counts for against one with a clear lane: as far off as this (radians).</summary>
+        public const double LaneHelp = 0.3;
+
+        /// <summary>
         /// The teammate a pass goes to: with an aim point, the one nearest it (none if nobody is within
-        /// <see cref="PassToSpaceDistance"/>: the pass goes into space); with only a direction, the one the
-        /// stick points at (or the nearest). -1 if none.
+        /// <see cref="PassToSpaceDistance"/>: the pass goes into space); with only a direction, the one the stick points at most
+        /// nearly, the open one of two (none if nobody is within <see cref="PassCone"/> of it); with neither, the nearest. -1 if none.
         /// </summary>
         public static int PassTarget(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 stick)
         {
             var bestScore = double.MaxValue;
             var best = -1;
+            var pointed = aimAt == null && stick.Length > 0.3;
             foreach (var q in m.Players)
             {
                 if (!q.OnIce || q.Side != me.Side || q.IsGoalie || q.Index == me.Index || q.Changing) continue;
                 var lead = Lead(me, q);
                 double score;
                 if (aimAt is Vec2 at) score = Vec2.Distance(lead, at);
-                else
+                else if (pointed)
                 {
                     var to = lead - me.Blade;
-                    score = stick.Length > 0.3 ? Math.Abs(Skating.AngleBetween(stick, to)) * 20 + to.Length * 0.3 : to.Length;
+                    var off = Math.Abs(Skating.AngleBetween(stick, to));
+                    if (off > PassCone) continue;
+                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead));
                 }
+                else score = Vec2.Distance(lead, me.Blade);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -359,8 +371,13 @@ namespace HockeyGM.Match.View
             var to = PassTarget(m, me, aimAt, stick);
             Vec2 from, target;
             if (to >= 0) (from, target) = AI.Decisions.Lead(me, m.Players[to], kind);
-            else if (aimAt is Vec2 spot) (from, target) = (AI.Decisions.ReleasePoint(me, kind), spot); // into space
-            else return (kind, Vec2.FromAngle(me.Facing) * 0.6, 0);
+            else
+            {
+                from = AI.Decisions.ReleasePoint(me, kind);
+                if (aimAt is Vec2 spot) target = spot;
+                else if (stick.Length > 0.3) target = from + stick.Normalized() * SpacePass;
+                else return (kind, Vec2.FromAngle(me.Facing) * 0.6, 0);
+            }
             var d = target - from;
             var power = AI.Decisions.PassPower(d.Length);
             var lift = kind == ActionKind.SaucerPass ? AI.Decisions.SaucerLoft(me, d.Length, out _, out _) : 0;

@@ -33,6 +33,10 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 - Keep token use modest; rough answers to rough questions.
 - Re-sign and Playoffs are in the menu only while they're on (`LeagueView.On`); Waivers and Scouting stay views (26 December).
 
+- The owner's list of eight, 26 December (core 0.32.0). A puck no longer slows on the goal line (it was being held by the mesh as it crossed). With the stick a pass
+  goes to somebody within 40 degrees of where it points, or into the open ice there. The others read a pass from when it leaves (they'd been counting how long it was
+  carried). On our side of their line nobody goes back with it while a man further up is open, a forward already up ice stays there, and the last man keeps 7 m behind theirs.
+
 ## Still to do
 
 - Screens for people sharing a computer and for online play (S12, S13), then friends' leagues (S9).
@@ -42,4 +46,4 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - After adding a field to the match's classes, run `npm run match -- copies match/core/Online/Copies.g.cs`.
 - After changing the AI: the calibration test, then `npm run match -- tactics match/fixtures` and `turnovers match/fixtures`.
-- The core is 0.31.0: recordings from older versions don't replay.
+- The core is 0.32.0: recordings from older versions don't replay.

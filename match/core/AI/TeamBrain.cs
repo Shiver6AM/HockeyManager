@@ -239,7 +239,7 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>How far to our side of the opponent nearest our net the last man stays (metres), and how far back he'll go for it.</summary>
-        public const double Behind = 2, BehindTo = -14;
+        public const double Behind = 7, BehindTo = -20;
 
         /// <summary>Nobody of theirs is left behind our last man, whoever has the puck; and with it loose and in doubt, both men back give some ground.</summary>
         private Vec2 StayBack(Sim.Match m, Vec2 spot, Role r, AttackFrame f, LooseRead loose)
@@ -637,9 +637,27 @@ namespace HockeyGM.Match.AI
                 if (f.U(spot) < RinkGeometry.BlueLineX + 1.2) spot = f.At(RinkGeometry.BlueLineX + 1.2, spot.Y);
             }
             if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
+            if (who != null && GoesUp(r)) spot = UpIce(m, spot, f, who);
             spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
             if (Special == SpecialPlay.None && Roles.ForDefence(r) && Situation != Situation.DefensiveZone && Situation != Situation.Breakout) spot = StayBack(m, spot, r, f, loose);
             return Anchors.Onside(spot, f, m.Puck.Position.XY);
+        }
+
+        /// <summary>
+        /// We've got it and are on the way up: a forward already ahead of his spot stays up there for the pass,
+        /// this far past it (metres), rather than skating back to the puck.
+        /// </summary>
+        public const double StayAhead = 1.5;
+
+        private bool GoesUp(Role r) => Special == SpecialPlay.None && (Situation == Situation.Breakout || Situation == Situation.Regroup) && (r == Role.Support || r == Role.Far || r == Role.Wide);
+
+        private Vec2 UpIce(Sim.Match m, Vec2 spot, AttackFrame f, PlayerState who)
+        {
+            var ours = m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier].Side == Side : Receiver >= 0;
+            if (!ours) return spot; // not ours for sure yet
+            var u = f.U(spot);
+            u = System.Math.Max(u, System.Math.Min(f.U(who.Position), u + StayAhead));
+            return f.At(System.Math.Min(u, RinkGeometry.GoalLineX - 3), spot.Y);
         }
 
         /// <summary>Seconds of the carrier's skating a defending team reads ahead.</summary>

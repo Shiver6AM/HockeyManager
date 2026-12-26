@@ -493,10 +493,11 @@ namespace HockeyGM.Game
                 chosen = looks.Look.Write();
                 yield return Picture("design-looks-random");
             }
+            var team = studio.Team.Abbr; // (it opens on the team he plays as)
             yield return Click("Done");
-            Expect(Teams.Load().All.Single(t => t.Abbr == "REG").Players.Any(p => p.Look == chosen), "the look to be kept");
+            Expect(Teams.Load().All.Single(t => t.Abbr == team).Players.Any(p => p.Look == chosen), "the look to be kept");
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the team editor");
-            Expect(Designs.Saved("REG")?.Logo.Count == 3, "the design to be kept");
+            Expect(Designs.Saved(team)?.Logo.Count == 3, "the design to be kept");
         }
 
         private IEnumerator Check()

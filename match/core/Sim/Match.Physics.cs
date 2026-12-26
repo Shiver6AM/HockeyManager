@@ -168,6 +168,7 @@ namespace HockeyGM.Match.Sim
             Puck.LastTouch = p.Index;
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
+            Puck.LooseTicks = 0; // from now the others have to read it
             Touched(p);
             if (spec.IsShot) Controls(p);
             Released(p);
@@ -666,7 +667,10 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>Seconds before a stick on the other team goes after a pass or shot: from this down to half of it with defIQ.</summary>
-        public const double StickReaction = 0.3;
+        public const double StickReaction = 0.045;
+
+        /// <summary>...and what a passer allows for it when he judges whether a lane is open (seconds): he's careful.</summary>
+        public const double LaneRead = 0.225;
 
         /// <summary>Has he read the pass yet? His blade stays where it was until he has (a pass straight at it is still his).</summary>
         private bool Reacted(PlayerState p) =>

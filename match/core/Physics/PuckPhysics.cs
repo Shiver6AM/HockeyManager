@@ -318,7 +318,8 @@ namespace HockeyGM.Match.Physics
                     net.Outside(wall + (net.GoalCentre - net.Facing * (NetGeometry.Depth / 2) - wall).Normalized() * 1e-6, z, false, out _, out var face, out _);
                     at = wall - face * R;
                 }
-                if (Behind(new Vec3(at, z)) < R) at = new Vec2(gx + net.Sign * R, at.Y);
+                // It doesn't come back out over the line. (On its way in there's nothing there to slow it.)
+                if (Behind(new Vec3(at, z)) < R && v.X * net.Sign <= 0) at = new Vec2(gx + net.Sign * R, at.Y);
                 var held = new Vec3(at, z);
                 var moved = (held - pos).Length > 1e-12;
                 pos = held;

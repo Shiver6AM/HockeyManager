@@ -45,6 +45,7 @@ or more back. A defenseman who carries it past the red line has a forward stay b
 
 `npm run match -- turnovers match/fixtures` counts what comes of it (`--person` with somebody playing, `--trace` for each one). Clean
 breakaways after a turnover, both teams: 6.5 a game before this and 3.4 after; with a person playing, 14.9 and 4.3 (24 games of each).
+Since core 0.32.0 more passes get through: 3.7 and, with a person, 4.5.
 
 ## Our own end
 

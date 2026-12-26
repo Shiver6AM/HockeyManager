@@ -513,7 +513,9 @@ namespace HockeyGM.Game.Tests
             var goal = RinkGeometry.Net(sign).GoalCentre;
             for (var t = 0; t < 400 && System.Math.Abs(goal.X - me.Position.X) > 9; t++) app.StepLive(m, new PadState { Move = (goal - me.Position).Normalized() });
             Assert.That(m.Puck.Carrier, Is.EqualTo(me.Index));
-            Assert.That(app.PassTarget, Is.GreaterThanOrEqualTo(0), "a pass target is shown");
+            var mate = m.Players.Where(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != me).OrderBy(p => Vec2.Distance(p.Position, me.Position)).First();
+            app.StepLive(m, new PadState { Move = (mate.Position - me.Position).Normalized() });
+            Assert.That(app.PassTarget, Is.GreaterThanOrEqualTo(0), "a pass target is shown when he points at one");
 
             // Pull it back with the skill stick, then flick it at the net.
             var toNet = (goal - me.Position).Normalized();
