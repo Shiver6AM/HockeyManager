@@ -22,7 +22,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>The shot in flight, from release until it's saved, blocked, missed or scored.</summary>
-    public sealed class ShotState
+    public sealed partial class ShotState
     {
         public bool Active;
         public int Shooter = -1;

@@ -13,8 +13,8 @@ namespace HockeyGM.Match.Online
     /// </summary>
     public sealed class Host
     {
-        /// <summary>Controls kept waiting for each guest, against his connection's unevenness, and the most there can be.</summary>
-        private const int Waiting = 2, MostWaiting = 5;
+        /// <summary>A guest's controls are played as they come. When his have been waiting all through this many ticks, one is left out.</summary>
+        private const int Patience = 120, MostWaiting = 6;
         /// <summary>Silent for this long (seconds) he's having trouble, and the game waits. After the second it goes on with the AI in his place.</summary>
         public const double Quiet = 1, Gone = 15;
         /// <summary>Pieces of the setup sent at a time, and how many ticks someone catching up is sent in one packet's worth of time.</summary>
@@ -24,6 +24,8 @@ namespace HockeyGM.Match.Online
         private sealed class Place
         {
             public ILink? Link;
+            /// <summary>What his invitation has in it, and his packets begin with: nobody else has it.</summary>
+            public ulong Code;
             public readonly Queue<(int Number, Pad Pad)> Pads = new Queue<(int, Pad)>();
             public Pad Last;
             /// <summary>The number of the newest pad he has sent, and of the last one that was played.</summary>
@@ -34,10 +36,12 @@ namespace HockeyGM.Match.Online
             public uint Run;
             public int Needs, NeedsPiece;
             public double Silent;
+            /// <summary>The fewest of his that were left waiting lately, over how many ticks, and since when he was last late.</summary>
+            public int Spare = int.MaxValue, Over, SinceLate;
+            public bool Told;
             public bool Absent = true;
         }
 
-        private readonly ulong _code;
         private readonly byte[] _setup;
         private readonly Place[] _seats;
         private readonly int _mine;
@@ -51,14 +55,14 @@ namespace HockeyGM.Match.Online
 
         /// <param name="setup">The game, with everybody in its people.</param>
         /// <param name="mine">Which of them is at this computer.</param>
-        /// <param name="code">The invitation: packets without it are ignored.</param>
-        public Host(MatchSetup setup, int mine, ulong code)
+        /// <param name="codes">Each one's invitation, hard to guess: packets without it are ignored. (This computer's own isn't used.)</param>
+        public Host(MatchSetup setup, int mine, IReadOnlyList<ulong> codes)
         {
             Game = new OnlineGame(setup);
             _setup = Encoding.UTF8.GetBytes(ContractJson.Write(setup));
-            (_mine, _code) = (mine, code);
+            _mine = mine;
             _seats = new Place[Game.People.Count];
-            for (var i = 0; i < _seats.Length; i++) _seats[i] = new Place();
+            for (var i = 0; i < _seats.Length; i++) _seats[i] = new Place { Code = codes[i] };
             _seats[mine].Absent = false;
         }
 
@@ -67,6 +71,29 @@ namespace HockeyGM.Match.Online
         {
             if (person == _mine) throw new ArgumentException("That's this computer's own place");
             _seats[person].Link = link;
+        }
+
+        /// <summary>
+        /// A packet from somewhere new. If it's from someone who was invited, that's where he is now: a guest finds the host, not the other
+        /// way round, and he may turn up from another address half way through.
+        /// </summary>
+        public bool Knock(byte[] packet, ILink link)
+        {
+            for (var i = 0; i < _seats.Length; i++)
+            {
+                var s = _seats[i];
+                if (i == _mine || !(Reader.Open(packet, s.Code, out _) is Kind.Hello or Kind.Pads)) continue;
+                s.Link = link;
+                try
+                {
+                    Hear(i, s, packet);
+                }
+                catch (BadPacket)
+                {
+                }
+                return true;
+            }
+            return false;
         }
 
         public bool Here(int person) => person == _mine || _seats[person].Here && _seats[person].Settled;
@@ -98,7 +125,8 @@ namespace HockeyGM.Match.Online
                     {
                     }
                 if (s.Here && s.Silent > Gone) Leave(s);
-                if (s.Here) Tell(s);
+                if (s.Here && !s.Told) Tell(s);
+                s.Told = false;
             }
         }
 
@@ -111,13 +139,13 @@ namespace HockeyGM.Match.Online
 
         private void Hear(int person, Place s, byte[] packet)
         {
-            switch (Reader.Open(packet, _code, out var r))
+            switch (Reader.Open(packet, s.Code, out var r))
             {
                 case Kind.Hello:
                     var version = r.Text();
                     if (version != CoreInfo.Version)
                     {
-                        var no = new Writer(Kind.Refused, _code);
+                        var no = new Writer(Kind.Refused, s.Code);
                         no.Text(CoreInfo.Version);
                         s.Link!.Send(no.Done());
                         return;
@@ -131,7 +159,7 @@ namespace HockeyGM.Match.Online
                         s.Run = run;
                         (s.Here, s.Settled, s.Needs, s.NeedsPiece, s.Newest, s.Used) = (true, false, 0, 0, -1, -1);
                     }
-                    var w = new Writer(Kind.Welcome, _code);
+                    var w = new Writer(Kind.Welcome, s.Code);
                     w.Byte((byte)person);
                     w.Int(_setup.Length);
                     s.Link!.Send(w.Done());
@@ -178,8 +206,13 @@ namespace HockeyGM.Match.Online
                     continue;
                 }
                 var skipped = default(Pad);
-                // Too many waiting is lag: one is left out now and then, but not a switch asked for in it.
-                var skip = s.Pads.Count > MostWaiting ? s.Pads.Count - Waiting : s.Pads.Count > Waiting && _ticks.Count % 30 == 0 ? 1 : 0;
+                // What's always waiting is lag: it's played down one at a time, but not a switch asked for in it. Slower if he's often late.
+                var skip = s.Pads.Count > MostWaiting ? s.Pads.Count - 1 : 0;
+                if (skip == 0 && s.Over >= (s.SinceLate > 5 * Patience ? Patience : 3 * Patience))
+                {
+                    if (s.Spare > 0 && s.Pads.Count > 1) skip = 1;
+                    (s.Spare, s.Over) = (int.MaxValue, 0);
+                }
                 while (skip-- > 0) skipped = s.Pads.Dequeue().Pad.After(skipped);
                 if (s.Pads.Count > 0)
                 {
@@ -187,29 +220,37 @@ namespace HockeyGM.Match.Online
                     (s.Last, s.Used) = (pad, number);
                     tick[i].Pad = pad.After(skipped);
                 }
-                else tick[i].Pad = s.Last.Held(); // late: he's still doing what he was
+                else
+                {
+                    tick[i].Pad = s.Last.Held(); // late: he's still doing what he was
+                    s.SinceLate = 0;
+                }
+                (s.Spare, s.Over, s.SinceLate) = (Math.Min(s.Spare, s.Pads.Count), s.Over + 1, s.SinceLate + 1);
                 tick[i].Upto = s.Used;
                 tick[i].Absent = s.Absent;
             }
             _ticks.Add(tick);
             Game.Step(tick);
             if (_ticks.Count % OnlineGame.CheckEvery == 0) _hashes.Add(Game.Match.StateHash());
+            // At once: waiting for the next frame would be a sixtieth of a second on everything.
+            foreach (var s in _seats)
+                if (s.Here && s.Link != null) s.Told = Tell(s);
         }
 
-        private void Tell(Place s)
+        private bool Tell(Place s)
         {
             if (s.NeedsPiece * PieceSize < _setup.Length)
             {
                 for (var i = 0; i < PiecesAtOnce && (s.NeedsPiece + i) * PieceSize < _setup.Length; i++)
                 {
                     var at = (s.NeedsPiece + i) * PieceSize;
-                    var p = new Writer(Kind.Piece, _code);
+                    var p = new Writer(Kind.Piece, s.Code);
                     p.Int(s.NeedsPiece + i);
                     var n = Math.Min(PieceSize, _setup.Length - at);
                     p.Bytes(_setup, at, n);
                     s.Link!.Send(p.Done());
                 }
-                return;
+                return true;
             }
             var from = s.Needs;
             for (var n = 0; n < PacketsAtOnce; n++)
@@ -217,12 +258,13 @@ namespace HockeyGM.Match.Online
                 from = Ticks(s, from);
                 if (from >= _ticks.Count) break;
             }
+            return true;
         }
 
         /// <summary>As many ticks from this one on as fit in a packet. Sent until he says he has them, so a lost packet costs nothing. Returns the next one.</summary>
         private int Ticks(Place s, int from)
         {
-            var w = new Writer(Kind.Ticks, _code);
+            var w = new Writer(Kind.Ticks, s.Code);
             w.Int(_ticks.Count);
             // The newest state he can compare with his own.
             w.Int(_hashes.Count);

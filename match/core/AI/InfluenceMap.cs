@@ -10,7 +10,7 @@ namespace HockeyGM.Match.AI
     /// A 2 m grid over the rink scoring open ice for one team: far from opponents, off the boards.
     /// Attacking roles slide their anchor toward the best nearby cell with a clear passing lane.
     /// </summary>
-    public sealed class InfluenceMap
+    public sealed partial class InfluenceMap
     {
         public const double Cell = 2.0;
         public static readonly int Nx = (int)Math.Ceiling(RinkGeometry.Length / Cell);

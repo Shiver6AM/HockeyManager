@@ -28,7 +28,7 @@ namespace HockeyGM.Match.View
     /// <para>At rest it's the side with more net showing. What he was pushing to skate doesn't count: the stick aims once it has moved from
     /// there, and until the shot is away he keeps going the way he was. The cursor aims at what it points at.</para>
     /// </summary>
-    public sealed class ShotPicker
+    public sealed partial class ShotPicker
     {
         /// <summary>The stick pushed all the way: this far off the middle, this low and this high (metres). Just inside the posts and the bar, with room for a good shooter's spread.</summary>
         public const double Wide = 0.74, Low = 0.06, High = 1.03;

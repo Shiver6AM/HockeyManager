@@ -1141,26 +1141,34 @@ in, pads and the camera are S12's.
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
 
-## Online (stage S13, the engine only)
+## Online (stage S13, all but the screens)
 
-`core/Online` is two to ten people playing one match from different computers. There are no screens for it and no real connection yet: it's tested over a
-pretend one (`core.tests/OnlineTests.cs`).
+`core/Online` is two to ten people playing one match from different computers. Nothing in Unity uses it yet. It's tested over a pretend connection and between two real
+sockets on one computer (`core.tests/OnlineTests.cs`), not yet between two houses.
 
 - **Only controls are sent.** The core gives the same game from the same setup and controls on the same version, so every computer plays all of it (`OnlineGame`), and
   the host decides which controls go into which tick. The whole match is there on each: the heads-up display, the report, replays. The states are compared once a second.
-- **`Host`** keeps every tick. Whoever comes late or comes back is sent them all and plays through to now. If someone goes quiet the game can hold (`Holding`), and after
-  15 seconds the AI plays for him until he's back.
-- **`Guest`** sends his controls sixty times a second, each one again until it has arrived, and keeps a few ticks waiting so an uneven connection doesn't show.
-- **`Ahead`** draws a guest's own skater where his controls have him already. Everyone else is drawn as the game has them, a moment ago.
-- **The trial with made-up lag**:
+- **What you do happens at once.** A `Guest` keeps two games: `Game` has only what the host has said, and `Shown`, which is drawn, is that one played on through his own
+  controls that haven't got there yet, with everybody else going on as they were. Sixty times a second `Shown` is made again from `Game`, and where the guess
+  was wrong the drawing is eased over. Shots, passes and pokes are in it, not only skating. Copying a match takes about 0.015 ms and a tick 0.02 ms (.NET 8 on a 2.1 GHz server).
+- **After adding a field to anything a match keeps**, run `npm run match -- copies match/core/Online/Copies.g.cs`. A test fails until then.
+- **`Host`** plays everyone's controls as they come and sends each tick at once. It keeps every tick, so whoever comes late or comes back is sent them all and plays
+  through to now. If someone goes quiet the game can hold (`Holding`), and after 15 seconds the AI plays for him until he's back.
+- **`Door`, `Search`:** one UDP port, straight to the others. A public STUN server says what address it has from outside; it's free and is told nothing else.
+- **The league site introduces them** (`server/src/rooms.ts`, `online.*`): the host opens a room, the others join by its six letters, and each is told the addresses. The game
+  itself never goes through the site. Only the people in a room learn each other's addresses.
 
-| Connection | Round trip | A press is in the game after | Own skater drawn ahead | Worst 1% of corrections | Host sends, for each guest |
+The trial with made-up lag, a scripted person on each side:
+
+| Connection | Round trip | In the host's game after (first version) | Skaters put right, worst 1% | Puck, worst 1% | Shots and passes undone |
 |---|---|---|---|---|---|
-| Same city | 20 ms and up | 81 ms | 0.4 m | 4 cm | 5 KB/s |
-| Across the province | 40 ms and up | 118 ms | 0.6 m | 8 cm | 6 KB/s |
-| Coast to coast | 90 ms and up | 176 ms | 0.9 m | 12 cm | 9 KB/s |
-| Bad Wi-Fi | 60 ms and up, very uneven | 203 ms | 1.0 m | 14 cm | 10 KB/s |
-| Overseas | 160 ms and up | 283 ms | 1.5 m | 12 cm | 13 KB/s |
+| Same city | 20 ms and up | 34 ms (81) | 2 cm | 5 cm | 0 of 57 |
+| Across the province | 40 ms and up | 81 ms (118) | 8 cm | 30 cm | 0 of 42 |
+| Coast to coast | 90 ms and up | 141 ms (176) | 18 cm | 37 cm | 0 of 53 |
+| Bad Wi-Fi | 60 ms and up, very uneven | 161 ms (203) | 25 cm | 61 cm | 0 of 46 |
+| Overseas | 160 ms and up | 233 ms (283) | 47 cm | 122 cm | 1 of 51 |
 
-- **What it can't hide:** skating answers at once, but a pass, shot or poke still happens after the time in the table. Only people playing can say how much of that is all right.
-- **Still to do:** the real connection and introductions through the league site, the screens, and the same match on two real computers (`StateHash` compared).
+- **What's left of the lag** is in the others: what they do shows late by about the time in the table, and somebody who turns suddenly is eased over. A poke that was there
+  on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
+- **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
+- **Still to do:** the lobby, the game loop in `MatchApp`, asking a STUN server, and the first match between two houses, comparing `StateHash`.

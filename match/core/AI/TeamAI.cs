@@ -15,7 +15,7 @@ namespace HockeyGM.Match.AI
     /// it reads the match without changing it. Puck decisions (passing, shooting) and actions come
     /// in stage 6, so for now a carrier just carries.
     /// </summary>
-    public sealed class TeamAI : IInputSource, IDebugSource
+    public sealed partial class TeamAI : IInputSource, IDebugSource
     {
         /// <summary>Each skater rethinks his steering every this many ticks (20 Hz), staggered.</summary>
         public const int SteerTicks = 3;

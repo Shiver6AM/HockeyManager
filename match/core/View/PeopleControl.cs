@@ -13,7 +13,7 @@ namespace HockeyGM.Match.View
     /// <para>Each tick: <see cref="PersonControl.Choose"/> for each person in order, then one <see cref="Produce"/>. The only
     /// person on a side plays exactly as a <see cref="PersonControl"/> on its own does.</para>
     /// </summary>
-    public sealed class PeopleControl
+    public sealed partial class PeopleControl
     {
         private readonly TeamAI? _ai;
         private readonly PersonControl[] _all;

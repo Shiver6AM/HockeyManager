@@ -14,7 +14,7 @@ namespace HockeyGM.Match.View
     /// while nobody does (a change, a penalty kill without it) he has no one and the AI plays. With more than one
     /// person in the game, <see cref="PeopleControl"/> owns them all.</para>
     /// </summary>
-    public sealed class PersonControl
+    public sealed partial class PersonControl
     {
         /// <summary>A pass that hasn't arrived in this long isn't going to.</summary>
         public const int PassTicks = 110;

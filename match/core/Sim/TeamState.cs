@@ -17,7 +17,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>A penalty being served (or waiting to start behind two others).</summary>
-    public sealed class Penalty
+    public sealed partial class Penalty
     {
         public int Player;
         public int TicksLeft;
@@ -46,7 +46,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>One team in the game: its units (as player indices) and running totals.</summary>
-    public sealed class TeamState
+    public sealed partial class TeamState
     {
         public Side Side { get; }
         public TeamSetup Setup { get; }

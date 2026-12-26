@@ -13,7 +13,7 @@ namespace HockeyGM.Match.AI
     /// game, picks the situation, and gives every skater on the ice one role in it with the
     /// Hungarian method. Hysteresis and minimum hold times stop roles flickering.
     /// </summary>
-    public sealed class TeamBrain
+    public sealed partial class TeamBrain
     {
         /// <summary>Ticks between decisions: 5 Hz.</summary>
         public const int ThinkTicks = CoreInfo.TickRate / 5;
@@ -619,7 +619,7 @@ namespace HockeyGM.Match.AI
     /// A loose puck read once for both teams: its predicted path, when each skater can get to it,
     /// and which team expects to win it (sticky, so a near tie doesn't flip every tick).
     /// </summary>
-    public sealed class LooseRead
+    public sealed partial class LooseRead
     {
         public const int Every = 3;
         public const int Horizon = 120;
