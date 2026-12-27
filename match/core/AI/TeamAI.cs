@@ -413,6 +413,7 @@ namespace HockeyGM.Match.AI
                     v = Steering.Arrive(p, target).ClampLength(top * 0.95);
                     v = Escape(m, p, v, top);
                     if (m.KeptOutside(p) && v.Y * p.Position.Y < 0) v = new Vec2(v.X, 0); // there's a man between him and the middle
+                    if (m.Berth(p) is var away && away != 0 && v.Y * away < 0.3 * v.Length) v = new Vec2(v.X, away * 0.5 * v.Length); // and one he'd rather not meet
                     chase = true;
                     break;
                 case Role.Retrieve:

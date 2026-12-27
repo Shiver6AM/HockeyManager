@@ -176,6 +176,7 @@ namespace HockeyGM.Match.Sim
                     break;
                 case MatchPhase.Stoppage:
                     StoppageTick();
+                    Baits();
                     if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
                     // Sudden death: it's over once they've had their moment.
                     if (IsOvertime && Home.Score != Away.Score) Finish();
@@ -207,12 +208,13 @@ namespace HockeyGM.Match.Sim
                 {
                     StepAction(p);
                     Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
+                    Turn(p);
                     HoldAtTheLine(p);
                     p.IceTicks++;
                     if (Rests(p) is double rest) p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * rest);
                     else if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift);
                 }
-                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (Rests(p) ?? (p.Feats.Quick ? 2.0 : 1.0)));
+                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (Rests(p) ?? (p.Feats.Quick ? 2.0 : 1.0)) * BenchWind(p));
             }
             if (Phase != MatchPhase.Play) return; // a penalty called on a stick play
             foreach (var t in new[] { Home, Away })

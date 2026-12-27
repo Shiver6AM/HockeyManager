@@ -551,6 +551,14 @@ namespace HockeyGM.Match.AI
                 if (openAhead && f.U(lead) < u - 2) value -= BackCost * (1 - 0.5 * pressure);
                 value -= RiskCost * (1 - success);
                 if (arch.Contains("Playmaker")) value *= 1.15;
+                if (kind == ActionKind.ForehandPass && pressure < 0.4 && p.Can(Skill.SlapPass) && dist > 7 && dist < 20 && rd < 7 && u > RinkGeometry.BlueLineX)
+                {
+                    // Time to draw it back, and a stick beside the net: they'll all look at him.
+                    kind = ActionKind.SlapPass;
+                    (from, lead) = Lead(p, q, kind);
+                    d = Vec2.Distance(from, lead);
+                    value += 0.02;
+                }
                 var power = PassPower(d);
                 scratch.Add(new PuckOption { Action = kind, Aim = (lead - from).Normalized() * power, Loft = passLoft, To = q.Index, Value = value, Success = success, Label = stretch ? "stretch pass" : kind == ActionKind.SaucerPass ? "saucer pass" : "pass" });
             }

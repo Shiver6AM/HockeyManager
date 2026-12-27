@@ -9,7 +9,7 @@ namespace HockeyGM.Season.Tests;
 /// <summary>What an answer does, one rule at a time. (A robot lives whole careers in LifeTests.)</summary>
 public sealed class LifeRulesTests
 {
-    private static League Started(double seed = 11)
+    internal static League Started(double seed = 11)
     {
         var league = LeagueMaker.Create(new NewLeague { Seed = seed, Start = "season" });
         LeagueYear.Ensure(league);

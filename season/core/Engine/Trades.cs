@@ -642,7 +642,7 @@ namespace HockeyGM.Season
             // Sellers move what's on their block, not their young core.
             var veterans = new List<Player>();
             foreach (var id in TradeBlocks.Of(league, seller).Players)
-                if (league.Players.TryGet(id, out var p) && p.TeamId == seller.Id && Ratings.Overall(p) >= 70 && p.Injury == null) veterans.Add(p);
+                if (league.Players.TryGet(id, out var p) && p.TeamId == seller.Id && Ratings.Overall(p) >= 70 && p.Injury == null && !(Careers.Is(league, id) && league.Career!.Business?.NoTrade == true)) veterans.Add(p);
             if (veterans.Count == 0) return;
             Js.Sort(veterans, (a, b) => Ratings.Overall(b) - Ratings.Overall(a));
             var target = veterans[(int)rng.Int(0, Math.Min(2, veterans.Count - 1))];

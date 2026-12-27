@@ -524,7 +524,7 @@ namespace HockeyGM.Match.AI
             var lured = Lured(m, humans);
             if (Situation != Situation.DefensiveZone) return;
             var net = Frame(m).OwnNet;
-            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && !lured.Contains(q.Index) && !m.Hot(q) && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
+            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && !lured.Contains(q.Index) && !m.Hot(q) && !m.Unmarked(q) && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
                 .OrderBy(q => Vec2.Distance(q.Position, net) + 0.5 * System.Math.Abs(q.Position.Y)).ThenBy(q => q.Index).ToList();
             foreach (var q in threats)
             {
@@ -542,17 +542,18 @@ namespace HockeyGM.Match.AI
             }
         }
 
-        /// <summary>A man skating hard without the puck, if that's what he's good at: the nearest goes with him wherever it is, and so does the next. Who they are.</summary>
+        /// <summary>A man skating hard without the puck, if that's what he's good at: the nearest goes with him wherever it is, and so does the next. One who always gets it straight back has the nearest with him as well, once they've worked that out. Who they are.</summary>
         private List<int> Lured(Sim.Match m, IReadOnlyList<int> humans)
         {
             var after = new List<int>();
             if (Roles.Attacking(Situation) || Situation == Situation.Forecheck) return after;
             foreach (var q in m.Players)
             {
-                if (q.Side == Side || !m.Lures(q)) continue;
+                var known = m.WorkedOut(q);
+                if (q.Side == Side || !known && !m.Lures(q)) continue;
                 after.Add(q.Index);
                 foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie && p.Side == Side && !humans.Contains(p.Index) && !p.Changing && p.DownTicks == 0 && !Roles.Chases(_role[p.Index]) && Vec2.Distance(p.Position, q.Position) < LureReach)
-                             .OrderBy(p => Vec2.Distance(p.Position, q.Position)).ThenBy(p => p.Index).Take(2)) _mark[p.Index] = q.Index;
+                             .OrderBy(p => Vec2.Distance(p.Position, q.Position)).ThenBy(p => p.Index).Take(known ? 1 : 2)) _mark[p.Index] = q.Index;
             }
             return after;
         }

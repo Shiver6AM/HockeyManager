@@ -54,6 +54,7 @@ namespace HockeyGM.Match.Sim
                 if (me.Can(Skill.NeverStops)) me.Pace *= 1 + Math.Min(NeverStopsMost, NeverStopsEach * me.Feats.Streak);
                 if (me.Feats.Start > 0) me.Push *= StartPush;
                 Others(me);
+                Followed(me);
                 OnHisBadSide(me);
                 var (thrift, star) = (Math.Max(0.5, 1 - LinematesEach * me.Level(Skill.Linemates)), me.Can(Skill.AllForOne) && me.Goals == 0);
                 foreach (var p in _players)
@@ -103,12 +104,15 @@ namespace HockeyGM.Match.Sim
                 if (p.Can(Skill.StartAndStop) && speed < 1.2 && s.SinceFast < StoppedWithin) s.Start = StartFor;
                 else if (s.Start > 0 && p.Intent.Move.Length > 0.3) s.Start--;
                 s.Back = p.Intent.Has(IntentButtons.Backskate) ? Math.Min(BackpedalFor, s.Back + 1) : Math.Max(0, s.Back - 2);
+                s.Covered = Puck.Carrier == p.Index && p.Intent.Has(IntentButtons.Protect) ? s.Covered + 1 : 0;
+                if (s.Past > 0 && p.Action != ActionKind.Spin && (Puck.Carrier != p.Index || Vec2.Distance(_players[s.Past - 1].Position, p.Position) > 4)) s.Past = 0;
                 s.Drag = Puck.Carrier == p.Index && p.Intent.Has(IntentButtons.Toe) ? DragLasts : Math.Max(0, s.Drag - 1);
                 var burst = p.Can(Skill.TwoSpeeds) && Hustling(p);
                 if (burst && !s.Burst) p.Energy = Math.Max(0, p.Energy - BurstCost);
                 s.Burst = burst;
                 if (p.Energy <= 0.5 && s.WindIn != Period && p.Can(Skill.SecondWind)) (p.Energy, s.WindIn) = (50, Period);
                 Minds(p, ref s);
+                Callings(p, ref s);
                 if (p.Energy <= 0.5 && !s.Spent && p.Can(Skill.RedLine)) (s.Spent, s.Sits) = (true, 2);
             }
         }
@@ -159,6 +163,7 @@ namespace HockeyGM.Match.Sim
             if (carrying && p.Can(Skill.NothingFancy)) buttons &= ~(IntentButtons.Stick | IntentButtons.Toe);
             if (carrying && p.Can(Skill.Puppeteer) && ActionSpec.Of(action).IsShot && !PadControl.Swinging(p) && !(p.Feats.Fed && Puck.CarryTicks < PuppeteerShoots) && !InShootout) (action, buttons) = (ActionKind.None, buttons & ~IntentButtons.Shoot);
             if (action == ActionKind.BodyCheck && p.Can(Skill.TheThief)) action = ActionKind.None;
+            action = Moves(p, action, x, carrying);
             if (p.Can(Skill.StayHome) && Phase == MatchPhase.Play && AtHisLine(p) && moveX * AttackSign(p.Side) > 0) moveX = 0;
             return buttons == x.Buttons && action == x.Action && moveX == x.MoveX ? x : new SkaterIntent(moveX, x.MoveY, x.AimX, x.AimY, buttons, x.Loft, action);
         }
@@ -179,6 +184,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>How hurried his shot is: by a man on him, unless that doesn't trouble him, or by one who has the whole front of his net.</summary>
         private double Rush(PlayerState p)
         {
+            if (p.Action == ActionKind.OneHand) return 0; // that's what the arm's for
             var rush = p.Can(Skill.OffTheWrongFoot) ? 0 : Hurried(p) * Math.Max(0, 1 - NerveEach * p.Level(Skill.Nerve));
             foreach (var i in _skilled)
             {
@@ -256,6 +262,8 @@ namespace HockeyGM.Match.Sim
             if (!tipped && (_marks & ShotMarks.FirstShot) != 0) (react, off) = (react * 0.4, off * 0.15);
             if (!tipped && p.Feats.Beaten > 0) (react, off) = (react * (1 + 0.12 * Math.Min(4, p.Feats.Beaten)), off * (1 + 0.2 * Math.Min(4, p.Feats.Beaten)));
             if (PassTaken(p.Side == Side.Home ? Side.Away : Side.Home)) (react, off) = (react * 0.75, off * 0.55);
+            if (p.Feats.Signed > 0 && !tipped) (react, off) = (react * 1.3, off * 1.5);
+            Read(_players[Opponent(p.Side).Goalie], ref react, ref off);
             if (p.Can(Skill.Heavy)) (react, off) = (react * 0.85, off * 0.6);
         }
 

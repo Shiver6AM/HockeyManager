@@ -27,6 +27,7 @@ namespace HockeyGM.Game
 
         public HudView Hud { get; private set; } = null!;
         public Screens Screens { get; private set; } = null!;
+        public FilmView Film { get; private set; } = null!;
         public LeagueAccount Account { get; private set; } = null!;
         private CoreMatch? _kept;
         public VisualElement Root { get; private set; } = null!;
@@ -63,6 +64,7 @@ namespace HockeyGM.Game
             root.AddToClassList("root");
             root.pickingMode = PickingMode.Ignore;
             Hud = new HudView(root);
+            Film = new FilmView(root);
             Screens = new Screens(root, app, Teams.Load(), Account, saves, careers);
             Device.Changed += Redevice;
             Redevice();
@@ -157,6 +159,8 @@ namespace HockeyGM.Game
                 else if (_app.PeriodOver && !_app.Match.IsOver) Screens.Go(Screens.Page.Intermission);
             }
             Hud.Update(_app, dt);
+            Film.When = Screens.Career != null ? Screens.Career.When : (System.Func<HockeyGM.Match.Career.ClipInfo, string>?)null;
+            Film.Update(_app);
             Screens.Update(dt);
         }
     }

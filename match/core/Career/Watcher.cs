@@ -81,6 +81,8 @@ namespace HockeyGM.Match.Career
             if (play) TheirRush(m, p);
             Count("hits", p.Hits, ref _hits);
             Count("blocks", p.Blocks, ref _blocks);
+            Count("dives", p.Feats.Dives, ref _dives);
+            Count("argued", p.Feats.Argued, ref _argued);
             Count("draws-won", p.FaceoffsWon, ref _won);
             Count("draws-lost", p.FaceoffsLost, ref _lost);
         }
@@ -167,6 +169,8 @@ namespace HockeyGM.Match.Career
             var ownEnd = p.Position.X * m.AttackSign(p.Side) < -Sim.Match.ZoneEdge;
             if (c == _him)
             {
+                if (m.Tick - _hadIt > CoreInfo.TickRate) (_ahead, _beaten) = (0, 0);
+                Beats(m, p);
                 _hadIt = m.Tick;
                 Add("puck", CoreInfo.Dt);
                 if (_carrier != _him && _carrier != c && _lastCarrier >= 0 && m.Players[_lastCarrier].Side != p.Side && m.Tick - _lastHad < 3 * CoreInfo.TickRate)
@@ -210,6 +214,21 @@ namespace HockeyGM.Match.Career
 
         private int _lastCarrier = -1, _lastHad = -100000;
         private bool _lostInOwnEnd;
+        /// <summary>Men in front of him on this carry (by bit), and those he has left behind him.</summary>
+        private ulong _ahead;
+        private int _beaten, _dives, _argued;
+
+        private void Beats(Sim.Match m, PlayerState p)
+        {
+            foreach (var q in m.Players)
+            {
+                if (q.Side == p.Side || q.IsGoalie || q.Index >= 64) continue;
+                var (bit, ahead, far) = (1ul << q.Index, (q.Position.X - p.Position.X) * m.AttackSign(p.Side), Vec2.Distance(q.Position, p.Position));
+                if (!q.OnIce || far > 7) _ahead &= ~bit;
+                else if (ahead > 0.4 && far < 3.2) _ahead |= bit;
+                else if (ahead < -0.6 && (_ahead & bit) != 0) (_ahead, _beaten) = (_ahead & ~bit, _beaten + 1);
+            }
+        }
 
         private static bool Physics_IsPass(PlayerState p) => p.Action != ActionKind.None && ActionSpec.Of(p.Action).IsPass;
 
@@ -230,7 +249,18 @@ namespace HockeyGM.Match.Career
             for (; _events < m.Events.Count; _events++)
             {
                 var e = m.Events[_events];
-                if (e.Player == p.Id && (e.Type == "shot" || e.Type == "goal")) Add("shots");
+                if (e.Player == p.Id && (e.Type == "shot" || e.Type == "goal"))
+                {
+                    Add("shots");
+                    // (Where he puts them: that's what goalies learn about him.)
+                    Add("spot-" + Sim.Match.SpotOf(m.Shot.TargetY, m.Shot.TargetZ, m.AttackSign(p.Side)), e.Type == "goal" ? 3 : 1);
+                    if (e.Type == "goal" && _beaten >= 2 && m.Tick - _hadIt < 2 * CoreInfo.TickRate)
+                    {
+                        Add("beauties");
+                        Saw(m, "beauty", _beaten);
+                    }
+                }
+                if (e.Type == "hit" && e.Other == p.Id) Add("taken");
                 if (e.Player == p.Id && e.Type == "penalty")
                 {
                     Add("penalties");
