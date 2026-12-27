@@ -43,6 +43,10 @@ export interface MatchSetup {
     playoff: boolean;
     seriesId?: string;
     gameNumber?: number;
+    /**
+     * The building: a big league's, or the small one a farm team plays in. Without it, a big one.
+     */
+    venue?: 'arena' | 'small';
   };
   rules: Rules;
   difficulty: Difficulty;
@@ -133,6 +137,10 @@ export interface Person {
    * The position he keeps all game, whichever line is on; left out if he switches between skaters.
    */
   position?: 'LW' | 'C' | 'RW' | 'LD' | 'RD';
+  /**
+   * The one player he is all game, on the ice and on the bench (a pro career).
+   */
+  playerId?: string;
 }
 export interface TeamSetup {
   id: string;
@@ -227,6 +235,12 @@ export interface PlayerSetup {
    * Situational skills (point, net front, half wall...), skaters only.
    */
   roleSkills?: {
+    [k: string]: number;
+  };
+  /**
+   * A pro career's skills by id (match/core/Sim/Skills.cs), with how much of each he has. Empty: he's in a career and has none yet.
+   */
+  skills?: {
     [k: string]: number;
   };
   /**

@@ -17,7 +17,7 @@ internal static class Copies
     /// <summary>No references in it.</summary>
     private static bool Plain(Type t) => t.IsPrimitive || t.IsEnum || t.IsValueType && Fields(t).All(f => Plain(f.FieldType));
     /// <summary>Nothing in it changes once it's made, so both games can have the same one.</summary>
-    private static bool Shared(Type t) => t == typeof(string) || t.Namespace == "HockeyGM.Match.Contract" || t.Name is "Difficulty" or "MatchOptions" or "SkatingLimits";
+    private static bool Shared(Type t) => t == typeof(string) || t.Namespace == "HockeyGM.Match.Contract" || t.Name is "Difficulty" or "MatchOptions" or "SkatingLimits" or "SkillSet";
     private static bool Value(Type t) => Plain(t) || Shared(t) || t.IsValueType && Fields(t).All(f => Value(f.FieldType));
     private static bool List(Type t) => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>);
     private static bool Map(Type t) => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Dictionary<,>);
@@ -29,7 +29,7 @@ internal static class Copies
         {
             if (t.IsArray) Find(t.GetElementType()!);
             else if (t.IsGenericType) foreach (var x in t.GetGenericArguments()) Find(x);
-            else if (Ours(t) && t.IsClass && !Shared(t) && t.Name != "TickInput" && !classes.Contains(t))
+            else if (Ours(t) && t.IsClass && !Shared(t) && !(t.Name is "TickInput" or "CallMenu") && !classes.Contains(t))
             {
                 classes.Add(t);
                 foreach (var f in Fields(t)) Find(f.FieldType);
@@ -56,7 +56,7 @@ internal static class Copies
             var name = property ? f.Name.Substring(1, f.Name.IndexOf('>') - 1) : f.Name;
             var type = f.FieldType;
             // Fixed, or a way back to whoever has it, or room to work in.
-            if (Value(type) && f.IsInitOnly || type.Name is "MemoryStream" or "TickInput" or "TeamAI" or "PeopleControl") continue;
+            if (Value(type) && f.IsInitOnly || type.Name is "MemoryStream" or "TickInput" or "CallMenu" or "TeamAI" or "PeopleControl") continue;
             string line;
             if (Value(type)) line = $"{name} = o.{name};";
             else if (type.IsArray && Value(type.GetElementType()!)) line = f.IsInitOnly ? $"Copy.Array(o.{name}, {name});" : $"Copy.Array(o.{name}, ref {name});";

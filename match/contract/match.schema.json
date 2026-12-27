@@ -86,6 +86,10 @@
             },
             "gameNumber": {
               "type": "integer"
+            },
+            "venue": {
+              "enum": ["arena", "small"],
+              "description": "The building: a big league's, or the small one a farm team plays in. Without it, a big one."
             }
           }
         },
@@ -157,6 +161,10 @@
             "LD",
             "RD"
           ]
+        },
+        "playerId": {
+          "type": "string",
+          "description": "The one player he is all game, on the ice and on the bench (a pro career)."
         }
       }
     },
@@ -712,6 +720,13 @@
         "roleSkills": {
           "type": "object",
           "description": "Situational skills (point, net front, half wall...), skaters only.",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "skills": {
+          "type": "object",
+          "description": "A pro career's skills by id (match/core/Sim/Skills.cs), with how much of each he has. Empty: he's in a career and has none yet.",
           "additionalProperties": {
             "type": "number"
           }

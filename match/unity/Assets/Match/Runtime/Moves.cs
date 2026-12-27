@@ -335,12 +335,17 @@ namespace HockeyGM.Game
         // ------------------------------------------------------------------ in use
 
         private static MoveSheet? _now;
+        private static bool _played;
 
         /// <summary>The movements in use.</summary>
         public static MoveSheet Now
         {
-            get => _now ??= Application.isPlaying ? Mine() : Built();
-            set => _now = value;
+            get
+            {
+                if (_now == null || _played != Application.isPlaying) Now = Application.isPlaying ? Mine() : Built();
+                return _now!;
+            }
+            set => (_now, _played) = (value, Application.isPlaying);
         }
 
         /// <summary>What the game came with.</summary>

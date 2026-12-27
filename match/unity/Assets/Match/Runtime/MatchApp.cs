@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.AI;
+using HockeyGM.Match.Career;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Online;
@@ -27,13 +28,15 @@ namespace HockeyGM.Game
     /// the menu (an AI game plays behind it), a live game or practice, or a replay. What you read and press on
     /// screen is <see cref="GameUi"/>'s; this runs without it.
     /// </summary>
-    public sealed class MatchApp : MonoBehaviour
+    public sealed partial class MatchApp : MonoBehaviour
     {
         public enum Mode
         {
             Menu,
             Live,
             Replay,
+            /// <summary>Clips from a career's own games.</summary>
+            Film,
         }
 
         [Tooltip("A MatchSetup JSON file; empty uses match/fixtures/game-243.setup.json.")]
@@ -332,7 +335,7 @@ namespace HockeyGM.Game
             Prefs.ReadOnly = checking;
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
             var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
-                Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null);
+                Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null, Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "careers")) : null);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
             else UpdateCheck.Begin(gameObject);
         }
@@ -380,6 +383,44 @@ namespace HockeyGM.Game
             (Level, PeriodMinutes) = (setup.Difficulty, setup.Rules.PeriodSeconds / 60);
             Begin(setup, MatchOptions.Default, false);
         }
+
+        /// <summary>What a pro career's match keeps of its player: who he is, and what he does. Null for any other game.</summary>
+        public Watcher? Career { get; private set; }
+        private int _him = -1;
+        /// <summary>What he calls the move he made up himself.</summary>
+        public string OwnMove { get; private set; } = "";
+
+        /// <summary>Play a pro career's game: one man, his own shifts. <paramref name="star"/> is who he's out there against, if anybody.</summary>
+        public void StartCareer(MatchSetup setup, LeagueGame game, string? star, string? move = null)
+        {
+            OwnMove = string.IsNullOrEmpty(move) ? "Your move" : move!;
+            StartLeague(setup, game);
+            var id = (setup.People ?? new List<Person>()).Select(p => p.PlayerId).FirstOrDefault(p => p != null) ?? throw new InvalidOperationException("Whose career is it?");
+            (_him, Career) = (Match!.IndexOf(id), new Watcher(Match, id, star));
+            Cutting = new Reel(Match, Career, id, _replay.Tape);
+            _person = new PersonControl(_ai, You, id);
+        }
+
+        /// <summary>In a career's game, he's on the bench or in the box, and time goes by.</summary>
+        public bool Sitting => Career != null && Match is { IsOver: false } m && _him >= 0 && !m.Players[_him].OnIce && !m.InShootout && m.Phase != MatchPhase.Final;
+        /// <summary>His own player in a career's game, or -1.</summary>
+        public int Him => Career != null ? _him : -1;
+        /// <summary>What he can call, if any of his skills needs calling.</summary>
+        public CallMenu? Calls => Career != null && Match != null && _him >= 0 && CallMenu.Needs(Match.Players[_him]) ? _person.Calls : null;
+        private Vec2 _coast;
+
+        /// <summary>The D-pad (or I, J, K and L), for what he can call.</summary>
+        public void LookAtCalls()
+        {
+            if (!(Calls is { } calls) || Online != null || Replaying || Opening || Paused || PeriodOver || Match!.IsOver) return;
+            var keys = PadKeys.None;
+            if (Device.Pad && Device.Current is { } pad) keys = Device.Keys(pad);
+            else if (Keyboard.current is { } kb) keys = (kb.iKey.isPressed ? PadKeys.Up : 0) | (kb.kKey.isPressed ? PadKeys.Down : 0) | (kb.jKey.isPressed ? PadKeys.Left : 0) | (kb.lKey.isPressed ? PadKeys.Right : 0);
+            calls.Look(Match, Match.Players[_him], (HeldKeys ?? keys) & (PadKeys.Up | PadKeys.Down | PadKeys.Left | PadKeys.Right), Device.Pad ? _reader.Points(_camera) : Vec2.Zero, Time.deltaTime, Device.Pad ? null : _reader.Spot);
+        }
+
+        /// <summary>For a check that has no hands: the D-pad as if it were held like this.</summary>
+        public PadKeys? HeldKeys;
 
         /// <summary>
         /// Watch a league's game, the AI playing for both teams: from the opening faceoff, or from where its simcast has got to. It's filmed as
@@ -593,21 +634,38 @@ namespace HockeyGM.Game
             }
             _view = null;
             Match = null;
+            CloseFilm();
+            Cutting = null;
             _replay.Clear();
             (_goalTick, _opening) = (-1, 0);
             Booth?.Cut();
             _cursor = null;
             _ai = null;
             _overlay.Source = null;
-            (League, Online) = (null, null);
+            (League, Online, Career, _him) = (null, null, null, -1);
             PeriodOver = false;
             _held = false;
             Current = Mode.Menu;
         }
 
+        /// <summary>The building this game is in: a farm team's is a small one. Only one of them is ever standing.</summary>
+        private void Building(bool small)
+        {
+            if (_arena != null && _arena.Small == small) return;
+            if (_arena != null)
+            {
+                _arena.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(_arena.gameObject);
+                else DestroyImmediate(_arena.gameObject);
+            }
+            _arena = ArenaView.Build(transform, small);
+            if (_trim != null) _trim.Small = small;
+        }
+
         private void Show(CoreMatch m)
         {
             _view = MatchView.Build(m, transform);
+            Building(m.Setup.Game.Venue == "small");
             _rink?.Dress(_view.Home.Design);
             _trim?.Dress(m, _view.Home, _view.Away);
             _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth, _view.Home.Design, _trim?.Named, _view.Away.Design);
@@ -647,6 +705,12 @@ namespace HockeyGM.Game
                 _reader.Receiving = _person.Receiving;
                 _reader.Sample(_camera);
             }
+            if (Current == Mode.Film)
+            {
+                FilmUpdate(Time.deltaTime);
+                Sounds(Time.deltaTime);
+                return;
+            }
             var alpha = 1f;
             var moving = Current == Mode.Replay ? !_paused : !PeriodOver && (Online == null || Online.Match.Halt == Halt.None);
             if ((Opening || Replaying) && !Paused && (Opening ? Game.Opening.Seconds - _opening : _replay.Age) > 0.35f && SkipPressed()) EndShow();
@@ -670,6 +734,7 @@ namespace HockeyGM.Game
                     if (_opening <= 0) EndShow();
                     break;
                 case Mode.Live:
+                    LookAtCalls();
                     alpha = LiveUpdate(Time.deltaTime);
                     break;
                 case Mode.Replay:
@@ -688,6 +753,7 @@ namespace HockeyGM.Game
                     if (!_replay.On) EndShow();
                 }
                 else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : Watching ? WatchSpeed : 1) : 0, ShotSpot);
+                _view.Marks.Show(Current == Mode.Live && !show && Career != null ? Match : null, _him, Calls, i => _view.Player(i).position, _view.PuckAt, Time.deltaTime);
                 if (show)
                 {
                     if (Opening && !_free.enabled) Game.Opening.Film(_camera, 1 - _opening / Game.Opening.Seconds);
@@ -697,7 +763,7 @@ namespace HockeyGM.Game
                     var skaters = Match.Players.Where(p => p.OnIce && !p.IsGoalie).Select(p => Coords.ToUnity(p.Position));
                     // Follow the puck, leaning toward the skater you control so he stays in the picture.
                     var focus = _view.Puck.position;
-                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, GameCamera.ControlledPull);
+                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, Career != null ? 0.5f : GameCamera.ControlledPull); // (a career is about him)
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);
@@ -710,7 +776,10 @@ namespace HockeyGM.Game
         /// <summary>The camera, and a replay's bar, from a gamepad: up on the d-pad changes the view, left and right zoom, or jump about in a replay.</summary>
         private void FromThePad(Gamepad pad)
         {
-            if (pad.dpad.up.wasPressedThisFrame) View = (GameView)(((int)View + 1) % ViewNames.Length);
+            // With something to call, the D-pad is for that, but for down, which changes the camera.
+            var calls = Calls is { } c && !c.Open;
+            if (Calls == null && pad.dpad.up.wasPressedThisFrame || calls && pad.dpad.down.wasPressedThisFrame) View = (GameView)(((int)View + 1) % ViewNames.Length);
+            if (Calls != null && Current == Mode.Live) return;
             var across = (pad.dpad.right.isPressed ? 1 : 0) - (pad.dpad.left.isPressed ? 1 : 0);
             if (Current == Mode.Live)
             {
@@ -786,11 +855,14 @@ namespace HockeyGM.Game
         /// <summary>The mix: full in a game, low behind the menu and while a screen is up.</summary>
         private void Sounds(float dt)
         {
-            _arena?.Cheer((float)_cues.Cheer, dt);
-            if (_view != null) ArenaView.Watch(_view.Puck.position);
+            var cheer = Current == Mode.Film ? _filmCheer : _cues.Cheer;
+            _arena?.Cheer((float)cheer, dt);
+            if (_view != null) ArenaView.Watch(Stage?.Watched ?? _view.Puck.position);
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
-            Booth.Tick(_cues.Buzz, _cues.Cheer, dt);
+            // (Three thousand people don't sound like fifteen.)
+            var few = _arena is { Small: true } ? 0.6 : 1;
+            Booth.Tick(_alone ? 0 : (Stage?.Buzz ?? _cues.Buzz) * few, cheer * (few < 1 ? 0.8 : 1), dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>
@@ -848,11 +920,21 @@ namespace HockeyGM.Game
         {
             var m = Match!;
             if (ToTheEnd) return Rush(m);
-            _accumulator += Math.Min(dt, 0.25) * (Watching ? WatchSpeed : 1);
+            // (A goal is looked at first, wherever he was.)
+            var sitting = Sitting && _goalTick < 0;
+            // Before the puck's down, and from the bench, the game waits while he makes up his mind.
+            if (Calls is { } calls && calls.Open && (sitting || m.Phase != MatchPhase.Play) && _goalTick < 0)
+            {
+                if (calls.Says) StepLive(m);
+                return (float)(_accumulator / CoreInfo.Dt);
+            }
+            var runs = sitting && m.Players[_him].Can(HockeyGM.Match.Sim.Skill.NeverOffDuty); // somebody who runs the bench watches the others' shifts
+            if (sitting && Prefs.Bench == 0 && !runs) return ToHisShift(m);
+            _accumulator += Math.Min(dt, 0.25) * (Watching ? WatchSpeed : sitting && Prefs.Bench == 1 ? 6 : runs && Prefs.Bench == 0 ? 3 : 1);
             // A goal, some joy, and then a look at it again; the last goal of a game too, though its clock has stopped.
             if (_goalTick >= 0 && m.IsOver && (_afterGoal += dt) > GoalReplay.Wait * CoreInfo.Dt) Roll();
             var hurrying = _hurrying;
-            _hurrying |= Watching && WatchSpeed > 2; // (no sounds, and no goals shown again, when it goes by that fast)
+            _hurrying |= Watching && WatchSpeed > 2 || sitting && Prefs.Bench == 1; // (no sounds, and no goals shown again, when it goes by that fast)
             while (_accumulator >= CoreInfo.Dt && !m.IsOver && !PeriodOver && !Replaying)
             {
                 _accumulator -= CoreInfo.Dt;
@@ -864,6 +946,28 @@ namespace HockeyGM.Game
             if (PeriodOver || m.IsOver) _accumulator = Math.Min(_accumulator, CoreInfo.Dt);
             if (m.IsOver && _recorder != null) EndRecording();
             return (float)(_accumulator / CoreInfo.Dt);
+        }
+
+        /// <summary>The rest of his line's rest, as fast as it goes, until he's over the boards again, the period ends or somebody scores.</summary>
+        private float ToHisShift(CoreMatch m)
+        {
+            var spent = System.Diagnostics.Stopwatch.StartNew();
+            var hurrying = _hurrying;
+            _hurrying = true;
+            while (Sitting && !PeriodOver && _goalTick < 0 && spent.ElapsedMilliseconds < 18)
+            {
+                StepLive(m);
+                if (m.Period > _period && !m.IsOver) (_period, PeriodOver) = (m.Period, true);
+            }
+            _hurrying = hurrying;
+            _accumulator = 0;
+            if (!Sitting)
+            {
+                _reader.Release(); // (what was held on the bench isn't a press)
+                _broadcast.Snap(Coords.ToUnity(m.Players[_him].Position), Attack);
+            }
+            if (m.IsOver && _recorder != null) EndRecording();
+            return 1;
         }
 
         /// <summary>As much of the game as fits in a frame, so it can still be seen going by.</summary>
@@ -893,15 +997,24 @@ namespace HockeyGM.Game
             _reader.SwitchPressed = false;
             var input = new TickInput();
             var state = Controlled >= 0 ? forced ?? _reader.Take(_camera) : default;
+            if (Calls is { } calls && (calls.Open || calls.Pointing != null))
+            {
+                // His thumb is off the stick: he keeps going the way he was, and the other stick is pointing.
+                if (state.Move.Length < 0.2) state.Move = _coast;
+                if (calls.Pointing != null) (state.Stick, state.StickMode, state.AimAt) = (Vec2.Zero, false, null);
+            }
+            else _coast = state.Move;
             _lastPad = state;
             if (Watching) _ai!.Produce(m, input);
             else _person.Produce(m, state, input);
             _prev.CopyFrom(_curr);
             var goals = m.GoalEvents.Count;
             m.Step(input);
+            Career?.Look(m);
             _recorder?.WriteTick(input, m.StateHash());
             _curr.Capture(m);
             _replay.Keep(_curr);
+            Cutting?.Look(m);
             if (m.GoalEvents.Count > goals) (_goalTick, _afterGoal) = (m.Tick, 0);
             Listen(m);
         }

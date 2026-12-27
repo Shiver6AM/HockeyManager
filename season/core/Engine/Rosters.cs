@@ -19,7 +19,7 @@ namespace HockeyGM.Season
             return d == null || !(d.Current < d.Picks.Count) || !d.ClassIds.Contains(p.Id);
         }
 
-        public static List<Player> FreeAgents(League league) => league.Players.Values().Where(p => IsFreeAgent(league, p)).ToList();
+        public static List<Player> FreeAgents(League league) => league.Players.Values().Where(p => IsFreeAgent(league, p) && !Careers.Is(league, p.Id)).ToList();
 
         private static void EmergencyCallUp(League league, Team team, char need)
         {
@@ -126,7 +126,7 @@ namespace HockeyGM.Season
         /// <summary>The assistant coach's lines: best players up, systems filled, and the manager's placements honored.</summary>
         public static Lines CoachLines(League league, Team team)
         {
-            var pins = team.Controller.Kind == "human" ? team.LinePins : null;
+            var pins = team.Controller.Kind == "human" ? team.LinePins : Careers.Pins(league, team);
             var healthy = Farm.ActiveRoster(league, team);
             try
             {
@@ -202,8 +202,8 @@ namespace HockeyGM.Season
                 var swapped = false;
                 foreach (var g in new[] { 'F', 'D', 'G' })
                 {
-                    var up = Farm.BestOnFarm(league, team, g);
-                    var down = Farm.Worst(Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == g));
+                    var up = Farm.Best(Farm.FarmRoster(league, team).Where(p => p.Injury == null && Ratings.Group(p) == g && !Careers.Is(league, p.Id))); // (when a career goes up is a scene)
+                    var down = Farm.Worst(Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == g && !Careers.Is(league, p.Id)));
                     if (up == null || down == null || Ratings.Overall(up) < Ratings.Overall(down) + margin) continue;
                     if (Waivers.Needs(league, down))
                     {

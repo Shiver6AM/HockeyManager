@@ -58,6 +58,8 @@ namespace HockeyGM.Season
 
         /// <summary>Which save it is (see <see cref="SaveFolder"/>).</summary>
         public string Id { get; }
+        /// <summary>Where its save is, and whatever else is kept beside it.</summary>
+        public string Folder => _folder;
         public string Name { get; private set; }
         public AdvanceProgress? Progress => _progress;
         /// <summary>Why the last save failed, for as long as it hasn't worked since: a full disk, say. Nothing is lost while the game stays open.</summary>
@@ -161,7 +163,7 @@ namespace HockeyGM.Season
 
         private void Write()
         {
-            var mine = Mine(_league);
+            var mine = _league.Career is { } career ? _league.Teams[career.TeamId] : Mine(_league);
             var save = new Save
             {
                 League = _text,
@@ -170,7 +172,7 @@ namespace HockeyGM.Season
                 {
                     Name = Name,
                     Season = _league.Season,
-                    Stage = Calendar.Label(_league, _clock()),
+                    Stage = _league.Career?.Ended != null ? "It's over" : Calendar.Label(_league, _clock()),
                     TeamId = mine?.Id,
                     Team = mine == null ? null : $"{mine.City} {mine.Name}",
                     Colors = mine?.Colors,
@@ -297,7 +299,7 @@ namespace HockeyGM.Season
             team.AutoLines = null;
         }
 
-        public Task ClaimTeam(string teamId) => Change(league => Take(league, teamId));
+        public Task ClaimTeam(string teamId) => Change(league => Take(league.Career == null ? league : throw No("In a career you're a player"), teamId));
 
         public Task ReleaseTeam() => Change(league => GiveUp(Mine(league) ?? throw new InvalidOperationException("You don't manage a team")));
 
@@ -383,13 +385,17 @@ namespace HockeyGM.Season
 
         public void CancelAdvance() => _cancel = true;
 
-        public async Task<AdvanceProgress> Advance(AdvanceTarget target)
+        public Task<AdvanceProgress> Advance(AdvanceTarget target) => Advance(target, null);
+
+        /// <param name="until">Stop when this is so instead: how a career moves its league on.</param>
+        private async Task<AdvanceProgress> Advance(AdvanceTarget target, Func<League, bool>? until)
         {
             Notices before = null!;
             var from = "";
             await Held(() =>
             {
                 if (_progress?.Running == true) throw new InvalidOperationException("The league is already simming");
+                if (_league.Career != null && until == null) throw No("Your career moves the league on");
                 return Try(() =>
                 {
                     LeagueYear.Ensure(_league);
@@ -412,7 +418,7 @@ namespace HockeyGM.Season
             try
             {
                 // One day at a time, so that screens can be looked at in between.
-                while (await Held(() => !_cancel && !Calendar.Reached(_league, target, _progress!.Done, from, _progress.Phases.Contains("offseason"))).ConfigureAwait(false))
+                while (await Held(() => !_cancel && !(until != null ? _progress!.Done > 0 && until(_league) : Calendar.Reached(_league, target, _progress!.Done, from, _progress.Phases.Contains("offseason")))).ConfigureAwait(false))
                 {
                     await Held(() =>
                     {
@@ -424,6 +430,7 @@ namespace HockeyGM.Season
                             var stage = _league.Offseason?.Stage;
                             var to = Offseason.Step(_league, true, _clock()).To;
                             if (to != stage) p.Phases.Add(to);
+                            if (_league.Career != null) Careers.AfterStep(_league);
                         }
                         else
                         {
@@ -431,6 +438,7 @@ namespace HockeyGM.Season
                             games.AddRange(day.Games);
                             p.Games += day.Games.Count;
                             p.Phases.AddRange(day.PhaseChanges);
+                            if (_league.Career != null) Careers.AfterDay(_league, day.Games);
                             lock (_queue)
                                 foreach (var g in day.Games)
                                 {

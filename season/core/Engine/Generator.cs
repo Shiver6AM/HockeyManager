@@ -94,8 +94,17 @@ namespace HockeyGM.Season
             return r;
         }
 
+        /// <summary>What a style of player is better and worse at than another, rating by rating.</summary>
+        internal static double[] Between(string pos, string from, string to)
+        {
+            var styles = pos == "D" ? DefenseStyles : ForwardStyles;
+            double[] Of(string name) => styles.Where(s => s.Name == name).Select(s => s.Offsets).FirstOrDefault() ?? new double[10];
+            var (a, b) = (Of(from), Of(to));
+            return a.Select((x, i) => b[i] - x).ToArray();
+        }
+
         /// <summary>Nudge every rating so that his overall lands on the target.</summary>
-        private static void FitToTarget(Player p, double target)
+        internal static void FitToTarget(Player p, double target)
         {
             for (var i = 0; i < 3; i++)
             {

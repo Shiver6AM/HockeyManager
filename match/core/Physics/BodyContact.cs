@@ -91,7 +91,7 @@ namespace HockeyGM.Match.Physics
             var tall = p.Setup.HeightIn > 0 ? p.Setup.HeightIn : 73;
             var size = Clamp01((lb - 165) / 75.0);
             var thick = Clamp01(0.5 + (lb - (200 + (tall - 73) * 5.5)) / 50.0);
-            return 0.4 * size + 0.2 * thick + 0.4 * ActionSpec.Scale(p.Setup.Skater?.Checking ?? 50);
+            return 0.4 * size + 0.2 * thick + 0.4 * ActionSpec.Scale(p.Ratings?.Checking ?? 50);
         }
 
         private static double Clamp01(double x) => Math.Max(0, Math.Min(1, x));
@@ -111,7 +111,7 @@ namespace HockeyGM.Match.Physics
         {
             var aim = p.ActionAim.Length > 1e-6 ? p.ActionAim.Normalized() : Vec2.FromAngle(p.Facing);
             var square = Math.Max(0, Vec2.Dot(aim, n));
-            var checking = ActionSpec.Scale(p.Setup.Skater?.Checking ?? 50);
+            var checking = ActionSpec.Scale(p.Ratings?.Checking ?? 50);
             return (DriveLeast + DriveMore * (0.6 * checking + 0.4 * Strength(p))) * (0.3 + 0.7 * square) * Loaded(p) * SkatingLimits.Fatigue(p.Energy);
         }
 
@@ -125,7 +125,7 @@ namespace HockeyGM.Match.Physics
         /// <summary>The jolt he can take and stay on his feet, m/s, from a man that way.</summary>
         public static double Hold(PlayerState p, Vec2 way, bool carrying)
         {
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var steady = 0.5 * Strength(p) + 0.25 * ActionSpec.Scale(r?.Checking ?? 50) + 0.25 * ActionSpec.Scale(r?.Skating ?? 50);
             var hold = Steady * (0.70 + 0.60 * steady) * (0.5 + 0.5 * SkatingLimits.Fatigue(p.Energy));
             var person = p.Intent.Has(IntentButtons.Person);
@@ -138,6 +138,12 @@ namespace HockeyGM.Match.Physics
             hold *= 1.08 - 0.16 * across;
             // Flying, it takes less.
             hold *= 1.08 - 0.016 * Math.Min(10, p.Velocity.Length);
+            if (p.Has != null)
+            {
+                hold *= 1 + Sim.Match.SolidEach * p.Level(Skill.Solid);
+                if (carrying && p.Can(Skill.ThePuckIsYours)) hold *= 0.78;
+                if (p.Feats.Planted) hold *= 3;
+            }
             if (p.StumbleTicks > 0) hold *= 0.7;
             else hold *= 1 - 0.2 * p.Rocked; // still finding his feet from the last one
             return hold;

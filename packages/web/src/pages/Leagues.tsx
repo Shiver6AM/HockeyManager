@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { SignIn } from '../components/SignIn';
 import { Badge, Button, Card, Empty, ErrorBox, Spinner, TeamChip } from '../components/ui';
 import { dayLabel, PHASE_LABEL } from '../format';
 import { useTRPC } from '../trpc';
@@ -138,6 +139,7 @@ export function LeaguesPage() {
           </form>
         </Card>
         <ImportLeague />
+        <SignIn />
       </div>
     </div>
   );

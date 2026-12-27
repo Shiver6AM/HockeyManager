@@ -127,7 +127,7 @@ namespace HockeyGM.Game
                 return;
             }
             Body.Text(_open != null ? "Run your team in a league with friends, and play its games yourself." : "Play your team's next league game yourself, and the result counts.", "wrap");
-            Body.Text("On the website, open your league, press Play at the top, and get a code.", "dim wrap");
+            Body.Text("Sign in on the website. Its first page has a code for you, under your leagues.", "dim wrap");
             SignIn(List);
         }
 

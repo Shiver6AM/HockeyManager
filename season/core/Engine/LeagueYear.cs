@@ -153,7 +153,7 @@ namespace HockeyGM.Season
         private static void PlayGame(League league, ScheduledGame g, bool playoff, HashSet<string> yesterday)
         {
             var before = new Dictionary<string, (double, double)>();
-            var r = GameDay.Play(league, g, playoff, yesterday, before);
+            var r = Careers.AsTonight(league, g, playoff, () => GameDay.Play(league, g, playoff, yesterday, before), true);
             var homeWon = r.HomeScore > r.AwayScore;
             Finances.BookGame(league, league.Teams[g.Home], league.Teams[g.Away], homeWon ? 2 : r.Overtime ? 1 : 0, homeWon ? r.Overtime ? 1 : 0 : 2, playoff);
             News.OfGame(league, g, r.Box!, playoff, before);

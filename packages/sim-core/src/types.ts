@@ -593,6 +593,515 @@ export interface League {
   designs?: Record<TeamId, TeamDesign>;
   /** Goes up whenever a design changes, so pages know to fetch the logos again. */
   designsRev?: number;
+  /** One player's story, in a league the AI runs (docs/pro-career-plan.md). Only the standalone game has these. */
+  career?: Career;
+  /** Whoever had one here before, the first one first. */
+  before?: CareerPast[];
+}
+
+/** A career that's over, in a league that went on. */
+export interface CareerPast {
+  playerId: PlayerId;
+  name: string;
+  number: number;
+  pos: Position;
+  end: CareerEnd;
+  /** What people think of him still. */
+  people: Record<PlayerId, number>;
+  /** The team he manages now. */
+  chair?: TeamId;
+}
+
+/** A pro career: everything about it that isn't the player himself, who is one of the league's. */
+export interface Career {
+  playerId: PlayerId;
+  /** Where he comes from: 'rink-rat', 'name', 'late-start' or 'import'. */
+  opening: string;
+  /** How highly he was picked: 'undrafted' (or none), 'late' or 'top'. */
+  way?: string;
+  /** The number on his back, wherever he plays. */
+  number: number;
+  /** How his games are played: the level, and minutes a period. */
+  level: string;
+  minutes: number;
+  /** 'camp' until opening night of his first season. */
+  stage: 'camp' | 'season';
+  campGames: number;
+  /** What he has learned in all, and points that didn't come from levels. */
+  xp: number;
+  extra: number;
+  /** Points he may still take back this year. */
+  back: number;
+  /** Nodes of the skill web, in the order he took them, the start first. */
+  taken: string[];
+  /** One Spot: which of the five he chose. */
+  spot?: number;
+  /** The Shadow: the opponent he follows. Nobody Touches Him: the teammate he looks after. (None leaves it to the match: their best.) */
+  shadow?: PlayerId;
+  ward?: PlayerId;
+  /** Everybody he has ever played beside. */
+  mates?: PlayerId[];
+  /** What the coach thinks of him, 0 to 100. */
+  trust: number;
+  /** The team he's with, and where he played last: 'L4', 'P2', 'scratch'. */
+  teamId: TeamId;
+  line: string;
+  /** Games in a row he has sat, games sat this season, and games in a row on the same line. */
+  sat: number;
+  rested: number;
+  same: number;
+  /** He has asked the coach to sit him. */
+  resting?: boolean;
+  /** Hits he has given, for a man who pays for them. */
+  wear: number;
+  /** Games against each team this season. */
+  met: Record<TeamId, number>;
+  /** What the match saw of the game he has just played, until its day is over. */
+  watched?: string;
+  /** His last games, the newest last. */
+  games: CareerGame[];
+  /** What has happened to him that stays: they go in the sockets of the skill web. */
+  marks?: CareerMark[];
+  /** Callings he has earned, and the one he answered. */
+  called?: string[];
+  calling?: CareerCalling;
+  /** The deals he can choose from, when his is up. */
+  offers?: CareerOffer[];
+  /** What has happened to him, the newest last. */
+  story: Array<{ season: number; day: number; text: string }>;
+  /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
+  life?: CareerLife;
+  business?: CareerBusiness;
+  /** Where he plays while it isn't in the big league, and what he has done there before, the newest last. */
+  away?: CareerAway;
+  spells?: CareerSpell[];
+  /** The season he has said is his last. */
+  last?: number;
+  /** When he became another kind of player, and what he was before. */
+  changed?: CareerChange[];
+  /** He has stopped. */
+  ended?: CareerEnd;
+}
+
+/** How it ended, and what's left of it. */
+export interface CareerEnd {
+  season: number;
+  day: number;
+  /** 'chosen', 'head' (the doctor wouldn't sign), or 'cut' (nobody had room for him). */
+  how: string;
+  age: number;
+  /** Where he played last. */
+  teamId: TeamId;
+  seasons: number;
+  gp: number;
+  g: number;
+  a: number;
+  cups: number;
+  /** The Hall of Fame. */
+  hall?: boolean;
+  /** The team that put his number in the rafters. */
+  raised?: TeamId;
+  /** What became of everybody. */
+  fates: CareerFate[];
+  /** The one he didn't choose, played out. */
+  other?: CareerOther;
+}
+
+/** What the league would have done if he'd signed the other thing. */
+export interface CareerOther {
+  /** The summer it was, and who wanted him. */
+  season: number;
+  teamId: TeamId;
+  lines: string[];
+}
+
+/** What became of somebody he knew. */
+export interface CareerFate {
+  id?: PlayerId;
+  name: string;
+  was: string;
+  text: string;
+}
+
+/** The summer he became another kind of player, and what he was until then. */
+export interface CareerChange {
+  season: number;
+  pos: Position;
+  archetype: string;
+}
+
+/** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
+export interface CareerAway {
+  /** 'farm', 'junior', 'europe', or two weeks with his country: 'juniors' (under twenty) and 'country'. */
+  kind: string;
+  season: number;
+  /** His team there, by the team it belongs to. */
+  team: TeamId;
+  /** What the coach upstairs thought of him when he left. */
+  trust: number;
+  /** The first day of the season that hasn't been played there yet, and the games since he came. */
+  next: number;
+  games: number;
+  table: Record<TeamId, CareerAwayRow>;
+  stats: SkaterSeasonStats;
+  /** Their play-offs, while they last. */
+  run?: CareerAwayRun;
+  /** With his country: the day he left, where he'll go back to if it isn't the big team, and what was on his mind there. */
+  since?: number;
+  back?: CareerAway;
+  /** Whose player he was, or had been. */
+  from?: TeamId;
+  promises?: CareerPromise[];
+  clocks?: CareerClock[];
+  effects?: CareerEffect[];
+}
+
+export interface CareerAwayRow {
+  w: number;
+  l: number;
+  otl: number;
+  gf: number;
+  ga: number;
+}
+
+/** Four rounds, best of five. */
+export interface CareerAwayRun {
+  round: number;
+  against: TeamId;
+  wins: number;
+  losses: number;
+  /** Everybody they've met in it. */
+  met: TeamId[];
+}
+
+/** Time spent in another league: one line of his record. */
+export interface CareerSpell {
+  season: number;
+  kind: string;
+  /** What the team was called. */
+  team: string;
+  gp: number;
+  g: number;
+  a: number;
+  pm: number;
+  pim: number;
+  /** They won it, with him. */
+  won?: boolean;
+}
+
+/** What his career has made of him (docs/pro-career-plan.md, "Callings"): one, for good. */
+export interface CareerCalling {
+  /** 'captain', 'villain', 'showman', 'ghost', 'professor', 'iron'. */
+  id: string;
+  season: number;
+  /** The ones of its three skills he has, by name. */
+  skills: string[];
+  /** Signature: the two moves it's made of, counted from 1, and what he calls it. */
+  first?: number;
+  second?: number;
+  name?: string;
+  /** Teach It: whom, and what (a node of the skill web). */
+  who?: PlayerId;
+  lesson?: string;
+}
+
+/** What he earns, who speaks for him, and what his body has been through. */
+export interface CareerBusiness {
+  /** 'friend', 'firm' or 'self'. */
+  agent: string;
+  /** What he has put away, and what he has been paid in all. */
+  saved: number;
+  earned: number;
+  /** The season he was last paid for, and the one whose summer he has given to something. */
+  paid?: number;
+  summer?: number;
+  /** In his contract: nobody trades him without asking; so many goals or points in a season pay him more. */
+  noTrade?: boolean;
+  bonus?: CareerBonus;
+  /** What each part of him has been through, for life, 0 to 100: 'legs', 'hands', 'frame', 'head'. */
+  wear: Record<string, number>;
+  /** A year in Europe that he has signed for: with whom, and what it pays. */
+  abroad?: CareerAbroad;
+  /** Talks about his next contract, while they last: the deals are in Career.offers. */
+  talks?: CareerTalks;
+}
+
+export interface CareerAbroad {
+  team: string;
+  salary: number;
+}
+
+export interface CareerBonus {
+  /** 'goals' or 'points'. */
+  of: string;
+  need: number;
+  pays: number;
+  /** The season he last got there in. */
+  got?: number;
+}
+
+export interface CareerTalks {
+  /** 'week' with his own team only, 'open' to anybody, or 'restricted': they have the last word on him. */
+  stage: string;
+  day: number;
+  days: number;
+  /** What came of what he did last. */
+  said: string;
+  /** He has asked for somebody outside to decide. */
+  filed?: boolean;
+  /** A rival's sheet has been on the table. */
+  sheet?: boolean;
+}
+
+/** Something that happened to him, and where on the skill web he has put it. */
+export interface CareerMark {
+  /** 'been-there', 'overtime', 'bad-wrist', 'press-box', 'song', 'stick', 'grudge', 'kid', 'knew'. */
+  id: string;
+  season: number;
+  /** The player or the team it's about. */
+  who?: PlayerId;
+  team?: TeamId;
+  /** The socket it's in, and the named skill it's for. */
+  at?: string;
+  skill?: string;
+  /** He has made up for it. */
+  done?: boolean;
+}
+
+/** A career off the ice: who's on his side, what he has promised, what's coming, and what he has to meet it with. */
+export interface CareerLife {
+  /** Days lived since camp. */
+  day: number;
+  /** 0 to 100. Bad nights wear it down, rest and people bring it back, and asking for things spends it. */
+  nerve: number;
+  /** 'hot', 'open', 'team' and 'reckless', each -100 to 100: they move with what he does. */
+  nature: Record<string, number>;
+  /** What people think of him, -100 to 100: players by id, and 'gm', 'press', 'trainer', 'home'. */
+  people: Record<string, number>;
+  /** Last names of those who aren't players: 'gm', 'press', 'trainer', 'agent'. */
+  names: Record<string, string>;
+  /** The man for his job. */
+  rival?: PlayerId;
+  promises: CareerPromise[];
+  /** Promises kept and broken in all. */
+  kept: number;
+  broken: number;
+  clocks: CareerClock[];
+  effects: CareerEffect[];
+  /** What's waiting for an answer. */
+  scene?: CareerMoment;
+  /** The day each scene was last played. */
+  seen: Record<string, number>;
+  /** Small things scenes remember. */
+  facts: Record<string, number>;
+  /** What he chose, the newest last. */
+  choices: CareerChoice[];
+  /** What his evenings go to: 'rest', 'extra', 'video', 'mate', 'clock', 'home'; with whom, or on what. */
+  plan: string;
+  planWho?: string;
+  /** His people, five at most, and what each of them wants. */
+  friends?: CareerFriend[];
+  /** What was lit years ago and hasn't gone off. */
+  fuses?: CareerFuse[];
+  /** What the room is deciding. */
+  vote?: CareerVote;
+  /** What somebody is teaching him, and what he has been taught. */
+  lesson?: CareerLesson;
+  taught?: CareerLesson[];
+  /** Who wears the C on his team, and what he wears himself. */
+  captain?: PlayerId;
+  letter?: 'A' | 'C';
+  /** The player drafted next to him: they're compared all their lives. */
+  beside?: PlayerId;
+  /** Everybody who meant something, for good or bad: they're asked after at the end. */
+  known?: CareerKnown[];
+  /** What he has written up in his stall that he wants, three at a time, and what came of the others. */
+  wants?: CareerWant[];
+  /** What he always does before a game, and what he did before the last good one. */
+  routine?: string[];
+  nextStep?: string;
+}
+
+/** Something he wants. */
+export interface CareerWant {
+  /** What it is and whom it's about: 'win:HAL', 'never:QUE', 'terms'. */
+  id: string;
+  text: string;
+  season: number;
+  state: 'open' | 'done' | 'gone' | 'dropped';
+  /** The season it was settled in. */
+  ended?: number;
+}
+
+/** Somebody he'll want to know about when it's over. */
+export interface CareerKnown {
+  id: PlayerId;
+  name: string;
+  /** 'friend', 'beside', 'kid', 'vet', 'secret' or 'hurt'. */
+  as: string;
+  season: number;
+}
+
+/** One of his people. */
+export interface CareerFriend {
+  id: PlayerId;
+  /** The season it began. */
+  since: number;
+  /** What he wants, how far that has got, and from which day it can go on. */
+  want: string;
+  step: number;
+  next: number;
+  /** How it came out. */
+  end?: 'well' | 'badly';
+}
+
+/** Something he did that comes back years later. */
+export interface CareerFuse {
+  id: string;
+  /** When it was lit, and the season it goes off. */
+  season: number;
+  day: number;
+  due: number;
+  who?: PlayerId;
+  /** What he did, as it's told when it comes back. */
+  text: string;
+}
+
+/** A thing the room votes on. */
+export interface CareerVote {
+  /** 'coach' or 'letter', and whom it's about. */
+  about: string;
+  who?: PlayerId;
+  /** 1 if he's for it, -1 if he's against. */
+  side: number;
+  /** Days until it's counted. */
+  days: number;
+  /** Which way each man leans, -100 to 100, and how he has been spoken to. */
+  lean: Record<PlayerId, number>;
+  talked: Record<PlayerId, string>;
+}
+
+/** A skill no point could buy. */
+export interface CareerLesson {
+  skill: string;
+  who: PlayerId;
+  name: string;
+  season: number;
+  /** Games until he has it. */
+  left: number;
+}
+
+/** Something he said he'd do, counted game by game. */
+export interface CareerPromise {
+  /** The scene and the answer it was made in: what follows from it is written there. */
+  scene: string;
+  answer: number;
+  who: Record<string, string>;
+  /** 'coach', or a player's id. */
+  to: string;
+  text: string;
+  kind: string;
+  games: number;
+  need: number;
+  played: number;
+  done: number;
+}
+
+/** Trouble on its way. */
+export interface CareerClock {
+  id: string;
+  name: string;
+  /** What happens when it's full. */
+  text: string;
+  at: number;
+  of: number;
+  who?: string;
+}
+
+/** Something that's different for some games. */
+export interface CareerEffect {
+  /** 'line', 'mate', 'rating', 'job', 'learn'. */
+  kind: string;
+  who?: string;
+  key?: string;
+  by: number;
+  games: number;
+  text: string;
+}
+
+export interface CareerMoment {
+  id: string;
+  who: Record<string, string>;
+  /** The one he rang about it, what was said, and the answer that was meant. */
+  rang?: string;
+  said?: string;
+  advice?: number;
+  /** What it comes from, years ago. */
+  from?: string;
+}
+
+export interface CareerChoice {
+  season: number;
+  day: number;
+  scene: string;
+  title: string;
+  /** What he said or did, and what came of it there and then. */
+  answer: string;
+  after: string;
+  /** Whom he rang first, and whether he did as they said. */
+  rang?: string;
+  took?: boolean;
+}
+
+export interface CareerGame {
+  season: number;
+  day: number;
+  /** The game's id, or none in camp. */
+  id?: number;
+  opponent: TeamId;
+  home: boolean;
+  /** 'W 3-2', 'L 1-4 OT'. */
+  score: string;
+  /** 'played', 'simmed', 'scratched', 'hurt', 'camp'. */
+  how: string;
+  line: string;
+  goals: number;
+  assists: number;
+  toi: number;
+  xp: number;
+  /** What the coach thought of him before and after. */
+  before: number;
+  after: number;
+  /** What he was asked to do, and whether he did. */
+  job?: string;
+  done?: boolean;
+  /** Only the last few games keep these: what he learned, and what the coach had to say. */
+  learned?: Array<{ text: string; xp: number }>;
+  notes?: Array<{ text: string; good: boolean }>;
+}
+
+export interface CareerOffer {
+  teamId: TeamId;
+  salary: number;
+  years: number;
+  /** Where they see him: 'L3'. */
+  line: string;
+  /** What they say. */
+  pitch: string;
+  /** 'deal', 'qualifying' (one year, take it or leave it), 'sheet' (his own team may match it) or 'abroad' (a year in Europe). */
+  kind?: string;
+  /** A year's pay before clauses and years, what it could come to, and how often he may still ask. (Not for him to see.) */
+  base?: number;
+  most?: number;
+  patience?: number;
+  longest?: number;
+  /** Clauses asked for. */
+  noTrade?: boolean;
+  bonus?: CareerBonus;
+  /** Whose contract is up too, what he'd have to leave on the table to keep him, and whether he does. */
+  friend?: PlayerId;
+  cut?: number;
+  keeps?: boolean;
 }
 
 export type OffseasonStage = 'fantasy-draft' | 'draft' | 're-sign' | 'free-agency' | 'training-camp';

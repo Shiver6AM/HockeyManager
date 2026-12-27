@@ -158,6 +158,7 @@ namespace HockeyGM.Game
             i.Spin = _spin;
             i.Push = home * i.Push;
             i.KnockPush = home * i.KnockPush;
+            i.Toward = home * i.Toward;
             i.Wall = home * i.Wall;
             i.WallOff /= _size;
             i.Blade = home * (i.Blade - pos) / _size;

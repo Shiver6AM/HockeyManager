@@ -143,8 +143,8 @@ namespace HockeyGM.Match.Sim
         private void Jar(PlayerState p, double by, PlayerState who, double hard)
         {
             p.Jarred = Math.Min(1, p.Jarred + by);
-            if (Puck.Carrier != p.Index || hard <= 0) return;
-            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            if (Puck.Carrier != p.Index || hard <= 0 || SafeHands(p) || p.Can(Skill.ThePuckIsYours)) return;
+            var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             if (_rng.Chance(ClashLoses * hard * (1.4 - 0.8 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1))) KnockLoose(p.Velocity + who.BladeVelocity.ClampLength(2.5), who.Index);
         }
 
@@ -198,7 +198,7 @@ namespace HockeyGM.Match.Sim
         private void Trod(PlayerState p, PlayerState by, double share, double chance, bool stick)
         {
             p.Rocked = Math.Min(1, p.Rocked + 0.12 * share * Math.Min(1.5, Contact));
-            var skating = ActionSpec.Scale(p.Setup.Skater?.Skating ?? 50);
+            var skating = ActionSpec.Scale(p.Ratings?.Skating ?? 50);
             if (p.StumbleTicks > 0 || BodyContact.Hitting(p) || !_rng.Chance(chance * share * (1.4 - 0.8 * skating))) return;
             var falls = _rng.Chance(0.07 * Contact);
             // His skate stops and the rest of him goes on.
@@ -217,6 +217,7 @@ namespace HockeyGM.Match.Sim
             {
                 LimbStumbles++;
                 p.StumbleTicks = Math.Max(p.StumbleTicks, BodyContact.Lasts(p.Knock));
+                if (by.Side != p.Side) GoesDown(p, by);
             }
         }
 

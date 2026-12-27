@@ -57,6 +57,9 @@ const NAMES: Record<string, string> = {
   LeagueSettingsGoalieAnchor: 'RatingAnchor',
   ScoutTargets: 'ScoutTargets',
   ScoutLegTargets: 'ScoutTargets',
+  CareerStoryItem: 'CareerEvent',
+  CareerGameLearnedItem: 'CareerLearned',
+  CareerGameNotesItem: 'CareerNote',
 };
 
 const pascal = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -419,6 +422,9 @@ export function sample(which: 'full' | 'bare'): unknown {
   const { root: top, objects } = readModel();
   const full = which === 'full';
   let n = 0;
+  /** What's being made, from the outside in: a type that may hold another of its own is made once inside itself, and no further. */
+  const inside: string[] = [];
+  const endless = (s: Shape) => s.kind === 'object' && inside.filter((name) => name === s.name).length > 1;
   const make = (s: Shape): unknown => {
     switch (s.kind) {
       case 'number': return ++n % 3 === 0 ? n + 0.125 : n;
@@ -428,7 +434,12 @@ export function sample(which: 'full' | 'bare'): unknown {
       case 'list': return full ? [make(s.of), make(s.of)] : [];
       case 'tuple': return s.items.slice(0, full ? undefined : s.items.length - s.optional).map(make);
       case 'map': return full ? { [`k${++n}`]: make(s.of), 10: make(s.of), 2: make(s.of) } : {};
-      case 'object': return Object.fromEntries(objects.get(s.name)!.fields.filter((f) => full || !f.optional).map((f) => [f.name, make(f.shape)]));
+      case 'object': {
+        inside.push(s.name);
+        const made = Object.fromEntries(objects.get(s.name)!.fields.filter((f) => !f.optional || (full && !endless(f.shape))).map((f) => [f.name, make(f.shape)]));
+        inside.pop();
+        return made;
+      }
     }
   };
   return make(top);

@@ -132,6 +132,8 @@ namespace HockeyGM.Match.Sim
             Home = new TeamState(Side.Home, setup.Home, IndexOf, setup.Rules.Periods, setup.Start?.Home.Out);
             Away = new TeamState(Side.Away, setup.Away, IndexOf, setup.Rules.Periods, setup.Start?.Away.Out);
             _rng = new Rng(Rng.DeriveSeed(setup.Seed, "match-core"));
+            _skilled = _players.Where(p => p.Has != null).Select(p => p.Index).ToArray();
+            Uplift();
             foreach (var p in _players) PutOnBench(p);
             if (setup.Start is GameStart start) TakeUp(start);
             else StartPeriod(1);
@@ -156,7 +158,8 @@ namespace HockeyGM.Match.Sim
         {
             if (IsOver) throw new InvalidOperationException("The game is over");
             foreach (var kv in input.Intents)
-                if (kv.Key >= 0 && kv.Key < _players.Count) _players[kv.Key].Intent = kv.Value;
+                if (kv.Key >= 0 && kv.Key < _players.Count) _players[kv.Key].Intent = _skilled.Length == 0 ? kv.Value : Heard(_players[kv.Key], kv.Value);
+            Uplift();
 
             switch (Phase)
             {
@@ -173,6 +176,7 @@ namespace HockeyGM.Match.Sim
                     break;
                 case MatchPhase.Stoppage:
                     StoppageTick();
+                    Baits();
                     if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
                     // Sudden death: it's over once they've had their moment.
                     if (IsOvertime && Home.Score != Away.Score) Finish();
@@ -187,6 +191,7 @@ namespace HockeyGM.Match.Sim
 
         private void PlayTick()
         {
+            Feats();
             foreach (var t in new[] { Home, Away })
             {
                 if (!Options.NoShiftChanges)
@@ -203,10 +208,13 @@ namespace HockeyGM.Match.Sim
                 {
                     StepAction(p);
                     Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
+                    Turn(p);
+                    HoldAtTheLine(p);
                     p.IceTicks++;
-                    p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Setup.Skater?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain));
+                    if (Rests(p) is double rest) p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * rest);
+                    else if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift);
                 }
-                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * 1.0);
+                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (Rests(p) ?? (p.Feats.Quick ? 2.0 : 1.0)) * BenchWind(p));
             }
             if (Phase != MatchPhase.Play) return; // a penalty called on a stick play
             foreach (var t in new[] { Home, Away })
@@ -448,6 +456,7 @@ namespace HockeyGM.Match.Sim
             Home.Write(w);
             Away.Write(w);
             foreach (var p in _players) p.Write(w);
+            WriteSkills(w);
         }
 
         /// <summary>Restore what <see cref="WriteSnapshot"/> wrote, onto a match built from the same setup.</summary>
@@ -478,6 +487,7 @@ namespace HockeyGM.Match.Sim
             Home.Read(r);
             Away.Read(r);
             foreach (var p in _players) p.Read(r);
+            ReadSkills(r);
         }
 
         private readonly MemoryStream _hashBuffer = new MemoryStream(4096);

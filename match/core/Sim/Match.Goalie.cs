@@ -31,10 +31,14 @@ namespace HockeyGM.Match.Sim
             var now = (Period - 1) * length + PeriodTicks / (double)CoreInfo.TickRate;
             var own = Team(g.Side).Setup.Id;
             var recent = 0.0;
+            var tapped = _skilled.Length == 0 ? 0 : (Holder(Skill.SettleDown, g.Side)?.Feats.Tapped ?? 0);
             for (var i = _goals.Count - 1; i >= 0; i--)
             {
                 var ago = now - ((_goals[i].Period - 1) * length + _goals[i].Time);
-                if (ago > RattleSeconds) break;
+                if (ago > 2 * RattleSeconds) break;
+                if (_skilled.Length > 0) ago /= Rattles(g, _goals[i].Scorer);
+                if (tapped > 0 && now - ago < tapped) ago += Math.Max(0, now - tapped); // somebody went over to him: it goes twice as fast from there
+                if (ago > RattleSeconds) continue;
                 if (_goals[i].TeamId != own && _goals[i].Strength != "EN") recent += 1 - Math.Max(0, ago) / RattleSeconds;
             }
             var late = (Period > 3 || (Period == 3 && PeriodTicks > length / 2 * CoreInfo.TickRate)) && Math.Abs(Home.Score - Away.Score) <= 1;

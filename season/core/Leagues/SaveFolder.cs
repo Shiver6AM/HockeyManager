@@ -108,6 +108,18 @@ namespace HockeyGM.Season
             return Start(league);
         }
 
+        /// <summary>Begin a pro career, in a league of its own.</summary>
+        public LocalLeague Begin(NewCareer o)
+        {
+            var league = LeagueMaker.Create(new NewLeague { Seed = o.Seed, Name = CleanName($"{o.FirstName} {o.LastName}"), Start = "season" });
+            LeagueYear.Ensure(league);
+            Careers.Begin(league, o);
+            return Start(league);
+        }
+
+        /// <summary>Keep a league that came out of another one: the chair he took, or the next one's career.</summary>
+        public LocalLeague Found(League league) => Start(league);
+
         /// <summary>
         /// Bring a league over from the website, with everything in it but its box scores, which the site keeps apart.
         /// </summary>

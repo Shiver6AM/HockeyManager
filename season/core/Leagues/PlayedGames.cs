@@ -140,6 +140,56 @@ namespace HockeyGM.Season
         public static string Setup(League league, double gameId, string level, string? side, double? minutes, GameSoFar? start = null)
         {
             var g = Ready(league, gameId, out var yesterday);
+            return Setup(league, g, yesterday, level, side, minutes, start);
+        }
+
+        /// <summary>
+        /// A pro career's next game, or one of camp's: he's himself all game, with his skills, on whatever line the coach has him.
+        /// </summary>
+        /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
+        public static string Career(League copy, ScheduledGame g)
+        {
+            var c = copy.Career!;
+            var yesterday = new HashSet<string>();
+            Elsewhere.Enter(copy); // (for good: it's a copy)
+            if (c.Stage == "camp" || c.Away != null)
+                foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
+            else g = Ready(copy, g.Id, out yesterday);
+            return Careers.AsTonight(copy, g, !string.IsNullOrEmpty(g.SeriesId), () => Setup(copy, g, yesterday, c.Level, g.Home == c.TeamId ? "home" : "away", c.Minutes, null));
+        }
+
+        /// <summary>A game that never was, with his team at home: who's on it and what they wear.</summary>
+        /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
+        /// <param name="team">Not his team now but this one, for the night his number goes up there.</param>
+        public static string Scene(League copy, string? team = null)
+        {
+            var c = copy.Career!;
+            if (c.Ended != null)
+            {
+                // (He's nobody's any more, so for this he's put where he was, and fit to be seen there.)
+                var me = Careers.Me(copy);
+                foreach (var t in copy.Teams.Values()) t.Roster.Remove(me.Id);
+                (c.TeamId, me.Injury, me.Farm, c.Away) = (team ?? c.Ended.TeamId, null, null, null);
+                me.TeamId = c.TeamId;
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++) me.Skater![k] = 95;
+                copy.Teams[c.TeamId].Roster.Add(me.Id);
+            }
+            else Elsewhere.Enter(copy);
+            var g = new ScheduledGame { Id = -100, Day = copy.Day, Home = c.TeamId, Away = copy.Teams.Keys().First(id => id != c.TeamId) };
+            foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
+            return Setup(copy, g, new HashSet<string>(), c.Level, "home", c.Minutes, null);
+        }
+
+        /// <summary>The line somebody has in a result's box score, for a game that's in no schedule. Refused if it isn't that game's.</summary>
+        internal static (double Home, double Away, bool Overtime, bool Shootout, SkaterGameLine? Line) Camp(League league, ScheduledGame g, string json, string player)
+        {
+            var r = Read(json);
+            if (r.Kind != "MatchResult" || r.Box == null || r.MatchId != MatchId(league, g.Id)) throw new InvalidOperationException("That isn't this game");
+            return (r.HomeScore, r.AwayScore, r.Overtime, r.Shootout, r.Box.Skaters.TryGet(player, out var line) ? line : null);
+        }
+
+        private static string Setup(League league, ScheduledGame g, HashSet<string> yesterday, string level, string? side, double? minutes, GameSoFar? start)
+        {
             var playoff = !string.IsNullOrEmpty(g.SeriesId);
             var seed = GameDay.Seed(league, g.Id);
             var w = new JsWriter();
@@ -175,6 +225,7 @@ namespace HockeyGM.Season
                 Text("seriesId", g.SeriesId!);
                 if (g.GameNumber is double n) Number("gameNumber", n);
             }
+            if (Elsewhere.Small(g.Home)) Text("venue", "small");
             w.EndObject();
             // Regular season: one 5-minute 3-on-3 period, then a shootout. Play-offs: 20-minute 5-on-5 periods until a goal.
             w.Key("rules");
@@ -200,6 +251,17 @@ namespace HockeyGM.Season
             w.Key("controlledSide");
             if (side == null) w.Null();
             else w.Value(side);
+            if (side != null && league.Career != null)
+            {
+                w.Key("people");
+                w.BeginArray();
+                w.BeginObject();
+                Text("side", side);
+                Text("name", league.Players[league.Career.PlayerId].LastName);
+                Text("playerId", league.Career.PlayerId);
+                w.EndObject();
+                w.EndArray();
+            }
             w.Key("home");
             TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
             w.Key("away");
@@ -278,7 +340,7 @@ namespace HockeyGM.Season
         }
 
         /// <summary>Everyone who dresses, skaters first.</summary>
-        private static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
+        internal static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
         private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {
@@ -363,7 +425,8 @@ namespace HockeyGM.Season
             Text("firstName", p.FirstName);
             Text("lastName", p.LastName);
             w.Key("number");
-            w.Null();
+            if (Careers.Is(league, p.Id)) w.Value(league.Career!.Number);
+            else w.Null();
             Text("pos", p.Pos);
             w.Key("altPos");
             w.List(p.AltPos ?? new List<string>(), (to, x) => to.Value(x));
@@ -373,6 +436,13 @@ namespace HockeyGM.Season
             Number("weightLb", weight);
             Text("archetype", p.Archetype);
             Number("overall", Ratings.Overall(p));
+            if (Careers.ForMatch(league, p.Id) is { } web)
+            {
+                w.Key("skills");
+                w.BeginObject();
+                foreach (var s in web) Number(s.Key, s.Value);
+                w.EndObject();
+            }
             w.Key("traits");
             w.Map(p.Traits ?? new JsMap<double>(), (to, x) => to.Value(x));
             // (What isn't shown to the player isn't sent: the match doesn't use it, and recordings keep the setup.)

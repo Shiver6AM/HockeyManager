@@ -19,7 +19,8 @@ namespace HockeyGM.Match.Sim
         /// <summary>Kilograms, body plus equipment.</summary>
         public double Mass { get; }
         /// <summary>Stick reach from the body centre (metres) and the blade side (+1 left shot, -1 right).</summary>
-        public double Reach { get; }
+        public double Reach => _reach + (Feats.StickAs == 3 ? Match.LongerStick : 0);
+        private readonly double _reach;
         public int Hand { get; }
         /// <summary>Body height (metres), for the puck hitting him.</summary>
         public double BodyHeight { get; }
@@ -106,11 +107,12 @@ namespace HockeyGM.Match.Sim
             // Shoulder width plus pads, a little more for bigger bodies.
             Radius = 0.35 + Math.Max(0, setup.WeightLb - 180) * 0.0008;
             Mass = (setup.WeightLb > 0 ? setup.WeightLb : 200) * 0.4536 + (IsGoalie ? 20 : 9);
-            Reach = Stick.Reach(setup);
+            _reach = Stick.Reach(setup);
             Hand = Stick.Hand(setup);
             BodyHeight = (setup.HeightIn > 0 ? setup.HeightIn : 73) * 0.0254 + 0.08;
             Skating = new SkatingLimits(setup);
             Energy = backToBack ? 90 : 100;
+            Has = SkillSet.Of(setup);
             Keeper.Reset();
         }
 
@@ -180,6 +182,7 @@ namespace HockeyGM.Match.Sim
             w.Write(IceTicks);
             w.Write(ShotsAgainst);
             w.Write(GoalsAgainst);
+            if (Has != null) Feats.Write(w);
         }
 
         public void Read(BinaryReader r)
@@ -239,6 +242,7 @@ namespace HockeyGM.Match.Sim
             IceTicks = r.ReadInt32();
             ShotsAgainst = r.ReadInt32();
             GoalsAgainst = r.ReadInt32();
+            if (Has != null) Feats = SkillState.Read(r);
         }
     }
 

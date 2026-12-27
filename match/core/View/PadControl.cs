@@ -315,7 +315,7 @@ namespace HockeyGM.Match.View
             var f = Vec2.FromAngle(me.Facing);
             var side = new Vec2(-f.Y, f.X) * me.Hand;
             var to = aimAt is Vec2 at ? at - me.Position : move.Length > 0.2 ? move.Normalized() * 9 : f * 9;
-            var out_ = to.Normalized() * Math.Min(1, to.Length / (me.Reach + Grip.ExtraReach));
+            var out_ = to.Normalized() * Math.Min(1, to.Length / (me.Reach + Grip.ExtraReach + Grip.Longer(me)));
             return new Vec2(Vec2.Dot(out_, f), Vec2.Dot(out_, side));
         }
 

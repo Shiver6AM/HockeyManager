@@ -10,7 +10,8 @@ namespace HockeyGM.Match.Sim
         None = 0,
         Shoot = 1 << 0,
         Pass = 1 << 1,
-        Deke = 1 << 2,
+        /// <summary>He wants to come off: somebody goes on for him as soon as he's at the bench (only a man with skills, a pro career's, is asked).</summary>
+        ComeOff = 1 << 2,
         Check = 1 << 3,
         PokeCheck = 1 << 4,
         Protect = 1 << 5,
@@ -122,6 +123,10 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>The same with one more button down.</summary>
         public SkaterIntent With(IntentButtons more) => new SkaterIntent(MoveX, MoveY, AimX, AimY, Buttons | more, Loft, Action);
+
+        /// <summary>This intent, calling something as well: which of them, or where on the rink.</summary>
+        public SkaterIntent Calling(Call call, int which = 0, int of = 0) => new SkaterIntent(MoveX, MoveY, (sbyte)which, (sbyte)of, Buttons, (sbyte)call, ActionKind.Call);
+        public SkaterIntent Calling(Call call, Vec2 at) => Calling(call, Quantize(at.X / Rink.RinkGeometry.HalfLength), Quantize(at.Y / Rink.RinkGeometry.HalfWidth));
 
         /// <summary>This intent with an action, aim and loft added (the move and buttons kept).</summary>
         public SkaterIntent WithAction(ActionKind action, Vec2 aim, double loft = 0) =>

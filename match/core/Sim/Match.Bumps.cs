@@ -38,8 +38,8 @@ namespace HockeyGM.Match.Sim
             var force = jolt / hold;
             p.Rocked = Math.Min(1, p.Rocked + Math.Min(0.6, 0.9 * force));
             p.Knock = new Knock { Kind = KnockKind.Bump, Push = way * jolt, Spin = Math.Max(-6, Math.Min(6, across * 0.4)), Force = Math.Min(0.6, force) };
-            if (!jostle || Puck.Carrier != p.Index || Phase != MatchPhase.Play) return;
-            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            if (!jostle || Puck.Carrier != p.Index || SafeHands(p) || Phase != MatchPhase.Play) return;
+            var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             if (_rng.Chance(0.35 * force * (1.3 - 0.6 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1))) KnockLoose(p.Velocity + way * 0.8, by);
         }
 
@@ -61,7 +61,7 @@ namespace HockeyGM.Match.Sim
             var fast = Vec2.Dot(p.Velocity - lying.Velocity, way);
             if (fast < TripAt || p.Knock.Kind != KnockKind.None && p.Knock.Ticks < 30) return false; // he's the one who put him there
             var sees = BodyContact.Sees(p, way, Puck.Carrier == p.Index);
-            var skating = ActionSpec.Scale(p.Setup.Skater?.Skating ?? 50);
+            var skating = ActionSpec.Scale(p.Ratings?.Skating ?? 50);
             p.Knock = new Knock { Kind = KnockKind.Bump, Push = p.Velocity * -0.15, Force = 0.3 };
             if (!_rng.Chance(Math.Min(0.8, (fast - TripAt + 1) / 7) * (sees ? 0.45 : 1) * (1.25 - 0.5 * skating))) return false;
             // His skates stop and the rest of him doesn't.

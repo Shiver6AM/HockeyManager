@@ -54,6 +54,8 @@ namespace HockeyGM.Game
         private DrawRing _ring = null!;
         /// <summary>Where your shot is aimed, on the net.</summary>
         public AimMark Aim { get; private set; } = null!;
+        public IceMarks Marks { get; private set; } = null!;
+        public Vector3 PuckAt => _puckAt;
         /// <summary>The man who drops the puck.</summary>
         public Linesman Linesman { get; private set; } = null!;
         /// <summary>How wide the ring that times your faceoff is now, metres across; 0 when it isn't there.</summary>
@@ -118,6 +120,7 @@ namespace HockeyGM.Game
             Linesman = new Linesman(transform, font);
             _ring = new DrawRing(transform);
             Aim = new AimMark(transform);
+            Marks = new IceMarks(transform);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
             _snow.transform.SetParent(transform, false);
@@ -150,6 +153,19 @@ namespace HockeyGM.Game
         /// <summary>His number if he has one (HockeyManager doesn't assign them yet), else his last name.</summary>
         public static string Label(PlayerSetup p) => p.Number?.ToString() ?? (string.IsNullOrEmpty(p.LastName) ? p.Pos : p.LastName);
 
+        /// <summary>The only man there is, or -1 for all of them.</summary>
+        public int Only = -1;
+        private bool _staged;
+
+        /// <summary>For a scene that's nobody's game: no puck, no linesman and no boards beside anyone.</summary>
+        public void Stage()
+        {
+            _staged = true;
+            _puck.gameObject.SetActive(false);
+            _shadow.gameObject.SetActive(false);
+            Linesman.Figure.Show(false);
+        }
+
         /// <summary>Draw <paramref name="t"/> of the way from frame a to frame b (0..1).</summary>
         /// <param name="controlled">The skater you control (ringed in yellow), or -1.</param>
         /// <param name="passTarget">The teammate a pass would go to (ringed in cyan), or -1.</param>
@@ -164,8 +180,9 @@ namespace HockeyGM.Game
                 var f = _figures[i];
                 var pa = a.Players.Length > i ? a.Players[i] : b.Players[i];
                 var pb = b.Players[i];
-                f.Show(pb.OnIce);
-                if (!pb.OnIce) continue;
+                var here = pb.OnIce && (Only < 0 || Only == i);
+                f.Show(here);
+                if (!here) continue;
 
                 var pos = Coords.ToUnity(MatchFrame.Lerp(pa, pb, t));
                 var facing = pa.OnIce ? MatchFrame.LerpAngle(pa.Facing, pb.Facing, t) : pb.Facing;
@@ -185,7 +202,9 @@ namespace HockeyGM.Game
                 Spray(f, pos, velocity, dt);
             }
 
-            Linesman.Follow(b, dt);
+            if (_staged) return;
+            if (Only < 0) Linesman.Follow(b, dt);
+            else Linesman.Figure.Show(false);
             _ring.Show(b, t, controlled);
             Aim.Show(aim, dt, camera);
 
@@ -225,9 +244,14 @@ namespace HockeyGM.Game
             if (_solid) Beside(b, i, pos, ref input);
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);
+            input.Toward = Coords.ToUnity(p.Aim);
             input.Stumbling = p.StumbleTicks > 8;
-            input.Wall = Coords.ToUnity(RinkGeometry.InwardNormal(p.Position));
-            input.WallOff = (float)-RinkGeometry.BoardDistance(p.Position);
+            input.WallOff = 9;
+            if (!_staged)
+            {
+                input.Wall = Coords.ToUnity(RinkGeometry.InwardNormal(p.Position));
+                input.WallOff = (float)-RinkGeometry.BoardDistance(p.Position);
+            }
             if (_goalies[i] < 0) return input;
             input.Keeper = p.Keeper;
             input.Watch = Coords.ToUnity(b.Puck);

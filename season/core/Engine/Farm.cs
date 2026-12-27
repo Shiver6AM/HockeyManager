@@ -136,7 +136,7 @@ namespace HockeyGM.Season
                 foreach (var p in active)
                 {
                     var g = Ratings.Group(p);
-                    if (active.Count(x => Ratings.Group(x) == g) <= Dress(g)) continue;
+                    if (active.Count(x => Ratings.Group(x) == g) <= Dress(g) || Careers.Is(league, p.Id)) continue;
                     var cost = Ratings.Overall(p) + (Waivers.Needs(league, p) ? 1 : 0);
                     if (down != null && !(cost < least)) continue;
                     (down, least) = (p, cost);
@@ -162,7 +162,7 @@ namespace HockeyGM.Season
                 var active = ActiveRoster(league, team);
                 if (active.Count(p => Ratings.Group(p) == g) <= Dress(g)) continue;
                 var overall = Ratings.Overall(r);
-                var cover = Worst(active.Where(p => p.InjuryCallUp == true && p.Id != r.Id && Ratings.Group(p) == g && Ratings.Overall(p) < overall));
+                var cover = Worst(active.Where(p => p.InjuryCallUp == true && p.Id != r.Id && !Careers.Is(league, p.Id) && Ratings.Group(p) == g && Ratings.Overall(p) < overall));
                 if (cover == null) continue;
                 Waivers.AssignToFarm(league, team, cover, $" ({r.FirstName} {r.LastName} is back from injury)");
                 sent.Add(cover);

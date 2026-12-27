@@ -293,19 +293,21 @@ namespace HockeyGM.Match.Sim
         {
             var net = NetAttackedBy(p.Side);
             var nerves = Nerves(g);
-            var reflex = ActionSpec.Scale((g.Setup.Goalie?.Reflexes ?? 60) - nerves);
+            var reflex = ActionSpec.Scale((g.Setup.Goalie?.Reflexes ?? 60) - nerves) * ((_marks & ShotMarks.HisSpot) != 0 && !Shot.Tipped ? 0.5 : 1);
             var reads = ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - nerves);
-            var screens = Math.Min(2, Screens(Puck.Position.XY, net, p));
+            var hides = p.Can(Skill.ThroughTraffic) ? 2 : 1;
+            var screens = Math.Min(2 * hides, hides * Screens(Puck.Position.XY, net, p));
             var moving = Math.Min(1, g.Velocity.Length / 3);
             var react = (ReactSlow - ReactQuick * reflex) * (1 + ScreenSlows * screens + MovingSlows * moving);
             var off = (MisreadMost - MisreadLess * reads) * blur * (1 + ScreenFools * screens + MovingFools * moving) * Setup.Rules.Sliders.Scoring;
-            off *= 0.85 + 0.3 * ActionSpec.Scale(p.Setup.Skater?.Shooting ?? 50); // a good release hides where it's going
+            off *= 0.85 + 0.3 * ActionSpec.Scale(p.Ratings?.Shooting ?? 50); // a good release hides where it's going
             off *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeRead * Setup.Rules.Sliders.HomeIce;
             // Alone in a shootout the shooter has his move and picks his moment.
             // A big windup gives it away, if he can see it.
             if (screens == 0 && blur <= 1) react *= p.Action == ActionKind.SlapShot ? 0.6 : p.Action == ActionKind.OneTimer ? 0.9 : 0.8;
             if (InShootout) (react, off) = (react * 1.25, off * 1.6);
             else if (IsOvertime && SkatersFor(p.Side) == 3 && SkatersFor(g.Side) == 3) (react, off) = (react * OpenIceSlows, off * OpenIceFools);
+            if (_skilled.Length > 0) Disguise(p, ref react, ref off);
             return (react, off * Spread(), off * 0.8 * Spread());
         }
 
@@ -398,16 +400,18 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         private void ReadWindup(PlayerState g, NetGeometry net)
         {
+            if (_skilled.Length > 0 && Bites(g, net)) return;
             ref var k = ref g.Keeper;
             var c = Puck.Carrier >= 0 ? _players[Puck.Carrier] : Swinging(g);
             var up = c != null && c.Side != g.Side && !c.IsGoalie
-                && (c.Drawback > 8 || (c.Action != ActionKind.None && ActionSpec.Of(c.Action).IsShot && c.ActionPhase != ActionPhase.Recovery));
+                && (c.Drawback > 8 || (c.Action != ActionKind.None && (ActionSpec.Of(c.Action).IsShot || c.Action == ActionKind.SlapPass) && c.ActionPhase != ActionPhase.Recovery));
             var out_ = Vec2.Dot(Puck.Position.XY - net.GoalCentre, net.Facing);
             if (!up || out_ < 0.5 || Vec2.Distance(Puck.Position.XY, net.GoalCentre) > BlockFrom)
             {
                 if (!Shot.Active && k.Guess != -1 && (c == null || !up)) k.Guess = -1;
                 return;
             }
+            if (c is { Has: not null } && k.Guess != 1 && Freezes(g, c)) k.Guess = 1;
             if (k.Guess >= 0) return;
             var real = c!.Action != ActionKind.None;
             var reads = ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g));
@@ -453,7 +457,15 @@ namespace HockeyGM.Match.Sim
                 GearPart.Pad => Shot.Save == SaveKind.Pad ? SaveKind.Pad : SaveKind.Butterfly,
                 _ => SaveKind.Body,
             };
+            var heavy = Shot.Active && Shot.Side != g.Side && TooHeavy;
+            if (Shot.Active && Shot.Side != g.Side && (_marks & ShotMarks.Slap) != 0 && _players[Shot.Shooter].Can(Skill.Cannon))
+            {
+                g.Velocity += RinkGeometry.Net(-AttackSign(g.Side)).Facing * -2.2; // back into his net
+                g.Keeper.Recover = Math.Max(g.Keeper.Recover, 40);
+            }
             if (Shot.Active && Shot.OnNet && Shot.Side != g.Side) BookSave(g, kind);
+            if (OffThePad(g, plate)) return;
+            if (heavy) return; // nobody holds that one
             var gr = g.Setup.Goalie;
             var spot = GoalieGear.In(g, Puck.Position);
             if (plate.Part == GearPart.Glove && into > 2)
@@ -508,7 +520,7 @@ namespace HockeyGM.Match.Sim
             ref var k = ref g.Keeper;
             var at = GoalieGear.In(g, Puck.Position);
             var slow = (Puck.Velocity.XY - g.Velocity).Length;
-            var can = Puck.Carrier < 0 && !Puck.InNet && !InShootout && Puck.ReleasedBy != g.Index && !(Shot.Active && Shot.OnNet)
+            var can = Puck.Carrier < 0 && !Puck.InNet && !InShootout && !TooHeavy && Puck.ReleasedBy != g.Index && !(Shot.Active && Shot.OnNet)
                 && Puck.Position.Z < 0.15 && slow < CoverSpeed && at.XY.Length < CoverReach && at.X > 0.02
                 && Vec2.Dot(Puck.Position.XY - net.GoalCentre, net.Facing) > 0.05 && k.Down > 0.5 && k.Recover == 0
                 && NearestOpponent(g, Puck.Position.XY) < CoverPressure && k.Sprawl < 8;

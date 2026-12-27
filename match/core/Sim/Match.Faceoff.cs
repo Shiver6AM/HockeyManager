@@ -220,7 +220,7 @@ namespace HockeyGM.Match.Sim
             d.Home.Timing = d.Timed(d.Home.SwungAt);
             d.Away.Timing = d.Timed(d.Away.SwungAt);
             var by = d.Home.Timing - d.Away.Timing + DrawState.Edge * DrawState.Beats(d.Home.Pick, d.Away.Pick)
-                + ((h.Setup.Skater?.Faceoffs ?? 50) - (a.Setup.Skater?.Faceoffs ?? 50)) / DrawState.RatingWorth + _rng.Range(-DrawState.Luck, DrawState.Luck);
+                + ((h.Ratings?.Faceoffs ?? 50) - (a.Ratings?.Faceoffs ?? 50)) / DrawState.RatingWorth + _rng.Range(-DrawState.Luck, DrawState.Luck);
             var homeWins = by >= 0 || Options.HomeWinsFaceoffs;
             if (by < 0 && homeWins) by = 0.5;
             var (win, lose) = homeWins ? (h, a) : (a, h);
@@ -278,6 +278,7 @@ namespace HockeyGM.Match.Sim
                 : pick == DrawMove.SweepRight ? _faceoffSpot + new Vec2(0, -5) - ahead * 1.8
                 : _faceoffSpot - ahead * 7;
             var to = _players.Where(p => p.OnIce && !p.IsGoalie && p.Side == win.Side && p != win).OrderBy(p => Vec2.Distance(p.Position, toward)).ThenBy(p => p.Index).FirstOrDefault();
+            to = DrawnTo(win) ?? to;
             if (to == null)
             {
                 Puck.ReleasedBy = -1;
