@@ -172,6 +172,8 @@ public sealed class PeopleTests
                 var men = Mates(league, team);
                 life.Nerve = 100;
                 Careers.Me(league).Injury = new Injury { Type = "Wrist", Severity = "moderate", DaysLeft = 12, SinceDay = 0 };
+                (life.Wants, life.Routine) = (new() { new CareerWant { Id = "terms", Text = "Stop before anybody tells you to", State = "open" } }, new() { "The green tie", "Left skate first", "Ring home at four" });
+                life.Names["tape"] = "Win it here";
                 c.Business = Talks.Of(league);
                 c.Business.Saved = 1_000_000;
                 c.Business.Bonus = new CareerBonus { Of = "goals", Need = 20, Pays = 500_000 };

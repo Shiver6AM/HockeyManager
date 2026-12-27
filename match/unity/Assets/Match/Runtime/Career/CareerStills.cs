@@ -120,7 +120,7 @@ namespace HockeyGM.Game.Pro
                 Staged(m, file);
                 return true;
             }
-            var scene = League.CareerScene();
+            var scene = League.CareerScene(m.Kind == "banner" ? m.Team : null);
             Do(scene, () => Staged(m, scene.Result));
             return true;
         }
@@ -145,7 +145,7 @@ namespace HockeyGM.Game.Pro
                 return;
             }
             var m = _coming.Dequeue();
-            if (m.Kind is "net" or "cup")
+            if (m.Kind is "net" or "cup" or "skate" or "banner")
             {
                 if (OnTheIce(m)) return;
                 NextStill();
@@ -399,8 +399,11 @@ namespace HockeyGM.Game.Pro
         /// <summary>The same television, two summers ago: every name there is, faster and faster, and then there are none left.</summary>
         private void DraftDay(VisualElement on, CareerPage d)
         {
-            const int last = 224;
-            const float From = 1.2f, Read = 8.5f;
+            var picked = d.Me.Draft != null;
+            var last = picked ? (int)d.Class[^1].Pick : 224;
+            // (Three names don't take as long to read out as sixty.)
+            const float From = 1.2f;
+            var Read = Mathf.Min(8.5f, 1.6f + d.Class.Count * 0.9f);
             var glow = Glow(on);
             var set = on.Box("tv");
             var head = set.Box("tv-head");
@@ -409,8 +412,8 @@ namespace HockeyGM.Game.Pro
             var list = set.Box("tv-list");
             var rows = d.Class.Select((x, i) =>
             {
-                var row = list.Box("tv-row");
-                row.Text($"{(d.Class.Count == 1 ? 1 : 1 + (int)Math.Round(i * (last - 1.0) / (d.Class.Count - 1)))}", "tv-kind");
+                var row = list.Box("tv-row" + (picked && i == d.Class.Count - 1 ? " his" : ""));
+                row.Text(Words.N(x.Pick), "tv-kind");
                 row.Text($"{x.Team} take {x.Name}", "tv-text");
                 row.Show(false);
                 return row;
@@ -423,14 +426,16 @@ namespace HockeyGM.Game.Pro
             {
                 Push(on, age, 1, 1.12f, 16);
                 var t = Mathf.Clamp01((age - From) / Read);
-                var at = age < From ? -1 : Mathf.Min(rows.Count - 1, (int)(Mathf.Pow(t, 2.1f) * rows.Count));
-                var done = age > From + Read + 0.7f;
+                // (The first ones are read out one at a time. After that it's a list.)
+                var pace = rows.Count < 8 ? t : Mathf.Pow(t, 2.1f);
+                var at = age < From ? -1 : Mathf.Min(rows.Count - 1, (int)(pace * rows.Count));
+                var done = !picked && age > From + Read + 0.7f;
                 // The newest is at the bottom, and seven of them fit.
                 for (var i = 0; i < rows.Count; i++) rows[i].Show(!done && i <= at && i > at - 7);
                 over.Show(done);
                 glow.style.opacity = (done ? 0.45f : 0.6f) + (done ? 0.05f : 0.25f) * Mathf.PerlinNoise(age * 2.3f, 0.4f);
-                round.text = done ? "" : $"Round {1 + Mathf.Max(0, at) * 7 / Mathf.Max(1, rows.Count)}";
-                clock.text = done ? "" : at < 0 ? "Any minute now" : $"{Mathf.Max(0, last - (int)(Mathf.Pow(t, 2.1f) * last))} still to come";
+                round.text = done ? "" : $"Round {1 + (int)(d.Class[Mathf.Max(0, at)].Pick - 1) / 32}";
+                clock.text = done ? "" : at < 0 ? "Any minute now" : picked && at == rows.Count - 1 ? "" : $"{Mathf.Max(0, 224 - (int)d.Class[at].Pick)} still to come";
             };
         }
 

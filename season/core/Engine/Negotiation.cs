@@ -145,6 +145,7 @@ namespace HockeyGM.Season
                 Add(coach >= 75 ? "Rates your coach for development" : coach <= 55 ? "Unsure about your coach" : "Neutral on your coach", (coach - 65) / 30 * 0.05);
             }
             if (league.History.Count > 0 && league.History[^1].Champion == team.Id) Add("Defending champions", 0.03 * (0.5 + x.Ambition));
+            if (league.Before != null && Succession.Feels(league, team, p) is { } feels) Add(feels.Why, feels.Effect); // (the manager was somebody he played with)
             foreach (var f in interest.Factors) interest.Utility += f.Effect;
             interest.Score = Js.Round(Math.Max(0, Math.Min(100, 50 + interest.Utility * 250)));
             interest.Label = interest.Score >= 75 ? "Very interested" : interest.Score >= 60 ? "Interested" : interest.Score >= 40 ? "Open" : interest.Score >= 25 ? "Lukewarm" : "Not interested";

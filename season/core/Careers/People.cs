@@ -49,10 +49,12 @@ namespace HockeyGM.Season
             {
                 if (life.Friends.Count >= Most) break;
                 if (life.Friends.Any(f => f.Id == p.Id)) continue;
+                Ending.Know(league, p.Id, "friend");
                 life.Friends.Add(new CareerFriend { Id = p.Id, Since = league.Season, Want = WantOf(league, team, p), Next = life.Day + 5 });
                 Careers.Tell(league, $"{p.LastName} is one of your people now. He has your back.");
             }
             if (life.Beside == null || !league.Players.Has(life.Beside)) FindBeside(league, team);
+            if (life.Beside is { } next) Ending.Know(league, next, "beside");
             if (life.Vote is { } vote && --vote.Days <= 0) Votes.Count(league, team);
         }
 

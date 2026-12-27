@@ -311,7 +311,7 @@ namespace HockeyGM.Season
             yield return Fuse("f-press", "The whole story", "scrum", false, _ => "{press} has a national column now, and a photograph with better hair.",
                 _ => Say(("{press}", "I've been offered a lot of money for a long piece about you. I said I'd ask you first. You were decent to me when I had eleven readers.")),
                 A("Tell it all", "Everybody will know you", c => So("It's nine thousand words, and your father buys sixty copies. People you've never met nod at you.", () => c.Regard("press", 24), () => c.Regard("gm", 8), () => c.Nerve(12), () => c.Room(-3)), lean: ("open", 16)),
-                A("\"Write about my father.\"", "", c => So("It's the best thing anybody's ever written about ice. He has it on the wall at the rink, where he can say he never reads it.", () => c.Nerve(28), () => c.Regard("press", 10)), lean: ("team", 8)),
+                A("\"Write about my father.\"", "", c => So("It's the best thing anybody's ever written about ice. He has it on the wall at the rink, where he can say he never reads it.", () => c.Nerve(28), () => c.Regard("press", 10)), lean: ("team", 8), when: c => c.C.Opening == "rink-rat"),
                 A("\"Not yet.\"", "", c => So("\"When?\" You both think about when. Neither of you says it.", () => c.Regard("press", 4), () => c.Rate("Endurance", 3, 20, "Not yet")), lean: ("open", -12)));
             yield return Fuse("f-lodger", "Somebody has to do the dishes", "home", true, _ => "{man}'s kitchen, which is bigger than your first flat. There's a nineteen-year-old at the sink.",
                 _ => Say(("{man}", "He's from the hotel by the highway. I told him it's a tradition. Is it a tradition?")),
