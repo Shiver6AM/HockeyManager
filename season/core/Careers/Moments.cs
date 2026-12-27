@@ -129,11 +129,11 @@ namespace HockeyGM.Season
 
             // ---- Somewhere to hang it ----
             if (camp && c.CampGames == 0 && d.Class.Count > 0)
-                yield return new Moment { Kind = "draft", Weight = 145, Key = "draft-day", Team = at, Title = "Two summers ago", Text = "Seven rounds. Your mother had bought a cake, and nobody knew what to write on it." };
+                yield return new Moment { Kind = "draft", Weight = 145, Key = "draft-day", Team = at, Title = c.Way == "top" ? "The end of June" : c.Way == "late" ? "Last summer" : "Two summers ago", Text = c.Way == "top" ? "A borrowed jacket. Your mother holding on to your sleeve, and not knowing that she was." : c.Way == "late" ? "By round four they'd started stacking the chairs. You were outside, looking at the bus times." : "Seven rounds. Your mother had bought a cake, and nobody knew what to write on it." };
             if (camp && c.CampGames == 0)
-                yield return new Moment { Kind = "sweater", Weight = 140, Key = "first-room", Team = at, Title = "The stall by the door", Text = $"{d.Mates.Count + 1} names at camp, and yours is the last one on the list. Somebody hung it up anyway." };
+                yield return new Moment { Kind = "sweater", Weight = 140, Key = "first-room", Team = at, Title = "The stall by the door", Text = c.Games.Count > 0 ? "They've moved it one along. It took a year." : c.Way == "top" ? "They've cleared the one next to it, for the cameras." : $"{d.Mates.Count + 1} names at camp, and yours is the last one on the list. Somebody hung it up anyway." };
             else if (d.Upstairs is { } up && seen.Team == up.Id)
-                yield return new Moment { Kind = "bus", Weight = 150, Team = at, Other = up.Id, Title = city, Text = $"You had a flight to {up.City}, once. This is the other way of getting about. There's a man asleep on your shoulder, and you don't know his name yet." };
+                yield return new Moment { Kind = "bus", Weight = 150, Team = at, Other = up.Id, Title = city, Text = c.Away?.Kind == "junior" ? $"The same road, the same driver, the same seat. {up.City} have a picture of you in a sweater that you've worn four times." : $"You had a flight to {up.City}, once. This is the other way of getting about. There's a man asleep on your shoulder, and you don't know his name yet." };
             else if (Elsewhere.Is(seen.Team) && Elsewhere.Parent(seen.Team) == at)
             {
                 if (d.Next == "game") yield return new Moment { Kind = "sweater", Weight = 150, Team = at, Other = seen.Team, Title = $"Back in {city}", Text = $"Number {Js.Text(d.Number)}. Somebody kept it for you, or nobody else asked." };

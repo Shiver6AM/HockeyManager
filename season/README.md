@@ -219,5 +219,16 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - A scene has a `Place`: "big" (the default), "farm" or "any". The match gets `game.venue: "small"`, and Unity builds `ArenaView`'s small building for it.
 - `core.tests/ElsewhereTests.cs`, and `CareerScreenTests.TheFarmHasAPageAndABuildingOfItsOwn`.
 
+**Pro career, stage 6, how it begins** (`core/Careers/Openings.cs`, scenes in `SceneBook.Openings.cs` and `SceneBook.Junior.cs`):
+
+- `Career.way` is how highly he was picked: undrafted (20, one year), late (19, round six, three years) or top (18, three years, a bad team). `Career.opening` is where he comes from.
+  They're separate, so there are twelve. The way decides how good he is and what the coach starts with; the place only moves what he's good at.
+- `Openings.Seen` is how each of them is watched: a high pick loses trust faster and gains it slower in his first year, a late one is hardly noticed for 15 games, and a name is believed slowly.
+- **`Tongue`** is how much an import understands (`Life.Facts["words"]`, of 100). Words he doesn't know yet are holes in what's said to him. A word, once known, stays known, names are
+  always heard, and nobody at home talks to him in English. What a scene tells him to do (its terms) never has holes.
+- A high pick is asked at the end of camp whether he'd rather go back to **junior**: `Elsewhere` with the kind "junior", where every player is made up, his team isn't good, and nobody can
+  call him up. The next autumn he's at camp again.
+- `core.tests/OpeningsTests.cs`, and `CareerScreenTests.AHighPickFromAbroadGoesBackToJunior`. The robot in `LifeTests` begins every way.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

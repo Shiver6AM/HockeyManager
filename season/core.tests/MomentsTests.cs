@@ -78,7 +78,7 @@ public sealed class MomentsTests
     public void ItBeginsWithTheSummerNobodyReadHisNameOut()
     {
         var d = Page();
-        (d.Career.Stage, d.Class) = ("camp", new() { ("Sam Reyes", "Portland") });
+        (d.Career.Stage, d.Class) = ("camp", new() { ("Sam Reyes", "Portland", 1) });
         var seen = new MomentsSeen();
         var kinds = new List<string>();
         while (Moments.Next(d, seen) is { } m)

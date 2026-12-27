@@ -53,7 +53,7 @@ public sealed class LifeTests : IDisposable
         var type = pos == "D" ? Careers.DefenseTypes[seed % 3] : Careers.ForwardTypes[seed % 7];
         var lived = new Lived { Seed = seed, Pos = pos, How = how };
         var rng = new Rng((uint)(seed * 31 + 7));
-        using var league = _saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Pos = pos, Archetype = type, Seed = 5000 + seed * 101 });
+        using var league = _saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Pos = pos, Archetype = type, Seed = 5000 + seed * 101, Way = Openings.Ways[(int)seed % 3].Id, Opening = Openings.Places[(int)seed % 4].Id });
         var years = 0;
         for (var i = 0; i < 400 * seasons; i++)
         {
@@ -118,7 +118,7 @@ public sealed class LifeTests : IDisposable
                 // (He looks after himself as anybody would.)
                 if (p.Voters.Count > 0)
                     foreach (var v in p.Voters.Where(v => v.Works != null && v.Said == null).Take(2)) if (p.Career.Life.Vote!.Talked.Keys().Count() < 3) await league.TalkRound(v.Man.Id, v.Works!);
-                var plan = p.Career.Life.Nerve < 35 || p.Me.TeamId != p.Team.Id ? "rest" : rng.Pick(new[] { "extra", "video", "mate", "rest" });
+                var plan = p.Career.Life.Nerve < 35 || p.Me.TeamId != p.Team.Id ? "rest" : rng.Pick(p.Room.Count > 0 ? new[] { "extra", "video", "mate", "rest" } : new[] { "extra", "video", "rest" });
                 await league.PlanEvenings(plan, plan == "mate" ? p.Room[0].Id : null);
                 await league.CareerOn(p.Voters.Count > 0 ? 1 : 10);
             }

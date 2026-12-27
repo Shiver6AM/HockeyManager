@@ -195,7 +195,7 @@ namespace HockeyGM.Game.Pro
             if (d.Season is { Gp: > 0 } now && !d.Before.Any(b => b.Season == d.Career.Games.LastOrDefault()?.Season)) rows.Add(("This season", Row(now)));
             if (d.Playoffs is { Gp: > 0 } spring) rows.Add(("Playoffs", Row(spring)));
             foreach (var s in d.Career.Spells ?? new List<CareerSpell>())
-                rows.Add(($"{Words.Season(s.Season)}, the farm{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
+                rows.Add(($"{Words.Season(s.Season)}, {(s.Kind == "junior" ? "junior" : "the farm")}{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
             if (rows.Count == 0) return;
             Head(into, "What you've done");
             Table(into, "", Heads, rows.AsEnumerable().Reverse().Take(6).ToList());

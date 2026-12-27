@@ -112,7 +112,7 @@ namespace HockeyGM.Game.Pro
             {
                 var none = list.Box("league-none");
                 none.Text("One player. His whole career.", "hero-city");
-                none.Text("Nobody drafted you, and a team has asked you to camp anyway. You play your own shifts and nobody else's. The coach remembers what you do with them.", "dim wrap");
+                none.Text("Drafted first, drafted last, or not at all. You play your own shifts and nobody else's. The coach remembers what you do with them.", "dim wrap");
             }
             foreach (var s in slots) Card(list, s, s == slots[0]);
             _foot.Press("Back", _back);
@@ -170,6 +170,20 @@ namespace HockeyGM.Game.Pro
                 LetterBoard.Beside(f, label);
                 return f;
             }
+            Label way = null!, place = null!;
+            string Told(IReadOnlyList<Beginning> of, string id) => of.First(b => b.Id == id).About;
+            list.Pick("How you got here", Openings.Ways.Select(w => w.Name).ToList(), Math.Max(0, Openings.Ways.ToList().FindIndex(w => w.Id == o.Way)), i =>
+            {
+                o.Way = Openings.Ways[i].Id;
+                way.text = Told(Openings.Ways, o.Way);
+            });
+            way = list.Text(Told(Openings.Ways, o.Way), "dim wrap note under-pick");
+            list.Pick("Where you come from", Openings.Places.Select(p => p.Name).ToList(), Math.Max(0, Openings.Places.ToList().FindIndex(p => p.Id == o.Opening)), i =>
+            {
+                o.Opening = Openings.Places[i].Id;
+                place.text = Told(Openings.Places, o.Opening);
+            });
+            place = list.Text(Told(Openings.Places, o.Opening), "dim wrap note under-pick");
             Field("First name", o.FirstName, v => o.FirstName = v);
             Field("Last name", o.LastName, v => o.LastName = v);
             VisualElement kinds = null!;

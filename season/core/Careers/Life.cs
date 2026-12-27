@@ -169,6 +169,7 @@ namespace HockeyGM.Season
         {
             var (c, life) = (league.Career!, Of(league));
             life.Day++;
+            Openings.AfterDay(life);
             life.Nerve = Tenth(life.Nerve + (70 - life.Nerve) * 0.011); // (days do something by themselves)
             // Whoever has gone isn't his business any more.
             var team = Careers.MyTeam(league);

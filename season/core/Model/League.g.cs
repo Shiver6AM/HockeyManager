@@ -330,8 +330,10 @@ namespace HockeyGM.Season
     public sealed partial class Career : JsObject
     {
         public string PlayerId = "";
-        /// <summary>How it began: 'rink-rat'.</summary>
+        /// <summary>Where he comes from: 'rink-rat', 'name', 'late-start' or 'import'.</summary>
         public string Opening = "";
+        /// <summary>How highly he was picked: 'undrafted' (or none), 'late' or 'top'.</summary>
+        public string? Way;
         /// <summary>The number on his back, wherever he plays.</summary>
         public double Number;
         /// <summary>How his games are played: the level, and minutes a period.</summary>
@@ -399,6 +401,7 @@ namespace HockeyGM.Season
                 {
                     case "playerId": o.PlayerId = r.String(); seen |= 1UL << 0; break;
                     case "opening": o.Opening = r.String(); seen |= 1UL << 1; break;
+                    case "way": if (r.Null()) r.Note("null"); else o.Way = r.String(); break;
                     case "number": o.Number = r.Number(); seen |= 1UL << 2; break;
                     case "level": o.Level = r.String(); seen |= 1UL << 3; break;
                     case "minutes": o.Minutes = r.Number(); seen |= 1UL << 4; break;
@@ -474,6 +477,7 @@ namespace HockeyGM.Season
             w.Key("trust"); w.Value(Trust);
             if (Ward != null) { w.Key("ward"); w.Value(Ward); }
             if (Watched != null) { w.Key("watched"); w.Value(Watched); }
+            if (Way != null) { w.Key("way"); w.Value(Way); }
             w.Key("wear"); w.Value(Wear);
             w.Key("xp"); w.Value(Xp);
             WriteKept(w);
@@ -484,7 +488,7 @@ namespace HockeyGM.Season
     /// <summary>A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered.</summary>
     public sealed partial class CareerAway : JsObject
     {
-        /// <summary>'farm'.</summary>
+        /// <summary>'farm' or 'junior'.</summary>
         public string Kind = "";
         public double Season;
         /// <summary>His team there, by the team it belongs to.</summary>

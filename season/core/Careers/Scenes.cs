@@ -184,7 +184,11 @@ namespace HockeyGM.Season
         /// <summary>What the coach asks for every night.</summary>
         public void Job(string kind, int games, string text) => Season.Life.Effect(League, "job", 1, games, text, key: kind);
         public void Learn(double percent, int games, string text) => Season.Life.Effect(League, "learn", percent, games, text);
-        public void Rate(string rating, double by, int games, string text, string? part = null) => Season.Life.Effect(League, "rating", by, games, text, part == null ? null : Who[part], rating);
+        public void Rate(string rating, double by, int games, string text, string? part = null)
+        {
+            if (!Enum.TryParse<SkaterRating>(rating, out _)) throw new ArgumentException($"Nobody has a {rating}");
+            Season.Life.Effect(League, "rating", by, games, text, part == null ? null : Who[part], rating);
+        }
         public void Trouble(string id, string name, string text, double at, double of, string? part = null) => Season.Life.Clock(League, id, name, text, at, of, part == null ? null : Who[part]);
         public void Wind(string id, double by) => Season.Life.Wind(Life, id, by);
         /// <summary>Another scene follows at once.</summary>
@@ -295,7 +299,7 @@ namespace HockeyGM.Season
         {
             if (league.Career?.Life?.Scene is not { } now || Find(now.Id) is not { } s) return null;
             var cast = CastOf(league, s.Id, now.Who, 0);
-            var page = new ScenePage { Id = s.Id, Title = s.Title, Kind = s.Kind, Where = Fill(cast, s.Where(cast)), Lines = s.Lines(cast).Select(l => (l.Who == null ? null : Fill(cast, l.Who), Fill(cast, l.Text))).ToList() };
+            var page = new ScenePage { Id = s.Id, Title = s.Title, Kind = s.Kind, Where = Fill(cast, s.Where(cast)), Lines = s.Lines(cast).Select(l => (l.Who == null ? null : Fill(cast, l.Who), Home(l.Who) ? Fill(cast, l.Text) : Tongue.Heard(cast.Life, Fill(cast, l.Text)))).ToList() };
             (page.From, page.Rang, page.Said, page.Advice) = (now.From, now.Rang == null ? null : Caller(league, now.Rang).Name, now.Said, (int?)now.Advice);
             if (s.Big && now.Rang == null)
                 foreach (var who in Callers(league, now)) page.Calls.Add((who, Caller(league, who).Name, Caller(league, who).What));
@@ -309,6 +313,9 @@ namespace HockeyGM.Season
             }
             return page;
         }
+
+        /// <summary>It's only seen, or it's somebody who talks to him as they do at home.</summary>
+        private static bool Home(string? who) => who == null || who == "Pavel" || who.StartsWith("Your ", StringComparison.Ordinal);
 
         /// <summary>"{mate}" is his last name, and "{points:8}" is in how many of eight games he'd have to score.</summary>
         internal static string Fill(Cast cast, string text)

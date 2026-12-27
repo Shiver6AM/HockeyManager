@@ -41,7 +41,7 @@ namespace HockeyGM.Season
         /// <summary>His team has won it this year, with him.</summary>
         public bool Champion;
         /// <summary>The men his age, the best first, with who has them: whose names were read out the summer his wasn't. Only at camp.</summary>
-        public List<(string Name, string Team)> Class = new List<(string, string)>();
+        public List<(string Name, string Team, double Pick)> Class = new List<(string, string, double)>();
         /// <summary>Today's game, if there is one, is in the playoffs.</summary>
         public bool PlayoffNight;
         /// <summary>Days to the trade deadline, or null when there's none ahead; and the last trades anywhere, the newest first.</summary>
@@ -129,6 +129,19 @@ namespace HockeyGM.Season
         /// <summary>His screen. Everything in it is a copy.</summary>
         public Task<CareerPage> MyCareer() => Read(league => Elsewhere.Within(league, () => PageOf(league)));
 
+        /// <summary>The draft he was in, as it was read out: everybody, if nobody ever got to him, or as far as him.</summary>
+        private static List<(string Name, string Team, double Pick)> DraftDay(League league)
+        {
+            var me = Careers.Me(league);
+            var (his, end) = (me.Draft?.Overall, me.Draft?.Overall - 1 ?? 224);
+            var men = league.Players.Values().Where(p => p.Id != me.Id && !string.IsNullOrEmpty(p.TeamId) && league.Teams.Has(p.TeamId!) && (p.BirthYear == me.BirthYear || his != null && p.BirthYear < me.BirthYear && p.BirthYear > me.BirthYear - 4))
+                .OrderByDescending(p => p.BirthYear).ThenByDescending(p => p.Hidden.Potential).ThenBy(p => p.Id, StringComparer.Ordinal)
+                .Take((int)Math.Min(end, his == null ? 60 : 45)).ToList();
+            var said = men.Select((p, i) => ($"{p.FirstName} {p.LastName}", league.Teams[p.TeamId!].City, men.Count == 1 ? 1 : 1 + Math.Round(i * (end - 1) / (men.Count - 1)))).ToList();
+            if (his is double n && said.Count > 0) said.Add(($"{me.FirstName} {me.LastName}", league.Teams[me.Draft!.TeamId].City, n));
+            return said;
+        }
+
         private CareerPage PageOf(League league)
         {
             var c = Copy(league.Career ?? throw No("This league has no career in it"), (x, w) => x.Write(w), HockeyGM.Season.Career.Read);
@@ -151,19 +164,17 @@ namespace HockeyGM.Season
             if (c.Away != null) page.Teams[team.Id] = page.Team;
             if (c.Away is { } away)
             {
-                page.Upstairs = new TeamInfo(league.Teams[away.Team]);
-                page.Label = away.Run != null ? $"{Elsewhere.Name}, {Elsewhere.Round(away.Run.Round)}" : Elsewhere.Name;
+                page.Upstairs = new TeamInfo(league.Teams[Careers.Me(league).TeamId is { Length: > 0 } his && !Elsewhere.Is(his) ? his : away.Team]);
+                page.Label = away.Run != null ? $"{Elsewhere.Name(away.Kind)}, {Elsewhere.Round(away.Run.Round)}" : Elsewhere.Name(away.Kind);
                 if (away.Run is { } run) page.Series = $"{Js.Text(run.Wins)}-{Js.Text(run.Losses)}";
                 (page.Season, page.Playoffs) = (Copy(away.Stats, (y, w) => y.Write(w), SkaterSeasonStats.Read), null);
                 page.UpSays = Elsewhere.Says(league);
-                page.Table = Elsewhere.Table(away).Select(x => (Elsewhere.Info(league, x.Team), x.Row)).ToList();
+                page.Table = Elsewhere.Table(away).Select(x => (Elsewhere.Info(league, $"{away.Kind}:{x.Team}"), x.Row)).ToList();
                 if (away.Table.TryGet(away.Team, out var won)) page.Record = $"{Js.Text(won.W)}-{Js.Text(won.L)}-{Js.Text(won.Otl)}";
             }
             page.Year = (int)league.Season;
             page.Champion = c.Away == null && league.Playoffs?.Champion == team.Id && me.TeamId == team.Id;
-            if (c.Stage == "camp" && c.Opening == "rink-rat")
-                page.Class = league.Players.Values().Where(p => p.Id != me.Id && p.BirthYear == me.BirthYear && !string.IsNullOrEmpty(p.TeamId)).OrderByDescending(p => p.Hidden.Potential).ThenBy(p => p.Id, StringComparer.Ordinal)
-                    .Take(60).Select(p => ($"{p.FirstName} {p.LastName}", league.Teams[p.TeamId!].City)).ToList();
+            if (c.Stage == "camp") page.Class = DraftDay(league);
             page.PlayoffNight = c.Stage != "camp" && !string.IsNullOrEmpty(Careers.Today(league)?.SeriesId);
             page.ToDeadline = Trades.DaysToDeadline(league);
             foreach (var x in Enumerable.Reverse(league.Transactions))

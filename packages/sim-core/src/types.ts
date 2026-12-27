@@ -600,8 +600,10 @@ export interface League {
 /** A pro career: everything about it that isn't the player himself, who is one of the league's. */
 export interface Career {
   playerId: PlayerId;
-  /** How it began: 'rink-rat'. */
+  /** Where he comes from: 'rink-rat', 'name', 'late-start' or 'import'. */
   opening: string;
+  /** How highly he was picked: 'undrafted' (or none), 'late' or 'top'. */
+  way?: string;
   /** The number on his back, wherever he plays. */
   number: number;
   /** How his games are played: the level, and minutes a period. */
@@ -662,7 +664,7 @@ export interface Career {
 
 /** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
 export interface CareerAway {
-  /** 'farm'. */
+  /** 'farm' or 'junior'. */
   kind: string;
   season: number;
   /** His team there, by the team it belongs to. */

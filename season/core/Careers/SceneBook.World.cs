@@ -273,7 +273,7 @@ namespace HockeyGM.Season
         {
             yield return new Scene
             {
-                Id = "father", Title = "He's booked a flight", Kind = "phone", Place = "any", Again = Year, Fits = c => c.Games.Count >= 6 && c.C.Trust < 70 ? 24 : 0,
+                Id = "father", Title = "He's booked a flight", Kind = "phone", Place = "any", Again = Year, Fits = c => From(c, "rink-rat", c.Games.Count >= 6 && c.C.Trust < 70 ? 24 : 0),
                 Where = _ => "Your father, from the rink at home. You can hear the machine going round behind him.",
                 Lines = _ => Say(("Your father", "Saturday. I've got Tommy doing the ice. It's a direct flight. Are you playing Saturday?")),
                 Answers = new[]

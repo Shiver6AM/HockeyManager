@@ -228,7 +228,7 @@ namespace HockeyGM.Game.Pro
             var on = _planning ?? life.Plan;
             foreach (var (id, name, text) in Life.Plans)
             {
-                if (id == "clock" && life.Clocks.Count == 0 || id == "home" && life.Facts.Or("home", 0) <= 0) continue;
+                if (id == "clock" && life.Clocks.Count == 0 || id == "mate" && d.Room.Count == 0 || id == "home" && life.Facts.Or("home", 0) <= 0) continue;
                 var b = c[0].Press("", () => Evenings(id), "scene-answer evening" + (id == on ? " on first" : ""));
                 b.name = "evening " + id;
                 var words = b.Box("scene-answer-words");
