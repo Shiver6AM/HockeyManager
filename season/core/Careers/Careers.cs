@@ -564,12 +564,14 @@ namespace HockeyGM.Season
             if (Ending.Summer(league)) return;
             Body.Summer(league);
             Talks.Step(league);
+            Wants.Look(league);
         }
 
         public static void Accept(League league, int offer)
         {
             Talks.Accept(league, offer);
             NewTeam(league);
+            Wants.Look(league);
         }
 
         /// <summary>Whatever happened to him over the summer, somebody has him at camp.</summary>

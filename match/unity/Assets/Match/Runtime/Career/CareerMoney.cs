@@ -77,6 +77,8 @@ namespace HockeyGM.Game.Pro
             if (o.Bonus != null) clauses.Add($"{Words.Money(o.Bonus.Pays)} more with {Words.N(o.Bonus.Need)} {o.Bonus.Of}");
             if (o.Keeps == true && told.Friend != null) clauses.Add($"{Words.Money(o.Cut ?? 0)} a year goes to keeping {told.Friend.LastName}");
             if (clauses.Count > 0) box.Text(string.Join("  ·  ", clauses), "deal-clauses");
+            foreach (var w in told.For) box.Text($"It says in your stall: “{w}”. This is how.", "deal-tape up");
+            foreach (var w in told.Against) box.Text($"It says in your stall: “{w}”. Not if you sign this.", "deal-tape down");
 
             var acts = box.Box("deal-acts");
             Button Act(string words, string what, string more = "")

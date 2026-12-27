@@ -124,6 +124,9 @@ public sealed class LifeTests : IDisposable
             else
             {
                 if (p.CanTell && p.Age >= 33 && rng.Chance(0.1)) await league.TellThem();
+                // (He wants things, and does what he did on good nights.)
+                if (p.CouldWant.Count > 0 && rng.Chance(0.4)) await league.WriteDown(rng.Pick(p.CouldWant).Id);
+                if (p.Career.Life.NextStep != null && rng.Chance(0.7)) await league.AddToRoutine();
                 // (Called something, he answers sooner or later, and learns what it has.)
                 if (p.Career.Calling == null && p.Career.Called is { Count: > 0 } called && rng.Chance(0.3)) await league.AnswerCalling(rng.Pick(called));
                 else if (p.Career.Calling is { } calling && p.CallingPoints > 0 && Callings.Kind(calling.Id).Skills.FirstOrDefault(s => !calling.Skills.Contains(s.Name)) is { } next) await league.LearnCalling(next.Name);

@@ -254,5 +254,14 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - `core.tests/EndingTests.cs` and `SuccessionTests.cs`; `ROBOT=12 ROBOT_YEARS=6 ROBOT_OLDER=11` with the robot in `LifeTests` sends old players to their ends.
 - **Unity**: `Runtime/Career/CareerOver.cs`; the last skate and his number going up are in `StageFilm.cs`. The film of it all is the best clip of every year (`ReelShelf` always keeps two of each).
 
+**Pro career, his stall** (`core/Careers/Wants.cs`, scenes in `SceneBook.Tape.cs`):
+
+- **Three things he wants** (`CareerLife.wants`): `Wants.Could` works out what his life has to offer (win it here, never play for them, captain before 25, one more year with somebody), the same all season.
+  `Wants.Look` settles them after each day and each step of the summer: one he gets is a skill point and nerve, one he can't have any more costs nerve, and so does taking one down. An offer says which of them
+  it would end (`OfferTold.Against`), and `Wants.Judge` settles the rest when he stops.
+- **The routine** (`CareerLife.routine`): after a good night there may be something he did before it (`nextStep`) to keep. Each step calms him before every game, and each may go wrong, more often on the road;
+  the longer the routine, the more that costs. It ends the run of *Creature of Habit* as well.
+- `core.tests/WantsTests.cs`. **Unity**: `Runtime/Career/CareerTape.cs`.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

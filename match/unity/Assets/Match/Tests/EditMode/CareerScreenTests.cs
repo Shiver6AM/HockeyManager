@@ -371,6 +371,25 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>He writes something up in his stall, sees it on his own page, and takes it down again with two presses.</summary>
+        [UnityTest]
+        public IEnumerator HeWritesUpWhatHeWants()
+        {
+            yield return Begun();
+            Press("want");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Life));
+            var want = Career.Data.CouldWant[0];
+            Press("want " + want.Id);
+            yield return Until(() => Find("drop " + want.Id) != null, "it to be up");
+            Career.Escape();
+            Assert.That(_ui.Root.Query(className: "tape").ToList().Count, Is.EqualTo(1));
+            Press("life");
+            Press("drop " + want.Id);
+            Assert.That(Wants.On(Career.Data.Career.Life).Count(), Is.EqualTo(1), "it asks once more");
+            Press("drop " + want.Id);
+            yield return Until(() => !Wants.On(Career.Data.Career.Life).Any(), "it to be down");
+        }
+
         /// <summary>He's called something: it takes two presses, for it's for good. Then he learns its first skill and makes a move of his own.</summary>
         [UnityTest]
         public IEnumerator HeAnswersACallingAndNamesHisMove()

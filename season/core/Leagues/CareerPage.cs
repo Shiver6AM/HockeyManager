@@ -80,6 +80,8 @@ namespace HockeyGM.Season
         public Player? Behind;
         /// <summary>What's waiting for an answer, when <see cref="Next"/> is "scene".</summary>
         public ScenePage? Scene;
+        /// <summary>What he could write up in his stall, if there's room.</summary>
+        public List<CareerWant> CouldWant = new List<CareerWant>();
         /// <summary>He could say that this season is his last, stop now, or become another kind of player: at what positions, and which.</summary>
         public bool CanTell, CanStop;
         public string[] Positions = Array.Empty<string>(), Types = Array.Empty<string>();
@@ -128,6 +130,8 @@ namespace HockeyGM.Season
     {
         /// <summary>Where it stops, as it stands, if whoever speaks for him tells him.</summary>
         public double? UpTo;
+        /// <summary>Which of the things he wants he couldn't have if he signed it, and which he would.</summary>
+        public List<string> Against = new List<string>(), For = new List<string>();
         /// <summary>How they take being asked again: 0 for not at all, up to 4.</summary>
         public double Patience;
         /// <summary>Whom he could keep by leaving some of it.</summary>
@@ -260,10 +264,16 @@ namespace HockeyGM.Season
                 page.CanHoldOut = Talks.CanHoldOut(league);
                 foreach (var o in c.Offers ?? new List<CareerOffer>()) if (o.Kind == "abroad") page.Teams[o.TeamId] = Elsewhere.Info(league, o.TeamId);
                 foreach (var o in c.Offers ?? new List<CareerOffer>())
-                    page.Offers.Add(new OfferTold { UpTo = Talks.Agent(c).Id == "friend" ? Talks.Limit(o) : null, Patience = o.Patience ?? 0, Friend = o.Friend != null && league.Players.TryGet(o.Friend, out var friend) ? Him(friend) : null });
+                    page.Offers.Add(new OfferTold { UpTo = Talks.Agent(c).Id == "friend" ? Talks.Limit(o) : null, Patience = o.Patience ?? 0, Against = Wants.Against(league, o.TeamId), For = Wants.For(league, o.TeamId), Friend = o.Friend != null && league.Players.TryGet(o.Friend, out var friend) ? Him(friend) : null });
             }
+            page.CouldWant = Wants.Could(league);
             (page.CanTell, page.CanStop) = (Ending.CanTell(league), Ending.CanStop(league));
-            if (Becoming.Can(league)) (page.Positions, page.Types) = Becoming.Choices(me);
+            if (Becoming.Can(league))
+            {
+                // (What he is already isn't something to become, unless he changes position with it.)
+                (page.Positions, page.Types) = Becoming.Choices(me);
+                page.Types = page.Types.Where(t => t != me.Archetype).ToArray();
+            }
             if (c.Ended != null)
             {
                 (page.Next, page.NextText) = ("over", "It's over");
@@ -402,6 +412,13 @@ namespace HockeyGM.Season
             if (league.Career == null) throw No("This league has no career in it");
             return Elsewhere.Within(league, () => Scenes.Answer(league, answer).Copy());
         });
+
+        /// <summary>Put something he wants up in his stall, or take it down.</summary>
+        public Task WriteDown(string want) => Change(league => Elsewhere.Within(league, () => Wants.Write(league, want)));
+        public Task TakeDown(string want) => Change(league => Wants.Drop(league, want));
+        /// <summary>What he did before the last good night, before every game from now on; or none of it any more.</summary>
+        public Task AddToRoutine() => Change(Routines.Add);
+        public Task ForgetRoutine() => Change(Routines.Forget);
 
         /// <summary>This season is his last, and everybody may know it.</summary>
         public Task TellThem() => Change(league => Ending.Tell(league));

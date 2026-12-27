@@ -54,8 +54,8 @@ namespace HockeyGM.Game.Pro
         /// <summary>In the summer: stop here, or be somebody else from now on.</summary>
         private void Summer(VisualElement into, CareerPage d)
         {
-            if (d.Types.Length > 0) into.Press("Become another kind of player", () => Go(Page.Turn), "solid quiet career-play").name = "turn";
-            if (d.CanStop) Sure(into, "That was the last one", "Press again, and it's over", "stop", () => Do(Stop(d.Next == "review")));
+            if (d.Types.Length > 0) into.Press("Become another kind of player", () => Go(Page.Turn), "solid quiet career-play spaced").name = "turn";
+            if (d.CanStop) Sure(into, "That was the last one", "Press again, and it's over", "stop", () => Do(Stop(d.Next == "review")), "solid quiet career-play spaced");
         }
 
         /// <summary>(Before the books are closed on the season there's one more step to it.)</summary>
@@ -132,6 +132,7 @@ namespace HockeyGM.Game.Pro
             c[0].Said("Goals and assists", $"{Words.N(end.G)} and {Words.N(end.A)}");
             c[0].Said("Points", Words.N(end.G + end.A));
             c[0].Said("The Cup", end.Cups == 0 ? "Never" : end.Cups == 1 ? "Once" : end.Cups == 2 ? "Twice" : $"{Words.N(end.Cups)} times", end.Cups > 0 ? "up" : "");
+            Taped(c[0], d);
             if (d.Spent.Count > 0)
             {
                 Head(c[0], "Where you were");

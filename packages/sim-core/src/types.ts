@@ -915,6 +915,22 @@ export interface CareerLife {
   beside?: PlayerId;
   /** Everybody who meant something, for good or bad: they're asked after at the end. */
   known?: CareerKnown[];
+  /** What he has written up in his stall that he wants, three at a time, and what came of the others. */
+  wants?: CareerWant[];
+  /** What he always does before a game, and what he did before the last good one. */
+  routine?: string[];
+  nextStep?: string;
+}
+
+/** Something he wants. */
+export interface CareerWant {
+  /** What it is and whom it's about: 'win:HAL', 'never:QUE', 'terms'. */
+  id: string;
+  text: string;
+  season: number;
+  state: 'open' | 'done' | 'gone' | 'dropped';
+  /** The season it was settled in. */
+  ended?: number;
 }
 
 /** Somebody he'll want to know about when it's over. */

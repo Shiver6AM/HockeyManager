@@ -259,10 +259,11 @@ namespace HockeyGM.Game.Pro
             Bones(c[0], d);
             Telling(c[0], d);
 
+            Tape(c[1], d);
             var rated = life.Effects.Where(e => e.By != 0).ToList();
             if (rated.Count > 0)
             {
-                Head(c[1], "What's on you now", true);
+                Head(c[1], "What's on you now");
                 foreach (var e in rated)
                 {
                     var row = c[1].Box("effect");

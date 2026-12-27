@@ -88,6 +88,7 @@ namespace HockeyGM.Season
             if (News.HallOfFameScore(league, record) >= News.HallOfFameThreshold) end.Hall = true;
             end.Raised = Rafters(league, seasons, end.Hall == true);
             end.Fates = Fates(league);
+            Wants.Judge(league, end);
             c.Ended = end;
             Talks.Over(league);
             (life.Scene, life.Vote, c.Resting) = (null, null, null);
