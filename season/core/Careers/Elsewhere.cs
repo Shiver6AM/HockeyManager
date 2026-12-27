@@ -490,6 +490,7 @@ namespace HockeyGM.Season
         {
             var c = league.Career!;
             if (c.Away is not { } a) return "";
+            if (a.Kind == "country" && a.Back == null && Stopped(league)) return "The whole league has stopped for it. Whoever isn't here is on a beach.";
             if (Cup(a.Kind)) return a.Back == null ? $"{league.Teams[Careers.Me(league).TeamId is { Length: > 0 } at && !Is(at) ? at : a.From!].City} are playing without you. You go back the morning after the last one." : "They're playing without you. You go back the morning after the last one.";
             if (a.Kind == "europe") return Done(a) ? "There's nothing left to play. In the summer the phone's allowed to ring." : "Nobody over there is watching. You signed for the year, and in the summer anybody can ring.";
             if (a.Kind == "junior") return a.Run != null ? "Nobody can call you before this is over, and nobody's asked you to hurry." : "They can't call you up from here. You play it out, and they watch, and then it's camp again.";

@@ -117,6 +117,27 @@ namespace HockeyGM.Season
         /// <summary>When they ring: the week before Christmas, or the middle of February.</summary>
         private const int Christmas = 76, February = 124, Rings = 5;
 
+        /// <summary>The first of the days the league stands still for the big one, and how many there are. (Whoever says yes on the last day they ring is back in time.)</summary>
+        internal const int Stops = February + 1, Still = 12;
+
+        /// <summary>It's a winter with the big one in it.</summary>
+        internal static bool BigWinter(League league) => (int)league.Season % 4 == 1;
+
+        /// <summary>The league has stopped: nobody plays until it's over.</summary>
+        internal static bool Stopped(League league) => league.Phase == "regular-season" && BigWinter(league) && league.Day >= Stops && league.Day < Stops + Still && league.Schedule.All(g => g.Day < Stops || g.Day >= Stops + Still);
+
+        /// <summary>
+        /// Every fourth winter the league stops for two weeks in February, and whatever was to be played from there on comes later. The calendar itself
+        /// is made as it always was: it's the same one as on the website, and there nobody stops for anything. Doing it twice changes nothing.
+        /// </summary>
+        internal static void Stop(League league)
+        {
+            if (league.Phase != "regular-season" || !BigWinter(league) || league.Day >= Stops) return;
+            if (league.Schedule.All(g => g.Day < Stops || g.Day >= Stops + Still)) return;
+            foreach (var g in league.Schedule)
+                if (g.Day >= Stops) g.Day += Still;
+        }
+
         /// <summary>They want him: "juniors", "country", or nothing.</summary>
         internal static string? Asked(League league)
         {
@@ -125,7 +146,7 @@ namespace HockeyGM.Season
             if (Life.Of(league).Facts.Or("asked", 0) == league.Season) return null;
             var (day, age, good) = (league.Day, Ratings.Age(me, league.Season), Ratings.Overall(me));
             if (day >= Christmas && day < Christmas + Rings && age <= 19) return good >= nation.Level - 3 ? "juniors" : null;
-            if (day < February || day >= February + Rings || (int)league.Season % 4 != 1 || c.Games.Count < 10) return null;
+            if (day < February || day >= February + Rings || !BigWinter(league) || c.Games.Count < 10) return null;
             var group = Ratings.Group(me);
             var ahead = league.Players.Values().Count(p => p.Id != me.Id && p.Nationality == me.Nationality && !string.IsNullOrEmpty(p.TeamId) && p.DraftClass == null && p.Injury == null && !Extra(p.Id) && Ratings.Group(p) == group && Ratings.Overall(p) > good);
             // (Whoever said no once is asked again only if they can't do without him.)

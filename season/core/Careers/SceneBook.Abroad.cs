@@ -62,7 +62,7 @@ namespace HockeyGM.Season
                 {
                     A("\"I'm going.\"", "Two weeks. You'll be tired in March, and he won't forget it either", c => So("\"Then win it,\" he says. He puts the paper in a drawer, carefully, and you see there are others in there.", () => Told(c), () => c.Regard("gm", -10), () => c.Regard("press", 8), () => c.Nerve(12), () => Elsewhere.ForCountry(c.League, "country")), lean: ("team", -4)),
                     A("\"Rest me one night when I'm back, and I'll go.\"", "It costs something to ask. He minds it less", c => So("He looks at the ceiling and does a sum. \"One,\" he says.", () => Told(c), () => c.Nerve(6), () => Elsewhere.ForCountry(c.League, "country"), () => c.Fact("one-rest", 1)), nerve: 10),
-                    A("\"I'll stay.\"", "They mightn't ask again. Your own people won't understand it", c => So("He shakes your hand, which he never does. At home somebody has written something about you on the side of a bridge.", () => Told(c), () => c.Regard("gm", 22), () => c.Trust(8), () => c.Regard("press", -12), () => c.Regard("family", -6), () => c.Nerve(-10), () => c.Fact("bridge", 1)), lean: ("team", 10)),
+                    A("\"I'll stay.\"", "They mightn't ask again, and your own people won't understand it. You get twelve days off", c => So("He shakes your hand, which he never does. At home somebody has written something about you on the side of a bridge.", () => Told(c), () => c.Regard("gm", 22), () => c.Trust(8), () => c.Regard("press", -12), () => c.Regard("family", -6), () => c.Nerve(-10), () => c.Rate("Endurance", 5, 16, "Twelve days off"), () => c.Fact("bridge", 1)), lean: ("team", 10)),
                 },
             };
             yield return new Scene
@@ -87,6 +87,19 @@ namespace HockeyGM.Season
                     A("Sing", "Badly", c => So("Very badly. The man beside you starts laughing and can't stop, and it goes all the way down the line. You've never been so loose in your life.", () => c.Nerve(14), () => c.Rate("Shooting", 4, 2, "Badly sung")), lean: ("open", 10)),
                     A("Find somebody up there to play it for", "", c => So("It takes the whole anthem to find them. Section nine. They aren't looking at the flag either.", () => c.Nerve(8), () => c.Regard("family", 8), () => c.Rate("Endurance", 5, 2, "Section nine"))),
                     A("Watch the other line", "You can tell who's frightened", c => So("Number six. He's looking at his own skates. You go at him from the first shift, and by the second period he isn't on the ice any more.", () => c.Rate("OffIQ", 5, 2, "Number six"), () => c.Nerve(-2)), lean: ("hot", 8)),
+                },
+            };
+
+            yield return new Scene
+            {
+                Id = "still-days", Title = "Twelve days", Kind = "home", Again = 100, Fits = c => Elsewhere.Stopped(c.League) && c.Fact("asked") != c.League.Season ? 130 : 0,
+                Where = _ => "The league has stopped. Everybody good enough is on the other side of the world, playing for a flag, and you're in a supermarket on a Tuesday.",
+                Lines = _ => Say(("{home}", "You've been standing in front of the yoghurt for ten minutes. You don't know what to do when nobody tells you where to be. What did you do before?")),
+                Answers = new[]
+                {
+                    A("Go somewhere warm", "Your legs come back. Your hands take a few days", c => So("There's a man on the beach with your team's cap on. He tells you what's wrong with your power play, and buys you a coconut. He isn't wrong.", () => c.Nerve(16), () => c.Regard("family", 8), () => c.Rate("Endurance", 6, 18, "Somewhere warm"), () => c.Rate("Handling", -3, 4, "Somewhere warm")), lean: ("open", 6)),
+                    A("Skate every morning, by yourself", "You'll be ahead of everybody. You won't have had a rest", c => So("The man who drives the machine leaves the lights on for you. By the second week he's put a chair where he wants you to shoot from. He's right about that, too.", () => c.Rate("Shooting", 4, 18, "The chair"), () => c.Rate("Handling", 3, 18, "The chair"), () => c.Learn(12, 16, "Every morning, by yourself"), () => c.Nerve(-4)), lean: ("team", 6)),
+                    A("Watch all of it, at night, and write down what they do", "You meet every one of them again in March", c => So("It's on at four in the morning. You fill a notebook. When the league starts again you know what half of them do when they're tired, because you've seen them tired.", () => c.Rate("DefIQ", 5, 18, "The notebook"), () => c.Rate("OffIQ", 4, 18, "The notebook"), () => c.Rate("Endurance", -2, 5, "The notebook"), () => c.Regard("family", -4)), lean: ("open", -6)),
                 },
             };
 

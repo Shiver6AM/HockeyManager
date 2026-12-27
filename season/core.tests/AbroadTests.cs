@@ -150,13 +150,13 @@ public sealed class AbroadTests : IDisposable
     {
         var league = LeagueMaker.Create(new NewLeague { Seed = 14, Start = "season" });
         LeagueYear.Ensure(league);
+        while ((int)league.Season % 4 != 1) league.Season++;
         Careers.Begin(league, new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 14, TeamId = "HAL", Opening = "import" });
         var (c, me) = (league.Career!, Careers.Me(league));
         c.Stage = "season";
         for (var i = 0; i < 12; i++) c.Games.Add(new CareerGame { Season = league.Season, Day = i, Opponent = "BOS", Score = "W 2-1", How = "simmed" });
         foreach (var k in Enum.GetValues<SkaterRating>()) me.Skater![k] = 84;
-        league.Day = 125;
-        while ((int)league.Season % 4 != 1) league.Season++;
+        league.Day = 128; // (the last day they ring)
         Assert.Equal("country", Elsewhere.Asked(league));
         Life.Of(league).Promises.Add(new CareerPromise { To = "coach", Kind = "back", Games = 3, Need = 2, Text = "x" });
         Elsewhere.ForCountry(league, "country");
@@ -174,20 +174,92 @@ public sealed class AbroadTests : IDisposable
         Assert.Equal((true, "HAL"), (me.Farm == true, me.TeamId));
         for (var i = 0; i < 12 && c.Away != null; i++)
         {
+            // (He misses nothing at home: nobody's playing.)
+            Assert.True(Elsewhere.Stopped(league));
+            Assert.Contains("stopped", Elsewhere.Says(league));
             league.Day++;
             Elsewhere.AfterDay(league);
         }
         Assert.Null(c.Away);
+        Assert.InRange(league.Day, 130, Elsewhere.Stops + Elsewhere.Still);
         Assert.Single(c.Life!.Promises);
         Assert.NotEqual(true, me.Farm);
         Assert.InRange(c.Life.Facts["medal"], 1, 5);
     }
 
+    /// <summary>The league stops for it, in a career, in the winters it's played; and everybody still plays 82, in the same order.</summary>
+    [Fact]
+    public void TheLeagueStops()
+    {
+        foreach (var big in new[] { true, false })
+        {
+            var league = LeagueMaker.Create(new NewLeague { Seed = 16, Start = "season" });
+            LeagueYear.Ensure(league);
+            while ((int)league.Season % 4 == 1 != big) league.Season++;
+            var before = league.Schedule.Select(g => (g.Id, g.Day)).ToList();
+            var last = GameDay.LastDay(league);
+            Careers.Begin(league, new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 16, TeamId = "HAL" });
+            Elsewhere.Stop(league);
+            Elsewhere.Stop(league); // (once is enough)
+            Assert.Equal(before.Select(b => (b.Id, b.Day + (big && b.Day >= Elsewhere.Stops ? Elsewhere.Still : 0))), league.Schedule.Select(g => (g.Id, g.Day)));
+            Assert.Equal(last + (big ? Elsewhere.Still : 0), GameDay.LastDay(league));
+            Assert.All(league.Teams.Keys(), t => Assert.Equal(82, league.Schedule.Count(g => g.Home == t || g.Away == t)));
+            Assert.Equal(big, Calendar.Ahead(league).Any(d => d.What.Contains("world tournament")));
+            league.Day = Elsewhere.Stops;
+            Assert.Equal(big, Elsewhere.Stopped(league));
+            // (Too late to move anything now.)
+            Elsewhere.Stop(league);
+            Assert.Equal(last + (big ? Elsewhere.Still : 0), GameDay.LastDay(league));
+        }
+        // Nobody else's league does.
+        var other = LeagueMaker.Create(new NewLeague { Seed = 16, Start = "season" });
+        LeagueYear.Ensure(other);
+        while ((int)other.Season % 4 != 1) other.Season++;
+        Assert.DoesNotContain(Calendar.Ahead(other), d => d.What.Contains("world tournament"));
+        Assert.Contains(other.Schedule, g => g.Day == Elsewhere.Stops);
+    }
+
+    /// <summary>Whoever isn't asked has twelve days, and the days go by until the league plays again.</summary>
+    [Fact]
+    public async Task TwelveDaysOff()
+    {
+        using var league = new SaveFolder(_dir).Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 17 });
+        await league.Change(l =>
+        {
+            // (The winter it's played, straight away.)
+            while ((int)l.Season % 4 != 1) l.Season++;
+            Elsewhere.Stop(l);
+            return true;
+        });
+        var (saw, on) = (new List<(string Scene, double Day)>(), new HashSet<double>());
+        async Task Look()
+        {
+            await league.Read(l =>
+            {
+                if ((int)l.Season % 4 == 1) on.UnionWith(l.Schedule.Where(g => g.Result != null).Select(g => g.Day));
+                if (l.Career!.Life?.Scene is { } s && s.Id == "still-days") saw.Add((s.Id, l.Day));
+                return true;
+            });
+        }
+        var done = false;
+        while (!done)
+        {
+            await Until(league, p => p.Next == "scene" && p.Scene!.Title == "Twelve days" || p.Year % 4 == 1 && p.Career.Games.Any(g => g.Season == p.Year && g.How != "camp" && g.Day >= Elsewhere.Stops));
+            await Look();
+            done = saw.Count == 0 || saw.Count == 1 && on.Any(d => d >= Elsewhere.Stops);
+            if (!done) await league.AnswerScene(0);
+            if (!done) await Until(league, p => p.Career.Games.Any(g => g.Season == p.Year && g.How != "camp" && g.Day >= Elsewhere.Stops));
+        }
+        Assert.InRange(Assert.Single(saw).Day, Elsewhere.Stops, Elsewhere.Stops + 3);
+        Assert.Contains(on, d => d >= 120 && d < Elsewhere.Stops);
+        Assert.DoesNotContain(on, d => d >= Elsewhere.Stops && d < Elsewhere.Stops + Elsewhere.Still);
+    }
+
     [Fact]
     public void EveryAnswerThereCanBeGiven()
     {
-        var places = new Dictionary<string, string> { ["jw"] = "juniors", ["co"] = "country", ["e-"] = "europe", ["fa"] = "farm", ["f-"] = "europe" };
-        foreach (var id in new[] { "jw-call", "jw-room", "jw-night", "f-soup", "co-call", "co-room", "co-anthem", "farm-abroad", "e-first", "e-market", "e-old", "e-songs", "e-scout", "f-market" })
+        var places = new Dictionary<string, string> { ["jw"] = "juniors", ["co"] = "country", ["e-"] = "europe", ["fa"] = "farm", ["f-"] = "europe", ["st"] = "" };
+        foreach (var id in new[] { "jw-call", "jw-room", "jw-night", "f-soup", "co-call", "co-room", "co-anthem", "still-days", "farm-abroad", "e-first", "e-market", "e-old", "e-songs", "e-scout", "f-market" })
             for (var k = 0; k < Scenes.Find(id)!.Answers.Length; k++)
             {
                 var league = LeagueMaker.Create(new NewLeague { Seed = 15, Start = "season" });
