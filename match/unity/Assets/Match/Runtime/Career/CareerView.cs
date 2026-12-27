@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling, Reel }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -126,8 +126,10 @@ namespace HockeyGM.Game.Pro
             if (_justPlayed && Data.Career.Games.Count > 0) (On, _about) = (Page.Report, 0);
             else if (_after != null) On = Page.Scene;
             else if (Resting) On = First;
+            var played = _justPlayed;
             _justPlayed = false;
             Draw();
+            if (played) ShowBig();
         }
 
         private void Busy(bool busy)
@@ -167,11 +169,14 @@ namespace HockeyGM.Game.Pro
         }
 
         /// <summary>His match is over: into the league it goes, and what the coach saw comes back.</summary>
-        internal Task Book(string result, string watched)
+        /// <param name="cut">Its clips, given how many goals he had before it.</param>
+        internal Task Book(string result, string watched, Func<double, List<HockeyGM.Match.Career.Clip>>? cut = null)
         {
+            var clips = cut?.Invoke(GoalsBefore);
             var booked = League.BookCareerGame(result, watched);
             _justPlayed = true;
             Do(booked);
+            if (clips != null) Do(PutAway(clips, booked));
             return booked;
         }
 
@@ -367,6 +372,7 @@ namespace HockeyGM.Game.Pro
                 case Page.People: DrawPeople(d); break;
                 case Page.Vote: DrawVote(d); break;
                 case Page.Calling: DrawCalling(d); break;
+                case Page.Reel: DrawReel(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

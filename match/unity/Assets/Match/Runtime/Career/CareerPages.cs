@@ -60,6 +60,7 @@ namespace HockeyGM.Game.Pro
             Numbers(c[1], d);
             Lately(c[1], d);
             Story(c[1], d, 4);
+            ReelIn(c[1]);
         }
 
         private void Who(VisualElement into, CareerPage d)
@@ -262,6 +263,8 @@ namespace HockeyGM.Game.Pro
                 c[0].Said("What he thinks of you", Math.Abs(by) < 0.5 ? "About the same" : by >= 3 ? "Much better" : by > 0 ? "Better" : by <= -3 ? "Much worse" : "Worse", by >= 0.5 ? "up" : by <= -0.5 ? "down" : "");
                 Bar(c[0], g.After / 100, OfTrust(g.After));
             }
+            var mine = c[1].Box("");
+            ReelOf(mine, c[0], g);
             var next = _about == 0;
             var on = c[0].Press(next ? "On" : "Back", Home, "solid tall first career-play");
             on.name = "on";
@@ -310,6 +313,7 @@ namespace HockeyGM.Game.Pro
                 if (asked.Count > 0) c[0].Said("Did what the coach asked", $"{asked.Count(g => g.Done == true)} of {asked.Count}");
             }
             Coach(c[0], d);
+            ReelOfTheYear(c[0], d);
             c[0].Press("Into the summer", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
             Growth(c[1], d);
             Numbers(c[1], d);

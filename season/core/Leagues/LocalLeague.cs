@@ -58,6 +58,8 @@ namespace HockeyGM.Season
 
         /// <summary>Which save it is (see <see cref="SaveFolder"/>).</summary>
         public string Id { get; }
+        /// <summary>Where its save is, and whatever else is kept beside it.</summary>
+        public string Folder => _folder;
         public string Name { get; private set; }
         public AdvanceProgress? Progress => _progress;
         /// <summary>Why the last save failed, for as long as it hasn't worked since: a full disk, say. Nothing is lost while the game stays open.</summary>

@@ -28,13 +28,15 @@ namespace HockeyGM.Game
     /// the menu (an AI game plays behind it), a live game or practice, or a replay. What you read and press on
     /// screen is <see cref="GameUi"/>'s; this runs without it.
     /// </summary>
-    public sealed class MatchApp : MonoBehaviour
+    public sealed partial class MatchApp : MonoBehaviour
     {
         public enum Mode
         {
             Menu,
             Live,
             Replay,
+            /// <summary>Clips from a career's own games.</summary>
+            Film,
         }
 
         [Tooltip("A MatchSetup JSON file; empty uses match/fixtures/game-243.setup.json.")]
@@ -395,6 +397,7 @@ namespace HockeyGM.Game
             StartLeague(setup, game);
             var id = (setup.People ?? new List<Person>()).Select(p => p.PlayerId).FirstOrDefault(p => p != null) ?? throw new InvalidOperationException("Whose career is it?");
             (_him, Career) = (Match!.IndexOf(id), new Watcher(Match, id, star));
+            Cutting = new Reel(Match, Career, id, _replay.Tape);
             _person = new PersonControl(_ai, You, id);
         }
 
@@ -631,6 +634,8 @@ namespace HockeyGM.Game
             }
             _view = null;
             Match = null;
+            CloseFilm();
+            Cutting = null;
             _replay.Clear();
             (_goalTick, _opening) = (-1, 0);
             Booth?.Cut();
@@ -684,6 +689,12 @@ namespace HockeyGM.Game
                 _reader.Puck = Seen is { } seen && (seen.Phase == MatchPhase.Faceoff || (Controlled >= 0 && seen.Puck.Carrier == Controlled));
                 _reader.Receiving = _person.Receiving;
                 _reader.Sample(_camera);
+            }
+            if (Current == Mode.Film)
+            {
+                FilmUpdate(Time.deltaTime);
+                Sounds(Time.deltaTime);
+                return;
             }
             var alpha = 1f;
             var moving = Current == Mode.Replay ? !_paused : !PeriodOver && (Online == null || Online.Match.Halt == Halt.None);
@@ -829,11 +840,12 @@ namespace HockeyGM.Game
         /// <summary>The mix: full in a game, low behind the menu and while a screen is up.</summary>
         private void Sounds(float dt)
         {
-            _arena?.Cheer((float)_cues.Cheer, dt);
+            var cheer = Current == Mode.Film ? _filmCheer : _cues.Cheer;
+            _arena?.Cheer((float)cheer, dt);
             if (_view != null) ArenaView.Watch(_view.Puck.position);
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
-            Booth.Tick(_cues.Buzz, _cues.Cheer, dt);
+            Booth.Tick(_cues.Buzz, cheer, dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>
@@ -985,6 +997,7 @@ namespace HockeyGM.Game
             _recorder?.WriteTick(input, m.StateHash());
             _curr.Capture(m);
             _replay.Keep(_curr);
+            Cutting?.Look(m);
             if (m.GoalEvents.Count > goals) (_goalTick, _afterGoal) = (m.Tick, 0);
             Listen(m);
         }

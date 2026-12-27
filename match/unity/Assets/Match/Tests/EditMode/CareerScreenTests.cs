@@ -104,11 +104,24 @@ namespace HockeyGM.Game.Tests
                 yield return null;
             }
             Assert.That(_app.Match.IsOver, "the game ends");
+            var cut = _app.Cutting;
             yield return Until(() => Find("What the coach saw") != null, "the final score");
             Press("What the coach saw");
             yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Career.On == CareerView.Page.Report, "the report");
             var g = Career.Data.Career.Games.Single();
             Assert.That((g.How, g.Xp > 0, g.Learned?.Count > 0), Is.EqualTo(("camp", true, true)));
+            // What was cut from it is beside the save, and in the report.
+            var kept = new HockeyGM.Match.Career.ReelShelf(Career.League.Folder).List();
+            Assert.That(kept.Count, Is.EqualTo(cut.Clips.Count));
+            Assert.That(Find("clips") != null, Is.EqualTo(kept.Any(c => !HockeyGM.Match.Career.Reel.IsTheCoachs(c.Info.Kind))));
+            Assert.That(Find("coach's clips") != null, Is.EqualTo(kept.Any(c => HockeyGM.Match.Career.Reel.IsTheCoachs(c.Info.Kind))));
+            if (kept.Count > 0)
+            {
+                Press(Find("clips") != null ? "clips" : "coach's clips");
+                Assert.That((_app.Current, _ui.Screens.Open), Is.EqualTo((MatchApp.Mode.Film, Screens.Page.None)));
+                _ui.Screens.Escape();
+                yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Career.On == CareerView.Page.Report && Find("on") != null, "back at the report");
+            }
             Press("on");
             yield return Until(() => Career.On == CareerView.Page.Home && Find("play") != null, "the next game");
         }

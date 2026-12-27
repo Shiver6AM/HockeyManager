@@ -395,6 +395,9 @@ namespace HockeyGM.Game
             }
             switch (Open)
             {
+                case Page.None when _app.Current == MatchApp.Mode.Film:
+                    _app.EndFilm();
+                    break;
                 case Page.None:
                     Go(Page.Pause);
                     break;
@@ -619,7 +622,7 @@ namespace HockeyGM.Game
         public void EnterCareer(LocalLeague league)
         {
             _league = league;
-            Career = new CareerView(league, ExitCareer, PlayHis);
+            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
@@ -631,6 +634,19 @@ namespace HockeyGM.Game
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Careers);
+        }
+
+        /// <summary>Clips from his own games, and then back to the page he was on.</summary>
+        private void ShowFilm(IReadOnlyList<string> clips)
+        {
+            _app.StartFilm(clips, () =>
+            {
+                _app.StartDemo();
+                _back.Clear();
+                _back.Push(Page.Main);
+                Draw(Page.Career);
+            });
+            Close();
         }
 
         /// <summary>A career's next game, on the ice: only his own shifts are his to play.</summary>
@@ -730,7 +746,7 @@ namespace HockeyGM.Game
         /// <summary>The game just played goes into the league that's open.</summary>
         public void Book(MatchResult result)
         {
-            if (_app.Career is { } his && Career != null) _booking = Career.Book(ContractJson.Write(result), his.Write());
+            if (_app.Career is { } his && Career != null) _booking = Career.Book(ContractJson.Write(result), his.Write(), _app.Cutting is { } reel && _app.Match is { } over ? goals => reel.Finish(over, goals) : null);
             else if (_league != null) _booking = _app.League?.Watched == true ? _league.BookWatched(ContractJson.Write(result)) : _league.BookOwnGame(ContractJson.Write(result));
         }
 
