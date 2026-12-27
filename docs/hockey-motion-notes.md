@@ -45,6 +45,8 @@ bend (`Own`), and his strides wander a little.
 What had jumped: the heel, lifted afresh every frame where an ankle goes no further (`_heel` rises and settles now); an elbow that could swing right round in one
 frame (`Arm.SweepSpeed`; shots are free of it); and a top hand that liked a place over his skates while he was leaning a foot inside them.
 
+**Getting going backward** he sits down into it and cuts wide, then comes up as he reaches his speed: `_drive` goes by the way he's moving, not the way he faces.
+
 ### Edges, frame by frame (stage 15.19)
 
 Read off video from the front, the side and behind; angles are by eye.

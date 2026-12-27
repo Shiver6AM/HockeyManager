@@ -39,6 +39,7 @@ namespace HockeyGM.Game.Tests
                 case "puck": (v.z, i.Carrying, i.Blade) = (7, true, new Vector3(-0.42f, 0, 1.12f)); break;
                 case "crossing over": (push, i.Spin) = (new Vector3(6.5f, 0, 1), 6.5f / 6 * Mathf.Rad2Deg); break;
                 case "backward": (v.z, push.z) = (-4, -1.5f); break;
+                case "getting going backward": (v.z, push.z) = (-3, -4); break;
                 case "stopping": // hard, turned side on to the way he's still going
                     v = new Vector3(0, 0, Mathf.Max(0.3f, 8 - 11 * Mathf.Max(0, t)));
                     if (t > 0) (v, push) = (Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * v, Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * new Vector3(0, 0, v.z > 0.31f ? -11 : 0));
@@ -91,7 +92,7 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
-        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "from a stop", "stopping", "turning round")] string what)
+        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "getting going backward", "from a stop", "stopping", "turning round")] string what)
         {
             var (most, where) = Jolt(Skate(what, 3, "Coleford7"));
             Assert.That(most, Is.LessThan(3.6f), where);
@@ -121,6 +122,7 @@ namespace HockeyGM.Game.Tests
             var match = new HockeyGM.Match.Sim.Match(ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json"))));
             var p = match.Players.First(q => !q.IsGoalie && q.Hand == 1);
             (p.Position, p.Velocity, p.Facing, p.Energy) = (new Vec2(-24, 0), Vec2.Zero, 0, 100);
+            p.Blade = Stick.Target(p);
             var root = new GameObject("Course").transform;
             try
             {
@@ -174,6 +176,15 @@ namespace HockeyGM.Game.Tests
             float Swing(List<Moment> a) => a.Max(m => m.Of(Bone.HandL).z) - a.Min(m => m.Of(Bone.HandL).z);
             Assert.That(Swing(Skate("all out", 3)), Is.InRange(0.45f, 0.80f));
             Assert.That(Swing(Skate("easy", 4)), Is.InRange(0.18f, 0.45f));
+        }
+
+        [Test]
+        public void BackwardHeSitsDownToGetGoingAndComesUpAgain()
+        {
+            List<Moment> easy = Skate("backward", 3), hard = Skate("getting going backward", 3);
+            Assert.That(easy.Average(m => m.Of(Bone.Hips).y) - hard.Average(m => m.Of(Bone.Hips).y), Is.GreaterThan(0.04f), "lower, pushing");
+            float Wide(List<Moment> a) => a.Max(m => m.Of(Bone.FootR).x) - a.Min(m => m.Of(Bone.FootL).x);
+            Assert.That(Wide(hard), Is.GreaterThan(Wide(easy) + 0.05f), "and he cuts wider");
         }
 
         [Test]

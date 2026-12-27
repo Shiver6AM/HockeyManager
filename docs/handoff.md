@@ -91,6 +91,10 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 
 - Stops, cuts, weaving and pivots: skates and hands no longer jump from one frame to the next, and his top hand stays on the stick when he leans hard with the puck ("Joins" in `docs/hockey-motion-notes.md`).
 
+## Since playtest-27
+
+- Speeding up backward he sits low and pushes wide C-cuts, then rises at speed; before, he stood nearly upright throughout.
+
 ## Still to do
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.

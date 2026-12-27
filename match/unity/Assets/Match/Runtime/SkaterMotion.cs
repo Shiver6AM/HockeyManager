@@ -410,7 +410,8 @@ namespace HockeyGM.Game
             var sideways = Vector3.Dot(_push, new Vector3(ahead.z, 0, -ahead.x));
             var turning = Smooth(2.5f, 7f, Mathf.Abs(sideways)) * Smooth(1.5f, 3.5f, speed);
             _cross = Flow(2, _cross, skating && !backward && !_goalie ? turning * Mathf.Sign(sideways) : 0, 0.13f, dt);
-            _drive = Flow(3, _drive, Mathf.Clamp01(Vector3.Dot(_push, ahead) / 5f), 0.12f, dt);
+            // (Backward it's the way he's going that counts, not the way he's facing, and he gets there with less.)
+            _drive = Flow(3, _drive, Mathf.Clamp01(backward ? Vector3.Dot(_push, way) / 4f : Vector3.Dot(_push, ahead) / 5f), 0.12f, dt);
             // Players stand up whenever they can: knees soft, back nearly straight. They only get down to it to skate hard,
             // turn, stop, or play the puck or a man.
             _sprint = Flow(4, _sprint, i.Hustle && skating && !backward && !_goalie ? 1 : 0, 0.20f, dt);
@@ -421,7 +422,7 @@ namespace HockeyGM.Game
             Shoot(i, dt);
             // Most skating is done fairly upright. It's digging in to get up to speed that takes him right down.
             _digging = Smooth(0.45f, 0.95f, _drive);
-            var work = Mathf.Max(_digging * _stride * Mathf.Lerp(0.45f, 1, _sprint) * Mathf.Lerp(1, 0.6f, Smooth(4, 8, speed)), 0.30f * _sprint);
+            var work = Mathf.Max(_digging * _stride * Mathf.Lerp(0.45f, 1, Mathf.Max(_sprint, 0.6f * _back)) * Mathf.Lerp(1, 0.6f, Smooth(4, 8, speed)), 0.30f * _sprint);
             var near = new Vector2(i.Watch.x - i.Blade.x, i.Watch.z - i.Blade.z).magnitude;
             _wait = Ease(_wait, i.Carrying || i.Reaching || i.Taking || i.Action != ActionKind.None ? 0 : Smooth(2.2f, 5, near) * Mathf.Min(1, 3 * _play), 9, dt);
             // Set over his stick is how he waits or plays it when he's hardly moving; under way, with nobody to play, he's up.
@@ -532,7 +533,9 @@ namespace HockeyGM.Game
                 var outside = (k == 0) == _cross > 0; // turning right, the left leg is outside
                 // Both crossover legs run on the clock so the feet change over at the same moments as in the stride.
                 var cross = (outside ? Outsides : Insides).At(_clock + (_cross > 0 ? 0 : 0.5f));
+                // Getting going backward he cuts wide; at speed, only enough to keep it.
                 var back = CCuts.At(p);
+                back.Side = 0.12f + (back.Side - 0.12f) * Mathf.Lerp(0.90f, 1.12f, _drive) * broad;
                 var leg = Leg.Mix(glide, stride, _stride * pushing);
                 leg = Leg.Mix(leg, cross, Mathf.Abs(_cross) * _stride);
                 leg = Leg.Mix(leg, Leg.Mix(new Leg { Side = 0.21f, Fore = k == 0 ? 0.05f : -0.03f, Out = 2, Load = 1 }, back, _stride), _back);
