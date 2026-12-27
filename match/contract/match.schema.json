@@ -86,6 +86,10 @@
             },
             "gameNumber": {
               "type": "integer"
+            },
+            "venue": {
+              "enum": ["arena", "small"],
+              "description": "The building: a big league's, or the small one a farm team plays in. Without it, a big one."
             }
           }
         },

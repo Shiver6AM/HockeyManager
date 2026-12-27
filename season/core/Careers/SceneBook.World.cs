@@ -82,7 +82,7 @@ namespace HockeyGM.Season
         {
             yield return new Scene
             {
-                Id = "play-hurt", Title = "Can you go?", Kind = "room", Again = 25, Fits = c => c.Me.Injury is { DaysLeft: >= 4 and <= 24 } i && !i.Type.Contains("oncussion") && i.Type is not ("Hip" or "Not signed" or "Getting over the operation") ? 100 : 0,
+                Id = "play-hurt", Title = "Can you go?", Kind = "room", Place = "any", Again = 25, Fits = c => c.Me.Injury is { DaysLeft: >= 4 and <= 24 } i && !i.Type.Contains("oncussion") && i.Type is not ("Hip" or "Not signed" or "Getting over the operation") ? 100 : 0,
                 Where = _ => "The trainer's table. The paper crackles whenever you breathe.",
                 Lines = c => Say(("{trainer}", $"{c.Me.Injury!.Type}. About {Js.Text(c.Me.Injury.DaysLeft)} days, if you're sensible. I can tape it. I'm not saying I should.")),
                 Answers = new[]
@@ -120,7 +120,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "tired", Title = "Gray in the face", Kind = "room", Again = 40, Fits = c => c.Life.Nerve <= 22 && c.Me.Injury == null ? 60 : 0,
+                Id = "tired", Title = "Gray in the face", Kind = "room", Place = "any", Again = 40, Fits = c => c.Life.Nerve <= 22 && c.Me.Injury == null ? 60 : 0,
                 Where = _ => "{trainer} has shut the door, and sat on the table instead of you.",
                 Lines = _ => Say(("{trainer}", "When did you last sleep? I don't mean lie down.")),
                 Answers = new[]
@@ -138,7 +138,7 @@ namespace HockeyGM.Season
         {
             yield return new Scene
             {
-                Id = "whose-fault", Title = "Whose fault is it?", Kind = "scrum", Again = 60, Fits = c => c.Played && c.Lost(5) >= 4 ? 45 : 0,
+                Id = "whose-fault", Title = "Whose fault is it?", Kind = "scrum", Place = "any", Again = 60, Fits = c => c.Played && c.Lost(5) >= 4 ? 45 : 0,
                 Where = _ => "Six microphones, and your shirt isn't on yet.",
                 Lines = c => Say(("{press}", $"That's {Js.Text(c.Lost(5))} out of five. What's wrong with this team?")),
                 Answers = new[]
@@ -273,7 +273,7 @@ namespace HockeyGM.Season
         {
             yield return new Scene
             {
-                Id = "father", Title = "He's booked a flight", Kind = "phone", Again = Year, Fits = c => c.Games.Count >= 6 && c.C.Trust < 70 ? 24 : 0,
+                Id = "father", Title = "He's booked a flight", Kind = "phone", Place = "any", Again = Year, Fits = c => From(c, "rink-rat", c.Games.Count >= 6 && c.C.Trust < 70 ? 24 : 0),
                 Where = _ => "Your father, from the rink at home. You can hear the machine going round behind him.",
                 Lines = _ => Say(("Your father", "Saturday. I've got Tommy doing the ice. It's a direct flight. Are you playing Saturday?")),
                 Answers = new[]
@@ -285,7 +285,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "sister", Title = "An evening off", Kind = "home", Again = 60, Fits = c => c.Life.Nerve < 50 ? 24 : 0,
+                Id = "sister", Title = "An evening off", Kind = "home", Place = "any", Again = 60, Fits = c => c.Life.Nerve < 50 ? 24 : 0,
                 Where = _ => "Your sister is in town for work. She has never once asked who won.",
                 Lines = _ => Say(("Your sister", "There's a place that does dumplings and it shuts at nine. There's probably some hockey thing you have to do.")),
                 Answers = new[]
@@ -296,7 +296,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "dry", Title = "The same questions", Kind = "home", Again = 50, Fits = c => c.Played && c.Fact("dry") >= 8 ? 40 : 0,
+                Id = "dry", Title = "The same questions", Kind = "home", Place = "any", Again = 50, Fits = c => c.Played && c.Fact("dry") >= 8 ? 40 : 0,
                 Where = c => $"{Js.Text(c.Fact("dry"))} games without a point. You've changed your tape, your breakfast, and the way you drive to the rink.",
                 Lines = _ => Say((null, "It's three in the morning, and you're watching yourself miss.")),
                 Answers = new[]
@@ -308,7 +308,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "camp-kids", Title = "The man who drove you", Kind = "phone", Again = Year, Fits = c => c.Games.Count > 20 ? 12 : 0,
+                Id = "camp-kids", Title = "The man who drove you", Kind = "phone", Place = "any", Again = Year, Fits = c => c.Games.Count > 20 ? 12 : 0,
                 Where = _ => "Your first coach. He's seventy, and he still shouts into the phone.",
                 Lines = _ => Say(("Your first coach", "I've got forty kids and no ice. The town's shutting the old barn. If you came and stood there with your face, they might not.")),
                 Answers = new[]

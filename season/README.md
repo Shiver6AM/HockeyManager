@@ -170,7 +170,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   is where he works on it, or has the operation.
 - **`SceneBook.Business.cs`**: scenes about an agent, deadline day hour by hour, a trade he can refuse, waivers, the concussion room, the summer and the hearing.
 - What he's paid goes in the bank (`CareerBusiness.saved`), and enough of it lets him say no: to a trade, or to an offer.
-- A knock on the head can't end a career yet (stage 7), and nobody is sent down to the farm yet (stage 6).
+- A knock on the head can end a career (stage 7).
 - **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
 - **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
 
@@ -195,6 +195,73 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **Stars**: skaters of 84 and up have a keystone of their own by their kind (`Callings.Star`), always the same one, in a career's games only. He knows it once he has played them, or with *Film Room*.
 - **At his back**: of the friends who'd do anything for him, the one who hits hardest has *Nobody Touches Him* for him.
 - **`core.tests/CallingTests.cs`** in both `season` and `match`. **Unity**: `Runtime/Career/CareerCallings.cs`.
+
+**Pro career, stage 5, scenes** (`core/Careers/Moments.cs`):
+
+- **`Moments.Next`** works out from his page (`CareerPage`) and from what he has seen whether there's anything to show him, and never changes the league. What happens once (weight 100 and up) comes when it
+  happens; of the small ones there's one in twelve days at most. **`Moments.Walk`** says whether he walks out to tonight's game: his first, a playoffs' first, and the first for another team.
+- **`MomentsSeen`** is kept beside the save in `seen.txt`, not in the league: a career from before there were scenes begins with none of what it missed.
+- **`LocalLeague.CareerScene`**: both teams as the match would get them, for a scene that's acted out. Nothing about it can go into the league.
+- **Unity**: `Runtime/Career/CareerStills.cs` draws the stills (draft day, his stall, the line-up sheet, the paper, a television, a phone, the letter, a bus, the lights) over his page: A goes on, B is enough.
+  The ones on the ice are in `match/README.md`. `core.tests/MomentsTests.cs`, `CareerScreenTests`, `StageFilmTests`.
+
+**Pro career, stage 6, the farm** (`core/Careers/Elsewhere.cs`, scenes in `SceneBook.Farm.cs`):
+
+- The big league only knows him as one of his team's farm players. What's kept of the other league is its table and his line in it (`Career.away`),
+  and what he did there in other years (`Career.spells`). Its teams (`farm:HAL`) are made when they're needed, out of the real farm players and enough
+  others (`extra:` ids) to fill a bench, and never stay in the league.
+- **`Elsewhere.Within(league, ...)`** puts him on his farm team, does something, and puts everything back. Whatever is about "his team" (the coach, lines, scenes,
+  the page, the match) goes through it, so none of it needs to know. A move asked for in there waits until it's over.
+- Down: the last cut of camp (`Careers.AfterCamp`; under 29 of the coach's trust he goes, from 33 he stays, in between it's a coin), or the general manager's office when he
+  has sat five of eight. Up: `Elsewhere.Wanted`, after six games there and with that coach's trust, more likely when they're short of men or a scout has noticed him.
+- About 72 games, three a week, a quarter less experience from each. Sixteen make the playoffs, four rounds, best of five. Winning them is worth a skill point. Two winters
+  of twenty games leave a mark (Bus Legs).
+- A scene has a `Place`: "big" (the default), "farm" or "any". The match gets `game.venue: "small"`, and Unity builds `ArenaView`'s small building for it.
+- `core.tests/ElsewhereTests.cs`, and `CareerScreenTests.TheFarmHasAPageAndABuildingOfItsOwn`.
+
+**Pro career, stage 6, how it begins** (`core/Careers/Openings.cs`, scenes in `SceneBook.Openings.cs` and `SceneBook.Junior.cs`):
+
+- `Career.way` is how highly he was picked: undrafted (20, one year), late (19, round six, three years) or top (18, three years, a bad team). `Career.opening` is where he comes from.
+  They're separate, so there are twelve. The way decides how good he is and what the coach starts with; the place only moves what he's good at.
+- `Openings.Seen` is how each of them is watched: a high pick loses trust faster and gains it slower in his first year, a late one is hardly noticed for 15 games, and a name is believed slowly.
+- **`Tongue`** is how much an import understands (`Life.Facts["words"]`, of 100). Words he doesn't know yet are holes in what's said to him. A word, once known, stays known, names are
+  always heard, and nobody at home talks to him in English. What a scene tells him to do (its terms) never has holes.
+- A high pick is asked at the end of camp whether he'd rather go back to **junior**: `Elsewhere` with the kind "junior", where every player is made up, his team isn't good, and nobody can
+  call him up. The next autumn he's at camp again.
+- `core.tests/OpeningsTests.cs`, and `CareerScreenTests.AHighPickFromAbroadGoesBackToJunior`. The robot in `LifeTests` begins every way.
+
+**Pro career, stage 6, Europe and his country** (`core/Careers/Elsewhere.Abroad.cs`, scenes in `SceneBook.Abroad.cs`):
+
+- **Europe** (`Away.kind` "europe"): 14 made-up teams, two games a week, eight in the play-offs. There's an offer from it every summer his contract is up (`CareerOffer.kind` "abroad"), and
+  sometimes on the farm. He belongs to nobody in the big league while he's there (`Player.teamId` is empty, `Business.abroad` has what he's paid), and nobody can sign him until the summer.
+  Then anybody can, and he starts with camp. Somebody who grew up with English is the one who hears holes there, and an import isn't.
+- **His country** ("juniors" at 18 and 19 in the week before Christmas, "country" every fourth February): eight nations, a group of four, a semifinal, and a final or a game for bronze.
+  The juniors are made up; the big one has the league's real players, picked by nationality. `Elsewhere.Asked` says whether they want him. His own team plays without him, his promises
+  and clocks wait (`Away.promises`), and where he was before (junior, the farm, Europe) waits in `Away.back`. He comes back tired.
+- The big league doesn't stop for the big tournament: the others play for their teams in those two weeks as well.
+- `core.tests/AbroadTests.cs`, and `CareerScreenTests.HePlaysForHisCountry`.
+
+**Pro career, stage 7, the long run** (`core/Careers/Ending.cs`, `Becoming.cs`, `OtherLife.cs`, `Succession.cs`, scenes in `SceneBook.Long.cs`):
+
+- **Stopping**: he can say in the winter that it's his last (from 30, `Ending.Tell`), stop in any summer (`Ending.Stop`), be stopped by a doctor, or have a last tryout go wrong. From 34, under an overall of 64,
+  nobody offers more than a tryout. Then there's `Career.ended`: what it came to, whether a team hangs his number up (years there, points and Cups), the Hall, and what became of everybody in `CareerLife.known`.
+- **Becoming somebody else** (`Becoming`): twice at most, six years apart, from 23, in the summer. The points come back, he moves toward another kind of player, and the first season is spent learning.
+- **The other life** (`OtherLife`): when he signs and another team wanted him too, the league as it was that day is kept beside the save (`other-life.gz`, only the biggest such day). When it's over it's played
+  out with the other signature on it, about two seconds a season. What he put into the skill web later he gets there too, a year at a time. `CareerEnd.other` keeps what came of it.
+- **After it** (`Succession`): both begin in a copy of the league, so the career itself stays. *A team to manage*: a league like any other, in which he's in the books as retired (`you-1`), and whoever loved playing
+  with him signs there for less, or for more if he didn't (`Negotiation.InterestIn`). *The next one*: the next opening night with somebody new, or a young one he knew as he is, and one thing left to him: the stick,
+  the grudge, or a skill. `League.before` has everybody who had a career there.
+- `core.tests/EndingTests.cs` and `SuccessionTests.cs`; `ROBOT=12 ROBOT_YEARS=6 ROBOT_OLDER=11` with the robot in `LifeTests` sends old players to their ends.
+- **Unity**: `Runtime/Career/CareerOver.cs`; the last skate and his number going up are in `StageFilm.cs`. The film of it all is the best clip of every year (`ReelShelf` always keeps two of each).
+
+**Pro career, his stall** (`core/Careers/Wants.cs`, scenes in `SceneBook.Tape.cs`):
+
+- **Three things he wants** (`CareerLife.wants`): `Wants.Could` works out what his life has to offer (win it here, never play for them, captain before 25, one more year with somebody), the same all season.
+  `Wants.Look` settles them after each day and each step of the summer: one he gets is a skill point and nerve, one he can't have any more costs nerve, and so does taking one down. An offer says which of them
+  it would end (`OfferTold.Against`), and `Wants.Judge` settles the rest when he stops.
+- **The routine** (`CareerLife.routine`): after a good night there may be something he did before it (`nextStep`) to keep. Each step calms him before every game, and each may go wrong, more often on the road;
+  the longer the routine, the more that costs. It ends the run of *Creature of Habit* as well.
+- `core.tests/WantsTests.cs`. **Unity**: `Runtime/Career/CareerTape.cs`.
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

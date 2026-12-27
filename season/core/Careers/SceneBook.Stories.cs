@@ -105,7 +105,7 @@ namespace HockeyGM.Season
             // ------------------------------------------------------------------ nothing goes in
             yield return new Scene
             {
-                Id = "slump", Title = "Fourteen games", Kind = "room", Again = 80, Big = true, Fits = c => c.Played && c.Fact("dry") >= 13 ? 100 : 0,
+                Id = "slump", Title = "Fourteen games", Kind = "room", Place = "any", Again = 80, Big = true, Fits = c => c.Played && c.Fact("dry") >= 13 ? 100 : 0,
                 Where = _ => "Somebody has left a rabbit's foot in your stall. It isn't clear if it's a joke.",
                 Lines = c => Say((null, $"{Js.Text(c.Fact("dry"))} games without a point. You've changed your tape, your breakfast and the way you drive to the rink."), ("{coach}", "What do you need?")),
                 Answers = new[]
@@ -146,7 +146,7 @@ namespace HockeyGM.Season
             // ------------------------------------------------------------------ somebody at home
             yield return new Scene
             {
-                Id = "met", Title = "Somebody who doesn't watch", Kind = "home", Again = Year, Fits = c => c.Fact("home") == 0 && c.Games.Count > 12 && c.Years >= 1 ? 22 : 0,
+                Id = "met", Title = "Somebody who doesn't watch", Kind = "home", Place = "any", Again = Year, Fits = c => c.Fact("home") == 0 && c.Games.Count > 12 && c.Years >= 1 ? 22 : 0,
                 Where = _ => "A friend of a friend's kitchen. Everybody's very careful not to ask you about last night.",
                 Lines = _ => Say(("{home}", "They said you do something with ice. Is it the big machine?")),
                 Answers = new[]
@@ -158,7 +158,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "home-job", Title = "It's a real job", Kind = "home", Again = Year * 2, Big = true, Fits = c => c.Fact("home") == 1 && c.Regard("home") >= 20 && c.Games.Count > 20 ? 20 : 0,
+                Id = "home-job", Title = "It's a real job", Kind = "home", Place = "any", Again = Year * 2, Big = true, Fits = c => c.Fact("home") == 1 && c.Regard("home") >= 20 && c.Games.Count > 20 ? 20 : 0,
                 Where = _ => "{home} has a letter, and has put it under your plate so you'd find it.",
                 Lines = _ => Say(("{home}", "It's the one I wanted. It's here. It's three years, and it's here. I know you can't promise me here.")),
                 Answers = new[]
@@ -186,7 +186,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "home-quiet", Title = "How was it?", Kind = "home", Again = 70, Fits = c => c.Fact("home") == 1 && c.Played && !c.Won && c.Last!.After < c.Last.Before - 1 ? 34 : 0,
+                Id = "home-quiet", Title = "How was it?", Kind = "home", Place = "any", Again = 70, Fits = c => c.Fact("home") == 1 && c.Played && !c.Won && c.Last!.After < c.Last.Before - 1 ? 34 : 0,
                 Where = _ => "You've been sitting in the car outside your own house for twenty minutes. A light goes on.",
                 Lines = _ => Say(("{home}", "Do you want to talk about it, or do you want to be bad at cards?")),
                 Answers = new[]
@@ -198,7 +198,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "home-ask", Title = "The question", Kind = "home", Again = Year * 2, Big = true, Fits = c => c.Fact("home") == 1 && c.Fact("married") == 0 && c.Regard("home") >= 55 && c.Games.Count > 10 ? 40 : 0,
+                Id = "home-ask", Title = "The question", Kind = "home", Place = "any", Again = Year * 2, Big = true, Fits = c => c.Fact("home") == 1 && c.Fact("married") == 0 && c.Regard("home") >= 55 && c.Games.Count > 10 ? 40 : 0,
                 Where = _ => "You've carried it in your shaving bag for eleven road games.",
                 Lines = _ => Say((null, "It's Tuesday. There's soup. It isn't how anybody would plan it."), ("{home}", "What? You've gone a color.")),
                 Answers = new[]
@@ -221,7 +221,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "boy", Title = "The last one in the car park", Kind = "road", Fits = c => c.Games.Count >= 8 && c.Years <= 1 ? 22 : 0,
+                Id = "boy", Title = "The last one in the car park", Kind = "road", Place = "any", Fits = c => c.Games.Count >= 8 && c.Years <= 1 ? 22 : 0,
                 Where = _ => "A youth tournament shares your practice rink. It's dark, and one boy is still on the steps with his bag, in his skates.",
                 Lines = _ => Say((null, "\"I'm not coming back,\" he says. He's about twelve. \"I'm no good and they all know. My mum thinks it finished at six.\"")),
                 Answers = new[]
@@ -311,7 +311,7 @@ namespace HockeyGM.Season
             yield return Fuse("f-press", "The whole story", "scrum", false, _ => "{press} has a national column now, and a photograph with better hair.",
                 _ => Say(("{press}", "I've been offered a lot of money for a long piece about you. I said I'd ask you first. You were decent to me when I had eleven readers.")),
                 A("Tell it all", "Everybody will know you", c => So("It's nine thousand words, and your father buys sixty copies. People you've never met nod at you.", () => c.Regard("press", 24), () => c.Regard("gm", 8), () => c.Nerve(12), () => c.Room(-3)), lean: ("open", 16)),
-                A("\"Write about my father.\"", "", c => So("It's the best thing anybody's ever written about ice. He has it on the wall at the rink, where he can say he never reads it.", () => c.Nerve(28), () => c.Regard("press", 10)), lean: ("team", 8)),
+                A("\"Write about my father.\"", "", c => So("It's the best thing anybody's ever written about ice. He has it on the wall at the rink, where he can say he never reads it.", () => c.Nerve(28), () => c.Regard("press", 10)), lean: ("team", 8), when: c => c.C.Opening == "rink-rat"),
                 A("\"Not yet.\"", "", c => So("\"When?\" You both think about when. Neither of you says it.", () => c.Regard("press", 4), () => c.Rate("Endurance", 3, 20, "Not yet")), lean: ("open", -12)));
             yield return Fuse("f-lodger", "Somebody has to do the dishes", "home", true, _ => "{man}'s kitchen, which is bigger than your first flat. There's a nineteen-year-old at the sink.",
                 _ => Say(("{man}", "He's from the hotel by the highway. I told him it's a tradition. Is it a tradition?")),

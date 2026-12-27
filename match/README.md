@@ -759,7 +759,7 @@ dressing room's, behind a league's pages: `match/art/room_pictures.py` and `buil
 - **Ice** reflects the rink: `IceMirror` films it from below at half size before each picture, with a renderer that has no corner shading (`Assets/Settings/Mirror_Renderer.asset`).
 - **Light** (`Lens.cs`): one shadow-casting light, four corner lamps, and one picture of the room for shiny things, taken again when the home team changes. The television look (`Resources/Look.asset`)
   is written by `HockeyGM > Make the look`; change the numbers in `Editor/LookMaker.cs`. Goal replays blur the stands (`Lens.Focus`).
-- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are drawn by `Fans.cs` (see "The people"). What hangs from the roof is on the layer
+- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. A farm team's (`game.venue: "small"`) has nine rows, a bare wall and no scoreboard over centre ice. The people are drawn by `Fans.cs` (see "The people"). What hangs from the roof is on the layer
   `Layers.Rafters`, which a camera above it doesn't draw. The benches and penalty boxes (`RinkTrim.cs`) seat real player models, posed once and drawn as one mesh each.
 - `ArtTests.cs` checks it. On the owner's computer (RTX 4070, 1600 x 900) the self-check went from 523 to 409 frames a second.
 
@@ -1268,3 +1268,13 @@ The trial with made-up lag, a scripted person on each side:
 - **`Match.Callings.cs`**: what a calling's skills do, what goalies know of a shooter (`book-1` to `book-5`), and referees who watch or like somebody. Two new penalties, embellishment and
   unsportsmanlike conduct, are only ever called on somebody with `referees` in his setup. `CallingTests`.
 - A game in which nobody has any `skills` is what it was, to the last digit.
+
+### Scenes in a pro career (core 0.42.0)
+
+- **`Career/Reel.cs`** cuts clips from a career's own game while it's played (`FrameTape` has the last seconds of it anyway): goals, set-ups, hits, and what the coach wants to show him. `Clip.cs` is one of them, with
+  the setup in it, and `ReelShelf.cs` keeps the best 60 beside the save as `reel-*.clip`. `ClipTests`.
+- **Unity, `Runtime/ClipFilm.cs`** films a clip: from the ice beside him, slowly from the net, and then his face; the coach's from up high, and stopped. With `alone` it's his goal again with nobody else in the building.
+- **Unity, `Runtime/StageFilm.cs`** films scenes nobody played: `walk`, down the corridor before a night that counts (`SkaterMotion.Walk`: on his feet, not skating), and `cup`, a lap with it over his head (`SkaterMotion.Raise`).
+  It writes the frames itself and the match's own `MatchView` draws them.
+- **`MatchApp.Film.cs`** runs both in `Mode.Film`, turns the building's lights down (`Lens.Lit`) and sends everybody home (`Open`) when the scene wants that, and puts it all back in `Stop`.
+- The two pictures of one stall are `stall` and `empty` in `match/art/build_room.py`.

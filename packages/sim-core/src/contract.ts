@@ -43,6 +43,10 @@ export interface MatchSetup {
     playoff: boolean;
     seriesId?: string;
     gameNumber?: number;
+    /**
+     * The building: a big league's, or the small one a farm team plays in. Without it, a big one.
+     */
+    venue?: 'arena' | 'small';
   };
   rules: Rules;
   difficulty: Difficulty;

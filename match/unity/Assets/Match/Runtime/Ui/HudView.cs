@@ -197,8 +197,9 @@ namespace HockeyGM.Game
         public void Update(MatchApp app, float dt)
         {
             var m = app.Match;
-            Root.Show(m != null && app.Current != MatchApp.Mode.Menu);
-            if (m == null || app.Current == MatchApp.Mode.Menu)
+            var off = m == null || app.Current is MatchApp.Mode.Menu or MatchApp.Mode.Film;
+            Root.Show(!off);
+            if (off || m == null)
             {
                 _match = null;
                 return;

@@ -15,7 +15,8 @@ namespace HockeyGM.Game.Gm
     /// <summary>What a page wants to see of a dressing room: whose, from where, whose sweaters are hanging in it, and what's on the screen.</summary>
     public sealed class RoomView
     {
-        /// <summary>"home": standing in it. "team": from higher up, for a table over most of it.</summary>
+        /// <summary>"home": standing in it. "team": from higher up, for a table over most of it. "stall": near one place on the benches, the
+        /// first man's; "empty": the same, and he has gone.</summary>
         public string From = "home";
         public TeamInfo Team = null!;
         /// <summary>The first hang where they're seen best.</summary>
@@ -24,7 +25,8 @@ namespace HockeyGM.Game.Gm
         public TeamInfo? Next;
         public string When = "";
 
-        internal string Key(TeamDesign d) => $"{ContractJson.Write(d)} {string.Join(",", Men)} {Next?.Id} {When}";
+        internal bool Near => From is "stall" or "empty";
+        internal string Key(TeamDesign d) => $"{ContractJson.Write(d)} {string.Join(",", Men)} {Next?.Id} {When} {Near}";
     }
 
     /// <summary>
@@ -39,6 +41,8 @@ namespace HockeyGM.Game.Gm
         private const float Fill = 0.75f;
         /// <summary>The places on the benches (left side near to far, then the right's), the best seen first: past the cards and tables, by the screen.</summary>
         private static readonly int[] Best = { 23, 11, 22, 10, 21, 9, 20, 8, 19, 7, 18, 6, 17, 5, 16, 4, 15, 3, 14, 2, 13, 1, 12, 0 };
+        /// <summary>The same from near one of them (NEAR in build_room.py): it, and those beside it.</summary>
+        private static readonly int[] Beside = Enumerable.Range(0, Bays).OrderBy(k => Math.Abs(k - 17)).ThenBy(k => k).ToArray();
         private static readonly string[] Lights = { "base", "shelf", "carpet", "shirt", "gear", "sheet" };
 
         [Serializable]
@@ -142,7 +146,7 @@ namespace HockeyGM.Game.Gm
         {
             // Drawn here (the library isn't for sharing between threads), painted there.
             var (body, sleeve) = (kit.Body(), kit.Sleeve());
-            var men = Enumerable.Range(0, Bays).Select(bay => Array.IndexOf(Best, bay)).Select(i => i < view.Men.Count ? (kit.Letters(view.Men[i].Name, view.Men[i].Number), kit.SleeveNumber(view.Men[i].Number), Tag(artist, view.Men[i].Name)) : ((Drawing, Drawing, Drawing)?)null).ToArray();
+            var men = Enumerable.Range(0, Bays).Select(bay => Array.IndexOf(view.Near ? Beside : Best, bay)).Select(i => i < view.Men.Count ? (kit.Letters(view.Men[i].Name, view.Men[i].Number), kit.SleeveNumber(view.Men[i].Number), Tag(artist, view.Men[i].Name)) : ((Drawing, Drawing, Drawing)?)null).ToArray();
             var crest = new Drawing(100, 100);
             var logo = artist.Logo(d.Logo).Items;
             crest.Items.AddRange(artist.Around(logo, new DesignLine { Color = "#f4f6fa", Width = 3.2 }));
@@ -274,8 +278,11 @@ namespace HockeyGM.Game.Gm
             m.SetVector("_ShirtMean", new Color((float)p.Mean.R, (float)p.Mean.G, (float)p.Mean.B).linear);
             var at = JsonUtility.FromJson<Places>(Resources.Load<TextAsset>($"Room/{j.From}").text);
             static Vector4[] Rows(float[] k) => new[] { new Vector4(k[0], k[1], k[2]), new Vector4(k[3], k[4], k[5]), new Vector4(k[6], k[7], k[8]) };
-            m.SetVectorArray("_CrestAt", Rows(at.crest));
-            m.SetVectorArray("_ScreenAt", Rows(at.screen));
+            // (Neither is in the picture from near by, and what's behind you mustn't be painted on it.)
+            var out_ = new[] { 0f, 0, -9, 0, 0, -9, 0, 0, 1 };
+            var near = j.From is "stall" or "empty";
+            m.SetVectorArray("_CrestAt", Rows(near ? out_ : at.crest));
+            m.SetVectorArray("_ScreenAt", Rows(near ? out_ : at.screen));
             var lit = (Texture2D)j.Lit[0].asset;
             var picture = new RenderTexture(lit.width, lit.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "Dressing room", useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear };
             Graphics.Blit(null, picture, m);
