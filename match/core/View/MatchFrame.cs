@@ -23,6 +23,8 @@ namespace HockeyGM.Match.View
         public ActionPhase ActionPhase;
         /// <summary>Ticks into that phase.</summary>
         public int ActionTicks;
+        /// <summary>Where he's braced for somebody, on the ice (a reverse hit).</summary>
+        public Vec2 Aim;
         /// <summary>Ticks the puck has been drawn back for a shot.</summary>
         public int Drawback;
         public Vec2 Move;
@@ -116,6 +118,7 @@ namespace HockeyGM.Match.View
                     Action = p.Action,
                     ActionPhase = p.ActionPhase,
                     ActionTicks = p.ActionTicks,
+                    Aim = p.Action == ActionKind.ReverseHit ? p.ActionAim : Vec2.Zero,
                     Drawback = p.Drawback,
                     Struck = p.Action != ActionKind.None && p.ActionLanded,
                     Move = p.Intent.Move,

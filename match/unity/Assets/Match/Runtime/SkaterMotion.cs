@@ -30,6 +30,8 @@ namespace HockeyGM.Game
         /// <summary>The last knock he took, and the push of it in m/s.</summary>
         public Knock Knock;
         public Vector3 KnockPush;
+        /// <summary>The way he's braced, for a man coming at him.</summary>
+        public Vector3 Toward;
         /// <summary>He's getting his feet back under him.</summary>
         public bool Stumbling;
         /// <summary>Out from the nearest boards, and how far off they are.</summary>
@@ -1595,10 +1597,11 @@ namespace HockeyGM.Game
             }
             var (kind, at, rate) = (_shotKind, _shotAt, 0f);
             var p = i.Progress;
-            if (Shots.Has(i.Action))
+            var act = i.Action == ActionKind.SlapPass ? ActionKind.SlapShot : i.Action; // to look at, there's nothing between them
+            if (Shots.Has(act))
             {
-                var spec = ActionSpec.Of(i.Action);
-                kind = i.Action;
+                var spec = ActionSpec.Of(act);
+                kind = act;
                 var first = kind == ActionKind.OneTimer;
                 if (p < 1) at = first ? Mathf.Lerp(-0.02f, Shots.Top, Mathf.Pow(1 - p, 1.8f)) : (p - 1) * spec.Windup / 60f;
                 else if (first && p < 2 && !i.Struck) at = Mathf.Lerp(-0.02f, -0.004f, p - 1); // the blade's down and coming: it waits for the puck
@@ -1668,6 +1671,20 @@ namespace HockeyGM.Game
                     return Run(U(6, 8, 0.05f, 0.02f, 0.1f), U(-6, 4, 0.02f, 0.06f, 0.1f, 0, 0.32f, 0.1f), U(0, 2, 0, 0.03f, 0.05f, 0, 0.12f, 0));
                 case ActionKind.BodyCheck: // low, then up and through with the shoulder, stick down across him
                     return Run(U(30, 22, 0.17f, 0, 0.1f, 0.05f, 0.06f, 0), U(62, 16, 0.05f, 0.34f, 0.12f, 0.22f, 0.18f, -0.10f), U(40, 8, 0.01f, 0.22f, 0.1f, 0.10f, 0.08f, 0));
+                case ActionKind.ReverseHit:
+                {
+                    // Low, his weight back under him and the near shoulder turned to the man; then up into him, off both legs.
+                    var out_ = -_hand * i.Toward.x;
+                    var ahead = Mathf.Max(0, i.Toward.z);
+                    var set = U(14 * ahead - 26 * out_, 20, 0.17f, 0, 0.10f, 0.05f, 0.05f, -0.04f);
+                    var drive = U(50 * ahead - 44 * out_, 12, 0.06f, 0.20f * ahead, 0.12f, 0.14f, 0.14f, -0.08f);
+                    if (p < 2) return i.Struck ? drive : Upper.Mix(ready, set, Mathf.SmoothStep(0, 1, p));
+                    return Upper.Mix(i.Struck ? drive : set, ready, Mathf.SmoothStep(0, 1, p - 2));
+                }
+                case ActionKind.Spin: // low and tight, everything pulled in round the puck, and up out of it
+                    return Upper.Mix(U(16, 13, 0.06f, 0, 0.06f, -0.06f, 0, -0.10f), ready, Mathf.SmoothStep(0, 1, p - 2));
+                case ActionKind.OneHand: // the stick arm alone: it's swept through from the hip, the shoulder following it round
+                    return Run(U(26, 12, 0.08f, 0, 0), U(-8, 14, 0.07f, 0.06f, 0), U(-34, 9, 0.03f, 0.10f, 0, -0.24f, 0.26f, 0.55f));
                 case ActionKind.ShotBlock: // down on a knee in the lane, stick along the ice
                     return Run(Down(U(0, 4, 0.28f, 0.04f, 0), 0.9f), Down(U(0, 0, 0.35f, 0.04f, 0), 1), Down(U(0, 8, 0.15f, 0.02f, 0), 0.3f));
                 case ActionKind.None when i.Joy > 0:

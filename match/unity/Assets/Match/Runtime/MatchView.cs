@@ -228,6 +228,7 @@ namespace HockeyGM.Game
             if (_solid) Beside(b, i, pos, ref input);
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);
+            input.Toward = Coords.ToUnity(p.Aim);
             input.Stumbling = p.StumbleTicks > 8;
             input.Wall = Coords.ToUnity(RinkGeometry.InwardNormal(p.Position));
             input.WallOff = (float)-RinkGeometry.BoardDistance(p.Position);

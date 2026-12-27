@@ -114,6 +114,11 @@ namespace HockeyGM.Match.Sim
         WonClean,
         TheThief,
         GoThere,
+        // With a motion of their own (Match.Moves.cs).
+        FreeArm,
+        Spin,
+        ReverseHit,
+        SlapPass,
     }
 
     /// <summary>The skills one man brought to the game. It never changes while it's played.</summary>
@@ -197,9 +202,12 @@ namespace HockeyGM.Match.Sim
         public ulong Chirped;
         public bool TookTimeout;
 
+        /// <summary>Ticks he has been covering the puck for; and the man he last rolled off, or didn't, counted from 1 (Match.Moves.cs).</summary>
+        public int Covered, Past;
+
         public void Write(BinaryWriter w)
         {
-            foreach (var x in new[] { LastCall, GoMan, Going, Tapped, Prey, Hunted, Fore, Attack, Pp, Pk, NextF, NextD, Against, DrawTo, StickAs, TellFrom, TellTo, Telling }) w.Write(x);
+            foreach (var x in new[] { LastCall, GoMan, Going, Tapped, Prey, Hunted, Fore, Attack, Pp, Pk, NextF, NextD, Against, DrawTo, StickAs, TellFrom, TellTo, Telling, Covered, Past }) w.Write(x);
             w.Write(GoX);
             w.Write(GoY);
             w.Write(Chirped);
@@ -217,7 +225,7 @@ namespace HockeyGM.Match.Sim
 
         public static SkillState Read(BinaryReader r) => new SkillState
         {
-            LastCall = r.ReadInt32(), GoMan = r.ReadInt32(), Going = r.ReadInt32(), Tapped = r.ReadInt32(), Prey = r.ReadInt32(), Hunted = r.ReadInt32(), Fore = r.ReadInt32(), Attack = r.ReadInt32(), Pp = r.ReadInt32(), Pk = r.ReadInt32(), NextF = r.ReadInt32(), NextD = r.ReadInt32(), Against = r.ReadInt32(), DrawTo = r.ReadInt32(), StickAs = r.ReadInt32(), TellFrom = r.ReadInt32(), TellTo = r.ReadInt32(), Telling = r.ReadInt32(),
+            LastCall = r.ReadInt32(), GoMan = r.ReadInt32(), Going = r.ReadInt32(), Tapped = r.ReadInt32(), Prey = r.ReadInt32(), Hunted = r.ReadInt32(), Fore = r.ReadInt32(), Attack = r.ReadInt32(), Pp = r.ReadInt32(), Pk = r.ReadInt32(), NextF = r.ReadInt32(), NextD = r.ReadInt32(), Against = r.ReadInt32(), DrawTo = r.ReadInt32(), StickAs = r.ReadInt32(), TellFrom = r.ReadInt32(), TellTo = r.ReadInt32(), Telling = r.ReadInt32(), Covered = r.ReadInt32(), Past = r.ReadInt32(),
             GoX = r.ReadDouble(), GoY = r.ReadDouble(), Chirped = r.ReadUInt64(), TookTimeout = r.ReadBoolean(),
             Streak = r.ReadDouble(), Fastest = r.ReadDouble(),
             SinceFast = r.ReadInt32(), Start = r.ReadInt32(), Back = r.ReadInt32(), Lost = r.ReadInt32(), Drag = r.ReadInt32(), Lift = r.ReadInt32(), Shift = r.ReadInt32(),

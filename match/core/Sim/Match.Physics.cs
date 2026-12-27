@@ -66,6 +66,12 @@ namespace HockeyGM.Match.Sim
                     return 0;
                 case ActionKind.BodyCheck when p.ActionPhase != ActionPhase.Recovery:
                     return 1.08; // the stride into a hit
+                case ActionKind.OneHand:
+                case ActionKind.Spin:
+                    return scale; // at full stride: that's the point of them
+                case ActionKind.ReverseHit when p.ActionPhase != ActionPhase.Recovery:
+                    return 0.7 * scale;
+                case ActionKind.SlapPass when p.ActionPhase != ActionPhase.Recovery:
                 case ActionKind.SlapShot when p.ActionPhase != ActionPhase.Recovery:
                 case ActionKind.OneTimer when p.ActionPhase != ActionPhase.Recovery:
                     return 0.6 * scale;
@@ -135,10 +141,10 @@ namespace HockeyGM.Match.Sim
             p.ActionTicks = 0;
             p.ActionLanded = false;
             var aim = p.Intent.Aim;
-            p.ActionAim = aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
+            p.ActionAim = kind == ActionKind.ReverseHit && Comes(p) is { } him ? (him.Position - p.Position).Normalized() : aim.Length > 1e-6 ? aim : Vec2.FromAngle(p.Facing) * 0.7;
             p.ActionLoft = p.Intent.LoftFraction;
             // A puck already drawn back is windup done: a flick off the drawback has only the swing left.
-            if (spec.IsShot && spec.NeedsPuck && p.Drawback > 0)
+            if (spec.DrawnBack && p.Drawback > 0)
             {
                 p.ActionTicks = spec.Windup - spec.Until(p.Drawback);
                 p.Drawback = 0;
@@ -253,6 +259,7 @@ namespace HockeyGM.Match.Sim
             Released(p);
             if (p.Has != null) (p.Feats.Passing, p.Feats.LookedOff, p.Feats.Drag) = (spec.IsPass, spec.IsPass && p.Can(Skill.LookOff) && Math.Abs(Skating.AngleBetween(Vec2.FromAngle(p.Facing), dir)) > LooksAway, 0);
             if (p.Has != null) Dropped(p, spec, dir);
+            if (spec.Kind == ActionKind.SlapPass) Sold(p);
             _marks = marks;
             if (spec.IsShot) StartShot(p);
         }
@@ -433,6 +440,7 @@ namespace HockeyGM.Match.Sim
                     if (!b.OnIce) continue;
                     if (Vec2.Distance(a.Position, b.Position) >= a.Radius + b.Radius) continue;
                     if (a.DownTicks > 0 != b.DownTicks > 0 && (a.DownTicks > 0 ? Trip(b, a) : Trip(a, b))) continue;
+                    if (_skilled.Length > 0 && a.Side != b.Side && (Rolls(a, b) || Rolls(b, a))) continue;
                     // What each can stand up to is what he had when they met, not after.
                     var n = (b.Position - a.Position).Normalized();
                     var (holdA, holdB) = (BodyContact.Hold(a, n, Puck.Carrier == a.Index), BodyContact.Hold(b, -n, Puck.Carrier == b.Index));
@@ -445,6 +453,13 @@ namespace HockeyGM.Match.Sim
                     {
                         Stands(a, wereA, wentA, b);
                         Stands(b, wereB, wentB, a);
+                    }
+                    if (_skilled.Length > 0 && opponents && (Set(a, n) || Set(b, -n)))
+                    {
+                        var (me, him, to, was) = Set(a, n) ? (a, b, n, wentA) : (b, a, -n, wentB);
+                        me.Velocity = was * 0.8;
+                        Reversed(me, him, to, met);
+                        continue;
                     }
                     if (hitA) a.ActionLanded = true;
                     if (hitB) b.ActionLanded = true;
@@ -514,14 +529,14 @@ namespace HockeyGM.Match.Sim
             return down;
         }
 
-        private void LandHit(PlayerState hitter, PlayerState target, double closing, bool down)
+        private void LandHit(PlayerState hitter, PlayerState target, double closing, bool down, bool foul = true)
         {
             hitter.Hits++;
             if (hitter.Can(Skill.PaidInBlood)) hitter.Energy = Math.Min(100, hitter.Energy + BloodGives);
             Lifted(hitter);
             Emit("hit", hitter.Side, hitter.Id, target.Id, at: target.Position);
             Landed(hitter, target, closing, down);
-            HitFoul(hitter, target, closing, down);
+            if (foul) HitFoul(hitter, target, closing, down);
         }
 
         // ------------------------------------------------------------------ the puck

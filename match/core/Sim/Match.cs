@@ -207,6 +207,7 @@ namespace HockeyGM.Match.Sim
                 {
                     StepAction(p);
                     Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
+                    Turn(p);
                     HoldAtTheLine(p);
                     p.IceTicks++;
                     if (Rests(p) is double rest) p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * rest);

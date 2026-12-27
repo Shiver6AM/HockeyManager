@@ -103,6 +103,8 @@ namespace HockeyGM.Match.Sim
                 if (p.Can(Skill.StartAndStop) && speed < 1.2 && s.SinceFast < StoppedWithin) s.Start = StartFor;
                 else if (s.Start > 0 && p.Intent.Move.Length > 0.3) s.Start--;
                 s.Back = p.Intent.Has(IntentButtons.Backskate) ? Math.Min(BackpedalFor, s.Back + 1) : Math.Max(0, s.Back - 2);
+                s.Covered = Puck.Carrier == p.Index && p.Intent.Has(IntentButtons.Protect) ? s.Covered + 1 : 0;
+                if (s.Past > 0 && p.Action != ActionKind.Spin && (Puck.Carrier != p.Index || Vec2.Distance(_players[s.Past - 1].Position, p.Position) > 4)) s.Past = 0;
                 s.Drag = Puck.Carrier == p.Index && p.Intent.Has(IntentButtons.Toe) ? DragLasts : Math.Max(0, s.Drag - 1);
                 var burst = p.Can(Skill.TwoSpeeds) && Hustling(p);
                 if (burst && !s.Burst) p.Energy = Math.Max(0, p.Energy - BurstCost);
@@ -159,6 +161,7 @@ namespace HockeyGM.Match.Sim
             if (carrying && p.Can(Skill.NothingFancy)) buttons &= ~(IntentButtons.Stick | IntentButtons.Toe);
             if (carrying && p.Can(Skill.Puppeteer) && ActionSpec.Of(action).IsShot && !PadControl.Swinging(p) && !(p.Feats.Fed && Puck.CarryTicks < PuppeteerShoots) && !InShootout) (action, buttons) = (ActionKind.None, buttons & ~IntentButtons.Shoot);
             if (action == ActionKind.BodyCheck && p.Can(Skill.TheThief)) action = ActionKind.None;
+            action = Moves(p, action, x, carrying);
             if (p.Can(Skill.StayHome) && Phase == MatchPhase.Play && AtHisLine(p) && moveX * AttackSign(p.Side) > 0) moveX = 0;
             return buttons == x.Buttons && action == x.Action && moveX == x.MoveX ? x : new SkaterIntent(moveX, x.MoveY, x.AimX, x.AimY, buttons, x.Loft, action);
         }
@@ -179,6 +182,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>How hurried his shot is: by a man on him, unless that doesn't trouble him, or by one who has the whole front of his net.</summary>
         private double Rush(PlayerState p)
         {
+            if (p.Action == ActionKind.OneHand) return 0; // that's what the arm's for
             var rush = p.Can(Skill.OffTheWrongFoot) ? 0 : Hurried(p) * Math.Max(0, 1 - NerveEach * p.Level(Skill.Nerve));
             foreach (var i in _skilled)
             {
