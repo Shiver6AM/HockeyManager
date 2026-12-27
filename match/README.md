@@ -119,7 +119,7 @@ goal comes from play.
   intercept along the predicted puck path, separation, and boards avoidance. Defencemen retreating
   while facing play skate backward. Each skater rethinks at 20 Hz, staggered, and only sends a new
   intent when it changes, which keeps a recording around 4 MB a game.
-- **The person** (`SetHuman`): the AI never drives his skater. He keeps the role nearest him and
+- **The person** (`SetHuman`; `AddHuman` for more of them): the AI never drives his skater. He keeps the role nearest him and
   his teammates take the rest.
 - **Failure checks** (`AiChecks`): swarming (three of a team within 4 m of the puck), double-chasing
   (two of a team going for the puck), spacing, role changes and flips, direction reversals and
@@ -249,7 +249,7 @@ and tested headless (`core.tests/ControlTests`).
 | Right button | hold to draw it back, release to shoot at the part of the net nearest the cursor; held 1/3 s it's a slap shot that leaves at once | one-timer |
 | **Middle button held** | **skill stick** (below) | skill stick: a flick pokes |
 | Space / Z / X | body check / protect the puck / skate backward | |
-| Left Shift (left stick click) | skate all out; it tires you (stage 15.13) | the same |
+| Left Shift (left stick click) | skate all out at once; it tires you (stage 15.13). Holding the stick right over one way does it after two thirds of a second | the same |
 | Q / E or Tab | call for the puck / switch player | |
 | C / B / R / F | stick lift / block / saucer pass / poke | |
 
@@ -275,6 +275,8 @@ right stick. What each push does is in the table of stage 15.16, which replaced 
 Why the mouse works this way: a thumbstick springs back to the middle, a mouse doesn't, so the
 stick holds its place and the button is the "let go". The cursor locks while the button is down,
 so the aim spot stays put and a deke never drags the camera's view of the aim.
+
+**Camera angle.** Settings has a slider for how far down the camera looks. Overhead (30 to 80 degrees, 42 to begin with, the owner's pick) and Broadcast (18 to 50, 27) each keep their own; straight down has none.
 
 **Camera and heads-up display.** (The default is now overhead: see the playtest section.) The camera follows a point 30% of the way from the
 puck toward the skater you control, so he stays in the picture. The heads-up display shows the
@@ -345,8 +347,8 @@ Stage 11 settled those.
 | allstar | 3.3-3.3 | 38-33 | 52% |
 | superstar | 3.0-2.6 | 33-33 | 57% |
 
-- **Known gaps:** all-star and superstar are about the same for him; whether a real person feels the
-  difference is for the next playtest. He has a teammate open on 92% of his looks (AI carriers 94%).
+- All-star and superstar were about the same for him then. On core 0.37.0, over 90 games each, he wins 44% on all-star (3.7-4.3) and
+  31% on superstar (3.2-4.6). Whether a real person feels the difference is for a playtest. He has a teammate open on 92% of his looks (AI carriers 94%).
 - **Short periods:** nerves and the goalie pull scale with the period length, so 5-minute periods play
   like a short game rather than the last minutes of a long one.
 
@@ -366,6 +368,16 @@ don't commit those.
 all valid and 11/15 inside the 30% bars (power-play goals 11.8%, low), and a 1,000-game soak has no stuck
 games and no too-many-men, with 5.3 goals a game and 29 shots a team.
 
+**Newer versions and crash reports (S10).** Only the Windows build does either.
+
+- `UpdateCheck.cs` asks GitHub for the repo's latest release, at most once a day, and the main menu says so if its tag is newer than the
+  build. Pressing the line opens the release's page; nothing is downloaded. So a release's tag has to be the build's `CoreInfo.Version`
+  with a `v` before it (`v0.31.0`), and that number has to go up for every release, even one that only changes the interface.
+  Drafts and pre-releases don't count. It's turned off in the settings.
+- `CrashLog.cs` writes an error to `crashes` in the game's folder under `AppData\LocalLow` (the settings open it): the versions, Windows, the graphics
+  card, the screen, the stack and the last 50 lines of the log. Nothing is sent. Each error once, ten a run, the newest 20 files kept, and tokens,
+  sign-in codes, email addresses and the Windows user's name are taken out. If the whole program dies at once (a driver crash), only Unity's own `Player.log` has it.
+
 ## After the first playtest (0.12.1)
 
 The owner played the Windows build. What he said, and what changed:
@@ -376,8 +388,8 @@ The owner played the Windows build. What he said, and what changed:
   he digs in harder and cuts his speed to make a turn. A right-angle turn takes 0.37 s (was 1.3), a
   reversal 0.93 s (1.4). The AI keeps the old steering up to pro; at all-star the man on the puck gets
   yours, at superstar everyone defending does (`Difficulty.Sharp`).
-- **"The puck is so small."** It's drawn a little over its real size when it's far off (stage 15.5 has the figure;
-  the first answer, a glowing disc with a trail, was too much). Only the picture: the core's puck is its real size.
+- **"The puck is so small."** It was drawn a little over its real size when far off; since 15.26 it's its real size and its
+  shadow does that job (stage 15.5 has the figure; the first answer, a glowing disc with a trail, was too much).
 - **"Overhead with my team on the bottom."** `GameCamera` has overhead (the default), straight down and
   broadcast; V changes it, the wheel zooms, and it's remembered. From above your team always attacks up.
 - **"Hard to visualize with the pills."** `SkaterFigure` has shoulders, legs, skates and a stick. He
@@ -460,7 +472,7 @@ Recordings made with 0.12.1 or earlier don't replay in this version.
 ## League games (stage 13, core 0.14.0)
 
 A manager plays his team's next scheduled game, and it counts. Since stage 15 that happens in the browser (next section). The
-Windows build can still do it, for checking: **League game**, the website's address, and a one-time code from `play.code`.
+Windows build can still do it, for checking: **Website league**, the website's address, and a one-time code from `play.code`.
 
 - **Opening a game holds the league.** Nobody can sim until the result is in or the time is up (3 hours unless the
   commissioner changes it); then the game is simmed as usual. Scheduled and all-ready advances wait and run afterwards,
@@ -515,6 +527,178 @@ cost Render nothing. The web build is parked at 0.16.0 while the Unity version i
 `test/phase49.test.ts` only checks that it isn't ahead. The server
 refuses results from versions below `MIN_MATCH_VERSION`.
 
+## Picking your spot (stage 15.26, core 0.30.0)
+
+The owner: "very difficult to hit the net from the point and one timers are hard to get on net", and "sometimes my shot is right in their chest even if I think I'm aiming
+elsewhere". Two things were behind it besides the spread. Leaning the left stick to aim also turned him, which swung his blade off the line the shot had been aimed along: a wrist shot
+from a standstill in the slot, aimed to one side, missed every time. And a one-timer off your own pass is swung by the AI, so it never got a person's help.
+
+**Aiming** (`core/View/ShotPicker.cs`). From the moment you start a shot in the attacking zone (shoot held, the right stick pulled back, the shot itself, or your own pass on its way
+to a man who'll hit it first time) until the puck leaves the stick, the left stick is a spot on the net:
+
+| Left stick | Goes |
+|---|---|
+| Up and to a side, all the way | the top corner, just inside the post and under the bar |
+| Down and to a side | the bottom corner, along the ice |
+| Straight down | five-hole |
+| Straight up | under the bar, in the middle |
+| At rest | the side with more net showing past the goalie, 40 cm up |
+
+- Right is the right side of the net as the shooter sees it, which from overhead is the screen's.
+- **Skating doesn't aim.** What you were pushing when the shot started doesn't count: the stick aims once it moves from there. **Aiming doesn't steer:** he keeps going the way he was (for a
+  second, then he glides) until the shot is away or you let it go.
+- It aims right up to the release, so even a quick snap shot can be put in a corner while he swings, and each tick corrects for how he has moved.
+- `Toward` works out the direction and lift for the spot from where the puck will leave, his shot's speed and its drop on the way.
+- With the mouse it's the spot on the net under the cursor, height as well; from further off, the side he points at.
+- **The mark:** a yellow ring on the net where the shot is aimed (`AimMark.cs`), only while you're aiming one. It's drawn over the goalie.
+
+**Hitting it** (`Match.Help`). A person's shot from the zone keeps 30% of the usual spread (it was 45%), no wider on the net from the blue line than it is from 9 m, and a one-timer keeps 60% of
+that. His rating still sets it and a man on him still widens it up to 2.5 times. There's still no roll for a goal. The AI's shots are as they were.
+
+On net for a 75 shooter with nobody on him (`core.tests/ShotAimTests`), standing still:
+
+| | Stick at rest | To one side | Top corner |
+|---|---|---|---|
+| Wrist shot, slot | 100% to 100% | 0% to 96% | 19% to 96% |
+| Slap shot, point | 93% to 100% | 7% to 86% | 37% to 78% |
+| One-timer, slot | 77% to 100% | 60% to 90% | 67% to 90% |
+| One-timer, point | 36% to 100% | 30% to 91% | 32% to 83% |
+
+(Before, a stick up and to the side only leaned the shot to that side: there was no height to pick.)
+
+**What it does to the levels:** a shot that goes where it's aimed is worth a lot. The scripted person on Pro goes from 42 shots on net a game to 63, and from 4.5 goals to 7.1 (77% of games won to 93%).
+Most of that is the aim itself: with the old spread put back he still scores 6.5. `DifficultyTests.APersonBeatsRookiesAndHasAGameFromProUp` stops at 6.5 on Pro and fails until the owner says how hard Pro should be now.
+
+## Sticks, arms and legs that meet (stage 15.25)
+
+- `core/Physics/Limbs.cs` has the shapes: a stick is a line from the hands to the blade, a leg a post up to the knee, an arm an elbow held out past the body.
+  `core/Sim/Match.Limbs.cs` has what happens, once a tick, after the sticks have moved.
+- **Sticks** don't go through each other: they move together, and firmer hands (size, checking, two hands on it) push the other aside. A hard one jars the hands for a third of a second
+  (`PlayerState.Jarred`: a wilder shot, a shorter reach for a puck) and may knock a puck off. A carrier only loses it to a stick coming at it, never by moving it into one that's still.
+- **A stick stops at a leg or a body**, on the side it came from, however quick the hands. Skating onto one can cost a man his balance, now and then his feet, and the man with the stick two minutes.
+- **Skates** side by side can catch. **Arms** lean on a man beside him and slow him going by; the stronger man moves the other more.
+- **The slider** is *Settings, Stick, arm and leg contact*: 0 to 200%, `rules.sliders.contact` in the match setup, so a recording plays back the same. At 0 a game is the same to the last digit as before any of this.
+  It's for games you set up. A game from a league on the website goes by the normal amount for everybody.
+- The viewer keeps drawn elbows, hands, skates and sticks out of the men next to them (`Post.cs`, `MatchView.Beside`).
+- Tuned with `match-harness hits` and `soak`, which take `--contact`: at 200% shots and whistles stay where they were, goals are down about 5% and penalties up about 8%. It costs about 3% of the time it takes to draw the players.
+
+## Sewn jerseys and real gear (stage 15.24)
+
+- **Jerseys** are sewn, not printed. `match/core/Design/Needle.cs` turns a drawing into needlework: numbers, names and crests are layers of tackle twill held down by zigzag stitches,
+  small parts are embroidered, stripes and yokes are panels with twin-needle seams. What each spot is made of and how high it sits is painted in a plane of its own (`Raster.Cloth`), which
+  `TeamKit` puts in the picture's alpha and `Gear.shader` reads. The back, a sleeve and the crest have close-up pictures (`Kit.BackX` and so on); the shader's `_Close` must name the same windows.
+- **Gear** is in `match/art/build_models.py`, from product photographs of current pro gear: flat-panelled gloves, skates with eyelets and a felt tongue, a helmet with vents, webbing and buckles,
+  and for goalies a catcher with a break and a laced T, a blocker bent back at the top, pads with an outer roll. The mark on it, HGM, is made up; no real brand is used.
+- Pads, blocker, catcher and pants go through `Needle.Sew` too, so their colours meet at stitched seams.
+
+## Arms that are arms (stage 15.23)
+
+The owner: "the shooting animations and stick handling look crazy". Measured in a live match, the old arms broke the rules of a body most of the time, because hands were worked back from
+the stick with nothing to say what an arm can do. All of it is drawing but the backhand: the core (see 0.28.1 below) and its recordings are as they were.
+
+- **`Runtime/Arm.cs`** holds the stick with one arm. It picks how far round the shaft the hand sits, how the shaft lies in the palm and where the elbow hangs, by what's easiest for a forearm, a wrist, an elbow and a
+  trunk in the way. It starts from where the arm just was, so it moves there and doesn't jump. The shoulder comes forward with a long reach.
+- **`ShotMotion.cs`**: wrist, snap, slap and backhand are set again from video, with the hands always a real stick's length from the blade. A one-timer goes back the way a slap shot does.
+- **Waiting for a pass** he bends lower and has the stick in nearer than the core's blade; it goes out to the core's place as the puck comes within a few metres.
+- **The grip is fixed** (the owner: "There should be no taking the hand off the stick to grab it from the other side"). The top hand has the stick fast and turns it: it's never more than 15 degrees from its place on the
+  shaft. The low hand is a loose ring that steers it: handling the puck, the stick turns 44 degrees inside it while that forearm turns 5. `Arm.Wish.Round` is each hand's side and `Give` how far it may be from there.
+  Before this a hand went up to 167 degrees round the shaft in a slap shot.
+- **The shots follow the owner's own footage** of each with a real stick: a level wind-up at the waist, the top hand pushed out and up at contact, a high finish, and a backhand that ends up past the other shoulder.
+- **Core 0.28.1**: a backhand is let go at least 0.67 m out from him (it was 0.32), which is as near as arms can make one.
+- **Arms stay out of the body.** The solver keeps the whole arm, not only the elbow, outside an oval trunk, and the poses hold the hands further ahead. `ArmCheck.cs` measures it on the drawn model: a low forearm used
+  to sink about 15 cm into him in a slap shot's wind-up. The test allows 8 cm at the forearm and 14 by the armpit, where a sleeve and a jersey always meet.
+- **The animation studio** changes a shot by hand, and everything else too: see "The animation studio" (core 0.36.0). The grip isn't there to change: it's worked out.
+- **The poses are data now**: `Resources/Players/Shots.txt`, 28 numbers a moment, named at its top and read by `ShotSheet.cs`. What the first shot studio changed is kept in `shots.txt` in the game's own data folder
+  (`%USERPROFILE%/AppData/LocalLow/DefaultCompany/Hockey Manager`) and used in matches on that computer. To make it everybody's, copy it over `Shots.txt`. Tests always use the built-in one.
+- **`ArmTests`** holds all of it to those limits, the grip included. `MoveTests` covers the studio. The findings are in `docs/hockey-motion-notes.md`, "Hands and arms".
+
+## Closer to a real broadcast (stage 15.21, core 0.28.0)
+
+- **Faces.** Ten more ways to differ (mouth corners, folds, eye spacing and tilt, eyebrow arch, tilt and thickness...), eyebrows of his
+  hair's colour, a hairline that thins out instead of starting at a line, and skin that lets light through (`Skin.shader`). His eyes follow the
+  puck, he blinks, and he smiles when he scores (`SkaterFigure.Alive`). Long hair and big beards swing (`Sway.cs`).
+- **The heads are unpacked on another thread** from the moment the game starts (`People.Warm`): the first figure used to stop it for half a second.
+- **The crowd** (`match/art/build_crowd.py`, `Fans.cs`): sixteen figures in the teams' colours and crests, holding cups, phones, signs and foam fingers.
+- **Benches and boxes** (`BenchTrim.cs`): doors, bottles, towels, tape, stick racks, padded seats, the officials' puck pail.
+- **The scoreboard** (`HudView.cs`): one thin strip, with every other panel to match.
+- **Numbers.** What costs a goalie now is bodies in his eyes and having to move; he stops more of what he sees clean. A power play carries it
+  over the line, goes and gets loose pucks, and keeps in some of a hurried kill's clears. A team that's ahead late, or level and playing for the
+  point, clogs the middle (`TeamBrain.Shape`). The other side's touch only ends the assists once they really have it.
+  To look at overtime by itself, play setups whose periods are 40 seconds long.
+
+## Looks, and the team editor by gamepad (stage 15.20, core 0.27.0)
+
+A player's face, hair, beard, skin and eyes follow from his id and age (`core/Design/Look.cs`) until somebody chooses them. A choice
+is one short line of text, `PlayerSetup.look` in the contract and `Player.look` in a league's document; with no choice nothing is
+written, so results and old saves are what they were. `Runtime/Bust.cs` is the photographer's studio the portraits are taken in, a
+long way under the rink. `Ui/LookEditor.cs` is the editor: "His look" on a player's card in a league, and the Players tab of the team
+editor for the exhibition teams (kept in `looks.txt` beside the designs).
+
+The team editor is worked from a gamepad as well as a mouse (`Ui/StudioPad.cs`):
+
+| Press | What it does |
+|---|---|
+| Directions or left stick | from control to control; left and right move a slider |
+| LB, RB | tab |
+| LT, RT | piece of the uniform, layer of the logo, part of the face |
+| A on the picture | picks the layer up: left stick moves it, right stick turns it (across) and sizes it (up and down), directions nudge |
+| Right stick | turns the player, or comes closer |
+| Y | skater or goalie; copies a layer in hand; picks several from the list; randomizes a face |
+| X, right stick pressed | undo, redo |
+| B | puts down, closes, then leaves |
+
+Anything to be written (a league's name, the website's address and code, a search) opens `Ui/LetterBoard.cs`, letters to press; Select on
+a league's page searches. The game-day pictures (`Gm/Faceoff.cs`) are brought down to the screen's range by `Shaders/Tone.shader`, which
+keeps what's see-through in them; the camera's own grading doesn't.
+
+Sliders are `Ui/Dial.cs`, the same with a mouse and a gamepad. Colours have three of them under the square, and letters have a board to
+press. After a change the controls are drawn again, and `Kept` puts the gamepad back on the one it was on.
+
+## Edges (stage 15.19)
+
+The motions gone over against video from several sides (`docs/hockey-motion-notes.md`, "Edges, frame by frame"). His lean was capped at 26 degrees; players on
+video go to twice that. Now stops, tight turns and backward skating sit down into the ice, checks drive off the back leg, passes finish where they went, and a hard
+stop throws a sheet of snow. The lean, the feet and the hands have momentum, so nothing flips over in a frame.
+
+## Bumps, boards and nets (stage 15.18, core 0.26.0)
+
+Before this only a body check did anything to anybody. Measured over whole games, men skated through or into each other about
+1,200 times a game without either noticing, and into the boards at more than 5 m/s some 150 times. Now contact counts, whoever meant it
+(`Sim/Match.Bumps.cs`):
+
+| What | What happens |
+| --- | --- |
+| Two men touch at `BumpAt` (0.8 m/s) or more | each takes his share of it by weight: a shove off his line, his shoulders turned, a sound, a rumble |
+| Again before he's gathered himself | `PlayerState.Rocked` (0 to 1, gone in about half a second) makes him slower, looser with a pass or a shot, and easier to knock over |
+| Into the boards | they give a little back; from `BoardsAt` it's a knock, and the glass there shivers |
+| Over a man lying on the ice | from `TripAt` he may go over him |
+| Into a goal frame hard enough (`PegsHold`) | it comes off its pegs and slides, play is blown dead, and the draw goes outside if the attackers did it |
+
+- **They look where they're going.** `Steering.RoundMen` has the AI pick, of a few ways round a man in the way, the nearest to where it was
+  going, stick to the side it picked, or ease up to let him through. It doesn't avoid the puck carrier, nor give way in a race for a loose puck.
+- **What you see:** `SkaterMotion.Knocked` sways him with the knock and turns his shoulders, `RinkView.Shake` moves the panes, `RinkView.Nets` draws
+  a net where it was shoved to, and the camera gives a few centimetres when it's your man.
+- **Hands** only move fast when there's a puck or a play near them. Before, the blade could cross a man's body in a frame or two with the puck at
+  the other end.
+- `match-harness hits` counts bumps, men into the boards, trips and nets off (about one in three games).
+
+**Calibration**, 1,200 games. It had drifted over the 15.x stages (the first column is 0.25.0), so it was set again:
+
+| | Before | Now | NHL |
+| --- | --- | --- | --- |
+| Goals a team | 3.74 | 3.13 | 3.05 |
+| Shots on goal a team | 29.5 | 27.9 | 28.8 |
+| Attempts a team | 70 | 59.8 | 57 |
+| Save % | .877 | .893 | .901 |
+| Hits a team | 25.4 | 22.9 | 22 |
+| Blocks a team | 18.1 | 14.1 | 14 |
+| Penalty minutes a team | 6.8 | 7.1 | 7.5 |
+| Power-play % | 18.8 | 15.1 | 21 |
+| Games to overtime | 13.3% | 13.7% | 23% |
+
+Eleven of the fifteen measures are inside tolerance. The power play is the one to work on next: it spends nearly half its time breaking out and only a
+fifth of it set up in the zone.
+
 ## The toe drag (stage 15.17, core 0.25.0)
 
 Rolling the stick around the bottom used to slide the puck back on a flat blade, and pausing there wound up a slap shot. Now it's a toe drag, done one of two ways:
@@ -546,7 +730,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 - **It's relative to the player, never the screen** (the owner's call): right on the stick is his right even when he's coming down the screen at you, and up is ahead of him. `PadState.Up` says which way the camera had the stick, so that can be undone.
   Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
 - **One push, one shot:** the stick has to have been down below 0.3 since the last shot, or since he got the puck, so a stick still held up when a pass arrives doesn't fire it.
-- **Aim** is the left stick (or the cursor), exactly as for the shoot button. How hard it goes is down to the shot and the shooter, not how fast the thumb moved; a quicker push lifts it a little more.
+- **Aim** is the left stick (or the cursor), exactly as for the shoot button, and it picks the height too (stage 15.26). How hard it goes is down to the shot and the shooter, not how fast the thumb moved.
 - **One-timer:** up while the pass is on its way, or back to wind up for it. To the side doesn't count.
 - Without the puck his blade follows the stick the same way, and with the stick held out a flick up pokes ahead of him. A flick that throws a hit is the one thing that goes the way it points on the screen: it's aimed at a man, not at a side. The mouse's skill stick (middle button) works the same way as the gamepad's.
 - Not there yet, from EA's list: the special dekes (between the legs, one-handed, the lacrosse move). They need motions of their own.
@@ -557,7 +741,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 From the owner's fifth playtest: the shooting was "completely janked". Seen frame by frame, he stood square to the net, feet side by side, and only his arms moved, between three poses with a stop at each.
 
 - **`ShotMotion.cs`** holds each shot as a list of whole-body moments (skates, hips, chest, hands, blade), timed in seconds from when the puck leaves, with one smooth curve through them. The numbers come from
-  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, change its table.
+  slow-motion video and one motion-capture paper: `docs/hockey-motion-notes.md`, "Shots, frame by frame". To change a shot, use the animation studio or its lines in `Resources/Players/Shots.txt`.
 - **`SkaterMotion.Shoot`** runs the clock. Up to the moment the puck leaves, the core's windup sets it; after that it's his own, so he follows through and holds his finish whatever the core has him do next.
   Until contact the blade is where the core has it, so the drawn stick meets the real puck. At speed he glides through it: skates run the way he's going, less turn, a lower finish.
 - **The blade stays level** through a slap shot or one-timer (`Shots.Level`), and his palms stay over the shaft (`SkaterMotion.Held`). It used to take its angle from the way the shaft leaned, so it turned right over as the stick came up past level.
@@ -566,7 +750,8 @@ From the owner's fifth playtest: the shooting was "completely janked". Seen fram
 
 ## Light, ice, cloth and the building (stage 15.14)
 
-Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files.
+Only what's drawn changed; the core is the same. Everything is made in code or by `match/art/build_models.py`: there are no picture files here (the only ones are the
+dressing room's, behind a league's pages: `match/art/room_pictures.py` and `build_room.py`, which say how to make them again).
 
 - **Shaders** (`Assets/Match/Resources/Shaders`, there so a build keeps them; `Mats.Of(name)`): `Gear` for anything worn and most hard things, `Ice`, `Crowd`, `Glass`. `Gear.MadeOf` in
   `PlayerModel.cs` is the table of what each piece is made of. Weaves, grain, folds and skate marks are worked out in `Feel.cs`. They're laid on in the rest pose, which `Editor/PlayerModels.cs`
@@ -574,9 +759,34 @@ Only what's drawn changed; the core is the same. Everything is made in code or b
 - **Ice** reflects the rink: `IceMirror` films it from below at half size before each picture, with a renderer that has no corner shading (`Assets/Settings/Mirror_Renderer.asset`).
 - **Light** (`Lens.cs`): one shadow-casting light, four corner lamps, and one picture of the room for shiny things, taken again when the home team changes. The television look (`Resources/Look.asset`)
   is written by `HockeyGM > Make the look`; change the numbers in `Editor/LookMaker.cs`. Goal replays blur the stands (`Lens.Focus`).
-- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are a few meshes that the crowd shader moves. What hangs from the roof is on the layer
+- **The building** (`ArenaView.cs`): two decks, suites, a ribbon of lights with the home team's name, and a roof. The people are drawn by `Fans.cs` (see "The people"). What hangs from the roof is on the layer
   `Layers.Rafters`, which a camera above it doesn't draw. The benches and penalty boxes (`RinkTrim.cs`) seat real player models, posed once and drawn as one mesh each.
 - `ArtTests.cs` checks it. On the owner's computer (RTX 4070, 1600 x 900) the self-check went from 523 to 409 frames a second.
+
+## The people
+
+Players' heads come from scans of real people; their hair and beards are grown in Blender, and the crowd is made from formulas.
+
+- **The heads** (`art/scan`): ICT-FaceKit (USC, MIT licence: the notice is beside it, and in every Windows build) is what sets of real, scanned faces have in common and how they
+  differ. `prepare.py` makes one ordinary man of it, thirty-two men who differ from him as people do, twenty-nine sliders, and blinking, smiling and scowling, all in `scan.npz`, so the download
+  isn't needed again. `skins.py` makes the skins, young and older, from MakeHuman's (CC0). `zones.py` says where hair grows.
+- **Hair and beards** (`art/build_people.py`, about ten seconds): eleven haircuts, thirteen beards, brows and lashes, as strands grown over the skin, again inside a helmet and a mask. The file holds the middle line of
+  each strand and the bit of skin it's tied to, so they fit any face:
+  `blender -b --python-use-system-env -P match/art/build_people.py -- match/unity/Assets/Match/Resources/People`.
+- **A look** (`core/Design/Look.cs`): two of the faces and how much of each, the sliders, skin, eyes, hair, beard, their colours, grey, weathering, eyebrows and hairline. `Look.Of(name, age)` gives
+  everyone the same one every time. `Look.Drawn` keeps sliders that add up on the same part of a face from going further than people do. Looks written the first way ("1:") are still read.
+- **On the player** (`Skull.cs`, `People.cs`): a man's face is worked out once, into a plain mesh, and kept inside his helmet or mask. Three distances: under his nose, across the rink, and the seats, with
+  fewer triangles and fewer, wider locks each time; what a helmet hides isn't drawn. The first of these is most of what he takes to hold, so in a match it's made in the background when a camera comes
+  near him, and the last ten men keep theirs (`Head.Nearer`). The rest are made on every core before the teams come out (`People.Expect`).
+  On the owner's computer the self-check ran at 308 frames a second, against 267 for the build before it. Close the Unity editor before timing one: open for a day, it held 9 of the graphics card's 12 GB, and both ran at a third of that or less.
+- **What hangs swings** (`Sway.cs`): five guide chains for long hair and three for a big beard, which bend and can't stretch, after Müller, Kim and Chentanez,
+  [Fast Simulation of Inextensible Hair and Fur](https://matthias-research.github.io/pages/publications/FTLHairFur.pdf). Only worked out for whoever is seen close up.
+- **Shaders:** `Skin` (light gets into it and comes out redder; stubble and a shaved head are painted hair by hair), `Eye`, `Hair` (strands with their own shine), all lit through `Lamps.hlsl`.
+- **The customizer** (`LookEditor.cs`): a face to start from, one to mix in, sliders by the part of the face (he turns to show it), skin, hair and beard.
+- **The crowd** (`Fans.cs`, `Fans.shader`): ten figures from `art/build_crowd.py` (their heads are a formula, `art/head.py`) at three sizes, sixteen ways to sit, clap and jump up. The
+  graphics card bends each of about 9,800 people; what he wears comes from a list. They watch the puck. `Rooms.shader` works out the lit
+  rooms behind the suites' windows and the ways out. Needs a card with compute buffers: without one the seats are empty.
+- **A glove's cuff** has a bone of its own (`Cuff.L`, `Cuff.R`), which `PlayerModel.Turn` lines up with the forearm.
 
 ## Goalies who can be beaten, and players who look like players (stage 15.13, core 0.22.0)
 
@@ -593,7 +803,8 @@ What the video and the reading showed, with links, is in `docs/hockey-motion-not
 
 **Skaters** (`SkaterMotion.cs`)
 
-- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back.
+- **One motion** (`SkaterStride.cs`): the legs are slow waves, and hips, shoulders and arms follow them, each a little later. With the puck he keeps his shoulders still. No two men skate quite alike.
+- **Two speeds.** The ordinary stride is easy; *all out* is its own motion, a button (click the left stick, Left Shift) and it costs energy. The computer uses it for races, open ice and getting back. A person's man (`IntentButtons.Person`) has an ordinary pace of 94% of his top speed instead of 84%, and goes all out by himself once the stick has been held right over one way for 40 ticks (`PadControl.Runs`): in the playtest nobody clicked, and the computer, all out a third of the time, was always a step faster. `npm run match -- feel match/fixtures` compares the two, and throws hits from every distance.
 - **Hands.** The top hand has the knob, held like a sword; the bottom hand is halfway down, or swings. Two hands are the rule: one comes off for skating all out, or in his own end
   to put his stick in a passing lane (`Physics/Grip.cs`). Pokes, shielding the puck and gloving one down are one-handed too. When an arm can't get to the shaft the hand slides up it.
 - **On the puck:** standing, a wide base with weight and hands going with it; at speed it's pushed out ahead with few touches. Without it he stands taller and looks around.
@@ -675,7 +886,11 @@ Asked for by the owner. The code is `core/Physics/GoalieGear.cs` (his gear and s
   shooter at a dead angle. Dropping takes 0.2 s, getting up 0.45 to 0.75 s.
 - **Edges:** shuffles for short moves, T-pushes over 0.55 m, slides when he's down, each with a push, a top speed and a stop.
 - Every goalie catches with his left hand on the ice, as the model does, whatever his setup says.
-- **The model:** each pad is a stiff piece on its own bone. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **The model:** each pad is a stiff piece on its own bone, about 7 cm of foam from the boot to the thigh and square at the top (`PILLOW` in `build_models.py`), with a stack inside the
+  knee to kneel on. Down, it lies on its inner edge with its face to the shooter and the leg turned behind it.
+- **Down, he's on his knees** (`SkaterMotion.GoalieBody`): the knee's place is set, on the stack behind the pad and close under him, and the rest follows. The thigh turns in at the hip as far as a goalie's
+  goes, so the shin runs out and back more than the pad does; the pad turns a quarter round the leg to lie flat; the skate trails with its toe out, partly from the ankle and partly from the
+  shin turning under a bent knee. `JointTests.HisKneesAreDownWhenHisPadsAre` holds it for the butterfly and both post stances.
 - **The puck** is frozen rubber: what gives is the other thing. Each `Surface` has a hardness, falling with the speed of the hit, and a grip: steel posts ring,
   boards give back about a fifth of a hard shot, glass less, netting almost nothing, ice next to nothing. It rubs along a wall by how hard it's pressed on it, so a rim still
   goes round the corner. The starting points were a puck patent's 27 to 35% loss of bounce when frozen and WSU's finding that speed and temperature
@@ -703,7 +918,7 @@ What the owner saw, and what changed. `npm run match -- habits <setups>` measure
   body within 7 m of the net may be tipped (`Match.TryTips`): 12% for the worst hands to about 50% for the best, from `handling` and `offIQ`, better for
   men who live in front of the net and worse with a man on him. It changes direction, often on net, and the goalie was set for the first shot. It works for a
   person's skater too: be in the lane.
-- **Aim assist** (`Match.Assisted`): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
+- **Aim assist** (`Match.Assisted`; the aiming and the numbers are now stage 15.26's): a person's shot from inside the attacking zone always goes at the net, leans to the side he's pointing as seen from the
   puck, and has 45% of the usual spread; a man on him widens it less. A flick of the skill stick roughly at the net counts. The rating still sets the spread.
 - **Standing up.** From photographs: players coast nearly upright on soft knees and only get down to it to drive, turn, stop, shoot, hit or reach.
   `SkaterMotion.Work` (0 to 1) sets the hips, knees and trunk: 9 degrees forward coasting, 38 driving; it was 27 all the time.
@@ -715,11 +930,13 @@ harder: the scripted person wins 58% of games there, where it was 76%.
 dragging up and down looks at it from above or below. The mask has no chin colour of its own any more: put a shape there. (`chin` stays in the contract, and the website's
 editor and its parked 3D match still paint it.)
 
-**Pictures on the mask:** *Picture* on the mask art page brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
+**Pictures:** *Picture* on a logo's page, on jersey art and on mask art brings in a PNG (up to 10 MB and 4096 pixels a side) or an SVG (up to 2 MB, 4000 shapes) as a layer.
 `core/Design/Svg.cs` reads the SVG itself (shapes, paths, groups, gradients, simple style sheets, reused parts; letters, effects and pictures inside it are left
 out, and the editor says so) and paints it once. See-through margins are trimmed and the picture is kept at up to 1024 pixels as
-`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file. Only masks take
-them, *Copy code* leaves them out, and the website's checks refuse them. The mask is painted 2048 across now.
+`designs/pictures/<id>.png`; the layer's shape is `image.<id>`, so the design stays small, and it's still sound on a computer without the file.
+`Picture.Shape` is the outline of what's in it, so a crest's edge, its zigzag stitches (in the picture's own colours) and its shadow
+go round the picture and not round its frame.
+*Copy code* leaves pictures out, and the website's checks refuse them. The mask is painted 2048 across now.
 
 ## One hand on the stick (stage 15.7, core 0.16.0)
 
@@ -768,8 +985,8 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Nets are solid to skaters.** Until now they skated through them. `KeepOut` turns a man along the frame, a stick can't reach through the
   netting, and `Steering.RoundNet` takes the AI round by the shortest way. The goalie keeps his own routes. 600 games against
   the core before it: goals 6.3 and 6.4 a game, shots 31.0 and 30.5 a team, no stuck games in either.
-- **The puck** is black, never under 0.85% of the screen's height (about 8 pixels at 900 lines), with a soft shadow straight below it that widens and
-  fades as it rises. No halo, no trail.
+- **The puck** is black and drawn at its real size, 7.6 cm by 2.5 (the owner, 2026-12-23), with a dark soft shadow straight below it that's never under
+  2.4% of the screen's height (about 22 pixels at 900 lines), and widens and fades as it rises. No halo, no trail.
 - **The goalie's mask** (`mask` in `art/build_models.py`) is a net of control points measured off photographs of a modern mask with a cat-eye
   cage, from the side, the front and below, then subdivided. From the side the chin drops nearly straight; from below it's a round U with the jaw
   running straight out to the ears. The cage (`CAGE_TOP`, `CAGE_SIDE`, `CAGE_LOW`, `CAGE_BARS`) has its own measurements: a level top bar in line
@@ -779,8 +996,12 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Sound, replays and the building (stage 14)
 
-- **Every sound is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): no recordings and no borrowed tunes. The horn, whistle,
-  slap shot and post are takes H1, W1, S1 and P1 of the owner's Sound Board. `npm run match -- sounds <folder>` writes them all as .wav files.
+- **Recordings** (`Resources/Sounds`, 44 short takes, 1.4 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
+  crowd, cut by `art/build_sounds.py` from recordings given to the public domain (CC0) on freesound.org. `Credits.txt` beside them lists every
+  one. A knock starts within 4 ms of being played, and the same take is never heard twice in a row. The originals aren't in the repo.
+- **The rest is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): pads, glove, net, buzzer, blocks and the tunes. It can make all of them,
+  and stands in for a recording that's missing. `npm run match -- sounds <folder>` writes them as .wav files.
+- **`Ceiling`** sits with the ears and keeps a goal's horn, roar and crowd from crackling.
 - **What to play** is worked out in the core (`core/Sound/Cues.cs`) from the match, one tick at a time: shots, saves, posts, boards, hits,
   skates, whistles, and how the crowd feels (`Buzz`, `Cheer`). It only reads, so live games and recordings sound the same and a game
   plays out the same with nobody listening. `SoundBooth` plays it; Settings has a volume each for effects, crowd and music.
@@ -792,11 +1013,14 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Players: models and motion (stage 9)
 
-- **Models.** `art/build_models.py` builds the skater, the goalie and both sticks in Blender and writes the
+- **Models.** `art/build_models.py` builds the skater and the goalie in Blender and writes the
   FBX files in `unity/Assets/Match/Resources/Players`. Change the script, not the files:
   `blender -b -P match/art/build_models.py -- match/unity/Assets/Match/Resources/Players [preview folder]`.
   Each piece of gear is its own material slot (jersey, pants, socks, gloves, helmet, pads, mask and so on), so
   uniforms can colour them one by one, and the sweater's UVs are laid out for patterns, crests and numbers.
+- **Sticks.** `art/build_sticks.py`, run the same way. The wide faces of the shaft are in line with the blade, and the shaft, the print, the
+  blade, its tape and the grip are five materials. Tape and print are pieces of their own, shown or hidden by what he chose in the look editor's
+  "Stick" tab (`Look.StickPart`, `PlayerModel.DressStick`). It's written after a ";" in his look, and what he leaves alone is the team's.
 - **Motion** is computed, not recorded: `SkaterMotion` poses the bones every frame from what the core says, so it
   can't disagree with the game. The reasons behind each motion are in
   [docs/hockey-motion-notes.md](../docs/hockey-motion-notes.md).
@@ -865,6 +1089,28 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
   `design.test.ts`; `server/test/phase47.test.ts` (saving, who may, what's refused, imports); `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
   a logo and a jersey with the pretend mouse.
 
+## Several people in one match (stage S11)
+
+The core takes any number of people on either side. This is the core only: the Unity app still has one person, and joining
+in, pads and the camera are S12's.
+
+- **`View/PeopleControl`** owns a `PersonControl` for each person. Each tick every person `Choose`s in order, then one `Produce`
+  has the AI play once around all of them (`TeamAI.SetHuman`, then `AddHuman` for the rest) and puts each person's own input
+  over it. The only person on a side plays exactly as he does without it. `Scripted/ScriptedPeople` stands in for them in tests.
+- **Two ways to have a skater:** *switching*, as before, or *one position* (LW, C, RW, LD, RD) all game: he plays whoever has
+  that place in the lines on the ice now, whichever line is on. While nobody does (a change, a penalty kill without it) his
+  `Controlled` is -1 and the AI plays.
+- **No two people have the same skater.** When an AI teammate gets the puck, the person whose skater is nearest him gets him;
+  if somebody has him already, nobody moves. Nobody switches into a position somebody else keeps. A person with nobody left to
+  have (five of them on a penalty kill) waits at -1.
+- **Passes:** to another person's skater, the pass is that person's to take and the passer stays where he is. Someone who keeps
+  a position stays with it, and the AI finishes his passes.
+- **Faceoffs and shootouts:** one person takes the draw; people who switch take turns in a shootout.
+- **Difficulty:** with people on both sides both teams' AI play at the setup's level.
+- **Contract:** `people` (side, name, and a position if he keeps one) is optional in the setup and the result, beside
+  `controlledSide`, which is null with people on both sides. `schemaVersion` is still 1: documents without the list read, and are
+  written, as before. A result's list has to match its setup's.
+
 ## The core so far (stages 2 to 8, 10 and 12)
 
 - **Coordinates:** metres, origin at centre ice, x along the rink, y across (benches at +y), z up.
@@ -900,3 +1146,117 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 - **Stoppages (stage 4):** a puck in a net or over the glass stops play for 1.5 seconds
   (`MatchPhase.Stoppage`), then a faceoff at centre ice. `MatchOptions` (not recorded) give practice
   games empty nets, no line changes and home faceoff wins.
+
+## Online (stages S13 to S15)
+
+`core/Online` is two to ten people playing one match from different computers, up to five a side: "Play online" on the main menu. It's tested over a pretend
+connection and between two programs on one computer (`core.tests/OnlineTests.cs`, `Tests/EditMode/OnlineTests.cs`), not yet between two houses.
+
+- **On screen:** `OnlineRoom` finds this computer's addresses, opens or joins the room on the website and asks who's there; `OnlineScreen` shows it. `OnlineMatch` is one face
+  for host and guest, and `MatchApp.OnlineUpdate` runs it: it always listens, and a pause or an intermission on one computer holds the game for both. Whoever joined can
+  leave and come back with the same code; when the host leaves it's over. There are no goal replays or opening card, since the game can't stop for one person.
+- **A computer with two networks** (Wi-Fi and a VPN) is reached by both at once. The host hears every way a guest has come by and answers the last one that worked.
+
+- **Only controls are sent.** The core gives the same game from the same setup and controls on the same version, so every computer plays all of it (`OnlineGame`), and
+  the host decides which controls go into which tick. The whole match is there on each: the heads-up display, the report, replays. The states are compared once a second.
+- **What you do happens at once.** A `Guest` keeps two games: `Game` has only what the host has said, and `Shown`, which is drawn, is that one played on through his own
+  controls that haven't got there yet, with everybody else going on as they were. Sixty times a second `Shown` is made again from `Game`, and where the guess
+  was wrong the drawing is eased over. Shots, passes and pokes are in it, not only skating. Copying a match takes about 0.015 ms and a tick 0.02 ms (.NET 8 on a 2.1 GHz server).
+- **More than two (S14):** the host says how many people are on each team, and the others take a place in the lobby (`OnlineRoom.Sit`; to the host whoever moves is a
+  new guest with that place's code). From three people on a team each keeps a position; fewer go from man to man. The computer has the empty places. With more than two
+  playing nobody waits long for one of them: 4 seconds for a lost connection, 45 for a pause, half a minute between periods. `core.tests/OnlineTests.cs` plays three a side to
+  the end with somebody going, coming back and coming late. Ten people cost the host 2.8 Mbit/s of upload and next to no time.
+- **A league's own game (S15)** is played this way from its page in GM mode (`Gm/PlayScreen.cs`): with friends on your team, in a solo league too, or in a friends' league
+  against the other team's manager, whose home page then has "Join". The website keeps that manager's place (`Seat.kept`) and tells only the two of them which game it is, so
+  only their computers send the result (`OnlineRoom.League`). Against each other it counts once both have sent the same one. If only one arrives the other manager is asked;
+  no answer by the deadline is a yes, and a no gives the game to the sim. Until the puck is dropped either can call it off (`server/src/play.ts`, `phase55.test.ts`).
+- **After adding a field to anything a match keeps**, run `npm run match -- copies match/core/Online/Copies.g.cs`. A test fails until then.
+- **`Host`** plays everyone's controls as they come and sends each tick at once. It keeps every tick, so whoever comes late or comes back is sent them all and plays
+  through to now. If someone goes quiet the game can hold (`Holding`), and after 15 seconds the AI plays for him until he's back.
+- **`Door`, `Search`:** one UDP port, straight to the others. A public STUN server says what address it has from outside; it's free and is told nothing else.
+- **The league site introduces them** (`server/src/rooms.ts`, `online.*`): the host opens a room, the others join by its six letters, and each is told the addresses. The game
+  itself never goes through the site. Only the people in a room learn each other's addresses.
+
+The trial with made-up lag, a scripted person on each side:
+
+| Connection | Round trip | In the host's game after (first version) | Skaters put right, worst 1% | Puck, worst 1% | Shots and passes undone |
+|---|---|---|---|---|---|
+| Same city | 20 ms and up | 34 ms (81) | 2 cm | 5 cm | 0 of 57 |
+| Across the province | 40 ms and up | 81 ms (118) | 8 cm | 30 cm | 0 of 42 |
+| Coast to coast | 90 ms and up | 141 ms (176) | 18 cm | 37 cm | 0 of 53 |
+| Bad Wi-Fi | 60 ms and up, very uneven | 161 ms (203) | 25 cm | 61 cm | 0 of 46 |
+| Overseas | 160 ms and up | 233 ms (283) | 47 cm | 122 cm | 1 of 51 |
+
+- **What's left of the lag** is in the others: what they do shows late by about the time in the table, and somebody who turns suddenly is eased over. A poke that was there
+  on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
+- **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
+- **Still to do:** the first match between two houses, and one between more. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.
+
+### Goalies with the puck, dump-ins, and your own physics (core 0.34.0)
+
+- **A goalie leaves his net** (`Match.Goalie.cs`, `GoaliePuckSpot`) for a puck the other team has put in and nobody can contest: out in front for one coming at him, behind
+  only inside the trapezoid. He stays for one crossing in front of him, with one of theirs within 9 m of his net, or when a teammate can get it.
+- **You have your goalie while he has the puck** (`PlayerSwitch.Keeps`, `PadControl.Keeper`): the left stick skates him, pass and saucer are the same, shoot or the right stick fires it
+  out, protect covers it for a whistle. Buttons held when he becomes yours don't count until they're let go. After four seconds he decides for himself.
+- **After its own dump-in** a side goes after it (`TeamAI.AfterIt`): the first man flat out, the second with him, even if it plays the trap. The corner is the one its men can win.
+- **Your hits line up** (`Match.LineUp`): the man within 3.6 m you're nearly pointing at. The step on to him goes on a little longer if he's right there.
+  Since 0.38.0 the last stride also closes on him however he's skating, and if you meet before the windup is done the hit goes off early instead of leaving you standing in it
+  (`BodyContact.Hitting`): pressed with the man 1.2 to 1.6 m away it used to land one time in six and put the hitter off balance four times in ten. Now it lands over nine times in ten and seldom costs him his feet.
+  Your man also sees anybody coming who isn't right behind him. All of it goes with `IntentButtons.Person`, which the computer never gets.
+- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
+- **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).
+
+### Ready for a friend's computer (S10, core 0.35.0)
+
+- **Difficulty sliders** (`rules.sliders`: `opponents`, `opponentGoalie`, `teammates` 0.5 to 2, `aimHelp` 0 to 2), on top of the level chosen. `Difficulty.For` tunes a copy
+  of the level for the computer's side against a person, or a person's own side against the computer; with people on both sides, or nobody, there are none.
+  Left out, a game is the same to the last digit. Tried on a scripted person with `npm run match -- person match/fixtures --games 90 --level pro --opponents 2`
+  (also `--goalie`, `--teammates`, `--aim`), 90 games each; he wins 77% on Pro with none set:
+
+  | | At the least | At the most |
+  |---|---|---|
+  | Other team | 88% | 61% |
+  | Their goalie | 83% | 71% |
+  | Your teammates | 58% | 74% |
+  | Aim help | 52% | 72% |
+
+  Teammates and aim help do little above 100%: at 90 games those two are within luck of 77%.
+- **Shown once** (`Prefs.ShownGame`, `ShownLeague`): the few controls a first game takes (`Screens.FirstGame`), and where everything is for a first team (`LeagueView.Welcome`).
+- **Graphics** (`Quality.cs`): Low, Medium or High, guessed from the graphics card until it's set. A picture is about 2.5 million triangles, and High draws them again for
+  the corners' shading, the ice's reflection and four parts of the shadows. On an RTX 4070 at 1080p, in the editor:
+
+  | | Time on the graphics card | Without |
+  |---|---|---|
+  | High | 3.6 ms | |
+  | Medium | 1.9 ms | corner shading, the crowd in the ice, half the shadow parts, some smoothing |
+  | Low | 1.2 ms | also the ice's reflection, soft shadows, close-up fans, and a quarter of the picture's width and height |
+
+  It hasn't been tried on a weak laptop. To measure one: `HockeyGM.exe -smoke <folder> -levels`, under a minute, writes `result.txt`; a build made with
+  `PlayerBuilder.Measuring` adds the graphics card's own time. Time levels in short turns in no order: a card with less to do slows its clock, and then everything seems to cost the same.
+
+### The animation studio, goalies' edges and an upright stance (core 0.36.0)
+
+- **The animation studio** (main menu: `Ui/MoveStudio.cs` over `MoveDesk.cs`, `MoveRig.cs`) works on shots, passes, nine ways of skating and goalies' saves. Pick a frame and a joint, then drag it, pull one of
+  its three arrows, turn one of its three rings, or use the dials. Every joint moves and turns on three axes. The stick tips, swings and rolls; the low hand goes up and down it, or off it. A changed frame becomes
+  a moment (a yellow diamond) and the motion runs smoothly through them. "All of it" changes every moment by as much. A right shot is a left shot in a mirror, so one change does both.
+- **What's changed goes on top** of what the game works out (`Moves.cs`, the poses; `Posing.cs`, a second pass over the posed man; `SkaterMoves.cs`, when each counts). It goes through `PlayerModel.Turn` like
+  everything else, so no joint passes its range, and the studio says what falls short and by how much.
+- **Saves.** Each has a spot the puck is going to, next to his body, and what he stops it with. In a match a shot on net picks the save nearest to where it will reach him (`SkaterMoves.Saving`), timed so that the
+  hand or the pad is there when the puck is, and moved over to where the puck really is. Further than 45 cm from every save, he does what he did before. **How he looks is all it changes**: ratings and the core
+  still decide if it goes in. Twenty come with the game.
+- **Where it's kept.** The game's own are in `Resources/Players/Moves.txt`. What's changed on a computer goes to `moves.txt` in the game's data folder, only what differs, the last one beside it as `.old`. To make it
+  everybody's, copy those movements into `Moves.txt`. An older `shots.txt` still counts, underneath.
+- **Goalies on their edges** (`GoalieEdges.cs`): the skate with his weight on it stays where it is on the ice. Short moves are shuffles; long ones a T-push, lead skate turned to where he's going, and a stop on its
+  inside edge; depth is C-cuts; turning to stay square is a step at a time, feet after shoulders. The research is in `docs/hockey-motion-notes.md`, "The goalie".
+- **Skating is more upright**: hips and knees go down for hard acceleration and come up for a glide or a stand. Goals are celebrated (`TeamAI.Celebrate`), the scorer his own way.
+- **`MoveTests`** covers the file, every joint, the mirror, undoing, and which save is picked.
+
+### Injuries, and taking a game up partway (core 0.37.0)
+
+- **Injuries** (`Match.Injuries.cs`): a man put down hard, or in the way of a hard shot, may be hurt. The chance grows with the hit, his proneness and the league's
+  injury slider. He goes off as soon as he's up, his place in the lines is filled, and he doesn't come back. What he has and for how long is drawn as the stat sim
+  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
+- **`MatchSetup.start`** (`Match.Start.cs`) starts a game partway: period, clock, score, everybody's numbers so far, who is in the box and for how long, and who is
+  hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
+- **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as
+  the computer can. It has its own camera setting, broadcast to begin with.

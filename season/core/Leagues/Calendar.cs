@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace HockeyGM.Season
@@ -31,6 +32,23 @@ namespace HockeyGM.Season
     /// </summary>
     public static class Calendar
     {
+        /// <summary>The date of a day of the season: the first is the first Tuesday of October.</summary>
+        public static DateTime DateOf(double season, double day)
+        {
+            var october = new DateTime((int)season, 10, 1);
+            return october.AddDays((2 - (int)october.DayOfWeek + 7) % 7 + (int)day);
+        }
+
+        /// <summary>What's still to come this season, the soonest first: the day of it, and what it is.</summary>
+        internal static List<(double Day, string What)> Ahead(League league)
+        {
+            if (league.Phase == "offseason") return new List<(double, string)>();
+            var (last, deadline) = (GameDay.LastDay(league), Trades.Deadline(league));
+            var dates = new List<(double Day, string What)> { (0, "Opening night"), (deadline, "Trade deadline"), (last, "Regular season ends") };
+            if (league.Playoffs == null) dates.Add((last + 2, "Playoffs begin"));
+            return dates.Where(d => d.Day >= league.Day).OrderBy(d => d.Day).ToList();
+        }
+
         /// <summary>"Regular season · deadline in 3d", "Free agency · day 4 of 10".</summary>
         public static string Label(League league, double now)
         {

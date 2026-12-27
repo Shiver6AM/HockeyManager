@@ -349,6 +349,9 @@ export class Artist {
 /** The sheets, in centimetres (see Kit.cs). */
 export const SHEET = { body: [138, 80], sleeve: [60, 62], sock: [48, 48], pants: [80, 35], pad: [78, 72], blocker: [49, 38], trapper: [40, 40], mask: [78, 40], back: 34.5, front: 103.5 } as const;
 
+/** A sleeve is sewn in this far down its sheet; what's above that is only there to paint past the seam. */
+const ARMHOLE = 11.5;
+
 const solid = (a: string): DesignFill => ({ kind: 'solid', a });
 
 /** A uniform's pieces laid flat. */
@@ -393,15 +396,21 @@ export class Kit {
     this.yoke(d, 'sleeve');
     this.bands(d, j.stripes, 'sleeves');
     this.art(d, 'sleeves', d.w / 2);
-    this.place(d, j.shoulders.art, d.w / 2, 8.5, j.shoulders.size);
+    this.place(d, j.shoulders.art, d.w / 2, ARMHOLE + j.shoulders.size / 2, j.shoulders.size);
     return d;
+  }
+
+  /** On his upper arm, under the shoulder patch if there is one. */
+  private sleeveNumberY(): number {
+    const s = this.u.jersey.shoulders;
+    return s.art === 'none' ? 23 : Math.max(23, ARMHOLE + s.size + 6.5);
   }
 
   /** The name and number, to go over the body. */
   letters(name: string, number: string): Drawing {
     const d = sheet(SHEET.body);
     const n = this.u.jersey.name;
-    this.line(d, name.toUpperCase(), n.font, solid(n.fill), n.line, undefined, SHEET.back, 20, n.size, 40, 8);
+    this.line(d, name.toUpperCase(), n.font, solid(n.fill), n.line, undefined, SHEET.back, 20, n.size, 36, 8);
     const k = this.u.jersey.number;
     this.line(d, number, k.font, k.fill, k.line, k.line2, SHEET.back, 41, k.size, 40, 6);
     return d;
@@ -410,7 +419,7 @@ export class Kit {
   sleeveNumber(number: string): Drawing {
     const d = sheet(SHEET.sleeve);
     const k = this.u.jersey.number;
-    if (k.sleeves) this.line(d, number, k.font, k.fill, k.line && { color: k.line.color, width: k.line.width / 2 }, undefined, d.w / 2, 23, 10, 16, 6);
+    if (k.sleeves) this.line(d, number, k.font, k.fill, k.line && { color: k.line.color, width: k.line.width / 2 }, undefined, d.w / 2, this.sleeveNumberY(), 10, 16, 6);
     return d;
   }
 

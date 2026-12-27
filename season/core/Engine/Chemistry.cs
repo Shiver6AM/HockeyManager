@@ -11,7 +11,9 @@ namespace HockeyGM.Season
     /// </summary>
     public static class Chemistry
     {
-        private const double StyleK = 0.25, StyleCenterF = 19.8, StyleCenterD = 12.3, FamiliarMax = 1.2, FamiliarNew = -1.2, FamiliarGames = 15, FamiliarCenter = 0.6, Cap = 3.5, SlotK = 0.75, SlotCap = 6;
+        /// <summary>Games together until they know each other as well as they ever will.</summary>
+        public const double FamiliarGames = 15;
+        private const double StyleK = 0.25, StyleCenterF = 19.8, StyleCenterD = 12.3, FamiliarMax = 1.2, FamiliarNew = -1.2, FamiliarCenter = 0.6, Cap = 3.5, SlotK = 0.75, SlotCap = 6;
 
         public enum Situation { Pp, Pk, Ev }
 
@@ -32,16 +34,18 @@ namespace HockeyGM.Season
         private static readonly Role[] DefenseStyle = { Role.Point, Role.Transition, Role.PkDefense };
 
         /// <summary>For each job on the unit, the best edge anyone has at it over his own average. Three identical players score low.</summary>
-        public static double StyleComplement(List<Player> players, bool defense)
+        public static double StyleComplement(List<Player> players, bool defense) => StyleComplement(players.Select(Systems.RoleSkills).ToList(), defense);
+
+        /// <param name="players">Each one's role skills.</param>
+        public static double StyleComplement(List<double[]> players, bool defense)
         {
             var over = defense ? DefenseStyle : ForwardStyle;
             double total = 0;
             foreach (var job in defense ? DefenseJobs : ForwardJobs)
             {
                 var best = double.NegativeInfinity;
-                foreach (var p in players)
+                foreach (var skills in players)
                 {
-                    var skills = Systems.RoleSkills(p);
                     double m = 0;
                     foreach (var r in over) m += skills[(int)r];
                     foreach (var r in job) best = Math.Max(best, skills[(int)r] - m / over.Length);
@@ -71,10 +75,13 @@ namespace HockeyGM.Season
             public Unit(double total, double style, double familiarity, double together) => (Total, Style, Familiarity, Together) = (total, style, familiarity, together);
         }
 
-        public static Unit Of(Team team, List<Player> players, bool defense)
+        public static Unit Of(Team team, List<Player> players, bool defense) => Of(players.Select(Systems.RoleSkills).ToList(), Familiarity(team, players.Select(p => p.Id).ToList()), defense);
+
+        /// <param name="players">Each one's role skills.</param>
+        /// <param name="together">0 (never together) to 1 (fully familiar).</param>
+        public static Unit Of(List<double[]> players, double together, bool defense)
         {
             var style = StyleK * (StyleComplement(players, defense) - (defense ? StyleCenterD : StyleCenterF));
-            var together = Familiarity(team, players.Select(p => p.Id).ToList());
             static double At(double x) => FamiliarNew + (FamiliarMax - FamiliarNew) * x;
             var familiarity = At(together) - At(FamiliarCenter);
             return new Unit(Math.Max(-Cap, Math.Min(Cap, style + familiarity)), style, familiarity, together);

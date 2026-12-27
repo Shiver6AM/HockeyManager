@@ -37,6 +37,8 @@ namespace HockeyGM.Match.Sim
         public double DoubleAfter { get; private set; } = 4;
         /// <summary>Times how far ahead of a pass the goalie plays.</summary>
         public double GoalieRead { get; private set; } = 1;
+        /// <summary>Times how long what he sees takes to reach him. Only a slider changes it.</summary>
+        public double GoalieLag { get; private set; } = 1;
         /// <summary>Times how far off the moment its centre goes for a faceoff.</summary>
         public double DrawTiming { get; private set; } = 1;
         /// <summary>How often its centre goes with his favourite draw: he's easier to read the higher it is (a third is never).</summary>
@@ -59,12 +61,40 @@ namespace HockeyGM.Match.Sim
             throw new ArgumentException($"No such difficulty: {name}");
         }
 
-        /// <summary>The level a side plays at: the setup's for the team against a person, pro for everyone else.</summary>
+        /// <summary>
+        /// The level a side plays at: the setup's for the team against a person, pro for his own. With people on both
+        /// sides both play at the setup's, so neither gets better teammates.
+        /// </summary>
         public static Difficulty For(MatchSetup setup, Side side)
         {
-            if (setup.ControlledSide == null) return Pro;
-            var person = setup.ControlledSide == "home" ? Side.Home : Side.Away;
-            return side == person ? Pro : Named(setup.Difficulty);
+            var other = side == Side.Home ? Side.Away : Side.Home;
+            var (mine, his) = (HasPerson(setup, side), HasPerson(setup, other));
+            var level = his ? Named(setup.Difficulty) : Pro;
+            // The sliders are between a person and the computer: with people on both sides, or nobody, there's nothing to tip.
+            if (mine == his) return level;
+            var s = setup.Rules.Sliders;
+            return his ? level.Tuned(s.Opponents ?? 1, s.OpponentGoalie ?? 1) : level.Tuned(s.Teammates ?? 1, s.Teammates ?? 1);
+        }
+
+        /// <summary>This level with its skaters this much quicker to react and think, and its goalie this much better at reading the play (0.5 to 2 each).</summary>
+        public Difficulty Tuned(double skaters, double goalie)
+        {
+            (skaters, goalie) = (Math.Max(0.5, Math.Min(2, skaters)), Math.Max(0.5, Math.Min(2, goalie)));
+            if (skaters == 1 && goalie == 1) return this;
+            var d = (Difficulty)MemberwiseClone();
+            (d.Reaction, d.Noise, d.DoubleAfter, d.DrawTiming) = (Reaction / skaters, Noise / skaters, DoubleAfter / skaters, DrawTiming / skaters);
+            d.Rethink = Rethink * (0.5 + 0.5 / skaters); // (thinking all the time makes a team dither)
+            (d.GoalieRead, d.GoalieLag) = (GoalieRead * goalie, GoalieLag / goalie);
+            return d;
+        }
+
+        /// <summary>Somebody plays this side: by the list of people if there is one, else by the controlled side.</summary>
+        public static bool HasPerson(MatchSetup setup, Side side)
+        {
+            var name = side == Side.Home ? "home" : "away";
+            if (setup.People == null || setup.People.Count == 0) return setup.ControlledSide == name;
+            foreach (var p in setup.People) if (p.Side == name) return true;
+            return false;
         }
 
         /// <summary>A number of ticks at this level's rethink rate, at least one.</summary>

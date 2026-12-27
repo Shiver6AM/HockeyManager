@@ -243,6 +243,15 @@ namespace HockeyGM.Season
             return fits[chosen] - sum / fits.Length;
         }
 
+        /// <summary>Roughly what each choice of a group is worth to everyone on the ice, in rating points, from <see cref="Fits"/>. 0 is a coach's usual pick.</summary>
+        /// <param name="group">0 the forecheck, 1 the offense, 2 the power play, 3 the penalty kill.</param>
+        public static double[] Worth(double[] fits, int group)
+        {
+            // (The forecheck's is split between offense and defense, about three quarters to each.)
+            var (k, center) = group switch { 0 => (ForecheckK * 0.75, ForecheckCenter), 1 => (OffenseK, OffenseCenter), 2 => (PpK, PpCenter), _ => (PkK, PkCenter) };
+            return Enumerable.Range(0, fits.Length).Select(i => Js.Round(k * (RelativeFit(fits, i) - center) * 10) / 10).ToArray();
+        }
+
         /// <summary>In tens of rating points, -1.5 to 1.5.</summary>
         private static double Fit(double fit, double center) => Math.Max(-1.5, Math.Min(1.5, (fit - center) / 10));
 

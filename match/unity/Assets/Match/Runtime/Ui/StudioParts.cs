@@ -91,29 +91,17 @@ namespace HockeyGM.Game
 
         private Slid Slide(VisualElement p, string label, double lo, double hi, double now, Action<double> set, int digits = 0, string unit = "")
         {
-            var row = p.Box("slide");
-            row.Text(label, "slide-label");
-            var s = row.Add(new Slider((float)lo, (float)hi) { value = (float)now }, "slider");
             var format = "F" + digits;
-            var number = row.Text(now.ToString(format, CultureInfo.InvariantCulture) + unit, "slide-number");
-            var slid = new Slid
-            {
-                Show = v =>
-                {
-                    s.SetValueWithoutNotify((float)v);
-                    number.text = v.ToString(format, CultureInfo.InvariantCulture) + unit;
-                },
-            };
-            _slides.Add(slid);
-            s.RegisterValueChangedCallback(e =>
+            var slid = new Slid();
+            var dial = Ui.Add(p, new Dial(label, lo, hi, now, Math.Pow(10, -digits), v =>
             {
                 slid.Held = true;
-                var v = Math.Max(lo, Math.Min(hi, Math.Round(e.newValue, digits)));
-                number.text = v.ToString(format, CultureInfo.InvariantCulture) + unit;
                 set(v);
                 Changed(label);
                 slid.Held = false;
-            });
+            }, v => v.ToString(format, CultureInfo.InvariantCulture) + unit));
+            slid.Show = dial.Say;
+            _slides.Add(slid);
             return slid;
         }
 
@@ -131,6 +119,7 @@ namespace HockeyGM.Game
                     Changed("");
                     DrawSide();
                 }, "segment").EnableInClassList("on", id == now);
+                group[group.childCount - 1].name = $"{label} {names[i]}";
             }
         }
 
@@ -249,20 +238,18 @@ namespace HockeyGM.Game
             CloseMixer();
             _mixer.userData = from;
             if (again) return;
+            _opener = from.name;
             _mixer.Show(true);
             Color.RGBToHSV(Shapes.Parse(get(), Color.gray), out var h, out var s, out var v);
             var area = _mixer.Box("mix-square");
             var dot = area.Box("mix-dot");
             var bar = _mixer.Box("mix-bar");
             var pin = bar.Box("mix-pin");
+            var turns = _mixer.Box("mix-dials");
             var foot = _mixer.Box("mix-foot");
             var chip = foot.Box("mix-chip");
             var code = foot.Add(new TextField { maxLength = 7, isDelayed = true, name = "colour code" }, "mix-code");
-            foot.Press("OK", () =>
-            {
-                CloseMixer();
-                DrawSide();
-            }, "small-button");
+            foot.Press("OK", () => Escape(), "small-button");
             area.pickingMode = bar.pickingMode = PickingMode.Position;
             if (_rainbow == null)
             {
@@ -272,8 +259,19 @@ namespace HockeyGM.Game
             }
             _square ??= new Texture2D(32, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             bar.style.backgroundImage = Background.FromTexture2D(_rainbow);
+            // The same three by number, for whoever has no pointer.
+            Dial Turn(string name, float now, Action<float> to) => Ui.Add(turns, new Dial(name, 0, 100, Math.Round(now * 100), 1, v =>
+            {
+                to((float)v / 100);
+                Set();
+            }));
+            Dial hue = null!, strong = null!, light = null!;
+            (hue, strong, light) = (Turn("Hue", h, x => h = x), Turn("Strength", s, x => s = x), Turn("Light", v, x => v = x));
             void Show()
             {
+                hue.Say(Math.Round(h * 100));
+                strong.Say(Math.Round(s * 100));
+                light.Say(Math.Round(v * 100));
                 var px = new Color[32 * 32];
                 for (var i = 0; i < px.Length; i++) px[i] = Color.HSVToRGB(h, i % 32 / 31f, i / 32 / 31f);
                 _square!.SetPixels(px);
@@ -321,6 +319,7 @@ namespace HockeyGM.Game
                 Set();
             });
             Show();
+            if (Device.Pad) hue.Focus();
         }
     }
 }

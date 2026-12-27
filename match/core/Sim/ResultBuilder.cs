@@ -25,6 +25,7 @@ namespace HockeyGM.Match.Sim
                 Shootout = shootout,
                 Goals = m.GoalEvents.ToList(),
                 Penalties = m.PenaltyEvents.ToList(),
+                Injuries = m.InjuryEvents.ToList(),
                 Rosters = new Rosters
                 {
                     Home = s.Home.Players.Select(p => p.Id).ToList(),
@@ -54,15 +55,22 @@ namespace HockeyGM.Match.Sim
             var homeWon = m.Home.Score > m.Away.Score;
             foreach (var t in new[] { m.Home, m.Away })
             {
-                var g = m.Players[t.Goalie];
                 var won = (t.Side == Side.Home) == homeWon;
-                box.Goalies[g.Id] = new GoalieGameLine
+                // One goalie all game, unless it was taken up from the sim, which may have changed him. The one who played the most has the decision.
+                var main = m.Players[t.Goalie];
+                foreach (var g in m.Players)
+                    if (g.IsGoalie && g.Side == t.Side && g.IceTicks > main.IceTicks) main = g;
+                foreach (var g in m.Players)
                 {
-                    Sa = g.ShotsAgainst,
-                    Ga = g.GoalsAgainst,
-                    Toi = Math.Min(played, g.IceTicks / CoreInfo.TickRate),
-                    Decision = won ? "W" : overtime && !s.Game.Playoff ? "OTL" : "L",
-                };
+                    if (!g.IsGoalie || g.Side != t.Side || (g.Index != t.Goalie && g.IceTicks == 0)) continue;
+                    box.Goalies[g.Id] = new GoalieGameLine
+                    {
+                        Sa = g.ShotsAgainst,
+                        Ga = g.GoalsAgainst,
+                        Toi = Math.Min(played, g.IceTicks / CoreInfo.TickRate),
+                        Decision = g != main ? null : won ? "W" : overtime && !s.Game.Playoff ? "OTL" : "L",
+                    };
+                }
             }
             box.Gwg = GameWinner(m, homeWon);
             box.Stars = Stars(m);
@@ -73,6 +81,7 @@ namespace HockeyGM.Match.Sim
                 Producer = new Producer { Name = "match-core", Version = CoreInfo.Version, InputHash = inputHash },
                 Difficulty = s.Difficulty,
                 ControlledSide = s.ControlledSide,
+                People = s.People,
                 HomeScore = m.Home.Score,
                 AwayScore = m.Away.Score,
                 Overtime = overtime,

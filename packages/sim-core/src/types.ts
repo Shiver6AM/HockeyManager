@@ -124,6 +124,8 @@ export interface Player {
   recalledOn?: { season: number; day: number };
   /** Called up to cover for an injury (goes back down when the regulars return, for auto-managed lineups). */
   injuryCallUp?: boolean;
+  /** What he looks like, as the 3D game writes it, if somebody chose; otherwise it follows from who he is. */
+  look?: string;
   /** Waiting to be picked in a new league's fantasy draft. */
   inFantasyPool?: boolean;
   /** Height in inches and weight in pounds (derived from his frame when missing; see body.ts). */

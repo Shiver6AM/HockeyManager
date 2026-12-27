@@ -7,7 +7,7 @@ using HockeyGM.Match.Physics;
 namespace HockeyGM.Match.Sim
 {
     /// <summary>One dressed player: fixed facts from the setup, plus everything that changes during the game.</summary>
-    public sealed class PlayerState
+    public sealed partial class PlayerState
     {
         // ---- Fixed for the game ----
         public int Index { get; }
@@ -64,6 +64,14 @@ namespace HockeyGM.Match.Sim
         public int StumbleTicks;
         /// <summary>The last knock he took.</summary>
         public Knock Knock;
+        /// <summary>How rocked he is from the last bump or two, 0 (steady) to 1: slower off the mark, easier to knock over and wilder with his shot.</summary>
+        public double Rocked;
+        /// <summary>How much his hands still feel a knock on his stick, 0 to 1: wilder with it, and slower to a puck.</summary>
+        public double Jarred;
+        /// <summary>Ticks before his stick, and his legs, can be caught again.</summary>
+        public int StickWait, LegWait;
+        /// <summary>How fast he went into the boards this tick, m/s, or 0.</summary>
+        public double WallHit;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
         /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
@@ -138,6 +146,11 @@ namespace HockeyGM.Match.Sim
             w.Write(DownTicks);
             w.Write(StumbleTicks);
             Knock.Write(w);
+            w.Write(Rocked);
+            w.Write(WallHit);
+            w.Write(Jarred);
+            w.Write(StickWait);
+            w.Write(LegWait);
             w.Write(LiftedTicks);
             w.Write(HandOff);
             w.Write(GripWait);
@@ -193,6 +206,11 @@ namespace HockeyGM.Match.Sim
             DownTicks = r.ReadInt32();
             StumbleTicks = r.ReadInt32();
             Knock = Knock.Read(r);
+            Rocked = r.ReadDouble();
+            WallHit = r.ReadDouble();
+            Jarred = r.ReadDouble();
+            StickWait = r.ReadInt32();
+            LegWait = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
             HandOff = r.ReadInt32();
             GripWait = r.ReadInt32();
@@ -225,7 +243,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>The puck: full 3D position and velocity, who has it, and how it's carried.</summary>
-    public sealed class PuckState
+    public sealed partial class PuckState
     {
         public const double Radius = 1.5 * Rink.RinkGeometry.Inches;
         public const double Thickness = 1 * Rink.RinkGeometry.Inches;

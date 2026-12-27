@@ -6,8 +6,18 @@ using HockeyGM.Match.Contract;
 
 namespace HockeyGM.Match.Sim
 {
+    /// <summary>A position in the lines, in their order: forwards [LW, C, RW], then pairs [LD, RD].</summary>
+    public enum LineSlot
+    {
+        LW,
+        C,
+        RW,
+        LD,
+        RD,
+    }
+
     /// <summary>A penalty being served (or waiting to start behind two others).</summary>
-    public sealed class Penalty
+    public sealed partial class Penalty
     {
         public int Player;
         public int TicksLeft;
@@ -36,13 +46,14 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>One team in the game: its units (as player indices) and running totals.</summary>
-    public sealed class TeamState
+    public sealed partial class TeamState
     {
         public Side Side { get; }
         public TeamSetup Setup { get; }
         /// <summary>Player indices of this team's dressed players, in setup order.</summary>
         public int[] Players { get; }
-        public int Goalie { get; }
+        /// <summary>Who's in goal: the starter, until he's hurt or pulled for the backup.</summary>
+        public int Goalie { get; internal set; }
         /// <summary>Even-strength forward lines [LW, C, RW] and defence pairs, as player indices.</summary>
         public int[][] ForwardLines { get; }
         public int[][] DefencePairs { get; }
@@ -57,11 +68,19 @@ namespace HockeyGM.Match.Sim
         /// <summary>Who goes on for the goalie, best first.</summary>
         public int[] ExtraAttacker { get; }
         public int[] ShootoutOrder { get; }
+        /// <summary>Which of <see cref="Players"/> are hurt, in this or before it took the game up: they don't play again.</summary>
+        private readonly bool[] _hurt;
         /// <summary>Every skater, lines first: who fills in when a unit is short.</summary>
         public int[] Depth { get; }
         /// <summary>Share of even-strength time for each forward line and defence pair (from the usage tactics).</summary>
         public double[] ForwardShare { get; }
         public double[] DefenceShare { get; }
+
+        private readonly Dictionary<int, LineSlot> _slots = new Dictionary<int, LineSlot>();
+
+        /// <summary>The position this skater plays: his place on the first line or pair he's on, or his own if he's on none.</summary>
+        public LineSlot SlotOf(PlayerState p) => _slots.TryGetValue(p.Index, out var s) ? s
+            : p.Setup.Pos == "D" ? LineSlot.LD : p.Setup.Pos == "LW" ? LineSlot.LW : p.Setup.Pos == "RW" ? LineSlot.RW : LineSlot.C;
 
         // ---- Changes during the game ----
         public int Score;
@@ -87,11 +106,12 @@ namespace HockeyGM.Match.Sim
         public bool NoChange;
         public int Pim, PpGoals, PpOpps, Offsides, Icings, Penalties;
 
-        public TeamState(Side side, TeamSetup setup, Func<string, int> indexOf, int regulationPeriods)
+        public TeamState(Side side, TeamSetup setup, Func<string, int> indexOf, int regulationPeriods, List<string>? hurt = null)
         {
             Side = side;
             Setup = setup;
             Players = setup.Players.Select(p => indexOf(p.Id)).ToArray();
+            _hurt = setup.Players.Select(p => hurt != null && hurt.Contains(p.Id)).ToArray();
             Goalie = indexOf(setup.StartingGoalie);
             int[][] Units(List<List<string>> units) => units.Where(u => u.Count > 0).Select(u => u.Select(indexOf).ToArray()).ToArray();
             ForwardLines = Units(setup.Lines.Forwards);
@@ -117,6 +137,8 @@ namespace HockeyGM.Match.Sim
             var order = setup.Lines.Shootout.Select(indexOf).ToList();
             foreach (var f in ForwardLines.SelectMany(l => l)) if (!order.Contains(f)) order.Add(f);
             ShootoutOrder = order.ToArray();
+            foreach (var line in ForwardLines) for (var i = 0; i < line.Length && i < 3; i++) _slots.TryAdd(line[i], (LineSlot)i);
+            foreach (var pair in DefencePairs) for (var i = 0; i < pair.Length && i < 2; i++) _slots.TryAdd(pair[i], LineSlot.LD + i);
             PeriodGoals = new int[regulationPeriods];
             ForwardShare = Shares(ForwardUsage(setup.Tactics.FUsage), ForwardLines.Length);
             DefenceShare = Shares(DefenceUsage(setup.Tactics.DUsage), DefencePairs.Length);
@@ -158,6 +180,17 @@ namespace HockeyGM.Match.Sim
             return false;
         }
 
+        /// <summary>He can be sent on: not in the box, and not hurt.</summary>
+        public bool CanPlay(int player) => !InBox(player) && !IsHurt(player);
+
+        public bool IsHurt(int player)
+        {
+            var i = Array.IndexOf(Players, player);
+            return i >= 0 && _hurt[i];
+        }
+
+        internal void SetHurt(int player) => _hurt[Array.IndexOf(Players, player)] = true;
+
         /// <summary>Penalties putting the team a man short right now: only the first two that count run at once.</summary>
         public int ShortBy
         {
@@ -171,6 +204,8 @@ namespace HockeyGM.Match.Sim
 
         public void Write(BinaryWriter w)
         {
+            foreach (var h in _hurt) w.Write(h);
+            w.Write(Goalie);
             w.Write(Score);
             w.Write(Shots);
             w.Write(ShotAttempts);
@@ -201,6 +236,8 @@ namespace HockeyGM.Match.Sim
 
         public void Read(BinaryReader r)
         {
+            for (var i = 0; i < _hurt.Length; i++) _hurt[i] = r.ReadBoolean();
+            Goalie = r.ReadInt32();
             Score = r.ReadInt32();
             Shots = r.ReadInt32();
             ShotAttempts = r.ReadInt32();

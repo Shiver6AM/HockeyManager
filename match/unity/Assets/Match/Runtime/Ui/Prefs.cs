@@ -33,6 +33,10 @@ namespace HockeyGM.Game
         public static string Theirs { get => PlayerPrefs.GetString("theirs", "MIL"); set => Text("theirs", value); }
         public static string Level { get => PlayerPrefs.GetString("level", "pro"); set => Text("level", value); }
         public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
+        /// <summary>Online: people on your team, yourself too, and on the other one; and the position you keep when everybody keeps one.</summary>
+        public static int Mates { get => Mathf.Max(1, Get("mates", 1, 5)); set => Set("mates", value); }
+        public static int Rivals { get => Get("rivals", 1, 5); set => Set("rivals", value); }
+        public static string Place { get => PlayerPrefs.GetString("place", "C"); set => Text("place", value); }
         public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
 
         public static readonly string[] VolumeNames = { "Off", "Low", "Medium", "High" };
@@ -49,6 +53,41 @@ namespace HockeyGM.Game
 
         /// <summary>Your team wears its third jersey.</summary>
         public static bool Third { get => Get("third", 0, 1) == 1; set => Set("third", value ? 1 : 0); }
+
+        public static readonly string[] TextNames = { "Small", "Normal", "Large", "Largest" };
+        private static readonly float[] TextScales = { 0.88f, 1, 1.15f, 1.3f };
+        /// <summary>How large a league's pages are, as one of <see cref="TextNames"/>.</summary>
+        public static int TextSize { get => _textSize ?? Get("text", 1, 3); set => Set("text", (int)(_textSize = value)); }
+        /// <summary>(Remembered here too, so that a test or a build checking itself can change it without keeping it.)</summary>
+        private static int? _textSize;
+        public static float TextScale => TextScales[TextSize];
+
+        /// <summary>Ask GitHub now and then if there's a newer version (<see cref="UpdateCheck"/>).</summary>
+        public static bool Updates { get => Get("updates", 1, 1) == 1; set => Set("updates", value ? 1 : 0); }
+        /// <summary>The day it last asked, and the release it was told of.</summary>
+        public static string UpdateDay { get => PlayerPrefs.GetString("updates.day", ""); set => Text("updates.day", value); }
+        public static string UpdateFound { get => PlayerPrefs.GetString("updates.found", ""); set => Text("updates.found", value); }
+
+        /// <summary>How much is asked of the graphics card (<see cref="Quality"/>), guessed until it's been set.</summary>
+        public static int Graphics
+        {
+            get => PlayerPrefs.HasKey("graphics") ? Get("graphics", 2, 2) : Quality.Guess();
+            set => Set("graphics", value);
+        }
+
+        /// <summary>For a test: as if it had never been run before, until it has been shown something.</summary>
+        public static bool Fresh;
+
+        /// <summary>He's been shown how to play a game, and how to run a league. (A build checking itself isn't.)</summary>
+        public static bool ShownGame { get => Shown("shown.game"); set => Show("shown.game", value); }
+        public static bool ShownLeague { get => Shown("shown.league"); set => Show("shown.league", value); }
+        private static bool Shown(string key) => ReadOnly ? !Fresh : Get(key, 0, 1) == 1;
+
+        private static void Show(string key, bool value)
+        {
+            if (ReadOnly) Fresh = !value;
+            else Set(key, value ? 1 : 0);
+        }
 
         private static int Get(string key, int fallback, int most) => Mathf.Clamp(PlayerPrefs.GetInt(key, fallback), 0, most);
 

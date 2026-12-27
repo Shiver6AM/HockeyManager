@@ -21,6 +21,49 @@ motions join. Where a line has no source it's marked as our own choice.
   inside skate on its outside edge. The deeper the knees, the quicker the stop
   ([Wikipedia](https://en.wikipedia.org/wiki/Hockey_stop), [How To Hockey](https://howtohockey.com/how-to-hockey-stop/)).
 
+### How the body goes with a stride (`SkaterStride.cs`)
+
+The owner's rule: understand how the body moves and build from that; don't copy frames, and don't pin him to poses. Not every stride looks alike.
+
+- **Arms.** Without the puck the arm goes forward as the leg on its own side pushes back, like walking, so the two turn him opposite ways and
+  he goes straight. It goes slantwise, from beside the hip to in front, elbow bent about 90 degrees all out, and doesn't cross his middle
+  ([Competitive Edge](https://compedgept.com/blog/arm-swing-mechanics-in-hockey-skating-a-biomechanical-framework-for-speed-efficiency-and-performance/),
+  [Clark Skate](https://clarkskate.com/arm-swing-and-upper-body-movement-in-forward-skating/)). Coaches don't agree on forward-and-back or sideways; ours is in between.
+- **Chest and hips.** The hips turn with the pushing leg, the shoulders against them, a moment later. Nobody gives degrees: 6 and 12 all out are our
+  choice, 5 with both hands on the stick.
+- **Weight** goes over the skate he's gliding on, one long sway from side to side, and his trunk tips over it.
+- **Lean.** Faster skaters lean further forward ([Competitive Edge](https://compedgept.com/blog/ice-hockey-biomechanics/)). Ours: 13 degrees or so coasting, 30 all out, nearly 60 for the first strides.
+- **Starting.** The first three or four strides are short, quick and like running, the skates turned right out; after that they lengthen and go out to the side.
+- **With the puck** we found no measurements. Ours: the legs do the skating, a little narrower, and the shoulders keep to a third of their turn; one hand on the stick gives him some of the swing back.
+
+What makes it flow: the tables in `SkaterMotion` say roughly where a skate goes, and `Cycle` turns each into three slow waves, so nothing starts or stops
+short. Everything above the legs is a wave on the same clock, a little later the further it is from them. Weights change by `Flow`, which gathers speed and loses it.
+Reach has a soft end (`Nearer`), not a wall. `StrideTests` holds how suddenly anything may change direction. Each man has his own length, width, rhythm, arms and
+bend (`Own`), and his strides wander a little.
+
+**Joins.** The core drives a figure through stops, cuts, turns, weaving and going from forward to backward in `StrideTests.GoingFromOneThingToAnotherNothingJumps`.
+What had jumped: the heel, lifted afresh every frame where an ankle goes no further (`_heel` rises and settles now); an elbow that could swing right round in one
+frame (`Arm.SweepSpeed`; shots are free of it); and a top hand that liked a place over his skates while he was leaning a foot inside them.
+
+**Getting going backward** he sits down into it and cuts wide, then comes up as he reaches his speed: `_drive` goes by the way he's moving, not the way he faces.
+
+**Crossing over backward.** The outside skate cuts out, then comes across in front of the other; the inside leg is drawn under him onto its outside edge and
+pushed right out ([How To Hockey](https://howtohockey.com/how-to-perform-backwards-crossovers-step-by-step-instruction)). `BackOutside`, `BackInside`; the timing is the forward crossover's.
+
+### Edges, frame by frame (stage 15.19)
+
+Read off video from the front, the side and behind; angles are by eye.
+
+| Motion | What he's doing | Video |
+|---|---|---|
+| Hard stop | sits back 35 to 40 degrees with his skates out ahead of him, lead leg nearly straight, the other well bent, trunk folded a little forward; then rises as he slows. Snow goes out in a thick white sheet to about his hips | [Hockey Stop](https://www.youtube.com/watch?v=VEEyfIMEoiU) |
+| Tight turn at speed | legs 45 to 55 degrees over, both out to the side of him, hips low, trunk much more upright than his legs | [How to Tight Turn](https://www.youtube.com/watch?v=o7TrmZqMNLE) |
+| Backward | hips low, feet well apart, one long C-cut at a time out to nearly a leg's length | [Slo-Mo: Full Backward Crossovers](https://www.youtube.com/watch?v=CFgq-GNZOO4) |
+| Check | knees bent and wide, then up and through off the back leg with the shoulder; the push goes on through contact | [Delivering Huge Checks](https://www.youtube.com/watch?v=YwrKZ1Sbge0) |
+
+In `SkaterMotion` the lean comes from how hard the ice is pushing him (up to `MostLean`), and it has momentum: he swings over from one edge to the
+other through standing up. Feet and hands have a top speed of their own.
+
 ## Shots
 
 - **Slap shot.** Six phases: backswing, downswing, preload, load, release, follow-through. The stick hits
@@ -62,9 +105,30 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
   ([Swarén et al. 2019](https://www.scitepress.org/publishedPapers/2019/83516/pdf/index.html), two professionals).
 - A wrist shot is the same body with the puck on the blade throughout: from beside the back foot, hands ahead of it, to out past the front one.
 
+### Hands and arms (stage 15.23)
+
+Read off stickhandling ([one](https://www.youtube.com/watch?v=JOz2qtbo2qs), [two](https://www.youtube.com/watch?v=lmXxo56t_8o)), wrist and snap shots
+([iTrain Hockey](https://www.youtube.com/watch?v=7Odr0W21kLM)) and a slap shot ([Upper Corner Hockey](https://www.youtube.com/watch?v=0GOBq5a57xI)). By eye, but for the numbers in the last line, which are ours.
+
+- **The grip never changes** (the owner's rule, with a photo of a puck carrier). The top hand has its palm on the wide outside of the shaft, the low hand on the wide inside, both with
+  the thumb along the narrow top edge or curling over it. That's so handling the puck, passing, shooting or just holding the stick: no hand comes off to take it from the other side.
+- **The top hand turns the stick; the low hand steers it.** The top one has it fast, so however the stick turns, that wrist turned it. The low one is a loose ring: the stick rolls inside it to cup
+  the puck or drag it with the toe, while that hand stays as its own arm likes it.
+- **So a slap shot goes back toe up, the face a little open.**
+- The low arm hangs nearly straight down; the top elbow is bent about square, like holding a sword.
+- The hands are 45 to 50 cm apart to handle the puck, about 55 to shoot.
+- **Waiting for a pass** he's bent well over with the blade fairly near. Upright, with the blade far out, the low arm can't reach the shaft without dragging the top hand in to his belly and folding that wrist.
+- **Wrist and snap:** loaded, he's over the puck with the low arm straight down and the top hand out from his body. Through the release that hand goes further out and up, which bends the shaft. Then both hands come up in front of his chest.
+- **Slap** (the owner's own footage, from the front and low down): taken back, the stick is level at his waist, the top hand at his front hip with that arm hanging, the low arm long and straight behind him. At the puck the top hand is
+  pushed out from his body and up near shoulder height with the low arm straight down, his weight on the shaft. After it both hands are by his face and the blade is up over his front shoulder. A one-timer is the same.
+- **Backhand** (the same footage, and [iTrain Hockey](https://www.youtube.com/watch?v=TNUMvDmg4ZA)): side-on and fairly upright. The top hand stays back by its hip, elbow behind him; the low arm goes nearly straight across him. The puck comes from
+  beside the back foot, he goes on to the front one, and the blade swings on up past his other shoulder, round the top hand still at its hip.
+- What we hold an arm to (`Arm.cs`): a forearm turns 80 degrees either way from thumb-up, a wrist bends 50, both comfortably about half that. Whipping through a shot goes past it for a few hundredths of a second.
+
 ### The toe drag
 
 - It starts with the puck out wide on the forehand, arms reaching. The wrists roll over so the toe points down at the ice on the far side of the puck, heel up, and the face of the blade looks back at him.
+- A forearm alone doesn't turn that far: that elbow comes up over the hand, out to the side, and the shoulder does the rest. In the game that gives 75 degrees round the shaft, the most a real arm would there.
 - The top hand does the turning, out in front of his body; the low hand guides, and pulls the puck in toward his feet. It's pulled straight back, in a J, or in a wide U across his body.
 - Then the wrists roll back and he shoots at once from in close, or takes it on across. (howtohockey.com, hockeyshot.com and hockeymonkey.com all teach it this way.)
 
@@ -73,10 +137,18 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
 - **T-push.** Head and eyes go first. The lead heel comes back toward the drive leg and the lead skate
   turns to the target; the drive leg pushes off its inside edge and lifts; the lead leg stops him, on its
   inside edge ([CEP goaltending](https://cdn2.sportngin.com/attachments/document/0138/6318/CEP_Technical_Goaltending_I.pdf)).
+- **Which push.** A shuffle for a short way: toes ahead, off the inside edge, in his stance all along. A T-push for a long one, his weight going from the back foot to the front. C-cuts for depth: weight
+  on the heels going out, on the toes going back, always the inside edge ([Hockey Canada](https://hockeysask.ca/pub/Coaching/goaltending-1_reference-material_2021-en.pdf),
+  [Gaudiel on the T-push](https://gaudielgoaltending.blogspot.com/2009/02/lateral-movement-and-t-push.html), [IIHF](https://www.iihf.com/en/coaching/19530/t-push-with-stops)).
+- **Squaring up.** He turns first, then pushes: the lead leg cuts back to bring his body round while the back leg loads. So the feet come one at a time.
 - **Butterfly slide.** The lead knee is down first, the drive leg pushes, the stick stays over the
   five-hole. **Recovery:** look, lead leg under the body, up on the back leg and push
   ([Hockey Alberta](https://www.hockeyalberta.ca/uploads/source/Intro_To_Hockey/HockeyAlbertaGoaltenderGuide.pdf)).
 
+- **Saves by where it comes.** Glove: caught in front, shoulders leaning to it. Blocker: the wrist turns it to the corner. Stick: a half circle that steers it to the corner, pads behind. Body: elbows in,
+  shoulders rolled over it, the glove folding it in. Half-butterfly: one pad out and the other leg under him. Toe: the skate pointed at the puck
+  ([Hockey Canada](https://hockeysask.ca/pub/Coaching/goaltending-1_reference-material_2021-en.pdf), [half butterfly and stick saves](https://cdn2.sportngin.com/attachments/document/0042/0154/Triggered_Movements_Half_Bfly__Stick_Saves_.pdf),
+  [skate saves](https://bostonhockeyeducation.blogspot.com/2010/11/skate-saves.html)).
 - **Pads in the butterfly.** The pad is a stiff board hung loosely on the leg: strapped at the calf and knee, tied by a toe lace, never fastened
   to the thigh. When he drops, the leg turns inside it, the pad rolls onto its inner edge and lies flat with its face to the shooter
   ([Goalie Monkey on strapping](https://www.goaliemonkey.com/learn/goalie-strapping-guide)).
@@ -87,6 +159,34 @@ Read off a slap shot filmed from the side at 120 frames a second ([Upper Corner 
   ([Goalie Monkey](https://www.goaliemonkey.com/learn/performing-the-reverse-vertical-horizontal), [InGoal](https://ingoalmag.com/2018/06/29/how-sweden-invented-the-rvh/)).
 - **VH.** The post-side pad stands up against the post and the other lies flat. It covers the top corner better at a dead angle, and he moves worse out of it
   ([InGoal](https://ingoalmag.com/2024/07/09/joseph-woll-explains-time-and-place-when-vh-might-save-rvh-fail/)).
+
+## What a body can do
+
+The owner's rule: nobody is ever drawn in a pose a person couldn't get into. `Joints.cs` has the range of every joint, and
+`PlayerModel.Turn`, the only line in the game that turns a bone, keeps to it, so it holds for a stride, a shot, a save, a fall,
+a man on the bench and a linesman alike. `JointTests` goes through all of them. Don't loosen a figure to get a pose to work: fix the pose.
+
+| Joint | Range used, degrees | Where from |
+| --- | --- | --- |
+| Shoulder | 160 up, 52 back, 50 across in front, 80 turned in, 60 to 95 out | tables, less for shoulder pads; the 50 across is a judgement (the shoulder blade comes round with it) |
+| Elbow | 0 to 145 | tables |
+| Forearm | 80 each way | tables |
+| Wrist | 65 to the palm or back, 22 to the thumb, 38 to the little finger | tables, less for a glove |
+| Hip | 122 forward, 22 back, 50 out (65 bent), 28 across, 45 in, 55 out | tables; a goalie 56 in, since the ice pushes him past what he could turn himself |
+| Knee | 0 to 150 | tables |
+| Trunk over hips | 50 turned, 70 forward, 25 back, 35 to the side | golf and pitching studies for the turn (41 to 45 is usual), judgement for the rest |
+| Neck | 75 turned, 50 forward, 60 back, 40 to the side | tables, the turn a little less for the collar |
+| Ankle in a skate | 35 down, 33 up, 20 tipped, 25 turned | judgement: a laced boot stops it well short of a bare one |
+
+Tables: [CDC](https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html), [WikEM](https://wikem.org/wiki/Joint_ROM_(Table)),
+[Australian DVA](https://clik.dva.gov.au/revocation-garp-4/medical-impairment/part-system-specific-assessment/chapter-3-impairment-spine-and-limbs/part-35-ranges-joint-movement/table-351-average-ranges-joint-movements),
+[hips](https://pmc.ncbi.nlm.nih.gov/articles/PMC8167346/table/table1-1941738120953418). Goalies' hips:
+[butterfly study](https://pubmed.ncbi.nlm.nih.gov/26122387). Trunk: [pitchers](https://pmc.ncbi.nlm.nih.gov/articles/PMC3418115),
+[golfers](https://www.mytpi.com/en/articles/swing/x-factor-why-more-isn't-always-better?search=Hip).
+
+Clamping alone would leave a hand short of the stick, so the animation is built to ask for what a body can do: hips sit back so the
+ankles can bend, a trunk that's twisted far takes the hips with it, shoulders come round to bring the low arm across, elbows and knees
+swing round to where the joint allows, and the low hand lets go when the blade is right at his feet.
 
 ## How the motions blend (our design)
 

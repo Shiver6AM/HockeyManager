@@ -11,7 +11,14 @@ namespace HockeyGM.Game
     /// </summary>
     public static class Feel
     {
-        private static Texture2D? _knit, _rib, _nylon, _leather, _folds, _cuts, _marks;
+        private static Texture2D? _twill, _knit, _rib, _nylon, _leather, _folds, _cuts, _marks;
+
+        /// <summary>Tackle twill, what numbers are cut from: fine cords running up at an angle.</summary>
+        public static Texture2D Twill => _twill != null ? _twill : _twill = Slopes("Twill", 128, (x, y) =>
+        {
+            var cord = Mathf.Abs(Mathf.Sin((x * 6 + y * 6) * Mathf.PI));
+            return Mathf.Pow(cord, 0.7f) * 1.2f - 0.7f + 0.22f * Mathf.Cos((x - y) * 12 * 2 * Mathf.PI) * cord;
+        });
 
         /// <summary>A hockey sweater: loops in rows, with a small hole between every four.</summary>
         public static Texture2D Knit => _knit != null ? _knit : _knit = Slopes("Knit", 128, (x, y) =>
@@ -20,9 +27,10 @@ namespace HockeyGM.Game
             var row = Mathf.Floor(y * 4);
             var u = (x * 4 + (row % 2 == 0 ? 0 : 0.5f)) % 1 - 0.5f;
             var v = y * 4 % 1 - 0.5f;
-            var hole = Mathf.Exp(-(u * u * 1.2f + v * v) * 26);
-            var loops = 0.18f * Mathf.Cos(x * 16 * 2 * Mathf.PI) * Mathf.Cos(y * 8 * 2 * Mathf.PI);
-            return 0.35f + loops - 1.3f * hole;
+            // A pinhole, not a dimple: small, taller than it's wide, with the cloth flat between them.
+            var hole = Mathf.Exp(-Mathf.Pow(u * u * 26 + v * v * 13, 1.6f));
+            var wales = 0.20f * Mathf.Abs(Mathf.Sin(x * 12 * Mathf.PI)) + 0.10f * Mathf.Cos(y * 12 * 2 * Mathf.PI + 2.4f * Mathf.Sin(x * 24 * Mathf.PI));
+            return 0.25f + wales - 1.2f * hole;
         });
 
         /// <summary>A sock: ribs up and down.</summary>

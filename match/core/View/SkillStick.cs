@@ -20,7 +20,7 @@ namespace HockeyGM.Match.View
     /// dragged across the same way, off the blade.</item>
     /// </list>
     /// </summary>
-    public sealed class SkillStick
+    public sealed partial class SkillStick
     {
         /// <summary>Pushed up this far it shoots.</summary>
         public const double ShootAt = 0.6;

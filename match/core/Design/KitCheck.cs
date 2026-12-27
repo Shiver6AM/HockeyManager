@@ -43,14 +43,15 @@ namespace HockeyGM.Match.Design
             void Fill(DesignFill? f) =>
                 Check(f == null || (Kinds.Contains(f.Kind) && Col(f.A) && (f.B == null || Col(f.B)) && In(f.AOpacity, 0, 1) && In(f.BOpacity, 0, 1) && In(f.Angle, -360, 360)), "a colour");
             void Line(DesignLine? l) => Check(l == null || (Col(l.Color) && In(l.Width, 0, 20)), "an outline");
-            void Layers(List<DesignLayer>? list, int max, bool pictures = false)
+            // (The website's twin knows no pictures: a design leaves them out when it goes there.)
+            void Layers(List<DesignLayer>? list, int max)
             {
                 if (list == null) return;
                 Check(list.Count <= max, $"{list.Count} layers, at most {max}");
                 foreach (var l in list)
                 {
                     Check(l.Shape == "text" ? (l.Text ?? "").Length <= Letters && parts.Fonts.ContainsKey(l.Font ?? "oswald")
-                        : pictures && Picture.Names(l.Shape) ? (l.Text ?? "").Length <= Letters : l.Shape.StartsWith("mark.", StringComparison.Ordinal) ? parts.Marks.ContainsKey(l.Shape.Substring(5)) : parts.Shapes.ContainsKey(l.Shape), $"the shape {l.Shape}");
+                        : Picture.Names(l.Shape) ? (l.Text ?? "").Length <= Letters : l.Shape.StartsWith("mark.", StringComparison.Ordinal) ? parts.Marks.ContainsKey(l.Shape.Substring(5)) : parts.Shapes.ContainsKey(l.Shape), $"the shape {l.Shape}");
                     Check(In(l.X, -200, 300) && In(l.Y, -200, 300) && In(l.W, 0.5, 400) && In(l.H, 0.5, 400) && In(l.R, -360, 360) && In(l.Bend, -300, 300) && In(l.Opacity, 0, 1) && In(l.Group, 1, 40), "a layer out of range");
                     Check(l.On == null || Places.Contains(l.On), "where a layer is");
                     Fill(l.Fill);
@@ -115,7 +116,7 @@ namespace HockeyGM.Match.Design
                 Check(Arts.Take(3).Contains(g.Mask.Art), "mask");
                 Fill(g.Mask.Base);
                 Pattern(g.Mask.Pattern);
-                Layers(g.Mask.Layers, MaskLayers, pictures: true); // (The website's twin knows no pictures: a design leaves them out when it goes there.)
+                Layers(g.Mask.Layers, MaskLayers);
             }
             where = "design";
             if (bad.Count == 0) Check(System.Text.Encoding.UTF8.GetByteCount(ContractJson.Write(d)) <= Bytes, $"over {Bytes / 1024} KB");

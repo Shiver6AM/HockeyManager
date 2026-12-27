@@ -102,8 +102,17 @@ namespace HockeyGM.Game
         /// <summary>A colour that reads against the dark panels: a navy team gets a lighter navy.</summary>
         public static Color OnDark(Color c)
         {
-            Color.RGBToHSV(c, out var h, out var s, out var v);
-            return v < 0.55f ? Color.HSVToRGB(h, s * 0.85f, 0.62f) : c;
+            // Towards white until it stands out from the panels by enough to read: a full blue is as dark to the eye as a navy.
+            var dark = Seen(new Color(0.043f, 0.071f, 0.125f)) + 0.05f;
+            for (var k = 0; k < 20 && (Seen(c) + 0.05f) / dark < 5f; k++) c = Color.Lerp(c, Color.white, 0.10f);
+            return c;
+        }
+
+        /// <summary>How bright a colour is to the eye, 0 to 1.</summary>
+        private static float Seen(Color c)
+        {
+            var l = c.linear;
+            return 0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b;
         }
 
         /// <summary>A team's logo.</summary>

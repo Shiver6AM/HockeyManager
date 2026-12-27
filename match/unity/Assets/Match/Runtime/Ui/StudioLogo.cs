@@ -65,27 +65,30 @@ namespace HockeyGM.Game
             DrawSide();
         }
 
+        /// <summary>What the layers being worked on are on.</summary>
+        private string Where => _tab == Tab.Alternate ? "second logo" : OnLogo ? "logo" : _part == Part.MaskArt ? "mask" : _on == "sleeves" ? "sleeves" : $"jersey's {_on}";
+
         private void AddButtons(VisualElement p)
         {
             var row = p.Box("add-row");
             row.Press("Shape", () => Library(false), "small-button");
             row.Press("Team logo", () => Library(true), "small-button");
             row.Press("Letters", () => Put("text", Team.Abbr, "varsity"), "small-button");
-            if (_part == Part.MaskArt && !OnLogo && Pictures.CanChoose)
+            if (Pictures.CanChoose)
                 row.Press("Picture", () =>
                 {
-                    if (Pictures.Choose() is string path) Import(path);
+                    if (Pictures.Choose($"Choose a picture for the {Where}") is string path) Import(path);
                 }, "small-button").tooltip = $"A PNG (up to {Pictures.PngMegabytes} MB and {Pictures.PngSide} pixels a side) or an SVG (up to {Pictures.SvgMegabytes} MB)";
         }
 
-        /// <summary>Bring in a PNG or SVG file and put it on the mask.</summary>
+        /// <summary>Bring in a PNG or SVG file and put it on what's being worked on.</summary>
         public void Import(string path)
         {
             try
             {
                 var (id, note) = Pictures.Import(path);
                 var name = System.IO.Path.GetFileNameWithoutExtension(path);
-                if (Put(Picture.Prefix + id, name.Length > KitCheck.Letters ? name.Substring(0, KitCheck.Letters) : name)) Say(note == "" ? $"{name} is on the mask." : note);
+                if (Put(Picture.Prefix + id, name.Length > KitCheck.Letters ? name.Substring(0, KitCheck.Letters) : name)) Say(note == "" ? $"{name} is on the {Where}." : note);
             }
             catch (FormatException e)
             {
@@ -117,6 +120,7 @@ namespace HockeyGM.Game
             if (marks) Grid(list, parts.Marks.OrderBy(m => m.Value.Name, StringComparer.Ordinal).Select(m => ("mark." + m.Key, m.Value.Name, (Texture2D?)ShapeThumb("mark." + m.Key))), null, id => Put(id));
             else Kinds(list, kinds!);
             box.Press("Close", box.RemoveFromHierarchy, "small-button");
+            if (Device.Pad) Land();
         }
 
         /// <summary>Which shapes the library is showing: a group's name, or "All".</summary>
@@ -140,6 +144,12 @@ namespace HockeyGM.Game
             var (y, size) = OnLogo ? (50.0, 60.0) : _part == Part.MaskArt ? (12.0, Picture.Names(shape) ? 14.0 : 10.0) : _on == "sleeves" ? (32.0, 18.0) : (45.0, 26.0);
             var l = Fitted(shape, OnLogo ? 50 : 0, y, size, text, font);
             if (shape == "text") l.Fill = DesignFill.Solid("2");
+            if (Picture.Names(shape) && (OnLogo || _part != Part.MaskArt))
+            {
+                // A logo's picture is most likely the whole logo; and a wide one still has to fit.
+                var k = OnLogo ? 94 / Math.Max(l.W, l.H) : Math.Min(1, (_on == "sleeves" ? 22 : 40) / l.W);
+                (l.W, l.H) = (Math.Round(l.W * k, 2), Math.Round(l.H * k, 2));
+            }
             if (!_bench!.Add(l))
             {
                 Say($"That's {_bench.Max} layers, which is all there's room for.");
@@ -149,6 +159,7 @@ namespace HockeyGM.Game
             LayersChanged("");
             DrawSide();
             _canvas!.Focus();
+            if (Device.Pad) _canvas.Hold(true);
             return true;
         }
 
@@ -194,6 +205,13 @@ namespace HockeyGM.Game
                     _canvas!.Refresh();
                     DrawSide();
                 });
+                b.userData = l;
+                b.RegisterCallback<NavigationSubmitEvent>(_ =>
+                {
+                    bench.Pick(l, false);
+                    _canvas!.Refresh();
+                    DrawSide();
+                });
             }
             if (!bench.Shown.Any()) list.Text("Nothing here yet. Add a shape, a logo or some letters.", "dim wrap");
         }
@@ -202,6 +220,12 @@ namespace HockeyGM.Game
         private void LayerSide(VisualElement p)
         {
             var bench = _bench!;
+            if (bench.Picked.Count == 0 && Device.Pad)
+            {
+                Section(p, "Layers");
+                p.Text("Pick a layer from the list, or go to the picture and pick one up. One stick moves it, the other turns it and changes its size.", "dim wrap");
+                return;
+            }
             if (bench.Picked.Count == 0)
             {
                 Section(p, "Layers");
@@ -240,6 +264,7 @@ namespace HockeyGM.Game
                     Reword(l, () => l.Text = e.newValue);
                     Changed("letters");
                 });
+                words.Press("ABC", () => Letters(l, t), "small-button").name = "letter board";
                 Slide(p, "Size", 1, OnLogo ? 100 : 40, LetterSize(l), v => Resize(l, v), 1).Follow = () => LetterSize(l);
                 Bend(p, l);
                 Fonts(p, l.Font ?? "oswald", "Ab", f => Reword(l, () => l.Font = f));
@@ -256,7 +281,7 @@ namespace HockeyGM.Game
             if (!picture) Outline(p, "Outline", () => l.Line, v => l.Line = v, OnLogo ? 12 : 4, OnLogo ? 2 : 0.6);
             Section(p, "Place");
             if (l.Shape != "text" && !picture) Bend(p, l);
-            Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°");
+            Slide(p, "Turned", -180, 180, l.R ?? 0, v => l.R = v == 0 ? (double?)null : v, 0, "°").Follow = () => l.R ?? 0;
             Slide(p, "Width", 1, OnLogo ? 150 : 80, l.W, v => l.W = v, 1).Follow = () => l.W;
             Slide(p, "Height", 1, OnLogo ? 150 : 80, l.H, v => l.H = v, 1).Follow = () => l.H;
         }

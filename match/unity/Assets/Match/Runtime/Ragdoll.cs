@@ -171,6 +171,12 @@ namespace HockeyGM.Game
                     if (into < 0) _at[j] -= wall * into;
                 }
             }
+            // An arm caught between him and the boards folds; it doesn't squash.
+            for (var k = 0; k < 2; k++)
+            {
+                Rigid(Shoulder + k, Elbow + k);
+                Rigid(Elbow + k, Hand + k);
+            }
             Stretch = 0;
             for (var j = 0; j < Count; j++)
             {
@@ -192,6 +198,25 @@ namespace HockeyGM.Game
                 Check(Hip + k, Knee + k);
                 Check(Knee + k, Foot + k);
             }
+        }
+
+        /// <summary>What's left wrong with a bone's length after all that is put right at its far end, without making it go any faster.</summary>
+        private void Rigid(int a, int b)
+        {
+            var d = _at[b] - _at[a];
+            var len = d.magnitude;
+            if (Mathf.Abs(len - _far[a, b]) < 0.03f) return;
+            var to = _at[a] + (len > 1e-3f ? d / len : Vector3.down) * _far[a, b];
+            if (to.y < Thick[b])
+            {
+                // Down on the ice it lies out along it.
+                var drop = Mathf.Min(_at[a].y - Thick[b], _far[a, b]);
+                var out_ = new Vector3(d.x, 0, d.z);
+                out_ = out_.sqrMagnitude > 1e-6f ? out_.normalized : Vector3.forward;
+                to = _at[a] + out_ * Mathf.Sqrt(Mathf.Max(0, _far[a, b] * _far[a, b] - drop * drop)) + Vector3.down * drop;
+            }
+            _was[b] += to - _at[b];
+            _at[b] = to;
         }
 
         private void Check(int a, int b) => Stretch = Mathf.Max(Stretch, Mathf.Abs((_at[a] - _at[b]).magnitude - _far[a, b]));
@@ -254,6 +279,30 @@ namespace HockeyGM.Game
             return o.sqrMagnitude > 4e-4f ? o.normalized : (o * 30 + otherwise).normalized;
         }
 
+        /// <summary>
+        /// His joints only go so far (<see cref="Joints"/>), and the weights know nothing of that: where the body they're in had to
+        /// stop short of them, they come back to it, without going any faster for it.
+        /// </summary>
+        public void Settle(PlayerModel m, float dt)
+        {
+            var by = 1 - Mathf.Exp(-25 * dt);
+            void To(int j, Bone b)
+            {
+                var move = (m.At(b) - _at[j]) * by;
+                if (_at[j].y + move.y < Thick[j]) move.y = Mathf.Max(0, Thick[j] - _at[j].y);
+                _at[j] += move;
+                _was[j] += move;
+            }
+            for (var k = 0; k < 2; k++)
+            {
+                To(Shoulder + k, k == 0 ? Bone.UpperArmL : Bone.UpperArmR);
+                To(Elbow + k, k == 0 ? Bone.ForearmL : Bone.ForearmR);
+                if (k != _topHand) To(Hand + k, k == 0 ? Bone.HandL : Bone.HandR);
+                To(Knee + k, k == 0 ? Bone.ShinL : Bone.ShinR);
+                To(Foot + k, k == 0 ? Bone.FootL : Bone.FootR);
+            }
+        }
+
         /// <summary>His trunk, head and legs.</summary>
         public void Pose(PlayerModel m)
         {
@@ -279,6 +328,27 @@ namespace HockeyGM.Game
                 var shin = Quaternion.Inverse(m.Root.rotation) * m.Facing(k == 0 ? Bone.ShinL : Bone.ShinR);
                 m.Turn(k == 0 ? Bone.FootL : Bone.FootR, shin * Quaternion.Euler(18, 0, 0));
             }
+        }
+
+        private static readonly (Bone, float)[] Skin =
+        {
+            (Bone.ShinL, 0.07f), (Bone.ShinR, 0.07f), (Bone.FootL, 0.06f), (Bone.FootR, 0.06f), (Bone.HandL, 0.04f), (Bone.HandR, 0.04f),
+            (Bone.ForearmL, 0.05f), (Bone.ForearmR, 0.05f), (Bone.Hips, 0.12f), (Bone.Chest, 0.12f), (Bone.Head, 0.08f),
+        };
+
+        /// <summary>Whatever his joints made of it, none of him is under the ice or through the boards: returns how far he had to be moved.</summary>
+        public Vector3 Surface(PlayerModel m, Vector3 wall, float off)
+        {
+            float under = 0, through = 0;
+            foreach (var (bone, thick) in Skin)
+            {
+                var at = m.At(bone);
+                under = Mathf.Max(under, thick - at.y);
+                if (wall != Vector3.zero) through = Mathf.Max(through, thick - off - Vector3.Dot(at, wall));
+            }
+            var by = Vector3.up * under + wall * through;
+            if (by != Vector3.zero) m.MoveHips(m.At(Bone.Hips) + by);
+            return by;
         }
     }
 }

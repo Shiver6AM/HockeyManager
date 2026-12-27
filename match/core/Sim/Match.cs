@@ -37,6 +37,8 @@ namespace HockeyGM.Match.Sim
         Penalty = 6,
         /// <summary>The puck was pinned in a scrum, or sat dead with nobody near.</summary>
         Scrum = 7,
+        /// <summary>Somebody knocked a goal off its pegs.</summary>
+        NetOff = 8,
     }
 
     /// <summary>
@@ -84,6 +86,11 @@ namespace HockeyGM.Match.Sim
         public StoppageReason Stoppage { get; private set; }
         /// <summary>Ticks the clock stays stopped after the puck goes in a net or out of play, before the faceoff.</summary>
         public const int StoppageTicks = 90;
+        /// <summary>After a goal there's time to enjoy it.</summary>
+        public const int GoalTicks = 270;
+        /// <summary>Play is stopped for a goal, and how many ticks ago it was scored.</summary>
+        public bool Celebrating => Phase == MatchPhase.Stoppage && Stoppage == StoppageReason.InNet && _goals.Count > 0;
+        public int SinceWhistle => _phaseTicks;
         /// <summary>Ticks since the match began, stoppages included.</summary>
         public int Tick { get; private set; }
         /// <summary>1-based; periods after the regulation ones are overtime.</summary>
@@ -122,11 +129,12 @@ namespace HockeyGM.Match.Sim
                 }
             }
             int IndexOf(string id) => _indexOf.TryGetValue(id, out var i) ? i : throw new ArgumentException($"Lines name {id}, who isn't dressed");
-            Home = new TeamState(Side.Home, setup.Home, IndexOf, setup.Rules.Periods);
-            Away = new TeamState(Side.Away, setup.Away, IndexOf, setup.Rules.Periods);
+            Home = new TeamState(Side.Home, setup.Home, IndexOf, setup.Rules.Periods, setup.Start?.Home.Out);
+            Away = new TeamState(Side.Away, setup.Away, IndexOf, setup.Rules.Periods, setup.Start?.Away.Out);
             _rng = new Rng(Rng.DeriveSeed(setup.Seed, "match-core"));
             foreach (var p in _players) PutOnBench(p);
-            StartPeriod(1);
+            if (setup.Start is GameStart start) TakeUp(start);
+            else StartPeriod(1);
         }
 
         public TeamState Team(Side side) => side == Side.Home ? Home : Away;
@@ -165,7 +173,10 @@ namespace HockeyGM.Match.Sim
                     break;
                 case MatchPhase.Stoppage:
                     StoppageTick();
-                    if (++_phaseTicks >= StoppageTicks) StartFaceoff();
+                    if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
+                    // Sudden death: it's over once they've had their moment.
+                    if (IsOvertime && Home.Score != Away.Score) Finish();
+                    else StartFaceoff();
                     break;
                 case MatchPhase.Shootout:
                     ShootoutTick();
@@ -217,6 +228,8 @@ namespace HockeyGM.Match.Sim
                 Stick.Step(p, CoreInfo.Dt, p.IsGoalie || p.Index == Puck.ReleasedBy || StaysOff(p) || !Reacted(p) ? null : loose, Puck.Carrier == p.Index, Puck.Velocity.XY, ReadsAhead(p), Grip.InTheLane(this, p), Puck.Carrier == p.Index ? Busy(p) : 0);
                 Sweep(p);
             }
+            Limb();
+            if (Phase != MatchPhase.Play) return; // a penalty for a trip
             if (!MovePuck()) return; // a stoppage: lined up for a faceoff
             Officiate();
             if (Phase != MatchPhase.Play) return;
@@ -253,6 +266,7 @@ namespace HockeyGM.Match.Sim
             _icingSide = -1;
             _delayedOffside = -1;
             _cleanRelease = -1;
+            NetsBack();
             foreach (var p in _players)
             {
                 ResetBody(p);
@@ -283,6 +297,8 @@ namespace HockeyGM.Match.Sim
             }
             _faceoffSpot = RinkGeometry.CentreDot;
             Emit("period-start", null);
+            if (period > 1 && period == Setup.Rules.Periods)
+                foreach (var t in new[] { Home, Away }) PullStarter(t);
             StartFaceoff();
         }
 

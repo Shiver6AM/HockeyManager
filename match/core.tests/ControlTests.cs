@@ -251,6 +251,41 @@ namespace HockeyGM.Match.Tests
             Assert.True(Top(true) < 0.8 * Top(false));
         }
 
+        /// <summary>The stick alone: to the man he points at, never to one off to the side, and into the open ice with nobody there.</summary>
+        [Fact]
+        public void APassGoesWhereTheStickPoints()
+        {
+            var (m, p, sign) = Carrier(new Vec2(-5, 0));
+            foreach (var q in m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Index != p.Index)) Place(q, new Vec2(-20 * sign, -8 + q.Index % 8));
+            var mate = m.Players.First(q => q.OnIce && !q.IsGoalie && q.Side == p.Side && q.Index != p.Index);
+            Place(mate, new Vec2(p.Position.X + sign * 9, 7));
+            var at = (mate.Position - p.Position).Normalized();
+            Assert.Equal(mate.Index, PadControl.PassTarget(m, p, null, at));
+            Assert.Equal(mate.Index, PadControl.PassTarget(m, p, null, Vec2.FromAngle(at.Angle - 0.4 * sign))); // near enough
+            // Straight across the other way there's nobody: it goes there anyway.
+            var away = new Vec2(sign * 0.6, -0.8);
+            Assert.Equal(-1, PadControl.PassTarget(m, p, null, away));
+            var (kind, aim, _) = PadControl.PassTo(m, p, null, away, ActionKind.ForehandPass);
+            Assert.Equal(ActionKind.ForehandPass, kind);
+            Assert.True(Vec2.Dot(aim.Normalized(), away) > 0.999);
+            // Hands off the stick: the nearest.
+            Assert.True(PadControl.PassTarget(m, p, null, Vec2.Zero) >= 0);
+        }
+
+        /// <summary>However long he's carried it, the others start to read his pass when it leaves.</summary>
+        [Fact]
+        public void APassIsReadFromWhenItLeaves()
+        {
+            var (m, p, sign) = Carrier(new Vec2(-5, 0));
+            var pad = new PadControl();
+            Drive(m, pad, p, new PadState { Move = new Vec2(sign, 0) }, 60);
+            Assert.True(m.Puck.LooseTicks > 30);
+            Drive(m, pad, p, new PadState { Move = new Vec2(sign, 0), Pass = true }, 2);
+            for (var t = 0; t < 30 && m.Puck.Carrier == p.Index; t++) Drive(m, pad, p, new PadState { Move = new Vec2(sign, 0) }, 1);
+            Assert.True(m.Puck.Carrier < 0);
+            Assert.InRange(m.Puck.LooseTicks, 0, 2);
+        }
+
         [Fact]
         public void APassAimedAtOpenIceGoesThereAndOneNearAMateGoesToHim()
         {
@@ -278,10 +313,11 @@ namespace HockeyGM.Match.Tests
         {
             var (m, p, sign) = Carrier(new Vec2(15, 0));
             var net = RinkGeometry.Net(sign).GoalCentre;
-            var (left, _) = PadControl.ShotAim(m, p, net + new Vec2(0, -0.6), Vec2.Zero);
-            var (right, _) = PadControl.ShotAim(m, p, net + new Vec2(0, 0.6), Vec2.Zero);
+            (Vec2 aim, double) At(Vec2 at) => ShotPicker.Toward(m, p, ShotPicker.Under(m, p, at), ActionKind.WristShot);
+            var (left, _) = At(net + new Vec2(0, -0.6));
+            var (right, _) = At(net + new Vec2(0, 0.6));
             Assert.True(left.Y < right.Y);
-            var (wide, _) = PadControl.ShotAim(m, p, net + new Vec2(0, 3), Vec2.Zero);
+            var (wide, _) = At(net + new Vec2(0, 3));
             Assert.True(Math.Abs(p.Blade.Y + wide.Y / Math.Abs(wide.X) * Math.Abs(net.X - p.Blade.X) - net.Y) <= 0.76, "kept inside the posts");
         }
 
@@ -333,7 +369,7 @@ namespace HockeyGM.Match.Tests
         public void CallingForThePuckGetsTheAiCarrierToPassToYou()
         {
             var calledFor = 0;
-            var quiet = 0;
+            var (after, quiet) = (0, 0);
             for (uint seed = 0; seed < 12; seed++)
             {
                 foreach (var call in new[] { true, false })
@@ -348,7 +384,7 @@ namespace HockeyGM.Match.Tests
                     var me = m.Players.First(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != carrier && p.Setup.Pos != "D");
                     ai.SetHuman(Side.Home, me.Index);
                     var pad = new PadControl();
-                    var got = false;
+                    var got = 120;
                     for (var t = 0; t < 120 && m.Phase == MatchPhase.Play; t++)
                     {
                         var input = new TickInput();
@@ -357,15 +393,16 @@ namespace HockeyGM.Match.Tests
                         m.Step(input);
                         if (m.Puck.Carrier == me.Index || (m.Puck.Carrier < 0 && m.Puck.ReleasedBy == carrier.Index && m.Puck.Velocity.XY.Length > 4 && Vec2.Dot(m.Puck.Velocity.XY, me.Position - m.Puck.Position.XY) > 0.9 * m.Puck.Velocity.XY.Length * (me.Position - m.Puck.Position.XY).Length))
                         {
-                            got = true;
+                            got = t;
                             break;
                         }
                     }
-                    if (got && call) calledFor++;
-                    if (got && !call) quiet++;
+                    if (got < 120 && call) calledFor++;
+                    if (call) after += got;
+                    else quiet += got;
                 }
             }
-            Assert.True(calledFor > quiet, $"a call gets the pass more often ({calledFor} vs {quiet} of 12)");
+            Assert.True(after < quiet, $"a call gets the pass sooner (after {after / 12} ticks, {quiet / 12} without)");
             Assert.True(calledFor >= 6, $"a call usually gets the pass ({calledFor} of 12)");
         }
     }

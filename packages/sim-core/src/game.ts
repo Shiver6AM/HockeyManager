@@ -265,7 +265,7 @@ export interface GameContext {
 }
 
 const SEVERITIES: InjurySeverity[] = ['day-to-day', 'short-term', 'medium-term', 'long-term', 'season-ending'];
-const INJURY_DAYS: Record<InjurySeverity, [number, number]> = {
+export const INJURY_DAYS: Record<InjurySeverity, [number, number]> = {
   'day-to-day': [1, 4],
   'short-term': [5, 20],
   'medium-term': [21, 45],

@@ -75,7 +75,14 @@ namespace HockeyGM.Match.Design
         {
             var o = ContractJson.ReadDesign(ContractJson.Write(d));
             var n = 0;
-            foreach (var u in new[] { o.Home, o.Away, o.Third }) n += u.Goalie.Mask.Layers?.RemoveAll(l => Picture.Names(l.Shape)) ?? 0;
+            void Without(List<DesignLayer>? layers) => n += layers?.RemoveAll(l => Picture.Names(l.Shape)) ?? 0;
+            Without(o.Logo);
+            Without(o.Alt);
+            foreach (var u in new[] { o.Home, o.Away, o.Third })
+            {
+                Without(u.Jersey.Art);
+                Without(u.Goalie.Mask.Layers);
+            }
             return (o, n);
         }
 

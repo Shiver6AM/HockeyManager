@@ -7,7 +7,7 @@ namespace HockeyGM.Match.Maths
     /// rng.ts, so a seed means the same thing on both sides. Each system gets its own stream
     /// (<see cref="DeriveSeed"/>), so adding a random draw in one doesn't shift the others.
     /// </summary>
-    public sealed class Rng
+    public sealed partial class Rng
     {
         public uint State { get; private set; }
 

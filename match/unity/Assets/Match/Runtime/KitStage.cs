@@ -86,7 +86,7 @@ namespace HockeyGM.Game
                     return;
                 }
                 var first = _kit == null;
-                var kit = new TeamKit(m.Design, m.Uniform, m.Team, m.Cloth.Result);
+                var kit = new TeamKit(m.Design, m.Uniform, m.Team, m.Cloth.Result, live: true);
                 for (var k = 0; k < 2; k++) kit.Dress(_men[k].Model, _who[k].Name, _who[k].Number, now: first, keep: true);
                 (_old, _kit) = (_kit, kit);
             }
@@ -112,8 +112,11 @@ namespace HockeyGM.Game
                 if (k == 0) _men[k].Motion.Stand(_time += dt); // upright, so the whole sweater shows
                 _men[k].Marker.gameObject.SetActive(false);
             }
-            var far = (Goalie ? 5.1f : 4.7f) / _near;
-            var look = Place + new Vector3(0, Mathf.Lerp(0.93f, 1.3f, Mathf.InverseLerp(1, 2.2f, _near)), 0);
+            var far = (Goalie ? 5.1f : 5.3f) / _near;
+            var close = Mathf.InverseLerp(1, 2.2f, _near);
+            var look = Place + new Vector3(0, Mathf.Lerp(Goalie ? 0.93f : 0.84f, 1.3f, close), 0);
+            // All of his stick is in the picture too: it's out in front of him, so from the side he stands off the middle.
+            if (!Goalie) look.x += (facing * Vector3.forward).x * 0.27f * (1 - close);
             if (Head)
             {
                 var man = _men[Goalie ? 1 : 0].Model;

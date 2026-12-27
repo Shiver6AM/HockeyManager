@@ -112,6 +112,8 @@ describe('phase 48: playing league games', () => {
 
     // Results that can't be right are refused, and the game can still be sent.
     const good = resultFor(await league(), setup);
+    const hurt = setup[setup.controlledSide!].players.find((p) => p.pos !== 'G')!.id;
+    good.box.injuries.push({ period: 2, time: 300, teamId: 'HAL', playerId: hurt, type: 'Torn ACL', severity: 'season-ending', days: 150 });
     const refused = async (change: (r: Contract.MatchResult) => void, why: RegExp) => {
       const r = structuredClone(good);
       change(r);
@@ -129,7 +131,7 @@ describe('phase 48: playing league games', () => {
     }, /assists/);
     await refused((r) => {
       const [id] = Object.keys(r.box.skaters);
-      r.box.injuries.push({ period: 1, time: 1, teamId: setup.home.id, playerId: id, type: 'x', severity: 'season-ending', days: 200 });
+      r.box.injuries.push({ period: 1, time: 1, teamId: setup.home.id, playerId: id, type: 'x', severity: 'season-ending', days: 2 });
     }, /injuries/);
     await refused((r) => ((r as unknown as Record<string, unknown>).extra = 1), /extra/);
     await refused((r) => (r.events = Array.from({ length: 2001 }, () => r.events[0])), /2000/);
@@ -152,6 +154,7 @@ describe('phase 48: playing league games', () => {
     const booked = L1.schedule.find((x) => x.id === g.id)!;
     expect(booked.result).toMatchObject({ homeScore: good.homeScore, awayScore: good.awayScore, played: { by: 'Pat', difficulty: 'allstar', side: setup.controlledSide } });
     const won = (good.homeScore > good.awayScore) === (g.home === 'HAL');
+    expect(L1.players[hurt].injury?.type).toBe('Torn ACL');
     expect(pts(L1) - was).toBe(won ? 2 : good.overtime ? 1 : 0);
     if (scorer) expect(L1.skaterStats[scorer].g).toBe(goals + good.box.goals.filter((x) => x.scorer === scorer).length);
     const box = await c.data.boxScore({ leagueId, gameId: g.id });

@@ -177,4 +177,16 @@ alter table link_codes enable row level security;
 alter table played_games enable row level security;
 `,
   ],
+  [
+    // League games played online (stage S15 of docs/unity-standalone-plan.md): the room it's played in, the other team's manager if he
+    // plays too, whether the puck has been dropped, and a result that waits for the other one to agree to it.
+    '009_online_league_games',
+    `
+alter table played_games add column room text;
+alter table played_games add column rival_id text references users(id) on delete set null;
+alter table played_games add column begun boolean not null default false;
+alter table played_games add column result bytea;
+alter table played_games add column result_by text;
+`,
+  ],
 ];

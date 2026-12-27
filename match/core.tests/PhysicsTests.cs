@@ -95,6 +95,30 @@ namespace HockeyGM.Match.Tests
             return (all, inNet, vel, after);
         }
 
+        /// <summary>The owner's playtest: pucks slowed on an invisible wall at the goal line. Nothing touches it until the mesh does.</summary>
+        [Fact]
+        public void AGoalKeepsItsSpeedOverTheLine()
+        {
+            var rng = new Random(5);
+            for (var i = 0; i < 2000; i++)
+            {
+                var speed = 4 + 40 * rng.NextDouble();
+                var pos = new Vec3(RinkGeometry.GoalLineX - 1 - rng.NextDouble(), rng.NextDouble() - 0.5, 0);
+                var vel = new Vec3(speed, 0, 0);
+                var inNet = false;
+                var deepest = 0.0;
+                for (var t = 0; t < 90; t++)
+                {
+                    PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                    var past = pos.X - RinkGeometry.GoalLineX;
+                    if (inNet && past < NetGeometry.Depth * 0.5) Assert.True(vel.Length > 0.7 * speed, $"{speed:0.0} m/s in, {vel.Length:0.0} at {past:0.00} m past the line");
+                    deepest = Math.Max(deepest, past);
+                }
+                Assert.True(inNet);
+                Assert.True(deepest > NetGeometry.Depth * 0.8, $"{speed:0.0} m/s only got {deepest:0.00} m in");
+            }
+        }
+
         [Fact]
         public void PostsRingOutAndSometimesIn()
         {

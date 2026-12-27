@@ -17,7 +17,7 @@ namespace HockeyGM.Match.View
         /// <summary>
         /// Where on the ice the person is pointing (the mouse cursor), if anywhere: passes go to the
         /// teammate nearest it (or to the spot), shots to the part of the net nearest it, checks toward
-        /// it. Without it, the skating direction aims.
+        /// it. Without it, the skating direction aims, and a shot goes where <see cref="ShotPicker"/> says.
         /// </summary>
         public Vec2? AimAt;
         /// <summary>The skill stick is in use (middle mouse held, or the right stick pushed).</summary>
@@ -65,15 +65,16 @@ namespace HockeyGM.Match.View
     /// the aim: longer, in the way, and a quick sweep across the puck knocks it loose. Flick the skill stick, or press the
     /// other of the two buttons, to jab again from there. Letting go never passes a puck he won that way. One hand can't catch a hard pass or shoot.</item>
     /// <item>Pass: to the teammate nearest where you aim (or into the space there); hold for a saucer.</item>
+    /// <item>The goalie, while he has the puck: skate, pass and saucer are the same, shoot fires it out the way you're pushing (up the
+    /// boards if you aren't), and any of protect, check, poke or block covers it for the whistle.</item>
     /// </list>
     /// </summary>
-    public sealed class PadControl
+    public sealed partial class PadControl
     {
         /// <summary>Hold shoot (or keep the puck drawn back) at least this long for a slap shot.</summary>
         public const int SlapHoldTicks = 20;
         /// <summary>Hold pass this long for a saucer pass.</summary>
         public const int SaucerHoldTicks = 15;
-        public const double ShotLoft = 0.25;
 
         /// <summary>A skill-stick stroke faster than this (stick lengths a second) is a flick.</summary>
         public const double FlickRate = 5.0;
@@ -95,19 +96,79 @@ namespace HockeyGM.Match.View
         private readonly Vec2[] _strokes = new Vec2[StrokeTicks + 1];
         private int _strokeCount;
         private readonly SkillStick _skill = new SkillStick();
+        private readonly ShotPicker _picker = new ShotPicker();
+
+        /// <summary>Where the shot he's getting off is aimed, or nothing if he isn't aiming one.</summary>
+        public NetSpot? Aim => _picker.On ? _picker.Spot : (NetSpot?)null;
 
         /// <summary>The last flick's speed (stick lengths a second), for the heads-up display; 0 if none.</summary>
         public double LastFlick { get; private set; }
         /// <summary>How far a shot is wound up, by the button or the stick: 0 not at all, 1 a slap shot. For the heads-up display.</summary>
         public double Charge => Math.Min(1, Math.Max(_shootHeld / (double)SlapHoldTicks, _skill.Back / (double)SkillStick.SlapTicks));
 
+        /// <summary>He has just got his goalie, and is still holding what he pressed as somebody else.</summary>
+        private bool _taken, _spent, _flick;
+        /// <summary>The way he was pushing the left stick when he got his goalie, until he lets it go or pushes it another way: he was skating somebody else.</summary>
+        private Vec2 _was;
+        /// <summary>This far round is another way (radians), and this little is let go.</summary>
+        public const double AnotherWay = 1.0, LetGo = 0.3;
+
+        private SkaterIntent Keeper(Sim.Match m, PlayerState me, PadState pad)
+        {
+            var flick = pad.StickMode && pad.Stick.Length > DrawPush;
+            var held = flick || pad.Pass || pad.Saucer || pad.Shoot || pad.Protect || pad.Check || pad.Poke || pad.Block;
+            if (!_taken) (_taken, _spent, _was) = (true, held, pad.Move);
+            if (_was.Length > 0 && (_was.Length < LetGo || pad.Move.Length < LetGo || Math.Abs(Skating.AngleBetween(_was, pad.Move)) > AnotherWay)) _was = Vec2.Zero;
+            if (_spent)
+            {
+                _spent = held;
+                (pad.Pass, pad.Saucer, pad.Shoot, pad.Protect, pad.Check, pad.Poke, pad.Block) = (false, false, false, false, false, false, false);
+                flick = false;
+            }
+            var flicked = flick && !_flick;
+            _flick = flick;
+            var move = pad.Move.ClampLength(1);
+            var (action, aim, loft) = (ActionKind.None, Vec2.Zero, 0.0);
+            if (pad.Pass) _passHeld++;
+            if (!pad.Pass && _prev.Pass) (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, _passHeld >= SaucerHoldTicks ? ActionKind.SaucerPass : ActionKind.ForehandPass);
+            else if (Pressed(pad.Saucer, _prev.Saucer)) (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, ActionKind.SaucerPass);
+            else if (flicked || Pressed(pad.Shoot, _prev.Shoot))
+            {
+                // Out: the way he's pointing, else up the boards on the side it's on.
+                var up = new Vec2(m.AttackSign(me.Side), 0);
+                var way = flicked && Vec2.Dot(pad.Stick, up) > 0 ? pad.Stick : pad.AimAt is Vec2 at ? at - me.Position : move.Length > 0.3 ? move : up + new Vec2(0, me.Position.Y >= 0 ? 0.8 : -0.8);
+                (action, aim, loft) = (ActionKind.Dump, way.Normalized(), 0.25);
+            }
+            if (!pad.Pass) _passHeld = 0;
+            var cover = pad.Protect || pad.Check || pad.Poke || pad.Block;
+            _prev = pad;
+            var skate = _was.Length > 0 ? Vec2.Zero : move;
+            var intent = new SkaterIntent(SkaterIntent.Quantize(skate.X), SkaterIntent.Quantize(skate.Y), 0, 0, IntentButtons.Direct | (cover ? IntentButtons.Protect : IntentButtons.None));
+            return action != ActionKind.None ? intent.WithAction(action, aim, loft) : intent;
+        }
+
+        /// <summary>The stick held right over, one way, for this long (ticks): he's going somewhere, and goes all out without being asked. Not once he's this tired.</summary>
+        public const int RunsAfter = 40;
+        public const double RunsAbove = 25, RunsPush = 0.92, RunsTurn = 0.45;
+        private int _running;
+        private Vec2 _way;
+
+        private bool Runs(PlayerState me, Vec2 move)
+        {
+            if (move.Length < RunsPush || me.DownTicks > 0 || me.Energy < RunsAbove) _running = 0;
+            else if (_running++ == 0 || Math.Abs(Skating.AngleBetween(_way, move)) > RunsTurn) (_running, _way) = (1, move);
+            else _way = _way * 0.95 + move * 0.05; // (a long curve is still one way)
+            return _running > RunsAfter;
+        }
+
         public SkaterIntent Produce(Sim.Match m, int player, PadState pad)
         {
             var me = m.Players[player];
+            if (me.IsGoalie) return Keeper(m, me, pad);
             var hasPuck = m.Puck.Carrier == player;
-            var buttons = IntentButtons.Direct;
+            var buttons = IntentButtons.Direct | IntentButtons.Person;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;
-            if (pad.Hustle) buttons |= IntentButtons.Hustle;
+            if (pad.Hustle || Runs(me, pad.Move)) buttons |= IntentButtons.Hustle;
             if (pad.Protect && hasPuck) buttons |= IntentButtons.Protect;
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
             if (pad.Shoot && hasPuck) buttons |= IntentButtons.Shoot;
@@ -121,6 +182,7 @@ namespace HockeyGM.Match.View
                 if (flicked) move = pad.Stick.ClampLength(1);
                 _prev = pad;
                 (_shootHeld, _passHeld, _swing, _out) = (0, 0, 0, false);
+                _picker.Step(m, me, pad, false);
                 return SkaterIntent.Skate(move, move.Length, go ? IntentButtons.Draw : IntentButtons.None);
             }
             var action = ActionKind.None;
@@ -142,11 +204,9 @@ namespace HockeyGM.Match.View
                 {
                     if (shot != ActionKind.None)
                     {
-                        // The left stick (or the cursor) aims it, as it does off the button. A quicker push lifts it more.
+                        // The left stick (or the cursor) aims it, as it does off the button.
                         LastFlick = Rate;
                         action = shot;
-                        (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, shot);
-                        loft = Math.Min(0.6, loft + 0.15 * Math.Max(0, LastFlick / FlickRate - 1));
                     }
                 }
                 else if (Incoming(m, me) && (_skill.Pushed || Stroke(out var way, out _) && Vec2.Dot(way, pad.Stick) > 0.4 && Math.Abs(_skill.At.Y) > 0.5))
@@ -177,20 +237,27 @@ namespace HockeyGM.Match.View
                 {
                     _swing = 0;
                     action = ActionKind.OneTimer;
-                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, action);
                 }
                 else if (!pad.Shoot && _prev.Shoot && hasPuck)
                 {
                     action = _shootHeld >= SlapHoldTicks ? ActionKind.SlapShot : ActionKind.WristShot;
-                    (aim, loft) = ShotAim(m, me, pad.AimAt, pad.Move, action);
                 }
             }
             if (!pad.Shoot) _shootHeld = 0;
+
+            // The shot under way, or the one just asked for, goes where he's aiming until the puck leaves the stick. While he aims, the
+            // left stick doesn't steer.
+            var under = Swinging(me);
+            var getting = under || action != ActionKind.None && ActionSpec.Of(action).IsShot;
+            var winding = hasPuck ? pad.Shoot || _skill.Back > 0 : _swing > 0 && Incoming(m, me);
+            move = _picker.Step(m, me, pad, getting || winding && m.InAttackingZone(me));
+            if (under) action = me.Action;
+            if (getting) (aim, loft) = ShotPicker.Toward(m, me, _picker.Spot, action);
             if (_swing > 0 && !hasPuck && Incoming(m, me)) buttons |= IntentButtons.Cocked;
 
             // Pass: fires on release, the hold picks a saucer. Without the puck the pass button pokes.
             if (pad.Pass) _passHeld++;
-            if (action == ActionKind.None)
+            if (action == ActionKind.None && !under)
             {
                 if (!pad.Pass && _prev.Pass && hasPuck && !_out)
                     (action, aim, loft) = PassTo(m, me, pad.AimAt, pad.Move, _passHeld >= SaucerHoldTicks ? ActionKind.SaucerPass : ActionKind.ForehandPass);
@@ -209,6 +276,10 @@ namespace HockeyGM.Match.View
             // No action: with the skill stick, or his stick held out, the aim axes carry the blade's spot.
             return pad.StickMode || (buttons & IntentButtons.Reach) != 0 ? intent.WithAction(ActionKind.None, stickAim) : intent;
         }
+
+        /// <summary>He's in the middle of a shot that hasn't left his stick.</summary>
+        public static bool Swinging(PlayerState me) => ActionSpec.Of(me.Action).IsShot && me.DownTicks == 0
+            && (me.ActionPhase == ActionPhase.Windup || me.Action == ActionKind.OneTimer && me.ActionPhase == ActionPhase.Release && !me.ActionLanded);
 
         /// <summary>The puck is on its way to him but not close enough to swing at yet: the swing waits for it.</summary>
         private static bool StillComing(Sim.Match m, PlayerState me)
@@ -298,39 +369,8 @@ namespace HockeyGM.Match.View
             return (hit ? ActionKind.BodyCheck : ActionKind.PokeCheck, dir);
         }
 
-        /// <summary>
-        /// At the net he attacks, always: the spot nearest where he's aiming (inside the posts) if that's near
-        /// the net, otherwise leaning to whichever side of the net he's pointing, as seen from the puck.
-        /// </summary>
-        public static (Vec2 aim, double loft) ShotAim(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 move, ActionKind kind = ActionKind.WristShot)
-        {
-            var net = RinkGeometry.Net(m.AttackSign(me.Side));
-            // He keeps skating through the windup, so aim from where it will leave his stick.
-            var from = AI.Decisions.ReleasePoint(me, kind);
-            double lean;
-            if (aimAt is Vec2 at && Vec2.Distance(at, net.GoalCentre) < 4) lean = (at.Y - net.GoalCentre.Y) / FullLean;
-            else if (aimAt is Vec2 far && Vec2.Distance(far, from) > 0.5) lean = Leaning(net.GoalCentre - from, far - from);
-            else lean = move.Y;
-            return (At(net, lean, from), ShotLoft);
-        }
-
-        /// <summary>Aimed all the way to one side, the shot goes this far off the middle of the net (metres): inside the post, with room for the spread.</summary>
-        public const double FullLean = 0.62;
-        /// <summary>Pointing this far off the middle of the net (radians) is all the way to one side.</summary>
-        public const double LeanAngle = 0.3;
         /// <summary>The skill stick pushed this far at a faceoff goes for the puck.</summary>
         public const double DrawPush = 0.7;
-
-        /// <summary>How far to one side of the net he's pointing, -1 to 1 (toward +Y is positive), as seen from the puck.</summary>
-        private static double Leaning(Vec2 toNet, Vec2 pointing)
-        {
-            var off = Skating.AngleBetween(toNet, pointing);
-            // Turning left moves the spot toward +Y for a team attacking +X, and toward -Y the other way.
-            return Math.Max(-1, Math.Min(1, off / LeanAngle)) * (toNet.X >= 0 ? 1 : -1);
-        }
-
-        private static Vec2 At(NetGeometry net, double lean, Vec2 from) =>
-            (new Vec2(net.GoalCentre.X, net.GoalCentre.Y + Math.Max(-1, Math.Min(1, lean)) * FullLean) - from).Normalized();
 
         /// <summary>Toward where he's aiming, else where he's skating, else where he faces.</summary>
         private static Vec2 Toward(PlayerState me, Vec2? aimAt, Vec2 move)
@@ -343,25 +383,37 @@ namespace HockeyGM.Match.View
         private static Vec2 Lead(PlayerState me, PlayerState q) => q.Blade + q.Velocity * (Vec2.Distance(me.Blade, q.Blade) / 18.0);
 
         /// <summary>
+        /// Pushed one way, a pass is for a teammate within this much of it (radians, either side); with nobody there it goes where he's
+        /// pointing, into space, as hard as one meant to be met this far off (metres).
+        /// </summary>
+        public const double PassCone = 0.7, SpacePass = 15;
+        /// <summary>What a teammate behind somebody's stick counts for against one with a clear lane: as far off as this (radians).</summary>
+        public const double LaneHelp = 0.3;
+
+        /// <summary>
         /// The teammate a pass goes to: with an aim point, the one nearest it (none if nobody is within
-        /// <see cref="PassToSpaceDistance"/>: the pass goes into space); with only a direction, the one the
-        /// stick points at (or the nearest). -1 if none.
+        /// <see cref="PassToSpaceDistance"/>: the pass goes into space); with only a direction, the one the stick points at most
+        /// nearly, the open one of two (none if nobody is within <see cref="PassCone"/> of it); with neither, the nearest. -1 if none.
         /// </summary>
         public static int PassTarget(Sim.Match m, PlayerState me, Vec2? aimAt, Vec2 stick)
         {
             var bestScore = double.MaxValue;
             var best = -1;
+            var pointed = aimAt == null && stick.Length > 0.3;
             foreach (var q in m.Players)
             {
                 if (!q.OnIce || q.Side != me.Side || q.IsGoalie || q.Index == me.Index || q.Changing) continue;
                 var lead = Lead(me, q);
                 double score;
                 if (aimAt is Vec2 at) score = Vec2.Distance(lead, at);
-                else
+                else if (pointed)
                 {
                     var to = lead - me.Blade;
-                    score = stick.Length > 0.3 ? Math.Abs(Skating.AngleBetween(stick, to)) * 20 + to.Length * 0.3 : to.Length;
+                    var off = Math.Abs(Skating.AngleBetween(stick, to));
+                    if (off > PassCone) continue;
+                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead));
                 }
+                else score = Vec2.Distance(lead, me.Blade);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -377,8 +429,13 @@ namespace HockeyGM.Match.View
             var to = PassTarget(m, me, aimAt, stick);
             Vec2 from, target;
             if (to >= 0) (from, target) = AI.Decisions.Lead(me, m.Players[to], kind);
-            else if (aimAt is Vec2 spot) (from, target) = (AI.Decisions.ReleasePoint(me, kind), spot); // into space
-            else return (kind, Vec2.FromAngle(me.Facing) * 0.6, 0);
+            else
+            {
+                from = AI.Decisions.ReleasePoint(me, kind);
+                if (aimAt is Vec2 spot) target = spot;
+                else if (stick.Length > 0.3) target = from + stick.Normalized() * SpacePass;
+                else return (kind, Vec2.FromAngle(me.Facing) * 0.6, 0);
+            }
             var d = target - from;
             var power = AI.Decisions.PassPower(d.Length);
             var lift = kind == ActionKind.SaucerPass ? AI.Decisions.SaucerLoft(me, d.Length, out _, out _) : 0;

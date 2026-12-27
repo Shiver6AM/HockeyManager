@@ -3189,6 +3189,8 @@ namespace HockeyGM.Season
         public PlayerRecalledOn? RecalledOn;
         /// <summary>Called up to cover for an injury (goes back down when the regulars return, for auto-managed lineups).</summary>
         public bool? InjuryCallUp;
+        /// <summary>What he looks like, as the 3D game writes it, if somebody chose; otherwise it follows from who he is.</summary>
+        public string? Look;
         /// <summary>Waiting to be picked in a new league's fantasy draft.</summary>
         public bool? InFantasyPool;
         /// <summary>Height in inches and weight in pounds (derived from his frame when missing; see body.ts).</summary>
@@ -3241,6 +3243,7 @@ namespace HockeyGM.Season
                     case "onWaivers": if (r.Null()) r.Note("null"); else o.OnWaivers = r.Bool(); break;
                     case "recalledOn": if (r.Null()) r.Note("null"); else o.RecalledOn = PlayerRecalledOn.Read(r); break;
                     case "injuryCallUp": if (r.Null()) r.Note("null"); else o.InjuryCallUp = r.Bool(); break;
+                    case "look": if (r.Null()) r.Note("null"); else o.Look = r.String(); break;
                     case "inFantasyPool": if (r.Null()) r.Note("null"); else o.InFantasyPool = r.Bool(); break;
                     case "height": if (r.Null()) r.Note("null"); else o.Height = r.Number(); break;
                     case "weight": if (r.Null()) r.Note("null"); else o.Weight = r.Number(); break;
@@ -3279,6 +3282,7 @@ namespace HockeyGM.Season
             if (InjuryCallUp != null) { w.Key("injuryCallUp"); w.Value(InjuryCallUp.Value); }
             if (InjuryLog != null) { w.Key("injuryLog"); w.List(InjuryLog, static (w, x) => { x.Write(w); }); }
             w.Key("lastName"); w.Value(LastName);
+            if (Look != null) { w.Key("look"); w.Value(Look); }
             if (MinorTeam != null) { w.Key("minorTeam"); MinorTeam.Write(w); }
             w.Key("nationality"); w.Value(Nationality);
             if (OnWaivers != null) { w.Key("onWaivers"); w.Value(OnWaivers.Value); }

@@ -15,10 +15,12 @@ import {
   onTheClock, pauseDraftClock, placeBid, presimGame, priceByTerm, priorities, promoteProspect, proposeTrade, releasePlayer, releaseScout, releaseSkillsCoach, respondToTrade,
   reviewTrade, Rng, setCoachPlan, setScoutPlan, setTradeBlock, signProspectToFarm, skillsFor, submitResignOffer, teamInterest, teamPicks, tenderOfferSheet, termProfile, upcomingGames,
   walkAwayFromAward, withdrawBid, withdrawClaim, withdrawOfferSheet, withdrawResignOffer, withdrawTrade,
-  type ContractOffer, type League, type Player, type Region, type ScheduledGame, type SkillsCoach, type StartPoint, type Team, type TradeAsset,
+  type ContractOffer, type League, type Player, type Region, type ScheduledGame, type SkillsCoach, type StartPoint, type Team, type TradeAsset, playerValue,
 } from '../packages/sim-core/src/index';
 import { advanceNotices, snapshotForNotices } from '../packages/server/src/advance';
+import { potentialView } from '../packages/server/src/routers/data';
 import { stageLabel } from '../packages/server/src/routers/leagues';
+import { publicPlayer } from '../packages/server/src/views';
 import { hashString } from '../packages/sim-core/src/rng';
 import { canonical, type Shape } from './season-types';
 
@@ -251,6 +253,15 @@ export function* yearSteps(spec: string): Generator<[string, string]> {
     if (step % 25 === 0 || (summer && !d && L.offseason?.stage !== 'fantasy-draft')) yield [`${name} league`, whole()];
   }
   yield ['end', whole()];
+  // Everyone as the pages show him, to one team.
+  const viewer = L.teams.HAL;
+  const shown = Object.values(L.players).map((p) => {
+    const x = publicPlayer(L, p);
+    const look = potentialView(L, viewer.id, p);
+    const worth = Math.round(Math.min(1, Math.sqrt(Math.max(0, playerValue(L, viewer, p))) / 30) * 100);
+    return [x.id, x.age, x.height, x.weight, x.overall, x.ovrChange ?? '-', look.grade, look.projection, worth, x.coachabilityLabel, ...x.traits.map((t) => `${t.tierName} ${t.label}`)].join(' ');
+  });
+  yield ['shown', shown.join('\n')];
 }
 
 export const yearHashes = (spec: string): string => [...yearSteps(spec)].map(([name, text]) => `${name}\t${hashString(text)}\n`).join('');

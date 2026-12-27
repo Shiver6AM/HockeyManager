@@ -38,7 +38,7 @@ import { assetList, deliver, deliverAll, humanTeams, tradePlayers, type Notice }
 import { extractBoxScores, forgetLeague, loadForUpdate, saveLeague } from './state';
 import { endSimcast } from './simcast';
 import { simcastBlocking } from './simcast';
-import { GameHeldError, heldGames, throwIfHeld } from './play';
+import { bookUnanswered, GameHeldError, heldGames, throwIfHeld, unansweredGames } from './play';
 import { publish } from './events';
 
 export type AdvanceTarget = { days: number } | { to: 'playoffs' | 'end-of-season' | 'next-season' | 'trade-deadline' | 'free-agency' | 'training-camp' };
@@ -216,6 +216,8 @@ export async function startAdvance(
 ): Promise<{ job: SimJob; finished: Promise<SimJob> }> {
   if (isSimming(leagueId)) throw new Error('The league is already simming');
   if (simcastBlocking(leagueId)) throw new Error('A game is being simcast. The league can sim once it ends (or its host ends it).');
+  const unanswered = await unansweredGames(db, leagueId);
+  if (unanswered.length) await mutateLeague(db, leagueId, (L, q) => bookUnanswered(q, L, leagueId, unanswered));
   const first = await db.tx(async (q) => {
     const loaded = await loadForUpdate(q, leagueId);
     await throwIfHeld(q, leagueId); // (someone is playing one of the day's games: the league waits for it)

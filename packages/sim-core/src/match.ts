@@ -49,8 +49,11 @@ export interface PlayableGame {
   why: string | null;
 }
 
-/** This team's next game, and whether its manager can play it himself now. */
-export function nextPlayable(league: League, teamId: string): PlayableGame | null {
+/**
+ * This team's next game, and whether its manager can play it himself now. Against another manager's team that takes the commissioner's leave,
+ * unless the two of them play it together, online.
+ */
+export function nextPlayable(league: League, teamId: string, bothManagers = false): PlayableGame | null {
   const mine = (g: ScheduledGame) => g.home === teamId || g.away === teamId;
   let game = upcomingGames(league).find(mine) ?? null;
   if (!game && league.phase === 'regular-season') {
@@ -65,7 +68,7 @@ export function nextPlayable(league: League, teamId: string): PlayableGame | nul
     ? 'The commissioner has turned played games off'
     : inDays > 0
       ? `The league gets to it in ${inDays} day${inDays === 1 ? '' : 's'}`
-      : other.controller.kind === 'human' && !rules.versusManagers
+      : other.controller.kind === 'human' && !rules.versusManagers && !bothManagers
         ? `${other.city} has a manager too, so the sim plays this one`
         : league.presimmed?.some((x) => x.gameId === game.id && x.season === league.season && x.day === league.day)
           ? 'This game has already been played'
@@ -133,6 +136,7 @@ function playerSetup(league: League, p: Player): PlayerSetup {
     out.roleSkills = roleSkills(p);
   }
   if (p.goalie) out.goalie = { ...p.goalie };
+  if (p.look) out.look = p.look;
   return out;
 }
 
@@ -232,6 +236,7 @@ export function statSimResult(league: League, setup: MatchSetup): MatchResult {
     producer: { name: 'stat-sim', version: '1' },
     difficulty: setup.difficulty,
     controlledSide: setup.controlledSide,
+    ...(setup.people ? { people: setup.people } : {}),
     homeScore: res.homeScore,
     awayScore: res.awayScore,
     overtime: res.overtime,
@@ -278,6 +283,8 @@ export function validateMatchResult(setup: MatchSetup, r: MatchResult): string[]
   if (r.seed !== setup.seed) bad('seed does not match the setup');
   if (r.difficulty !== setup.difficulty) bad('difficulty does not match the setup');
   if (r.controlledSide !== setup.controlledSide) bad('controlled side does not match the setup');
+  const who = (m: { people?: MatchSetup['people'] }) => JSON.stringify((m.people ?? []).map((p) => [p.side, p.name, p.position ?? null]));
+  if (who(r) !== who(setup)) bad('the people playing do not match the setup');
 
   const b = r.box;
   const teamOf = new Map<string, MatchSide>();

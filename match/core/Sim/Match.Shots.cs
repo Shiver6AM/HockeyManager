@@ -22,7 +22,7 @@ namespace HockeyGM.Match.Sim
     }
 
     /// <summary>The shot in flight, from release until it's saved, blocked, missed or scored.</summary>
-    public sealed class ShotState
+    public sealed partial class ShotState
     {
         public bool Active;
         public int Shooter = -1;
@@ -158,6 +158,15 @@ namespace HockeyGM.Match.Sim
             w.Write(_froze);
             w.Write(Tips);
             w.Write(KnockDowns);
+            foreach (var k in NetKnocked)
+            {
+                w.Write(k.X);
+                w.Write(k.Y);
+            }
+            w.Write(_netOffTicks);
+            w.Write(_netByAttack);
+            w.Write(Trips);
+            w.Write(NetsOff);
             foreach (var side in _touches) foreach (var t in side) w.Write(t);
         }
 
@@ -168,16 +177,21 @@ namespace HockeyGM.Match.Sim
             _froze = r.ReadBoolean();
             Tips = r.ReadInt32();
             KnockDowns = r.ReadInt32();
+            for (var k = 0; k < NetKnocked.Length; k++) NetKnocked[k] = new Vec2(r.ReadDouble(), r.ReadDouble());
+            _netOffTicks = r.ReadInt32();
+            _netByAttack = r.ReadBoolean();
+            Trips = r.ReadInt32();
+            NetsOff = r.ReadInt32();
             foreach (var side in _touches) for (var i = 0; i < side.Length; i++) side[i] = r.ReadInt32();
         }
 
         // Assists go to the last two teammates to play the puck before the scorer, back to when the other side last
         // had it under control. As an NHL scorer sees it, a touch, a bobble or a hurried clear that's kept in isn't
-        // control; holding it a second, completing a pass or shooting is. So each side keeps its own history, and
+        // control, and nor is a pass that's straight back off his stick; holding it a second and a half or shooting is. So each side keeps its own history, and
         // one side's control ends the other's.
 
         /// <summary>A skater who has held the puck this long has it under control.</summary>
-        public const int ControlTicks = CoreInfo.TickRate;
+        public const int ControlTicks = CoreInfo.TickRate * 3 / 2;
 
         /// <summary>He played the puck: the newest in his side's history, each man once (a give-and-go doesn't push out the man who started it).</summary>
         private void Touched(PlayerState p)
@@ -242,7 +256,7 @@ namespace HockeyGM.Match.Sim
             for (var t = 0; t < ShotTicks && !inNet; t++)
             {
                 var before = pos;
-                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, Feel);
                 if (inNet)
                 {
                     Shot.OnNet = (before.X - net.GoalCentre.X) * net.Sign < 0.5; // in through the mouth, not round the back
@@ -341,7 +355,9 @@ namespace HockeyGM.Match.Sim
         }
 
         /// <summary>What playing at home adds to a shot's chance, and takes off the visitors', at the league's normal setting.</summary>
-        public const double HomeIce = 0.04;
+        public const double HomeIce = 0.05;
+        /// <summary>...and at home the crowd and the last change are worth this much on what the goalie makes of a shot.</summary>
+        public const double HomeRead = 0.25;
 
         /// <summary>The chance a shot from <paramref name="p"/> beats <paramref name="goalie"/>, as things stand.</summary>
         public double Chance(PlayerState p, PlayerState goalie, Vec2? from = null, double? speed = null)
@@ -419,6 +435,7 @@ namespace HockeyGM.Match.Sim
                 {
                     if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
+                    HurtByShot(b, Shot.Speed);
                     Shot.Active = false;
                     return;
                 }

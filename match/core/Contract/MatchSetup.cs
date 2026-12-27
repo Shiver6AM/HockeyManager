@@ -17,10 +17,56 @@ namespace HockeyGM.Match.Contract
         public Rules Rules { get; set; } = new Rules();
         /// <summary>rookie | pro | allstar | superstar</summary>
         public string Difficulty { get; set; } = "pro";
-        /// <summary>home | away, or null for AI against AI.</summary>
+        /// <summary>home | away, or null for AI against AI (and with people on both sides).</summary>
         public string? ControlledSide { get; set; }
+        /// <summary>Everyone playing, on either side; null when <see cref="ControlledSide"/> says it all (nobody, or one person who switches).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<Person>? People { get; set; }
         public TeamSetup Home { get; set; } = new TeamSetup();
         public TeamSetup Away { get; set; } = new TeamSetup();
+        /// <summary>Take the game up from here; null for the opening faceoff.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public GameStart? Start { get; set; }
+    }
+
+    /// <summary>Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.</summary>
+    public sealed class GameStart
+    {
+        public int Period { get; set; } = 1;
+        /// <summary>Seconds into the period.</summary>
+        public int Clock { get; set; }
+        /// <summary>The box score so far, without decisions, stars or a winning goal.</summary>
+        public BoxScore Box { get; set; } = new BoxScore();
+        public SideStart Home { get; set; } = new SideStart();
+        public SideStart Away { get; set; } = new SideStart();
+        public List<PlayEvent> Events { get; set; } = new List<PlayEvent>();
+    }
+
+    public sealed class SideStart
+    {
+        /// <summary>Who is in the box, in the order they're served.</summary>
+        public List<ServedPenalty> Penalties { get; set; } = new List<ServedPenalty>();
+        /// <summary>Dressed players who are hurt and can't go on.</summary>
+        public List<string> Out { get; set; } = new List<string>();
+    }
+
+    public sealed class ServedPenalty
+    {
+        public string PlayerId { get; set; } = "";
+        public int Minutes { get; set; }
+        /// <summary>Seconds left of it.</summary>
+        public int Left { get; set; }
+    }
+
+    /// <summary>Somebody playing the game.</summary>
+    public sealed class Person
+    {
+        /// <summary>home | away</summary>
+        public string Side { get; set; } = "home";
+        public string Name { get; set; } = "";
+        /// <summary>LW | C | RW | LD | RD if he keeps one position all game; null if he switches.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Position { get; set; }
     }
 
     public sealed class LeagueInfo
@@ -69,6 +115,36 @@ namespace HockeyGM.Match.Contract
         public double Fights { get; set; } = 1;
         public double HomeIce { get; set; } = 1;
         public double Randomness { get; set; } = 1;
+        /// <summary>How much sticks, arms and legs that meet do to each other, 0 (they pass through) to 2; null is 1. The player's own setting: leagues don't send it.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Contact { get; set; }
+        /// <summary>The rest of the player's own physics, each 1 when it's left out: how hard body checks land (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Hitting { get; set; }
+        /// <summary>how fast everybody skates (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Skating { get; set; }
+        /// <summary>how hard shots leave the stick (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? ShotPower { get; set; }
+        /// <summary>how lively the boards and glass are (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Bounce { get; set; }
+        /// <summary>and how far a loose puck slides (0.25 to 2: at 2 the ice has half the friction).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Glide { get; set; }
+        /// <summary>The player's own difficulty, on top of the level: how soon the computer's team against him reacts and thinks (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Opponents { get; set; }
+        /// <summary>how well its goalie reads the play (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? OpponentGoalie { get; set; }
+        /// <summary>how soon his own computer teammates react and think, his goalie with them (0.5 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Teammates { get; set; }
+        /// <summary>and how much his shots and hits are steered at what he aims at (0, not at all, to 2).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? AimHelp { get; set; }
     }
 
     public sealed class TeamSetup
@@ -151,6 +227,9 @@ namespace HockeyGM.Match.Contract
         public GoalieRatings? Goalie { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, double>? RoleSkills { get; set; }
+        /// <summary>What he looks like, if somebody chose it (Design.Look reads it). Without it his looks follow from his id.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Look { get; set; }
         /// <summary>Badges by id, tier 1-4.</summary>
         public Dictionary<string, int> Traits { get; set; } = new Dictionary<string, int>();
         public HiddenValues Hidden { get; set; } = new HiddenValues();

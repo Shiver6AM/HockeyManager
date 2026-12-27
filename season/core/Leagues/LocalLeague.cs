@@ -14,11 +14,8 @@ namespace HockeyGM.Season
     /// The work is done on other threads, one thing at a time, so a screen never waits for it. Events are raised on the thread
     /// the league was opened on if that has a message loop, as Unity's main thread does.
     /// </summary>
-    public sealed class LocalLeague : ILeague, IDisposable
+    public sealed partial class LocalLeague : LeagueReads, ILeague, IDisposable
     {
-        /// <summary>The player, as a team's manager in the league document.</summary>
-        internal const string Me = "me";
-
         private const string Busy = "The league is simming right now. Try again when it finishes.";
         /// <summary>How often a long advance is saved along the way, and shown.</summary>
         private const double SaveEvery = 30_000, ShowEvery = 100;
@@ -81,7 +78,7 @@ namespace HockeyGM.Season
         // ---- Reading and changing it ----
 
         /// <summary>Look something up. <paramref name="f"/> mustn't change the league or keep any of it.</summary>
-        internal Task<T> Read<T>(Func<League, T> f) => Held(() => f(_league));
+        internal override Task<T> Read<T>(Func<League, T> f) => Held(() => f(_league));
 
         /// <summary>Change the league and save it. If it's refused or fails, the league is as it was.</summary>
         internal async Task<T> Change<T>(Func<League, T> f)
@@ -92,7 +89,7 @@ namespace HockeyGM.Season
                 return Try(() =>
                 {
                     var x = f(_league);
-                    News.FromTransactions(_league); // (trades, signings and releases made between advances)
+                    HockeyGM.Season.News.FromTransactions(_league); // (trades, signings and releases made between advances)
                     Drafts.SyncClock(_league, _clock()); // (a pick made or traded during the draft)
                     Keep();
                     return x;
@@ -286,8 +283,6 @@ namespace HockeyGM.Season
 
         // ---- Teams and settings ----
 
-        internal static Team? Mine(League league) => league.Teams.Values().Find(t => t.Controller.Kind == "human");
-
         internal static void Take(League league, string teamId)
         {
             if (Mine(league) != null) throw new InvalidOperationException("You already manage a team. Release it first.");
@@ -311,8 +306,6 @@ namespace HockeyGM.Season
             Name = league.Name = SaveFolder.CleanName(name);
         });
 
-        public Task<List<SliderSetting>> SimSettings() => Read(league => Sliders.All.Select(s => new SliderSetting { Slider = s, Value = Sliders.Get(league, s.Key) }).ToList());
-
         public Task UpdateSimSettings(IReadOnlyDictionary<string, double> values) => Change(league =>
         {
             var sim = new JsMap<double>();
@@ -320,64 +313,42 @@ namespace HockeyGM.Season
             league.Settings.Sim = Sliders.Clean(sim);
         });
 
-        // ---- Looking at it ----
+        public Task SetLook(string playerId, string? look) => Change(league =>
+        {
+            if (!league.Players.TryGet(playerId, out var p)) throw new InvalidOperationException("He has retired");
+            if (look is { Length: > 260 }) throw new InvalidOperationException("That isn't a look");
+            p.Look = string.IsNullOrEmpty(look) ? null : look;
+        });
 
-        public Task<List<TeamListing>> Teams() => Read(league =>
-            Js.Sort(league.Teams.Values().Select(t => new TeamListing { Team = new TeamInfo(t), Rating = TeamListing.Rate(league, t), Mine = t.Controller.Kind == "human" }).ToList(), (a, b) =>
-            {
-                double by = string.CompareOrdinal(a.Team.Conference, b.Team.Conference);
-                if (by == 0) by = string.CompareOrdinal(a.Team.Division, b.Team.Division);
-                return by != 0 ? by : string.CompareOrdinal(a.Team.City, b.Team.City);
-            }));
+        // ---- Looking at it ----
 
         public Task<LeagueOverview> Overview() => Read(league =>
         {
-            var os = league.Offseason;
-            var season = league.Phase == "regular-season";
-            var mine = Mine(league);
-            return new LeagueOverview
-            {
-                Name = Name,
-                Version = _version,
-                Season = league.Season,
-                Day = league.Day,
-                LastRegularDay = GameDay.LastDay(league),
-                GamesToday = league.Schedule.Count(g => g.Day == league.Day),
-                Phase = league.Phase,
-                StageLabel = Calendar.Label(league, _clock()),
-                OffseasonStage = os?.Stage,
-                ResignDay = os?.Stage == "re-sign" ? os.ResignDay ?? Offseason.ResignDays : (double?)null,
-                FreeAgencyDay = os?.Stage == "free-agency" ? Calendar.FreeDay(os) : (double?)null,
-                FreshStart = league.FreshStart == true,
-                FantasyOnClock = league.Fantasy != null && league.Fantasy.Done != true ? FantasyDrafts.OnTheClock(league)?.TeamId : null,
-                TradeDeadline = season ? Trades.Deadline(league) : (double?)null,
-                DaysToDeadline = Trades.DaysToDeadline(league),
-                TradeOffers = (league.Trades ?? new List<TradeProposal>()).Where(t => t.Status == "pending" && mine != null && t.ToTeam == mine.Id).Select(t => new OfferSummary
-                {
-                    Id = t.Id,
-                    From = new TeamInfo(league.Teams[t.FromTeam]),
-                    FromAi = t.Ai != null,
-                    YouGet = t.Give.Select(a => Trades.Describe(league, a)).ToList(),
-                    YouGive = t.Get.Select(a => Trades.Describe(league, a)).ToList(),
-                    DaysLeft = AiOffers.DaysLeft(league, t),
-                }).ToList(),
-                Champion = string.IsNullOrEmpty(league.Playoffs?.Champion) ? null : new TeamInfo(league.Teams[league.Playoffs!.Champion!]),
-                MyTeam = mine == null ? null : new TeamInfo(mine),
-                Teams = league.Teams.Values().Select(t => new TeamInfo(t)).ToList(),
-                Designs = league.DesignsRev ?? 0,
-                UnreadNotices = _extras.Notices.Count(n => !n.Read),
-                CanAdvance = true,
-            };
+            var o = OverviewOf(league, _clock());
+            (o.Name, o.Version, o.UnreadNotices, o.CanAdvance) = (Name, _version, _extras.Notices.Count(n => !n.Read), true);
+            return o;
         });
 
+        /// <summary>There's nobody to wait for.</summary>
+        public Task SetReady(bool ready) => throw No("You're the only manager here");
+
+        /// <summary>A game that's left half way holds nothing up.</summary>
+        public Task GiveToSim(double gameId) => Task.CompletedTask;
+        public Task CallOff(double gameId) => Task.CompletedTask;
+        public Task Answer(double gameId, bool agreed) => Task.CompletedTask;
+
+        public string? Trouble => SaveProblem is { } why ? $"The league isn't being saved: {why}" : null;
+
         /// <summary>A game's box score. Null if it hasn't been played, or was played before the league was brought from the website.</summary>
-        public Task<BoxScore?> BoxScore(double season, double gameId) => Held(() =>
+        public Task<BoxScore?> BoxScore(double season, double gameId) => Held(() => Box(season, gameId));
+
+        private protected override BoxScore? Box(double season, double gameId)
         {
             lock (_queue)
                 for (var i = _unwritten.Count - 1; i >= 0; i--)
                     if (_unwritten[i].Season == season && _unwritten[i].Game == (int)gameId) return _unwritten[i].Box;
             return _boxes.Read(season, (int)gameId);
-        });
+        }
 
         // ---- Notices ----
 
@@ -447,7 +418,13 @@ namespace HockeyGM.Season
                     {
                         var p = Copy(_progress!);
                         var (season, phase) = (_league.Season, _league.Phase);
-                        if (phase == "offseason") p.Phases.Add(Offseason.Step(_league, true, _clock()).To);
+                        if (phase == "offseason")
+                        {
+                            // (The re-signing week and free agency take many days: each is news only once.)
+                            var stage = _league.Offseason?.Stage;
+                            var to = Offseason.Step(_league, true, _clock()).To;
+                            if (to != stage) p.Phases.Add(to);
+                        }
                         else
                         {
                             var day = LeagueYear.Days(_league, 1);
@@ -477,7 +454,7 @@ namespace HockeyGM.Season
                 }
                 await Held(() =>
                 {
-                    News.FromTransactions(_league);
+                    HockeyGM.Season.News.FromTransactions(_league);
                     var p = Copy(_progress!);
                     var (team, all) = before.Since(games, p.Phases);
                     foreach (var n in team) Deliver(n);

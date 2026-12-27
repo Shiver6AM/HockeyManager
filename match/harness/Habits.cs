@@ -137,6 +137,7 @@ sealed class Habits
         h.Add("pp goals", m.Home.PpGoals + m.Away.PpGoals);
         h.Add("pps", m.Home.PpOpps + m.Away.PpOpps);
         h.Add("tips", m.Tips);
+        h.Add("hurt", m.InjuryEvents.Count);
         return h;
     }
 
@@ -155,6 +156,6 @@ sealed class Habits
         Console.WriteLine($"  power play       carrier standing {Share("pp still", "pp carry")}, the others standing {Share("pp mates still", "pp mates")}, nearest killer {t["pp gap"] / Math.Max(1, t["pp carry"]):0.0} m, {Share("pp goals", "pps")} scored of {t["pps"] / n / 2:0.0}");
         Console.WriteLine($"  shots            {t["shots"] / n / 2:0.0} tried a team, {Share("shots on", "shots")} on net; by D {Share("shots D", "shots")}; from <6 m {Share("shots close", "shots")}, 6-11 {Share("shots slot", "shots")}, 11-14.5 {Share("shots high", "shots")}, further {Share("shots point", "shots")}; tips {t["tips"] / n / 2:0.0} a team");
         if (t["person"] > 0) Console.WriteLine($"  the person's side {Share("person on", "person")} of shots on net");
-        Console.WriteLine($"  game             goals {t["goals"] / n / 2:0.00} a team with {t["assists"] / Math.Max(1, t["goals"]):0.00} assists each, shots {t["shots on goal"] / n / 2:0.0}, penalties {t["penalties"] / n:0.0}");
+        Console.WriteLine($"  game             goals {t["goals"] / n / 2:0.00} a team with {t["assists"] / Math.Max(1, t["goals"]):0.00} assists each, shots {t["shots on goal"] / n / 2:0.0}, penalties {t["penalties"] / n:0.0}, hurt {t["hurt"] / n / 2:0.00} a team");
     }
 }

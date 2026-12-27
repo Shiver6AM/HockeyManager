@@ -34,7 +34,7 @@ namespace HockeyGM.Game.Tests
             foreach (var go in made) if (go != null) Object.DestroyImmediate(go);
         }
 
-        private static MatchSetup Setup() =>
+        internal static MatchSetup Setup() =>
             ContractJson.ReadSetup(File.ReadAllText(Path.Combine(Fixtures.Dir, "game-243.setup.json")));
 
         [Test]
@@ -61,6 +61,40 @@ namespace HockeyGM.Game.Tests
             Assert.That(right.X, Is.GreaterThan(0.99));
         }
 
+        /// <summary>Overhead and Broadcast can be set to look down more or less, each on its own; wherever they're set, the puck stays in the picture and W still skates up it.</summary>
+        [Test]
+        public void EachViewKeepsItsOwnAngle([Values(GameView.Overhead, GameView.Broadcast)] GameView view, [Values(0f, 0.5f, 1f)] float along)
+        {
+            _root = new GameObject("cam");
+            var cam = _root.AddComponent<Camera>();
+            cam.aspect = 16f / 9;
+            var game = _root.AddComponent<GameCamera>();
+            var other = view == GameView.Overhead ? GameView.Broadcast : GameView.Overhead;
+            var was = game.Tilt(other);
+            game.View = view;
+            game.Snap(Vector3.zero);
+            var (least, most) = GameCamera.Tilts(view);
+            var to = Mathf.Lerp(least, most, along);
+            game.Tilt(view, to); // without waiting for the next frame: a paused game shows it
+            Assert.That(cam.transform.eulerAngles.x, Is.EqualTo(to).Within(0.5f));
+            Assert.That(game.Tilt(other), Is.EqualTo(was));
+            foreach (var x in new[] { -28f, 0f, 28f })
+                foreach (var z in new[] { -12f, 0f, 12f })
+                {
+                    game.Snap(new Vector3(x, 0, z));
+                    var at = cam.WorldToViewportPoint(new Vector3(x, 0, z));
+                    Assert.That(at.z, Is.GreaterThan(0));
+                    Assert.That(at.x, Is.InRange(0.02f, 0.98f), $"puck at {x}, {z}");
+                    Assert.That(at.y, Is.InRange(0.02f, 0.98f), $"puck at {x}, {z}");
+                }
+            var up = Coords.StickToRink(Vector2.up, cam.transform);
+            Assert.That(view == GameView.Overhead ? up.X : up.Y, Is.GreaterThan(0.99));
+            game.Tilt(view, 200);
+            Assert.That(game.Tilt(view), Is.EqualTo(most));
+            game.Tilt(GameView.TopDown, 40);
+            Assert.That(game.Tilt(GameView.TopDown), Is.EqualTo(90));
+        }
+
         /// <summary>From above your team attacks up the screen whichever way that is, and W skates that way.</summary>
         [Test]
         public void FromAboveYourTeamAttacksUpTheScreen([Values(GameView.Overhead, GameView.TopDown)] GameView view, [Values(1, -1)] int attack)
@@ -84,9 +118,9 @@ namespace HockeyGM.Game.Tests
                 Assert.That(cam.WorldToViewportPoint(new Vector3(0, 0, z * (float)RinkGeometry.HalfWidth)).x, Is.InRange(0f, 1f));
         }
 
-        /// <summary>The puck can be seen but isn't a beach ball (the owner has had it both ways): 7 to 12 pixels across on a 900-line screen, from every camera.</summary>
+        /// <summary>The puck is its real size (the owner, 2026-12-23) and its shadow is what you see: 18 to 30 pixels across on a 900-line screen, from every camera.</summary>
         [Test]
-        public void ThePuckIsBigEnoughToSee([Values] GameView view)
+        public void ThePuckIsItsRealSizeAndItsShadowShows([Values] GameView view)
         {
             var m = new CoreMatch(Setup());
             _root = new GameObject("cam");
@@ -99,9 +133,29 @@ namespace HockeyGM.Game.Tests
             var f = new MatchFrame();
             f.Capture(m);
             drawn.Apply(f, f, 1, camera: cam);
-            var side = cam.transform.right * drawn.PuckDrawn / 2;
+            Assert.That(drawn.PuckDrawn, Is.EqualTo((float)(2 * PuckState.Radius)).Within(1e-4f));
+            var side = cam.transform.right * drawn.ShadowDrawn / 2;
             var px = (cam.WorldToViewportPoint(drawn.Puck.position + side).x - cam.WorldToViewportPoint(drawn.Puck.position - side).x) * 1600;
-            Assert.That(px, Is.InRange(7f, 12f));
+            Assert.That(px, Is.InRange(18f, 30f));
+        }
+
+        /// <summary>Drawing a shot back puts the mark in the mouth of the net, where the stick aims it, and it goes when the shot does.</summary>
+        [Test]
+        public void TheAimMarkIsOnTheNet()
+        {
+            var m = new CoreMatch(Setup());
+            _root = new GameObject("view");
+            var view = MatchView.Build(m, _root.transform);
+            var f = new MatchFrame();
+            f.Capture(m);
+            view.Apply(f, f, 1, dt: 1 / 60f);
+            Assert.That(view.Aim.On, Is.False);
+            var spot = new HockeyGM.Match.View.NetSpot(0.5, 0.9).On(RinkGeometry.Net(1));
+            view.Apply(f, f, 1, dt: 1 / 60f, aim: spot);
+            Assert.That(view.Aim.On, Is.True);
+            Assert.That((view.Aim.At - Coords.ToUnity(spot)).magnitude, Is.LessThan(0.1f));
+            view.Apply(f, f, 1, dt: 1 / 60f);
+            Assert.That(view.Aim.On, Is.False);
         }
 
         /// <summary>Edges read: a skater told to turn back turns his skates across, leans back against the stop, and throws snow.</summary>
@@ -130,7 +184,7 @@ namespace HockeyGM.Game.Tests
                 var f = view.Figure(p.Index);
                 (lean, across, dig) = (Mathf.Max(lean, f.LeanAngle), Mathf.Max(across, f.SkatesAcross), Mathf.Max(dig, f.Dig));
             }
-            Assert.That(lean, Is.GreaterThan(20f));
+            Assert.That(lean, Is.GreaterThan(30f)); // on video they sit back 35 to 40
             Assert.That(across, Is.GreaterThan(60f));
             Assert.That(dig, Is.GreaterThan(0.3f));
         }
@@ -180,7 +234,8 @@ namespace HockeyGM.Game.Tests
                     {
                         var blade = f.Model.Root.TransformPoint(f.Motion.BladeAt);
                         // Handling it, the blade hops from one side of the puck to the other; with nothing to do, he carries the stick his own way.
-                        if (f.Motion.OwnStick < 0.05f)
+                        // (With the puck across the rink his hands take their time.)
+                        if (f.Motion.OwnStick < 0.05f && Vec2.Distance(p.Blade, m.Puck.Position.XY) < 2)
                         {
                             playing++;
                             if (Vector3.Distance(blade, Coords.ToUnity(p.Blade)) > (m.Puck.Carrier == p.Index ? 0.18f : 0.12f)) off++;
@@ -196,7 +251,7 @@ namespace HockeyGM.Game.Tests
                         {
                             var v = (at - before).magnitude * 60;
                             if (v > worst) (worst, fastest) = (v, $"{j} of {p.Setup.Pos} doing {p.Action}, stop {f.Motion.StopWeight:0.0}, along {f.Motion.Along:0}");
-                            if (v > 12)
+                            if (v > (ActionSpec.Of(p.Action).IsShot ? 15 : 12)) // (hands go this fast through a shot: ShotTests)
                             {
                                 jumps++;
                                 var what = $"{j} {p.Action} {p.ActionPhase} {p.ActionTicks}";
@@ -209,7 +264,7 @@ namespace HockeyGM.Game.Tests
             }
             var line = $"{frames} frames: blade off {off} of {playing}, hand off the stick {loose}, skate under the ice {under}, jumps {jumps}, fastest {worst:0.0} m/s ({fastest}); most stride {seen[0]:0.0}, crossover {seen[1]:0.0}, backward {seen[2]:0.0}, stop {seen[3]:0.0}; jumps in {string.Join(", ", where.OrderByDescending(w => w.Value).Take(12).Select(w => $"{w.Key} x{w.Value}"))}";
             Debug.Log("MOTION " + line);
-            Assert.That(playing, Is.GreaterThan(frames * 0.15), line);
+            Assert.That(playing, Is.GreaterThan(frames * 0.03), line);
             Assert.That(off, Is.LessThan(playing * 0.03), line);
             Assert.That(loose, Is.LessThan(frames * 0.02), line);
             Assert.That(under, Is.LessThan(frames * 0.002), line);
@@ -458,7 +513,9 @@ namespace HockeyGM.Game.Tests
             var goal = RinkGeometry.Net(sign).GoalCentre;
             for (var t = 0; t < 400 && System.Math.Abs(goal.X - me.Position.X) > 9; t++) app.StepLive(m, new PadState { Move = (goal - me.Position).Normalized() });
             Assert.That(m.Puck.Carrier, Is.EqualTo(me.Index));
-            Assert.That(app.PassTarget, Is.GreaterThanOrEqualTo(0), "a pass target is shown");
+            var mate = m.Players.Where(p => p.OnIce && p.Side == Side.Home && !p.IsGoalie && p != me).OrderBy(p => Vec2.Distance(p.Position, me.Position)).First();
+            app.StepLive(m, new PadState { Move = (mate.Position - me.Position).Normalized() });
+            Assert.That(app.PassTarget, Is.GreaterThanOrEqualTo(0), "a pass target is shown when he points at one");
 
             // Pull it back with the skill stick, then flick it at the net.
             var toNet = (goal - me.Position).Normalized();

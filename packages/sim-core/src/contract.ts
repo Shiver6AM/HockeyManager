@@ -10,6 +10,10 @@ export type MatchContract = MatchSetup | MatchResult;
 export type Seed = number;
 export type Difficulty = 'rookie' | 'pro' | 'allstar' | 'superstar';
 export type Side = 'home' | 'away';
+/**
+ * Everyone playing, on either side. Left out when controlledSide says it all: nobody, or one person who switches between skaters.
+ */
+export type People = Person[];
 export type Color = string;
 export type Unit = string[];
 export type Position = 'C' | 'LW' | 'RW' | 'D' | 'G';
@@ -43,11 +47,13 @@ export interface MatchSetup {
   rules: Rules;
   difficulty: Difficulty;
   /**
-   * The side a person controls; null for an AI-vs-AI game.
+   * The side a person controls; null for an AI-vs-AI game, and with people on both sides.
    */
   controlledSide: Side | null;
+  people?: People;
   home: TeamSetup;
   away: TeamSetup;
+  start?: GameStart;
 }
 export interface Rules {
   periods: number;
@@ -78,7 +84,55 @@ export interface Rules {
     fights: number;
     homeIce: number;
     randomness: number;
+    /**
+     * How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    contact?: number;
+    /**
+     * How hard body checks land. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    hitting?: number;
+    /**
+     * How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    skating?: number;
+    /**
+     * How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    shotPower?: number;
+    /**
+     * How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    bounce?: number;
+    /**
+     * How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    glide?: number;
+    /**
+     * On top of the difficulty: how soon the computer's team against a person reacts and thinks. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    opponents?: number;
+    /**
+     * On top of the difficulty: how well the goalie of the computer's team against a person reads the play. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    opponentGoalie?: number;
+    /**
+     * How soon a person's computer teammates react and think, his goalie with them. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    teammates?: number;
+    /**
+     * How much a person's shots and hits are steered at what he aims at: 0 is not at all. Left out, 1. The player's own setting; leagues don't send it.
+     */
+    aimHelp?: number;
   };
+}
+export interface Person {
+  side: Side;
+  name: string;
+  /**
+   * The position he keeps all game, whichever line is on; left out if he switches between skaters.
+   */
+  position?: 'LW' | 'C' | 'RW' | 'LD' | 'RD';
 }
 export interface TeamSetup {
   id: string;
@@ -153,6 +207,10 @@ export interface PlayerSetup {
    */
   number: number | null;
   pos: Position;
+  /**
+   * What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id.
+   */
+  look?: string;
   altPos: Position[];
   /**
    * Skaters: the side of the stick blade. Goalies: the catching (glove) hand, as rosters list it.
@@ -462,31 +520,26 @@ export interface GoalieDesign {
     layers?: DesignLayer[];
   };
 }
-export interface MatchResult {
-  kind: 'MatchResult';
-  schemaVersion: 1;
-  matchId: string;
-  seed: Seed;
+/**
+ * Take the game up from here. Without it, it starts with the opening faceoff.
+ */
+export interface GameStart {
+  period: number;
   /**
-   * What played the game: the playable match core and its build, or the statistical sim.
+   * Seconds into the period.
    */
-  producer: {
-    name: 'match-core' | 'stat-sim';
-    version: string;
-    /**
-     * Hash of the recorded inputs, for replays.
-     */
-    inputHash?: string;
-  };
-  difficulty: Difficulty;
-  controlledSide: Side | null;
-  homeScore: number;
-  awayScore: number;
-  overtime: boolean;
-  shootout: boolean;
+  clock: number;
   box: BoxScore;
+  home: SideStart;
+  away: SideStart;
+  /**
+   * What has happened so far.
+   */
   events: PlayEvent[];
 }
+/**
+ * The box score so far, without decisions, stars or a winning goal.
+ */
 export interface BoxScore {
   home: TeamGameLine;
   away: TeamGameLine;
@@ -576,6 +629,24 @@ export interface GoalieGameLine {
   toi: number;
   decision: 'W' | 'L' | 'OTL' | null;
 }
+export interface SideStart {
+  /**
+   * Who is in the box, in the order they are served.
+   */
+  penalties: ServedPenalty[];
+  /**
+   * Dressed players who are hurt and can't go on.
+   */
+  out: string[];
+}
+export interface ServedPenalty {
+  playerId: string;
+  minutes: number;
+  /**
+   * Seconds left of it.
+   */
+  left: number;
+}
 export interface PlayEvent {
   /**
    * Seconds since the opening faceoff.
@@ -628,4 +699,51 @@ export interface PlayEvent {
     away: number[];
   };
   pulled?: Side;
+}
+export interface MatchResult {
+  kind: 'MatchResult';
+  schemaVersion: 1;
+  matchId: string;
+  seed: Seed;
+  /**
+   * What played the game: the playable match core and its build, or the statistical sim.
+   */
+  producer: {
+    name: 'match-core' | 'stat-sim';
+    version: string;
+    /**
+     * Hash of the recorded inputs, for replays.
+     */
+    inputHash?: string;
+  };
+  difficulty: Difficulty;
+  controlledSide: Side | null;
+  people?: People;
+  homeScore: number;
+  awayScore: number;
+  overtime: boolean;
+  shootout: boolean;
+  box: BoxScore1;
+  events: PlayEvent[];
+}
+export interface BoxScore1 {
+  home: TeamGameLine;
+  away: TeamGameLine;
+  overtime: boolean;
+  shootout: boolean;
+  goals: GoalEvent[];
+  penalties: PenaltyEvent[];
+  injuries: InjuryEvent[];
+  rosters: {
+    home: Unit;
+    away: Unit;
+  };
+  skaters: {
+    [k: string]: SkaterGameLine;
+  };
+  goalies: {
+    [k: string]: GoalieGameLine;
+  };
+  gwg: string | null;
+  stars: Unit;
 }

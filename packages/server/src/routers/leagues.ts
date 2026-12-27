@@ -309,6 +309,18 @@ export const leaguesRouter = router({
     return { ok: true };
   }),
 
+  /** Move this season's trade deadline, or put it back (null). */
+  setDeadline: commissionerProcedure.input(z.object({ day: z.number().int().nullable() })).mutation(async ({ ctx, input }) => {
+    await mutateLeague(ctx.db, input.leagueId, (L) => {
+      if (L.phase !== 'regular-season' || tradeDeadline(L) < L.day) throw badRequest('The deadline has passed. It can be moved again next season');
+      const last = L.schedule.reduce((m, g) => Math.max(m, g.day), 0);
+      if (input.day !== null && (input.day <= L.day || input.day > last)) throw badRequest('Pick a day between tomorrow and the end of the season');
+      if (input.day === null) delete L.settings.tradeDeadlineDay;
+      else L.settings.tradeDeadlineDay = input.day;
+    });
+    return { ok: true };
+  }),
+
   regenerateInvite: commissionerProcedure.mutation(async ({ ctx, input }) => {
     const code = inviteCode();
     await ctx.db.query('update leagues set invite_code = $1 where id = $2', [code, input.leagueId]);

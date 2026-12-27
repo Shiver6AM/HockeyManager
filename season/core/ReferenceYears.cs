@@ -370,6 +370,13 @@ namespace HockeyGM.Season
                 if (step % 25 == 0 || summer && d == null && L.Offseason?.Stage != "fantasy-draft") yield return ($"{name} league", LeagueFile.ToJson(L));
             }
             yield return ("end", LeagueFile.ToJson(L));
+            var viewer = L.Teams["HAL"];
+            yield return ("shown", string.Join("\n", L.Players.Values().Select(p =>
+            {
+                var x = PlayerInfo.Of(L, p, viewer);
+                return string.Join(" ", new[] { x.Id, Js.Text(x.Age), Js.Text(x.Height), Js.Text(x.Weight), Js.Text(x.Overall), x.Change is double c ? Js.Text(c) : "-", x.Grade, x.Projection, Js.Text(x.TradeValue), x.Coachability }
+                    .Concat(x.Traits.Select(t => $"{t.TierName} {t.Label}")));
+            })));
         }
     }
 }

@@ -7,6 +7,8 @@
   ],
   "scripts": {
     "test": "vitest run",
+    "test:changed": "tsx tools/tests/changed.ts",
+    "test:map": "tsx tools/tests/map.ts",
     "typecheck": "tsc -p packages/sim-core --noEmit && tsc -p packages/server && tsc -p packages/web",
     "calibrate": "tsx tools/calibrate.ts",
     "demo": "tsx tools/demo.ts",

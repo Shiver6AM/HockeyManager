@@ -113,6 +113,61 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(rookie.Anticipation(rookie.Players[rookie.Home.Goalie]), star.Anticipation(star.Players[star.Home.Goalie]));
         }
 
+        /// <summary>The difficulty sliders tip a person's game against the computer, each its own side of it, and nobody else's.</summary>
+        [Fact]
+        public void SlidersTipThePersonsOwnGame()
+        {
+            MatchSetup Set(Action<Sliders> set)
+            {
+                var s = Setup("allstar");
+                set(s.Rules.Sliders);
+                return s;
+            }
+            var hard = Set(s => (s.Opponents, s.OpponentGoalie) = (2, 1.5));
+            var (usual, theirs) = (Difficulty.AllStar, Difficulty.For(hard, Side.Away));
+            Assert.True(theirs.Reaction < usual.Reaction && theirs.Noise < usual.Noise && theirs.DoubleAfter < usual.DoubleAfter && theirs.Rethink < usual.Rethink);
+            Assert.True(theirs.GoalieRead > usual.GoalieRead && theirs.GoalieLag < 1);
+            Assert.Equal("allstar", theirs.Name);
+            Assert.Same(Difficulty.Pro, Difficulty.For(hard, Side.Home));
+            var help = Set(s => s.Teammates = 1.5);
+            Assert.Same(usual, Difficulty.For(help, Side.Away));
+            Assert.True(Difficulty.For(help, Side.Home).Reaction < 1);
+            // Normal is the level itself, and two people against each other, or a game with nobody in it, have none.
+            Assert.Same(usual, Difficulty.For(Set(s => (s.Opponents, s.OpponentGoalie) = (1, 1)), Side.Away));
+            hard.ControlledSide = null;
+            Assert.Same(Difficulty.Pro, Difficulty.For(hard, Side.Away));
+            hard.People = new System.Collections.Generic.List<Person> { new Person { Side = "home" }, new Person { Side = "away" } };
+            Assert.Same(usual, Difficulty.For(hard, Side.Away));
+            Assert.Same(usual, Difficulty.For(hard, Side.Home));
+        }
+
+        /// <summary>How far off his spot a person's shots go: the most with no help, the least with the most.</summary>
+        [Fact]
+        public void AimHelpIsHowCloseHisShotsGoToHisSpot()
+        {
+            double Off(double help) => Enumerable.Range(1, 60).Average(k =>
+            {
+                var m = Ready(s => (s.Seed, s.Rules.Sliders.AimHelp) = ((uint)k, help));
+                var p = Skater(m, Side.Home);
+                var sign = m.AttackSign(Side.Home);
+                foreach (var q in m.Players.Where(q => q.OnIce && !q.IsGoalie && q != p)) Place(q, new Vec2(-sign * 20, q.Index % 10 - 5));
+                Place(p, new Vec2(sign * 16, 0), sign > 0 ? 0 : Math.PI);
+                Give(m, p);
+                var aim = new Vec2(sign, 0);
+                for (var t = 0; t < 60 && m.Puck.Carrier == p.Index; t++)
+                {
+                    var input = new TickInput();
+                    input.SetIntent(p.Index, SkaterIntent.Skate(aim, 0, IntentButtons.Direct).WithAction(ActionKind.WristShot, aim));
+                    m.Step(input);
+                }
+                Assert.True(m.Puck.Carrier < 0);
+                return Math.Abs(HockeyGM.Match.Physics.Skating.AngleBetween(aim, m.Puck.Velocity.XY));
+            });
+            var (none, usual, most) = (Off(0), Off(1), Off(2));
+            _out.WriteLine($"{none:0.0000} {usual:0.0000} {most:0.0000}");
+            Assert.True(none > 1.8 * usual && usual > 1.5 * most && most > 0);
+        }
+
         [Fact]
         public void HoldingThePuckTooLongBringsASecondMan()
         {
@@ -210,7 +265,8 @@ namespace HockeyGM.Match.Tests
                 // He gives up few but good chances: 12.5 to 16% over 60 games a level.
                 // 60 games are about 1,000 shots, so one standard error is 1.2 points.
                 if (!easy) Assert.InRange(ga / sa, 0.05, 0.18);
-                Assert.True(easy || gf < 6.5, $"{level}: {gf:0.0} goals a game is stat inflation");
+                // (6.5 until 0.38.0, when a person was given the pace and the hits the players round him have: on pro he went from 5.7 goals to 6.5.)
+                Assert.True(easy || gf < 7, $"{level}: {gf:0.0} goals a game is stat inflation");
                 Assert.True(easy || ga < 7.5, $"{level}: {ga:0.0} against");
                 Assert.True(open > 1.8 && open > 0.8 * theirs, $"{level}: {open:0.00} teammates open, AI carriers get {theirs:0.00}");
                 Assert.True(nobody < 0.12, $"{level}: nobody open {nobody:P0} of the time");

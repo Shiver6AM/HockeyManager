@@ -62,6 +62,8 @@ namespace HockeyGM.Match.View
         public Vec3 Puck;
         public int Carrier = -1;
         public bool PuckInNet;
+        /// <summary>How far each net (-x, +x) has been knocked from its place.</summary>
+        public Vec2 NetMinus, NetPlus;
         /// <summary>A shot on net in the air, for the goalie it's going at: how he'll stop it (or try to), and where it crosses the line.</summary>
         public bool ShotOnNet;
         public Side ShotSide;
@@ -89,6 +91,7 @@ namespace HockeyGM.Match.View
             Puck = m.Puck.Position;
             Carrier = m.Puck.Carrier;
             PuckInNet = m.Puck.InNet;
+            (NetMinus, NetPlus) = (m.NetKnocked[0], m.NetKnocked[1]);
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (m.Shot.Active && m.Shot.OnNet, m.Shot.Side, m.Shot.Save, m.Shot.TargetY, m.Shot.TargetZ);
             Scorer = m.Phase != MatchPhase.Play && m.Phase != MatchPhase.Faceoff && m.Phase != MatchPhase.Shootout && m.Puck.InNet && m.GoalEvents.Count > 0 ? m.IndexOf(m.GoalEvents[m.GoalEvents.Count - 1].Scorer) : -1;
             var facing = m.Phase == MatchPhase.Faceoff;
@@ -140,6 +143,7 @@ namespace HockeyGM.Match.View
             Puck = o.Puck;
             Carrier = o.Carrier;
             PuckInNet = o.PuckInNet;
+            (NetMinus, NetPlus) = (o.NetMinus, o.NetPlus);
             (ShotOnNet, ShotSide, ShotSave, ShotY, ShotZ) = (o.ShotOnNet, o.ShotSide, o.ShotSave, o.ShotY, o.ShotZ);
             Scorer = o.Scorer;
             (Spot, HomeTaker, AwayTaker) = (o.Spot, o.HomeTaker, o.AwayTaker);
@@ -181,13 +185,13 @@ namespace HockeyGM.Match.View
     public static class PuckPrediction
     {
         /// <summary>Where a loose puck will go over the next ticks if nothing touches it (bodies ignored).</summary>
-        public static void Predict(Vec3 pos, Vec3 vel, bool inNet, int ticks, List<Vec3> into, int every = 3)
+        public static void Predict(Vec3 pos, Vec3 vel, bool inNet, int ticks, List<Vec3> into, int every = 3, PuckFeel feel = default)
         {
             into.Clear();
             into.Add(pos);
             for (var t = 1; t <= ticks; t++)
             {
-                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt);
+                var c = PuckPhysics.Step(ref pos, ref vel, ref inNet, CoreInfo.Dt, feel);
                 if (t % every == 0 || (c & (PuckContact.OutOfPlay | PuckContact.EnteredNet)) != 0) into.Add(pos);
                 if ((c & PuckContact.OutOfPlay) != 0 || inNet || vel.Length < 0.05) break;
             }

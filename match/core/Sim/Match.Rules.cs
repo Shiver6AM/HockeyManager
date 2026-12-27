@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A puck nobody can dig out of a scrum this long is whistled dead.</summary>
         public const int ScrumTicks = 4 * CoreInfo.TickRate;
         /// <summary>Overall rate of fouls (tuned so a team takes about three minors a game, as in the NHL).</summary>
-        public const double FoulScale = 0.40;
+        public const double FoulScale = 0.53;
 
         public IReadOnlyList<PenaltyEvent> PenaltyEvents => _penaltyEvents;
         /// <summary>Where the next faceoff will be.</summary>
@@ -80,6 +80,7 @@ namespace HockeyGM.Match.Sim
         private void WriteRules(BinaryWriter w)
         {
             w.Write(_penaltyEvents.Count);
+            w.Write(_injuries.Count);
             w.Write(_pending.Count);
             foreach (var p in _pending) p.Write(w);
             w.Write(_faceoffSpot.X);
@@ -103,6 +104,9 @@ namespace HockeyGM.Match.Sim
             var events = r.ReadInt32();
             if (events > _penaltyEvents.Count) throw new InvalidOperationException("A snapshot can only be restored onto a match that has reached it");
             _penaltyEvents.RemoveRange(events, _penaltyEvents.Count - events);
+            var hurt = r.ReadInt32();
+            if (hurt > _injuries.Count) throw new InvalidOperationException("A snapshot can only be restored onto a match that has reached it");
+            _injuries.RemoveRange(hurt, _injuries.Count - hurt);
             _pending.Clear();
             var n = r.ReadInt32();
             for (var i = 0; i < n; i++) _pending.Add(Penalty.Read(r));
@@ -175,6 +179,8 @@ namespace HockeyGM.Match.Sim
             DelayedPenaltyTick();
             if (Phase != MatchPhase.Play) return;
             Scrum();
+            if (Phase != MatchPhase.Play) return;
+            NetOff();
         }
 
         private void Offside()
@@ -411,7 +417,7 @@ namespace HockeyGM.Match.Sim
             if (t.InBox(p.Index)) return; // another one to serve
             var onIce = 0;
             foreach (var q in _players) if (q.OnIce && !q.IsGoalie && q.Side == t.Side) onIce++;
-            if (Phase == MatchPhase.Play && onIce < SkatersAllowed(t.Side))
+            if (Phase == MatchPhase.Play && onIce < SkatersAllowed(t.Side) && !t.IsHurt(p.Index))
             {
                 var (from, to) = t.Side == Side.Home ? RinkGeometry.HomePenaltyBox : RinkGeometry.AwayPenaltyBox;
                 ComeOn(p, new Vec2((from + to) / 2, -RinkGeometry.HalfWidth + 0.9), new Vec2(0, 2.0));

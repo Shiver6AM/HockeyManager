@@ -37,15 +37,24 @@ namespace HockeyGM.Match.Scripted
         private int _nextLook, _shoot, _pass, _nextPoke, _hadSince;
         private Vec2 _aim;
 
-        public ScriptedPerson(TeamAI ai, Side side, uint seed)
+        public ScriptedPerson(TeamAI ai, Side side, uint seed) : this(ai, new PersonControl(ai, side), seed, "scripted-person") { }
+
+        internal ScriptedPerson(TeamAI ai, PersonControl person, uint seed, string stream)
         {
             Ai = ai;
-            Side = side;
-            _person = new PersonControl(ai, side);
-            _rng = new Rng(Rng.DeriveSeed(seed, "scripted-person"));
+            Side = person.Side;
+            _person = person;
+            _rng = new Rng(Rng.DeriveSeed(seed, stream));
         }
 
         public void Produce(Sim.Match m, TickInput into)
+        {
+            var pad = React(m);
+            _person.Produce(m, pad, into);
+        }
+
+        /// <summary>Picks his skater, and what he does with the controller this tick.</summary>
+        internal PadState React(Sim.Match m)
         {
             if (_person.Choose(m, WantsSwitch(m)))
             {
@@ -55,7 +64,7 @@ namespace HockeyGM.Match.Scripted
                 _hadSince = m.Tick;
             }
             Think(m);
-            _person.Produce(m, _state, into);
+            return _state;
         }
 
         /// <summary>What he does with the controller this tick.</summary>
@@ -149,15 +158,15 @@ namespace HockeyGM.Match.Scripted
             var angle = Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * f.Sign));
             var space = Decisions.Space(m, Side, me.Position);
             var held = (m.Tick - _hadSince) * CoreInfo.Dt;
-            if (dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
+            if (!me.IsGoalie && dist < 12 && angle < 0.9 && Decisions.SkaterLane(m, me, net) > 0.5 && (dist < 7 || _rng.Chance(0.3)))
             {
-                _aim = net + new Vec2(0, _rng.Chance(0.5) ? 0.6 : -0.6);
+                _aim = net + new Vec2(0.6 * f.Sign, _rng.Chance(0.5) ? 0.6 : -0.6); // the net itself, not the ice under it
                 _state.AimAt = _aim;
                 _state.Shoot = true;
                 _shoot = 8;
                 return;
             }
-            if (space < 3.5 || held > 3)
+            if (me.IsGoalie || space < 3.5 || held > 3)
             {
                 PlayerState? to = null;
                 var best = 0.0;
@@ -177,6 +186,16 @@ namespace HockeyGM.Match.Scripted
                     _pass = 4;
                     return;
                 }
+            }
+            if (me.IsGoalie)
+            {
+                // Nobody to give it to: a person's goalie doesn't go up the ice with it. He covers it, or fires it out if he's too far from home to.
+                _aim = me.Position + new Vec2(9 * f.Sign, me.Position.Y >= 0 ? 8 : -8);
+                _state.AimAt = _aim;
+                if (space > 6 && held < 1.5) return;
+                if (Vec2.Distance(me.Position, f.OwnNet) < 2.6) _state.Protect = true;
+                else (_state.Shoot, _shoot) = (true, 3);
+                return;
             }
             // At the net, round whoever is in the way.
             var way = toNet.Normalized();
@@ -202,7 +221,7 @@ namespace HockeyGM.Match.Scripted
             _state = default;
             if (toNet.Length > 12 || Math.Abs(DetMath.Atan2(toNet.Y, toNet.X * m.AttackSign(Side))) > 1.0) return;
             _state.Shoot = true;
-            _state.AimAt = net + new Vec2(0, me.Position.Y > 0 ? -0.6 : 0.6);
+            _state.AimAt = net + new Vec2(0.6 * m.AttackSign(Side), me.Position.Y > 0 ? -0.6 : 0.6);
         }
 
         private void WithoutPuck(Sim.Match m, PlayerState me)

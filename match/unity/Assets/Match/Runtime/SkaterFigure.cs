@@ -32,12 +32,15 @@ namespace HockeyGM.Game
 
         private static Material? _under;
         private readonly float _size;
+        private static int _eyeFrame = -1;
+        private static Camera? _eye;
         private readonly bool _goalie;
         private Vector3 _push;
-        private float _face, _spin;
+        private float _face, _spin, _blink = 2;
         private bool _was;
 
-        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font)
+        /// <param name="faced">With a face; if not, somebody gives him his own next.</param>
+        public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font, bool faced = true)
         {
             _goalie = goalie;
             _size = height / PlayerModel.Height;
@@ -49,7 +52,7 @@ namespace HockeyGM.Game
             under.transform.localRotation = Quaternion.Euler(90, 0, 0);
             under.transform.localScale = Vector3.one * (2 * radius + 0.75f);
             under.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Model = new PlayerModel(goalie, Root);
+            Model = new PlayerModel(goalie, Root, faced);
             Model.Root.localScale = Vector3.one * _size;
             Motion = new SkaterMotion(Model, hand);
 
@@ -73,13 +76,40 @@ namespace HockeyGM.Game
             Track.sharedMaterial = Mats.Lines();
             Track.time = 1.4f;
             Track.minVertexDistance = 0.12f;
-            Track.startWidth = 0.1f;
-            Track.endWidth = 0.03f;
-            Track.startColor = new Color(0.5f, 0.64f, 0.8f, 0.75f);
-            Track.endColor = new Color(0.5f, 0.64f, 0.8f, 0f);
+            Track.startWidth = 0.035f;
+            Track.endWidth = 0.015f;
+            Track.startColor = new Color(0.55f, 0.66f, 0.78f, 0.55f);
+            Track.endColor = new Color(0.55f, 0.66f, 0.78f, 0f);
         }
 
         /// <summary>A flat ring on the ice around him, with an arrow the way he faces if asked.</summary>
+        private Transform? _whose;
+        private Renderer? _whoseRing;
+
+        /// <summary>Somebody else who's playing has him: their name over him, and a ring in their colour. Null and nobody has.</summary>
+        public void HeldBy(string? name, Color colour, Transform? camera, float height)
+        {
+            if (name == null && _whose == null) return;
+            if (_whose == null)
+            {
+                var number = Label.GetComponent<TextMesh>();
+                var t = new GameObject("Whose").AddComponent<TextMesh>();
+                (t.font, t.fontSize, t.characterSize, t.anchor) = (number.font, 48, 0.075f, TextAnchor.MiddleCenter);
+                if (number.font != null) t.GetComponent<MeshRenderer>().sharedMaterial = number.font.material;
+                _whose = t.transform;
+                _whose.SetParent(Root, false);
+                _whoseRing = Ring("Whose ring", colour, Marker.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, false).GetComponent<Renderer>();
+            }
+            _whose.gameObject.SetActive(name != null);
+            _whoseRing!.gameObject.SetActive(name != null);
+            if (name == null) return;
+            var words = _whose.GetComponent<TextMesh>();
+            (words.text, words.color, words.fontStyle) = (name, Color.Lerp(colour, Color.black, 0.35f), FontStyle.Bold);
+            if (camera == null) return;
+            _whose.position = Root.position + Vector3.up * (height + 0.15f) + camera.up * (Label.gameObject.activeSelf ? 1.55f : 0.9f);
+            _whose.rotation = camera.rotation;
+        }
+
         private Transform Ring(string name, Color colour, float radius, bool arrow)
         {
             const float height = 0.012f;
@@ -125,6 +155,7 @@ namespace HockeyGM.Game
 
             var home = Quaternion.Inverse(Root.rotation);
             i.Velocity = home * i.Velocity;
+            i.Spin = _spin;
             i.Push = home * i.Push;
             i.KnockPush = home * i.KnockPush;
             i.Wall = home * i.Wall;
@@ -134,7 +165,13 @@ namespace HockeyGM.Game
             if (i.Fend is Vector3 man) i.Fend = home * man / _size;
             if (i.Catch is Vector3 puck) i.Catch = home * puck / _size;
             if (i.Offer is Vector3 offer) i.Offer = home * offer / _size;
+            for (var n = 0; n < i.MenCount; n++)
+            {
+                ref var post = ref i.Men![n];
+                (post.Low, post.High, post.Radius) = (home * (post.Low - pos) / _size, home * (post.High - pos) / _size, post.Radius / _size);
+            }
             Motion.Step(i);
+            Alive(i, jumped);
 
             SkatesAcross = 0;
             if (speed > 0.8f)
@@ -142,6 +179,31 @@ namespace HockeyGM.Game
                 var off = Vector3.Angle(Quaternion.Euler(0, Motion.Along, 0) * Root.forward, velocity);
                 SkatesAcross = off > 90 ? 180 - off : off;
             }
+        }
+
+        /// <summary>What his face, hair and beard do: his eyes stay on the puck, he blinks (as they get past him, mostly), and what hangs swings.</summary>
+        private void Alive(in MotionInput i, bool jumped)
+        {
+            var head = Model.Head;
+            head.Swing(jumped ? 0 : i.Dt);
+            if (Model.Detail == People.Detail.Streamed)
+            {
+                if (_eyeFrame != Time.frameCount) (_eyeFrame, _eye) = (Time.frameCount, Camera.main);
+                if (_eye != null)
+                {
+                    var to = Model.Root.position - _eye.transform.position;
+                    // (Behind the camera he may be about to be in front of it, but not yet.)
+                    if (Vector3.Dot(to, _eye.transform.forward) > 0) Model.Seen(PlayerModel.Height / (2 * to.magnitude * Mathf.Tan(_eye.fieldOfView * Mathf.Deg2Rad / 2)));
+                }
+            }
+            var way = Quaternion.Inverse(Model.Facing(Bone.Head)) * (Model.Root.TransformPoint(i.Watch) - Model[Bone.Head].position - Vector3.up * 0.1f);
+            var (round, up) = (Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, Mathf.Atan2(way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg);
+            if (i.Official && i.Watch == Vector3.zero || Mathf.Abs(round) > 100) (round, up) = (0, 0); // behind him: he isn't looking at it
+            head.LookAt(round, up, i.Dt);
+            if ((_blink -= i.Dt) < 0) _blink = Random.Range(1.6f, 5.5f);
+            var shut = i.Down ? 0.8f : _blink < 0.15f ? Mathf.Sin(_blink / 0.15f * Mathf.PI) : 0;
+            head.Blink(Mathf.Max(0.22f * Mathf.Clamp01(-up / 40), shut)); // his lids come down with his eyes
+            head.Smile(i.Joy);
         }
 
         /// <summary>The name, flat to the screen and just up it from him.</summary>

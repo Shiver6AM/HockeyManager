@@ -11,6 +11,8 @@ namespace HockeyGM.Game
         public const int Ice = 4;
         /// <summary>What hangs over the rink. It isn't drawn for a camera above it, but the ice still reflects it.</summary>
         public const int Rafters = 8;
+        /// <summary>The people in the seats.</summary>
+        public const int Crowd = 9;
         /// <summary>A camera higher than this is over it (metres).</summary>
         public const float Hang = 18;
 
@@ -21,10 +23,11 @@ namespace HockeyGM.Game
     }
 
     /// <summary>
-    /// What the ice reflects: the rink filmed from as far under the ice as the camera is above it, at half its size, just
+    /// What the ice reflects: the rink filmed from as far under the ice as the camera is above it, at half its size or less (<see cref="Quality"/>), just
     /// before the camera's own picture. The ice shader reads it back to front.
     /// </summary>
     [DefaultExecutionOrder(1000)]
+    [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class IceMirror : MonoBehaviour
     {
         private static readonly int Mirror = Shader.PropertyToID("_Mirror"), On = Shader.PropertyToID("_MirrorOn");
@@ -58,15 +61,20 @@ namespace HockeyGM.Game
             return m;
         }
 
-        private void LateUpdate() => Follow();
+        private void LateUpdate()
+        {
+            if (Application.isPlaying) Follow();
+        }
 
         public void Follow()
         {
-            var on = For != null && For.isActiveAndEnabled && For.transform.position.y > 0.05f && UniversalRenderPipeline.asset != null;
+            var share = Application.isPlaying ? Quality.Mirror : 2;
+            var on = share > 0 && For != null && For.isActiveAndEnabled && For.transform.position.y > 0.05f && UniversalRenderPipeline.asset != null;
             _camera.enabled = on;
+            _camera.cullingMask = ~(1 << Layers.Ice | 1 << 5 | (Application.isPlaying && !Quality.MirrorsCrowd ? 1 << Layers.Crowd : 0));
             Shader.SetGlobalFloat(On, on ? 1 : 0);
             if (!on) return;
-            int w = Mathf.Max(64, For!.pixelWidth / 2), h = Mathf.Max(64, For.pixelHeight / 2);
+            int w = Mathf.Max(64, For!.pixelWidth / share), h = Mathf.Max(64, For.pixelHeight / share);
             if (_picture == null || _picture.width != w || _picture.height != h)
             {
                 Drop();

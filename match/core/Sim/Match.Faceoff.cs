@@ -50,7 +50,7 @@ namespace HockeyGM.Match.Sim
     /// The faceoff being taken, or the last one: the puck leaves the linesman's hand at a moment nobody knows, falls to the
     /// ice, and each centre goes for it as it lands.
     /// </summary>
-    public sealed class DrawState
+    public sealed partial class DrawState
     {
         /// <summary>How high the linesman holds the puck, and how long it takes to fall from there (ticks).</summary>
         public const double Hand = 1.0;

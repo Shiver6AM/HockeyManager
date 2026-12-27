@@ -9,12 +9,14 @@ namespace HockeyGM.Season
     /// the players on the ice make it. The twin of sim-core's game.ts, draw for draw: every sum and every call to the random
     /// numbers has to stay in the same order.
     /// </summary>
-    public sealed class GameSim
+    public sealed partial class GameSim
     {
         // The tuning is sim-core's TUNING, and has to stay the same.
+        /// <summary>How often the backup starts, and on the second of two nights running.</summary>
+        internal const double BackupStart = 0.12, BackupStartBackToBack = 0.6;
         private const double DriveEffect = 0.13, BlockBase = 0.25, MissBase = 0.34, ShooterEffect = 0.13, SupportEffect = 0.1, GoalieEffect = 0.19,
             DefenseShotFactor = 0.62, ReboundChance = 0.07, ReboundBoost = 1.9, FreezeChance = 0.36, MissStoppage = 0.15, RandomStoppagesPer60 = 18,
-            PenaltiesPer60 = 3.35, HitsPer60 = 21, FightsPerGame = 0.15, HomeIce = 1.1, ScoreEffect = 0.12, BackupStart = 0.12, BackupStartBackToBack = 0.6,
+            PenaltiesPer60 = 3.35, HitsPer60 = 21, FightsPerGame = 0.15, HomeIce = 1.1, ScoreEffect = 0.12,
             EmptyNetShot = 0.92;
         private const double DrainPerSec = 0.5, RecoverPerSec = 0.2, TiredBelow = 80, TiredPerPoint = 0.15, IntermissionRecovery = 35, BackToBackStart = 92, BackToBackDrain = 1.1;
         private const double SkaterInjuries = 0.32, GoalieInjuries = 0.012, SkaterForm = 3, GoalieForm = 4.5;
@@ -29,7 +31,7 @@ namespace HockeyGM.Season
         };
         private static readonly double[] InfractionWeights = Infractions.Select(x => x.Weight).ToArray();
 
-        private static readonly (string Severity, double Least, double Most, string[] Types)[] InjuryKinds =
+        internal static readonly (string Severity, double Least, double Most, string[] Types)[] InjuryKinds =
         {
             ("day-to-day", 1, 4, new[] { "Upper-body", "Lower-body", "Illness", "Bruised foot" }),
             ("short-term", 5, 20, new[] { "Upper-body", "Lower-body", "Groin strain", "Ankle sprain", "Hand" }),
@@ -985,6 +987,11 @@ namespace HockeyGM.Season
             var others = penalty + penalty + 2 * hit + stop + fight + 2 * injury + 2 * goalieInjury;
             while (_clock < length)
             {
+                if (_gameT >= _until)
+                {
+                    _stopped = true;
+                    return;
+                }
                 _clock++;
                 _gameT++;
                 Clock(_home);
@@ -1096,6 +1103,7 @@ namespace HockeyGM.Season
                         e.Other = s.Goalie;
                     }
                 PlayPeriod();
+                if (_stopped) return null!;
             }
             _period = 3;
             var shootout = false;
@@ -1107,7 +1115,11 @@ namespace HockeyGM.Season
                 _home.GoalieIn = _away.GoalieIn = true;
                 // In the play-offs, 20-minute periods until someone scores.
                 var last = _playoff ? 13 : 4;
-                for (_period = 4; _period <= last && _home.Line.Goals == _away.Line.Goals; _period++) PlayPeriod();
+                for (_period = 4; _period <= last && _home.Line.Goals == _away.Line.Goals; _period++)
+                {
+                    PlayPeriod();
+                    if (_stopped) return null!;
+                }
                 _period = Math.Min(_period, last);
                 if (_home.Line.Goals == _away.Line.Goals)
                 {

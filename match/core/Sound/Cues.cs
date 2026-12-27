@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Sound
         private Vec2[] _velocity = Array.Empty<Vec2>();
         private int[] _quiet = Array.Empty<int>();
         private int[] _stride = Array.Empty<int>();
-        private int _bounceQuiet;
+        private int _bounceQuiet, _nets;
 
         /// <summary>How much noise there is in the seats, 0 to 1.</summary>
         public double Buzz { get; private set; } = 0.2;
@@ -46,6 +46,7 @@ namespace HockeyGM.Match.Sound
         {
             if (m != _match) (Buzz, Cheer, _hush, SinceHomeGoal) = (0.2, 0, 0, int.MaxValue / 2);
             _match = m;
+            _nets = m.NetsOff;
             if (_velocity.Length != m.Players.Count) (_velocity, _quiet, _stride) = (new Vec2[m.Players.Count], new int[m.Players.Count], new int[m.Players.Count]);
             Remember(m);
         }
@@ -107,7 +108,7 @@ namespace HockeyGM.Match.Sound
                     // As loud as it was hard, and the building likes a big one.
                     var hit = e.Other != null ? m.IndexOf(e.Other) : -1;
                     var force = hit >= 0 && m.Players[hit].Knock.Ticks == 0 ? Math.Min(1, m.Players[hit].Knock.Force / BodyContact.RagdollAt) : 0.3;
-                    into.Add(new Cue(Sfx.Hit, at, Math.Min(1, 0.35 + 0.6 * force + (NearBoards(at) ? 0.25 : 0))));
+                    into.Add(NearBoards(at) && force > 0.25 ? new Cue(Sfx.Crash, at, 0.3 + 0.7 * force) : new Cue(Sfx.Hit, at, 0.35 + 0.6 * force));
                     Buzz = Math.Min(1, Buzz + (home ? 0.08 + 0.25 * force : 0.06));
                     if (home && force >= 1) Cheer = Math.Max(Cheer, 0.4);
                 }
@@ -116,7 +117,7 @@ namespace HockeyGM.Match.Sound
                     Cheer = Math.Max(Cheer, 0.7);
                     break;
                 case "penalty":
-                    if (home) into.Add(new Cue(Sfx.Groan, Vec2.Zero, 0.45));
+                    if (home) into.Add(new Cue(Sfx.Boo, Vec2.Zero, 0.6)); // it's never a penalty
                     else Cheer = Math.Max(Cheer, 0.3);
                     break;
                 case "goal":
@@ -124,6 +125,7 @@ namespace HockeyGM.Match.Sound
                     if (home)
                     {
                         into.Add(new Cue(Sfx.Horn, m.Puck.Position.XY, 1));
+                        into.Add(new Cue(Sfx.Roar, Vec2.Zero, 1));
                         (Cheer, Buzz, SinceHomeGoal, _hush) = (1, 1, 0, 0);
                     }
                     else
@@ -133,7 +135,11 @@ namespace HockeyGM.Match.Sound
                     }
                     break;
                 case "shootout" when i >= 0:
-                    if (home == (e.Text == "scores")) Cheer = Math.Max(Cheer, 0.75);
+                    if (home == (e.Text == "scores"))
+                    {
+                        Cheer = Math.Max(Cheer, 0.75);
+                        into.Add(new Cue(Sfx.Roar, Vec2.Zero, 0.6));
+                    }
                     else into.Add(new Cue(Sfx.Groan, Vec2.Zero, 0.7));
                     break;
                 case "period-end":
@@ -191,6 +197,21 @@ namespace HockeyGM.Match.Sound
                     Buzz = Math.Min(1, Buzz + 0.25);
                 }
             }
+
+            // Shoulders, the boards and a goal frame, by how hard. (A check has had its own sound.)
+            double brush = 0, wall = 0;
+            Vec2 brushAt = default, wallAt = default;
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce) continue;
+                if (p.WallHit > Sim.Match.BoardsAt && p.WallHit > wall) (wall, wallAt) = (p.WallHit, p.Position);
+                else if (p.Knock.Kind == KnockKind.Bump && p.Knock.Ticks == 0 && p.Knock.Push.Length > brush) (brush, brushAt) = (p.Knock.Push.Length, p.Position);
+            }
+            if (wall > 0) into.Add(new Cue(wall > 4.5 ? Sfx.Crash : Sfx.Bump, wallAt, wall > 4.5 ? 0.2 + wall / 16 : 0.15 + wall / 12));
+            if (brush > 0) into.Add(new Cue(Sfx.Bump, brushAt, 0.08 + brush / 7));
+            if (m.ClashForce > 0.12) into.Add(new Cue(Sfx.Clash, m.ClashPlace, 0.12 + 0.55 * m.ClashForce));
+            if (m.NetsOff > _nets) into.Add(new Cue(Sfx.Post, at, 0.35));
+            _nets = m.NetsOff;
 
             for (var i = 0; i < _velocity.Length; i++)
             {

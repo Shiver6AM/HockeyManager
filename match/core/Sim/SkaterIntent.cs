@@ -14,7 +14,11 @@ namespace HockeyGM.Match.Sim
         Check = 1 << 3,
         PokeCheck = 1 << 4,
         Protect = 1 << 5,
-        SwitchPlayer = 1 << 6,
+        /// <summary>
+        /// Somebody has him: a person, not the computer, which borrows <see cref="Direct"/> at the harder levels and is never given this.
+        /// His ordinary pace is nearly his best (<see cref="Physics.Skating.DirectCruise"/>), and his hits go in when he throws them.
+        /// </summary>
+        Person = 1 << 6,
         CallForPuck = 1 << 7,
         /// <summary>Skate backward: the body faces away from the direction of travel.</summary>
         Backskate = 1 << 8,
@@ -25,7 +29,7 @@ namespace HockeyGM.Match.Sim
         Stick = 1 << 9,
         /// <summary>
         /// A person is steering: he cuts hard toward the direction held and his body turns to it at once
-        /// (<see cref="Physics.Skating"/>). His top speed is the same as anyone's. The AI doesn't use it.
+        /// (<see cref="Physics.Skating"/>). His top speed is the same as anyone's. The AI uses it only at the harder levels.
         /// </summary>
         Direct = 1 << 10,
         /// <summary>

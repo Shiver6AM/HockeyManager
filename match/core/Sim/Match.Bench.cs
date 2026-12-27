@@ -87,7 +87,7 @@ namespace HockeyGM.Match.Sim
             var list = Fill(t, unit, n);
             if (t.GoaliePulled)
                 foreach (var e in t.ExtraAttacker)
-                    if (!list.Contains(e) && !t.InBox(e))
+                    if (!list.Contains(e) && t.CanPlay(e))
                     {
                         list.Add(e);
                         break;
@@ -102,7 +102,7 @@ namespace HockeyGM.Match.Sim
             foreach (var i in unit)
             {
                 if (list.Count >= n) break;
-                var pick = t.InBox(i) || list.Contains(i) ? Spare(t, list, unit, IsDefence(_players[i])) : i;
+                var pick = !t.CanPlay(i) || list.Contains(i) ? Spare(t, list, unit, IsDefence(_players[i]), t.IsHurt(i) ? t.SlotOf(_players[i]) : (LineSlot?)null) : i;
                 if (pick >= 0) list.Add(pick);
             }
             while (list.Count < n)
@@ -114,12 +114,16 @@ namespace HockeyGM.Match.Sim
             return list;
         }
 
-        private int Spare(TeamState t, List<int> taken, int[] unit, bool? defence)
+        /// <param name="slot">For a man who won't be back, somebody who plays where he did, if there is one.</param>
+        private int Spare(TeamState t, List<int> taken, int[] unit, bool? defence, LineSlot? slot = null)
         {
+            if (slot.HasValue)
+                foreach (var i in t.Depth)
+                    if (!taken.Contains(i) && t.CanPlay(i) && !unit.Contains(i) && t.SlotOf(_players[i]) == slot.Value) return i;
             for (var pass = 0; pass < 2; pass++)
                 foreach (var i in t.Depth)
                 {
-                    if (taken.Contains(i) || t.InBox(i) || (pass == 0 && unit.Contains(i))) continue;
+                    if (taken.Contains(i) || !t.CanPlay(i) || (pass == 0 && unit.Contains(i))) continue;
                     if (defence.HasValue && pass == 0 && IsDefence(_players[i]) != defence.Value) continue;
                     return i;
                 }
@@ -171,16 +175,19 @@ namespace HockeyGM.Match.Sim
             t.DefenceShiftLength = ShiftLength(true);
         }
 
-        private double Energy(int[] unit)
+        /// <summary>How much a unit has left. (Not counting its hurt men, who are resting for good.)</summary>
+        private double Energy(TeamState t, int[] unit)
         {
-            var sum = 0.0;
-            foreach (var i in unit) sum += _players[i].Energy;
-            return unit.Length == 0 ? 100 : sum / unit.Length;
+            var (sum, n) = (0.0, 0);
+            foreach (var i in unit)
+                if (!t.IsHurt(i)) (sum, n) = (sum + _players[i].Energy, n + 1);
+            return n == 0 ? 100 : sum / n;
         }
 
-        private bool AllOn(int[] unit)
+        /// <summary>Is the whole unit on, but for those who are hurt and won't be again?</summary>
+        private bool AllOn(TeamState t, int[] unit)
         {
-            foreach (var i in unit) if (!_players[i].OnIce) return false;
+            foreach (var i in unit) if (!_players[i].OnIce && !t.IsHurt(i)) return false;
             return true;
         }
 
@@ -200,7 +207,7 @@ namespace HockeyGM.Match.Sim
             if (n < 5)
             {
                 var unit = (n == 4 ? t.FourOnFour : t.ThreeOnThree)[t.ForwardUnit % (n == 4 ? t.FourOnFour : t.ThreeOnThree).Length];
-                if (AllOn(unit)) t.ForwardShiftTicks++;
+                if (AllOn(t, unit)) t.ForwardShiftTicks++;
                 if (t.ForwardShiftTicks >= t.ForwardShiftLength) NextForwards(t);
                 return;
             }
@@ -209,11 +216,11 @@ namespace HockeyGM.Match.Sim
             t.EvenTicks++;
             t.ForwardTime[t.ForwardUnit % t.ForwardLines.Length]++;
             t.DefenceTime[t.DefenceUnit % t.DefencePairs.Length]++;
-            if (AllOn(f)) t.ForwardShiftTicks++;
-            if (AllOn(d)) t.DefenceShiftTicks++;
+            if (AllOn(t, f)) t.ForwardShiftTicks++;
+            if (AllOn(t, d)) t.DefenceShiftTicks++;
             var tired = 25 * CoreInfo.TickRate;
-            if (t.ForwardShiftTicks >= t.ForwardShiftLength || (t.ForwardShiftTicks > tired && Energy(f) < 50)) NextForwards(t);
-            if (t.DefenceShiftTicks >= t.DefenceShiftLength || (t.DefenceShiftTicks > tired && Energy(d) < 50)) NextDefence(t);
+            if (t.ForwardShiftTicks >= t.ForwardShiftLength || (t.ForwardShiftTicks > tired && Energy(t, f) < 50)) NextForwards(t);
+            if (t.DefenceShiftTicks >= t.DefenceShiftLength || (t.DefenceShiftTicks > tired && Energy(t, d) < 50)) NextDefence(t);
         }
 
         /// <summary>At a stoppage a line well into its shift changes.</summary>
@@ -249,19 +256,71 @@ namespace HockeyGM.Match.Sim
             return p.Position.X > from - 1 && p.Position.X < to + 1 && p.Position.Y > RinkGeometry.HalfWidth - 2.2;
         }
 
-        /// <summary>Is it safe to send men off? Not while the other team is coming at us or the puck is in our end.</summary>
+        /// <summary>
+        /// Is it safe to send men off? Not with the puck in our end, nor while the other team is on its way: they have it and aren't
+        /// still sitting deep in their own end with it, or it's loose and coming at us.
+        /// </summary>
         public bool SafeToChange(Side side)
         {
-            var u = Puck.Position.X * AttackSign(side);
+            var sign = AttackSign(side);
+            var u = Puck.Position.X * sign;
             if (u < -RinkGeometry.BlueLineX) return false;
             var carrier = Puck.Carrier >= 0 ? _players[Puck.Carrier] : null;
-            if (carrier != null && carrier.Side != side && u < 0) return false;
-            // Not with our pass in flight in our own half: the man it's for might be the one leaving.
-            if (carrier == null && Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side == side && u < 0 && Puck.Velocity.XY.Length > 4) return false;
+            if (carrier != null && carrier.Side != side) return u > RinkGeometry.BlueLineX + SettledDeep && carrier.Velocity.X * sign > -RushSpeed;
             // Not in the middle of an attack either: change after a dump-in or through the neutral zone.
-            if (carrier != null && carrier.Side == side && u > RinkGeometry.BlueLineX) return false;
-            return true;
+            if (carrier != null) return u <= RinkGeometry.BlueLineX;
+            // Loose: not one coming back at us, nor one they're about to have on this side of their line.
+            if (Puck.Velocity.X * sign < -RushSpeed) return false;
+            // Not with our pass in flight in our own half: the man it's for might be the one leaving.
+            if (Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side == side && u < 0 && Puck.Velocity.XY.Length > 4) return false;
+            return u > RinkGeometry.BlueLineX || Nearest(side) < Nearest(Opponent(side).Side);
         }
+
+        /// <summary>The other team is no danger yet this far inside its own line (metres), unless the carrier is coming out faster than this (m/s).</summary>
+        private const double SettledDeep = 6, RushSpeed = 3;
+
+        /// <summary>How far this side's nearest skater is from the puck.</summary>
+        private double Nearest(Side side)
+        {
+            var best = double.MaxValue;
+            foreach (var p in _players)
+                if (p.OnIce && !p.IsGoalie && p.Side == side && p.DownTicks == 0) best = Math.Min(best, Vec2.Distance(p.Position, Puck.Position.XY));
+            return best;
+        }
+
+        /// <summary>
+        /// The man who stays on the puck while the rest of his line changes, or -1 if nobody has to: the forward nearest it, unless it's
+        /// ours or somebody fresh is up there already.
+        /// </summary>
+        private int Forechecker(Side side, List<PlayerState> onIce, int[] target)
+        {
+            if (Puck.Carrier >= 0 && _players[Puck.Carrier].Side == side || Puck.Position.X * AttackSign(side) < 0) return -1;
+            PlayerState? first = null;
+            foreach (var p in onIce)
+            {
+                if (IsDefence(p) || p.Changing) continue;
+                var d = Vec2.Distance(p.Position, Puck.Position.XY);
+                if (Array.IndexOf(target, p.Index) >= 0 && d < Relief) return -1;
+                if (first == null || d < Vec2.Distance(first.Position, Puck.Position.XY)) first = p;
+            }
+            return first != null && Array.IndexOf(target, first.Index) < 0 ? first.Index : -1;
+        }
+
+        /// <summary>A fresh forward this near the puck (metres) lets the last tired one go.</summary>
+        private const double Relief = 14;
+
+        /// <summary>The men at the back go only with the puck ours, or deep in the other end.</summary>
+        private bool SafeForDefence(Side side)
+        {
+            var u = Puck.Position.X * AttackSign(side);
+            return Puck.Carrier >= 0 && _players[Puck.Carrier].Side == side || u > RinkGeometry.GoalLineX - 10;
+        }
+
+        /// <summary>With the other team on its way, men still this far from the bench (metres) turn back and defend.</summary>
+        private const double TurnBack = 7;
+        private bool ComingBack(Side side) =>
+            Puck.Carrier >= 0 && _players[Puck.Carrier].Side != side
+            && (Puck.Position.X * AttackSign(side) < RinkGeometry.BlueLineX + 4 || _players[Puck.Carrier].Velocity.X * AttackSign(side) < -1.5 * RushSpeed);
 
         private void ComeOn(PlayerState p, Vec2 at, Vec2 velocity)
         {
@@ -281,12 +340,24 @@ namespace HockeyGM.Match.Sim
         {
             var allowed = SkatersAllowed(t.Side);
             var target = TargetUnit(t);
+            var door = BenchDoor(t.Side);
             var onIce = new List<PlayerState>();
             foreach (var p in _players) if (p.OnIce && !p.IsGoalie && p.Side == t.Side) onIce.Add(p);
+            // Both or neither: a pair with one of them changed is two men on the same side.
+            var off = onIce.Where(p => p.Changing && IsDefence(p)).ToList();
+            var back = ComingBack(t.Side);
+            var turn = back && off.Count > 1 && off.All(p => Vec2.Distance(p.Position, door) > TurnBack);
             foreach (var p in onIce)
             {
+                if (t.IsHurt(p.Index))
+                {
+                    // (Off as soon as he's on his feet, whatever is going on.)
+                    // The puck he gives up first.
+                    p.Changing = p.DownTicks == 0 && Puck.Carrier != p.Index;
+                    continue;
+                }
                 if (!p.Changing) continue;
-                if (Puck.Carrier == p.Index || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
+                if (Puck.Carrier == p.Index || (IsDefence(p) ? turn : back && onIce.Count <= allowed && Vec2.Distance(p.Position, door) > TurnBack) || ++p.ChangeTicks > ChangeTimeoutTicks || (onIce.Count <= allowed && Array.IndexOf(target, p.Index) >= 0))
                 {
                     p.Changing = false;
                     p.ChangeTicks = 0;
@@ -294,7 +365,6 @@ namespace HockeyGM.Match.Sim
             }
             var coming = new List<int>();
             foreach (var i in target) if (!_players[i].OnIce && !t.InBox(i)) coming.Add(i);
-            var door = BenchDoor(t.Side);
             var k = 0;
             // Swaps at the door: the new man only steps on as the old one steps off.
             for (var j = 0; j < onIce.Count; j++)
@@ -333,11 +403,18 @@ namespace HockeyGM.Match.Sim
             }
             if (coming.Count == 0 || !SafeToChange(t.Side)) return;
             foreach (var p in onIce) if (p.Changing) return; // one wave at a time
-            var leaving = onIce.Where(p => Array.IndexOf(target, p.Index) < 0 && Puck.Carrier != p.Index).ToList();
+            var leaving = onIce.Where(p => Array.IndexOf(target, p.Index) < 0 && Puck.Carrier != p.Index && !t.IsHurt(p.Index)).ToList();
             if (leaving.Count == 0) return;
-            // Forwards and defence change separately; somebody always stays back.
-            var wave = leaving.Where(p => !IsDefence(p)).ToList();
-            if (wave.Count == 0) wave = leaving;
+            // Forwards and defence change separately; somebody always stays back, and one forward stays on their puck.
+            var stays = Forechecker(t.Side, onIce, target);
+            var wave = leaving.Where(p => !IsDefence(p) && p.Index != stays).ToList();
+            if (wave.Count == 0)
+            {
+                leaving = leaving.Where(IsDefence).ToList();
+                if (leaving.Count == 0) return;
+                if (!SafeForDefence(t.Side)) return;
+                wave = leaving;
+            }
             wave = wave.OrderBy(p => Vec2.Distance(p.Position, door)).ThenBy(p => p.Index).Take(Math.Min(coming.Count, onIce.Count - 1)).ToList();
             foreach (var p in wave)
             {
@@ -385,6 +462,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>Who's on for the faceoff: changes at the stoppage (not for a team that iced it), the goalie in or out.</summary>
         private void LineUp(TeamState t)
         {
+            RelieveGoalie(t);
             var g = _players[t.Goalie];
             var wasPulled = t.GoaliePulled;
             // Late in a game the goalie stays off unless the faceoff is in his own end.
@@ -401,7 +479,7 @@ namespace HockeyGM.Match.Sim
                 // The same men stay on (an icing), as far as the strength allows.
                 var allowed = want.Count;
                 var stay = new List<int>();
-                foreach (var p in _players) if (p.OnIce && !p.IsGoalie && p.Side == t.Side && !t.InBox(p.Index) && stay.Count < allowed) stay.Add(p.Index);
+                foreach (var p in _players) if (p.OnIce && !p.IsGoalie && p.Side == t.Side && t.CanPlay(p.Index) && stay.Count < allowed) stay.Add(p.Index);
                 foreach (var i in want) if (stay.Count < allowed && !stay.Contains(i)) stay.Add(i);
                 // Keep the wanted order for those who are in it, so faceoff slots stay sensible.
                 want = want.Where(stay.Contains).Concat(stay.Where(i => !want.Contains(i))).ToList();

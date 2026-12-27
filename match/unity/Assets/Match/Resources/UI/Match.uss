@@ -12,54 +12,49 @@
 .hud, .screen { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .dim { color: #8a9bb4; font-size: 20px; }
 
-/* ---------------------------------------------------------------- score bug: fits beside the overhead rink */
+/* ---------------------------------------------------------------- the score: one thin strip, plain type on a flat dark board */
 
-.bug {
-    position: absolute; left: 24px; top: 24px; width: 252px;
-    background-color: rgba(11, 18, 32, 0.94);
-    border-radius: 10px; overflow: hidden;
-    border-width: 1px; border-color: #2a3b5c;
-}
-.bug-team { flex-direction: row; align-items: center; height: 58px; border-bottom-width: 1px; border-bottom-color: #1c2a44; }
-.bug-strip { width: 10px; height: 100%; margin-right: 14px; }
-.bug-abbr { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 34px; width: 82px; letter-spacing: 1px; }
-.bug-shots { font-size: 17px; color: #8a9bb4; flex-grow: 1; -unity-text-align: middle-left; }
-.bug-score { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 40px; width: 62px; color: #f5f8fc; -unity-text-align: middle-center; }
-.bug-time { flex-direction: row; align-items: center; height: 50px; padding: 0 24px; justify-content: space-between; }
-.bug-period { font-size: 22px; color: #b4c2d6; }
-.bug-clock { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 30px; color: #f5f8fc; height: 46px; -unity-text-align: middle-right; }
-.bug-strength { height: 36px; align-items: center; justify-content: center; }
-.bug-strength-text { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 20px; letter-spacing: 1px; }
+.hud { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); color: #cbd6e8; }
+.bug-abbr, .bug-score, .bug-shots, .bug-period, .bug-clock, .bug-strength-text, .player-name, .player-pos, .player-hint, .power-text, .banner-title, .banner-main, .banner-sub, .toast-text,
+.draw-title, .draw-letter, .draw-how, .draw-name, .draw-beats, .draw-note, .replay-word, .card-city, .card-name, .card-at, .card-goalie { margin: 0; padding: 0; }
+.bug { position: absolute; left: 32px; top: 28px; align-items: flex-start; }
+.bug-line { flex-direction: row; height: 56px; background-color: rgba(6, 14, 32, 0.88); }
+.bug-team { flex-direction: row; align-items: center; padding: 0 18px 0 12px; }
+.bug-colour { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
+.bug-crest { width: 46px; height: 46px; margin-right: 10px; -unity-background-scale-mode: scale-to-fit; }
+.bug-abbr { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 33px; width: 62px; color: #f3f7fc; }
+.bug-score { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 46px; min-width: 32px; color: #f3f7fc; -unity-text-align: middle-center; }
+.bug-shots { font-size: 23px; width: 76px; -unity-text-align: middle-right; }
+.bug-time { flex-direction: row; align-items: center; padding: 0 18px; background-color: #f3f7fc; min-width: 138px; justify-content: center; }
+.bug-period { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 24px; color: #33456b; margin-right: 12px; }
+.bug-clock { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 33px; color: #0a1a3a; }
+.bug-strength { height: 38px; padding: 0 16px; justify-content: center; }
+.bug-strength-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 25px; }
 
 /* ---------------------------------------------------------------- your player */
 
-.player {
-    position: absolute; left: 24px; bottom: 24px; width: 252px; padding: 12px 16px 14px 16px;
-    background-color: rgba(11, 18, 32, 0.94);
-    border-radius: 10px; border-width: 1px; border-color: #2a3b5c;
-    border-left-width: 6px; border-left-color: #fbbf24;
-}
-.player-top { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.player-name { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 26px; color: #f5f8fc; }
-.player-pos { font-size: 20px; color: #8a9bb4; }
-.player-hint { font-size: 18px; color: #b4c2d6; margin-top: 8px; white-space: normal; min-height: 26px; }
-.player-hint.hot { color: #fbbf24; -unity-font-definition: url("Oswald-Bold.ttf"); }
-.bar { height: 7px; background-color: #1c2a44; border-radius: 4px; overflow: hidden; }
-.bar.tall { height: 14px; border-radius: 7px; }
+.player { position: absolute; left: 32px; bottom: 28px; width: 330px; padding: 10px 16px 14px 16px; background-color: rgba(6, 14, 32, 0.88); }
+.player-top { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.player-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 31px; color: #f3f7fc; }
+.player-pos { font-size: 22px; }
+.player-hint { font-size: 23px; margin-top: 8px; white-space: normal; min-height: 28px; }
+.player-hint.hot { color: #ffc24d; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.bar { height: 7px; background-color: rgba(183, 196, 218, 0.3); overflow: hidden; }
+.bar.tall { height: 14px; }
 .bar-fill { height: 100%; }
-.energy { background-color: #34d399; }
-.energy.low { background-color: #e5484d; }
-.power { margin-top: 6px; }
-.power-text { font-size: 17px; color: #fbbf24; letter-spacing: 1px; margin-bottom: 3px; }
-.shot { background-color: #fbbf24; }
-.shot.full { background-color: #e5484d; }
+.energy { background-color: #f3f7fc; }
+.energy.low { background-color: #ffc24d; }
+.power { margin-top: 4px; }
+.power-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 23px; color: #f3f7fc; margin-bottom: 4px; }
+.shot { background-color: #ffc24d; }
+.shot.full { background-color: #ff5a4d; }
 
 .stick {
     position: absolute; right: 32px; bottom: 32px; width: 150px; height: 150px; border-radius: 75px;
-    background-color: rgba(11, 18, 32, 0.75); border-width: 2px; border-color: #3d5078;
+    background-color: rgba(6, 14, 32, 0.75); border-width: 2px; border-color: rgba(183, 196, 218, 0.5);
 }
-.stick-dot { position: absolute; width: 34px; height: 34px; border-radius: 17px; margin-left: -17px; margin-top: -17px; background-color: #fbbf24; }
-.keys { position: absolute; right: 24px; top: 20px; flex-direction: row; align-items: center; background-color: rgba(11, 18, 32, 0.8); border-radius: 8px; padding: 5px 4px 5px 10px; }
+.stick-dot { position: absolute; width: 34px; height: 34px; border-radius: 17px; margin-left: -17px; margin-top: -17px; background-color: #f3f7fc; }
+.keys { position: absolute; right: 32px; top: 28px; flex-direction: row; align-items: center; background-color: rgba(6, 14, 32, 0.8); padding: 6px 0 6px 12px; }
 
 /* ---------------------------------------------------------------- which button does it */
 
@@ -90,84 +85,84 @@
 .cell-words { font-size: 21px; margin: 0; padding: 0; }
 .cell-note { font-size: 18px; color: #8a9bb4; margin: 0; padding: 0; }
 
-/* ---------------------------------------------------------------- banners */
+/* ---------------------------------------------------------------- goals, penalties, whistles */
 
 .banner {
-    position: absolute; left: 50%; top: 84px; width: 860px; margin-left: -430px;
-    flex-direction: row; background-color: rgba(11, 18, 32, 0.96);
-    border-radius: 12px; overflow: hidden;
-    opacity: 0; translate: 0 -40px;
+    position: absolute; left: 50%; top: 104px; width: 860px; height: 156px; margin-left: -430px;
+    flex-direction: row; background-color: rgba(6, 14, 32, 0.94);
+    opacity: 0; translate: 0 -30px;
     transition-property: opacity, translate; transition-duration: 0.22s;
 }
 .banner.up { opacity: 1; translate: 0 0; }
-.banner-strip { width: 22px; }
-.banner-words { padding: 16px 32px 20px 28px; flex-grow: 1; }
-.banner-title { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 26px; letter-spacing: 2px; }
-.banner-main { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 50px; color: #f5f8fc; }
-.banner-sub { font-size: 24px; color: #b4c2d6; }
+/* Over a replay it's a lower third, in the corner: the picture is the thing. */
+.banner.low { left: 48px; top: auto; bottom: 40px; width: 700px; height: 128px; margin-left: 0; }
+.banner.low .banner-strip { width: 128px; }
+.banner.low .banner-main { font-size: 44px; margin: -4px 0 -2px 0; }
+.banner.low .banner-title, .banner.low .banner-sub { font-size: 25px; }
+.banner-strip { width: 156px; align-items: center; justify-content: center; }
+.banner-crest { width: 86%; height: 86%; -unity-background-scale-mode: scale-to-fit; }
+.banner-words { padding: 0 28px; flex-grow: 1; justify-content: center; }
+.banner-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; color: #cbd6e8; }
+.banner-main { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 56px; color: #f3f7fc; margin: -8px 0 -4px 0; }
+.banner-sub { font-size: 28px; color: #cbd6e8; }
 
 .toast {
-    position: absolute; left: 50%; top: 84px; width: 420px; margin-left: -210px; height: 62px;
-    background-color: rgba(11, 18, 32, 0.92); border-radius: 31px;
-    align-items: center; justify-content: center;
+    position: absolute; left: 32px; top: 136px; height: 48px; padding: 0 18px; background-color: #f3f7fc; justify-content: center;
     opacity: 0; transition-property: opacity; transition-duration: 0.18s;
 }
 .toast.up { opacity: 1; }
-.toast-text { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 28px; letter-spacing: 2px; }
+.toast-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 30px; color: #0a1a3a; }
 
 /* ---------------------------------------------------------------- your faceoff */
 
 .draw {
-    position: absolute; left: 50%; bottom: 28px; width: 560px; margin-left: -280px; padding: 10px 14px 12px 14px;
-    background-color: rgba(11, 18, 32, 0.92); border-radius: 12px; border-top-width: 5px; border-top-color: #fbbf24;
-    align-items: center; opacity: 0; transition-property: opacity; transition-duration: 0.12s;
+    position: absolute; left: 50%; bottom: 28px; width: 640px; margin-left: -320px; padding: 12px 18px 14px 18px;
+    background-color: rgba(6, 14, 32, 0.92); align-items: center; opacity: 0; transition-property: opacity; transition-duration: 0.12s;
 }
 .draw.up { opacity: 1; }
-.draw.won { border-top-color: #34d399; }
-.draw.lost { border-top-color: #e5484d; }
-.draw-title { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 26px; letter-spacing: 2px; color: #f5f8fc; }
-.draw-pad { width: 530px; height: 188px; }
-.draw-pick {
-    position: absolute; width: 178px; height: 58px; flex-direction: row; align-items: center; padding: 0 10px;
-    background-color: #17233b; border-radius: 8px; border-width: 2px; border-color: #2a3b5c;
-}
-.draw-pick.on { background-color: #4a3b10; border-color: #fbbf24; }
-.pick-w { left: 179px; top: 0; }
-.pick-a { left: 0; top: 65px; }
-.pick-d { left: 358px; top: 65px; }
-.pick-s { left: 179px; top: 130px; }
-.draw-key { width: 42px; }
-.draw-letter { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 26px; color: #fbbf24; margin: 0; padding: 0; }
-.draw-how { font-size: 17px; color: #8a9bb4; margin: 0; padding: 0; }
+.draw-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 34px; color: #f3f7fc; margin: 0 0 6px 0; }
+.draw.won .draw-title { color: #7be3a0; }
+.draw.lost .draw-title { color: #ffc24d; }
+.draw-pad { width: 600px; height: 206px; }
+.draw-pick { position: absolute; width: 196px; height: 64px; flex-direction: row; align-items: center; padding: 0 12px; background-color: rgba(183, 196, 218, 0.14); }
+.draw-pick.on { background-color: #f3f7fc; }
+.draw-pick.on .draw-name { color: #0a1a3a; }
+.draw-pick.on .draw-beats { color: #33456b; }
+.draw-pick.on .draw-letter { color: #0a1a3a; }
+.pick-w { left: 202px; top: 0; }
+.pick-a { left: 0; top: 71px; }
+.pick-d { left: 404px; top: 71px; }
+.pick-s { left: 202px; top: 142px; }
+.draw-key { width: 44px; }
+.draw-letter { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 30px; color: #f3f7fc; }
+.draw-how { font-size: 22px; color: #b7c4da; }
 .draw-words { flex-grow: 1; }
-.draw-name, .draw-beats { margin: 0; padding: 0; }
-.draw-name { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 18px; color: #f5f8fc; }
-.draw-beats { font-size: 14px; color: #8a9bb4; }
-.draw-note { font-size: 19px; color: #b4c2d6; margin-top: 6px; }
+.draw-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 25px; color: #f3f7fc; margin-bottom: -4px; }
+.draw-beats { font-size: 20px; color: #cbd6e8; }
+.draw-note { font-size: 25px; color: #f3f7fc; margin-top: 8px; }
 
-/* ---------------------------------------------------------------- the broadcast: replays and the matchup card */
+/* ---------------------------------------------------------------- the broadcast: replays and the matchup */
 
-.replay-tag {
-    position: absolute; right: 48px; top: 40px; height: 62px; padding: 0 26px 0 20px; flex-direction: row; align-items: center;
-    background-color: rgba(11, 18, 32, 0.94); border-radius: 10px; border-left-width: 8px; border-left-color: #e5484d;
-}
-.replay-dot { width: 16px; height: 16px; border-radius: 8px; background-color: #e5484d; margin-right: 14px; }
-.replay-word { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 32px; letter-spacing: 4px; color: #f5f8fc; }
-.skip { position: absolute; right: 48px; bottom: 36px; flex-direction: row; align-items: center; background-color: rgba(11, 18, 32, 0.8); border-radius: 8px; padding: 5px 0 5px 10px; }
+.replay-tag { position: absolute; right: 48px; top: 40px; height: 52px; padding: 0 22px; justify-content: center; background-color: #f3f7fc; }
+.replay-word { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 34px; color: #0a1a3a; }
+.skip { position: absolute; right: 48px; bottom: 40px; flex-direction: row; align-items: center; background-color: rgba(6, 14, 32, 0.8); padding: 6px 0 6px 12px; }
 
 .card {
-    position: absolute; left: 50%; bottom: 84px; width: 1080px; margin-left: -540px; height: 372px;
-    flex-direction: row; align-items: center; justify-content: space-between;
-    opacity: 0; translate: 0 50px;
+    position: absolute; left: 50%; bottom: 72px; width: 1320px; margin-left: -660px; height: 190px;
+    flex-direction: row; background-color: rgba(6, 14, 32, 0.92);
+    opacity: 0; translate: 0 40px;
     transition-property: opacity, translate; transition-duration: 0.45s;
 }
 .card.up { opacity: 1; translate: 0 0; }
-.card-side {
-    width: 490px; height: 372px; align-items: center; justify-content: center;
-    background-color: rgba(11, 18, 32, 0.95); border-radius: 12px; border-top-width: 8px; border-top-color: #3d5078;
-}
-.card-at { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 40px; color: #f5f8fc; width: 100px; -unity-text-align: middle-center; background-color: rgba(11, 18, 32, 0.8); border-radius: 6px; padding: 4px 12px; }
-.card-goalie { font-size: 22px; color: #b4c2d6; margin-top: 4px; }
+.card-side { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; padding: 0 26px; border-bottom-width: 6px; border-bottom-color: #3d5078; }
+.card-side.home { flex-direction: row-reverse; }
+.card-crest { width: 156px; height: 156px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.card-words { flex-grow: 1; margin: 0 24px; }
+.card-side.home Label { -unity-text-align: middle-right; }
+.card-city { font-size: 30px; color: #cbd6e8; }
+.card-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 62px; color: #f3f7fc; margin: -12px 0 -6px 0; }
+.card-at { font-size: 34px; color: #b7c4da; width: 40px; -unity-text-align: middle-center; }
+.card-goalie { font-size: 26px; color: #cbd6e8; }
 
 /* ---------------------------------------------------------------- screens */
 
@@ -182,7 +177,7 @@
 .logo-sub { font-size: 26px; color: #8a9bb4; margin-bottom: 44px; }
 .menu-status { font-size: 18px; color: #fbbf24; white-space: normal; margin-top: 28px; width: 400px; }
 
-.menu-button, .button, .segment, .arrow, .list-button {
+.menu-button, .menu-update, .button, .segment, .arrow, .list-button {
     -unity-font-definition: url("Oswald-Medium.ttf");
     background-color: rgba(0, 0, 0, 0); border-width: 0; color: #b4c2d6; margin: 0; padding: 0;
     transition-property: background-color, color; transition-duration: 0.1s;
@@ -192,6 +187,8 @@
     border-left-width: 5px; border-left-color: rgba(0, 0, 0, 0); border-radius: 4px;
 }
 .menu-button:hover, .menu-button:focus { color: #f5f8fc; background-color: #1c2a44; border-left-color: #e5484d; }
+.menu-update { position: absolute; left: 96px; bottom: 12px; height: 34px; padding: 0 20px; font-size: 20px; color: #8a9bb4; -unity-text-align: middle-left; border-radius: 4px; }
+.menu-update:hover, .menu-update:focus { color: #f5f8fc; background-color: #1c2a44; }
 
 .panel {
     width: 860px; max-height: 94%; padding: 32px 40px 32px 40px;
@@ -210,6 +207,14 @@
 
 .setting { flex-direction: row; align-items: center; height: 62px; flex-shrink: 0; }
 .setting-label { width: 250px; font-size: 24px; color: #b4c2d6; }
+.angle .dial { height: 62px; padding: 0 12px 0 0; }
+.angle .dial-label { width: 250px; color: #b4c2d6; flex-shrink: 0; }
+.settings .angle .dial-label { width: 280px; }
+.angle .dial-track { max-width: 420px; }
+.physics .angle .dial { height: 46px; }
+.physics .note { margin: 0 0 6px 0; }
+.physics .note.under { margin: -6px 0 12px 280px; }
+.game-settings .physics .note.under { margin-left: 292px; }
 .segments { flex-direction: row; background-color: #0f1829; border-radius: 8px; padding: 4px; }
 .segment { font-size: 22px; height: 44px; min-width: 104px; padding: 0 20px; border-radius: 6px; -unity-text-align: middle-center; color: #8a9bb4; }
 .segment:hover, .segment:focus { color: #f5f8fc; background-color: #1c2a44; }
@@ -242,6 +247,15 @@
 .league-note { font-size: 20px; color: #7ee2a8; white-space: normal; min-height: 30px; margin-top: 12px; flex-shrink: 0; }
 .league-note.trouble { color: #fbbf24; }
 .league-field { max-width: 620px; }
+.online .team-card { padding: 8px 16px 10px 16px; }
+.online .team-card .dim { display: none; }
+.online .versus { margin-bottom: 8px; }
+.online .setting { height: 56px; }
+.online-or { font-size: 22px; color: #b4c2d6; margin: 14px 0 12px 0; }
+.online-code { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 96px; letter-spacing: 14px; color: #f5f8fc; margin: 4px 0 10px 0; }
+.online-state { font-size: 24px; color: #fbbf24; }
+.online-state.good { color: #7ee2a8; }
+.hud-waiting { position: absolute; top: 150px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 30px; color: #f5f8fc; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-outline-width: 1px; -unity-text-outline-color: #0a1a3a; }
 .league-card { flex-direction: row; align-items: center; padding: 18px 22px; margin-bottom: 10px; background-color: #131e33; border-radius: 10px; }
 .league-words { flex-grow: 1; flex-shrink: 1; }
 .league-game { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 30px; color: #f5f8fc; margin-bottom: 4px; }
@@ -318,6 +332,40 @@
 .studio-names { width: 260px; align-items: center; }
 .studio-names .team-city { font-size: 18px; margin-top: 0; margin-bottom: -6px; }
 .studio-name { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 34px; color: #f5f8fc; }
+.studio-tools { flex-direction: row; flex-shrink: 0; }
+.studio.players .studio-tools { display: none; }
+.with-pad .studio { padding-bottom: 60px; }
+.with-pad .mixer { bottom: 138px; }
+.studio .dial { height: 42px; padding: 0 4px; margin: 0; }
+.with-pad .studio .dial:focus { background-color: #2a3b5c; }
+.with-pad .studio .dial:focus Label { color: #fbbf24; }
+.studio .looks-tile { width: 164px; height: 186px; }
+.studio .dial-label { width: 132px; font-size: 19px; -unity-font-definition: url("Oswald-Medium.ttf"); color: #b4c2d6; flex-shrink: 0; }
+.studio .dial-number { width: 72px; font-size: 19px; -unity-font-definition: url("Oswald-Medium.ttf"); }
+.mixer .dial { height: 34px; }
+.mixer .dial-label { width: 84px; }
+.mixer .dial-number { width: 40px; }
+.part.man { flex-direction: row; align-items: center; padding-right: 12px; }
+.man-number { width: 38px; font-size: 19px; color: #8a9bb4; }
+.man-name { flex-grow: 1; flex-shrink: 1; font-size: 20px; overflow: hidden; }
+.man-place { font-size: 17px; color: #8a9bb4; }
+.type-button { display: none; }
+.with-pad .type-button { display: flex; }
+.letter-board { position: absolute; left: 50%; bottom: 90px; width: 760px; translate: -50% 0; padding: 22px 26px 18px 26px; border-radius: 8px; background-color: #0a1428; }
+.letter-board.searching { left: 60px; bottom: 60px; translate: 0 0; }
+.letters-title { font-size: 21px; color: #9fb0c8; }
+.letters-row, .letters-foot, .letters-hints { flex-direction: row; }
+.letter-board .letter { height: 58px; flex-grow: 1; flex-basis: 0; margin: 0 3px 6px 3px; }
+.letter-board .wide { flex-grow: 2; font-size: 21px; }
+.letter-board .widest { flex-grow: 4; font-size: 21px; }
+.letters-hints { align-items: center; margin-top: 8px; justify-content: flex-end; }
+.letters { flex-direction: row; flex-wrap: wrap; margin-bottom: 10px; }
+.letters-now { font-size: 34px; height: 54px; color: #f5f8fc; -unity-font-definition: url("Oswald-Bold.ttf"); }
+.letter { width: 52px; height: 52px; margin: 0 6px 6px 0; padding: 0; border-width: 0; border-radius: 6px; font-size: 24px; background-color: #1c2a44; color: #e6edf6; -unity-text-align: middle-center; }
+.letter:hover { background-color: #2a3b5c; }
+.with-pad .letter:focus, .with-pad .tile:focus, .with-pad .layer:focus, .with-pad .tool:focus, .with-pad .scheme:focus { background-color: #fbbf24; color: #0b1220; }
+.with-pad .tile:focus .tile-name, .with-pad .layer:focus Label, .with-pad .scheme:focus Label { color: #0b1220; }
+.with-pad .canvas:focus { border-width: 4px; border-color: #fbbf24; }
 .studio-gap { flex-grow: 1; }
 .arrow.small { font-size: 26px; width: 46px; height: 46px; border-radius: 23px; }
 .segment.tab { min-width: 130px; }
@@ -433,9 +481,92 @@
 
 /* ---------------------------------------------------------------- with a gamepad: no pointer, so where you are has to be plain */
 
-.with-pad .menu-button:focus, .with-pad .button:focus, .with-pad .button.main:focus, .with-pad .segment:focus, .with-pad .segment.on:focus,
+.with-pad .menu-button:focus, .with-pad .menu-update:focus, .with-pad .button:focus, .with-pad .button.main:focus, .with-pad .segment:focus, .with-pad .segment.on:focus,
 .with-pad .arrow:focus, .with-pad .list-button:focus, .with-pad .small-button:focus, .with-pad .small-button.main:focus {
     background-color: #fbbf24; color: #0b1220;
 }
 .with-pad .menu-button:focus { border-left-color: #f5f8fc; }
-.with-pad .part:focus, .with-pad .swatch:focus { border-color: #fbbf24; }
+.with-pad .part:focus { border-left-color: #fbbf24; background-color: #fbbf24; color: #0b1220; }
+.with-pad .part:focus Label { color: #0b1220; }
+.with-pad .swatch:focus { border-color: #f5f8fc; scale: 1.25 1.25; }
+
+/* ---------------------------------------------------------------- how they move, frame by frame (Ui/MoveStudio.cs) */
+
+.shots.by-pad { padding-bottom: 50px; }
+.shots .looks-side { width: 640px; }
+.shots .looks-tab { font-size: 25px; }
+.shots-view { flex-grow: 1; background-size: cover; background-position: center; overflow: hidden; }
+.shots .shots-title { font-size: 48px; margin-top: 0; }
+.shots .shots-trouble { color: #ffb0a0; }
+.shots-views { position: absolute; right: 20px; top: 36px; flex-direction: column; align-items: stretch; }
+.shots .shots-views .button { margin: 0 0 6px 0; }
+.shots-views .button, .shots-row .button { min-width: 0; height: 46px; padding: 0 16px; margin: 0 8px 0 0; border-width: 0; border-radius: 0; font-size: 23px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.shots-views .button:hover, .shots-row .button:hover, .shots-views .button:focus, .shots-row .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.shots-row .button.on { background-color: rgba(183, 196, 218, 0.38); }
+.shots-picks { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; padding: 14px 20px 0 26px; }
+.shots-picks .button { min-width: 0; height: 40px; padding: 0 12px; margin: 0 6px 6px 0; border-width: 0; border-radius: 0; font-size: 21px; background-color: rgba(183, 196, 218, 0.12); color: #f3f7fc; }
+.shots-picks .button:hover, .shots-picks .button:focus { background-color: #f3f7fc; color: #0a1a3a; }
+.shots-picks .button.on { background-color: rgba(255, 194, 77, 0.85); color: #0a1a3a; }
+.shots-picks .shots-one { flex-grow: 1; }
+.shots-picks .button.unused { opacity: 0.45; }
+.shots-nodes { border-top-width: 1px; border-color: rgba(183, 196, 218, 0.16); margin-top: 6px; }
+.shots-nodes .button { height: 36px; font-size: 19px; padding: 0 10px; }
+.shots-how { margin-bottom: 10px; }
+.shots-aim { flex-direction: row; flex-wrap: wrap; flex-shrink: 0; padding: 12px 26px 0 26px; }
+.shots-net { width: 250px; height: 145px; background-color: rgba(10, 20, 40, 0.75); border-bottom-width: 3px; border-color: #b7c4da; overflow: hidden; }
+.shots-goal { position: absolute; left: 14.8%; right: 14.8%; bottom: 0; height: 81%; border-width: 4px; border-bottom-width: 0; border-color: #d8433f; }
+.shots-body { position: absolute; left: 39%; width: 22%; bottom: 0; height: 62%; background-color: rgba(183, 196, 218, 0.22); border-top-left-radius: 18px; border-top-right-radius: 18px; }
+.shots-body-head { position: absolute; left: 32%; width: 36%; top: -21px; height: 22px; border-radius: 10px; background-color: rgba(183, 196, 218, 0.22); }
+.shots-other { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 7px; background-color: rgba(243, 247, 252, 0.55); }
+.shots-other:hover { scale: 1.5 1.5; background-color: #f3f7fc; }
+.shots-other.unused { opacity: 0.35; }
+.shots-puck { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 10px; border-width: 3px; border-color: #ffffff; background-color: #ffc24d; }
+.shots-with { flex-grow: 1; flex-basis: 0; padding-left: 14px; }
+.shots-with .shots-row { margin-top: 6px; }
+.shots-with .shots-row .button { height: 38px; padding: 0 10px; font-size: 19px; }
+.shots-called { flex-grow: 1; flex-basis: 0; height: 38px; margin: 0 8px 0 0; font-size: 20px; }
+.shots-stop { width: 100%; height: 50px; margin: 8px 0 0 0; }
+.shots-stop .segment { min-width: 0; padding: 0 9px; font-size: 19px; }
+.shots-gizmo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.shots-set { flex-shrink: 0; padding: 8px 26px 10px 26px; }
+.shots-set .setting { height: 58px; margin: 0; }
+.shots-set .segments { background-color: rgba(183, 196, 218, 0.08); border-radius: 0; }
+.shots-set .segment { border-radius: 0; min-width: 130px; }
+.shots .looks-foot .button { padding: 0 14px; font-size: 22px; }
+.shots-note { font-size: 21px; color: #b7c4da; white-space: normal; }
+.shots Label.shots-note { margin-top: 14px; }
+.shots-film { flex-shrink: 0; height: 148px; padding: 14px 24px 0 24px; background-color: #0a1428; }
+.shots-row { flex-direction: row; align-items: center; }
+.shots-row .shots-play { width: 96px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.shots-row .shots-speed { font-size: 21px; }
+.shots-time { font-size: 23px; color: #cbd6e8; flex-grow: 1; -unity-text-align: middle-right; }
+.shots-track { height: 56px; margin: 12px 8px 0 8px; }
+.shots-marks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.shots-frame { position: absolute; width: 2px; height: 14px; top: 13px; margin-left: -1px; background-color: rgba(183, 196, 218, 0.35); }
+.shots-moment { position: absolute; width: 16px; height: 16px; top: 12px; margin-left: -8px; rotate: 45deg; background-color: #ffc24d; }
+.shots-gone { position: absolute; width: 2px; height: 40px; top: 0; margin-left: -1px; background-color: #f3f7fc; }
+.shots-gone-words { position: absolute; left: 8px; top: 27px; font-size: 19px; color: #b7c4da; }
+.shots-needle { position: absolute; width: 4px; height: 40px; top: 0; margin-left: -2px; background-color: #e5484d; }
+.shots-handle { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px; border-width: 3px; border-color: #ffffff; background-color: rgba(255, 194, 77, 0.55); }
+.shots-handle.elbow { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 12px; background-color: rgba(120, 200, 255, 0.45); }
+.shots-handle.joint { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background-color: rgba(200, 160, 255, 0.45); }
+.shots-handle.blade { background-color: rgba(140, 230, 160, 0.55); }
+.shots-handle:hover, .shots-handle.held { scale: 1.3 1.3; background-color: #ffc24d; }
+.shots-handle-name { position: absolute; left: 34px; top: 0; font-size: 20px; color: #ffffff; opacity: 0; -unity-text-outline-width: 0.5px; -unity-text-outline-color: #0a1020; }
+.shots-handle:hover .shots-handle-name, .shots-handle.held .shots-handle-name { opacity: 1; }
+
+/* The controls before a first game: only the few it takes. */
+.first-game { width: 900px; }
+.first-game .table { margin-top: 14px; }
+.first-game .row { height: 40px; }
+.first-game .cell.key { width: 390px; }
+.online-sides { flex-direction: row; margin-top: 10px; }
+.online-side { flex-grow: 1; flex-basis: 0; margin-right: 24px; }
+.online-side:last-child { margin-right: 0; }
+.online-side .league-card { padding: 8px 14px; margin-bottom: 8px; }
+.online-place { width: 52px; font-size: 28px; color: #f5f8fc; -unity-font-definition: url("Oswald-Bold.ttf"); }
+
+/* ---------------------------------------------------------------- how fast a watched game goes */
+
+.watch-bar { left: auto; right: 32px; bottom: 24px; height: 52px; padding: 0 6px 0 8px; }
+.watch-bar .segment { height: 40px; }

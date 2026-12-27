@@ -96,7 +96,7 @@
           "$ref": "#/$defs/Difficulty"
         },
         "controlledSide": {
-          "description": "The side a person controls; null for an AI-vs-AI game.",
+          "description": "The side a person controls; null for an AI-vs-AI game, and with people on both sides.",
           "anyOf": [
             {
               "$ref": "#/$defs/Side"
@@ -106,11 +106,18 @@
             }
           ]
         },
+        "people": {
+          "$ref": "#/$defs/People"
+        },
         "home": {
           "$ref": "#/$defs/TeamSetup"
         },
         "away": {
           "$ref": "#/$defs/TeamSetup"
+        },
+        "start": {
+          "$ref": "#/$defs/GameStart",
+          "description": "Take the game up from here. Without it, it starts with the opening faceoff."
         }
       }
     },
@@ -125,6 +132,128 @@
         "home",
         "away"
       ]
+    },
+    "Person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "name"
+      ],
+      "properties": {
+        "side": {
+          "$ref": "#/$defs/Side"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "position": {
+          "description": "The position he keeps all game, whichever line is on; left out if he switches between skaters.",
+          "enum": [
+            "LW",
+            "C",
+            "RW",
+            "LD",
+            "RD"
+          ]
+        }
+      }
+    },
+    "GameStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.",
+      "required": [
+        "period",
+        "clock",
+        "box",
+        "home",
+        "away",
+        "events"
+      ],
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds into the period."
+        },
+        "box": {
+          "$ref": "#/$defs/BoxScore",
+          "description": "The box score so far, without decisions, stars or a winning goal."
+        },
+        "home": {
+          "$ref": "#/$defs/SideStart"
+        },
+        "away": {
+          "$ref": "#/$defs/SideStart"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlayEvent"
+          },
+          "description": "What has happened so far."
+        }
+      }
+    },
+    "SideStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "penalties",
+        "out"
+      ],
+      "properties": {
+        "penalties": {
+          "type": "array",
+          "description": "Who is in the box, in the order they are served.",
+          "items": {
+            "$ref": "#/$defs/ServedPenalty"
+          }
+        },
+        "out": {
+          "type": "array",
+          "description": "Dressed players who are hurt and can't go on.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ServedPenalty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "minutes",
+        "left"
+      ],
+      "properties": {
+        "playerId": {
+          "type": "string"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "left": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Seconds left of it."
+        }
+      }
+    },
+    "People": {
+      "description": "Everyone playing, on either side. Left out when controlledSide says it all: nobody, or one person who switches between skaters.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Person"
+      }
     },
     "Difficulty": {
       "enum": [
@@ -220,6 +349,66 @@
             },
             "randomness": {
               "type": "number"
+            },
+            "contact": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "hitting": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How hard body checks land. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "skating": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "shotPower": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "bounce": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "glide": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 2,
+              "description": "How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "opponents": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "On top of the difficulty: how soon the computer's team against a person reacts and thinks. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "opponentGoalie": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "On top of the difficulty: how well the goalie of the computer's team against a person reads the play. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "teammates": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2,
+              "description": "How soon a person's computer teammates react and think, his goalie with them. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "aimHelp": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How much a person's shots and hits are steered at what he aims at: 0 is not at all. Left out, 1. The player's own setting; leagues don't send it."
             }
           }
         }
@@ -481,6 +670,11 @@
         "pos": {
           "$ref": "#/$defs/Position"
         },
+        "look": {
+          "type": "string",
+          "maxLength": 260,
+          "description": "What he looks like, if somebody chose it (match/core/Design/Look.cs reads it). Without it his looks follow from his id."
+        },
         "altPos": {
           "type": "array",
           "items": {
@@ -694,6 +888,9 @@
               "type": "null"
             }
           ]
+        },
+        "people": {
+          "$ref": "#/$defs/People"
         },
         "homeScore": {
           "type": "integer",

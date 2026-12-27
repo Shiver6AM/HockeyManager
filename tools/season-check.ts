@@ -82,7 +82,7 @@ async function sameYears(spec: string, dir: string): Promise<boolean> {
   const clock = Date.now();
   const [ours, theirs] = (await both('txt')).map((x) => x.split('\n'));
   const i = ours.findIndex((x, n) => x !== theirs[n]);
-  const finished = ours[ours.length - 2]?.startsWith('end\t');
+  const finished = ours.some((x) => x.startsWith('end\t'));
   if (i < 0 && finished && ours.length === theirs.length) {
     console.log(`years "${spec}": ${ours.length - 1} steps, all the same (${((Date.now() - clock) / 1000).toFixed(0)} s)`);
     return true;

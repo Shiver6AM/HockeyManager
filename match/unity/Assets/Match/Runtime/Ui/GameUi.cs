@@ -1,6 +1,7 @@
 #nullable enable
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.Sound;
+using HockeyGM.Season;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -31,7 +32,7 @@ namespace HockeyGM.Game
         public VisualElement Root { get; private set; } = null!;
 
         /// <summary>The interface on screen, opened at the main menu.</summary>
-        public static GameUi Attach(MatchApp app, LeagueAccount? account = null)
+        public static GameUi Attach(MatchApp app, LeagueAccount? account = null, SaveFolder? saves = null)
         {
             var go = new GameObject("Interface");
             go.SetActive(false);
@@ -41,7 +42,7 @@ namespace HockeyGM.Game
             var ui = go.AddComponent<GameUi>();
             ui._panel = doc.panelSettings;
             go.SetActive(true);
-            ui.Build(app, doc.rootVisualElement, account);
+            ui.Build(app, doc.rootVisualElement, account, saves);
             app.StartDemo();
             ui.Screens.Go(Screens.Page.Main);
             if (Site.Here is { Menu: false } site && site.LeagueId != "") ui.Screens.Go(Screens.Page.League); // opened from a league: straight to its game
@@ -51,25 +52,36 @@ namespace HockeyGM.Game
         }
 
         /// <summary>Make everything under <paramref name="root"/> (a test gives its own, without a panel).</summary>
-        public void Build(MatchApp app, VisualElement root, LeagueAccount? account = null)
+        public void Build(MatchApp app, VisualElement root, LeagueAccount? account = null, SaveFolder? saves = null)
         {
             Account = account ?? new LeagueAccount(null);
             _app = app;
             Root = root;
             root.styleSheets.Add(Resources.Load<StyleSheet>("UI/Match"));
+            root.styleSheets.Add(Resources.Load<StyleSheet>("UI/League"));
             root.AddToClassList("root");
             root.pickingMode = PickingMode.Ignore;
             Hud = new HudView(root);
-            Screens = new Screens(root, app, Teams.Load(), Account);
+            Screens = new Screens(root, app, Teams.Load(), Account, saves);
             Device.Changed += Redevice;
             Redevice();
         }
 
-        private void OnDestroy() => Device.Changed -= Redevice;
+        private void OnDestroy()
+        {
+            Device.Changed -= Redevice;
+            Ui.Pressed = null; // (its sounds are gone too)
+            Screens?.Quit();
+        }
 
         /// <summary>A gamepad was picked up, or put down for the mouse: everything on screen says so.</summary>
         private void Redevice()
         {
+            if (this == null)
+            {
+                Device.Changed -= Redevice; // (the editor's tests put it away without telling it)
+                return;
+            }
             Root.EnableInClassList("with-pad", Device.Pad);
             Hud.Redevice();
             Screens.Redevice();
@@ -79,7 +91,7 @@ namespace HockeyGM.Game
         {
             if (_app == null) return;
             var kb = Keyboard.current;
-            var pad = Gamepad.current;
+            var pad = Device.Current;
             Device.Tick();
             if (Device.Lost)
             {
@@ -89,17 +101,22 @@ namespace HockeyGM.Game
             var live = pad != null && Screens.PadIn(pad.rightStick.y.ReadValue(), Time.unscaledDeltaTime);
             if (kb?.escapeKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true) Screens.Escape();
             else if (live && pad!.buttonEast.wasPressedThisFrame) Screens.Escape();
-            else if (pad?.selectButton.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && Screens.Open is Screens.Page.None or Screens.Page.Controls)
+            else if (pad?.selectButton.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && !_app.Watching && Screens.Open is Screens.Page.None or Screens.Page.Controls)
             {
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
                 else Screens.Back();
             }
-            else if (kb?.hKey.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live)
+            else if (kb?.hKey.wasPressedThisFrame == true && _app.Current == MatchApp.Mode.Live && !_app.Watching)
             {
                 if (Screens.Open == Screens.Page.None) Screens.Go(Screens.Page.Controls);
                 else if (Screens.Open == Screens.Page.Controls) Screens.Back();
             }
-            if (_panel != null) _panel.match = Fit(Screen.width, Screen.height);
+            Screens.Shortcuts(pad, kb);
+            if (_panel != null)
+            {
+                _panel.match = Fit(Screen.width, Screen.height);
+                if (_panel.scale != Screens.Scale) _panel.scale = Screens.Scale;
+            }
             Tick(Time.unscaledDeltaTime);
         }
 
@@ -115,11 +132,15 @@ namespace HockeyGM.Game
             Account.Tick();
             if (_app.League != null && _app.Match is { IsOver: true } done && !ReferenceEquals(done, _kept))
             {
-                // A league's game is over: its result goes to disk at once, and then to the league.
+                // A league's game is over: its result goes to disk at once, and then to the league. (A solo league is on this disk.)
                 _kept = done;
-                Account.Keep(_app.League, ResultBuilder.Build(done));
-                _ = Account.Send();
-                _again = 0;
+                if (_app.League.Solo) Screens.Book(ResultBuilder.Build(done));
+                else
+                {
+                    Account.Keep(_app.League, ResultBuilder.Build(done));
+                    _ = Account.Send();
+                    _again = 0;
+                }
             }
             if (Account.Trouble && (_app.Current != MatchApp.Mode.Live || _app.Match is { IsOver: true }) && (_again += dt) > Resend)
             {

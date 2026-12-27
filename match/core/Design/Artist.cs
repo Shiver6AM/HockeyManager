@@ -131,7 +131,7 @@ namespace HockeyGM.Match.Design
             else if (Picture.Names(l.Shape))
             {
                 if (Parts.Pictures?.Invoke(l.Shape.Substring(Picture.Prefix.Length)) is Picture p)
-                    items.Add(new DrawItem { Path = Parts.Parsed("M0 0L100 0L100 100L0 100Z").Mapped(m), Fill = new Paint { Kind = "brush", Brush = p, To = m } });
+                    items.Add(new DrawItem { Path = Parts.Parsed("M0 0L100 0L100 100L0 100Z").Mapped(m), Shape = p.Shape.Mapped(m), Fill = new Paint { Kind = "brush", Brush = p, To = m } });
             }
             else
             {
@@ -152,7 +152,7 @@ namespace HockeyGM.Match.Design
         {
             var c = Colour(line.Color);
             return items.Where(i => i.Opacity >= 1 && line.Width > 0)
-                .Select(i => new DrawItem { Path = i.Path, Fill = i.Fill == null ? null : Paint.Plain(c), Line = c, Width = i.Width + 2 * line.Width, Butt = i.Butt }).ToList();
+                .Select(i => new DrawItem { Path = i.Shape ?? i.Path, Fill = i.Fill == null ? null : Paint.Plain(c), Line = c, Width = i.Width + 2 * line.Width, Butt = i.Butt }).ToList();
         }
 
         /// <summary>A whole logo, on its 100 x 100 sheet.</summary>

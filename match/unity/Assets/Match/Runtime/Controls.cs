@@ -63,7 +63,7 @@ namespace HockeyGM.Game
         {
             Device.Tick();
             if (!Device.Pad && Mouse.current != null) MouseStick(Mouse.current, camera); // once a frame: the delta is a frame's
-            _now = Device.Pad && Gamepad.current is { } pad ? Read(pad) : Read(camera);
+            _now = Device.Pad && Device.Current is { } pad ? Read(pad) : Read(camera);
             _latched |= _now.Acts & Presses;
             StickMode = _now.StickMode;
             ScreenStick = _now.StickMode ? _now.Stick : Vector2.zero;

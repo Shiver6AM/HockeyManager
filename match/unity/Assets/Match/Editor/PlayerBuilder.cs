@@ -82,7 +82,19 @@ namespace HockeyGM.Game.Editor
             Build(BuildTarget.WebGL, WebOutput);
         }
 
-        private static void Build(BuildTarget target, string output)
+        /// <summary>What other people made that's in the game goes out with their terms beside it.</summary>
+        private static void Licences(string beside)
+        {
+            var to = Directory.CreateDirectory(Path.Combine(beside, "Licences")).FullName;
+            foreach (var (from, pattern) in new[] { ("../art/scan", "LICENSE*"), ("../art/fonts", "LICENSE*"), ("Assets/Match/Resources/UI", "*LICENSE.txt") })
+                foreach (var f in Directory.GetFiles(from, pattern))
+                    File.Copy(f, Path.Combine(to, Path.GetFileNameWithoutExtension(f) + (from.EndsWith("fonts") ? "-fonts" : "") + ".txt"), true);
+        }
+
+        /// <summary>A build that also says how long the graphics card takes over a frame (for -smoke dir -levels). Not one to play or hand out.</summary>
+        public static void Measuring(string output) => Build(BuildTarget.StandaloneWindows64, output, BuildOptions.Development);
+
+        private static void Build(BuildTarget target, string output, BuildOptions options = BuildOptions.None)
         {
             MakeMaterials();
             MakePanel();
@@ -92,9 +104,10 @@ namespace HockeyGM.Game.Editor
                 foreach (var f in Directory.GetFiles(Fixtures.Dir, "*.setup.json"))
                     File.Copy(f, Path.Combine(Packed, Path.GetFileName(f)), true);
                 AssetDatabase.Refresh();
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SceneBuilder.ScenePath }, locationPathName = output, target = target });
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { SceneBuilder.ScenePath }, locationPathName = output, target = target, options = options });
                 Debug.Log($"Build {report.summary.result}: {report.summary.outputPath}, {report.summary.totalErrors} errors");
                 if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new Exception("The build failed");
+                if (target == BuildTarget.StandaloneWindows64) Licences(Path.GetDirectoryName(output)!);
             }
             finally
             {

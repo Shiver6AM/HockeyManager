@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HockeyGM.Match;
@@ -50,7 +51,7 @@ namespace HockeyGM.Game
             Directory.CreateDirectory(_dir);
             _app.RecordTo = _dir;
             yield return new WaitForSeconds(2);
-            yield return Click("League game");
+            yield return Click("Friends' leagues");
             Expect(_ui.Screens.Open == Screens.Page.League, "the league screen");
             yield return Picture("league-sign-in");
             _ui.Root.Q<TextField>("website").value = website;
@@ -103,7 +104,7 @@ namespace HockeyGM.Game
                 File.WriteAllText(Path.Combine(_dir, "result.txt"), $"stopped by an exception\n{_errors}");
                 Application.Quit(1);
             };
-            StartCoroutine(Argument("-league") is { } website ? League(website, Argument("-code") ?? "") : Check());
+            StartCoroutine(Array.IndexOf(Environment.GetCommandLineArgs(), "-levels") >= 0 ? Levels() : Argument("-league") is { } website ? League(website, Argument("-code") ?? "") : Check());
         }
 
         /// <summary>Skates back and forth and across, so the pictures show cuts and stops.</summary>
@@ -111,6 +112,8 @@ namespace HockeyGM.Game
         {
             // At a faceoff he pulls it back, going for it as the puck lands.
             if (_app.Match is { Phase: MatchPhase.Faceoff } m) return new PadState { Move = m.DrawStick(_app.You, DrawMove.Pull), Pass = m.Draw.Ticks + 1 >= m.Draw.LandTick };
+            // His goalie stays home with it.
+            if (_app.Match is { Puck: { Carrier: >= 0 } } on && on.Players[on.Puck.Carrier].IsGoalie) return default;
             var way = new[] { new Vec2(1, 0), new Vec2(0, 1), new Vec2(0, -1), new Vec2(-1, 0) };
             return new PadState { Move = way[(int)(Time.time / 0.9f) % way.Length] };
         }
@@ -163,6 +166,15 @@ namespace HockeyGM.Game
                 yield return new WaitForSecondsRealtime(0.15f);
                 yield break;
             }
+            // A screen that has only just opened isn't laid out yet: wait for the button to be somewhere, with nothing over it.
+            VisualElement? Under() => b.worldBound.width > 0 ? b.panel?.Pick(b.worldBound.center) : null;
+            bool Ready() => b.enabledInHierarchy && Under() is { } top && (top == b || b.Contains(top));
+            for (var t = 0f; t < 2 && !Ready(); t += Time.unscaledDeltaTime)
+            {
+                yield return null;
+                b = _ui.Root.Q<Button>(button) ?? b;
+            }
+            if (!Ready()) _errors += $"\"{button}\" can't be clicked: {(Under() is { } over ? $"{over.GetType().Name} {over.name} is over it" : "it isn't on the screen")}\n";
             var c = b.worldBound.center;
             var panel = _ui.Root.panel.visualTree.worldBound;
             var at = new Vector2(c.x / panel.width * Screen.width, (1 - c.y / panel.height) * Screen.height);
@@ -236,6 +248,46 @@ namespace HockeyGM.Game
             yield return Picture("pad-controls");
             yield return Tap(GamepadButton.East);
             Expect(_ui.Screens.Open == Screens.Page.Main && Focused == "Controls", $"B to go back to where it was (it's on {Focused})");
+            // The team editor: pick the logo's top layer up, move it, put it down, take it back, and leave.
+            yield return Choose("Design a team", GamepadButton.DpadUp);
+            var studio = _ui.Screens.Studio;
+            Expect(studio != null, "the team editor, by gamepad");
+            if (studio != null)
+            {
+                yield return Tap(GamepadButton.LeftShoulder);
+                yield return Tap(GamepadButton.LeftShoulder);
+                yield return Tap(GamepadButton.South);
+                Expect(studio.Holding, "a layer to be picked up");
+                var top = studio.Design.Logo[studio.Design.Logo.Count - 1];
+                var x = top.X;
+                InputSystem.QueueStateEvent(_pad, new GamepadState { leftStick = new Vector2(1, 0) });
+                yield return new WaitForSeconds(0.4f);
+                InputSystem.QueueStateEvent(_pad, new GamepadState());
+                yield return null;
+                yield return null;
+                Expect(top.X > x + 3, $"the stick to move it (from {x} to {top.X})");
+                yield return Picture("pad-design");
+                yield return Tap(GamepadButton.East);
+                Expect(!studio.Holding && _ui.Screens.Studio == studio, "B to put it down first");
+                yield return Tap(GamepadButton.West);
+                Expect(Math.Abs(studio.Design.Logo[studio.Design.Logo.Count - 1].X - x) < 0.01, "X to undo it");
+                yield return Tap(GamepadButton.East);
+                Expect(_ui.Screens.Open == Screens.Page.Main, "B to leave the team editor");
+            }
+            // The animation studio: looked at and stepped through, never changed, as what's done there is kept.
+            yield return Choose("Animation studio");
+            var shots = _ui.Screens.MoveStudio;
+            Expect(shots != null, "the animation studio, by gamepad");
+            if (shots != null)
+            {
+                yield return new WaitForSeconds(0.3f);
+                var at = shots.Desk.At;
+                yield return Tap(GamepadButton.RightShoulder);
+                Expect(shots.Desk.At > at, "the bumper to go on a frame");
+                yield return Picture("pad-shots");
+                yield return Tap(GamepadButton.East);
+                Expect(_ui.Screens.Open == Screens.Page.Main, "B to leave the animation studio");
+            }
             yield return Choose("Play a game", GamepadButton.DpadUp);
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup, by gamepad");
             for (var n = 0; n < 8 && !Focused.EndsWith(" min"); n++) yield return Tap(GamepadButton.DpadUp);
@@ -283,6 +335,57 @@ namespace HockeyGM.Game
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the gamepad's game");
         }
 
+        /// <summary>A league of one's own: made, a team taken over, looked round, moved on, and thrown away again.</summary>
+        private IEnumerator Manage()
+        {
+            IEnumerator Until(Func<bool> done, string what, float most = 60)
+            {
+                for (var t = 0f; t < most && !done(); t += Time.unscaledDeltaTime) yield return null;
+                Expect(done(), what);
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            Gm.LeagueView? Season() => _ui.Screens.Season;
+            yield return Click("Leagues");
+            Expect(_ui.Screens.Open == Screens.Page.Leagues, "the leagues");
+            yield return Click("New league");
+            yield return Click("Make the league");
+            yield return Until(() => _ui.Root.Q<Button>("pick HAL") != null, "a choice of team in the new league");
+            yield return Picture("gm-choose");
+            yield return Click("pick HAL");
+            yield return Until(() => _ui.Root.Q<Button>("Manage this team") != null, "the team's page");
+            yield return Click("Manage this team");
+            yield return Until(() => Season()?.Overview?.MyTeam != null && Season()!.Page is Gm.HomeScreen, "the home page of a team of one's own");
+            yield return Picture("gm-home");
+            yield return Click("Sim 1 day");
+            yield return Until(() => Season()!.Overview!.Day > 0 && Season()!.League.Progress is not { Running: true }, "a day to be played");
+            yield return Click("My team");
+            yield return Until(() => _ui.Root.Q<Button>("Contracts") != null, "the team's players");
+            var size = Prefs.TextSize;
+            for (var i = 0; i < Prefs.TextNames.Length; i++)
+            {
+                Prefs.TextSize = i;
+                yield return Picture($"gm-team-{i}");
+            }
+            Prefs.TextSize = size;
+            yield return new WaitForSecondsRealtime(0.4f); // (the tables fit themselves to it)
+            var best = _ui.Root.Query<Button>(className: "opens").ToList().FirstOrDefault(b => b.ClassListContains("first"));
+            Expect(best != null, "a player to press");
+            if (best != null) yield return Click(best.name);
+            yield return Until(() => Season()!.Page is Gm.PlayerScreen && _ui.Root.Q<Button>("player after") != null, "the player's page");
+            yield return Picture("gm-player");
+            _ui.Screens.Escape();
+            yield return Click("Leave league");
+            Expect(_ui.Screens.Open == Screens.Page.Leagues, "the leagues again");
+            string Named(string start) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name.StartsWith(start, StringComparison.Ordinal))?.name ?? start;
+            yield return Until(() => Named("open ") != "open ", "the league to be kept");
+            yield return Picture("gm-leagues");
+            yield return Click(Named("ask to delete "));
+            yield return Click(Named("delete "));
+            yield return Until(() => Named("open ") == "open ", "the league to be gone");
+            yield return Click("Back");
+            Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the leagues");
+        }
+
         private bool Mine() => _app.Match is { Phase: MatchPhase.Play } m && _app.Controlled >= 0 && m.Puck.Carrier == _app.Controlled;
 
         private void Expect(bool ok, string what)
@@ -322,7 +425,7 @@ namespace HockeyGM.Game
             var l = studio.Design.Logo[0];
             Expect(l.X == 50 && Math.Abs(l.Y - 62) < 1.5, $"the shield to move down the middle (it's at {l.X}, {l.Y})");
             l.Bend = 70;
-            yield return Click("Fade");
+            yield return Click("Fill Fade");
             yield return Click("Shape");
             yield return Click("Wolf head");
             yield return Click("Letters");
@@ -367,15 +470,68 @@ namespace HockeyGM.Game
             yield return Picture("design-mixer");
             // Drag a slider and look for the longest frame: painting must not hold the editor up.
             yield return Click("Jersey stripes");
-            yield return Drag(_ui.Root.Q<Slider>(), new Vector2(0.1f, 0.5f), new Vector2(0.6f, 0.5f));
+            yield return Drag(_ui.Root.Q(className: "studio").Q<Dial>().Q(className: "dial-track"), new Vector2(0.1f, 0.5f), new Vector2(0.6f, 0.5f));
             for (var t = 0f; t < 1.2f; t += Time.unscaledDeltaTime)
             {
                 yield return null;
                 _slowest = Mathf.Max(_slowest, Time.unscaledDeltaTime * 1000);
             }
+            // And one of the men who wear it.
+            yield return Click("Players");
+            var man = _ui.Root.Query<Button>(className: "man").ToList();
+            Expect(man.Count > 15, "the team's players in the editor");
+            if (man.Count > 1) yield return Click(man[1].name);
+            var looks = _ui.Root.Q<LookEditor>();
+            Expect(looks != null, "a player's looks");
+            var chosen = "";
+            if (looks != null)
+            {
+                foreach (LookEditor.Tab tab in Enum.GetValues(typeof(LookEditor.Tab)))
+                {
+                    looks.Show(tab);
+                    yield return new WaitForSeconds(1.2f); // (the small pictures are taken one at a time)
+                    yield return Picture("design-looks-" + tab.ToString().ToLowerInvariant());
+                }
+                yield return Click("Randomize");
+                chosen = looks.Look.Write();
+                yield return Picture("design-looks-random");
+            }
+            var team = studio.Team.Abbr; // (it opens on the team he plays as)
             yield return Click("Done");
+            Expect(Teams.Load().All.Single(t => t.Abbr == team).Players.Any(p => p.Look == chosen), "the look to be kept");
             Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu after the team editor");
-            Expect(Designs.Saved("REG")?.Logo.Count == 3, "the design to be kept");
+            Expect(Designs.Saved(team)?.Logo.Count == 3, "the design to be kept");
+        }
+
+        /// <summary>How fast a game is drawn at each graphics level, and what it looks like: -smoke dir -levels. Under a minute.</summary>
+        private IEnumerator Levels()
+        {
+            Directory.CreateDirectory(_dir);
+            yield return new WaitForSeconds(4);
+            _app.Hands = Hands;
+            _ui.Screens.Play(practice: false);
+            for (var t = 0f; t < 12 && _app.Opening; t += Time.deltaTime) yield return null;
+            var said = $"{SystemInfo.graphicsDeviceName}, {Screen.width} by {Screen.height}\n";
+            // (In short turns, in no order: a card with less to do slows its own clock, and its times are longer for it.)
+            var (frames, card, timings) = (new int[3], new List<double>[] { new List<double>(), new List<double>(), new List<double>() }, new FrameTiming[1]);
+            var (dice, spent) = (new System.Random(3), new float[3]);
+            for (var n = 0; n < 93; n++)
+            {
+                var level = n < 3 ? n : dice.Next(3);
+                Quality.Told = level;
+                Quality.Apply();
+                for (var k = 0; k < 8; k++) yield return null;
+                for (var t = 0f; t < 0.25f; t += Time.unscaledDeltaTime, spent[level] += Time.unscaledDeltaTime, frames[level]++)
+                {
+                    FrameTimingManager.CaptureFrameTimings();
+                    if (FrameTimingManager.GetLatestTimings(1, timings) > 0 && timings[0].gpuFrameTime > 0) card[level].Add(timings[0].gpuFrameTime);
+                    yield return null;
+                }
+                if (n < 3) yield return Picture("level-" + Quality.Names[level].ToLowerInvariant());
+            }
+            for (var i = 0; i < 3; i++) said += $"{Quality.Names[i]}: {frames[i] / spent[i]:0} frames a second{(card[i].Count > 0 ? $", {card[i].OrderBy(x => x).ElementAt(card[i].Count / 2):0.00} ms on the graphics card" : "")}\n"; // (that only in a development build)
+            File.WriteAllText(Path.Combine(_dir, "result.txt"), said + $"errors: {(_errors == "" ? "none" : _errors)}\n");
+            Application.Quit();
         }
 
         private IEnumerator Check()
@@ -393,6 +549,7 @@ namespace HockeyGM.Game
                 Expect(_ui.Screens.Open == Screens.Page.Main, "the main menu");
             }
             yield return ByGamepad();
+            yield return Manage();
             yield return Design();
             yield return Click("Play a game");
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup");

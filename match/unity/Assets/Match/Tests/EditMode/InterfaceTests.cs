@@ -91,7 +91,7 @@ namespace HockeyGM.Game.Tests
                 {
                     goals++;
                     var last = m.GoalEvents[m.GoalEvents.Count - 1];
-                    StringAssert.Contains("GOAL", _ui.Hud.Banner);
+                    StringAssert.Contains("goal", _ui.Hud.Banner);
                     StringAssert.Contains(HudView.Name(m, last.Scorer), _ui.Hud.Banner);
                 }
                 else if (m.PenaltyEvents.Count == p + 1)
@@ -105,7 +105,7 @@ namespace HockeyGM.Game.Tests
             Assert.That(whistles, Is.GreaterThan(0));
             Assert.That(goals, Is.EqualTo(m.GoalEvents.Count));
             Assert.That(Words("bug-score"), Is.EqualTo($"{m.Away.Score}\n{m.Home.Score}"));
-            StringAssert.Contains("FINAL", _ui.Hud.Clock);
+            StringAssert.Contains("Final", _ui.Hud.Clock);
             for (var t = 0; t < 10 && _ui.Screens.Open != Screens.Page.Final; t++) _ui.Tick(1);
             Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Final), "the final box score opens by itself");
             Assert.That(_ui.Root.Query<VisualElement>(className: "star").ToList().Count, Is.EqualTo(3));
@@ -203,6 +203,49 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        [Test]
+        public void PicturesGoOnLogosAndJerseysToo()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs with logos");
+            try
+            {
+                Directory.CreateDirectory(_dir);
+                var wide = new HockeyGM.Match.Design.Raster(400, 100);
+                for (var i = 0; i < wide.Pixels.Length; i += 4) (wide.Pixels[i], wide.Pixels[i + 3]) = (255, 255);
+                var file = Path.Combine(_dir, "wide.png");
+                File.WriteAllBytes(file, Pictures.Encode(wide));
+                var root = new VisualElement();
+                var studio = new Studio(root, Teams.Load(), "REG", null, () => { });
+                string Said() => string.Join("\n", root.Query<Label>().ToList().Select(l => l.text));
+                void Bring(string where)
+                {
+                    Assert.That(root.Q<Button>("Picture"), Is.Not.Null, where);
+                    studio.Import(file);
+                    StringAssert.Contains($"wide is on the {where}.", Said());
+                }
+                studio.Show(Studio.Tab.Logo);
+                Bring("logo");
+                studio.Show(Studio.Tab.Alternate);
+                Bring("second logo");
+                studio.Show(Studio.Tab.Away);
+                studio.Show(Studio.Part.Art);
+                Bring("jersey's front");
+                typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(root.Q<Button>("Sleeves").clickable, new object[] { null });
+                Bring("sleeves");
+                studio.Close();
+                var d = Designs.Saved("REG")!;
+                bool IsIt(HockeyGM.Match.Contract.DesignLayer l) => HockeyGM.Match.Design.Picture.Names(l.Shape);
+                var logo = d.Logo.Single(IsIt);
+                Assert.That((logo.W, logo.H), Is.EqualTo((94.0, 23.5)), "as big as the sheet has room for, and its own shape");
+                Assert.That(d.Alt!.Count(IsIt), Is.EqualTo(2), "a second logo starts as a copy of the first");
+                Assert.That(d.Away.Jersey.Art!.Where(IsIt).Select(l => l.On ?? "front"), Is.EquivalentTo(new[] { "front", "sleeves" }));
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
         /// <summary>Every prompt is for the device in use, whatever is on screen when it changes hands.</summary>
         [Test]
         public void PromptsFollowTheDeviceInUse()
@@ -267,6 +310,117 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>How much sticks, arms and legs do to each other is a slider, and the next game you start plays by it.</summary>
+        [Test]
+        public void ContactIsASliderThatTheNextGameTakes()
+        {
+            var was = _app.Contact;
+            try
+            {
+                _app.Contact = 0.5f;
+                _ui.Screens.Go(Screens.Page.Settings);
+                var slider = _ui.Root.Query<Dial>().ToList().Single(d => d.name == "Stick, arm and leg contact");
+                Assert.That(slider.Value, Is.EqualTo(50));
+                _app.StartLive(practice: false);
+                Assert.That(_app.Match.Contact, Is.EqualTo(0.5).Within(1e-6));
+                _app.Contact = 9;
+                Assert.That(_app.Contact, Is.EqualTo(2), "200% is the most");
+                Assert.That(_app.Match.Contact, Is.EqualTo(0.5).Within(1e-6), "the game under way, and its recording, keep what they started with");
+            }
+            finally { _app.Contact = was; }
+        }
+
+        /// <summary>So are how hard hits land and the rest of the physics: in games you set up and your own leagues', never a friends' league's.</summary>
+        [Test]
+        public void PhysicsAreSlidersForYourOwnGames()
+        {
+            var hits = _app.Tunings.Single(t => t.Name == "Hitting power");
+            try
+            {
+                _ui.Screens.Go(Screens.Page.Settings);
+                foreach (var t in _app.Tunings) Assert.That(_ui.Root.Query<Dial>().ToList().Single(d => d.name == t.Name).Value, Is.EqualTo(100), t.Name);
+                _app.Tune(hits, 1.6f);
+                _app.StartLive(practice: false);
+                Assert.That(_app.Match.Hitting, Is.EqualTo(1.6).Within(1e-6));
+                Assert.That(_app.Match.Setup.Rules.Sliders.Skating, Is.Null, "what's normal is left out");
+                foreach (var solo in new[] { true, false })
+                {
+                    _app.StartLeague(HockeyGM.Match.Contract.ContractJson.ReadSetup(Fixtures.Setup("game-243")), new LeagueGame { Solo = solo });
+                    Assert.That(_app.Match.Hitting, Is.EqualTo(solo ? 1.6 : 1).Within(1e-6));
+                }
+                _app.Tune(hits, 9);
+                Assert.That(_app.Tuned(hits), Is.EqualTo(2));
+            }
+            finally { _app.Tune(hits, 1); }
+        }
+
+        /// <summary>The first game starts with the few controls it takes, once: whichever way he goes on, he isn't asked again.</summary>
+        [Test]
+        public void TheFirstGameStartsWithTheControls([Values] bool pad)
+        {
+            void Press(string name) => typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(_ui.Root.Query<Button>().ToList().Single(b => b.name == name).clickable, new object[] { null });
+            try
+            {
+                Device.Use(pad: pad);
+                Prefs.Fresh = true;
+                _ui.Screens.Go(Screens.Page.Matchup);
+                Press("Drop the puck");
+                Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.First));
+                Assert.That(_app.Current, Is.Not.EqualTo(MatchApp.Mode.Live), "nothing has started");
+                var rows = _ui.Root.Q(className: "first-game").Query(className: "row").ToList();
+                Assert.That(rows.Count, Is.InRange(6, 8), string.Join(", ", rows.Select(r => r.Q<Label>().text)));
+                Press("Play");
+                Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.None));
+                Assert.That(_app.Current, Is.EqualTo(MatchApp.Mode.Live));
+                Assert.That(Prefs.ShownGame, "and that's the last of it");
+            }
+            finally
+            {
+                Prefs.Fresh = false;
+                Device.Use(pad: false);
+            }
+        }
+
+        /// <summary>A graphics card built into the processor starts on Low, a small one on Medium, any other on High.</summary>
+        [TestCase("Intel(R) Iris(R) Xe Graphics", 8000, 0)]
+        [TestCase("AMD Radeon(TM) Graphics", 4000, 0)]
+        [TestCase("AMD Radeon 780M Graphics", 8000, 0)]
+        [TestCase("NVIDIA GeForce GTX 1650", 3900, 1)]
+        [TestCase("NVIDIA GeForce MX150", 2000, 0)]
+        [TestCase("Intel(R) Arc(TM) A770 Graphics", 16000, 2)]
+        [TestCase("AMD Radeon RX 6700 XT", 12000, 2)]
+        [TestCase("NVIDIA GeForce RTX 4070", 12000, 2)]
+        public void GraphicsStartAtWhatTheCardCanDo(string card, int memory, int level) => Assert.That(Quality.Guess(card, memory), Is.EqualTo(level));
+
+        /// <summary>The camera's angle is set on a slider under the view it belongs to. Straight down has none.</summary>
+        [Test]
+        public void TheCameraAngleIsASliderForEachView()
+        {
+            Dial Slider() => _ui.Root.Query<Dial>().ToList().SingleOrDefault(d => d.name == "Camera angle");
+            void Choose(string view)
+            {
+                var b = _ui.Root.Query<Button>().ToList().First(x => x.text == view);
+                typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null });
+            }
+            var (view, tilt) = (_app.View, 0f);
+            _app.View = GameView.Overhead;
+            tilt = _app.Tilt;
+            _ui.Screens.Go(Screens.Page.Settings);
+            Assert.That(Slider().Value, Is.EqualTo(Mathf.Round(tilt)));
+            _app.Tilt = 54;
+            Choose("Broadcast");
+            Assert.That(_app.View, Is.EqualTo(GameView.Broadcast));
+            Assert.That(Slider().Value, Is.EqualTo(Mathf.Round(_app.Tilt)));
+            Assert.That(_app.Tilt, Is.LessThan(54));
+            Choose("Top-down");
+            Assert.That(Slider(), Is.Null);
+            Choose("Overhead");
+            Assert.That(Slider().Value, Is.EqualTo(54), "it kept its own");
+            _app.Tilt = tilt;
+            _app.View = view;
+        }
+
         /// <summary>Your draw: the panel names what each key does in this view, the ring closes as the puck falls, and you're told why you won or lost.</summary>
         [Test]
         public void YourFaceoffIsTimedAndExplained()
@@ -279,11 +433,11 @@ namespace HockeyGM.Game.Tests
             var seen = new System.Collections.Generic.HashSet<string>();
             _app.StepLive(m, new PadState());
             _ui.Hud.Update(_app, 1 / 60f);
-            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("PICK YOUR DRAW"));
-            CollectionAssert.AreEquivalent(new[] { "PULL BACK", "TIE UP", "SWEEP", "SWEEP" }, Words("draw-name").Split('\n'));
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo("Pick your draw"));
+            CollectionAssert.AreEquivalent(new[] { "Pull back", "Tie up", "Sweep", "Sweep" }, Words("draw-name").Split('\n'));
             // From above, you attack up the screen: W goes at him and S pulls it back.
-            Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("TIE UP"));
-            Assert.That(Words("draw-name").Split('\n')[2], Is.EqualTo("PULL BACK"));
+            Assert.That(Words("draw-name").Split('\n')[0], Is.EqualTo("Tie up"));
+            Assert.That(Words("draw-name").Split('\n')[2], Is.EqualTo("Pull back"));
             while (m.Phase == MatchPhase.Faceoff)
             {
                 _app.StepLive(m, Pad());
@@ -295,11 +449,11 @@ namespace HockeyGM.Game.Tests
                 var to = view.Linesman.Figure.Root.position - Coords.ToUnity(m.FaceoffSpot);
                 Assert.That(to.magnitude, Is.LessThan(1.2f), "the linesman is at the dot");
             }
-            CollectionAssert.IsSupersetOf(seen, new[] { "WAIT FOR IT", "GO AS IT LANDS" });
+            CollectionAssert.IsSupersetOf(seen, new[] { "Wait for it", "Go as it lands" });
             Assert.That(wide, Is.GreaterThan(3));
             Assert.That(small, Is.LessThan(0.6f));
             _ui.Hud.Update(_app, 1 / 60f);
-            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo(m.Draw.Winner == Side.Home ? "WON THE DRAW" : "LOST THE DRAW"));
+            Assert.That(_ui.Hud.DrawTitle, Is.EqualTo(m.Draw.Winner == Side.Home ? "Won the draw" : "Lost the draw"));
             StringAssert.StartsWith("0.10 s late", _ui.Hud.DrawNote);
             StringAssert.Contains("tie-up", _ui.Hud.DrawNote);
             for (var t = 0; t < 180 && m.Phase == MatchPhase.Play; t++)
@@ -334,7 +488,7 @@ namespace HockeyGM.Game.Tests
                     typeof(Studio).GetMethod("DrawSide", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(studio, null);
                     return bench.One;
                 }
-                Slider Find(string label) => root.Query<Label>(className: "slide-label").ToList().Where(x => x.text == label).Select(x => x.parent.Q<Slider>()).FirstOrDefault();
+                Dial Find(string label) => root.Query<Dial>().ToList().FirstOrDefault(x => x.name == label);
                 var text = Make("text", 60, 20);
                 Assert.That(Find("Size"), Is.Not.Null, "letters have a size");
                 Assert.That(Find("Bend"), Is.Not.Null);
@@ -350,6 +504,129 @@ namespace HockeyGM.Game.Tests
                 Call("Resize", text, size * 2);
                 Assert.That((double)Call("LetterSize", text), Is.EqualTo(size * 2).Within(0.1));
                 Assert.That(text.W / text.H, Is.EqualTo(ratio).Within(0.02), "the same shape, bigger");
+            }
+            finally
+            {
+                Designs.Folder = null;
+            }
+        }
+
+        /// <summary>A layer in a gamepad's hands: one stick moves it, the other turns it or sizes it round its middle.</summary>
+        [Test]
+        public void ALayerIsMovedTurnedAndSizedWithTheSticks()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs by pad");
+            try
+            {
+                var root = new VisualElement();
+                var studio = new Studio(root, Teams.Load(), "REG", null, () => { });
+                studio.Show(Studio.Tab.Logo);
+                Device.Use(pad: true);
+                var bench = (HockeyGM.Match.Design.LayerBench)typeof(Studio).GetField("_bench", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(studio);
+                var canvas = root.Q<LayerCanvas>();
+                var top = bench.Shown.Last();
+                Assert.That(studio.Holding, Is.False);
+                canvas.Hold(true);
+                Assert.That((studio.Holding, bench.One), Is.EqualTo((true, top)), "with nothing picked it takes the top one");
+                var (x, y, w, h, r) = (top.X, top.Y, top.W, top.H, top.R ?? 0);
+                for (var i = 0; i < 30; i++) canvas.Steer(new Vector2(1, 0.02f), Vector2.zero, 1 / 60f);
+                Assert.That(top.X, Is.GreaterThan(x + 20));
+                Assert.That(top.Y, Is.EqualTo(y).Within(2));
+                Assert.That((top.W, top.R ?? 0), Is.EqualTo((w, r)));
+                for (var i = 0; i < 30; i++) canvas.Steer(Vector2.zero, new Vector2(1, 0.3f), 1 / 60f);
+                Assert.That((top.R ?? 0) - r, Is.EqualTo(60).Within(2));
+                Assert.That(top.W, Is.EqualTo(w), "a thumb that isn't quite straight only turns it");
+                (x, y) = (top.X, top.Y);
+                for (var i = 0; i < 30; i++) canvas.Steer(Vector2.zero, new Vector2(0, 1), 1 / 60f);
+                Assert.That(top.W, Is.GreaterThan(w * 1.4));
+                Assert.That(top.W / top.H, Is.EqualTo(w / h).Within(0.02));
+                Assert.That(new Vector2((float)(top.X - x), (float)(top.Y - y)).magnitude, Is.LessThan(0.7f), "round its middle");
+                Assert.That(studio.Escape(), "back lets go of it first");
+                Assert.That(studio.Holding, Is.False);
+                Assert.That(studio.Escape(), Is.False, "and then leaves");
+            }
+            finally
+            {
+                Designs.Folder = null;
+                Device.Use(pad: false);
+            }
+        }
+
+        /// <summary>Writing without a keyboard: the letters go into the field, a capital first, and it can be undone.</summary>
+        [Test]
+        public void NamesAreWrittenWithABoardOfLetters()
+        {
+            var screen = new VisualElement();
+            screen.AddToClassList("screen");
+            var field = new TextField { maxLength = 6 };
+            var changes = 0;
+            field.RegisterValueChangedCallback(_ => changes++);
+            screen.Add(field);
+            var done = 0;
+            var board = LetterBoard.Over(screen, field, "Name", () => done++);
+            Assert.That(LetterBoard.Open, Is.SameAs(board));
+            void Tap(string name)
+            {
+                var b = board.Q<Button>(name);
+                Assert.That(b, Is.Not.Null, name);
+                typeof(Clickable).GetMethod("SimulateSingleClick", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null, 0 });
+            }
+            foreach (var k in new[] { "key B", "key O", "Space", "key J", "key 9", "key A", "key A" }) Tap(k);
+            Assert.That(field.value, Is.EqualTo("Bo J9a"), "capitals to begin a word, and no more than it holds");
+            Tap("Delete");
+            Assert.That(field.value, Is.EqualTo("Bo J9"));
+            Tap("OK");
+            Assert.That((LetterBoard.Open, done), Is.EqualTo(((LetterBoard)null, 1)));
+        }
+
+        /// <summary>What a team's players look like is chosen in the team editor, kept, and seen in a game.</summary>
+        [Test]
+        public void ALookIsChosenKeptAndWorn()
+        {
+            Designs.Folder = Path.Combine(_dir, "designs with looks");
+            try
+            {
+                var teams = Teams.Load();
+                var root = new VisualElement();
+                var studio = new Studio(root, teams, "REG", null, () => { });
+                studio.Show(Studio.Tab.Players);
+                var team = teams.All[teams.IndexOf("REG")];
+                Assert.That(root.Query<Button>(className: "man").ToList().Count, Is.EqualTo(team.Players.Count));
+                var editor = root.Q<LookEditor>();
+                var before = editor.Look.Write();
+                foreach (LookEditor.Tab tab in System.Enum.GetValues(typeof(LookEditor.Tab))) editor.Show(tab);
+                editor.Randomize();
+                var look = editor.Look.Write();
+                Assert.That(look, Is.Not.EqualTo(before));
+                editor.Undo();
+                Assert.That(editor.Look.Write(), Is.EqualTo(before));
+                // On the stick's tab only the stick is changed, and on the others only he is.
+                string Him() => editor.Look.Write().Split(';')[0];
+                var him = Him();
+                editor.Show(LookEditor.Tab.Stick);
+                editor.Randomize();
+                Assert.That((Him(), editor.Look.Write().Contains(";")), Is.EqualTo((him, true)));
+                var stick = editor.Look.Write().Split(';')[1];
+                editor.Show(LookEditor.Tab.Face);
+                editor.Randomize();
+                Assert.That((Him() == him, editor.Look.Write().Split(';')[1]), Is.EqualTo((false, stick)));
+                look = editor.Look.Write();
+                studio.Close();
+                var changed = team.Players.Single(p => p.Look != null);
+                Assert.That(changed.Look, Is.EqualTo(look));
+                var game = teams.Exhibition(teams.IndexOf("REG"), (teams.IndexOf("REG") + 1) % teams.All.Count);
+                Assert.That(HockeyGM.Match.Design.Look.Of(game.Home.Players.Single(p => p.Id == changed.Id)).Write(), Is.EqualTo(look), "in a game");
+                Assert.That(Teams.Load().All.Single(t => t.Abbr == "REG").Players.Single(p => p.Look != null).Look, Is.EqualTo(look), "and the next time");
+                // His own again is no choice at all.
+                studio = new Studio(root = new VisualElement(), teams, "REG", null, () => { });
+                studio.Show(Studio.Tab.Players);
+                editor = root.Q<LookEditor>();
+                editor.Reset();
+                Assert.That(editor.Look.Write(), Does.EndWith(";" + stick), "the stick is chosen for itself");
+                editor.Show(LookEditor.Tab.Stick);
+                editor.Reset();
+                studio.Close();
+                Assert.That(team.Players.All(p => p.Look == null));
             }
             finally
             {

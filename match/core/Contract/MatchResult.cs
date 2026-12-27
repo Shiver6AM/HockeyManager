@@ -14,6 +14,9 @@ namespace HockeyGM.Match.Contract
         public Producer Producer { get; set; } = new Producer();
         public string Difficulty { get; set; } = "pro";
         public string? ControlledSide { get; set; }
+        /// <summary>Everyone playing, on either side; null when <see cref="ControlledSide"/> says it all (nobody, or one person who switches).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<Person>? People { get; set; }
         public int HomeScore { get; set; }
         public int AwayScore { get; set; }
         public bool Overtime { get; set; }

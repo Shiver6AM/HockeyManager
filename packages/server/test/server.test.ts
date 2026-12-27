@@ -398,7 +398,8 @@ describe('multiplayer league flow', () => {
     expect(ov.season).toBe(before + 1);
     expect(ov.phase).toBe('regular-season');
     const hal = await bob.data.team({ leagueId, teamId: 'HAL' });
-    expect(hal.players.filter((p) => !p.farm).length).toBeLessThanOrEqual(24);
+    // Men cut at camp who need waivers are still on them on opening night: they're off the active roster.
+    expect(hal.players.filter((p) => !p.farm && !p.onWaivers).length).toBeLessThanOrEqual(24);
     expect(hal.players.length).toBeLessThanOrEqual(hal.contractMax);
     // Career pages carry last season.
     const vet = hal.players.find((p) => p.age >= 25)!;
@@ -412,7 +413,8 @@ describe('multiplayer league flow', () => {
     const fa = await bob.offseason.freeAgents({ leagueId });
     expect(fa.canSign).toBe(true);
     if (fa.rosterCount! >= fa.rosterMax) return; // (random leagues: HAL may be full)
-    const p = fa.players.find((x) => x.deal!.estimate[x.deal!.ask.years - 1].salary * 1.3 <= fa.capRoom!)!;
+    const p = fa.players.find((x) => x.deal!.estimate[x.deal!.ask.years - 1].salary * 1.3 <= fa.capRoom!);
+    if (!p) return; // (nor may it have the cap room for anybody)
     const lowball = await bob.offseason.negotiateFreeAgent({ leagueId, playerId: p.id, salary: 775_000, years: 1 });
     expect(['reject', 'counter', 'accept']).toContain(lowball.result);
     if (lowball.result === 'accept') return;

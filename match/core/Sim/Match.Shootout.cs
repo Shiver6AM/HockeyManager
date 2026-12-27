@@ -63,6 +63,7 @@ namespace HockeyGM.Match.Sim
             foreach (var t in new[] { Home, Away })
             {
                 t.GoaliePulled = false;
+                RelieveGoalie(t);
                 t.Box.Clear();
             }
             _pending.Clear();
@@ -75,7 +76,8 @@ namespace HockeyGM.Match.Sim
             var side = ShootingSide;
             var t = Team(side);
             var o = Opponent(side);
-            var shooter = _players[t.ShootoutOrder[_soRound % t.ShootoutOrder.Length]];
+            var order = Array.FindAll(t.ShootoutOrder, i => !t.IsHurt(i));
+            var shooter = _players[order[_soRound % order.Length]];
             foreach (var p in _players) if (p != shooter && p.Index != o.Goalie && (p.OnIce || p.Position.Y < 0)) PutOnBench(p);
             double d = AttackSign(side);
             var g = _players[o.Goalie];
