@@ -134,6 +134,7 @@
 .gm .career-owed { font-size: 24px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); white-space: normal; flex-shrink: 1; }
 .gm .career-clock { font-size: 22px; color: #A2AAB5; white-space: normal; margin: 0 0 8px 0; }
 .owed-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 32px; flex-shrink: 0; }
+.gm .owed-row > .career-owed { flex-grow: 1; flex-basis: 0; }
 .pips { flex-direction: row; flex-shrink: 0; }
 .pip { width: 18px; height: 10px; margin-right: 4px; background-color: #3A424D; }
 .pip.hot-4 { background-color: #A7D65C; }

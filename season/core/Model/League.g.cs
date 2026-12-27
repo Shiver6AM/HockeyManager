@@ -485,10 +485,41 @@ namespace HockeyGM.Season
         }
     }
 
+    public sealed partial class CareerAbroad : JsObject
+    {
+        public string Team = "";
+        public double Salary;
+
+        public static CareerAbroad Read(JsReader r)
+        {
+            var o = new CareerAbroad();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "team": o.Team = r.String(); seen |= 1UL << 0; break;
+                    case "salary": o.Salary = r.Number(); seen |= 1UL << 1; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 2) - 1) r.Missing(seen, "team", "salary");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("salary"); w.Value(Salary);
+            w.Key("team"); w.Value(Team);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
     /// <summary>A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered.</summary>
     public sealed partial class CareerAway : JsObject
     {
-        /// <summary>'farm' or 'junior'.</summary>
+        /// <summary>'farm', 'junior', 'europe', or two weeks with his country: 'juniors' (under twenty) and 'country'.</summary>
         public string Kind = "";
         public double Season;
         /// <summary>His team there, by the team it belongs to.</summary>
@@ -502,6 +533,14 @@ namespace HockeyGM.Season
         public SkaterSeasonStats Stats = null!;
         /// <summary>Their play-offs, while they last.</summary>
         public CareerAwayRun? Run;
+        /// <summary>With his country: the day he left, where he'll go back to if it isn't the big team, and what was on his mind there.</summary>
+        public double? Since;
+        public CareerAway? Back;
+        /// <summary>Whose player he was, or had been.</summary>
+        public string? From;
+        public List<CareerPromise>? Promises;
+        public List<CareerClock>? Clocks;
+        public List<CareerEffect>? Effects;
 
         public static CareerAway Read(JsReader r)
         {
@@ -520,6 +559,12 @@ namespace HockeyGM.Season
                     case "table": o.Table = r.Map(static r => CareerAwayRow.Read(r)); seen |= 1UL << 6; break;
                     case "stats": o.Stats = SkaterSeasonStats.Read(r); seen |= 1UL << 7; break;
                     case "run": if (r.Null()) r.Note("null"); else o.Run = CareerAwayRun.Read(r); break;
+                    case "since": if (r.Null()) r.Note("null"); else o.Since = r.Number(); break;
+                    case "back": if (r.Null()) r.Note("null"); else o.Back = CareerAway.Read(r); break;
+                    case "from": if (r.Null()) r.Note("null"); else o.From = r.String(); break;
+                    case "promises": if (r.Null()) r.Note("null"); else o.Promises = r.List(static r => CareerPromise.Read(r)); break;
+                    case "clocks": if (r.Null()) r.Note("null"); else o.Clocks = r.List(static r => CareerClock.Read(r)); break;
+                    case "effects": if (r.Null()) r.Note("null"); else o.Effects = r.List(static r => CareerEffect.Read(r)); break;
                     default: o.Keep(key, r); break;
                 }
             if (seen != (1UL << 8) - 1) r.Missing(seen, "kind", "season", "team", "trust", "next", "games", "table", "stats");
@@ -529,11 +574,17 @@ namespace HockeyGM.Season
         public override void Write(JsWriter w)
         {
             w.BeginObject();
+            if (Back != null) { w.Key("back"); Back.Write(w); }
+            if (Clocks != null) { w.Key("clocks"); w.List(Clocks, static (w, x) => { x.Write(w); }); }
+            if (Effects != null) { w.Key("effects"); w.List(Effects, static (w, x) => { x.Write(w); }); }
+            if (From != null) { w.Key("from"); w.Value(From); }
             w.Key("games"); w.Value(Games);
             w.Key("kind"); w.Value(Kind);
             w.Key("next"); w.Value(Next);
+            if (Promises != null) { w.Key("promises"); w.List(Promises, static (w, x) => { x.Write(w); }); }
             if (Run != null) { w.Key("run"); Run.Write(w); }
             w.Key("season"); w.Value(Season);
+            if (Since != null) { w.Key("since"); w.Value(Since.Value); }
             w.Key("stats"); Stats.Write(w);
             w.Key("table"); w.Map(Table, static (w, x) => { x.Write(w); });
             w.Key("team"); w.Value(Team);
@@ -680,6 +731,8 @@ namespace HockeyGM.Season
         public CareerBonus? Bonus;
         /// <summary>What each part of him has been through, for life, 0 to 100: 'legs', 'hands', 'frame', 'head'.</summary>
         public JsMap<double> Wear = new();
+        /// <summary>A year in Europe that he has signed for: with whom, and what it pays.</summary>
+        public CareerAbroad? Abroad;
         /// <summary>Talks about his next contract, while they last: the deals are in Career.offers.</summary>
         public CareerTalks? Talks;
 
@@ -699,6 +752,7 @@ namespace HockeyGM.Season
                     case "noTrade": if (r.Null()) r.Note("null"); else o.NoTrade = r.Bool(); break;
                     case "bonus": if (r.Null()) r.Note("null"); else o.Bonus = CareerBonus.Read(r); break;
                     case "wear": o.Wear = r.Map(static r => r.Number()); seen |= 1UL << 3; break;
+                    case "abroad": if (r.Null()) r.Note("null"); else o.Abroad = CareerAbroad.Read(r); break;
                     case "talks": if (r.Null()) r.Note("null"); else o.Talks = CareerTalks.Read(r); break;
                     default: o.Keep(key, r); break;
                 }
@@ -709,6 +763,7 @@ namespace HockeyGM.Season
         public override void Write(JsWriter w)
         {
             w.BeginObject();
+            if (Abroad != null) { w.Key("abroad"); Abroad.Write(w); }
             w.Key("agent"); w.Value(Agent);
             if (Bonus != null) { w.Key("bonus"); Bonus.Write(w); }
             w.Key("earned"); w.Value(Earned);
@@ -1521,7 +1576,7 @@ namespace HockeyGM.Season
         public string Line = "";
         /// <summary>What they say.</summary>
         public string Pitch = "";
-        /// <summary>'deal', 'qualifying' (one year, take it or leave it) or 'sheet' (his own team may match it).</summary>
+        /// <summary>'deal', 'qualifying' (one year, take it or leave it), 'sheet' (his own team may match it) or 'abroad' (a year in Europe).</summary>
         public string? Kind;
         /// <summary>A year's pay before clauses and years, what it could come to, and how often he may still ask. (Not for him to see.)</summary>
         public double? Base;

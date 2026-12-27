@@ -664,7 +664,7 @@ export interface Career {
 
 /** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
 export interface CareerAway {
-  /** 'farm' or 'junior'. */
+  /** 'farm', 'junior', 'europe', or two weeks with his country: 'juniors' (under twenty) and 'country'. */
   kind: string;
   season: number;
   /** His team there, by the team it belongs to. */
@@ -678,6 +678,14 @@ export interface CareerAway {
   stats: SkaterSeasonStats;
   /** Their play-offs, while they last. */
   run?: CareerAwayRun;
+  /** With his country: the day he left, where he'll go back to if it isn't the big team, and what was on his mind there. */
+  since?: number;
+  back?: CareerAway;
+  /** Whose player he was, or had been. */
+  from?: TeamId;
+  promises?: CareerPromise[];
+  clocks?: CareerClock[];
+  effects?: CareerEffect[];
 }
 
 export interface CareerAwayRow {
@@ -744,8 +752,15 @@ export interface CareerBusiness {
   bonus?: CareerBonus;
   /** What each part of him has been through, for life, 0 to 100: 'legs', 'hands', 'frame', 'head'. */
   wear: Record<string, number>;
+  /** A year in Europe that he has signed for: with whom, and what it pays. */
+  abroad?: CareerAbroad;
   /** Talks about his next contract, while they last: the deals are in Career.offers. */
   talks?: CareerTalks;
+}
+
+export interface CareerAbroad {
+  team: string;
+  salary: number;
 }
 
 export interface CareerBonus {
@@ -978,7 +993,7 @@ export interface CareerOffer {
   line: string;
   /** What they say. */
   pitch: string;
-  /** 'deal', 'qualifying' (one year, take it or leave it) or 'sheet' (his own team may match it). */
+  /** 'deal', 'qualifying' (one year, take it or leave it), 'sheet' (his own team may match it) or 'abroad' (a year in Europe). */
   kind?: string;
   /** A year's pay before clauses and years, what it could come to, and how often he may still ask. (Not for him to see.) */
   base?: number;

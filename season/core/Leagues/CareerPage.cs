@@ -54,7 +54,7 @@ namespace HockeyGM.Season
         public List<(TeamInfo Team, CareerAwayRow Row)> Table = new List<(TeamInfo, CareerAwayRow)>();
         public string Series = "";
         /// <summary>What stands between him and going back up.</summary>
-        public string UpSays = "";
+        public string UpSays = "", UpHead = "", TableSays = "";
         /// <summary>He was traded today: for whom.</summary>
         public string? TradedFor;
         /// <summary>What the coach thinks of him, in his words.</summary>
@@ -164,11 +164,13 @@ namespace HockeyGM.Season
             if (c.Away != null) page.Teams[team.Id] = page.Team;
             if (c.Away is { } away)
             {
-                page.Upstairs = new TeamInfo(league.Teams[Careers.Me(league).TeamId is { Length: > 0 } his && !Elsewhere.Is(his) ? his : away.Team]);
-                page.Label = away.Run != null ? $"{Elsewhere.Name(away.Kind)}, {Elsewhere.Round(away.Run.Round)}" : Elsewhere.Name(away.Kind);
-                if (away.Run is { } run) page.Series = $"{Js.Text(run.Wins)}-{Js.Text(run.Losses)}";
+                page.Upstairs = new TeamInfo(league.Teams[Careers.Me(league).TeamId is { Length: > 0 } his && !Elsewhere.Is(his) ? his : away.From ?? away.Team]);
+                page.UpHead = Elsewhere.Head(away, page.Upstairs.City);
+                page.Label = Elsewhere.Label(away);
+                if (!Elsewhere.Cup(away.Kind) && away.Run is { } run && run.Losses < 3) page.Series = $"{Js.Text(run.Wins)}-{Js.Text(run.Losses)}";
                 (page.Season, page.Playoffs) = (Copy(away.Stats, (y, w) => y.Write(w), SkaterSeasonStats.Read), null);
                 page.UpSays = Elsewhere.Says(league);
+                page.TableSays = Elsewhere.Through(away.Kind);
                 page.Table = Elsewhere.Table(away).Select(x => (Elsewhere.Info(league, $"{away.Kind}:{x.Team}"), x.Row)).ToList();
                 if (away.Table.TryGet(away.Team, out var won)) page.Record = $"{Js.Text(won.W)}-{Js.Text(won.L)}-{Js.Text(won.Otl)}";
             }
@@ -245,6 +247,7 @@ namespace HockeyGM.Season
             {
                 page.CanFile = talks.Stage == "restricted" && talks.Filed != true && RestrictedFreeAgents.CanArbitrate(league, Careers.Me(league));
                 page.CanHoldOut = Talks.CanHoldOut(league);
+                foreach (var o in c.Offers ?? new List<CareerOffer>()) if (o.Kind == "abroad") page.Teams[o.TeamId] = Elsewhere.Info(league, o.TeamId);
                 foreach (var o in c.Offers ?? new List<CareerOffer>())
                     page.Offers.Add(new OfferTold { UpTo = Talks.Agent(c).Id == "friend" ? Talks.Limit(o) : null, Patience = o.Patience ?? 0, Friend = o.Friend != null && league.Players.TryGet(o.Friend, out var friend) ? Him(friend) : null });
             }
@@ -332,7 +335,7 @@ namespace HockeyGM.Season
         /// <param name="games">More than one: sim this many of his. Anything else that needs him still stops it.</param>
         public async Task<AdvanceProgress?> CareerOn(int games = 1)
         {
-            if (await Read(league => league.Career?.Away != null).ConfigureAwait(false)) return await On(games).ConfigureAwait(false);
+            if (await Read(league => league.Career?.Away != null && league.Phase != "offseason").ConfigureAwait(false)) return await On(games).ConfigureAwait(false);
             var camp = await Change(league =>
             {
                 var c = league.Career ?? throw No("This league has no career in it");

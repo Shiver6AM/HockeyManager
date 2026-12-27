@@ -143,7 +143,8 @@ public sealed class OpeningsTests
                 Assert.True(i < 900, "a year goes by");
                 p = await league.MyCareer();
                 Assert.DoesNotContain("{", p.Scene?.Title ?? "");
-                if (p.Upstairs != null)
+                if (p.Career.Away?.Kind == "juniors") Assert.Equal("junior", p.Career.Away.Back!.Kind); // (Christmas)
+                else if (p.Upstairs != null)
                 {
                     Assert.Equal("junior", p.Career.Away!.Kind);
                     Assert.Single(p.Table, x => x.Team.Id == p.Team.Id && x.Team.City == p.Team.City);

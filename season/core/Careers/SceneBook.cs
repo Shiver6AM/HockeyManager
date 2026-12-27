@@ -10,7 +10,7 @@ namespace HockeyGM.Season
     /// </summary>
     internal static partial class SceneBook
     {
-        public static readonly IReadOnlyList<Scene> All = Coach().Concat(Room()).Concat(Rival()).Concat(Hurt()).Concat(Press()).Concat(Upstairs()).Concat(Home()).Concat(Business()).Concat(Friends()).Concat(Stories()).Concat(FarmBook()).Concat(JuniorBook()).Concat(OpeningBook()).ToList();
+        public static readonly IReadOnlyList<Scene> All = Coach().Concat(Room()).Concat(Rival()).Concat(Hurt()).Concat(Press()).Concat(Upstairs()).Concat(Home()).Concat(Business()).Concat(Friends()).Concat(Stories()).Concat(FarmBook()).Concat(JuniorBook()).Concat(AbroadBook()).Concat(OpeningBook()).ToList();
         public static readonly IReadOnlyDictionary<string, Scene> ById = All.ToDictionary(s => s.Id);
 
         private static SceneAnswer A(string text, string terms, Func<Cast, string> does, double nerve = 0, (string, double) lean = default, Func<Cast, bool>? when = null, Func<Cast, string>? kept = null, Func<Cast, string>? broken = null) =>

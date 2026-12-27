@@ -162,7 +162,7 @@ namespace HockeyGM.Season
             Callings.Count(league, game, N, saw, did);
             if (did == true) learned.Add(new CareerLearned { Text = "You did what he asked", Xp = JobPays });
             if (c.Life?.Effects.FirstOrDefault(e => e.Kind == "learn") is { } more) learned.Add(new CareerLearned { Text = more.Text, Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * more.By / 100) });
-            if (c.Away != null) learned.Add(new CareerLearned { Text = "It's a league below", Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * Elsewhere.Teaches / 100) });
+            if (c.Away != null) learned.Add(new CareerLearned { Text = Elsewhere.Teaches(c.Away.Kind).Why, Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * Elsewhere.Teaches(c.Away.Kind).By / 100) });
             if (c.Opening == "late-start") learned.Add(new CareerLearned { Text = "You're catching up", Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * 0.1) });
             if (c.Life?.Plan == "extra") learned.Add(new CareerLearned { Text = "Stayed after practice", Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * 0.25) });
 

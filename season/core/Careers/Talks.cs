@@ -98,6 +98,12 @@ namespace HockeyGM.Season
             if (b.Talks == null)
             {
                 if (os.Stage == "re-sign" && me.Extension == null && os.Expiring.Has(me.Id)) Begin(league);
+                else if (os.Stage == "re-sign" && string.IsNullOrEmpty(me.TeamId))
+                {
+                    // (Back from Europe: he belongs to nobody, and nobody may ring yet.)
+                    b.Talks = new CareerTalks { Stage = "week", Day = os.ResignDay ?? 1, Days = Offseason.ResignDays, Said = "You're home. You sleep for two days. When the week is over, anybody can call." };
+                    c.Offers = new List<CareerOffer>();
+                }
                 return;
             }
             var talks = b.Talks;
@@ -195,6 +201,7 @@ namespace HockeyGM.Season
                 var pay = me.Contract!.Salary;
                 c.Offers!.Add(new CareerOffer { TeamId = me.TeamId!, Kind = "qualifying", Salary = pay, Years = 1, Line = Role(league, league.Teams[me.TeamId!]), Pitch = "It's what the rules say we have to offer." });
                 if (own != null) Priced(own);
+                FromAbroad(league);
                 return;
             }
             talks.Stage = "open";
@@ -213,7 +220,15 @@ namespace HockeyGM.Season
             var age = Ratings.Age(me, league.Season) + 1;
             c.Offers!.Add(Deal(league, winner, 0.82, 0.97, 2, age >= 33 ? 1 : 3, "We think we can win. There's less money, and less ice."));
             c.Offers.Add(Deal(league, needy, 1.0, 1.18, 3, age >= 35 ? 1 : age >= 33 ? 2 : 7, "You'd play here. A lot."));
-            for (var i = b.Agent == "firm" ? 2 : 1; i > 0; i--) Caller(league, rng);
+            for (var i = (b.Agent == "firm" ? 2 : 1) + (c.Life?.Facts.Or("magnet", 0) == league.Season ? 1 : 0); i > 0; i--) Caller(league, rng); // (somebody has his name on a magnet)
+            FromAbroad(league);
+        }
+
+        /// <summary>There's always a team in Europe that would have him.</summary>
+        private static void FromAbroad(League league)
+        {
+            var me = Careers.Me(league);
+            league.Career!.Offers!.Add(new CareerOffer { TeamId = Elsewhere.Offer(league), Kind = "abroad", Salary = Elsewhere.Pays(me), Years = 1, Line = me.Pos == "D" ? "P1" : "L1", Pitch = "You would play very much. We have already made the poster." });
         }
 
         private static bool Caller(League league, Rng rng)
@@ -234,7 +249,7 @@ namespace HockeyGM.Season
             var (c, talks) = (league.Career!, Of(league).Talks!);
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-market:{Js.Text(league.Season)}:{Js.Text(talks.Day)}"));
             var said = new List<string>();
-            foreach (var o in c.Offers!.ToList())
+            foreach (var o in c.Offers!.Where(x => x.Kind != "abroad").ToList()) // (they'll wait)
             {
                 var city = league.Teams[o.TeamId].City;
                 if (c.Offers!.Count > 1 && rng.Chance(0.08 + 0.02 * talks.Day))
@@ -473,6 +488,16 @@ namespace HockeyGM.Season
         private static void Sign(League league, CareerOffer o)
         {
             var (c, me) = (league.Career!, Careers.Me(league));
+            if (o.Kind == "abroad")
+            {
+                if (me.TeamId is { Length: > 0 } had) Careers.Tell(league, $"{league.Teams[had].City} let your rights go. It was one line, at the bottom of a page.");
+                Elsewhere.Free(league);
+                Of(league).Abroad = new CareerAbroad { Team = o.TeamId, Salary = o.Salary };
+                Careers.Tell(league, $"You signed for a year in Europe, at {Money(o.Salary)}.");
+                Clauses(league, null);
+                Over(league);
+                return;
+            }
             var team = league.Teams[o.TeamId];
             var deal = new ContractOffer { Salary = o.Salary, Years = o.Years, TwoWay = false };
             var terms = $"{Js.Text(o.Years)} year{(o.Years == 1 ? "" : "s")} at {Money(o.Salary)}";
@@ -524,9 +549,10 @@ namespace HockeyGM.Season
         internal static void Paid(League league)
         {
             var (c, me, b) = (league.Career!, Careers.Me(league), Of(league));
-            if (b.Paid == league.Season || me.Contract == null) return;
+            if (b.Paid == league.Season || me.Contract == null && b.Abroad == null) return;
             b.Paid = league.Season;
-            var pay = me.Contract.Salary;
+            var pay = b.Abroad?.Salary ?? me.Contract!.Salary;
+            b.Abroad = null;
             if (b.Bonus != null && Count(league, b.Bonus) >= b.Bonus.Need)
             {
                 pay += b.Bonus.Pays;

@@ -214,7 +214,7 @@ namespace HockeyGM.Season
                 Text("seriesId", g.SeriesId!);
                 if (g.GameNumber is double n) Number("gameNumber", n);
             }
-            if (Elsewhere.Is(g.Home)) Text("venue", "small");
+            if (Elsewhere.Small(g.Home)) Text("venue", "small");
             w.EndObject();
             // Regular season: one 5-minute 3-on-3 period, then a shootout. Play-offs: 20-minute 5-on-5 periods until a goal.
             w.Key("rules");

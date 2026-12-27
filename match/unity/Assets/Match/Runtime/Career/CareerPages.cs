@@ -156,8 +156,8 @@ namespace HockeyGM.Game.Pro
         /// <summary>The team that sent him down, and what it'll take.</summary>
         private static void Upstairs(VisualElement into, CareerPage d)
         {
-            if (d.Upstairs is not { } up) return;
-            Head(into, $"Getting back to {up.City}");
+            if (d.Upstairs == null) return;
+            Head(into, d.UpHead);
             into.Text(d.UpSays, "career-says");
         }
 
@@ -168,7 +168,7 @@ namespace HockeyGM.Game.Pro
             if (at < 0 || d.Table[at].Row is var r && r.W + r.L + r.Otl == 0) return;
             Head(into, $"{d.Team.City}, {Words.Place(at + 1)} of {d.Table.Count}");
             var from = Math.Max(0, Math.Min(at - 2, d.Table.Count - 5));
-            Table(into, "Sixteen make the playoffs", new[] { "W", "L", "OT", "PTS" }, d.Table.Skip(from).Take(5).Select((x, i) =>
+            Table(into, d.TableSays, new[] { "W", "L", "OT", "PTS" }, d.Table.Skip(from).Take(5).Select((x, i) =>
                 ($"{from + i + 1}. {x.Team.City}", new[] { Words.N(x.Row.W), Words.N(x.Row.L), Words.N(x.Row.Otl), Words.N(x.Row.W * 2 + x.Row.Otl) })).ToList(), at - from);
         }
 
@@ -195,7 +195,7 @@ namespace HockeyGM.Game.Pro
             if (d.Season is { Gp: > 0 } now && !d.Before.Any(b => b.Season == d.Career.Games.LastOrDefault()?.Season)) rows.Add(("This season", Row(now)));
             if (d.Playoffs is { Gp: > 0 } spring) rows.Add(("Playoffs", Row(spring)));
             foreach (var s in d.Career.Spells ?? new List<CareerSpell>())
-                rows.Add(($"{Words.Season(s.Season)}, {(s.Kind == "junior" ? "junior" : "the farm")}{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
+                rows.Add(($"{Words.Season(s.Season)}, {Elsewhere.Short(s.Kind)}{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
             if (rows.Count == 0) return;
             Head(into, "What you've done");
             Table(into, "", Heads, rows.AsEnumerable().Reverse().Take(6).ToList());

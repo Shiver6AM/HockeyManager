@@ -225,6 +225,37 @@ namespace HockeyGM.Game.Tests
             if (Career.On == CareerView.Page.Home) Assert.That(_ui.Root.Query<Label>().ToList().Select(l => l.text), Has.Some.StartsWith(Career.Data.Team.City + ","), "the table");
         }
 
+        /// <summary>Two weeks for his country: its table, its sweater, a big building, and a game that counts there.</summary>
+        [UnityTest]
+        public IEnumerator HePlaysForHisCountry()
+        {
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 40, TeamId = "HAL", Way = "top", Opening = "import" }))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 400; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Career.Away?.Kind == "juniors" && p.Career.Away.Games > 0 && p.Next == "game") return;
+                        if (p.Next != "scene") await league.CareerOn();
+                        else await league.AnswerScene(p.Scene.Id == "go-back" ? 1 : Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "the week before Christmas");
+                there.GetAwaiter().GetResult();
+            }
+            yield return Opened();
+            var words = _ui.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Has.Some.EqualTo("Meanwhile, in Halifax").And.Some.EqualTo("Two go through"));
+            var games = Career.Data.Career.Away.Games;
+            Press("play");
+            yield return Until(() => _app.Career != null && _app.Match != null, "the ice");
+            Assert.That(_app.Match.Setup.Game.Venue, Is.Not.EqualTo("small"));
+            yield return ToTheEnd();
+            Assert.That((Career.Data.Career.Games[^1].How, Career.Data.Career.Away.Games), Is.EqualTo(("played", games + 1)));
+        }
+
         /// <summary>What there is to see comes before the page: one at a time with A, and B is enough of it.</summary>
         [UnityTest]
         public IEnumerator ScenesComeBeforeThePage()

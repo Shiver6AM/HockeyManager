@@ -86,7 +86,9 @@ public sealed class LifeTests : IDisposable
                 // (He asks for this and that, sleeps on it, files, stays at home, and signs in the end.)
                 var o = p.Career.Offers!;
                 lived.Talks.Add($"{p.Career.Business!.Talks!.Stage} {p.Career.Business.Talks.Day}: {string.Join(", ", o.Select(x => $"{x.TeamId} {x.Kind} {x.Years}x{x.Salary / 1e6:0.00}"))} | {p.Career.Business.Talks.Said}");
-                if (how != "any") { if (o.Count > 0) await league.AcceptOffer(0); else await league.SleepOnIt(); }
+                if (seed % 6 == 3 && o.FindIndex(x => x.Kind == "abroad") is >= 0 and var abroad) await league.AcceptOffer(abroad); // (somebody has to go to Europe)
+                else if (seed % 6 == 3 && p.Career.Business.Talks.Stage == "week") await league.SleepOnIt();
+                else if (how != "any") { if (o.Count > 0) await league.AcceptOffer(0); else await league.SleepOnIt(); }
                 else if (p.CanHoldOut && rng.Chance(0.5)) await league.HoldOut();
                 else if (p.CanFile && rng.Chance(0.3)) await league.FileForArbitration();
                 else if (o.Count == 0 || rng.Chance(0.45)) await league.SleepOnIt();
@@ -158,7 +160,10 @@ public sealed class LifeTests : IDisposable
         Assert.True(still.Count == 0, "Changes nothing: " + string.Join("; ", still));
         // About thirty things a season to decide, and most of the book seen.
         Assert.InRange(all.Average(l => l.Choices.Count) / seasons, 18, 42);
-        Assert.True(each.Count >= Scenes.All.Count * 0.7, $"{each.Count} of {Scenes.All.Count} scenes were seen");
+        // (What was lit goes off years later, and the big tournament is every fourth year.)
+        bool Late(string id) => seasons < 5 && (id.StartsWith("f-") || id.StartsWith("co-"));
+        var (seen, could) = (each.Count(x => !Late(x.Key)), Scenes.All.Count(s => !Late(s.Id)));
+        Assert.True(seen >= could * 0.75, $"{seen} of {could} scenes were seen");
     }
 
     /// <summary>Two seasons played differently end differently.</summary>

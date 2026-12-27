@@ -214,6 +214,8 @@ namespace HockeyGM.Game.Tests
             Assert.That(end.IsOver);
             var result = ResultBuilder.Build(end);
             _ui.Screens.Book(result);
+            var booking = (System.Threading.Tasks.Task)typeof(Screens).GetField("_booking", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
+            yield return Until(() => booking.IsCompleted, "the result to be booked"); // (asked straight away, the league may answer before it has it)
             var home = _ui.Screens.Season.League.Home();
             yield return Until(() => home.IsCompleted, "the league to have it");
             Assert.That((home.Result.Own.Done, home.Result.Own.HomeScore), Is.EqualTo((true, (double)result.HomeScore)));

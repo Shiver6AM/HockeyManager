@@ -230,5 +230,16 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   call him up. The next autumn he's at camp again.
 - `core.tests/OpeningsTests.cs`, and `CareerScreenTests.AHighPickFromAbroadGoesBackToJunior`. The robot in `LifeTests` begins every way.
 
+**Pro career, stage 6, Europe and his country** (`core/Careers/Elsewhere.Abroad.cs`, scenes in `SceneBook.Abroad.cs`):
+
+- **Europe** (`Away.kind` "europe"): 14 made-up teams, two games a week, eight in the play-offs. There's an offer from it every summer his contract is up (`CareerOffer.kind` "abroad"), and
+  sometimes on the farm. He belongs to nobody in the big league while he's there (`Player.teamId` is empty, `Business.abroad` has what he's paid), and nobody can sign him until the summer.
+  Then anybody can, and he starts with camp. Somebody who grew up with English is the one who hears holes there, and an import isn't.
+- **His country** ("juniors" at 18 and 19 in the week before Christmas, "country" every fourth February): eight nations, a group of four, a semifinal, and a final or a game for bronze.
+  The juniors are made up; the big one has the league's real players, picked by nationality. `Elsewhere.Asked` says whether they want him. His own team plays without him, his promises
+  and clocks wait (`Away.promises`), and where he was before (junior, the farm, Europe) waits in `Away.back`. He comes back tired.
+- The big league doesn't stop for the big tournament: the others play for their teams in those two weeks as well.
+- `core.tests/AbroadTests.cs`, and `CareerScreenTests.HePlaysForHisCountry`.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

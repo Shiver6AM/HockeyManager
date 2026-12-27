@@ -96,6 +96,7 @@ namespace HockeyGM.Game.Pro
                 Do(League.AcceptOffer(k));
             }, "view deal-sign" + (_signing == k ? " sure" : "") + (k == 0 ? " first" : ""));
             sign.name = $"offer {k}";
+            if (o.Kind == "abroad") box.Text("The European league: big minutes, small buildings, and nobody from here watching. When you come back you start with camp, like anybody.", "career-clock");
             if (o.Kind == "sheet") box.Text($"{d.Team.City} can match it. If they don't, you go, and it costs {t.City} draft picks.", "career-clock");
             if (o.Kind != "deal") return;
             Act("More money", "more");
@@ -123,6 +124,7 @@ namespace HockeyGM.Game.Pro
                 into.Said("Trades", b.NoTrade == true ? "They have to ask you" : b.Saved >= deal.Salary ? "You could afford to say no" : "They don't have to ask you", b.NoTrade == true ? "up" : "");
                 if (b.Bonus is { } x) into.Said($"{Words.N(x.Need)} {x.Of} pays {Words.Money(x.Pays)}", d.BonusAt >= x.Need ? "You got there" : $"{Words.N(d.BonusAt)} so far", d.BonusAt >= x.Need ? "up" : "");
             }
+            if (b.Abroad is { } abroad) into.Said("Your year in Europe", Words.Money(abroad.Salary));
             into.Said("Put away", Words.Money(b.Saved));
             var agent = Talks.Agents.First(a => a.Id == b.Agent);
             into.Said("Speaks for you", b.Agent == "friend" ? d.Career.Life?.Names.Or("agent", agent.Name) ?? agent.Name : agent.Name);

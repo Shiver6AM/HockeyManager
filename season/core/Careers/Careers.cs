@@ -539,8 +539,14 @@ namespace HockeyGM.Season
                 c.Trust = 50 + (c.Trust - 50) * 0.6;
                 Life.NewSeason(league);
                 // (After a year of junior it's camp again.)
-                if (c.Spells?.Any(s => s.Kind == "junior" && s.Season == league.Season - 1) == true) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, Math.Max(c.Trust, 50));
+                if (c.Spells?.Find(s => s.Kind is "junior" or "europe" && s.Season == league.Season - 1) is { } was) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, was.Kind == "junior" ? Math.Max(c.Trust, 50) : c.Trust);
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
+                if (me.TeamId is not { Length: > 0 } && c.Business?.Abroad != null)
+                {
+                    Elsewhere.ToEurope(league);
+                    Body.Opening(league);
+                    return;
+                }
                 if (me.TeamId is not { Length: > 0 }) SignAnywhere(league, me);
                 me.Farm = null;
                 Body.Opening(league);
@@ -549,6 +555,7 @@ namespace HockeyGM.Season
                 return;
             }
             if (league.Offseason == null) return;
+            Elsewhere.FromEurope(league);
             Talks.Paid(league);
             Body.Summer(league);
             Talks.Step(league);
@@ -575,7 +582,7 @@ namespace HockeyGM.Season
         internal static ScheduledGame CampGame(League league)
         {
             var c = league.Career!;
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, Life.Of(league).Facts.Or("went-back", 0) > 0 ? "camp again" : "camp"));
+            var rng = new Rng(Rng.DeriveSeed(league.Seed, Life.Of(league).Facts.Or("europe", 0) > 0 ? $"camp:{Js.Text(league.Season)}" : Life.Of(league).Facts.Or("went-back", 0) > 0 ? "camp again" : "camp"));
             var others = league.Teams.Keys().Where(id => id != c.TeamId).ToList();
             var n = (int)c.CampGames;
             var against = "";
@@ -604,7 +611,7 @@ namespace HockeyGM.Season
             if (c.CampGames < CampGames) return;
             c.Stage = "season";
             c.Line = "";
-            if (c.Way == "top" && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
+            if (c.Way == "top" && Ratings.Age(me, league.Season) <= 19 && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
             {
                 Life.Of(league).Scene = new CareerMoment { Id = "go-back", Who = new JsMap<string>() };
                 return;
