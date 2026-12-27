@@ -161,5 +161,18 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`core.tests/LifeTests.cs`** has a robot that lives careers and lists scenes nobody sees and answers that change nothing: `ROBOT=100 dotnet test season/core.tests --filter ARobot` for a longer look.
 - **Unity**: `Runtime/Career/CareerScenes.cs`, the scene page, what came of it, and the "Off the ice" page.
 
+**Pro career, stage 3, what he's worth and what it costs** (`core/Careers`):
+
+- **`Talks.cs`**: his contract summer, a day at a time: a week with his own team, then either anybody (`open`) or his team with the last word (`restricted`: a qualifying offer, offer
+  sheets they can match, arbitration, or staying at home). `Ask` changes one thing in one offer: money, years, a no-trade clause, a bonus, or keeping a friend for a cut of his own pay.
+  Each team has a limit and only so much patience. Who speaks for him matters: a friend tells him the limits, a firm pushes harder for 6%, and doing it himself costs nerve.
+- **`Body.cs`**: wear in his legs, hands, back and shoulders, and head, from what really happens in his games. From 27 every summer takes some of it off his ratings; the summer scene
+  is where he works on it, or has the operation.
+- **`SceneBook.Business.cs`**: scenes about an agent, deadline day hour by hour, a trade he can refuse, waivers, the concussion room, the summer and the hearing.
+- What he's paid goes in the bank (`CareerBusiness.saved`), and enough of it lets him say no: to a trade, or to an offer.
+- A knock on the head can't end a career yet (stage 7), and nobody is sent down to the farm yet (stage 6).
+- **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
+- **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

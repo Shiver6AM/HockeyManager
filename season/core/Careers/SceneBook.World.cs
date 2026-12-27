@@ -78,11 +78,11 @@ namespace HockeyGM.Season
 
         private static readonly string[] Weak = { "Skating", "Shooting" };
 
-        private static IEnumerable<Scene> Body()
+        private static IEnumerable<Scene> Hurt()
         {
             yield return new Scene
             {
-                Id = "play-hurt", Title = "Can you go?", Kind = "room", Again = 25, Fits = c => c.Me.Injury is { DaysLeft: >= 4 and <= 24 } i && !i.Type.Contains("oncussion") && i.Type != "Hip" ? 100 : 0,
+                Id = "play-hurt", Title = "Can you go?", Kind = "room", Again = 25, Fits = c => c.Me.Injury is { DaysLeft: >= 4 and <= 24 } i && !i.Type.Contains("oncussion") && i.Type is not ("Hip" or "Not signed" or "Getting over the operation") ? 100 : 0,
                 Where = _ => "The trainer's table. The paper crackles whenever you breathe.",
                 Lines = c => Say(("{trainer}", $"{c.Me.Injury!.Type}. About {Js.Text(c.Me.Injury.DaysLeft)} days, if you're sensible. I can tape it. I'm not saying I should.")),
                 Answers = new[]
@@ -96,6 +96,14 @@ namespace HockeyGM.Season
                         if (hand) c.Fact("wrist", 1);
                         return So("It's a lot of tape. In the room they see it and don't say anything, which is how they say it.", () => c.Rate(hand ? "Shooting" : "Skating", -6, games, "Playing on it"), () => c.Rate(hand ? "Handling" : "Endurance", -4, games, "Playing on it"), () => c.Trouble("hip", "It isn't healing", "It goes for good. A month out, and it never quite comes back.", 1, 6), () => c.Room(4), () => c.Trust(5));
                     }, lean: ("reckless", 14)),
+                    A("Get up and say it's nothing", "{coach} won't know why you can't do what you did last week", c =>
+                    {
+                        var games = (int)Math.Max(4, Math.Min(12, Math.Round(c.Me.Injury!.DaysLeft * 0.7)));
+                        var part = Season.Body.PartOf(c.Me.Injury.Type);
+                        c.Me.Injury = null;
+                        if (part is "hands" or "frame") c.Fact("wrist", 1);
+                        return So("{trainer} lets you. {trainer} writes something down, and turns the paper over.", () => c.Rate(part is "hands" or "frame" ? "Shooting" : "Skating", -6, games, "Nobody knows"), () => c.Trust(-4), () => c.Regard("trainer", -10), () => c.Trouble("hip", "It isn't healing", "It goes for good. A month out, and it never quite comes back.", 1, 6));
+                    }, nerve: 3, lean: ("open", -14)),
                     A("\"I'll be sensible.\"", "Somebody else plays in your place", c => So("You learn every spot on the trainer's ceiling. {trainer} says you're healing like a kid.", () => c.Me.Injury!.DaysLeft = Math.Max(1, Js.Round(c.Me.Injury.DaysLeft * 0.75)), () => c.Regard("trainer", 10), () => c.Line(-3, 4, "Somebody took your place"), () => c.Wind("hip", -2)), lean: ("reckless", -12)),
                 },
             };

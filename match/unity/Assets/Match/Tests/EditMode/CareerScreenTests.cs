@@ -200,7 +200,7 @@ namespace HockeyGM.Game.Tests
 
         private bool Busy => ((System.Collections.ICollection)typeof(CareerView).GetField("_doing", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career)).Count > 0 || (bool)typeof(CareerView).GetField("_busy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) || Career.Data == null || typeof(CareerView).GetField("_asking", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) != null || (bool)typeof(CareerView).GetField("_stale", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career);
 
-        /// <summary>A season goes by, he signs again (which takes two presses), and he's in the list to come back to.</summary>
+        /// <summary>A season goes by, he asks for more and signs again (which takes two presses), and he's in the list to come back to.</summary>
         [UnityTest]
         public IEnumerator ASeasonGoesByAndHeSigns()
         {
@@ -216,15 +216,32 @@ namespace HockeyGM.Game.Tests
                 // (Asked from here and not from a button, so the page is told to look again.)
                 typeof(CareerView).GetMethod("Home", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Career, null);
                 var now = Career.League.MyCareer();
-                yield return Until(() => now.IsCompleted && Career.Data.Next == now.Result.Next, "the page");
+                yield return Until(() => now.IsCompleted && Career.Data.Next == now.Result.Next && Career.Data.Scene?.Id == now.Result.Scene?.Id && Career.Data.Career.Life!.Choices.Count == now.Result.Career.Life!.Choices.Count, "the page");
             }
             Assert.That(reviewed, "the season's review was shown");
             Assert.That(Career.On, Is.EqualTo(CareerView.Page.Offers), "a one-year deal is up");
+            // (They may not want him: then it's anybody's after a week.)
+            while (Career.Data.Career.Offers!.Count == 0)
+            {
+                var day = Career.Data.Business.Talks!.Day;
+                Press("sleep");
+                yield return Until(() => !Busy && Career.Data.Business.Talks!.Day != day, "a night's sleep");
+            }
+            var (pay, left) = (Career.Data.Career.Offers[0].Salary, Career.Data.Offers[0].Patience);
+            Press("more 0");
+            yield return Until(() => !Busy && Career.Data.Offers[0].Patience < left, "an answer");
+            Assert.That(Career.Data.Career.Offers[0].Salary, Is.GreaterThan(pay), "they came up");
+            Press("bonus 0");
+            yield return Until(() => !Busy && Career.Data.Career.Offers[0].Bonus != null, "a clause");
             Press("offer 0");
             for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
             Assert.That(Career.Data.Next, Is.EqualTo("offers"), "one press only asks");
             Press("offer 0");
             yield return Until(() => Career.On == CareerView.Page.Home, "him signed");
+            Press("life");
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text.Contains(" pays $")), "his bonus is among his money");
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text == "Hands"), "and what his hands have been through");
+            _ui.Screens.Escape();
             _ui.Screens.Escape();
             yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ", StringComparison.Ordinal)), "the list");
             Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text == "Jake Morrow"));

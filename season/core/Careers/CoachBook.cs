@@ -239,6 +239,13 @@ namespace HockeyGM.Season
             return notes;
         }
 
+        /// <summary>How often something happened in a game he played, as if periods were twenty minutes, or less than 0 if nobody counted.</summary>
+        internal static double Counted(string? watched, string key)
+        {
+            var (n, _, minutes) = Read(watched);
+            return n.Count == 0 ? -1 : (n.TryGetValue(key, out var x) ? x : 0) * 20 / Math.Max(1, minutes);
+        }
+
         /// <summary>What the match's watcher wrote: {"minutes":5,"n":{"shifts":21},"m":[["long-shift",2,341,92]]}.</summary>
         private static (Dictionary<string, double> N, List<(string, int, int, double)> Moments, double Minutes) Read(string? watched)
         {

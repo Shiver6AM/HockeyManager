@@ -651,6 +651,48 @@ export interface Career {
   story: Array<{ season: number; day: number; text: string }>;
   /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
   life?: CareerLife;
+  business?: CareerBusiness;
+}
+
+/** What he earns, who speaks for him, and what his body has been through. */
+export interface CareerBusiness {
+  /** 'friend', 'firm' or 'self'. */
+  agent: string;
+  /** What he has put away, and what he has been paid in all. */
+  saved: number;
+  earned: number;
+  /** The season he was last paid for, and the one whose summer he has given to something. */
+  paid?: number;
+  summer?: number;
+  /** In his contract: nobody trades him without asking; so many goals or points in a season pay him more. */
+  noTrade?: boolean;
+  bonus?: CareerBonus;
+  /** What each part of him has been through, for life, 0 to 100: 'legs', 'hands', 'frame', 'head'. */
+  wear: Record<string, number>;
+  /** Talks about his next contract, while they last: the deals are in Career.offers. */
+  talks?: CareerTalks;
+}
+
+export interface CareerBonus {
+  /** 'goals' or 'points'. */
+  of: string;
+  need: number;
+  pays: number;
+  /** The season he last got there in. */
+  got?: number;
+}
+
+export interface CareerTalks {
+  /** 'week' with his own team only, 'open' to anybody, or 'restricted': they have the last word on him. */
+  stage: string;
+  day: number;
+  days: number;
+  /** What came of what he did last. */
+  said: string;
+  /** He has asked for somebody outside to decide. */
+  filed?: boolean;
+  /** A rival's sheet has been on the table. */
+  sheet?: boolean;
 }
 
 /** Something that happened to him, and where on the skill web he has put it. */
@@ -789,6 +831,20 @@ export interface CareerOffer {
   line: string;
   /** What they say. */
   pitch: string;
+  /** 'deal', 'qualifying' (one year, take it or leave it) or 'sheet' (his own team may match it). */
+  kind?: string;
+  /** A year's pay before clauses and years, what it could come to, and how often he may still ask. (Not for him to see.) */
+  base?: number;
+  most?: number;
+  patience?: number;
+  longest?: number;
+  /** Clauses asked for. */
+  noTrade?: boolean;
+  bonus?: CareerBonus;
+  /** Whose contract is up too, what he'd have to leave on the table to keep him, and whether he does. */
+  friend?: PlayerId;
+  cut?: number;
+  keeps?: boolean;
 }
 
 export type OffseasonStage = 'fantasy-draft' | 'draft' | 're-sign' | 'free-agency' | 'training-camp';

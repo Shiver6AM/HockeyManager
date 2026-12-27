@@ -153,7 +153,19 @@ public sealed class CareerTests : IDisposable
         // The summer: his contract is up, and he chooses.
         await league.CareerOn();
         page = await league.MyCareer();
+        Assert.Equal(("scene", "summer"), (page.Next, page.Scene?.Id));
+        page = await Answered(league);
+        if (page.Next == "on")
+        {
+            await league.CareerOn();
+            page = await league.MyCareer();
+        }
         Assert.Equal("offers", page.Next);
+        while (page.Career.Offers!.Count == 0)
+        {
+            await league.SleepOnIt();
+            page = await league.MyCareer();
+        }
         foreach (var o in page.Career.Offers!) _out.WriteLine($"  {o.TeamId} {o.Years} x {o.Salary} {o.Line}: {o.Pitch}");
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => league.CareerOn());
         var chosen = page.Career.Offers![^1];

@@ -412,6 +412,7 @@ namespace HockeyGM.Season
                 (c.Line, c.Sat, game.Line) = (line, 0, line);
                 game.How = c.Watched != null && g.Result.Played != null ? "played" : "simmed";
                 CoachBook.Judge(league, game, g.Result.Box.Skaters.TryGet(me.Id, out var l) ? l : null, game.How == "played" ? c.Watched : null);
+                Body.AfterGame(league, l ?? new SkaterGameLine(), game.How == "played" ? CoachBook.Counted(c.Watched, "taken") : -1);
                 if (Has(c, "Paid in Blood")) Wear(c, me, game.How == "played" ? l?.Hits ?? 0 : 0);
                 if (me.Injury != null && me.Injury.SinceDay == g.Day)
                 {
@@ -438,6 +439,7 @@ namespace HockeyGM.Season
             c.Watched = null;
             c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
             Keep(c, game);
+            Talks.AfterGame(league);
             Life.AfterDay(league, game);
             NewTeam(league);
         }
@@ -502,77 +504,20 @@ namespace HockeyGM.Season
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
                 if (me.TeamId is not { Length: > 0 }) SignAnywhere(league, me);
                 me.Farm = null;
+                Body.Opening(league);
                 Farm.Balance(league, league.Teams[me.TeamId!]);
                 NewTeam(league);
                 return;
             }
-            var os = league.Offseason;
-            if (os?.Stage == "re-sign" && c.Offers == null && me.Extension == null && os.Expiring.Has(me.Id)) c.Offers = Offers(league);
-        }
-
-        // ---- His contract ----
-
-        /// <summary>What's on the table when his contract is up: his own team's, if they want him, and others' if he may talk to them.</summary>
-        private static List<CareerOffer> Offers(League league)
-        {
-            var (c, me) = (league.Career!, Me(league));
-            var team = league.Teams[me.TeamId!];
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-offers:{Js.Text(league.Season)}"));
-            var age = Ratings.Age(me, league.Season) + 1;
-            var offers = new List<CareerOffer>();
-            string Role(Team t)
-            {
-                var d = me.Pos == "D";
-                var ahead = t.Roster.Select(id => league.Players[id]).Count(p => p.Id != me.Id && p.Farm != true && p.Pos != "G" && p.Pos == "D" == d && Ratings.Overall(p) > Ratings.Overall(me));
-                var (each, lines) = d ? (2, 3) : (3, 4);
-                return SpotName(d, Math.Min(lines - 1, ahead / each));
-            }
-            // (He's paid for what he is, with only a little for what he may become: nobody has had to outbid anybody for him yet.)
-            double Pay(Team t, double by) => Math.Max(Contracts.MinSalary, Contracts.Round25K(Math.Min(Negotiation.AiValuation(league, t, me), Contracts.SalaryScale(Ratings.Overall(me), league.Settings.SalaryCap) * 1.25) * by));
-            var wanted = c.Trust >= 35 || Ratings.Overall(me) >= 68;
-            if (c.Life != null) wanted |= Life.Regard(c.Life, "gm") >= 25;
-            var restricted = me.Contract?.ExpiresAs == "RFA";
-            if (wanted)
-            {
-                var liked = 0.92 + (c.Trust - 50) * 0.003 + (c.Life == null ? 0 : Life.Regard(c.Life, "gm") * 0.0015);
-                offers.Add(new CareerOffer { TeamId = team.Id, Years = 1, Salary = Pay(team, liked + 0.04), Line = Role(team), Pitch = c.Trust >= 65 ? "Show us again and we'll talk properly next summer." : "One more year. Earn the next one." });
-                if (c.Trust >= 50) offers.Add(new CareerOffer { TeamId = team.Id, Years = age >= 33 ? 2 : c.Trust >= 70 ? 5 : 3, Salary = Pay(team, liked - 0.05), Line = Role(team), Pitch = c.Trust >= 70 ? "We see you here for a long time." : "A little less a year, and you don't have to think about it." });
-            }
-            if (!wanted || !restricted)
-            {
-                // Two who'd use him: one that wins, and the one with the most room for him.
-                var others = league.Teams.Values().Where(t => t.Id != team.Id).ToList();
-                var winner = others.OrderByDescending(t => Negotiation.ContenderScore(league, t.Id) + rng.Next() * 0.3).First();
-                var needy = others.Where(t => t != winner).OrderBy(t => Role(t), StringComparer.Ordinal).ThenBy(_ => rng.Next()).First();
-                offers.Add(new CareerOffer { TeamId = winner.Id, Years = 1 + rng.Int(0, 1), Salary = Pay(winner, 0.88), Line = Role(winner), Pitch = "We think we can win. There's less money, and less ice." });
-                offers.Add(new CareerOffer { TeamId = needy.Id, Years = age >= 33 ? 1 : 2 + rng.Int(0, 2), Salary = Pay(needy, 1.08), Line = Role(needy), Pitch = "You'd play here. A lot." });
-            }
-            return offers;
+            if (league.Offseason == null) return;
+            Talks.Paid(league);
+            Body.Summer(league);
+            Talks.Step(league);
         }
 
         public static void Accept(League league, int offer)
         {
-            var (c, me) = (league.Career!, Me(league));
-            if (c.Offers == null || offer < 0 || offer >= c.Offers.Count) throw new InvalidOperationException("That offer isn't on the table");
-            var o = c.Offers[offer];
-            var team = league.Teams[o.TeamId];
-            var deal = new ContractOffer { Salary = o.Salary, Years = o.Years, TwoWay = false };
-            if (o.TeamId == me.TeamId) me.Extension = deal;
-            else
-            {
-                var old = league.Teams[me.TeamId!];
-                old.Roster = old.Roster.Where(id => id != me.Id).ToList();
-                league.Offseason!.Expiring.Remove(me.Id);
-                Signings.Apply(league, me, deal);
-                me.Contract!.YearsLeft++; // (a year comes off every contract when the week is over)
-                me.TeamId = team.Id;
-                team.Roster.Add(me.Id);
-                Farm.Log(league, "signing", team, me, $"{Signings.Name(me)} signs: {Signings.Terms(deal)}");
-            }
-            // (He turned them down, or they never asked: only one of those is a grudge.)
-            if (c.Life != null) c.Life.Facts["leaving"] = c.Offers.Any(x => x.TeamId == c.TeamId) ? 1 : 0;
-            c.Offers = null;
-            Tell(league, $"You signed with {team.City}: {Js.Text(o.Years)} year{(o.Years == 1 ? "" : "s")} at ${Js.Fixed(Math.Round(o.Salary / 1e4, MidpointRounding.AwayFromZero) / 100, 2)}M.");
+            Talks.Accept(league, offer);
             NewTeam(league);
         }
 

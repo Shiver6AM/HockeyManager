@@ -32,7 +32,8 @@ public sealed class LifeTests : IDisposable
         public int Seed;
         public double Trust, Overall, Level, Kept, Broken, Nerve, Least = 100;
         public List<CareerChoice> Choices = new();
-        public List<string> Told = new();
+        public List<string> Told = new(), Talks = new();
+        public HashSet<int> Years = new();
         public Dictionary<string, int> Clocks = new();
         /// <summary>By scene and answer: what the coach thought and what he had, before and ten games after.</summary>
         public List<(string Scene, string Answer, bool Moved)> Did = new();
@@ -43,7 +44,7 @@ public sealed class LifeTests : IDisposable
     {
         var l = p.Career.Life!;
         return string.Join("|", p.Career.Trust, l.Nerve, string.Join(",", l.People.Keys().Select(k => k + l.People[k])), l.Promises.Count, string.Join(",", l.Promises.Select(x => x.Text)),
-            string.Join(",", l.Effects.Select(e => e.Kind + e.Who + e.Key + e.By + e.Games)), string.Join(",", l.Clocks.Select(c => c.Id + c.At)), p.Me.Injury?.DaysLeft);
+            string.Join(",", l.Effects.Select(e => e.Kind + e.Who + e.Key + e.By + e.Games)), string.Join(",", l.Clocks.Select(c => c.Id + c.At)), p.Me.Injury?.DaysLeft, p.Me.Skater!.Skating, p.Me.Skater.Checking, p.Me.TeamId, p.Me.Contract?.Salary, p.Career.Business?.Agent, p.Career.Business?.Saved, p.Scene?.Id);
     }
 
     private async Task<Lived> Live(int seed, string how, int seasons)
@@ -72,7 +73,26 @@ public sealed class LifeTests : IDisposable
                 lived.Choices.Add(x);
                 lived.Did.Add((s.Id, x.Answer, Now(await league.MyCareer()) != Now(p)));
             }
-            else if (p.Next == "offers") await league.AcceptOffer(0);
+            else if (p.Next == "offers")
+            {
+                // (He asks for this and that, sleeps on it, files, stays at home, and signs in the end.)
+                var o = p.Career.Offers!;
+                lived.Talks.Add($"{p.Career.Business!.Talks!.Stage} {p.Career.Business.Talks.Day}: {string.Join(", ", o.Select(x => $"{x.TeamId} {x.Kind} {x.Years}x{x.Salary / 1e6:0.00}"))} | {p.Career.Business.Talks.Said}");
+                if (how != "any") { if (o.Count > 0) await league.AcceptOffer(0); else await league.SleepOnIt(); }
+                else if (p.CanHoldOut && rng.Chance(0.5)) await league.HoldOut();
+                else if (p.CanFile && rng.Chance(0.3)) await league.FileForArbitration();
+                else if (o.Count == 0 || rng.Chance(0.45)) await league.SleepOnIt();
+                else if (rng.Chance(0.25)) await league.AcceptOffer((int)rng.Int(0, o.Count - 1));
+                else if (o.FindIndex(x => x.Kind == "deal") is >= 0 and var deal)
+                {
+                    var asks = new List<string> { "more", "more", "longer", "shorter", "stay", "bonus" };
+                    if (o[deal].Friend != null) asks.Add("keep");
+                    try { await league.AskFor(deal, rng.Pick(asks)); }
+                    catch (InvalidOperationException e) when (e.Message.Contains("nerve")) { }
+                }
+            }
+            else if (p.Next == "review" && lived.Years.Add(p.Before.Count) && p.Career.Business is { } b)
+                lived.Talks.Add($"-- {p.Age}: {p.Team.Id} {p.Overall}, {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}, ${p.Me.Contract?.Salary / 1e6:0.00}M, saved {b.Saved / 1e6:0.0}, worn {string.Join(" ", p.Body.Select(x => x.Worn.ToString("0")))}, takes {string.Join(" ", p.Body.Select(x => x.Takes.ToString("0.0")))}");
             else if (p.Next == "review" && ++years >= seasons)
             {
                 (lived.Trust, lived.Overall, lived.Level, lived.Kept, lived.Broken, lived.Nerve) = (p.Career.Trust, p.Overall, p.Level, p.Career.Life.Kept, p.Career.Life.Broken, p.Career.Life.Nerve);
@@ -93,12 +113,13 @@ public sealed class LifeTests : IDisposable
 
     /// <summary>
     /// The robot lives careers and looks for what's wrong with them: scenes nobody sees, scenes seen too often, and answers that change
-    /// nothing. ROBOT=1000 for a long look.
+    /// nothing. ROBOT=1000 for a long look, and ROBOT_YEARS=15 for whole careers.
     /// </summary>
     [Fact]
     public async Task ARobotLivesManyCareers()
     {
         var n = int.TryParse(Environment.GetEnvironmentVariable("ROBOT"), out var many) ? many : 11;
+        var seasons = int.TryParse(Environment.GetEnvironmentVariable("ROBOT_YEARS"), out var long_) ? long_ : 2;
         var all = new ConcurrentBag<Lived>();
         using var gate = new SemaphoreSlim(6);
         await Task.WhenAll(Enumerable.Range(0, n).Select(async seed =>
@@ -106,7 +127,7 @@ public sealed class LifeTests : IDisposable
             await gate.WaitAsync();
             try
             {
-                all.Add(await Task.Run(() => Live(seed, "any", 2)));
+                all.Add(await Task.Run(() => Live(seed, "any", seasons)));
             }
             finally
             {
@@ -115,12 +136,13 @@ public sealed class LifeTests : IDisposable
         }));
         var each = all.SelectMany(l => l.Choices).GroupBy(x => x.Scene).ToDictionary(g => g.Key, g => g.Count());
         foreach (var l in all.OrderBy(l => l.Seed)) _out.WriteLine($"{l.Seed} {l.Pos}: {l.Choices.Count} scenes, {l.Ends}, trust {l.Trust}, overall {l.Overall}, level {l.Level}, word {l.Kept}/{l.Kept + l.Broken}, nerve {l.Nerve} (least {l.Least}), clocks {string.Join(" ", l.Clocks.Keys)}, traded {l.Told.Count(t => t.Contains("traded to"))}, fired {l.Told.Count(t => t.Contains("was fired"))}, hip {l.Told.Count(t => t.StartsWith("The hip"))}");
+        foreach (var l in all.OrderBy(l => l.Seed).Take(6)) _out.WriteLine($"{l.Seed}\n  " + string.Join("\n  ", l.Talks));
         foreach (var s in Scenes.All) _out.WriteLine($"  {s.Id,-16}{(each.TryGetValue(s.Id, out var k) ? k : 0),4}  {string.Join(" / ", all.SelectMany(l => l.Choices).Where(x => x.Scene == s.Id).GroupBy(x => x.Answer).Select(g => g.Count()))}");
         Assert.True(Scenes.All.Count >= 40);
         var still = all.SelectMany(l => l.Did).Where(d => !d.Moved).Select(d => d.Scene + ": " + d.Answer).Distinct().ToList();
         Assert.True(still.Count == 0, "Changes nothing: " + string.Join("; ", still));
         // About thirty things a season to decide, and most of the book seen.
-        Assert.InRange(all.Average(l => l.Choices.Count) / 2, 18, 42);
+        Assert.InRange(all.Average(l => l.Choices.Count) / seasons, 18, 42);
         Assert.True(each.Count >= Scenes.All.Count * 0.7, $"{each.Count} of {Scenes.All.Count} scenes were seen");
     }
 

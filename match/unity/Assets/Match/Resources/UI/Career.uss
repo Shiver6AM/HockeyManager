@@ -58,6 +58,26 @@
 .gm .career-offer:hover, .gm .career-offer:focus { background-color: #3A424D; border-left-color: #F0DC64; }
 .gm .career-offer .career-says { margin: 0; -unity-text-align: middle-left; color: #CDD3DA; }
 .gm .career-offer-team { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 32px; color: #EDEFF2; -unity-text-align: middle-left; }
+.deal { margin: 12px 0 0 0; padding: 14px 20px 12px 20px; border-radius: 6px; background-color: #2C3239; flex-shrink: 0; }
+.deal-row { flex-direction: row; align-items: center; }
+.gm .deal .career-says { margin: 0; -unity-text-align: middle-left; color: #CDD3DA; }
+.gm .deal-clauses { font-size: 24px; color: #F0DC64; white-space: normal; margin: 6px 0 0 0; }
+.deal-acts { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 10px 0 0 -4px; }
+.gm .deal-acts .view { font-size: 24px; height: 40px; margin: 0 4px 4px 0; background-color: #3A424D; }
+.gm .deal-acts .view:hover, .gm .deal-acts .view:focus { background-color: #56606D; color: #FFFFFF; }
+.gm .deal-acts .view.on { background-color: #EDEFF2; color: #14171B; }
+.gm .deal-acts .view:disabled { opacity: 0.4; }
+.gm .deal-acts .deal-sign { background-color: #F0DC64; color: #14171B; }
+.gm .deal-acts .deal-sign:hover, .gm .deal-acts .deal-sign:focus { background-color: #FFF3A0; color: #14171B; }
+.gm .deal-acts .deal-sign.sure { background-color: #FFFFFF; }
+.deal-limit { flex-direction: row; align-items: center; margin-left: auto; }
+.gm .deal-limit .career-clock { margin: 0 14px 0 0; }
+.talks-top { flex-direction: row; align-items: center; flex-shrink: 0; margin: 4px 0 6px 0; }
+.gm .talks-said { flex-grow: 1; flex-shrink: 1; flex-basis: 0; font-size: 28px; color: #FFFFFF; white-space: normal; }
+.gm .talks-day { font-size: 24px; color: #A2AAB5; margin-left: 24px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.talks-rest { flex-direction: row; margin: 18px 0 10px 0; flex-shrink: 0; }
+.gm .talks-rest .solid { font-size: 24px; margin-right: 10px; }
+.gm .career-film { font-size: 24px; color: #EDEFF2; white-space: normal; margin: 2px 0 0 0; }
 .career-deal { align-items: flex-end; margin-left: 20px; flex-shrink: 0; }
 
 .gm .career-sign { font-size: 24px; color: #F0DC64; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
@@ -103,7 +123,7 @@
 .gm .nature-end { width: 128px; font-size: 23px; color: #A2AAB5; }
 .gm .nature-end.high { -unity-text-align: middle-right; }
 .gm .nature-end.is { color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
-.nature-bar { flex-grow: 1; height: 4px; margin: 0 16px; background-color: #3A424D; }
+.nature-bar { flex-grow: 1; height: 4px; margin: 0 24px; background-color: #3A424D; }
 .nature-dot { position: absolute; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 8px; background-color: #EDEFF2; }
 .effect { flex-shrink: 0; margin: 0 0 6px 0; }
 .scene-changed { width: 620px; margin: 4px 0 18px 0; flex-shrink: 0; }

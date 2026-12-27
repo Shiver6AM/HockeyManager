@@ -231,6 +231,7 @@ namespace HockeyGM.Match.Career
             {
                 var e = m.Events[_events];
                 if (e.Player == p.Id && (e.Type == "shot" || e.Type == "goal")) Add("shots");
+                if (e.Type == "hit" && e.Other == p.Id) Add("taken");
                 if (e.Player == p.Id && e.Type == "penalty")
                 {
                     Add("penalties");

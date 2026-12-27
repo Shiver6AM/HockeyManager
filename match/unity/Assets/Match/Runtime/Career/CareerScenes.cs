@@ -119,12 +119,21 @@ namespace HockeyGM.Game.Pro
                 var by = Life.Regard(b, id) - Life.Regard(a, id);
                 if (Math.Abs(by) >= 1) into.Said(b.Names.Or(id, ""), Minds(by), by > 0 ? "up" : "down");
             }
+            if (was.Me.TeamId != now.Me.TeamId && now.Me.TeamId is { } team && now.Teams.TryGetValue(team, out var to)) into.Said("You're with", to.City);
+            if (was.Me.Skater is { } r0 && now.Me.Skater is { } r1)
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++)
+                    if (Math.Abs(r1[k] - r0[k]) >= 1) into.Said(Skills.GetValueOrDefault(k.ToString(), k.ToString()), Words.Signed(r1[k] - r0[k]), r1[k] > r0[k] ? "up" : "down");
+            foreach (var (part, before) in now.Body.Zip(was.Body, (x, y) => (x, y.Worn)))
+                if (Math.Abs(part.Worn - before) >= 1) into.Said(part.Name, part.Worn < before ? "Mended some" : "More worn", part.Worn < before ? "up" : "down");
+            var put = now.Business.Saved - was.Business.Saved;
+            if (Math.Abs(put) >= 5000) into.Said("Put away", $"{(put > 0 ? "+" : "")}{Words.Money(put)}", put > 0 ? "up" : "down");
+            if (now.Me.Contract?.Salary != was.Me.Contract?.Salary && now.Me.Contract is { } paid) into.Said("Your contract", $"{Words.Money(paid.Salary)} a year");
             var nerve = b.Nerve - a.Nerve;
             if (Math.Abs(nerve) >= 1) into.Said("Nerve", $"{Words.Signed(Math.Round(nerve))}, to {Words.N(Math.Floor(b.Nerve))}", nerve > 0 ? "up" : "down");
         }
 
         private static string Minds(double by) => Math.Abs(by) >= 12 ? by > 0 ? "Thinks much more of you" : "Thinks much less of you" : by > 0 ? "Thinks more of you" : "Thinks less of you";
-        private static string Whose(CareerPage d, CareerEffect e) => e.Who != null && e.Kind == "rating" ? (d.Room.FirstOrDefault(p => p.Id == e.Who)?.LastName ?? "") + ": " : "";
+        private static string Whose(CareerPage d, CareerEffect e) => e.Who != null && e.Kind == "rating" ? (d.Room.FirstOrDefault(p => p.Id == e.Who)?.LastName ?? "A teammate") + ": " : "";
         private static string Good(CareerEffect e) => e.Kind is "rating" or "line" ? e.By > 0 ? "up" : "down" : "";
         private static string Does(CareerEffect e) => e.Kind switch
         {
@@ -239,6 +248,9 @@ namespace HockeyGM.Game.Pro
             }
             c[0].Text("What you do moves these. The further they've gone, the more nerve it takes to act against them.", "career-clock");
             Nerve(c[0].Box("scene-nerve"), life);
+
+            Money(c[0], d);
+            Bones(c[0], d);
 
             if (d.Rival is { } r)
             {

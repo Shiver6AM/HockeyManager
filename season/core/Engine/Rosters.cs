@@ -19,7 +19,7 @@ namespace HockeyGM.Season
             return d == null || !(d.Current < d.Picks.Count) || !d.ClassIds.Contains(p.Id);
         }
 
-        public static List<Player> FreeAgents(League league) => league.Players.Values().Where(p => IsFreeAgent(league, p)).ToList();
+        public static List<Player> FreeAgents(League league) => league.Players.Values().Where(p => IsFreeAgent(league, p) && !Careers.Is(league, p.Id)).ToList();
 
         private static void EmergencyCallUp(League league, Team team, char need)
         {

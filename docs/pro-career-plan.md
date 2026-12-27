@@ -1,6 +1,6 @@
 # Pro career: a separate game mode
 
-Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so is stage 2: scenes, promises, clocks, nerve and nature, marks and sockets, and every skill but the four that need a new motion (*Free Arm*, *Spin*, *Reverse Hit*, *Slap Pass*), which come with stage 4. "Be a Pro" is EA's name, so *Pro career* is a working title.
+Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so are stage 3 (contracts, money, trades, wear and summers) and stage 2: scenes, promises, clocks, nerve and nature, marks and sockets, and every skill but the four that need a new motion (*Free Arm*, *Spin*, *Reverse Hit*, *Slap Pass*), which come with stage 4. "Be a Pro" is EA's name, so *Pro career* is a working title.
 
 ## The mode in short
 

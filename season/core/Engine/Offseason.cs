@@ -422,6 +422,7 @@ namespace HockeyGM.Season
                     ContractOffer? deal = null;
                     var byAssistant = false;
                     if (p.Extension != null) deal = p.Extension;
+                    else if (Careers.Is(league, id)) deal = null; // (he's asked, and hasn't said yes)
                     else if (!human) deal = (os.AiDecided?.Or(id, false) ?? false) && !restricted ? null : AiResign(league, team, p, room);
                     // The assistant GM handles whoever a manager never got to. An explicit "let go" is respected.
                     else if (Undecided() && !qualified)
@@ -434,7 +435,7 @@ namespace HockeyGM.Season
                         // Qualifying is cheap: keep the rights to anyone useful, and to young players with upside.
                         bool AiWould() => (AiWantsBack(league, team, p) || Ratings.Age(p, league.Season) + 1 <= 24 && Drafts.ScoutedPotential(league, team.Id, p) >= 66 || Ratings.Overall(p) >= 64)
                             && RestrictedFreeAgents.AiWouldQualify(league, team, p);
-                        if (human ? qualified || Undecided() && AiWould() : AiWould())
+                        if (Careers.Is(league, id) ? Talks.Wanted(league) : human ? qualified || Undecided() && AiWould() : AiWould())
                         {
                             // He stays on his qualifying offer for now; offer sheets and arbitration follow.
                             RestrictedFreeAgents.Open(league, team, p);

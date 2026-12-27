@@ -223,11 +223,12 @@ namespace HockeyGM.Season
             if (last.Count == 8 && lost >= 6 && !life.Clocks.Any(x => x.Id == "coach") && life.Day - life.Facts.Or("fired", -200) > 120)
                 Clock(league, "coach", "The coach's job", $"{Coach(team)} is fired, and somebody who has never seen you play takes over.", 2, 8);
             else Wind(life, "coach", won ? -0.9 : 0.6);
+            Wind(life, "again", game.How is "played" or "simmed" ? 0.3 : -0.1);
             Wind(life, "trade", game.How == "scratched" ? 0.35 : 0.08);
             if (game.How is "played" or "simmed")
             {
                 // (It only gets worse while he plays on it. Left alone it mends, slowly.)
-                Wind(life, "hip", life.Effects.Any(e => e.Text is "Playing on it" or "You can't feel it") ? 0.45 : -0.06);
+                Wind(life, "hip", life.Effects.Any(e => e.Text is "Playing on it" or "You can't feel it" or "Nobody knows") ? 0.45 : -0.06);
                 Wind(life, "secret", 0.3);
             }
             foreach (var clock in life.Clocks.Where(x => x.At >= x.Of).ToList())
@@ -247,8 +248,15 @@ namespace HockeyGM.Season
                 case "coach":
                     Fire(league, team);
                     break;
-                case "trade":
-                    Trade(league, team);
+                case "trade" when Trades.WindowClosed(league) == null:
+                    // (He's asked, if his contract says so or if he can afford to say no.)
+                    if (c.Business?.NoTrade == true || c.Business?.Saved >= (me.Contract?.Salary ?? double.MaxValue)) life.Scene = new CareerMoment { Id = "waive", Who = new JsMap<string>() };
+                    else Trade(league, team);
+                    break;
+                case "again":
+                    me.Injury = new Injury { Type = "Concussion", Severity = "long-term", DaysLeft = 90, SinceDay = league.Day };
+                    Body.Wear(league, "head", 22);
+                    Careers.Tell(league, "It wasn't even a hard one. You don't remember it. You don't remember the drive home either, and there wasn't one.");
                     break;
                 case "hip":
                     me.Injury = new Injury { Type = "Hip", Severity = "serious", DaysLeft = 30, SinceDay = league.Day };
@@ -283,13 +291,13 @@ namespace HockeyGM.Season
         }
 
         /// <summary>He's traded, for somebody as good at the same job.</summary>
-        internal static void Trade(League league, Team team)
+        internal static void Trade(League league, Team team, Team? to = null)
         {
             var (life, me) = (Of(league), Careers.Me(league));
             if (league.Phase != "regular-season" || Trades.WindowClosed(league) != null) return;
             var (mine, pay) = (Ratings.Overall(me), me.Contract?.Salary ?? 0);
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-trade:{Js.Text(league.Season)}:{Js.Text(life.Day)}"));
-            var found = league.Teams.Values().Where(t => t.Id != team.Id)
+            var found = league.Teams.Values().Where(t => to == null ? t.Id != team.Id : t == to)
                 .SelectMany(t => Farm.NhlRoster(league, t).Where(p => Ratings.Group(p) == Ratings.Group(me) && p.Injury == null && p.Contract != null).Select(p => (Team: t, Player: p)))
                 .OrderBy(x => Math.Abs(Ratings.Overall(x.Player) - mine) * 2 + Math.Abs(x.Player.Contract!.Salary - pay) / 1e6 + rng.Next() * 3).First();
             Trades.Execute(league, team.Id, found.Team.Id, new List<TradeAsset> { Trades.PlayerAsset(me.Id) }, new List<TradeAsset> { Trades.PlayerAsset(found.Player.Id) });

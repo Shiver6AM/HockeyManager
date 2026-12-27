@@ -281,47 +281,6 @@ namespace HockeyGM.Game.Pro
 
         // ------------------------------------------------------------------ the contract, and the year
 
-        /// <summary>The offer he's pressed once. (Kept here: the page may be drawn again between the two.)</summary>
-        private int _signing = -1;
-
-        private void DrawOffers(CareerPage d)
-        {
-            var c = Sheet(1);
-            Who(_head, d);
-            c[0].Text("Your contract is up", "home-big");
-            c[0].Text($"You made {Words.Money(d.Me.Contract?.Salary ?? 0)} this year. {((d.Career.Offers?.Count ?? 0) == 1 ? "This is on the table, and there won't be another." : "These are on the table, and there won't be others.")}", "home-words");
-            var offers = d.Career.Offers ?? new List<CareerOffer>();
-            // (It takes two presses: there's no going back on it.)
-            var asks = new List<Label>();
-            for (var i = 0; i < offers.Count; i++)
-            {
-                var (o, k) = (offers[i], i);
-                if (!d.Teams.TryGetValue(o.TeamId, out var t)) continue;
-                var row = c[0].Press("", () =>
-                {
-                    if (_signing == k)
-                    {
-                        _signing = -1;
-                        Do(League.AcceptOffer(k));
-                        return;
-                    }
-                    _signing = k;
-                    for (var j = 0; j < asks.Count; j++) asks[j].Show(j == k);
-                }, "career-offer" + (i == 0 ? " first" : ""));
-                row.name = $"offer {i}";
-                row.Logo(t.Abbr, t.Colors, "crest-next");
-                var words = row.Box("career-who");
-                words.Text(o.TeamId == d.Career.TeamId ? $"Stay with {t.City}" : $"{t.City} {t.Name}", "career-offer-team");
-                words.Text($"“{o.Pitch}”", "career-says");
-                var deal = row.Box("career-deal");
-                deal.Text($"{Words.Money(o.Salary)} a year", "career-offer-team");
-                deal.Text($"{Words.Some(o.Years, "year")}, {Spot(o.Line).ToLowerInvariant()}", "home-words");
-                asks.Add(deal.Text("Press again to sign", "career-sign"));
-                asks[^1].Show(_signing == k);
-            }
-            Numbers(c[0], d);
-        }
-
         private void DrawReview(CareerPage d)
         {
             var c = Sheet(2);

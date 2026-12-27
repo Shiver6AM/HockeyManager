@@ -104,10 +104,10 @@ namespace HockeyGM.Game.Pro
                 else then?.Invoke();
             }
             if (_saidFor > 0 && (_saidFor -= dt) <= 0) _say.Show(false);
-            var busy = _doing.Count > 0;
-            if (busy != _busy) _body.SetEnabled(!(_busy = busy));
+            // (Until the new page is here the old one can't be pressed: a second press would answer something he hasn't seen.)
+            if (_doing.Count > 0 || (_stale && Data != null)) Busy(true);
             // (While days go by there's no need to look at each of them.)
-            if (busy) return;
+            if (_doing.Count > 0) return;
             if (_stale && _asking == null)
             {
                 _stale = false;
@@ -115,6 +115,7 @@ namespace HockeyGM.Game.Pro
             }
             if (_asking is not { IsCompleted: true } asked) return;
             _asking = null;
+            Busy(false);
             if (asked.IsFaulted)
             {
                 Say(Why(asked.Exception!));
@@ -127,6 +128,11 @@ namespace HockeyGM.Game.Pro
             else if (Resting) On = First;
             _justPlayed = false;
             Draw();
+        }
+
+        private void Busy(bool busy)
+        {
+            if (busy != _busy) _body.SetEnabled(!(_busy = busy));
         }
 
         private static string Why(AggregateException e)
@@ -174,7 +180,7 @@ namespace HockeyGM.Game.Pro
         internal void Go(Page page)
         {
             if (Data == null) return;
-            _signing = -1;
+            (_signing, _staying) = (-1, false);
             _planning = null;
             On = page;
             Draw();

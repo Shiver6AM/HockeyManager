@@ -49,7 +49,26 @@ namespace HockeyGM.Season
         public List<(Player Man, double Regard)> People = new List<(Player, double)>();
         /// <summary>Everybody he could give an evening to.</summary>
         public List<Player> Room = new List<Player>();
+        /// <summary>His body, part by part: how worn it is (0 to 100), and what it'll take off him this summer.</summary>
+        public List<(string Name, double Worn, double Takes, string From)> Body = new List<(string, double, double, string)>();
+        public CareerBusiness Business = null!;
+        /// <summary>How far he has got with what his contract pays extra for.</summary>
+        public double BonusAt;
+        /// <summary>While he's talking about a contract: what he could do besides sign, and what's true of each deal that he can know.</summary>
+        public bool CanFile, CanHoldOut;
+        public List<OfferTold> Offers = new List<OfferTold>();
         public Dictionary<string, TeamInfo> Teams = new Dictionary<string, TeamInfo>();
+    }
+
+    /// <summary>What he can know of an offer besides what's in it.</summary>
+    public sealed class OfferTold
+    {
+        /// <summary>Where it stops, as it stands, if whoever speaks for him tells him.</summary>
+        public double? UpTo;
+        /// <summary>How they take being asked again: 0 for not at all, up to 4.</summary>
+        public double Patience;
+        /// <summary>Whom he could keep by leaving some of it.</summary>
+        public Player? Friend;
     }
 
     /// <summary>A pro career, played in a league of its own.</summary>
@@ -87,6 +106,16 @@ namespace HockeyGM.Season
                 page.Scene = Scenes.Page(league);
                 if (page.Scene?.With is { } with) page.Scene.With = Him(with);
             }
+            page.Business = Copy(Talks.Of(league), (x, w) => x.Write(w), CareerBusiness.Read);
+            page.BonusAt = page.Business.Bonus == null ? 0 : Talks.Count(league, page.Business.Bonus);
+            foreach (var x in Body.Parts) page.Body.Add((x.Name, Body.Of(c, x.Id), Body.Takes(league, x.Id), x.From));
+            if (page.Business.Talks is { } talks)
+            {
+                page.CanFile = talks.Stage == "restricted" && talks.Filed != true && RestrictedFreeAgents.CanArbitrate(league, Careers.Me(league));
+                page.CanHoldOut = Talks.CanHoldOut(league);
+                foreach (var o in c.Offers ?? new List<CareerOffer>())
+                    page.Offers.Add(new OfferTold { UpTo = Talks.Agent(c).Id == "friend" ? Talks.Limit(o) : null, Patience = o.Patience ?? 0, Friend = o.Friend != null && league.Players.TryGet(o.Friend, out var friend) ? Him(friend) : null });
+            }
             if (page.Scene != null) (page.Next, page.NextText) = ("scene", page.Scene.Title);
             else if (c.Offers != null) (page.Next, page.NextText) = ("offers", "Your contract is up");
             else if (league.Phase == "offseason") (page.Next, page.NextText) = league.Offseason == null ? ("review", "The season is over") : ("on", "On to camp");
@@ -105,7 +134,7 @@ namespace HockeyGM.Season
                 var line = lines.Forwards.Concat(lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
                 if (line != null) page.Line = line.Select(id => Him(league.Players[id])).ToList();
             }
-            else page.NextText = me.Injury != null ? $"Hurt: about {Js.Text(me.Injury.DaysLeft)} more days" : page.Spot == "scratch" ? "You're not in the lineup" : "On to the next game";
+            else page.NextText = me.Injury?.Type == "Not signed" ? $"You've missed camp: about {Js.Text(me.Injury.DaysLeft)} days until you play" : me.Injury != null ? $"Hurt: about {Js.Text(me.Injury.DaysLeft)} more days" : page.Spot == "scratch" ? "You're not in the lineup" : "On to the next game";
             return page;
         });
 
@@ -205,6 +234,18 @@ namespace HockeyGM.Season
         public Task TakeSkill(string id, double? spot = null) => Change(league => { Careers.Take(league, id, spot); });
         public Task GiveSkillBack(string id) => Change(league => Careers.GiveBack(league, id));
         public Task AcceptOffer(int offer) => Change(league => Careers.Accept(league, offer));
+        /// <summary>Push on an offer: see <see cref="Talks.Ask"/>.</summary>
+        public Task AskFor(int offer, string what) => Change(league => Talks.Ask(league, offer, what));
+        /// <summary>Let somebody outside decide what he's worth.</summary>
+        public Task FileForArbitration() => Change(Talks.File);
+        /// <summary>Stay at home when camp opens.</summary>
+        public Task HoldOut() => Change(Talks.HoldOut);
+        /// <summary>Sign nothing today.</summary>
+        public async Task<AdvanceProgress> SleepOnIt()
+        {
+            if (!await Read(league => league.Career?.Business?.Talks != null && league.Career.Life?.Scene == null).ConfigureAwait(false)) throw No("There's nothing to sleep on");
+            return await CareerDays(1).ConfigureAwait(false);
+        }
         /// <summary>Save It for Spring: ask the coach to sit him tonight. It costs a little of what he thinks of him.</summary>
         public Task RestTonight() => Change(league =>
         {
