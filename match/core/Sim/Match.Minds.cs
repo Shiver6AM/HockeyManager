@@ -130,6 +130,8 @@ namespace HockeyGM.Match.Sim
         private void Changed(PlayerState p, int from)
         {
             var was = from >= 0 && from != p.Index ? _players[from] : null;
+            // (He got it back. Everybody on the other bench is counting.)
+            if (was != null && was.Side == p.Side && p.Feats.ReturnFor > 0 && p.Feats.Mate == was.Index + 1) (p.Feats.Returned, p.Feats.ReturnFor) = (p.Feats.Returned + 1, 0);
             if (p.Has != null && from != p.Index)
             {
                 (p.Feats.Beaten, p.Feats.Ahead) = (0, 0);
@@ -404,6 +406,9 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>The last man back has the pass covered.</summary>
         public bool PassTaken(Side side) => _skilled.Length > 0 && With(side, Skill.LastMan) is { } p && p.Feats.Last;
+
+        /// <summary>He has had it straight back often enough that they've worked it out: when he gives it, somebody goes with him.</summary>
+        public bool WorkedOut(PlayerState p) => p.OnIce && p.Feats.ReturnFor > 0 && p.Feats.Returned >= WorkedOutAfter;
 
         /// <summary>He was given this by a man who wants it back.</summary>
         public PlayerState? WantsItBack(PlayerState carrier)
