@@ -38,6 +38,8 @@ namespace HockeyGM.Season
             if (me.Archetype is "Playmaker" or "Offensive D" or "Two-Way D") kinds.AddRange(new[] { "setup", "setup" });
             if (c.Stage != "camp" && (c.Trust >= 55 || me.Archetype is "Two-Way" or "Shutdown D")) kinds.AddRange(new[] { "star", "star" });
             var job = new NightJob { Kind = rng.Pick(kinds) };
+            // (What they've agreed on goes before what he feels like asking.)
+            if (c.Life?.Effects.Find(e => e.Kind == "job")?.Key is { } agreed) job.Kind = agreed;
             switch (job.Kind)
             {
                 case "short":
@@ -115,6 +117,7 @@ namespace HockeyGM.Season
                 (n["goals-for"], n["goals-against"]) = (Math.Max(0, line.Pm), Math.Max(0, -line.Pm));
                 minutes = 20;
             }
+            Life.Count(league, N, saw);
             n["good-shifts"] = Math.Max(0, N("shifts") - N("long-shifts") - N("slow-off"));
             // Everything is counted as if periods were twenty minutes, so that nobody learns faster by playing longer ones.
             var scale = 20 / Math.Max(1, minutes);
@@ -157,6 +160,8 @@ namespace HockeyGM.Season
             var did = saw ? Did(job, N) : null;
             (game.Job, game.Done) = (job.Text, did);
             if (did == true) learned.Add(new CareerLearned { Text = "You did what he asked", Xp = JobPays });
+            if (c.Life?.Effects.FirstOrDefault(e => e.Kind == "learn") is { } more) learned.Add(new CareerLearned { Text = more.Text, Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * more.By / 100) });
+            if (c.Life?.Plan == "extra") learned.Add(new CareerLearned { Text = "Stayed after practice", Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * 0.25) });
 
             // The coach.
             double trust = 0;

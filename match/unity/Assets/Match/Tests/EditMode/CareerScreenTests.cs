@@ -135,16 +135,45 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>Somebody wants an answer: he gives one, reads what came of it, and his word is on the home page. Then he chooses his evenings.</summary>
+        [UnityTest]
+        public IEnumerator HeIsAskedSomethingAndGivesHisWord()
+        {
+            yield return Begun();
+            for (var i = 0; i < 12 && Career.On != CareerView.Page.Scene; i++)
+            {
+                Press(Find("sim") != null ? "sim" : "on");
+                yield return Until(() => !Busy, "a day");
+            }
+            Assert.That((Career.Data.Scene?.Id, Career.On), Is.EqualTo(("first-word", CareerView.Page.Scene)));
+            Press("answer 0");
+            yield return Until(() => Find("on") != null, "what came of it");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Scene));
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text == "You gave your word"));
+            Press("on");
+            yield return Until(() => Career.On == CareerView.Page.Home && Find("life") != null, "home");
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text.EndsWith("be the first man back", StringComparison.Ordinal)));
+            Press("life");
+            Press("evening mate");
+            var mate = Career.Data.Room[0];
+            Press("with " + mate.Id);
+            yield return Until(() => Career.Data.Career.Life.Plan == "mate", "his evenings");
+            Assert.That(Career.Data.Career.Life.PlanWho, Is.EqualTo(mate.Id));
+        }
+
+        private bool Busy => ((System.Collections.ICollection)typeof(CareerView).GetField("_doing", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career)).Count > 0 || (bool)typeof(CareerView).GetField("_busy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) || Career.Data == null || typeof(CareerView).GetField("_asking", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) != null || (bool)typeof(CareerView).GetField("_stale", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career);
+
         /// <summary>A season goes by, he signs again (which takes two presses), and he's in the list to come back to.</summary>
         [UnityTest]
         public IEnumerator ASeasonGoesByAndHeSigns()
         {
             yield return Begun();
             var reviewed = false;
-            for (var i = 0; i < 40 && Career.Data.Next != "offers"; i++)
+            for (var i = 0; i < 160 && Career.Data.Next != "offers"; i++)
             {
                 reviewed |= Career.On == CareerView.Page.Review;
-                var days = Career.League.CareerOn(20);
+                // (Whoever's waiting gets the least there is to say.)
+                var days = Career.Data.Scene is { } s ? Career.League.AnswerScene(s.Answers.FindLastIndex(a => a.Text != "" && !a.Cannot)) : (System.Threading.Tasks.Task)Career.League.CareerOn(20);
                 yield return Until(() => days.IsCompleted, "the days");
                 Assert.That(days.IsFaulted, Is.False, days.Exception?.ToString());
                 // (Asked from here and not from a button, so the page is told to look again.)

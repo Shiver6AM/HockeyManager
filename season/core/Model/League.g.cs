@@ -372,6 +372,8 @@ namespace HockeyGM.Season
         public List<CareerOffer>? Offers;
         /// <summary>What has happened to him, the newest last.</summary>
         public List<CareerEvent> Story = new();
+        /// <summary>Everything off the ice. (Careers begun before there was any have none until their next day.)</summary>
+        public CareerLife? Life;
 
         public static Career Read(JsReader r)
         {
@@ -406,6 +408,7 @@ namespace HockeyGM.Season
                     case "games": o.Games = r.List(static r => CareerGame.Read(r)); seen |= 1UL << 19; break;
                     case "offers": if (r.Null()) r.Note("null"); else o.Offers = r.List(static r => CareerOffer.Read(r)); break;
                     case "story": o.Story = r.List(static r => CareerEvent.Read(r)); seen |= 1UL << 20; break;
+                    case "life": if (r.Null()) r.Note("null"); else o.Life = CareerLife.Read(r); break;
                     default: o.Keep(key, r); break;
                 }
             if (seen != (1UL << 21) - 1) r.Missing(seen, "playerId", "opening", "number", "level", "minutes", "stage", "campGames", "xp", "extra", "back", "taken", "trust", "teamId", "line", "sat", "rested", "same", "wear", "met", "games", "story");
@@ -420,6 +423,7 @@ namespace HockeyGM.Season
             w.Key("extra"); w.Value(Extra);
             w.Key("games"); w.List(Games, static (w, x) => { x.Write(w); });
             w.Key("level"); w.Value(Level);
+            if (Life != null) { w.Key("life"); Life.Write(w); }
             w.Key("line"); w.Value(Line);
             w.Key("met"); w.Map(Met, static (w, x) => { w.Value(x); });
             w.Key("minutes"); w.Value(Minutes);
@@ -440,6 +444,140 @@ namespace HockeyGM.Season
             if (Watched != null) { w.Key("watched"); w.Value(Watched); }
             w.Key("wear"); w.Value(Wear);
             w.Key("xp"); w.Value(Xp);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    public sealed partial class CareerChoice : JsObject
+    {
+        public double Season;
+        public double Day;
+        public string Scene = "";
+        public string Title = "";
+        /// <summary>What he said or did, and what came of it there and then.</summary>
+        public string Answer = "";
+        public string After = "";
+
+        public static CareerChoice Read(JsReader r)
+        {
+            var o = new CareerChoice();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "season": o.Season = r.Number(); seen |= 1UL << 0; break;
+                    case "day": o.Day = r.Number(); seen |= 1UL << 1; break;
+                    case "scene": o.Scene = r.String(); seen |= 1UL << 2; break;
+                    case "title": o.Title = r.String(); seen |= 1UL << 3; break;
+                    case "answer": o.Answer = r.String(); seen |= 1UL << 4; break;
+                    case "after": o.After = r.String(); seen |= 1UL << 5; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 6) - 1) r.Missing(seen, "season", "day", "scene", "title", "answer", "after");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("after"); w.Value(After);
+            w.Key("answer"); w.Value(Answer);
+            w.Key("day"); w.Value(Day);
+            w.Key("scene"); w.Value(Scene);
+            w.Key("season"); w.Value(Season);
+            w.Key("title"); w.Value(Title);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Trouble on its way.</summary>
+    public sealed partial class CareerClock : JsObject
+    {
+        public string Id = "";
+        public string Name = "";
+        /// <summary>What happens when it's full.</summary>
+        public string Text = "";
+        public double At;
+        public double Of;
+        public string? Who;
+
+        public static CareerClock Read(JsReader r)
+        {
+            var o = new CareerClock();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "id": o.Id = r.String(); seen |= 1UL << 0; break;
+                    case "name": o.Name = r.String(); seen |= 1UL << 1; break;
+                    case "text": o.Text = r.String(); seen |= 1UL << 2; break;
+                    case "at": o.At = r.Number(); seen |= 1UL << 3; break;
+                    case "of": o.Of = r.Number(); seen |= 1UL << 4; break;
+                    case "who": if (r.Null()) r.Note("null"); else o.Who = r.String(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 5) - 1) r.Missing(seen, "id", "name", "text", "at", "of");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("at"); w.Value(At);
+            w.Key("id"); w.Value(Id);
+            w.Key("name"); w.Value(Name);
+            w.Key("of"); w.Value(Of);
+            w.Key("text"); w.Value(Text);
+            if (Who != null) { w.Key("who"); w.Value(Who); }
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Something that's different for some games.</summary>
+    public sealed partial class CareerEffect : JsObject
+    {
+        /// <summary>'line', 'mate', 'rating', 'job', 'learn'.</summary>
+        public string Kind = "";
+        public string? Who;
+        public string? Key;
+        public double By;
+        public double Games;
+        public string Text = "";
+
+        public static CareerEffect Read(JsReader r)
+        {
+            var o = new CareerEffect();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "kind": o.Kind = r.String(); seen |= 1UL << 0; break;
+                    case "who": if (r.Null()) r.Note("null"); else o.Who = r.String(); break;
+                    case "key": if (r.Null()) r.Note("null"); else o.Key = r.String(); break;
+                    case "by": o.By = r.Number(); seen |= 1UL << 1; break;
+                    case "games": o.Games = r.Number(); seen |= 1UL << 2; break;
+                    case "text": o.Text = r.String(); seen |= 1UL << 3; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 4) - 1) r.Missing(seen, "kind", "by", "games", "text");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("by"); w.Value(By);
+            w.Key("games"); w.Value(Games);
+            if (Key != null) { w.Key("key"); w.Value(Key); }
+            w.Key("kind"); w.Value(Kind);
+            w.Key("text"); w.Value(Text);
+            if (Who != null) { w.Key("who"); w.Value(Who); }
             WriteKept(w);
             w.EndObject();
         }
@@ -595,6 +733,95 @@ namespace HockeyGM.Season
         }
     }
 
+    /// <summary>A career off the ice: who's on his side, what he has promised, what's coming, and what he has to meet it with.</summary>
+    public sealed partial class CareerLife : JsObject
+    {
+        /// <summary>Days lived since camp.</summary>
+        public double Day;
+        /// <summary>0 to 100. Bad nights wear it down, rest and people bring it back, and asking for things spends it.</summary>
+        public double Nerve;
+        /// <summary>'hot', 'open', 'team' and 'reckless', each -100 to 100: they move with what he does.</summary>
+        public JsMap<double> Nature = new();
+        /// <summary>What people think of him, -100 to 100: players by id, and 'gm', 'press', 'trainer', 'home'.</summary>
+        public JsMap<double> People = new();
+        /// <summary>Last names of those who aren't players: 'gm', 'press', 'trainer', 'agent'.</summary>
+        public JsMap<string> Names = new();
+        /// <summary>The man for his job.</summary>
+        public string? Rival;
+        public List<CareerPromise> Promises = new();
+        /// <summary>Promises kept and broken in all.</summary>
+        public double Kept;
+        public double Broken;
+        public List<CareerClock> Clocks = new();
+        public List<CareerEffect> Effects = new();
+        /// <summary>What's waiting for an answer.</summary>
+        public CareerMoment? Scene;
+        /// <summary>The day each scene was last played.</summary>
+        public JsMap<double> Seen = new();
+        /// <summary>Small things scenes remember.</summary>
+        public JsMap<double> Facts = new();
+        /// <summary>What he chose, the newest last.</summary>
+        public List<CareerChoice> Choices = new();
+        /// <summary>What his evenings go to: 'rest', 'extra', 'video', 'mate', 'clock'; with whom, or on what.</summary>
+        public string Plan = "";
+        public string? PlanWho;
+
+        public static CareerLife Read(JsReader r)
+        {
+            var o = new CareerLife();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "day": o.Day = r.Number(); seen |= 1UL << 0; break;
+                    case "nerve": o.Nerve = r.Number(); seen |= 1UL << 1; break;
+                    case "nature": o.Nature = r.Map(static r => r.Number()); seen |= 1UL << 2; break;
+                    case "people": o.People = r.Map(static r => r.Number()); seen |= 1UL << 3; break;
+                    case "names": o.Names = r.Map(static r => r.String()); seen |= 1UL << 4; break;
+                    case "rival": if (r.Null()) r.Note("null"); else o.Rival = r.String(); break;
+                    case "promises": o.Promises = r.List(static r => CareerPromise.Read(r)); seen |= 1UL << 5; break;
+                    case "kept": o.Kept = r.Number(); seen |= 1UL << 6; break;
+                    case "broken": o.Broken = r.Number(); seen |= 1UL << 7; break;
+                    case "clocks": o.Clocks = r.List(static r => CareerClock.Read(r)); seen |= 1UL << 8; break;
+                    case "effects": o.Effects = r.List(static r => CareerEffect.Read(r)); seen |= 1UL << 9; break;
+                    case "scene": if (r.Null()) r.Note("null"); else o.Scene = CareerMoment.Read(r); break;
+                    case "seen": o.Seen = r.Map(static r => r.Number()); seen |= 1UL << 10; break;
+                    case "facts": o.Facts = r.Map(static r => r.Number()); seen |= 1UL << 11; break;
+                    case "choices": o.Choices = r.List(static r => CareerChoice.Read(r)); seen |= 1UL << 12; break;
+                    case "plan": o.Plan = r.String(); seen |= 1UL << 13; break;
+                    case "planWho": if (r.Null()) r.Note("null"); else o.PlanWho = r.String(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 14) - 1) r.Missing(seen, "day", "nerve", "nature", "people", "names", "promises", "kept", "broken", "clocks", "effects", "seen", "facts", "choices", "plan");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("broken"); w.Value(Broken);
+            w.Key("choices"); w.List(Choices, static (w, x) => { x.Write(w); });
+            w.Key("clocks"); w.List(Clocks, static (w, x) => { x.Write(w); });
+            w.Key("day"); w.Value(Day);
+            w.Key("effects"); w.List(Effects, static (w, x) => { x.Write(w); });
+            w.Key("facts"); w.Map(Facts, static (w, x) => { w.Value(x); });
+            w.Key("kept"); w.Value(Kept);
+            w.Key("names"); w.Map(Names, static (w, x) => { w.Value(x); });
+            w.Key("nature"); w.Map(Nature, static (w, x) => { w.Value(x); });
+            w.Key("nerve"); w.Value(Nerve);
+            w.Key("people"); w.Map(People, static (w, x) => { w.Value(x); });
+            w.Key("plan"); w.Value(Plan);
+            if (PlanWho != null) { w.Key("planWho"); w.Value(PlanWho); }
+            w.Key("promises"); w.List(Promises, static (w, x) => { x.Write(w); });
+            if (Rival != null) { w.Key("rival"); w.Value(Rival); }
+            if (Scene != null) { w.Key("scene"); Scene.Write(w); }
+            w.Key("seen"); w.Map(Seen, static (w, x) => { w.Value(x); });
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
     public sealed partial class CareerLine : JsObject
     {
         public double Season;
@@ -653,6 +880,37 @@ namespace HockeyGM.Season
             w.Key("season"); w.Value(Season);
             w.Key("skater"); if (Skater == null) w.Null(); else Skater.Write(w);
             w.Key("teamId"); if (TeamId == null) w.Null(); else w.Value(TeamId);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    public sealed partial class CareerMoment : JsObject
+    {
+        public string Id = "";
+        public JsMap<string> Who = new();
+
+        public static CareerMoment Read(JsReader r)
+        {
+            var o = new CareerMoment();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "id": o.Id = r.String(); seen |= 1UL << 0; break;
+                    case "who": o.Who = r.Map(static r => r.String()); seen |= 1UL << 1; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 2) - 1) r.Missing(seen, "id", "who");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("id"); w.Value(Id);
+            w.Key("who"); w.Map(Who, static (w, x) => { w.Value(x); });
             WriteKept(w);
             w.EndObject();
         }
@@ -726,6 +984,64 @@ namespace HockeyGM.Season
             w.Key("salary"); w.Value(Salary);
             w.Key("teamId"); w.Value(TeamId);
             w.Key("years"); w.Value(Years);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Something he said he'd do, counted game by game.</summary>
+    public sealed partial class CareerPromise : JsObject
+    {
+        /// <summary>The scene and the answer it was made in: what follows from it is written there.</summary>
+        public string Scene = "";
+        public double Answer;
+        public JsMap<string> Who = new();
+        /// <summary>'coach', or a player's id.</summary>
+        public string To = "";
+        public string Text = "";
+        public string Kind = "";
+        public double Games;
+        public double Need;
+        public double Played;
+        public double Done;
+
+        public static CareerPromise Read(JsReader r)
+        {
+            var o = new CareerPromise();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "scene": o.Scene = r.String(); seen |= 1UL << 0; break;
+                    case "answer": o.Answer = r.Number(); seen |= 1UL << 1; break;
+                    case "who": o.Who = r.Map(static r => r.String()); seen |= 1UL << 2; break;
+                    case "to": o.To = r.String(); seen |= 1UL << 3; break;
+                    case "text": o.Text = r.String(); seen |= 1UL << 4; break;
+                    case "kind": o.Kind = r.String(); seen |= 1UL << 5; break;
+                    case "games": o.Games = r.Number(); seen |= 1UL << 6; break;
+                    case "need": o.Need = r.Number(); seen |= 1UL << 7; break;
+                    case "played": o.Played = r.Number(); seen |= 1UL << 8; break;
+                    case "done": o.Done = r.Number(); seen |= 1UL << 9; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 10) - 1) r.Missing(seen, "scene", "answer", "who", "to", "text", "kind", "games", "need", "played", "done");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("answer"); w.Value(Answer);
+            w.Key("done"); w.Value(Done);
+            w.Key("games"); w.Value(Games);
+            w.Key("kind"); w.Value(Kind);
+            w.Key("need"); w.Value(Need);
+            w.Key("played"); w.Value(Played);
+            w.Key("scene"); w.Value(Scene);
+            w.Key("text"); w.Value(Text);
+            w.Key("to"); w.Value(To);
+            w.Key("who"); w.Map(Who, static (w, x) => { w.Value(x); });
             WriteKept(w);
             w.EndObject();
         }

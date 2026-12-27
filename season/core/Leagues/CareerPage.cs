@@ -21,7 +21,7 @@ namespace HockeyGM.Season
         public double Number => Career.Number;
         public double Into, Of;
 
-        /// <summary>What there is to do: "camp", "game", "offers", "review", or "on" when it's only time that has to pass.</summary>
+        /// <summary>What there is to do: "scene", "camp", "game", "offers", "review", or "on" when it's only time that has to pass.</summary>
         public string Next = "on";
         public string NextText = "";
         /// <summary>His next game, for "camp" and "game".</summary>
@@ -38,6 +38,13 @@ namespace HockeyGM.Season
         public string CoachSays = "";
         public string Coach = "";
         public bool CanRest;
+        /// <summary>What's waiting for an answer, when <see cref="Next"/> is "scene".</summary>
+        public ScenePage? Scene;
+        /// <summary>The man for his job, and those he's closest to and furthest from, with what they think of him.</summary>
+        public Player? Rival;
+        public List<(Player Man, double Regard)> People = new List<(Player, double)>();
+        /// <summary>Everybody he could give an evening to.</summary>
+        public List<Player> Room = new List<Player>();
         public Dictionary<string, TeamInfo> Teams = new Dictionary<string, TeamInfo>();
     }
 
@@ -67,7 +74,17 @@ namespace HockeyGM.Season
                 : c.Trust >= 20 ? "I'm not sure of you yet." : "Give me one reason.";
             page.Spot = c.Stage == "camp" || team.Id == me.TeamId ? Careers.Spot(league, team) : "";
             var game = c.Stage == "camp" ? Careers.CampGame(league) : Careers.Today(league);
-            if (c.Offers != null) (page.Next, page.NextText) = ("offers", "Your contract is up");
+            if (c.Life is { } life)
+            {
+                var room = Farm.NhlRoster(league, team).Where(p => p.Id != me.Id).ToList();
+                page.Rival = life.Rival is { } r && league.Players.TryGet(r, out var rival) ? Him(rival) : null;
+                page.People = room.Where(p => Math.Abs(Life.Regard(life, p.Id)) >= 5).OrderByDescending(p => Math.Abs(Life.Regard(life, p.Id))).Take(5).OrderByDescending(p => Life.Regard(life, p.Id)).Select(p => (Him(p), Life.Regard(life, p.Id))).ToList();
+                page.Room = room.OrderByDescending(p => Life.Regard(life, p.Id)).ThenBy(p => p.LastName, StringComparer.Ordinal).Select(Him).ToList();
+                page.Scene = Scenes.Page(league);
+                if (page.Scene?.With is { } with) page.Scene.With = Him(with);
+            }
+            if (page.Scene != null) (page.Next, page.NextText) = ("scene", page.Scene.Title);
+            else if (c.Offers != null) (page.Next, page.NextText) = ("offers", "Your contract is up");
             else if (league.Phase == "offseason") (page.Next, page.NextText) = league.Offseason == null ? ("review", "The season is over") : ("on", "On to camp");
             else if (game != null && (c.Stage == "camp" || Careers.Dresses(league)))
             {
@@ -137,6 +154,7 @@ namespace HockeyGM.Season
             {
                 var c = league.Career ?? throw No("This league has no career in it");
                 if (c.Offers != null) throw No("Choose a contract first");
+                if (c.Life?.Scene != null) throw No("Somebody's waiting for an answer");
                 if (c.Stage != "camp") return false;
                 var g = Careers.CampGame(league);
                 var copy = Another(league);
@@ -150,7 +168,21 @@ namespace HockeyGM.Season
         }
 
         private Task<AdvanceProgress> CareerDays(int games) =>
-            Advance(AdvanceTarget.For(1), league => Careers.Waits(league) && (Careers.Today(league) == null || league.Career!.Offers != null || --games <= 0));
+            Advance(AdvanceTarget.For(1), league => Careers.Waits(league) && (Careers.Today(league) == null || league.Career!.Offers != null || league.Career.Life?.Scene != null || --games <= 0));
+
+        /// <summary>Answer what's waiting. What came of it comes back.</summary>
+        public Task<CareerChoice> AnswerScene(int answer) => Change(league =>
+        {
+            if (league.Career == null) throw No("This league has no career in it");
+            return Scenes.Answer(league, answer).Copy();
+        });
+
+        /// <summary>What his evenings go to: see <see cref="Life.Plans"/>.</summary>
+        public Task PlanEvenings(string plan, string? who = null) => Change(league =>
+        {
+            if (league.Career == null) throw No("This league has no career in it");
+            Life.Plan(league, plan, who);
+        });
 
         public Task TakeSkill(string id, double? spot = null) => Change(league => { Careers.Take(league, id, spot); });
         public Task GiveSkillBack(string id) => Change(league => Careers.GiveBack(league, id));

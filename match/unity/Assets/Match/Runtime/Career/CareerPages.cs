@@ -48,12 +48,14 @@ namespace HockeyGM.Game.Pro
             var c = Sheet(2);
             Who(_head, d);
             Next(c[0], d);
+            Owed(c[0], d);
             Coach(c[0], d);
             Line(c[0], d);
             var two = c[0].Box("career-pair spaced");
             two.Press("How you look", () => Go(Page.Looks), "solid quiet").name = "looks";
             two.Press("How games are played", () => Go(Page.Settings), "solid quiet").name = "settings";
             Growth(c[1], d);
+            Self(c[1], d);
             Numbers(c[1], d);
             Lately(c[1], d);
             Story(c[1], d, 4);

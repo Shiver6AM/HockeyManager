@@ -1,6 +1,6 @@
 # Pro career: a separate game mode
 
-Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27). "Be a Pro" is EA's name, so *Pro career* is a working title.
+Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so is the first half of stage 2: scenes, promises, clocks, nerve and nature. "Be a Pro" is EA's name, so *Pro career* is a working title.
 
 ## The mode in short
 

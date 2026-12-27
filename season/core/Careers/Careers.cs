@@ -79,6 +79,7 @@ namespace HockeyGM.Season
                 PlayerId = me.Id, Opening = "rink-rat", Number = Math.Floor(o.Number), Level = o.Level, Minutes = o.Minutes, Stage = "camp", Extra = StartPoints, Back = BackEach, Taken = new List<string> { start.Id }, Trust = 30, TeamId = team.Id,
                 Line = SpotName(group == 'D', 2),
             };
+            Life.Of(league);
             Farm.Balance(league, team); // (somebody has gone down so that he can be looked at)
             Tell(league, $"{team.City} asked you to camp. You're the last name on the list.");
         }
@@ -223,7 +224,33 @@ namespace HockeyGM.Season
                 var now = kid == null ? 0 : Ratings.Overall(kid);
                 if (kid != null && kid.Hidden.Potential > now + 1) tonight[kid.Id] = Scaled(kid.Skater!, kid.Hidden.Potential / now);
             }
+            Different(league, team, tonight);
             return tonight;
+        }
+
+        /// <summary>What his life has done to him and to others for now, and what a man who has his back does for him.</summary>
+        private static void Different(League league, Team team, Dictionary<string, SkaterRatings> tonight)
+        {
+            if (league.Career!.Life is not { } life) return;
+            var me = Me(league);
+            void Add(string id, SkaterRating k, double by)
+            {
+                if (!league.Players.TryGet(id, out var p) || p.Skater == null) return;
+                if (!tonight.TryGetValue(id, out var r)) tonight[id] = r = Scaled(p.Skater, 1);
+                r[k] = Math.Max(25, Math.Min(99, r[k] + by));
+            }
+            foreach (var e in life.Effects)
+                if (e.Kind == "rating" && Enum.TryParse<SkaterRating>(e.Key, out var k)) Add(e.Who ?? me.Id, k, e.By);
+            var unit = team.Lines.Forwards.Concat(team.Lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
+            foreach (var id in unit ?? new List<string>())
+            {
+                if (id == me.Id || Life.Regard(life, id) < Life.Close) continue;
+                foreach (var k in new[] { SkaterRating.OffIQ, SkaterRating.DefIQ })
+                {
+                    Add(id, k, 2);
+                    Add(me.Id, k, 1);
+                }
+            }
         }
 
         private static SkaterRatings Scaled(SkaterRatings r, double by)
@@ -272,7 +299,7 @@ namespace HockeyGM.Season
             var d = me.Pos == "D";
             if (c.Stage == "camp") return SpotName(d, 2);
             if (c.Resting == true) return "scratch";
-            var mine = Ratings.Overall(me) + (c.Trust - 50) * TrustWorth;
+            var mine = Ratings.Overall(me) + (c.Trust - 50) * TrustWorth + Life.Sum(c.Life, "line");
             var ahead = Farm.ActiveRoster(league, team).Count(p => p.Id != me.Id && p.Pos != "G" && p.Pos == "D" == d && Ratings.Overall(p) > mine);
             var (each, lines) = d ? (2, 3) : (3, 4);
             return ahead < each * lines ? SpotName(d, ahead / each) : c.Sat >= MostSat ? SpotName(d, lines - 1) : "scratch";
@@ -286,6 +313,8 @@ namespace HockeyGM.Season
             var pins = new JsMap<LinePin>();
             var spot = Spot(league, team);
             pins[me.Id] = new LinePin { Slot = spot, Pos = spot == "scratch" || me.Pos == "D" ? null : me.Pos };
+            if (spot != "scratch" && league.Career.Life?.Effects.Find(e => e.Kind == "mate")?.Who is { } with && team.Roster.Contains(with) && league.Players[with] is { Injury: null } mate && mate.Farm != true)
+                pins[with] = new LinePin { Slot = spot, Pos = mate.Pos == "D" ? null : mate.Pos };
             return pins;
         }
 
@@ -305,7 +334,7 @@ namespace HockeyGM.Season
         public static bool Waits(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || c.Offers != null) return true;
+            if (c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
             if (league.Phase == "offseason") return league.Offseason == null;
             return Today(league) is { } g && Dresses(league) && PlayedGames.Kept(league, g.Id)?.Result.Played == null;
         }
@@ -319,6 +348,7 @@ namespace HockeyGM.Season
             if (g?.Result?.Box == null)
             {
                 c.Watched = null;
+                Life.AfterDay(league, null);
                 return;
             }
             var home = g.Home == c.TeamId;
@@ -363,6 +393,7 @@ namespace HockeyGM.Season
             c.Watched = null;
             c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
             Keep(c, game);
+            Life.AfterDay(league, game);
             NewTeam(league);
         }
 
@@ -403,6 +434,7 @@ namespace HockeyGM.Season
             var t = league.Teams[now];
             Tell(league, $"You're with {t.City} now.");
             (c.TeamId, c.Trust, c.Sat, c.Same, c.Line) = (now, 45, 0, 0, "");
+            Life.NewTeam(league);
         }
 
         /// <summary>After each step of the summer.</summary>
@@ -415,6 +447,7 @@ namespace HockeyGM.Season
                 // A new season.
                 (c.Rested, c.Sat, c.Same, c.Back, c.Met) = (0, 0, 0, BackEach, new JsMap<double>());
                 c.Trust = 50 + (c.Trust - 50) * 0.6;
+                Life.NewSeason(league);
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
                 if (me.TeamId is not { Length: > 0 }) SignAnywhere(league, me);
                 me.Farm = null;
@@ -446,10 +479,11 @@ namespace HockeyGM.Season
             // (He's paid for what he is, with only a little for what he may become: nobody has had to outbid anybody for him yet.)
             double Pay(Team t, double by) => Math.Max(Contracts.MinSalary, Contracts.Round25K(Math.Min(Negotiation.AiValuation(league, t, me), Contracts.SalaryScale(Ratings.Overall(me), league.Settings.SalaryCap) * 1.25) * by));
             var wanted = c.Trust >= 35 || Ratings.Overall(me) >= 68;
+            if (c.Life != null) wanted |= Life.Regard(c.Life, "gm") >= 25;
             var restricted = me.Contract?.ExpiresAs == "RFA";
             if (wanted)
             {
-                var liked = 0.92 + (c.Trust - 50) * 0.003;
+                var liked = 0.92 + (c.Trust - 50) * 0.003 + (c.Life == null ? 0 : Life.Regard(c.Life, "gm") * 0.0015);
                 offers.Add(new CareerOffer { TeamId = team.Id, Years = 1, Salary = Pay(team, liked + 0.04), Line = Role(team), Pitch = c.Trust >= 65 ? "Show us again and we'll talk properly next summer." : "One more year. Earn the next one." });
                 if (c.Trust >= 50) offers.Add(new CareerOffer { TeamId = team.Id, Years = age >= 33 ? 2 : c.Trust >= 70 ? 5 : 3, Salary = Pay(team, liked - 0.05), Line = Role(team), Pitch = c.Trust >= 70 ? "We see you here for a long time." : "A little less a year, and you don't have to think about it." });
             }

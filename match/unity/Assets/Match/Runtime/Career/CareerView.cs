@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -44,6 +44,7 @@ namespace HockeyGM.Game.Pro
         private float _saidFor;
         private string _footed = "";
         private VisualElement? _face;
+        private Player? _sitter;
         private SkillWebView? _web;
         private LookEditor? _looks;
 
@@ -122,7 +123,8 @@ namespace HockeyGM.Game.Pro
             Data = asked.Result;
             // What he can't walk past: what the coach saw, the deals on the table, the season that's over.
             if (_justPlayed && Data.Career.Games.Count > 0) (On, _about) = (Page.Report, 0);
-            else if (On is Page.Home or Page.Offers or Page.Review) On = First;
+            else if (_after != null) On = Page.Scene;
+            else if (Resting) On = First;
             _justPlayed = false;
             Draw();
         }
@@ -173,6 +175,7 @@ namespace HockeyGM.Game.Pro
         {
             if (Data == null) return;
             _signing = -1;
+            _planning = null;
             On = page;
             Draw();
         }
@@ -181,12 +184,13 @@ namespace HockeyGM.Game.Pro
         public void Escape()
         {
             if (On == Page.Looks) Looked();
-            else if (On is Page.Home or Page.Offers or Page.Review || Data == null) _leave();
+            else if (Resting || Data == null) _leave();
             else Home();
         }
 
         /// <summary>The page he comes to first: home, or what he can't walk past.</summary>
-        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, _ => Page.Home };
+        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, "scene" => Page.Scene, _ => Page.Home };
+        private bool Resting => On is Page.Home or Page.Offers or Page.Review or Page.Scene;
 
         private void Home()
         {
@@ -239,7 +243,7 @@ namespace HockeyGM.Game.Pro
                     hints.Hint(PadKeys.Y, Data?.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web");
                     if (On == Page.Home && Data?.Career.Games.Count > 0) hints.Hint(PadKeys.X, "Last game");
                     if (On == Page.Report) hints.Hint(PadKeys.LB | PadKeys.RB, "Game before and after");
-                    hints.Hint(PadKeys.B, On is Page.Home or Page.Offers or Page.Review ? "Leave" : "Back");
+                    hints.Hint(PadKeys.B, Resting ? "Leave" : "Back");
                 }
                 return;
             }
@@ -249,7 +253,7 @@ namespace HockeyGM.Game.Pro
                 b.focusable = false;
                 return b;
             }
-            if (On is Page.Home or Page.Offers or Page.Review) Foot("Leave", _leave);
+            if (Resting) Foot("Leave", _leave);
             else Foot("Back", Escape, " go");
             if (On == Page.Web || On == Page.Looks || Data == null) return;
             Foot(Data.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web", () => Go(Page.Web), Data.Points > 0 ? " go" : "");
@@ -283,20 +287,20 @@ namespace HockeyGM.Game.Pro
 
         private static string Number(CareerPage d) => d.Number > 0 ? Words.N(d.Number) : "";
 
-        private Look LookOf(Player p) => Look.Read(p.Look) ?? Look.Of(p.Id, (int)(Data!.Age));
+        private Look LookOf(Player p) => Look.Read(p.Look) ?? Look.Of(p.Id, (int)Ratings.Age(p, Data!.Career.Games.LastOrDefault()?.Season ?? p.BirthYear + 25));
 
-        /// <summary>His own face goes here, once it's been taken.</summary>
-        private void Portrait(VisualElement on)
+        /// <summary>His face goes here, or that of whoever he's talking with, once it's been taken.</summary>
+        private void Portrait(VisualElement on, Player? of = null)
         {
-            _face = on;
+            (_face, _sitter) = (on, of ?? Data!.Me);
             _faces.Drop();
             Portray();
         }
 
         private void Portray()
         {
-            if (_face == null || Data is not { } d) return;
-            var picture = _faces.Of(new Portraits.Sitter { Design = Room.DesignOf(d.Team), Team = d.Team.Name, Name = d.Me.LastName, Look = LookOf(d.Me), Near = 1.35f, Turn = 20 });
+            if (_face == null || _sitter == null || Data is not { } d) return;
+            var picture = _faces.Of(new Portraits.Sitter { Design = Room.DesignOf(d.Team), Team = d.Team.Name, Name = _sitter!.LastName, Look = LookOf(_sitter), Near = 1.35f, Turn = 20 });
             if (picture == null) return;
             _face.style.backgroundImage = Background.FromRenderTexture(picture);
             _face.AddToClassList("there");
@@ -349,6 +353,8 @@ namespace HockeyGM.Game.Pro
                 case Page.Offers: DrawOffers(d); break;
                 case Page.Review: DrawReview(d); break;
                 case Page.Settings: DrawSettings(d); break;
+                case Page.Scene: DrawScene(d); break;
+                case Page.Life: DrawLife(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

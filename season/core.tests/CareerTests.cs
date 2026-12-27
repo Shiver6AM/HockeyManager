@@ -108,6 +108,18 @@ public sealed class CareerTests : IDisposable
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => league.ClaimTeam("HAL"));
     }
 
+    /// <summary>His page, once he's said the least he can to whoever is waiting.</summary>
+    private static async Task<CareerPage> Answered(LocalLeague league)
+    {
+        var page = await league.MyCareer();
+        while (page.Next == "scene")
+        {
+            await league.AnswerScene(page.Scene!.Answers.FindLastIndex(a => a.Text != "" && !a.Cannot));
+            page = await league.MyCareer();
+        }
+        return page;
+    }
+
     /// <summary>A season and a summer, and into the next one, without playing any of it.</summary>
     [Theory]
     [InlineData("C", "Two-Way", 11)]
@@ -117,7 +129,7 @@ public sealed class CareerTests : IDisposable
     {
         using var league = _saves.Begin(Someone(pos, type, seed, null));
         for (var i = 0; i < Careers.CampGames; i++) await league.CareerOn();
-        var page = await league.MyCareer();
+        var page = await Answered(league);
         Assert.Equal("season", page.Career.Stage);
         var presses = 0;
         var (played, sat) = (0, 0);
@@ -127,7 +139,7 @@ public sealed class CareerTests : IDisposable
             Assert.True(++presses < 130, page.NextText);
             var progress = await league.CareerOn(pos == "C" ? 1 : 6);
             Assert.Equal("done", progress!.Status);
-            page = await league.MyCareer();
+            page = await Answered(league);
             if (page.Points > 0 && SkillWeb.Nodes.FirstOrDefault(n => Careers.Check(page.Career, n.Id, out _) != null && n.Name != "One Spot") is { } next) await league.TakeSkill(next.Id);
         }
         var games = page.Career.Games;
@@ -146,7 +158,7 @@ public sealed class CareerTests : IDisposable
         var chosen = page.Career.Offers![^1];
         await league.AcceptOffer(page.Career.Offers.Count - 1);
         await league.CareerOn();
-        page = await league.MyCareer();
+        page = await Answered(league);
         Assert.True(page.Next == "game", page.Next + " " + page.NextText);
         Assert.Equal((chosen.TeamId, chosen.Salary, chosen.Years), (page.Me.TeamId, page.Me.Contract!.Salary, page.Me.Contract.YearsLeft));
         Assert.Equal((21.0, 3.0), (page.Age, page.Career.Back));

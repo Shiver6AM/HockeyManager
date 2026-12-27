@@ -149,5 +149,14 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **Unity** (`Runtime/Career`): `CareersScreen` lists careers and makes one, `CareerView` and `CareerPages` are its pages, `SkillWebView` the web to walk about on. `MatchApp.StartCareer`
   gives a person only his own skater, and skips ahead while he's on the bench (`Prefs.Bench`).
 
+**Pro career, stage 2, choices.** Off the ice (`core/Careers`):
+
+- **`Scenes.cs`** picks a scene by how well it fits the day, shows it and does what was answered; **`SceneBook.cs`** and `SceneBook.World.cs` hold all of them. To add one: when it fits and who is in it,
+  what is said, and answers that each change something he notices within ten games. At least one answer must cost no nerve. `{mate}` in a text is that person's last name, and `{points:8}` how many of eight games
+  he'd have to score in for it to be worth promising (a little more than he does now).
+- **`Life.cs`** is what they act on: nerve, nature, regard, promises that are counted game by game, clocks for what's coming, effects that last some games, and what his evenings go to. Kept in `League.career.life`.
+- **`core.tests/LifeTests.cs`** has a robot that lives careers and lists scenes nobody sees and answers that change nothing: `ROBOT=100 dotnet test season/core.tests --filter ARobot` for a longer look.
+- **Unity**: `Runtime/Career/CareerScenes.cs`, the scene page, what came of it, and the "Off the ice" page.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

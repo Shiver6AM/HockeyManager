@@ -65,6 +65,53 @@
 .career-level.spaced { margin-top: 26px; }
 .gm .career-pair .solid { font-size: 24px; }
 
+/* Somebody wants an answer */
+.gm .scene-changed .said-how.down { color: #F59078; }
+.gm .scene-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 54px; color: #EDEFF2; white-space: normal; margin: -8px 0 0 0; }
+.gm .scene-text { font-size: 28px; color: #EDEFF2; white-space: normal; margin: 0 0 18px 0; }
+.gm .scene-text.soft { color: #A2AAB5; }
+.gm .scene-who { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 24px; color: #F0DC64; margin: 4px 0 0 0; }
+.gm .scene-line { font-size: 32px; color: #FFFFFF; white-space: normal; margin: 0 0 18px 0; }
+.gm .scene-said { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 32px; color: #F0DC64; white-space: normal; margin: 0 0 14px 0; }
+.scene-answers { margin: 12px 0 10px 0; }
+.gm .scene-answer { flex-direction: row; align-items: center; margin: 0 0 10px 0; padding: 13px 20px 15px 17px; border-width: 0; border-left-width: 5px; border-left-color: #2C3239; border-radius: 6px; background-color: #2C3239; }
+.gm .scene-answer:hover, .gm .scene-answer:focus { background-color: #3A424D; border-left-color: #F0DC64; }
+.gm .scene-answer:disabled { opacity: 0.55; }
+.scene-answer-words { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.gm .scene-answer-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; color: #EDEFF2; white-space: normal; -unity-text-align: middle-left; }
+.gm .scene-terms { font-size: 24px; color: #CDD3DA; white-space: normal; -unity-text-align: middle-left; }
+.gm .scene-terms.against { color: #F2A950; }
+.gm .scene-cost { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 24px; color: #EDEFF2; margin-left: 20px; flex-shrink: 0; }
+.gm .scene-cost.cannot { color: #F59078; }
+.scene-nerve { margin-top: 14px; flex-shrink: 0; }
+.gm .home .scene-on { width: 320px; margin-top: 12px; }
+
+/* Off the ice */
+.gm .evening { padding: 8px 16px 10px 13px; margin-bottom: 6px; }
+.gm .evening .scene-answer-text { font-size: 25px; }
+.gm .evening .scene-terms { font-size: 22px; }
+.gm .evening.on { border-left-color: #F0DC64; }
+.gm .career-owed { font-size: 24px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); white-space: normal; flex-shrink: 1; }
+.gm .career-clock { font-size: 22px; color: #A2AAB5; white-space: normal; margin: 0 0 8px 0; }
+.owed-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 32px; flex-shrink: 0; }
+.pips { flex-direction: row; flex-shrink: 0; }
+.pip { width: 18px; height: 10px; margin-right: 4px; background-color: #3A424D; }
+.pip.hot-4 { background-color: #A7D65C; }
+.pip.hot-2 { background-color: #F2A950; }
+.pip.hot-1 { background-color: #E8775C; }
+.nature { flex-direction: row; align-items: center; height: 36px; flex-shrink: 0; }
+.gm .nature-end { width: 128px; font-size: 23px; color: #A2AAB5; }
+.gm .nature-end.high { -unity-text-align: middle-right; }
+.gm .nature-end.is { color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.nature-bar { flex-grow: 1; height: 4px; margin: 0 16px; background-color: #3A424D; }
+.nature-dot { position: absolute; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 8px; background-color: #EDEFF2; }
+.effect { flex-shrink: 0; margin: 0 0 6px 0; }
+.scene-changed { width: 620px; margin: 4px 0 18px 0; flex-shrink: 0; }
+.gm .effect-does { font-size: 22px; color: #A2AAB5; }
+.gm .effect-does.up { color: #5FD598; }
+.gm .effect-does.down { color: #F59078; }
+.gm .line-end.thinks { font-size: 22px; margin-right: 14px; }
+
 /* The skill web */
 .web { position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: row; background-color: #0E1013; }
 .web-sky { flex-grow: 1; overflow: hidden; }

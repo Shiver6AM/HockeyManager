@@ -642,6 +642,94 @@ export interface Career {
   offers?: CareerOffer[];
   /** What has happened to him, the newest last. */
   story: Array<{ season: number; day: number; text: string }>;
+  /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
+  life?: CareerLife;
+}
+
+/** A career off the ice: who's on his side, what he has promised, what's coming, and what he has to meet it with. */
+export interface CareerLife {
+  /** Days lived since camp. */
+  day: number;
+  /** 0 to 100. Bad nights wear it down, rest and people bring it back, and asking for things spends it. */
+  nerve: number;
+  /** 'hot', 'open', 'team' and 'reckless', each -100 to 100: they move with what he does. */
+  nature: Record<string, number>;
+  /** What people think of him, -100 to 100: players by id, and 'gm', 'press', 'trainer', 'home'. */
+  people: Record<string, number>;
+  /** Last names of those who aren't players: 'gm', 'press', 'trainer', 'agent'. */
+  names: Record<string, string>;
+  /** The man for his job. */
+  rival?: PlayerId;
+  promises: CareerPromise[];
+  /** Promises kept and broken in all. */
+  kept: number;
+  broken: number;
+  clocks: CareerClock[];
+  effects: CareerEffect[];
+  /** What's waiting for an answer. */
+  scene?: CareerMoment;
+  /** The day each scene was last played. */
+  seen: Record<string, number>;
+  /** Small things scenes remember. */
+  facts: Record<string, number>;
+  /** What he chose, the newest last. */
+  choices: CareerChoice[];
+  /** What his evenings go to: 'rest', 'extra', 'video', 'mate', 'clock'; with whom, or on what. */
+  plan: string;
+  planWho?: string;
+}
+
+/** Something he said he'd do, counted game by game. */
+export interface CareerPromise {
+  /** The scene and the answer it was made in: what follows from it is written there. */
+  scene: string;
+  answer: number;
+  who: Record<string, string>;
+  /** 'coach', or a player's id. */
+  to: string;
+  text: string;
+  kind: string;
+  games: number;
+  need: number;
+  played: number;
+  done: number;
+}
+
+/** Trouble on its way. */
+export interface CareerClock {
+  id: string;
+  name: string;
+  /** What happens when it's full. */
+  text: string;
+  at: number;
+  of: number;
+  who?: string;
+}
+
+/** Something that's different for some games. */
+export interface CareerEffect {
+  /** 'line', 'mate', 'rating', 'job', 'learn'. */
+  kind: string;
+  who?: string;
+  key?: string;
+  by: number;
+  games: number;
+  text: string;
+}
+
+export interface CareerMoment {
+  id: string;
+  who: Record<string, string>;
+}
+
+export interface CareerChoice {
+  season: number;
+  day: number;
+  scene: string;
+  title: string;
+  /** What he said or did, and what came of it there and then. */
+  answer: string;
+  after: string;
 }
 
 export interface CareerGame {

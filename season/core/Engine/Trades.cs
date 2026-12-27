@@ -363,7 +363,7 @@ namespace HockeyGM.Season
             }
         }
 
-        private static void Execute(League league, string fromId, string toId, List<TradeAsset> give, List<TradeAsset> get)
+        internal static void Execute(League league, string fromId, string toId, List<TradeAsset> give, List<TradeAsset> get)
         {
             Team from = league.Teams[fromId], to = league.Teams[toId];
             foreach (var a in give) Move(league, a, from, to);
