@@ -400,16 +400,18 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         private void ReadWindup(PlayerState g, NetGeometry net)
         {
+            if (_skilled.Length > 0 && Bites(g, net)) return;
             ref var k = ref g.Keeper;
             var c = Puck.Carrier >= 0 ? _players[Puck.Carrier] : Swinging(g);
             var up = c != null && c.Side != g.Side && !c.IsGoalie
-                && (c.Drawback > 8 || (c.Action != ActionKind.None && ActionSpec.Of(c.Action).IsShot && c.ActionPhase != ActionPhase.Recovery));
+                && (c.Drawback > 8 || (c.Action != ActionKind.None && (ActionSpec.Of(c.Action).IsShot || c.Action == ActionKind.SlapPass) && c.ActionPhase != ActionPhase.Recovery));
             var out_ = Vec2.Dot(Puck.Position.XY - net.GoalCentre, net.Facing);
             if (!up || out_ < 0.5 || Vec2.Distance(Puck.Position.XY, net.GoalCentre) > BlockFrom)
             {
                 if (!Shot.Active && k.Guess != -1 && (c == null || !up)) k.Guess = -1;
                 return;
             }
+            if (c is { Has: not null } && k.Guess != 1 && Freezes(g, c)) k.Guess = 1;
             if (k.Guess >= 0) return;
             var real = c!.Action != ActionKind.None;
             var reads = ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g));
@@ -462,6 +464,7 @@ namespace HockeyGM.Match.Sim
                 g.Keeper.Recover = Math.Max(g.Keeper.Recover, 40);
             }
             if (Shot.Active && Shot.OnNet && Shot.Side != g.Side) BookSave(g, kind);
+            if (OffThePad(g, plate)) return;
             if (heavy) return; // nobody holds that one
             var gr = g.Setup.Goalie;
             var spot = GoalieGear.In(g, Puck.Position);

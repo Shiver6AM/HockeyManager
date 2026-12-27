@@ -62,6 +62,9 @@ namespace HockeyGM.Game
         private readonly (VisualElement Box, Label Name, Label Beats)[] _picks = new (VisualElement, Label, Label)[4];
         /// <summary>What the faceoff panel says, or "" when it's down (tests read this).</summary>
         public string DrawTitle => _drawLeft > 0 ? _drawTitle.text : "";
+        /// <summary>What a career's player can call.</summary>
+        public CallsPanel Calls { get; }
+        private int _said;
         public string DrawNote => _drawLeft > 0 ? _drawNote.text : "";
 
         public HudView(VisualElement parent)
@@ -86,6 +89,8 @@ namespace HockeyGM.Game
             _power = _player.Box("power");
             _powerText = _power.Text("", "power-text");
             _powerFill = _power.Box("bar tall").Box("bar-fill shot");
+
+            Calls = new CallsPanel(Root);
 
             _stick = Root.Box("stick");
             _dot = _stick.Box("stick-dot");
@@ -192,8 +197,9 @@ namespace HockeyGM.Game
         public void Update(MatchApp app, float dt)
         {
             var m = app.Match;
-            Root.Show(m != null && app.Current != MatchApp.Mode.Menu);
-            if (m == null || app.Current == MatchApp.Mode.Menu)
+            var off = m == null || app.Current is MatchApp.Mode.Menu or MatchApp.Mode.Film;
+            Root.Show(!off);
+            if (off || m == null)
             {
                 _match = null;
                 return;
@@ -224,6 +230,15 @@ namespace HockeyGM.Game
             ShowPlayer(app, m);
             News(m, f);
             ShowDraw(app, m, dt);
+            Calls.Update(app);
+            if (app.Calls is { } calls && calls.Times != _said)
+            {
+                _said = calls.Times;
+                if (calls.Said != "") Say(calls.Said);
+            }
+            var signed = app.Him >= 0 ? m.Players[app.Him].Feats.Signatures : 0;
+            if (signed > _signed) Say(app.OwnMove);
+            _signed = signed;
 
             _bannerLeft -= dt;
             _toastLeft -= dt;
@@ -408,6 +423,8 @@ namespace HockeyGM.Game
             StoppageReason.NetOff => "The net is off",
             _ => "Whistle",
         };
+
+        private int _signed;
 
         private void Say(string text)
         {

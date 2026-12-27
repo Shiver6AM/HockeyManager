@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling, Reel, Over, Turn, Chair, Next }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -29,7 +29,7 @@ namespace HockeyGM.Game.Pro
         public CareerPage? Data { get; private set; }
 
         private readonly Action _leave;
-        private readonly Action<string, string?> _play;
+        private readonly Action<string, string?, string?, Moment?> _play;
         private readonly VisualElement _picture, _body, _strip, _fill, _foot;
         private readonly Label _stripText, _say;
         private readonly Room _room = new Room();
@@ -44,11 +44,12 @@ namespace HockeyGM.Game.Pro
         private float _saidFor;
         private string _footed = "";
         private VisualElement? _face;
+        private Player? _sitter;
         private SkillWebView? _web;
         private LookEditor? _looks;
 
-        /// <param name="play">Starts the match, from its setup and the man he's out there against.</param>
-        public CareerView(LocalLeague league, Action leave, Action<string, string?> play)
+        /// <param name="play">Starts the match, from its setup and the man he's out there against, with the walk out to it first if there is one.</param>
+        public CareerView(LocalLeague league, Action leave, Action<string, string?, string?, Moment?> play)
         {
             (League, _leave, _play) = (league, leave, play);
             Designs.In(null, true);
@@ -73,6 +74,8 @@ namespace HockeyGM.Game.Pro
         public void Close()
         {
             League.Changed -= Stale;
+            _closed = true;
+            Clear();
             _room.Dispose();
             _faces.Dispose();
             _looks?.Dispose();
@@ -87,6 +90,7 @@ namespace HockeyGM.Game.Pro
             if (_looks == null && _faces.Step()) Portray();
             _looks?.Tick(dt);
             _web?.Tick(dt);
+            StillTick(dt);
             Strip();
             Foot();
             for (var i = _doing.Count - 1; i >= 0; i--)
@@ -103,10 +107,10 @@ namespace HockeyGM.Game.Pro
                 else then?.Invoke();
             }
             if (_saidFor > 0 && (_saidFor -= dt) <= 0) _say.Show(false);
-            var busy = _doing.Count > 0;
-            if (busy != _busy) _body.SetEnabled(!(_busy = busy));
+            // (Until the new page is here the old one can't be pressed: a second press would answer something he hasn't seen.)
+            if (_doing.Count > 0 || (_stale && Data != null)) Busy(true);
             // (While days go by there's no need to look at each of them.)
-            if (busy) return;
+            if (_doing.Count > 0) return;
             if (_stale && _asking == null)
             {
                 _stale = false;
@@ -114,6 +118,7 @@ namespace HockeyGM.Game.Pro
             }
             if (_asking is not { IsCompleted: true } asked) return;
             _asking = null;
+            Busy(false);
             if (asked.IsFaulted)
             {
                 Say(Why(asked.Exception!));
@@ -122,9 +127,19 @@ namespace HockeyGM.Game.Pro
             Data = asked.Result;
             // What he can't walk past: what the coach saw, the deals on the table, the season that's over.
             if (_justPlayed && Data.Career.Games.Count > 0) (On, _about) = (Page.Report, 0);
-            else if (On is Page.Home or Page.Offers or Page.Review) On = First;
+            else if (_after != null) On = Page.Scene;
+            else if (Resting) On = First;
+            var played = _justPlayed;
             _justPlayed = false;
             Draw();
+            if (!played || !ShowBig()) Moment();
+        }
+
+        private void Busy(bool busy)
+        {
+            if (busy == _busy) return;
+            _busy = busy;
+            _body.SetEnabled(!busy && _still == null);
         }
 
         private static string Why(AggregateException e)
@@ -149,7 +164,13 @@ namespace HockeyGM.Game.Pro
         {
             var p = League.Progress is { Running: true } running && _doing.Count > 0 ? running : null;
             var trouble = League.Trouble;
-            _strip.Show(p != null || trouble != null);
+            _strip.Show(p != null || trouble != null || _otherAt != null);
+            if (_otherAt is { } gone)
+            {
+                _fill.style.width = Length.Percent(gone * 100);
+                _stripText.text = "The other one goes by";
+                return;
+            }
             if (p != null)
             {
                 _fill.style.width = Length.Percent((float)p.Fraction * 100);
@@ -159,11 +180,14 @@ namespace HockeyGM.Game.Pro
         }
 
         /// <summary>His match is over: into the league it goes, and what the coach saw comes back.</summary>
-        internal Task Book(string result, string watched)
+        /// <param name="cut">Its clips, given how many goals he had before it.</param>
+        internal Task Book(string result, string watched, Func<double, List<HockeyGM.Match.Career.Clip>>? cut = null)
         {
+            var clips = cut?.Invoke(GoalsBefore);
             var booked = League.BookCareerGame(result, watched);
             _justPlayed = true;
             Do(booked);
+            if (clips != null) Do(PutAway(clips, booked));
             return booked;
         }
 
@@ -172,7 +196,8 @@ namespace HockeyGM.Game.Pro
         internal void Go(Page page)
         {
             if (Data == null) return;
-            _signing = -1;
+            (_signing, _staying, _twice) = (-1, false, "");
+            _planning = null;
             On = page;
             Draw();
         }
@@ -180,30 +205,38 @@ namespace HockeyGM.Game.Pro
         /// <summary>Back a page; from the first one, out of the career.</summary>
         public void Escape()
         {
+            if (Enough()) return;
             if (On == Page.Looks) Looked();
-            else if (On is Page.Home or Page.Offers or Page.Review || Data == null) _leave();
+            else if (On == Page.Web && _web is { Inside: true }) _web.Focus();
+            else if (Resting || Data == null) _leave();
             else Home();
         }
 
         /// <summary>The page he comes to first: home, or what he can't walk past.</summary>
-        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, _ => Page.Home };
+        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, "scene" => Page.Scene, "over" => Page.Over, _ => Page.Home };
+        private bool Resting => On is Page.Home or Page.Offers or Page.Review or Page.Scene or Page.Over;
 
         private void Home()
         {
-            On = First;
+            (On, _twice) = (First, "");
             _stale = true;
             if (Data != null) Draw();
         }
 
-        public VisualElement Scope => _looks != null ? _looks : _body;
-        public ScrollView? Scrolls => On is Page.Web or Page.Looks ? null : _body.Q<ScrollView>();
+        public VisualElement Scope => _still != null ? _still : _looks != null ? _looks : _body;
+        public ScrollView? Scrolls => _still != null || On is Page.Web or Page.Looks ? null : _body.Q<ScrollView>();
 
         /// <summary>Something for a gamepad to stand on.</summary>
         internal void Land()
         {
+            if (_still != null)
+            {
+                _still.Focus();
+                return;
+            }
             if (_busy) return;
-            if (On == Page.Web && _web != null) _web.Focus();
-            else (_body.Query<Button>(className: "first").Where(b => b.focusable).First() ?? _body.Query<Button>().Where(b => b.focusable).First())?.Focus();
+            if (On == Page.Web && _web is { Inside: false }) _web.Focus();
+            else if (On != Page.Web) (_body.Query<Button>(className: "first").Where(b => b.focusable).First() ?? _body.Query<Button>().Where(b => b.focusable).First())?.Focus();
         }
 
         internal void Redevice()
@@ -214,9 +247,10 @@ namespace HockeyGM.Game.Pro
 
         public void Keys(Gamepad? pad)
         {
-            if (pad == null || !Device.Pad || _busy || Data == null) return;
+            if (pad == null || !Device.Pad || _busy || _still != null || Data == null) return;
             if (_looks != null) _looks.Keys(pad, Time.unscaledDeltaTime);
             else if (On == Page.Web) _web?.Keys(pad, Time.unscaledDeltaTime);
+            else if (Data.Next == "over") return; // (there's nothing left to spend, and no last game to go over)
             else if (pad.buttonNorth.wasPressedThisFrame) Go(Page.Web);
             else if (pad.buttonWest.wasPressedThisFrame && On == Page.Home && Data.Career.Games.Count > 0) Report(0);
             else if (On == Page.Report && (pad.rightShoulder.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame)) Report(_about + (pad.leftShoulder.wasPressedThisFrame ? 1 : -1));
@@ -224,7 +258,7 @@ namespace HockeyGM.Game.Pro
 
         private void Foot()
         {
-            var what = $"{Device.Pad} {Device.Sony} {On} {Data?.Points} {Data?.Career.Games.Count > 0}";
+            var what = $"{Device.Pad} {Device.Sony} {On} {Data?.Next == "over"} {Data?.Points} {Data?.Career.Games.Count > 0}";
             if (what == _footed) return;
             _footed = what;
             _foot.Clear();
@@ -236,10 +270,10 @@ namespace HockeyGM.Game.Pro
                 else
                 {
                     hints.Hint(PadKeys.A, "Select");
-                    hints.Hint(PadKeys.Y, Data?.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web");
+                    if (Data?.Next != "over") hints.Hint(PadKeys.Y, Data?.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web");
                     if (On == Page.Home && Data?.Career.Games.Count > 0) hints.Hint(PadKeys.X, "Last game");
                     if (On == Page.Report) hints.Hint(PadKeys.LB | PadKeys.RB, "Game before and after");
-                    hints.Hint(PadKeys.B, On is Page.Home or Page.Offers or Page.Review ? "Leave" : "Back");
+                    hints.Hint(PadKeys.B, Resting ? "Leave" : "Back");
                 }
                 return;
             }
@@ -249,9 +283,9 @@ namespace HockeyGM.Game.Pro
                 b.focusable = false;
                 return b;
             }
-            if (On is Page.Home or Page.Offers or Page.Review) Foot("Leave", _leave);
+            if (Resting) Foot("Leave", _leave);
             else Foot("Back", Escape, " go");
-            if (On == Page.Web || On == Page.Looks || Data == null) return;
+            if (On == Page.Web || On == Page.Looks || Data == null || Data.Next == "over") return;
             Foot(Data.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web", () => Go(Page.Web), Data.Points > 0 ? " go" : "");
             Foot("How you look", () => Go(Page.Looks));
             Foot("How games are played", () => Go(Page.Settings));
@@ -283,20 +317,20 @@ namespace HockeyGM.Game.Pro
 
         private static string Number(CareerPage d) => d.Number > 0 ? Words.N(d.Number) : "";
 
-        private Look LookOf(Player p) => Look.Read(p.Look) ?? Look.Of(p.Id, (int)(Data!.Age));
+        private Look LookOf(Player p) => Look.Read(p.Look) ?? Look.Of(p.Id, (int)Ratings.Age(p, Data!.Career.Games.LastOrDefault()?.Season ?? p.BirthYear + 25));
 
-        /// <summary>His own face goes here, once it's been taken.</summary>
-        private void Portrait(VisualElement on)
+        /// <summary>His face goes here, or that of whoever he's talking with, once it's been taken.</summary>
+        private void Portrait(VisualElement on, Player? of = null)
         {
-            _face = on;
+            (_face, _sitter) = (on, of ?? Data!.Me);
             _faces.Drop();
             Portray();
         }
 
         private void Portray()
         {
-            if (_face == null || Data is not { } d) return;
-            var picture = _faces.Of(new Portraits.Sitter { Design = Room.DesignOf(d.Team), Team = d.Team.Name, Name = d.Me.LastName, Look = LookOf(d.Me), Near = 1.35f, Turn = 20 });
+            if (_face == null || _sitter == null || Data is not { } d) return;
+            var picture = _faces.Of(new Portraits.Sitter { Design = Room.DesignOf(d.Team), Team = d.Team.Name, Name = _sitter!.LastName, Look = LookOf(_sitter), Near = 1.35f, Turn = 20 });
             if (picture == null) return;
             _face.style.backgroundImage = Background.FromRenderTexture(picture);
             _face.AddToClassList("there");
@@ -328,7 +362,9 @@ namespace HockeyGM.Game.Pro
             // (The web stays as it is and only takes what's new: it knows where he was looking.)
             if (On == Page.Web && _web != null)
             {
+                var inside = _web.Inside ? held : null;
                 _web.Set(d);
+                if (inside != null) _web.schedule.Execute(() => _web.Q<Button>(inside)?.Focus());
                 return;
             }
             if (On == Page.Looks && _looks != null) return;
@@ -341,7 +377,7 @@ namespace HockeyGM.Game.Pro
             switch (On)
             {
                 case Page.Web:
-                    _body.Add(_web = new SkillWebView((id, spot) => Do(League.TakeSkill(id, spot)), id => Do(League.GiveSkillBack(id))));
+                    _body.Add(_web = new SkillWebView((id, spot) => Do(League.TakeSkill(id, spot)), id => Do(League.GiveSkillBack(id)), (mark, socket, skill) => Do(League.SetMark(mark, socket, skill))));
                     _web.Set(d);
                     break;
                 case Page.Looks: OpenLooks(d); break;
@@ -349,6 +385,16 @@ namespace HockeyGM.Game.Pro
                 case Page.Offers: DrawOffers(d); break;
                 case Page.Review: DrawReview(d); break;
                 case Page.Settings: DrawSettings(d); break;
+                case Page.Scene: DrawScene(d); break;
+                case Page.Life: DrawLife(d); break;
+                case Page.People: DrawPeople(d); break;
+                case Page.Vote: DrawVote(d); break;
+                case Page.Calling: DrawCalling(d); break;
+                case Page.Reel: DrawReel(d); break;
+                case Page.Over: DrawOver(d); break;
+                case Page.Turn: DrawTurn(d); break;
+                case Page.Chair: DrawChair(d); break;
+                case Page.Next: DrawNext(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

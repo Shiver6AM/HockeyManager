@@ -95,7 +95,7 @@ namespace HockeyGM.Season
             var cases = league.Offseason!.Rfa ??= new JsMap<RfaCase>();
             var offer = Contracts.Qualifying(p, league);
             Signings.Apply(league, p, offer); // what he plays on unless something else happens
-            var response = ResponseTo(league, p, offer);
+            var response = Careers.Is(league, p.Id) ? "holdout" : ResponseTo(league, p, offer);
             cases[p.Id] = new RfaCase { TeamId = team.Id, QualifyingOffer = offer, Arbitration = response == "arbitration", Status = response == "accept" ? "signed" : "unsigned" };
             Farm.Log(league, "qualifying-offer", team, p, response switch
             {
@@ -194,6 +194,17 @@ namespace HockeyGM.Season
             league.Negotiations?.Remove(p.Id);
             var owed = picks.Count > 0 ? $"{own.City} receive {picks.Count} pick{(picks.Count > 1 ? "s" : "")} as compensation" : "no compensation owed";
             Farm.Log(league, "offer-sheet", from, p, $"{from.City} sign {Name(p)} to an offer sheet ({terms}); {own.City} decline to match, {owed}");
+        }
+
+        /// <summary>He signs a rival's sheet, and his own team, run by the game, decides there and then. True if they matched it.</summary>
+        internal static bool SignSheet(League league, Player p, Team from, ContractOffer offer)
+        {
+            var c = CaseOf(league, p.Id) ?? throw Refuse("He is not an unsigned restricted free agent");
+            c.Sheet = new OfferSheet { FromTeam = from.Id, Offer = offer, Compensation = CompensationPicks(league, from.Id, offer.Salary) ?? throw Refuse("They no longer have the picks for it") };
+            var match = AiWouldMatch(league, league.Teams[c.TeamId], p, offer);
+            Execute(league, p, c, match);
+            if (p.TeamId != from.Id && !match) throw Refuse("They can no longer pay for it");
+            return match;
         }
 
         /// <summary>Settle the sheets that were waiting for a decision.</summary>

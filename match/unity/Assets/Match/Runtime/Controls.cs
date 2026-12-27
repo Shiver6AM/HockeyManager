@@ -69,6 +69,10 @@ namespace HockeyGM.Game
             ScreenStick = _now.StickMode ? _now.Stick : Vector2.zero;
         }
 
+        /// <summary>The right stick on the rink, and the spot the mouse is on, for pointing with.</summary>
+        public Vec2 Points(Camera camera) => _now.StickMode ? Coords.StickToRink(_now.Stick, camera.transform) : Vec2.Zero;
+        public Vec2? Spot => _now.AimAt;
+
         /// <summary>The state for one tick: sticks as they are now, buttons held now or pressed since the last tick.</summary>
         public PadState Take(Camera camera)
         {

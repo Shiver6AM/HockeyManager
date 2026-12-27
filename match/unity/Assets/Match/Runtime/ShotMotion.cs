@@ -58,12 +58,17 @@ namespace HockeyGM.Game
         private const string File = "Players/Shots";
 
         private static ShotSheet? _sheet;
+        private static bool _played; // (the editor keeps these after a game: what's in the project is used again once it's over)
 
         /// <summary>The poses in use: the owner's own from the shot studio if there are any on this computer, or the game's.</summary>
         public static ShotSheet Sheet
         {
-            get => _sheet ??= (Application.isPlaying ? ShotSheet.Mine() : null) ?? Built();
-            set => _sheet = value;
+            get
+            {
+                if (_sheet == null || _played != Application.isPlaying) Sheet = (Application.isPlaying ? ShotSheet.Mine() : null) ?? Built();
+                return _sheet!;
+            }
+            set => (_sheet, _played) = (value, Application.isPlaying);
         }
 
         /// <summary>The poses the game came with.</summary>

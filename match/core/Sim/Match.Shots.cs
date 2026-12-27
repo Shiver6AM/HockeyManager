@@ -396,7 +396,7 @@ namespace HockeyGM.Match.Sim
                 if (Vec2.Distance(q.Position, to) > 6) continue;
                 var t = Vec2.Dot(q.Position - from, d) / len2;
                 if (t < 0.1 || t > 0.95) continue;
-                if (Vec2.Distance(from + d * t, q.Position) < 0.7) n++;
+                if (Vec2.Distance(from + d * t, q.Position) < 0.7) n += q.Has != null && q.Feats.Planted ? 2 : 1;
             }
             return n;
         }
@@ -416,6 +416,7 @@ namespace HockeyGM.Match.Sim
             var dist = d.Length;
             // Out to the top of his crease for a man in the slot, to take the net away; back on his line only for one right on top of him.
             var depth = dist < 3.5 ? 0.30 + 0.20 * dist : dist < 16 ? 1.0 + 0.035 * (dist - 3.5) : 1.44 - 0.02 * Math.Min(20, dist - 16);
+            if (_skilled.Length > 0) depth = Math.Max(0.3, depth - Crowded(g));
             return n + d / dist * depth;
         }
 
@@ -436,6 +437,7 @@ namespace HockeyGM.Match.Sim
                     if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
                     Lifted(b);
+                    LedThem(b);
                     if (b.Can(Skill.EatTheShot)) Puck.Velocity = new Vec3(b.Velocity * 0.8, 0); // and there it is at his feet
                     else if ((_marks & ShotMarks.Slap) != 0 && _players[Shot.Shooter].Can(Skill.Cannon)) PutDown(b, Puck.Velocity.XY.Normalized());
                     else HurtByShot(b, Shot.Speed);
@@ -543,6 +545,7 @@ namespace HockeyGM.Match.Sim
             scorer.Goals++;
             Lifted(scorer);
             var assists = new List<string>();
+            if (helpers.Count > 0 && helpers[0].Can(Skill.HotHand)) (helpers[0].Feats.HotMan, helpers[0].Feats.HotIn) = (scorer.Index + 1, Period);
             foreach (var a in helpers)
             {
                 if (a == scorer || assists.Contains(a.Id) || a.Side != side) continue;

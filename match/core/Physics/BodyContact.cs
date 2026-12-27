@@ -142,6 +142,7 @@ namespace HockeyGM.Match.Physics
             {
                 hold *= 1 + Sim.Match.SolidEach * p.Level(Skill.Solid);
                 if (carrying && p.Can(Skill.ThePuckIsYours)) hold *= 0.78;
+                if (p.Feats.Planted) hold *= 3;
             }
             if (p.StumbleTicks > 0) hold *= 0.7;
             else hold *= 1 - 0.2 * p.Rocked; // still finding his feet from the last one

@@ -80,7 +80,8 @@ describe("phase 53: a friends' league in the desktop app", () => {
     });
     const [ours, palHas] = [(await ask(0, 'mirror', { have: [] })).body, (await ask(1, 'mirror', { have: [] })).body];
     const text = Object.values(ours.text).join('');
-    for (const secret of ['9876543', '8765432', 'between us', 'lotteryPlan', 'pal53"}']) expect(text).not.toContain(secret);
+    // (With the name in front: a league has so many long numbers that the bare digits turn up in one of them now and then.)
+    for (const secret of ['"salary":9876543', '"salary":8765432', 'between us', 'lotteryPlan', 'pal53"}']) expect(text).not.toContain(secret);
     const L = whole(ours);
     expect(L.offseason!.bids![mine][a].salary).toBe(1_000_000);
     expect(Object.values(L.offseason!.bids!).filter((x) => a in x)).toHaveLength(2); // (how many offers he has isn't a secret)

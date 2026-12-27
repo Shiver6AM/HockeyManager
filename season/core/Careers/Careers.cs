@@ -13,6 +13,8 @@ namespace HockeyGM.Season
         public string Archetype = "Two-Way";
         /// <summary>The number on his back, 1 to 99.</summary>
         public double Number = 72;
+        /// <summary>One of <see cref="Openings.Ways"/>, and one of <see cref="Openings.Places"/>.</summary>
+        public string Way = "undrafted", Opening = "rink-rat";
         /// <summary>The team whose camp he's at, or null for whoever will have him.</summary>
         public string? TeamId;
         public string? Look;
@@ -31,6 +33,10 @@ namespace HockeyGM.Season
     public static class Careers
     {
         public const string PlayerId = "you";
+        /// <summary>A camp that leaves the coach thinking less of him than this ends in the general manager's office; more than that, and he's on the team.</summary>
+        private const double LastCut = 29, MadeIt = 33;
+        /// <summary>An old man on a tryout has to be better than all right.</summary>
+        private const double TryoutBar = 38;
         public const int CampGames = 3, StartPoints = 4, BackEach = 3;
         private const double FirstLevel = 3000, EachLevel = 120, StoriesKept = 200, GamesKept = 100;
 
@@ -39,13 +45,16 @@ namespace HockeyGM.Season
         // ---- The beginning ----
 
         /// <summary>
-        /// The rink rat: nobody drafted him, and he's twenty. A team has asked him to camp, the last of everybody there, and he's a bit worse
-        /// than the worst man they'd dress. The league must be at opening night with nothing played.
+        /// A team has him at camp. Undrafted, he's twenty, the last of everybody there, and a bit worse than the worst man they'd dress; see
+        /// <see cref="Openings"/> for the others. The league must be at opening night with nothing played.
         /// </summary>
         public static void Begin(League league, NewCareer o)
         {
             var rng = new Rng(Rng.DeriveSeed(league.Seed, "career"));
-            var team = o.TeamId == null ? rng.Pick(league.Teams.Values()) : league.Teams.TryGet(o.TeamId, out var t) ? t : throw new InvalidOperationException("No such team");
+            if (Openings.Ways.All(w => w.Id != o.Way) || Openings.Places.All(p => p.Id != o.Opening)) throw new InvalidOperationException("No career begins like that");
+            var (age, better, room, most, trust) = Openings.Of(o.Way);
+            // (Whoever picks near the top has earned it by losing.)
+            var team = o.TeamId == null ? o.Way == "top" ? rng.Pick(league.Teams.Values().OrderBy(t => Farm.ActiveRoster(league, t).Average(Ratings.Overall)).ThenBy(t => t.Id, StringComparer.Ordinal).Take(5).ToList()) : rng.Pick(league.Teams.Values()) : league.Teams.TryGet(o.TeamId, out var t) ? t : throw new InvalidOperationException("No such team");
             var types = o.Pos == "D" ? DefenseTypes : ForwardTypes;
             if (!new[] { "C", "LW", "RW", "D" }.Contains(o.Pos)) throw new InvalidOperationException("No such position");
             if (!types.Contains(o.Archetype)) throw new InvalidOperationException("That isn't a player for this position");
@@ -56,18 +65,25 @@ namespace HockeyGM.Season
             var group = o.Pos == "D" ? 'D' : 'F';
             var dressed = Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == group).Select(Ratings.Overall).OrderByDescending(x => x).ToList();
             var bar = dressed[Math.Min(dressed.Count, Farm.Dress(group)) - 1];
-            var me = Generator.Player(rng, o.Pos, bar + 1, league.Season, 20, o.Archetype); // (he comes out four lower at that age, less what follows)
+            var me = Generator.Player(rng, o.Pos, bar + 1, league.Season, age, o.Archetype); // (he comes out four lower at that age, less what follows)
+            Openings.Shape(me, o.Opening);
+            me.Nationality = Openings.Country(o.Seed, o.Opening);
             foreach (var k in Enumerable.Range(0, 3))
             {
-                var off = bar - 1 - Ratings.Overall(me);
+                var off = bar + better - Ratings.Overall(me);
                 if (off == 0) break;
                 for (var r = SkaterRating.Skating; r <= SkaterRating.Endurance; r++)
                     if (r != SkaterRating.Discipline) me.Skater![r] = Js.Clamp(me.Skater[r] + off, 25, 99);
             }
             (me.Id, me.FirstName, me.LastName, me.Shoots, me.Look) = (PlayerId, first, last, o.Shoots == "R" ? "R" : "L", string.IsNullOrEmpty(o.Look) ? null : o.Look);
-            me.Hidden.Potential = Math.Min(o.Archetype switch { "Enforcer" => 74, "Grinder" => 80, _ => 86 }, Ratings.Overall(me) + 20);
+            me.Hidden.Potential = Math.Min(o.Archetype switch { "Enforcer" => 74, "Grinder" => 80, _ => most }, Ratings.Overall(me) + room);
             me.Hidden.InjuryProneness = 0.25;
             me.Contract = new Contract { Salary = Contracts.MinSalary, YearsLeft = 1, Kind = "standard", ExpiresAs = "RFA", TwoWay = true, MinorSalary = 100_000 };
+            if (o.Way != "undrafted")
+            {
+                me.Contract = new Contract { Salary = o.Way == "top" ? Contracts.EntrySalary : 850_000, YearsLeft = 3, Kind = "ELC", ExpiresAs = "RFA", TwoWay = true, MinorSalary = 85_000 };
+                me.Draft = o.Way == "top" ? new DraftedAs { Season = league.Season, Round = 1, Overall = rng.Int(2, 4), TeamId = team.Id } : new DraftedAs { Season = league.Season - 1, Round = 6, Overall = rng.Int(162, 188), TeamId = team.Id };
+            }
             (me.TeamId, me.Farm) = (team.Id, null);
             league.Players[me.Id] = me;
             team.Roster.Add(me.Id);
@@ -76,14 +92,20 @@ namespace HockeyGM.Season
             var start = starts.Find(n => n.Id == o.Start) ?? starts[0];
             league.Career = new Career
             {
-                PlayerId = me.Id, Opening = "rink-rat", Number = Math.Floor(o.Number), Level = o.Level, Minutes = o.Minutes, Stage = "camp", Extra = StartPoints, Back = BackEach, Taken = new List<string> { start.Id }, Trust = 30, TeamId = team.Id,
+                PlayerId = me.Id, Opening = o.Opening, Way = o.Way, Number = Math.Floor(o.Number), Level = o.Level, Minutes = o.Minutes, Stage = "camp", Extra = StartPoints, Back = BackEach, Taken = new List<string> { start.Id }, Trust = trust, TeamId = team.Id,
                 Line = SpotName(group == 'D', 2),
             };
+            Openings.Begin(league);
             Farm.Balance(league, team); // (somebody has gone down so that he can be looked at)
-            Tell(league, $"{team.City} asked you to camp. You're the last name on the list.");
+            Tell(league, o.Way switch
+            {
+                "top" => $"{team.City} took you number {Js.Text(me.Draft!.Overall)}. There were four hundred people in the airport.",
+                "late" => $"{team.City} took you in the sixth round, number {Js.Text(me.Draft!.Overall)}. They've asked you to camp.",
+                _ => $"{team.City} asked you to camp. You're the last name on the list.",
+            });
         }
 
-        private static string Clean(string name)
+        internal static string Clean(string name)
         {
             var s = string.Join(" ", (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             return s.Length > 24 ? s.Substring(0, 24).Trim() : s;
@@ -123,7 +145,7 @@ namespace HockeyGM.Season
 
         private static int Count(Career c, string name) => c.Taken.Count(id => SkillWeb.Find(id)?.Name == name);
 
-        public static bool Has(Career c, string name) => Count(c, name) > 0;
+        public static bool Has(Career c, string name) => Count(c, name) > 0 || Marks.Lent(c, name);
 
         /// <summary>Take one, with the road to it. Refused if it costs more than he has, isn't in the game yet, or goes against one he has.</summary>
         public static List<WebNode> Take(League league, string id, double? spot = null)
@@ -181,21 +203,57 @@ namespace HockeyGM.Season
 
         // ---- On the night ----
 
-        /// <summary>His skills as the match is told them.</summary>
-        internal static SortedDictionary<string, double> ForMatch(Career c)
+        /// <summary>The night that's being played, while it is (<see cref="AsTonight"/>).</summary>
+        [ThreadStatic] private static Night _night;
+
+        /// <summary>What the match is told of somebody's skills, or null.</summary>
+        internal static SortedDictionary<string, double>? ForMatch(League league, string player) => Marks.ForMatch(league, player, _night);
+
+        /// <summary>A man he has chosen, as the match counts them: 2 for the first in the setup, home and then away; 1 for nobody who's playing.</summary>
+        internal static double Ordinal(League league, string? player, Night night)
         {
-            var skills = new SortedDictionary<string, double>(StringComparer.Ordinal);
-            foreach (var id in c.Taken)
-                if (SkillWeb.Find(id) is { Match: string name } n)
-                    skills[name] = n.Kind == "small" && skills.TryGetValue(name, out var has) ? has + 1 : n.Name == "One Spot" ? c.Spot ?? 1 : 1;
-            return skills;
+            if (player == null || night.Opponent == null) return 1;
+            var c = league.Career!;
+            var both = new[] { night.Home ? c.TeamId : night.Opponent, night.Home ? night.Opponent : c.TeamId }.SelectMany(id => PlayedGames.Dressed(league.Teams[id])).ToList();
+            var at = both.IndexOf(player);
+            return at < 0 ? 1 : at + 2;
+        }
+
+        /// <summary>Film Room: where on the net a goalie is weakest, 1 to 5 as One Spot has them. It's his all his career, like the way a defenseman turns.</summary>
+        internal static int WeakSpot(Player goalie) => 1 + (int)(Rng.HashString(goalie.Id + ":spot") % 5);
+
+        internal static bool TurnsBadlyLeft(Player p) => Rng.HashString(p.Id + ":turn") % 2 == 0;
+
+        /// <summary>What the film says about tonight's goalie and their defensemen.</summary>
+        public static List<string> Film(League league)
+        {
+            var c = league.Career!;
+            var said = new List<string>();
+            if (!((c.Stage == "camp" ? CampGame(league) : Today(league)) is { } g)) return said;
+            var team = league.Teams[g.Home == c.TeamId ? g.Away : g.Home];
+            var there = new[] { "high on your left", "high on your right", "low on your left", "low on your right", "between the legs" };
+            foreach (var id in team.Lines.Goalies.Take(2)) said.Add($"{league.Players[id].LastName} is weakest {there[WeakSpot(league.Players[id]) - 1]}.");
+            var men = team.Lines.Defense.SelectMany(u => u).Distinct().Select(id => league.Players[id]).ToList();
+            foreach (var left in new[] { true, false })
+                if (men.Where(p => TurnsBadlyLeft(p) == left).Select(p => p.LastName).ToList() is { Count: > 0 } those)
+                    said.Add($"{string.Join(", ", those)}: {(those.Count == 1 ? "turns" : "turn")} badly to {(those.Count == 1 ? "his" : "their")} {(left ? "left" : "right")}.");
+            return said;
+        }
+
+        /// <summary>The Shadow: whom he could follow tonight, their best forwards first. Nobody Touches Him: whom he could look after.</summary>
+        public static List<Player> CouldChoose(League league, bool shadow)
+        {
+            var c = league.Career!;
+            var team = shadow ? (c.Stage == "camp" ? CampGame(league) : Today(league)) is { } g ? league.Teams[g.Home == c.TeamId ? g.Away : g.Home] : null : league.Teams[c.TeamId];
+            if (team == null) return new List<Player>();
+            return PlayedGames.Dressed(team).Select(id => league.Players[id]).Where(p => p.Skater != null && p.Id != c.PlayerId && p.Pos != "D").OrderByDescending(Ratings.Overall).ThenBy(p => p.Id, StringComparer.Ordinal).Take(6).ToList();
         }
 
         /// <summary>
         /// Whoever isn't himself tonight, and what he is instead: the player with a habit, a debt to spring or a team he knows, and the young
         /// man he looks after.
         /// </summary>
-        internal static Dictionary<string, SkaterRatings> Tonight(League league, string opponent, bool playoff)
+        internal static Dictionary<string, SkaterRatings> Tonight(League league, string opponent, bool playoff, bool skipped = false)
         {
             var tonight = new Dictionary<string, SkaterRatings>();
             if (league.Career == null || MyTeam(league) is not { } team) return tonight;
@@ -204,6 +262,7 @@ namespace HockeyGM.Season
             if (Has(c, "Creature of Habit")) by += 0.005 * Math.Min(10, c.Same);
             if (Has(c, "Save It for Spring") && playoff) by += 0.01 * Math.Min(10, c.Rested);
             if (Has(c, "I Know You")) by += (c.Met.TryGet(opponent, out var met) ? met : 0) is var n && n > 0 ? 0.015 * Math.Min(5, n) : -0.03;
+            if (Callings.Has(c, "Feeds On It") && !_night.Home) by += 0.03;
             var old = Has(c, "Old Legs");
             if (by != 1 || old)
             {
@@ -223,7 +282,41 @@ namespace HockeyGM.Season
                 var now = kid == null ? 0 : Ratings.Overall(kid);
                 if (kid != null && kid.Hidden.Potential > now + 1) tonight[kid.Id] = Scaled(kid.Skater!, kid.Hidden.Potential / now);
             }
+            if (skipped)
+                foreach (var id in c.Taken)
+                    if (SkillWeb.Find(id) is { Match: { }, Rating: null } n) Add(league, tonight, me.Id, n.Region.Skipped, n.IsKey ? 1.5 : n.Kind == "skill" ? 0.8 : 0.4);
+            if (skipped)
+                for (var k = 0; k < (c.Calling?.Skills.Count ?? 0); k++) Add(league, tonight, me.Id, k == 1 ? SkaterRating.DefIQ : SkaterRating.OffIQ, 1.5);
+            Marks.OnRatings(league, _night, (k, more) => Add(league, tonight, me.Id, k, more));
+            Different(league, team, tonight);
             return tonight;
+        }
+
+        /// <summary>What his life has done to him and to others for now, and what a man who has his back does for him.</summary>
+        private static void Different(League league, Team team, Dictionary<string, SkaterRatings> tonight)
+        {
+            if (league.Career!.Life is not { } life) return;
+            var me = Me(league);
+            void Add(string id, SkaterRating k, double by) => Careers.Add(league, tonight, id, k, by);
+            foreach (var e in life.Effects)
+                if (e.Kind == "rating" && Enum.TryParse<SkaterRating>(e.Key, out var k)) Add(e.Who ?? me.Id, k, e.By);
+            var unit = team.Lines.Forwards.Concat(team.Lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
+            foreach (var id in unit ?? new List<string>())
+            {
+                if (id == me.Id || Life.Regard(life, id) < Life.Close) continue;
+                foreach (var k in new[] { SkaterRating.OffIQ, SkaterRating.DefIQ })
+                {
+                    Add(id, k, 2);
+                    Add(me.Id, k, 1);
+                }
+            }
+        }
+
+        private static void Add(League league, Dictionary<string, SkaterRatings> tonight, string id, SkaterRating k, double by)
+        {
+            if (!league.Players.TryGet(id, out var p) || p.Skater == null) return;
+            if (!tonight.TryGetValue(id, out var r)) tonight[id] = r = Scaled(p.Skater, 1);
+            r[k] = Math.Max(25, Math.Min(99, r[k] + by));
         }
 
         private static SkaterRatings Scaled(SkaterRatings r, double by)
@@ -234,13 +327,15 @@ namespace HockeyGM.Season
         }
 
         /// <summary>Do something with everybody as he is tonight, and put them back.</summary>
-        internal static T AsTonight<T>(League league, ScheduledGame g, bool playoff, Func<T> play)
+        /// <param name="skipped">It's played without him at the controls, so what the match would do for his skills has to be in his ratings.</param>
+        internal static T AsTonight<T>(League league, ScheduledGame g, bool playoff, Func<T> play, bool skipped = false)
         {
-            if (league.Career == null || Me(league).TeamId is not { Length: > 0 } team || g.Home != team && g.Away != team) return play();
+            if (league.Career == null || Me(league).Farm == true || Me(league).TeamId is not { Length: > 0 } team || g.Home != team && g.Away != team) return play();
             // (Who's on his line has to be known first.)
             Rosters.PrepareForGame(league, league.Teams[team]);
             var were = new List<(Player P, SkaterRatings R)>();
-            foreach (var x in Tonight(league, g.Home == team ? g.Away : g.Home, playoff))
+            _night = new Night(g.Home == team ? g.Away : g.Home, g.Home == team, playoff, Farm.NhlRoster(league, league.Teams[team]).Any(p => p.Injury != null && p.Id != league.Career.PlayerId));
+            foreach (var x in Tonight(league, g.Home == team ? g.Away : g.Home, playoff, skipped))
             {
                 var p = league.Players[x.Key];
                 were.Add((p, p.Skater!));
@@ -253,6 +348,7 @@ namespace HockeyGM.Season
             finally
             {
                 foreach (var (p, r) in were) p.Skater = r;
+                _night = default;
             }
         }
 
@@ -272,7 +368,7 @@ namespace HockeyGM.Season
             var d = me.Pos == "D";
             if (c.Stage == "camp") return SpotName(d, 2);
             if (c.Resting == true) return "scratch";
-            var mine = Ratings.Overall(me) + (c.Trust - 50) * TrustWorth;
+            var mine = Ratings.Overall(me) + (c.Trust - 50) * TrustWorth + Life.Sum(c.Life, "line");
             var ahead = Farm.ActiveRoster(league, team).Count(p => p.Id != me.Id && p.Pos != "G" && p.Pos == "D" == d && Ratings.Overall(p) > mine);
             var (each, lines) = d ? (2, 3) : (3, 4);
             return ahead < each * lines ? SpotName(d, ahead / each) : c.Sat >= MostSat ? SpotName(d, lines - 1) : "scratch";
@@ -281,11 +377,13 @@ namespace HockeyGM.Season
         /// <summary>The coach's pins for an AI team's lines: only him, if he's theirs.</summary>
         internal static JsMap<LinePin>? Pins(League league, Team team)
         {
-            if (league.Career == null || Me(league).TeamId != team.Id) return null;
+            if (league.Career == null || Me(league) is var him && (him.TeamId != team.Id || him.Farm == true)) return null;
             var me = Me(league);
             var pins = new JsMap<LinePin>();
             var spot = Spot(league, team);
             pins[me.Id] = new LinePin { Slot = spot, Pos = spot == "scratch" || me.Pos == "D" ? null : me.Pos };
+            if (spot != "scratch" && league.Career.Life?.Effects.Find(e => e.Kind == "mate")?.Who is { } with && team.Roster.Contains(with) && league.Players[with] is { Injury: null } mate && mate.Farm != true)
+                pins[with] = new LinePin { Slot = spot, Pos = mate.Pos == "D" ? null : mate.Pos };
             return pins;
         }
 
@@ -298,6 +396,7 @@ namespace HockeyGM.Season
         public static ScheduledGame? Today(League league)
         {
             if (league.Career == null || league.Phase == "offseason" || MyTeam(league) is not { } team) return null;
+            if (league.Career.Away != null) return Elsewhere.Due(league);
             return LeagueYear.Upcoming(league).Find(g => g.Home == team.Id || g.Away == team.Id);
         }
 
@@ -305,8 +404,9 @@ namespace HockeyGM.Season
         public static bool Waits(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || c.Offers != null) return true;
+            if (c.Ended != null || c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
             if (league.Phase == "offseason") return league.Offseason == null;
+            if (c.Away != null) return Elsewhere.Due(league) != null && Elsewhere.Dresses(league);
             return Today(league) is { } g && Dresses(league) && PlayedGames.Kept(league, g.Id)?.Result.Played == null;
         }
 
@@ -314,11 +414,18 @@ namespace HockeyGM.Season
         internal static void AfterDay(League league, List<ScheduledGame> games)
         {
             var (c, me) = (league.Career!, Me(league));
+            if (c.Away != null)
+            {
+                Elsewhere.AfterDay(league);
+                NewTeam(league);
+                return;
+            }
             NewTeam(league);
             var g = games.Find(x => x.Home == c.TeamId || x.Away == c.TeamId);
             if (g?.Result?.Box == null)
             {
                 c.Watched = null;
+                Life.AfterDay(league, null);
                 return;
             }
             var home = g.Home == c.TeamId;
@@ -330,24 +437,37 @@ namespace HockeyGM.Season
                 Score = $"{(us > them ? "W" : "L")} {Js.Text(us)}-{Js.Text(them)}{(g.Result.Shootout ? " SO" : g.Result.Overtime ? " OT" : "")}",
             };
             var dressed = (home ? g.Result.Box.Rosters.Home : g.Result.Box.Rosters.Away).Contains(me.Id);
-            if (dressed)
+            game.How = !dressed ? me.Injury != null ? "hurt" : "scratched" : c.Watched != null && g.Result.Played != null ? "played" : "simmed";
+            After(league, game, league.Teams[c.TeamId], g.Result.Box.Skaters.TryGet(me.Id, out var line) ? line : null, c.Watched);
+            c.Watched = null;
+            c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
+            Talks.AfterGame(league);
+            Life.AfterDay(league, game);
+            NewTeam(league);
+        }
+
+        /// <summary>What a game his team has played did to him, whether he was in it or not.</summary>
+        internal static void After(League league, CareerGame game, Team team, SkaterGameLine? l, string? watched)
+        {
+            var (c, me) = (league.Career!, Me(league));
+            if (game.How is "played" or "simmed")
             {
-                var line = WhereHeWas(league.Teams[c.TeamId], me.Id);
+                var line = WhereHeWas(team, me.Id);
                 c.Same = line == c.Line ? c.Same + 1 : 0;
                 (c.Line, c.Sat, game.Line) = (line, 0, line);
-                game.How = c.Watched != null && g.Result.Played != null ? "played" : "simmed";
-                CoachBook.Judge(league, game, g.Result.Box.Skaters.TryGet(me.Id, out var l) ? l : null, game.How == "played" ? c.Watched : null);
+                CoachBook.Judge(league, game, l, game.How == "played" ? watched : null);
+                Body.AfterGame(league, l ?? new SkaterGameLine(), game.How == "played" ? CoachBook.Counted(watched, "taken") : -1);
                 if (Has(c, "Paid in Blood")) Wear(c, me, game.How == "played" ? l?.Hits ?? 0 : 0);
-                if (me.Injury != null && me.Injury.SinceDay == g.Day)
+                if (me.Injury != null && me.Injury.SinceDay == game.Day)
                 {
                     var heals = Count(c, "Heals faster");
                     if (heals > 0) me.Injury.DaysLeft = Math.Max(1, Js.Round(me.Injury.DaysLeft * Math.Pow(0.9, heals)));
+                    if (Callings.Has(c, "It's Nothing")) me.Injury.DaysLeft = Math.Max(1, Js.Round(me.Injury.DaysLeft / 2));
                     Tell(league, $"Hurt: {me.Injury.Type}, about {Js.Text(me.Injury.DaysLeft)} days.");
                 }
             }
             else
             {
-                game.How = me.Injury != null ? "hurt" : "scratched";
                 c.Same = 0;
                 if (game.How == "scratched")
                 {
@@ -360,10 +480,7 @@ namespace HockeyGM.Season
                 game.After = c.Trust;
             }
             c.Resting = null;
-            c.Watched = null;
-            c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
             Keep(c, game);
-            NewTeam(league);
         }
 
         internal static void Keep(Career c, CareerGame game)
@@ -399,10 +516,17 @@ namespace HockeyGM.Season
         private static void NewTeam(League league)
         {
             var (c, me) = (league.Career!, Me(league));
+            if (league.Teams.TryGet(c.TeamId, out var mates))
+            {
+                c.Mates ??= new List<string>();
+                foreach (var id in mates.Roster) if (id != me.Id && !c.Mates.Contains(id)) c.Mates.Add(id);
+            }
             if (me.TeamId is not { Length: > 0 } now || now == c.TeamId) return;
             var t = league.Teams[now];
             Tell(league, $"You're with {t.City} now.");
+            var from = c.TeamId;
             (c.TeamId, c.Trust, c.Sat, c.Same, c.Line) = (now, 45, 0, 0, "");
+            Life.NewTeam(league, from);
         }
 
         /// <summary>After each step of the summer.</summary>
@@ -415,78 +539,39 @@ namespace HockeyGM.Season
                 // A new season.
                 (c.Rested, c.Sat, c.Same, c.Back, c.Met) = (0, 0, 0, BackEach, new JsMap<double>());
                 c.Trust = 50 + (c.Trust - 50) * 0.6;
+                Life.NewSeason(league);
+                // (After a year of junior it's camp again.)
+                if (c.Spells?.Find(s => s.Kind is "junior" or "europe" && s.Season == league.Season - 1) is { } was) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, was.Kind == "junior" ? Math.Max(c.Trust, 50) : c.Trust);
+                if (Life.Of(league).Facts.Or("tryout", 0) == league.Season - 1) (c.Stage, c.CampGames, c.Trust, Life.Of(league).Facts["tryout"]) = ("camp", 0, 38, league.Season);
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
+                if (me.TeamId is not { Length: > 0 } && c.Business?.Abroad != null)
+                {
+                    Elsewhere.ToEurope(league);
+                    Body.Opening(league);
+                    return;
+                }
                 if (me.TeamId is not { Length: > 0 }) SignAnywhere(league, me);
                 me.Farm = null;
+                Body.Opening(league);
                 Farm.Balance(league, league.Teams[me.TeamId!]);
                 NewTeam(league);
                 return;
             }
-            var os = league.Offseason;
-            if (os?.Stage == "re-sign" && c.Offers == null && me.Extension == null && os.Expiring.Has(me.Id)) c.Offers = Offers(league);
-        }
-
-        // ---- His contract ----
-
-        /// <summary>What's on the table when his contract is up: his own team's, if they want him, and others' if he may talk to them.</summary>
-        private static List<CareerOffer> Offers(League league)
-        {
-            var (c, me) = (league.Career!, Me(league));
-            var team = league.Teams[me.TeamId!];
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-offers:{Js.Text(league.Season)}"));
-            var age = Ratings.Age(me, league.Season) + 1;
-            var offers = new List<CareerOffer>();
-            string Role(Team t)
-            {
-                var d = me.Pos == "D";
-                var ahead = t.Roster.Select(id => league.Players[id]).Count(p => p.Id != me.Id && p.Farm != true && p.Pos != "G" && p.Pos == "D" == d && Ratings.Overall(p) > Ratings.Overall(me));
-                var (each, lines) = d ? (2, 3) : (3, 4);
-                return SpotName(d, Math.Min(lines - 1, ahead / each));
-            }
-            // (He's paid for what he is, with only a little for what he may become: nobody has had to outbid anybody for him yet.)
-            double Pay(Team t, double by) => Math.Max(Contracts.MinSalary, Contracts.Round25K(Math.Min(Negotiation.AiValuation(league, t, me), Contracts.SalaryScale(Ratings.Overall(me), league.Settings.SalaryCap) * 1.25) * by));
-            var wanted = c.Trust >= 35 || Ratings.Overall(me) >= 68;
-            var restricted = me.Contract?.ExpiresAs == "RFA";
-            if (wanted)
-            {
-                var liked = 0.92 + (c.Trust - 50) * 0.003;
-                offers.Add(new CareerOffer { TeamId = team.Id, Years = 1, Salary = Pay(team, liked + 0.04), Line = Role(team), Pitch = c.Trust >= 65 ? "Show us again and we'll talk properly next summer." : "One more year. Earn the next one." });
-                if (c.Trust >= 50) offers.Add(new CareerOffer { TeamId = team.Id, Years = age >= 33 ? 2 : c.Trust >= 70 ? 5 : 3, Salary = Pay(team, liked - 0.05), Line = Role(team), Pitch = c.Trust >= 70 ? "We see you here for a long time." : "A little less a year, and you don't have to think about it." });
-            }
-            if (!wanted || !restricted)
-            {
-                // Two who'd use him: one that wins, and the one with the most room for him.
-                var others = league.Teams.Values().Where(t => t.Id != team.Id).ToList();
-                var winner = others.OrderByDescending(t => Negotiation.ContenderScore(league, t.Id) + rng.Next() * 0.3).First();
-                var needy = others.Where(t => t != winner).OrderBy(t => Role(t), StringComparer.Ordinal).ThenBy(_ => rng.Next()).First();
-                offers.Add(new CareerOffer { TeamId = winner.Id, Years = 1 + rng.Int(0, 1), Salary = Pay(winner, 0.88), Line = Role(winner), Pitch = "We think we can win. There's less money, and less ice." });
-                offers.Add(new CareerOffer { TeamId = needy.Id, Years = age >= 33 ? 1 : 2 + rng.Int(0, 2), Salary = Pay(needy, 1.08), Line = Role(needy), Pitch = "You'd play here. A lot." });
-            }
-            return offers;
+            if (league.Offseason == null) return;
+            Elsewhere.FromEurope(league);
+            if (c.Ended != null) return;
+            Talks.Paid(league);
+            if (Ending.Summer(league)) return;
+            Body.Summer(league);
+            Talks.Step(league);
+            Wants.Look(league);
         }
 
         public static void Accept(League league, int offer)
         {
-            var (c, me) = (league.Career!, Me(league));
-            if (c.Offers == null || offer < 0 || offer >= c.Offers.Count) throw new InvalidOperationException("That offer isn't on the table");
-            var o = c.Offers[offer];
-            var team = league.Teams[o.TeamId];
-            var deal = new ContractOffer { Salary = o.Salary, Years = o.Years, TwoWay = false };
-            if (o.TeamId == me.TeamId) me.Extension = deal;
-            else
-            {
-                var old = league.Teams[me.TeamId!];
-                old.Roster = old.Roster.Where(id => id != me.Id).ToList();
-                league.Offseason!.Expiring.Remove(me.Id);
-                Signings.Apply(league, me, deal);
-                me.Contract!.YearsLeft++; // (a year comes off every contract when the week is over)
-                me.TeamId = team.Id;
-                team.Roster.Add(me.Id);
-                Farm.Log(league, "signing", team, me, $"{Signings.Name(me)} signs: {Signings.Terms(deal)}");
-            }
-            c.Offers = null;
-            Tell(league, $"You signed with {team.City}: {Js.Text(o.Years)} year{(o.Years == 1 ? "" : "s")} at ${Js.Fixed(Math.Round(o.Salary / 1e4, MidpointRounding.AwayFromZero) / 100, 2)}M.");
+            Talks.Accept(league, offer);
             NewTeam(league);
+            Wants.Look(league);
         }
 
         /// <summary>Whatever happened to him over the summer, somebody has him at camp.</summary>
@@ -504,7 +589,7 @@ namespace HockeyGM.Season
         internal static ScheduledGame CampGame(League league)
         {
             var c = league.Career!;
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, "camp"));
+            var rng = new Rng(Rng.DeriveSeed(league.Seed, Life.Of(league).Facts.Or("europe", 0) > 0 ? $"camp:{Js.Text(league.Season)}" : Life.Of(league).Facts.Or("went-back", 0) > 0 ? "camp again" : "camp"));
             var others = league.Teams.Keys().Where(id => id != c.TeamId).ToList();
             var n = (int)c.CampGames;
             var against = "";
@@ -533,6 +618,22 @@ namespace HockeyGM.Season
             if (c.CampGames < CampGames) return;
             c.Stage = "season";
             c.Line = "";
+            if (c.Way == "top" && Ratings.Age(me, league.Season) <= 19 && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "go-back", Who = new JsMap<string>() };
+                return;
+            }
+            if (Life.Of(league).Facts.Or("tryout", 0) == league.Season && c.Trust < TryoutBar)
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "tryout-cut", Who = new JsMap<string>() };
+                return;
+            }
+            // (In between it's him or the other man, and it could go either way.)
+            if ((c.Trust < LastCut || c.Trust < MadeIt && new Rng(Rng.DeriveSeed(league.Seed, "last-cut")).Chance(0.5)) && Elsewhere.CanGo(league))
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "last-cut", Who = new JsMap<string>() };
+                return;
+            }
             var spot = Spot(league, league.Teams[c.TeamId]);
             Tell(league, spot == "scratch" ? "You made the team. The twenty-third man: you'll watch most nights, and it's up to you how long." : $"You made the team, and you're in on opening night.");
         }

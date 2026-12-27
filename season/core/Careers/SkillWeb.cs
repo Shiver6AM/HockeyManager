@@ -31,6 +31,12 @@ namespace HockeyGM.Season
     public sealed class WebRegion
     {
         public string Id = "", Name = "", Color = "", Type = "";
+        /// <summary>What its skills are worth in a game he doesn't play himself.</summary>
+        internal SkaterRating Skipped => Id switch
+        {
+            "wheels" => SkaterRating.Skating, "shot" => SkaterRating.Shooting, "hands" => SkaterRating.Handling, "grit" => SkaterRating.Checking, "leader" => SkaterRating.OffIQ,
+            "pro" => SkaterRating.Endurance, "shutdown" => SkaterRating.DefIQ, _ => SkaterRating.Passing,
+        };
         public WebNode Start = null!;
     }
 
@@ -69,6 +75,19 @@ namespace HockeyGM.Season
             "Start and Stop", "Slipstream", "Crossunder", "Backpedal", "Second Wind", "Never Stops", "Red Line", "Coast to Coast", "Two Speeds", "Turtle", "Get It Back", "The Puck Is Yours",
             "Around the Block", "Quick Draw", "Off the Wrong Foot", "Through Traffic", "Knuckler", "Never Settles", "One Spot", "Heavy", "Cannon", "Paid in Blood", "Lift", "The Ear", "All for One",
             "Short Shifts", "The Last Ten Minutes", "Nothing Fancy", "Long Arm", "Eat the Shot", "Stick in the Lane", "Stay Home", "Look-Off", "Puppeteer",
+            "Rest on the Ice", "Walk the Line", "All the Time in the World", "Highlight Reel", "Pull Through", "Off the Wall", "Patience", "Garbage Man", "Pad Shot", "The Freeze", "Freight Train", "Tenant",
+            "Bounce Up", "Win the Wall", "First One In", "Rattle", "In His Eyes", "Eye for an Eye", "Public Enemy", "Nobody Touches Him", "Played With Him", "The Shadow", "Steer Him", "Last Man", "Strike Back",
+            "Give and Go", "Slow the Game", "Home Run", "Decoy", "Five-Man Rush", "Leave It", "Before You Ask", "Hot Hand",
+            "Settle Down", "Chirp", "Timeout", "Coach on the Ice", "Never Off Duty", "Film Room", "Tape Job", "Read the Bounce", "Won Clean", "The Thief", "Go There",
+            "Free Arm", "Spin", "Reverse Hit", "Slap Pass",
+        };
+        /// <summary>The ones you do with a button you already have, and how.</summary>
+        private static readonly Dictionary<string, string> How = new Dictionary<string, string>
+        {
+            ["Free Arm"] = "Cover the puck and shoot.",
+            ["Spin"] = "Cover the puck just before he gets to you. Too early and it's an ordinary hit.",
+            ["Reverse Hit"] = "Press hit when he's nearly there, with the puck or without.",
+            ["Slap Pass"] = "Draw it back for a slap shot, then pass.",
         };
         /// <summary>And the ones that are about nights and seasons (<see cref="Careers.Tonight"/>).</summary>
         internal static readonly string[] InSeason = { "Creature of Habit", "Save It for Spring", "Old Legs", "I Know You", "Rookie's Keeper", "Old Dog" };
@@ -99,8 +118,8 @@ namespace HockeyGM.Season
                     n.Works = true;
                     n.Does = "Where a player like you begins.";
                 }
-                else if (n.Kind == "socket") n.Does = "A place for a mark: what happens to you leaves one, good or bad.";
-                else if (Array.IndexOf(InMatch, n.Name) >= 0) (n.Works, n.Match) = (true, Kebab(n.Name));
+                else if (n.Kind == "socket") (n.Works, n.Does) = (true, "A place for a mark. What happens to you leaves one, good or bad, and it changes the skills near where you put it.");
+                else if (Array.IndexOf(InMatch, n.Name) >= 0) (n.Works, n.Match, n.Does) = (true, Kebab(n.Name), How.TryGetValue(n.Name, out var how) ? $"{n.Does} {how}" : n.Does);
                 else n.Works = Array.IndexOf(InSeason, n.Name) >= 0;
             }
         }

@@ -278,6 +278,7 @@ namespace HockeyGM.Match.Sim
                 : pick == DrawMove.SweepRight ? _faceoffSpot + new Vec2(0, -5) - ahead * 1.8
                 : _faceoffSpot - ahead * 7;
             var to = _players.Where(p => p.OnIce && !p.IsGoalie && p.Side == win.Side && p != win).OrderBy(p => Vec2.Distance(p.Position, toward)).ThenBy(p => p.Index).FirstOrDefault();
+            to = DrawnTo(win) ?? to;
             if (to == null)
             {
                 Puck.ReleasedBy = -1;

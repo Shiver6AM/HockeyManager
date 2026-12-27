@@ -124,6 +124,10 @@ namespace HockeyGM.Match.Sim
         /// <summary>The same with one more button down.</summary>
         public SkaterIntent With(IntentButtons more) => new SkaterIntent(MoveX, MoveY, AimX, AimY, Buttons | more, Loft, Action);
 
+        /// <summary>This intent, calling something as well: which of them, or where on the rink.</summary>
+        public SkaterIntent Calling(Call call, int which = 0, int of = 0) => new SkaterIntent(MoveX, MoveY, (sbyte)which, (sbyte)of, Buttons, (sbyte)call, ActionKind.Call);
+        public SkaterIntent Calling(Call call, Vec2 at) => Calling(call, Quantize(at.X / Rink.RinkGeometry.HalfLength), Quantize(at.Y / Rink.RinkGeometry.HalfWidth));
+
         /// <summary>This intent with an action, aim and loft added (the move and buttons kept).</summary>
         public SkaterIntent WithAction(ActionKind action, Vec2 aim, double loft = 0) =>
             new SkaterIntent(MoveX, MoveY, Quantize(aim.ClampLength(1).X), Quantize(aim.ClampLength(1).Y), Buttons, Quantize(loft), action);

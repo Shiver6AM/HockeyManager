@@ -124,6 +124,7 @@ namespace HockeyGM.Match.Physics
                         // Stop (or just glide to a stop with no input, more gently).
                         var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f * (direct ? DirectBrake : 1);
                         if (p.Can(Skill.NeverStops)) b *= Sim.Match.NeverStopsBrake;
+                        if (p.Feats.Flying) b *= 0.4;
                         var s = Math.Max(0, speed - b * dt);
                         p.Velocity = dir * s;
                     }
@@ -133,6 +134,7 @@ namespace HockeyGM.Match.Physics
                         var rate = Math.Min(lim.Pivot, lim.Lean * f / speed);
                         if (direct) rate = Math.Max(rate, lim.Pivot * f * DirectTurn);
                         if (p.Can(Skill.NeverStops)) rate *= Sim.Match.NeverStopsTurn;
+                        if (p.Feats.Flying) rate *= 0.4;
                         var cuts = angle > 0.2 && speed > 3 && p.Can(Skill.Crossunder);
                         var maxTurn = rate * dt;
                         var heading = TurnToward(v.Angle, desired.Angle, maxTurn);
@@ -158,7 +160,8 @@ namespace HockeyGM.Match.Physics
             p.Position = next;
 
             // The body faces the way he's going, or away from it skating backward.
-            if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
+            if (p.Action == ActionKind.Spin) { } // (the match turns him)
+            else if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
             {
                 // Steered by a person, he turns to where he's told to go, before his feet get there.
                 var to = backward ? (-p.Intent.Move).Angle : p.Intent.Move.Angle;
@@ -346,9 +349,13 @@ namespace HockeyGM.Match.Physics
                         return p.Position + Grip.Within(p, p.ActionAim, PokeTurn) * (r + 0.6 + Grip.Longer(p));
                     case ActionKind.OneTimer when loosePuck is Vec2 coming && ComingBy(p, coming, puckVelocity, ahead) is Vec2 meet:
                         return meet;
+                    case ActionKind.SlapPass when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.OneTimer when p.ActionPhase == ActionPhase.Windup:
                         return p.Position + f * 0.45 * r + side * 0.5 * r;
+                    case ActionKind.Spin:
+                        return p.Position + f * 0.55 * r + side * 0.2 * r; // tight in to him
+                    case ActionKind.OneHand when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.WristShot when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.SnapShot when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.Backhand when p.ActionPhase != ActionPhase.Recovery:

@@ -22,11 +22,12 @@ namespace HockeyGM.Game.Pro
 
         private readonly Action<string, double?> _take;
         private readonly Action<string> _give;
+        private readonly Action<int, string?, string?> _mark;
         private readonly VisualElement _sky, _map, _lines, _road, _dots, _ring;
         private readonly ScrollView _side;
         private readonly Dictionary<WebNode, Label> _names = new Dictionary<WebNode, Label>();
         private CareerPage? _data;
-        private HashSet<string> _taken = new HashSet<string>();
+        private HashSet<string> _taken = new HashSet<string>(), _taught = new HashSet<string>();
         private HashSet<WebNode> _onRoad = new HashSet<WebNode>();
         private WebNode _at;
         private Vector2 _pan, _to;
@@ -37,9 +38,9 @@ namespace HockeyGM.Game.Pro
         /// <summary>The one he's standing on.</summary>
         public WebNode At => _at;
 
-        public SkillWebView(Action<string, double?> take, Action<string> give)
+        public SkillWebView(Action<string, double?> take, Action<string> give, Action<int, string?, string?> mark)
         {
-            (_take, _give) = (take, give);
+            (_take, _give, _mark) = (take, give, mark);
             AddToClassList("web");
             focusable = true;
             _sky = this.Box("web-sky");
@@ -138,6 +139,7 @@ namespace HockeyGM.Game.Pro
         {
             _data = d;
             _taken = new HashSet<string>(d.Career.Taken);
+            _taught = new HashSet<string>((d.Career.Life?.Taught ?? new List<CareerLesson>()).Select(t => t.Skill));
             if (d.Career.Spot is double spot) _spot = spot;
             if (!_began)
             {
@@ -148,7 +150,7 @@ namespace HockeyGM.Game.Pro
             }
             foreach (var (n, l) in _names)
             {
-                l.EnableInClassList("has", _taken.Contains(n.Id));
+                l.EnableInClassList("has", _taken.Contains(n.Id) || _taught.Contains(n.Id));
                 l.EnableInClassList("later", !n.Works);
             }
             _lines.MarkDirtyRepaint();
@@ -181,6 +183,14 @@ namespace HockeyGM.Game.Pro
 
         private void Roads(Painter2D p)
         {
+            if (_at?.Kind == "socket")
+            {
+                // How far it reaches.
+                p.BeginPath();
+                p.Arc(Of(_at), (float)Marks.Reach, 0, 360);
+                (p.lineWidth, p.strokeColor) = (3, new Color(0.94f, 0.86f, 0.39f, 0.5f));
+                p.Stroke();
+            }
             if (_onRoad.Count == 0) return;
             (p.lineWidth, p.strokeColor, p.lineCap) = (5, Road, LineCap.Round);
             p.BeginPath();
@@ -206,7 +216,7 @@ namespace HockeyGM.Game.Pro
         {
             foreach (var n in SkillWeb.Nodes)
             {
-                var (at, r, c, has) = (Of(n), Size(n), Colour(n.Region), _taken.Contains(n.Id));
+                var (at, r, c, has) = (Of(n), Size(n), Colour(n.Region), _taken.Contains(n.Id) || _taught.Contains(n.Id));
                 var near = !has && n.Next.Any(x => _taken.Contains(x.Id));
                 var faint = !n.Works && !has;
                 p.BeginPath();
@@ -327,8 +337,16 @@ namespace HockeyGM.Game.Pro
 
         private int CostOf(List<WebNode> road) => SkillWeb.Cost(_data!.Career.Taken.Concat(road.Select(n => n.Id))) - SkillWeb.Cost(_data.Career.Taken);
 
+        /// <summary>He's among the marks in the side panel, and not on the web.</summary>
+        internal bool Inside => focusController?.focusedElement is VisualElement f && f != this && _side.Contains(f);
+
         private void Act()
         {
+            if (_at.Kind == "socket" && _taken.Contains(_at.Id))
+            {
+                _side.Q<Button>("mark 0")?.Focus();
+                return;
+            }
             if (_data == null || HockeyGM.Season.Careers.Check(_data.Career, _at.Id, out _) is not { } road) return;
             Ui.Pressed?.Invoke();
             _take(_at.Id, road.Any(n => n.Name == "One Spot") ? _spot >= 1 ? _spot : 2 : (double?)null);
@@ -385,6 +403,8 @@ namespace HockeyGM.Game.Pro
             if (SkillWeb.Rival(n) is { } rival) into.Said("Can't be had with", rival, d.Career.Taken.Any(id => SkillWeb.Find(id)?.Name == rival) ? "down" : "");
             if (!n.Works) into.Text(n.IsKey ? "Still to come: it can't be taken yet." : "Still to come. You can go through it, and it works from the day it's in the game.", "web-later");
 
+            if (has && n.Kind == "socket") Socket(into, d, n);
+            else if (n.Kind == "socket") foreach (var m in d.Career.Marks ?? new List<CareerMark>()) if (m.At == null) into.Said("A mark of yours", Marks.Kind(m.Id).Name);
             if (has)
             {
                 into.Said(n.Kind == "start" ? "This is where you began" : "You have it", "", "");
@@ -397,6 +417,11 @@ namespace HockeyGM.Game.Pro
                 }
                 into.Text(can ? $"You can take {Words.Some(d.Career.Back, "more point")} back this year." : "Others you have hang on it.", "dim wrap");
                 return;
+            }
+            if (d.Career.Life?.Taught?.Find(t => t.Skill == n.Id) is { } lesson)
+            {
+                into.Said($"{lesson.Name} taught you this", "You have it", "up");
+                into.Text("It cost no point. You can still take it to get past it.", "dim wrap");
             }
             if (road == null || n.Kind == "start") return;
             var cost = CostOf(road);
@@ -413,6 +438,48 @@ namespace HockeyGM.Game.Pro
             }
             var take = into.Press(road.Count > 1 ? $"Take all {road.Count}" : "Take it", Act, "solid tall first career-play");
             take.focusable = !Device.Pad;
+        }
+
+        /// <summary>The mark being put in, while there's still a skill to choose for it.</summary>
+        private int _choosing = -1;
+
+        /// <summary>What's in a socket he has, and what else could be.</summary>
+        private void Socket(VisualElement into, CareerPage d, WebNode n)
+        {
+            var marks = d.Career.Marks ?? new List<CareerMark>();
+            into.Text(marks.Count == 0 ? "You have no marks yet. They come from what happens to you: a game seven, a year in the press box, a friend who retires." : "Your marks", marks.Count == 0 ? "web-later" : "home-head");
+            for (var i = 0; i < marks.Count; i++)
+            {
+                var (m, k, kind) = (marks[i], i, Marks.Kind(marks[i].Id));
+                var here = m.At == n.Id;
+                var b = into.Press("", () =>
+                {
+                    if (here) _mark(k, null, null);
+                    else if (kind.Picks && _choosing != k)
+                    {
+                        _choosing = k;
+                        Stand(n, false);
+                    }
+                    else if (!kind.Picks) _mark(k, n.Id, null);
+                }, "scene-answer evening" + (here ? " on" : "") + (i == 0 ? " first" : ""));
+                b.name = "mark " + i;
+                var words = b.Box("scene-answer-words");
+                words.Text(kind.Name + (m.Team != null && d.Teams.TryGetValue(m.Team, out var t) ? $", {t.City}" : "") + (m.Done == true ? ", made up for" : ""), "scene-answer-text");
+                words.Text(kind.How, "scene-terms");
+                words.Text(kind.Does, "scene-terms");
+                if (here) words.Text(m.Skill == null ? "It's in this one. Press to take it out." : $"It's in this one, for {SkillWeb.Find(m.Skill)?.Name}. Press to take it out.", "scene-terms against");
+                else if (m.At != null) words.Text($"It's in the {SkillWeb.Find(m.At)?.Region.Name} socket.", "scene-terms against");
+                if (_choosing != k || here) continue;
+                var row = into.Box("web-spots");
+                var some = Marks.InReach(n).Where(x => _taken.Contains(x.Id) == (m.Id == "kid")).ToList();
+                foreach (var x in some)
+                    row.Press(x.Name, () =>
+                    {
+                        _choosing = -1;
+                        _mark(k, n.Id, x.Id);
+                    }, "view").name = "for " + x.Id;
+                if (some.Count == 0) into.Text(m.Id == "kid" ? "You have no named skill near this one to teach." : "There's none near this one that you haven't got.", "dim wrap");
+            }
         }
 
         /// <summary>A small one that adds to a rating: from what to what.</summary>

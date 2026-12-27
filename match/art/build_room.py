@@ -2,7 +2,7 @@
 Builds the dressing room behind the league's pages in Blender, and lights it once for every club.
 
     python match/art/room_pictures.py <work dir>
-    blender -b -P match/art/build_room.py -- <home|team|look> <work dir> match/unity/Assets/Match/Resources/Room [width samples sheet]
+    blender -b -P match/art/build_room.py -- <home|team|stall|empty|look> <work dir> match/unity/Assets/Match/Resources/Room [width samples sheet]
 
 A picture can't be painted for every club, and people design their own, so what a club changes is rendered apart. Light adds
 up: the room with everything the club colours in black, plus what each of those things adds to it in white, multiplied by the
@@ -16,6 +16,8 @@ does the adding (Room.shader). For a view this writes, as linear light:
     <view>-gear.png     what the helmets (r), gloves (g) and skates (b) add, as the square root of a quarter; and where the sweaters are (a)
     <view>-sheet.png    where on the sheet of sweaters each point of them is, 16 bits each way
     <view>.json         where the crest on the carpet and the screen on the far wall fall in the picture
+
+"stall" is one place on the benches from near by, and "empty" the same once its man has gone: the hook, the name, and a roll of tape.
 
 "look" writes look.png: Blender's own film (AgX, punchy) as a table of colours, for the shader to finish with.
 
@@ -54,6 +56,7 @@ SOFFIT = 2.92       # the wooden ceiling
 FAR = 5.1           # the far wall
 CREST = (0, 0.426, 3.6)  # the crest's middle and size on the carpet
 SCREEN = (1.36, 1.08, 2.36)  # half its width, its bottom and top
+NEAR = 17           # the place seen from near by
 CELLS = (8, 3, 0.75)  # the sheet of sweaters: across, down, and how much of it they fill; the names are under them
 WHITE = {"shelf": 0.5, "carpet": 0.3, "shirt": 0.6, "helmet": 0.4, "gloves": 0.4, "skates": 0.4}  # how light the "white" ones are
 
@@ -283,6 +286,7 @@ PANEL = mat("Panel light", emit=(1, .95, .88), power=15)
 LAMP = mat("Lamp", emit=(1, .86, .66), power=30)
 FRAME = mat("Frame", (.02, .02, .022), .4)
 GLASS = mat("Screen", (0, 0, 0), .2)
+TAPE = mat("Tape", (.62, .60, .55), .7)
 CARPET = mat("Carpet", rough=.96, bump=.3, scale=220, sheen=.2)
 SHIRT = mat("Sweater", rough=.85)
 cloth(SHIRT)
@@ -434,18 +438,29 @@ def places(line, first, start):
         for x in (-BAY / 2, BAY / 2) if k == BAYS - 1 else (-BAY / 2,):
             box(x - .008, x + .008, -.46, 0, 1.70, 2.06, SHELF, e, .002)
         l, b, w, h = cell(i, True)
-        quad([(-.28, -.4765, 1.648), (.28, -.4765, 1.648), (.28, -.4765, 1.732), (-.28, -.4765, 1.732)], TAG, e, ((l, b), (l + w, b), (l + w, b + h), (l, b + h)))
-        put(helmet, (dice.uniform(-.1, .1), -.25, 2.06), e, dice.uniform(-.3, .3))
-        for j, g in enumerate(gloves):
+        out = -.4765 if VIEW in ("home", "team") else -.492  # (from near by you'd see where the shelf bows out over it)
+        quad([(-.28, out, 1.648), (.28, out, 1.648), (.28, out, 1.732), (-.28, out, 1.732)], TAG, e, ((l, b), (l + w, b), (l + w, b + h), (l, b + h)))
+        if i == NEAR:
+            near.append(e)
+        if i == NEAR and VIEW == "empty":
+            box(-.012, .012, -.42, -.40, 1.60, 1.70, STEEL, e, .003)
+            o = disc(.052, .024, TAPE, 48)
+            o.parent, o.location = e, (.13, -.36, .482)
+            o = disc(.019, .0245, DARK, 32)
+            o.parent, o.location = e, (.13, -.36, .4825)
+        else:
+            put(helmet, (dice.uniform(-.1, .1), -.25, 2.06), e, dice.uniform(-.3, .3))
+        for j, g in enumerate(gloves if i != NEAR or VIEW != "empty" else ()):
             put(g, (-.27 + .17 * j, -.27, 1.73), e, dice.uniform(-.3, .3))
-        put(skates, (.17, -.24, 1.73), e, dice.uniform(-.3, .3))
-        put(pants, (.16, -.13, 1.02), e, dice.uniform(-.2, .2), smooth=False)
-        box(-.012, .012, -.42, -.40, 1.60, 1.70, STEEL, e, .003)
-        own = sweater.copy()
-        l, b, w, h = cell(i, False)
-        for d in own.uv_layers.active.data:
-            d.uv = (l + (d.uv.x % 1.0001) * w, b + min(max(d.uv.y, 0), 1) * h)
-        put(own, (0, -.40, 0), e, dice.uniform(-.28, .28))
+        if i != NEAR or VIEW != "empty":
+            put(skates, (.17, -.24, 1.73), e, dice.uniform(-.3, .3))
+            put(pants, (.16, -.13, 1.02), e, dice.uniform(-.2, .2), smooth=False)
+            box(-.012, .012, -.42, -.40, 1.60, 1.70, STEEL, e, .003)
+            own = sweater.copy()
+            l, b, w, h = cell(i, False)
+            for d in own.uv_layers.active.data:
+                d.uv = (l + (d.uv.x % 1.0001) * w, b + min(max(d.uv.y, 0), 1) * h)
+            put(own, (0, -.40, 0), e, dice.uniform(-.28, .28))
         o = disc(.045, .02, DARK, 24)
         o.parent, o.location, o.rotation_euler = e, (0, -.622, .22), (math.radians(90 - 15.6), 0, 0)
         low, high = 2.33, 2.80
@@ -458,6 +473,7 @@ def places(line, first, start):
                 quad([(s - .18, -.022, low + .01), (s + .18, -.022, low + .01), (s + .18, -.022, high - .01), (s - .18, -.022, high - .01)], PLAQUES[2 * k + j], e)
 
 
+near = []
 flat = lambda d0, d1, z0, z1: [(d0, z0), (d1, z0), (d1, z1), (d0, z1)]
 for line in (right, left):
     sweep(line, [(0, 0), (0, 1.78)], LOWER, False)
@@ -543,7 +559,10 @@ world((.02, .02, .022))
 # ---------------------------------------------------------------- the pictures
 
 HIGH = WIDE * 9 // 16
-eye = {"home": lambda: camera((0, -5.3, 2.1), (0, 1.6, 1.05), 19, (.05, 0)), "team": lambda: camera((0, -5.35, 2.75), (0, .2, .25), 18, (.04, -.05))}[VIEW]()
+eye = {"home": lambda: camera((0, -5.3, 2.1), (0, 1.6, 1.05), 19, (.05, 0)), "team": lambda: camera((0, -5.35, 2.75), (0, .2, .25), 18, (.04, -.05))}
+bpy.context.view_layer.update()
+eye["stall"] = eye["empty"] = lambda: camera(near[0].matrix_world @ Vector((.42, -3.0, 1.5)), near[0].matrix_world @ Vector((.12, -.3, 1.17)), 32)
+eye = eye[VIEW]()
 film(WIDE, HIGH, SAMPLES)
 
 

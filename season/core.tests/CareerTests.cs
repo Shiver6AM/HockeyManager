@@ -36,11 +36,14 @@ public sealed class CareerTests : IDisposable
         // Every keystone and skill that works can be reached from every start.
         foreach (var start in SkillWeb.Regions.Select(r => r.Start))
             foreach (var n in SkillWeb.Nodes.Where(n => n.Works && n.Kind != "start")) Assert.NotNull(SkillWeb.Road(new List<string> { start.Id }, n));
-        Assert.Equal(20, SkillWeb.Nodes.Count(n => n.IsKey && n.Works));
+        Assert.Equal(40, SkillWeb.Nodes.Count(n => n.IsKey && n.Works));
         Assert.All(SkillWeb.Nodes.Where(n => n.Kind == "small"), n => Assert.False(string.IsNullOrEmpty(n.Does)));
         // The match has a rule for each it's told of, and tells of none the web hasn't got.
         var there = Regex.Match(File.ReadAllText(Path.Combine(Root(), "match", "core", "Sim", "Skills.cs")), @"public enum Skill\s*\{(.*?)\n    \}", RegexOptions.Singleline).Groups[1].Value;
         var names = Regex.Matches(Regex.Replace(there, "//.*", ""), @"\b[A-Z]\w+(?=,)").Select(m => Regex.Replace(m.Value, "(?<!^)([A-Z])", "-$1").ToLowerInvariant()).ToHashSet();
+        names.Remove("known"); // what the other man has, for Played With Him
+        names.Remove("referees"); // how he stands with them, which nobody buys
+        foreach (var s in Callings.Kinds.SelectMany(k => k.Skills).Where(s => s.Match != null)) Assert.True(names.Remove(s.Match!), s.Name); // (nor these)
         Assert.Equal(names.OrderBy(x => x), SkillWeb.Nodes.Where(n => n.Match != null).Select(n => n.Match!).Distinct().OrderBy(x => x));
     }
 
@@ -100,12 +103,24 @@ public sealed class CareerTests : IDisposable
         await league.TakeSkill("shutdown.a");
         var setup = await league.CareerGame();
         Assert.Contains("\"people\":[{\"side\":\"home\",\"name\":\"Holloway\",\"playerId\":\"you\"}]", setup);
-        Assert.Single(Regex.Matches(setup, "\"skills\":"));
+        Assert.Single(Regex.Matches(setup, "\"referees\":")); // (stars have skills as well, but only he has a name with the referees)
         // He's asked for the same thing however often he looks.
         Assert.Equal((await league.MyCareer()).Job!.Text, (await league.MyCareer()).Job!.Text);
         Assert.Equal("camp", (await league.MyCareer()).Next);
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => league.Advance(AdvanceTarget.For(1)));
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => league.ClaimTeam("HAL"));
+    }
+
+    /// <summary>His page, once he's said the least he can to whoever is waiting.</summary>
+    private static async Task<CareerPage> Answered(LocalLeague league)
+    {
+        var page = await league.MyCareer();
+        while (page.Next == "scene")
+        {
+            await league.AnswerScene(page.Scene!.Answers.FindLastIndex(a => a.Text != "" && !a.Cannot));
+            page = await league.MyCareer();
+        }
+        return page;
     }
 
     /// <summary>A season and a summer, and into the next one, without playing any of it.</summary>
@@ -117,7 +132,7 @@ public sealed class CareerTests : IDisposable
     {
         using var league = _saves.Begin(Someone(pos, type, seed, null));
         for (var i = 0; i < Careers.CampGames; i++) await league.CareerOn();
-        var page = await league.MyCareer();
+        var page = await Answered(league);
         Assert.Equal("season", page.Career.Stage);
         var presses = 0;
         var (played, sat) = (0, 0);
@@ -127,7 +142,7 @@ public sealed class CareerTests : IDisposable
             Assert.True(++presses < 130, page.NextText);
             var progress = await league.CareerOn(pos == "C" ? 1 : 6);
             Assert.Equal("done", progress!.Status);
-            page = await league.MyCareer();
+            page = await Answered(league);
             if (page.Points > 0 && SkillWeb.Nodes.FirstOrDefault(n => Careers.Check(page.Career, n.Id, out _) != null && n.Name != "One Spot") is { } next) await league.TakeSkill(next.Id);
         }
         var games = page.Career.Games;
@@ -140,13 +155,25 @@ public sealed class CareerTests : IDisposable
         // The summer: his contract is up, and he chooses.
         await league.CareerOn();
         page = await league.MyCareer();
+        Assert.Equal(("scene", "summer"), (page.Next, page.Scene?.Id));
+        page = await Answered(league);
+        if (page.Next == "on")
+        {
+            await league.CareerOn();
+            page = await league.MyCareer();
+        }
         Assert.Equal("offers", page.Next);
+        while (page.Career.Offers!.Count == 0)
+        {
+            await league.SleepOnIt();
+            page = await league.MyCareer();
+        }
         foreach (var o in page.Career.Offers!) _out.WriteLine($"  {o.TeamId} {o.Years} x {o.Salary} {o.Line}: {o.Pitch}");
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => league.CareerOn());
         var chosen = page.Career.Offers![^1];
         await league.AcceptOffer(page.Career.Offers.Count - 1);
         await league.CareerOn();
-        page = await league.MyCareer();
+        page = await Answered(league);
         Assert.True(page.Next == "game", page.Next + " " + page.NextText);
         Assert.Equal((chosen.TeamId, chosen.Salary, chosen.Years), (page.Me.TeamId, page.Me.Contract!.Salary, page.Me.Contract.YearsLeft));
         Assert.Equal((21.0, 3.0), (page.Age, page.Career.Back));
