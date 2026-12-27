@@ -165,7 +165,7 @@ namespace HockeyGM.Match.Sound
             {
                 var speed = puck.Velocity.Length;
                 var a = m.Players[_carrier].Action;
-                if (a == ActionKind.SlapShot || a == ActionKind.OneTimer) into.Add(new Cue(Sfx.SlapShot, at, 0.7 + speed / 160));
+                if (a == ActionKind.SlapShot || a == ActionKind.OneTimer || a == ActionKind.SlapPass) into.Add(new Cue(Sfx.SlapShot, at, 0.7 + speed / 160));
                 else if (a != ActionKind.None && ActionSpec.Of(a).IsShot) into.Add(new Cue(Sfx.WristShot, at, 0.4 + speed / 80));
                 else if (speed > 4) into.Add(new Cue(Sfx.Pass, at, 0.25 + speed / 45));
             }

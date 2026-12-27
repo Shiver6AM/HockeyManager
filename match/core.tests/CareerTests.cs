@@ -19,10 +19,10 @@ namespace HockeyGM.Match.Tests
     /// <summary>A pro career's game: its skills, its one man all night, and the coach who watches him.</summary>
     public class CareerTests
     {
-        private static Dictionary<string, double> Skills(params string[] names) => names.ToDictionary(n => n, n => 1.0);
+        internal static Dictionary<string, double> Skills(params string[] names) => names.ToDictionary(n => n, n => 1.0);
 
         /// <summary>A match with the home centre who starts carrying these skills.</summary>
-        private static (Sim.Match M, PlayerState Me, PlayerState Him) With(params string[] names)
+        internal static (Sim.Match M, PlayerState Me, PlayerState Him) With(params string[] names)
         {
             var id = "";
             var m = Ready(s =>
@@ -227,7 +227,7 @@ namespace HockeyGM.Match.Tests
         }
 
         /// <summary>Shots at the net from here, with nobody but the goalie in the way: how many went in, and how many stayed loose off him.</summary>
-        private static (int In, int Held) Shots(Vec2 from, ActionKind kind, Action<Sim.Match, PlayerState, PlayerState>? set, (double Y, double Z) at, params string[] skills)
+        internal static (int In, int Held) Shots(Vec2 from, ActionKind kind, Action<Sim.Match, PlayerState, PlayerState>? set, (double Y, double Z) at, params string[] skills)
         {
             var (goals, held) = (0, 0);
             for (var k = 0; k < 120; k++)
@@ -266,7 +266,7 @@ namespace HockeyGM.Match.Tests
             return (goals, held);
         }
 
-        private static readonly Vec2 Slot = new Vec2(RinkGeometry.GoalLineX - 8, 1.5);
+        internal static readonly Vec2 Slot = new Vec2(RinkGeometry.GoalLineX - 8, 1.5);
 
         [Fact]
         public void OneSpotIsDeadlyThereAndNowhereElse()
@@ -389,7 +389,7 @@ namespace HockeyGM.Match.Tests
         [InlineData("D")]
         public void AWholeGameWithEverySkill(string pos)
         {
-            var setup = Career(pos, 77, 150, SkillSet.Names.Where(n => n != "never-settles").ToArray());
+            var setup = Career(pos, 77, 150, SkillSet.Names.Where(n => n is not ("never-settles" or "nobody-touches-him" or "freight-train")).ToArray());
             var m = new Sim.Match(setup);
             var other = new Sim.Match(setup);
             var people = new ScriptedPeople(new TeamAI(m), setup.People!, setup.Seed);

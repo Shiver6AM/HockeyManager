@@ -151,10 +151,33 @@ namespace HockeyGM.Season
         {
             var c = copy.Career!;
             var yesterday = new HashSet<string>();
-            if (c.Stage == "camp")
+            Elsewhere.Enter(copy); // (for good: it's a copy)
+            if (c.Stage == "camp" || c.Away != null)
                 foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
             else g = Ready(copy, g.Id, out yesterday);
             return Careers.AsTonight(copy, g, !string.IsNullOrEmpty(g.SeriesId), () => Setup(copy, g, yesterday, c.Level, g.Home == c.TeamId ? "home" : "away", c.Minutes, null));
+        }
+
+        /// <summary>A game that never was, with his team at home: who's on it and what they wear.</summary>
+        /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
+        /// <param name="team">Not his team now but this one, for the night his number goes up there.</param>
+        public static string Scene(League copy, string? team = null)
+        {
+            var c = copy.Career!;
+            if (c.Ended != null)
+            {
+                // (He's nobody's any more, so for this he's put where he was, and fit to be seen there.)
+                var me = Careers.Me(copy);
+                foreach (var t in copy.Teams.Values()) t.Roster.Remove(me.Id);
+                (c.TeamId, me.Injury, me.Farm, c.Away) = (team ?? c.Ended.TeamId, null, null, null);
+                me.TeamId = c.TeamId;
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++) me.Skater![k] = 95;
+                copy.Teams[c.TeamId].Roster.Add(me.Id);
+            }
+            else Elsewhere.Enter(copy);
+            var g = new ScheduledGame { Id = -100, Day = copy.Day, Home = c.TeamId, Away = copy.Teams.Keys().First(id => id != c.TeamId) };
+            foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
+            return Setup(copy, g, new HashSet<string>(), c.Level, "home", c.Minutes, null);
         }
 
         /// <summary>The line somebody has in a result's box score, for a game that's in no schedule. Refused if it isn't that game's.</summary>
@@ -202,6 +225,7 @@ namespace HockeyGM.Season
                 Text("seriesId", g.SeriesId!);
                 if (g.GameNumber is double n) Number("gameNumber", n);
             }
+            if (Elsewhere.Small(g.Home)) Text("venue", "small");
             w.EndObject();
             // Regular season: one 5-minute 3-on-3 period, then a shootout. Play-offs: 20-minute 5-on-5 periods until a goal.
             w.Key("rules");
@@ -316,7 +340,7 @@ namespace HockeyGM.Season
         }
 
         /// <summary>Everyone who dresses, skaters first.</summary>
-        private static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
+        internal static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
         private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {

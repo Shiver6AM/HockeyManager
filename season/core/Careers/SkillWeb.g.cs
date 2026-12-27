@@ -247,7 +247,7 @@ namespace HockeyGM.Season
             N("shutdown.n6s", "small", -685, -86, 6, -1, "Faceoffs +2", "", "");
             N("shutdown.n6", "skill", -704, -175, 6, -1, "Last Man", "Alone against two, you take the pass away completely. He has to shoot, and your goalie knows it.", "");
             N("shutdown.e", "small", -725, 0, 6, -1, "Defensive sense +2", "", "");
-            N("shutdown.k2", "key", -805, 0, 6, -1, "The Thief", "You see the pass before it's made: the lane lights up half a second early.", "You can't throw a check. You bump into people.");
+            N("shutdown.k2", "key", -805, 0, 6, -1, "The Thief", "Near the man with the puck, you see his pass before it's made: the lane lights up half a second early. Every few seconds, not every time.", "You can't throw a check. You bump into people.");
             N("shutdown.k1s", "small", -781, 149, 6, -1, "A longer poke", "", "");
             N("shutdown.k1", "key", -849, 135, 6, -1, "The Shadow", "Choose one opponent before the game. Near you he can't get going, and he tires when you do.", "Everybody else gets past you more easily.");
             N("shutdown.k3s", "small", -781, -149, 6, -1, "Faceoffs +2", "", "");

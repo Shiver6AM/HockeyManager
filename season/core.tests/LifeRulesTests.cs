@@ -9,7 +9,7 @@ namespace HockeyGM.Season.Tests;
 /// <summary>What an answer does, one rule at a time. (A robot lives whole careers in LifeTests.)</summary>
 public sealed class LifeRulesTests
 {
-    private static League Started(double seed = 11)
+    internal static League Started(double seed = 11)
     {
         var league = LeagueMaker.Create(new NewLeague { Seed = seed, Start = "season" });
         LeagueYear.Ensure(league);
@@ -164,6 +164,36 @@ public sealed class LifeRulesTests
         undo();
         var now = night();
         return (now.Shooting, now.Handling, now.Endurance, was.Skills);
+    }
+
+    /// <summary>Skills that need to know something of the league: whom he follows, whom he has played beside, what's on film. And they count in a game he skips.</summary>
+    [Fact]
+    public void TheMatchIsToldWhoIsWho()
+    {
+        var league = Started();
+        var (c, me) = (league.Career!, Careers.Me(league));
+        void Take(params string[] names) => c.Taken.AddRange(names.Select(n => SkillWeb.Nodes.First(x => x.Name == n).Id));
+        var game = Careers.Today(league)!;
+        var other = league.Teams[game.Home == "HAL" ? game.Away : game.Home];
+        SortedDictionary<string, double>? For(string id) => Careers.AsTonight(league, game, false, () => Careers.ForMatch(league, id));
+        var goalie = other.Lines.Goalies[0];
+        var point = other.Lines.Defense[0][0];
+        Assert.Null(For(goalie));
+        Assert.Empty(Careers.Film(league).Where(l => l.Contains("never")));
+        Take("The Shadow", "Film Room", "Played With Him");
+        Assert.Equal(1, For(me.Id)!["the-shadow"]);
+        var man = Careers.CouldChoose(league, true)[1];
+        c.Shadow = man.Id;
+        var both = new[] { game.Home, game.Away }.SelectMany(t => PlayedGames.Dressed(league.Teams[t])).ToList();
+        Assert.Equal(2 + both.IndexOf(man.Id), For(me.Id)!["the-shadow"]);
+        Assert.InRange(For(goalie)!["weak-spot"], 1, 5);
+        Assert.InRange(For(point)!["bad-turn"], 1, 2);
+        Assert.Contains(Careers.Film(league), l => l.StartsWith(league.Players[goalie].LastName + " is weakest", StringComparison.Ordinal));
+        c.Mates = new List<string> { man.Id };
+        Assert.Equal(1, For(man.Id)!["known"]);
+
+        double Iq(bool skipped) => Careers.AsTonight(league, game, false, () => me.Skater!.DefIQ, skipped);
+        Assert.True(Iq(true) > Iq(false), $"{Iq(false)} {Iq(true)}");
     }
 
     [Fact]

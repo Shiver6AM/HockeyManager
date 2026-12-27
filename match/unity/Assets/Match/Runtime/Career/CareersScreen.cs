@@ -112,7 +112,7 @@ namespace HockeyGM.Game.Pro
             {
                 var none = list.Box("league-none");
                 none.Text("One player. His whole career.", "hero-city");
-                none.Text("Nobody drafted you, and a team has asked you to camp anyway. You play your own shifts and nobody else's. The coach remembers what you do with them.", "dim wrap");
+                none.Text("Drafted first, drafted last, or not at all. You play your own shifts and nobody else's. The coach remembers what you do with them.", "dim wrap");
             }
             foreach (var s in slots) Card(list, s, s == slots[0]);
             _foot.Press("Back", _back);
@@ -157,7 +157,8 @@ namespace HockeyGM.Game.Pro
 
         private static readonly double[] MinuteChoices = { 3, 5, 10, 20 };
 
-        private void Make(VisualElement list, NewCareer o)
+        /// <summary>Who he is: everything there is to choose for a new one. The names are only taken over when they're asked for.</summary>
+        internal static List<(TextField In, Action<string> Set)> Fields(VisualElement list, NewCareer o)
         {
             var written = new List<(TextField In, Action<string> Set)>();
             TextField Field(string label, string value, Action<string> set)
@@ -170,6 +171,20 @@ namespace HockeyGM.Game.Pro
                 LetterBoard.Beside(f, label);
                 return f;
             }
+            Label way = null!, place = null!;
+            string Told(IReadOnlyList<Beginning> of, string id) => of.First(b => b.Id == id).About;
+            list.Pick("How you got here", Openings.Ways.Select(w => w.Name).ToList(), Math.Max(0, Openings.Ways.ToList().FindIndex(w => w.Id == o.Way)), i =>
+            {
+                o.Way = Openings.Ways[i].Id;
+                way.text = Told(Openings.Ways, o.Way);
+            });
+            way = list.Text(Told(Openings.Ways, o.Way), "dim wrap note under-pick");
+            list.Pick("Where you come from", Openings.Places.Select(p => p.Name).ToList(), Math.Max(0, Openings.Places.ToList().FindIndex(p => p.Id == o.Opening)), i =>
+            {
+                o.Opening = Openings.Places[i].Id;
+                place.text = Told(Openings.Places, o.Opening);
+            });
+            place = list.Text(Told(Openings.Places, o.Opening), "dim wrap note under-pick");
             Field("First name", o.FirstName, v => o.FirstName = v);
             Field("Last name", o.LastName, v => o.LastName = v);
             VisualElement kinds = null!;
@@ -180,7 +195,6 @@ namespace HockeyGM.Game.Pro
                 Kinds();
             });
             list.Pick("Shoots", new[] { "Left", "Right" }, o.Shoots == "R" ? 1 : 0, i => o.Shoots = i == 1 ? "R" : "L");
-            Field("Number", Words.N(o.Number), v => o.Number = double.TryParse(v, out var n) ? n : 0).maxLength = 2;
             kinds = list.Box("career-kinds");
             Kinds();
 
@@ -228,8 +242,27 @@ namespace HockeyGM.Game.Pro
             teams.Press("‹", () => Turn(-1), "small-button").name = "team before";
             teams.Press("›", () => Turn(1), "small-button").name = "team after";
 
+            written.AddRange(Rest(list, o));
+            return written;
+        }
+
+        /// <summary>What there is to choose when who he is has been settled: his number, and how his games are played.</summary>
+        internal static List<(TextField In, Action<string> Set)> Rest(VisualElement list, NewCareer o)
+        {
+            var row = list.Box("setting");
+            row.Text("Number", "setting-label");
+            var f = row.Add(new TextField { value = Words.N(o.Number), maxLength = 2 }, "league-field");
+            void Set(string v) => o.Number = double.TryParse(v, out var n) ? n : 0;
+            f.RegisterValueChangedCallback(e => Set(e.newValue));
+            LetterBoard.Beside(f, "Number");
             list.Pick("Level", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, o.Level)), i => o.Level = MatchApp.Levels[i]);
             list.Pick("Periods", MinuteChoices.Select(m => $"{m:0} min").ToList(), Math.Max(0, Array.IndexOf(MinuteChoices, o.Minutes)), i => o.Minutes = MinuteChoices[i]);
+            return new List<(TextField, Action<string>)> { (f, Set) };
+        }
+
+        private void Make(VisualElement list, NewCareer o)
+        {
+            var written = Fields(list, o);
             _foot.Press("Back", () => Escape());
             _foot.Press("Go to camp", () =>
             {

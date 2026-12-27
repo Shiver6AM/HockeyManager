@@ -58,6 +58,8 @@ namespace HockeyGM.Match.View
         /// <summary>He isn't there (his connection is gone): he has nobody, and the AI plays until he's back.</summary>
         public bool Absent;
         public PadControl Pad => _pad;
+        /// <summary>What a career's player can call (<see cref="CallMenu"/>).</summary>
+        public CallMenu Calls { get; } = new CallMenu();
         /// <summary>His pass is on its way to the man he now has.</summary>
         public bool Receiving => _away;
         /// <summary>He has asked for a one-timer off the pass on its way.</summary>
@@ -127,6 +129,11 @@ namespace HockeyGM.Match.View
             if (othersPlay) _ai?.Produce(m, into);
             LetGo(into);
             Play(m, pad, into);
+            // On the bench or over the boards, what he calls is heard.
+            if (Man == null || !Calls.Says || m.IndexOf(Man) is var i && i < 0) return;
+            var x = m.Players[i].OnIce ? m.Players[i].Intent : SkaterIntent.Idle;
+            foreach (var kv in into.Intents) if (kv.Key == i) x = kv.Value;
+            into.SetIntent(i, Calls.Say(x));
         }
 
         /// <summary>Before the AI plays: what his pad says about the pass on its way.</summary>

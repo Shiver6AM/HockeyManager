@@ -24,6 +24,8 @@ namespace HockeyGM.Match.Sim
         Boarding,
         Charging,
         Fighting,
+        Diving,
+        Unsportsmanlike,
     }
 
     /// <summary>
@@ -36,7 +38,7 @@ namespace HockeyGM.Match.Sim
         public static readonly string[] InfractionNames =
         {
             "Tripping", "Hooking", "Slashing", "Holding", "Interference", "Roughing", "High-sticking",
-            "Cross-checking", "Delay of game", "Holding the stick", "Boarding", "Charging", "Fighting",
+            "Cross-checking", "Delay of game", "Holding the stick", "Boarding", "Charging", "Fighting", "Embellishment", "Unsportsmanlike conduct",
         };
 
         /// <summary>The outer edge of a blue line, seen from the attacking side.</summary>
@@ -298,7 +300,7 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>How likely this player is to take a penalty: <c>discipline</c>, and the commissioner's slider.</summary>
         private double FoulRate(PlayerState p) =>
-            FoulScale * Setup.Rules.Sliders.Penalties * (1.6 - 1.2 * ActionSpec.Scale(p.Ratings?.Discipline ?? 60));
+            FoulScale * Setup.Rules.Sliders.Penalties * (1.6 - 1.2 * ActionSpec.Scale(p.Ratings?.Discipline ?? 60)) * Watched(p);
 
         /// <summary>
         /// A referee's arm goes up. Play stops at once if the offending team has the puck; otherwise
@@ -472,10 +474,10 @@ namespace HockeyGM.Match.Sim
         /// <summary>A body check landed: interference, boarding, charging or roughing, and sometimes a fight after.</summary>
         private void HitFoul(PlayerState hitter, PlayerState target, double closing, bool down)
         {
-            var k = FoulRate(hitter);
-            var noPuck = Puck.Carrier != target.Index && Vec2.Distance(Puck.Position.XY, target.Position) > 3.0;
+            var k = FoulRate(hitter) * Seen(target);
+            var noPuck = Late(target);
             var fromBehind = Vec2.Dot((target.Position - hitter.Position).Normalized(), Vec2.FromAngle(target.Facing)) > 0.6;
-            if (noPuck && _rng.Chance(0.3 * k)) CallFoul(hitter, Infraction.Interference);
+            if (noPuck && (hitter.Feats.Flying || _rng.Chance(0.3 * k))) CallFoul(hitter, Infraction.Interference);
             else if (fromBehind && RinkGeometry.BoardDistance(target.Position) > -1.2 && _rng.Chance(0.3 * k)) CallFoul(hitter, Infraction.Boarding);
             else if (closing > 6.0 && _rng.Chance(0.12 * k)) CallFoul(hitter, Infraction.Charging);
             else if (_rng.Chance(0.03 * k)) CallFoul(hitter, _rng.Chance(0.5) ? Infraction.Roughing : Infraction.CrossChecking);
@@ -485,7 +487,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>A poke check that missed the puck and caught the carrier: tripping or slashing.</summary>
         private void StickFoul(PlayerState p, PlayerState carrier)
         {
-            var k = FoulRate(p) * StickFoulScale;
+            var k = FoulRate(p) * StickFoulScale * Seen(carrier);
             if (_rng.Chance(0.25 * k))
             {
                 carrier.DownTicks = KnockdownTicks / 2;
@@ -497,6 +499,7 @@ namespace HockeyGM.Match.Sim
                 CallFoul(p, Infraction.Tripping);
             }
             else if (_rng.Chance(0.12 * k)) CallFoul(p, _rng.Chance(0.6) ? Infraction.Slashing : Infraction.HighSticking);
+            else GoesDown(carrier, p);
         }
 
         /// <summary>A stick lift that got the stick but not cleanly.</summary>
@@ -519,7 +522,7 @@ namespace HockeyGM.Match.Sim
                 if (!q.OnIce || q.IsGoalie || q.Side == c.Side || q.DownTicks > 0) continue;
                 var rel = q.Position - c.Position;
                 if (rel.Length > 1.2 || Vec2.Dot(rel, dir) > -0.2) continue;
-                if (!_rng.Chance(0.06 * FoulRate(q) * CoreInfo.Dt)) continue;
+                if (!_rng.Chance(0.06 * FoulRate(q) * Seen(c) * CoreInfo.Dt)) continue;
                 c.Velocity *= 0.7;
                 CallFoul(q, _rng.Chance(0.55) ? Infraction.Hooking : Infraction.Holding);
                 return;
@@ -535,6 +538,8 @@ namespace HockeyGM.Match.Sim
             foreach (var q in _players)
                 if (q.OnIce && !q.IsGoalie && q.Side != a.Side && (b == null || Vec2.Distance(q.Position, a.Position) < Vec2.Distance(b.Position, a.Position)))
                     b = q;
+            if (a.Feats.Tester > 0 && _players[a.Feats.Tester - 1].OnIce) b = _players[a.Feats.Tester - 1];
+            a.Feats.Tester = 0;
             if (b == null || !a.OnIce) return;
             Emit("fight", a.Side, a.Id, b.Id, text: "Fighting, 5 minutes each");
             Assess(a, Infraction.Fighting, 5, counts: false);

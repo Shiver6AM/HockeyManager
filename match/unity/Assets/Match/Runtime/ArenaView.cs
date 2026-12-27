@@ -12,7 +12,8 @@ namespace HockeyGM.Game
     /// <summary>
     /// The building around the rink: two decks of seats with a level of suites and a ribbon of lights between them, the crowd
     /// (more than half in the home team's colours), and the roof with its lamps and banners. Built once; a new game only
-    /// changes colours. The people move in the crowd shader, so they cost nothing here.
+    /// changes colours. Or the small one a farm team plays in: nine rows round the ice, a bare wall behind them, and room to spare.
+    /// The people move in the crowd shader, so they cost nothing here.
     /// </summary>
     [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class ArenaView : MonoBehaviour
@@ -27,10 +28,14 @@ namespace HockeyGM.Game
             public float Top => Up + Rows * Rise;
         }
 
-        private static readonly Deck Lower = new Deck(15, 3.4f, 0.7f, 0.85f, 0.45f), Upper = new Deck(11, 17.3f, 11.1f, 0.85f, 0.60f);
+        private static readonly Deck Upper = new Deck(11, 17.3f, 11.1f, 0.85f, 0.60f), Big = new Deck(15, 3.4f, 0.7f, 0.85f, 0.45f), Little = new Deck(9, 3.4f, 0.7f, 0.85f, 0.45f);
+        private Deck Lower => Small ? Little : Big;
+        /// <summary>How far back the outside wall is.</summary>
+        private float Wall => Small ? Little.Back + 1.7f : Upper.Back;
         private const float SeatWidth = 0.56f, Aisle = 0.62f, Roof = 25;
         /// <summary>Light in the stands, of what falls on the ice.</summary>
         private const float Dim = 0.42f;
+        private float Dusk => Small ? 0.33f : Dim;
 
         private static readonly int Colours = Shader.PropertyToID("_CrowdColours"), Mood = Shader.PropertyToID("_CrowdMood"), Slide = Shader.PropertyToID("_BaseMap_ST"), Watched = Shader.PropertyToID("_CrowdWatch");
 
@@ -42,11 +47,24 @@ namespace HockeyGM.Game
         private Material? _ribbon, _banner, _crest;
         private float _time, _up;
 
+        /// <summary>A farm team's building.</summary>
+        public bool Small { get; private set; }
+
         /// <summary>How many people came.</summary>
         public int People { get; private set; }
 
         /// <summary>What everybody's watching.</summary>
         public static void Watch(Vector3 puck) => Shader.SetGlobalVector(Watched, puck);
+
+        /// <summary>Whether anybody has come.</summary>
+        public bool Open
+        {
+            set
+            {
+                var fans = GetComponentInChildren<Fans>(true);
+                if (fans != null) fans.gameObject.SetActive(value);
+            }
+        }
 
         /// <summary>The home crowd on its feet: 0 sits, 1 jumps.</summary>
         public void Cheer(float cheer, float dt)
@@ -57,13 +75,15 @@ namespace HockeyGM.Game
             _ribbon?.SetVector(Slide, new Vector4(1, 1, -_time * 0.12f, 0)); // round and round
         }
 
-        public static ArenaView Build(Transform parent)
+        public static ArenaView Build(Transform parent, bool small = false)
         {
             var go = new GameObject("Arena");
             go.transform.SetParent(parent, false);
             var a = go.AddComponent<ArenaView>();
+            a.Small = small;
             a.Bowl();
-            a.Suites();
+            if (small) a.Walls();
+            else a.Suites();
             a.Rafters();
             Paint(Neutral[0], Neutral[1], Neutral[2]);
             a.Cheer(0, 0);
@@ -272,7 +292,7 @@ namespace HockeyGM.Game
         private void Bowl()
         {
             var m = Mats.Of("Crowd");
-            m?.SetFloat("_Dim", Dim);
+            m?.SetFloat("_Dim", Dusk);
             var rng = new System.Random(20260703);
             var part = 0;
             var fans = new GameObject("Fans").AddComponent<Fans>();
@@ -287,7 +307,7 @@ namespace HockeyGM.Game
                 Band(build, s, 0.05f, -0.02f, Lower.Out, -0.02f, Riser);
                 Ringside(build, fans, s, rng);
                 Band(build, s, Lower.Out, -0.02f, Lower.Out, Lower.Up, Dark, true);
-                foreach (var d in new[] { Lower, Upper })
+                foreach (var d in Small ? new[] { Lower } : new[] { Lower, Upper })
                 {
                     var up = d.Up == Upper.Up;
                     if (up) Band(build, s, d.Out - 0.12f, d.Up - 0.3f, d.Out - 0.12f, d.Up + 0.75f, Dark, true); // the rail in front
@@ -301,7 +321,7 @@ namespace HockeyGM.Game
                 }
                 build.Spawn("Stands " + part, transform, m);
             }
-            fans.Ready(Dim * 2.0f);
+            fans.Ready(Dusk * 2.0f);
             People = fans.Count;
             halls.Spawn("Ways out", transform, 0.75f, 7, false);
             way.Spawn("Stair lights", transform, Mats.Glow(new Color(1f, 0.82f, 0.55f), 0.55f));
@@ -348,7 +368,7 @@ namespace HockeyGM.Game
                         var (at, dir) = s.Place(Mathf.Lerp(a, b, (i + 0.5f) / n), r);
                         at += Y * y;
                         var side = new Vector3(dir.z, 0, -dir.x);
-                        var taken = rng.NextDouble() < 0.95;
+                        var taken = rng.NextDouble() < (Small ? 0.8 : 0.95);
                         Chair(build, at, dir, side, taken);
                         if (taken) fans.Seat(at + side * (float)(rng.NextDouble() * 0.06 - 0.03), -dir, rng);
                     }
@@ -388,7 +408,7 @@ namespace HockeyGM.Game
                 var at = stair + side0 * (Aisle - 0.02f) - out0 * 0.215f + Y * (y + d.Rise * 0.3f);
                 lights.Face(at - side0 * 0.10f, at + side0 * 0.0f, at + side0 * 0.0f + Y * 0.05f, at - side0 * 0.10f + Y * 0.05f, -out0);
             }
-            var tunnel = !up && s.Sections >= 2 && row >= 8 && row <= 11;
+            var tunnel = !up && !Small && s.Sections >= 2 && row >= 8 && row <= 11;
             float a = from + Aisle, b = to - Aisle;
             if (tunnel)
             {
@@ -403,7 +423,7 @@ namespace HockeyGM.Game
                 var (at, dir) = s.Place(along, r + 0.50f);
                 at += Y * y;
                 var side = new Vector3(dir.z, 0, -dir.x);
-                var taken = rng.NextDouble() < (up ? 0.86 : 0.93);
+                var taken = rng.NextDouble() < (Small ? 0.92 - row * 0.04 : up ? 0.86 : 0.93);
                 Chair(build, at, dir, side, taken);
                 if (taken) fans.Seat(at + dir * (float)(rng.NextDouble() * 0.05 - 0.03) + side * (float)(rng.NextDouble() * 0.06 - 0.03), -dir, rng);
             }
@@ -524,11 +544,53 @@ namespace HockeyGM.Game
             lit.AddComponent<MeshRenderer>().sharedMaterial = _ribbon;
         }
 
+        /// <summary>
+        /// A small building's: a walkway behind the last row, then a block wall with posts up it to the roof, a stripe of the team's colour
+        /// painted round it, and doors out to where the coffee is.
+        /// </summary>
+        private void Walls()
+        {
+            var wall = new Heap();
+            var stripe = new MeshBuilder();
+            var doors = new Rooms();
+            _banner = Mats.Glow(Neutral[1], 0.30f);
+            float r = Lower.Back, y = Lower.Top;
+            Color block = L(0.42f, 0.41f, 0.38f), tin = L(0.27f, 0.26f, 0.25f);
+            foreach (var s in Sides())
+            {
+                Band(wall, s, r, y, Wall, y, Riser);
+                Band(wall, s, Wall, y, Wall, y + 4.6f, block, true);
+                Band(wall, s, Wall, y + 4.6f, Wall, Roof, tin, true);
+                var n = s.Corner ? 16 : 1;
+                for (var i = 0; i < n; i++)
+                {
+                    var (a, oa) = s.Place(i / (float)n, Wall - 0.03f);
+                    var (b, _) = s.Place((i + 1) / (float)n, Wall - 0.03f);
+                    stripe.Face(a + Y * (y + 3.1f), b + Y * (y + 3.1f), b + Y * (y + 4.0f), a + Y * (y + 4.0f), -oa);
+                }
+                var posts = Mathf.Max(2, Mathf.RoundToInt(s.Length(Wall) / 5.5f));
+                for (var i = 0; i < posts; i++)
+                {
+                    var (at, o) = s.Place((i + 0.5f) / posts, Wall - 0.16f);
+                    var side = new Vector3(o.z, 0, -o.x);
+                    wall.Block(at + Y * y, side * 0.15f, o * 0.16f, Roof - y, tin * 1.5f);
+                    // A door every other bay.
+                    if (i % 2 != 0 || i == posts - 1) continue;
+                    var (c, d) = s.Place((i + 1f) / posts, Wall - 0.04f);
+                    var along = new Vector3(d.z, 0, -d.x);
+                    doors.Put(c - along * 0.95f + Y * y, c + along * 0.95f + Y * y, 2.2f, -d);
+                }
+            }
+            wall.Spawn("Walls", transform, Bare());
+            stripe.Spawn("Stripe", transform, _banner);
+            doors.Spawn("Ways out", transform, 0.7f, 6, false);
+        }
+
         /// <summary>The building's own colour, as dim as the stands.</summary>
-        private static Material? Bare()
+        private Material? Bare()
         {
             var m = Mats.Of("Crowd");
-            m?.SetFloat("_Dim", Dim);
+            m?.SetFloat("_Dim", Dusk);
             return m;
         }
 
@@ -538,7 +600,7 @@ namespace HockeyGM.Game
         {
             var root = new GameObject("Rafters").transform;
             root.SetParent(transform, false);
-            float l = (float)RinkGeometry.HalfLength + Upper.Back, w = (float)RinkGeometry.HalfWidth + Upper.Back;
+            float l = (float)RinkGeometry.HalfLength + Wall, w = (float)RinkGeometry.HalfWidth + Wall;
             var roof = new MeshBuilder();
             roof.Face(new Vector3(-l, Roof, -w), new Vector3(l, Roof, -w), new Vector3(l, Roof, w), new Vector3(-l, Roof, w), Vector3.down);
             roof.Spawn("Roof", root, Mats.Flat(new Color(0.012f, 0.014f, 0.019f)));
@@ -566,14 +628,14 @@ namespace HockeyGM.Game
                 }
             }
             foreach (var z in new[] { -14.5f, -5.2f, 5.2f, 14.5f }) Truss(new Vector3(-l, 0, z), new Vector3(l, 0, z));
-            for (var x = -36; x <= 36; x += 12) Truss(new Vector3(x, 0, -w), new Vector3(x, 0, w));
+            for (var x = -36; x <= 36; x += Small ? 9 : 12) Truss(new Vector3(x, 0, -w), new Vector3(x, 0, w));
             steel.Spawn("Trusses", root, Mats.Flat(new Color(0.045f, 0.05f, 0.06f)));
 
             // The lamps, in pairs under the long trusses.
             var lamps = new MeshBuilder();
             var cans = new MeshBuilder();
             foreach (var z in new[] { -14.5f, -5.2f, 5.2f, 14.5f })
-                for (var x = -30f; x <= 30.1f; x += 5f)
+                for (var x = -30f; x <= 30.1f; x += Small ? 7.5f : 5f)
                     foreach (var o in new[] { -0.55f, 0.55f })
                     {
                         var at = new Vector3(x + o, hang - 0.35f, z);
@@ -585,12 +647,12 @@ namespace HockeyGM.Game
             cans.Spawn("Lamp housings", root, Mats.Flat(new Color(0.03f, 0.03f, 0.035f)));
 
             // Banners over the ends: the home team's colour with its crest.
-            _banner = Mats.Glow(Neutral[1], 0.35f);
+            _banner ??= Mats.Glow(Neutral[1], 0.35f);
             _crest = Mats.Picture(Texture2D.whiteTexture, 2, new Color(0.42f, 0.42f, 0.42f, 1));
             var cloth = new MeshBuilder();
             const float bw = 1.05f, by = 16.6f, bt = 3.4f;
-            foreach (var s in new[] { -1, 1 })
-                for (var k = -3; k <= 3; k++)
+            foreach (var s in Small ? new[] { 1 } : new[] { -1, 1 })
+                for (var k = Small ? -1 : -3; k <= (Small ? 0 : 3); k++)
                 {
                     var at = new Vector3(s * 24f, by, k * 3.1f);
                     var side = new Vector3(0, 0, bw);

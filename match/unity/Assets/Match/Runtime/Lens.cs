@@ -34,15 +34,15 @@ namespace HockeyGM.Game
             _lamp = lamp;
             // One set of lamps throws the shadows that count; a building full of them fills in the rest.
             lamp.type = LightType.Directional;
-            lamp.intensity = 1.55f;
+            lamp.intensity = Bright;
             lamp.color = new Color(1f, 0.985f, 0.955f);
             lamp.shadows = LightShadows.Soft;
             lamp.shadowStrength = 0.72f;
             lamp.transform.rotation = Quaternion.Euler(68, 32, 0);
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.53f, 0.59f);
-            RenderSettings.ambientEquatorColor = new Color(0.40f, 0.425f, 0.47f);
-            RenderSettings.ambientGroundColor = new Color(0.50f, 0.53f, 0.58f); // off the ice
+            RenderSettings.ambientSkyColor = Sky;
+            RenderSettings.ambientEquatorColor = Round;
+            RenderSettings.ambientGroundColor = Under; // off the ice
             RenderSettings.reflectionIntensity = 1;
             // From behind the far corners, for an edge of light down everyone's side.
             foreach (var (x, z) in new[] { (-24f, 17f), (24f, 17f), (-24f, -17f), (24f, -17f) })
@@ -51,7 +51,8 @@ namespace HockeyGM.Game
                 s.transform.SetParent(transform, false);
                 s.transform.localPosition = new Vector3(x, 15, z);
                 s.transform.LookAt(transform.TransformPoint(new Vector3(-x * 0.15f, 0, -z * 0.2f)));
-                (s.type, s.color, s.intensity, s.range, s.spotAngle, s.innerSpotAngle, s.shadows) = (LightType.Spot, new Color(0.86f, 0.93f, 1f), 260, 60, 78, 30, LightShadows.None);
+                (s.type, s.color, s.intensity, s.range, s.spotAngle, s.innerSpotAngle, s.shadows) = (LightType.Spot, new Color(0.86f, 0.93f, 1f), Corner, 60, 78, 30, LightShadows.None);
+                _corners.Add(s);
             }
         }
 
@@ -95,6 +96,23 @@ namespace HockeyGM.Game
             data.dithering = true;
             camera.allowHDR = true;
         }
+
+        private readonly System.Collections.Generic.List<Light> _corners = new System.Collections.Generic.List<Light>();
+
+        /// <summary>
+        /// How much of the building's light is on: 1 in a game, less when there's nobody in it. <paramref name="near"/> is for what's lit by
+        /// lamps of its own, and only gets as much of the rest.
+        /// </summary>
+        public void Lit(float lamps, float near = 1)
+        {
+            _lamp.intensity = Bright * lamps;
+            foreach (var c in _corners) c.intensity = Corner * lamps;
+            (RenderSettings.ambientSkyColor, RenderSettings.ambientEquatorColor, RenderSettings.ambientGroundColor) = (Sky * near, Round * near, Under * near);
+            RenderSettings.reflectionIntensity = near;
+        }
+
+        private const float Bright = 1.55f, Corner = 260;
+        private static readonly Color Sky = new Color(0.50f, 0.53f, 0.59f), Round = new Color(0.40f, 0.425f, 0.47f), Under = new Color(0.50f, 0.53f, 0.58f);
 
         /// <summary>The room has changed (a new home team): take its picture again, once everything has been drawn.</summary>
         public void Again() => _wait = 3;

@@ -33,7 +33,7 @@ using HockeyGM.Match.Sim;
 
 static int Usage()
 {
-    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | goalies <dir> [--games N] | hits <dir> [--games N] | draws <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png> | sounds <dir>");
+    Console.Error.WriteLine("usage: match-harness play <setup.json> [--out dir] [--no-record] | batch <dir> --out <dir> | verify <file.hgmr> | soak <dir> [--games N] | goalies <dir> [--games N] | hits <dir> [--games N] | skills <dir> [--games N] [--only a,b] | draws <dir> [--games N] | pp <dir> [--games N] | slot <dir> [--games N] | tactics <dir> [--games N] | person <dir> [--games N] | design <design.json> --parts <parts.json> --out <png> | sounds <dir>");
     return 2;
 }
 
@@ -193,6 +193,9 @@ switch (args[0])
         // A person's skater next to the computer's: speed along the same way, and hits thrown from different distances.
         Feel.Print(Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToArray(), int.Parse(Opt(args, "--tries") ?? "200"), int.Parse(Opt(args, "--games") ?? "48"));
         return 0;
+    case "skills":
+        // What each career skill does to a game (or only those named: --only a,b).
+        return Worth.Run(args[1], int.Parse(Opt(args, "--games") ?? "120"), Opt(args, "--only")?.Split(','), int.Parse(Opt(args, "--threads") ?? "14"));
     case "hits":
     {
         // How hard men meet, and what it does to them.
