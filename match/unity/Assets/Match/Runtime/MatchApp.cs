@@ -385,10 +385,13 @@ namespace HockeyGM.Game
         /// <summary>What a pro career's match keeps of its player: who he is, and what he does. Null for any other game.</summary>
         public Watcher? Career { get; private set; }
         private int _him = -1;
+        /// <summary>What he calls the move he made up himself.</summary>
+        public string OwnMove { get; private set; } = "";
 
         /// <summary>Play a pro career's game: one man, his own shifts. <paramref name="star"/> is who he's out there against, if anybody.</summary>
-        public void StartCareer(MatchSetup setup, LeagueGame game, string? star)
+        public void StartCareer(MatchSetup setup, LeagueGame game, string? star, string? move = null)
         {
+            OwnMove = string.IsNullOrEmpty(move) ? "Your move" : move!;
             StartLeague(setup, game);
             var id = (setup.People ?? new List<Person>()).Select(p => p.PlayerId).FirstOrDefault(p => p != null) ?? throw new InvalidOperationException("Whose career is it?");
             (_him, Career) = (Match!.IndexOf(id), new Watcher(Match, id, star));

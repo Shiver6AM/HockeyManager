@@ -106,10 +106,14 @@ public sealed class LifeTests : IDisposable
                 (lived.Trust, lived.Overall, lived.Level, lived.Kept, lived.Broken, lived.Nerve) = (p.Career.Trust, p.Overall, p.Level, p.Career.Life.Kept, p.Career.Life.Broken, p.Career.Life.Nerve);
                 lived.Ends = $"{p.Team.Id} {p.Career.Line} {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}";
                 lived.Told = p.Career.Story.Select(s => s.Text).ToList();
+                lived.Talks.Add($"-- called {string.Join(", ", p.Career.Called ?? new())}; is {p.Career.Calling?.Id ?? "nothing"} since {p.Career.Calling?.Season}: {string.Join(", ", p.Career.Calling?.Skills ?? new())}, {p.CallingPoints} left | {string.Join(", ", p.Callings.Select(k => $"{k.Kind.Id} {k.At:0}/{k.Of:0}"))} | refs {p.Career.Life.Facts.Or("refs", 0)}, {p.Book.Count} lines in the book");
                 return lived;
             }
             else
             {
+                // (Called something, he answers sooner or later, and learns what it has.)
+                if (p.Career.Calling == null && p.Career.Called is { Count: > 0 } called && rng.Chance(0.3)) await league.AnswerCalling(rng.Pick(called));
+                else if (p.Career.Calling is { } calling && p.CallingPoints > 0 && Callings.Kind(calling.Id).Skills.FirstOrDefault(s => !calling.Skills.Contains(s.Name)) is { } next) await league.LearnCalling(next.Name);
                 // (He looks after himself as anybody would.)
                 if (p.Voters.Count > 0)
                     foreach (var v in p.Voters.Where(v => v.Works != null && v.Said == null).Take(2)) if (p.Career.Life.Vote!.Talked.Keys().Count() < 3) await league.TalkRound(v.Man.Id, v.Works!);

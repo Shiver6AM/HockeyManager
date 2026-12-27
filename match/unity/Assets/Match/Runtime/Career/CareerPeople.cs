@@ -26,6 +26,7 @@ namespace HockeyGM.Game.Pro
                 row.Tag(Ratings.Overall(f.Man));
                 if (f.Man.TeamId != d.Career.TeamId) words.Text($"Plays for {f.Team} now", "career-clock");
                 words.Text(f.Wants == "" ? "He wants something. He hasn't said what" : f.Wants, "career-owed");
+                if (d.Behind?.Id == f.Man.Id) words.Text("Has your back on the ice", "career-clock");
                 if (f.Teaches != null && f.Man.TeamId == d.Career.TeamId) words.Text($"Could teach you: {f.Teaches}", "career-clock");
                 Bar(words, f.Regard / 100, "hot-" + Warm(f.Regard));
             }

@@ -1,6 +1,6 @@
 # Pro career: a separate game mode
 
-Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so are the first part of stage 4 (his five people, lessons, the phone call, votes, the letter, home, long fuses, 108 scenes), stage 3 (contracts, money, trades, wear and summers) and stage 2: scenes, promises, clocks, nerve and nature, marks and sockets, and every skill but the four that need a new motion (*Free Arm*, *Spin*, *Reverse Hit*, *Slap Pass*), which come with stage 4. "Be a Pro" is EA's name, so *Pro career* is a working title.
+Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so are stage 4 (his five people, lessons, the phone call, votes, the letter, home, long fuses, 108 scenes, callings, stars with keystones, the book on him, referees, the last four skills), stage 3 (contracts, money, trades, wear and summers) and stage 2: scenes, promises, clocks, nerve and nature, marks and sockets, and every skill. Left from stage 4: *three things you want* on tape, and a routine. "Be a Pro" is EA's name, so *Pro career* is a working title.
 
 ## The mode in short
 
@@ -359,16 +359,18 @@ It borrows its shape from Path of Exile. There's one big web and not a tree for 
 
 ### Callings
 
-You don't buy a calling: you're given one, once, for what you've done. Each has three skills, and the points for those come only from big moments (a playoff series, the letter, your 500th game).
+You don't buy a calling: you're given one, once, for what you've done. Each has three skills, and the points for those come only from big moments (a playoff series, the letter, every 250th game; answering one brings the first).
+
+*As built:* you may answer one or wait for another, and answering takes two presses, for it's for good. "A goal they still show" is three goals after beating two men on one carry (a hat trick, in a game that's simmed).
 
 | Calling | How it finds you | Its three skills |
 |---|---|---|
 | **The Captain** | The room chose you. | *Follow Me:* After you block or hit, your line forechecks harder for the shift. *Look at the Bench:* The bench gets its energy back faster while you're out there. *Last Word:* In the last minute you choose the five men. |
-| **The Villain** | You've been booed in ten buildings. | *Bait:* Stand still after a whistle and one of them may take a stupid penalty. *Feeds On It:* On the road you get what home ice gives the home team. *Wide Berth:* Their skilled men stop coming down your side. |
-| **The Showman** | A goal they still show. | *He Bites First:* Alone with a goalie, he makes the first move. *Signature:* Put two of your moves together into one of your own, and name it. *Bring the House Down:* A great goal at home rattles their goalie for twice as long. |
+| **The Villain** | You've been booed in ten buildings. | *Bait:* Stand still after a whistle and one of them may take a stupid penalty. *Feeds On It:* On the road you're 3% better than you are (home ice is worth nothing in a match, so there was nothing to take). *Wide Berth:* Their skilled men stop coming down your side. |
+| **The Showman** | A goal they still show. | *He Bites First:* Alone with a goalie, he makes the first move. *Signature:* Put two of your moves together into one of your own, and name it. *Bring the House Down:* Your goals at home stay with their goalie for twice as long. |
 | **The Ghost** | You've scored thirty nobody saw coming. | *Nobody Home:* Don't touch the puck for 30 seconds and they stop covering you. *Back Door:* Behind a defender's back for two seconds, you're gone. *Soft Landing:* The first puck to reach you when you're open always settles. |
 | **The Professor** | Ten years of being right. | *Seen This Before:* When they run the same play a third time, you're shown it coming. *Teach It:* A linemate can use one of your named skills. *No Book On Me:* The league only ever learns half of your habits. |
-| **The Iron Man** | 300 games without missing one. | *It's Nothing:* Injuries take half as much from you. *Grind Them Down:* Men you've hit have less left in the third, and it lasts through a playoff series. *Every Night:* The longer the streak, the less anything can put you off. |
+| **The Iron Man** | 300 games without missing one. | *It's Nothing:* Injuries take half as much from you. *Grind Them Down:* Men you've hit have less left in the third. *Every Night:* The longer the streak, the less anything can put you off. |
 
 ### Marks
 
@@ -420,7 +422,7 @@ The things that happen to you, each with a price. ★ as above. "There" means ou
 
 | Feature | What it gives | What it costs |
 |---|---|---|
-| ★ **The book on you.** Goalies and defensemen across the league learn your habits: your spot on the net, your favourite deke, the side you turn to | A new move, or one you've hidden, works very well, once | What made you good stops working. You keep changing or you fade |
+| ★ **The book on you.** Goalies and defensemen across the league learn your habits: your spot on the net, your favourite deke, the side you turn to (so far: goalies, and the net) | A new move, or one you've hidden, works very well, once | What made you good stops working. You keep changing or you fade |
 | ★ **Doing their homework.** Give an evening to one opponent's video | You see tonight where their goalie is weak, or how their defenseman gets beaten | The evening, and somebody else wanted it |
 | **Tonight's job.** Shadow their star, stand in front on the power play, win the draws in our end | Minutes, trust, the last shift of a close game | Your own points, just when your contract is measured in them |
 | ★ **Moments decided with the stick.** A teammate has two goals and you're both alone with their goalie. You're one goal from a bonus. You're tired and it's tied | Your number, or his friendship | The other one. No menu comes up; what you did is what you chose |

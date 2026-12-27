@@ -99,9 +99,10 @@ namespace HockeyGM.Season
         /// <summary>Something people will remember happened.</summary>
         internal static void Big(League league, string what)
         {
+            if (league.Career!.Calling is not { } has || has.Skills.Count + Points(league.Career) >= 3) return; // (nothing is saved up from before he had one)
             var life = Life.Of(league);
             life.Facts["big"] = life.Facts.Or("big", 0) + 1;
-            if (league.Career!.Calling is { } has && has.Skills.Count < 3) Careers.Tell(league, $"{what} {Kind(has.Id).Name} has something new to learn.");
+            Careers.Tell(league, $"{what} {Kind(has.Id).Name} has something new to learn.");
         }
 
         // ---- Answering one ----
@@ -113,7 +114,7 @@ namespace HockeyGM.Season
             if (c.Calling != null) throw new InvalidOperationException("You have a calling. There's only one");
             if (c.Called?.Contains(id) != true) throw new InvalidOperationException("That isn't yours to answer");
             var life = Life.Of(league);
-            life.Facts["big"] = life.Facts.Or("big", 0) + 1;
+            life.Facts["big"] = 1;
             c.Calling = new CareerCalling { Id = id, Season = league.Season, Skills = new List<string>() };
             Careers.Tell(league, $"{Kind(id).Name}. {Kind(id).Says}");
         }
@@ -160,11 +161,8 @@ namespace HockeyGM.Season
             if (game.How == "camp" || league.Career!.Life is not { } life) return;
             void Add(string key, double by) => life.Facts[key] = life.Facts.Or(key, 0) + by;
             var won = game.Score.StartsWith("W", StringComparison.Ordinal);
-            if (!game.Home && life.Facts.Or("booed:" + game.Opponent, 0) == 0 && (won && game.Goals + game.Assists >= 2 || n("penalties") >= 2 || n("hits") >= 6))
-            {
-                Add("booed:" + game.Opponent, 1);
-                Add("booed", 1);
-            }
+            // They boo a man who beats them on his own, or who hurts them. And after two years they've somebody else to boo.
+            if (!game.Home && (won && (game.Goals >= 2 || game.Goals + game.Assists >= 3) || n("penalties") >= 2 || n("hits") >= 8)) life.Facts["booed:" + game.Opponent] = league.Season;
             Add("beauties", saw ? n("beauties") : game.Goals >= 3 ? 1 : 0);
             if (did == true) Add("right", 1);
             if (league.Phase != "playoffs") Add("goals", game.Goals);
@@ -222,7 +220,7 @@ namespace HockeyGM.Season
             return id switch
             {
                 "captain" => (life.Letter == "C" ? 1 : 0, 1, "Wear the C"),
-                "villain" => (F("booed"), Booed, "Buildings that boo you: win it for your team there, or play it rough"),
+                "villain" => (life.Facts.Keys().Count(k => k.StartsWith("booed:", StringComparison.Ordinal) && F(k) >= league.Season - 1), Booed, "Buildings that boo you now: beat them on your own there, or play it rough"),
                 "showman" => (F("beauties"), Beauties, "Goals after beating two men on one carry, or three in a night"),
                 "ghost" => (F("best") < 15 ? F("goals") : 0, Unseen, "Goals in a season, when you've never had fifteen before"),
                 "professor" => F("right") / Right >= (league.Season - (F("since") > 0 ? F("since") : league.Season)) / RightYears ? (F("right"), Right, "Nights you did what the coach asked")
@@ -311,12 +309,17 @@ namespace HockeyGM.Season
             var (most, least) = (Enumerable.Range(1, 5).OrderByDescending(i => book[i]).First(), Enumerable.Range(1, 5).OrderBy(i => book[i]).First());
             if (book[most] >= 1.15) said.Add($"{(book[most] >= 1.5 ? "Every goalie knows" : "Goalies have started to notice")} you go {Spots[most]}.");
             if (book[least] <= 0.88) said.Add($"Nobody expects you {Spots[least]}.");
-            var refs = c.Life?.Facts.Or("refs", 0) ?? 0;
-            if (refs <= -5) said.Add("The referees have had enough of you. Close calls go against you.");
-            else if (refs <= -2) said.Add("The referees are watching you.");
-            else if (refs >= 3) said.Add("The referees like you. You get the close ones.");
             return said;
         }
+
+        /// <summary>How the referees see him, if they have a view.</summary>
+        public static string? Refs(Career c) => (c.Life?.Facts.Or("refs", 0) ?? 0) switch
+        {
+            <= -5 => "The referees have had enough of you. Close calls go against you.",
+            <= -2 => "The referees are watching you.",
+            >= 3 => "The referees like you. You get the close ones.",
+            _ => null,
+        };
 
         // ---- The league's stars ----
 

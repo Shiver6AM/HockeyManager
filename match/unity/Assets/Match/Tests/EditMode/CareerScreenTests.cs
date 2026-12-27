@@ -135,6 +135,32 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>He's called something: it takes two presses, for it's for good. Then he learns its first skill and makes a move of his own.</summary>
+        [UnityTest]
+        public IEnumerator HeAnswersACallingAndNamesHisMove()
+        {
+            yield return Begun();
+            var any = BindingFlags.NonPublic | BindingFlags.Instance;
+            var doc = (League)typeof(LocalLeague).GetFields(any).First(f => f.FieldType == typeof(League)).GetValue(Career.League);
+            typeof(Life).GetMethod("AfterDay", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object[] { doc, null });
+            doc.Career.Life.Scene = null;
+            doc.Career.Called = new System.Collections.Generic.List<string> { "showman" };
+            typeof(CareerView).GetField("_stale", any)!.SetValue(Career, true);
+            yield return Until(() => Career.Data.Career.Called?.Count > 0 && Find("calling") != null, "the way in");
+            Press("calling");
+            Press("answer showman");
+            Assert.That(Career.Data.Career.Calling, Is.Null, "he's asked if he's sure");
+            Press("answer showman");
+            yield return Until(() => Career.Data.Career.Calling != null, "it to be his");
+            Press("learn Signature");
+            yield return Until(() => Career.Data.Career.Calling.Skills.Count == 1, "the first of them");
+            Assert.That((Career.Data.CallingPoints, Find("learn He Bites First") == null), Is.EqualTo((0, true)), "the next takes something big");
+            _ui.Root.Query<TextField>().ToList().Last().value = "The Back Alley";
+            Press("First 6");
+            yield return Until(() => doc.Career.Calling.Name == "The Back Alley", "its name");
+            Assert.That((doc.Career.Calling.First, doc.Career.Calling.Second), Is.EqualTo(((double?)6, (double?)1)), "never the same one twice");
+        }
+
         /// <summary>What he can call is a list on the D-pad: the game waits for it before the puck's down, and what he says is done.</summary>
         [Test]
         public void HeCallsSomething()

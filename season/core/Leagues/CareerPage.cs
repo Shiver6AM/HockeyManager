@@ -44,6 +44,8 @@ namespace HockeyGM.Season
         public bool CanRest;
         /// <summary>What they say about him: where he shoots, and how the referees see him.</summary>
         public List<string> Book = new List<string>();
+        /// <summary>What goalies make of each of the five spots, from 1: over 1 where they wait, under it where they don't.</summary>
+        public List<double> Spots = new List<double>();
         /// <summary>Tonight's opponents with a keystone of their own, and what it is once he knows.</summary>
         public List<(Player Man, WebNode? Key)> Stars = new List<(Player, WebNode?)>();
         /// <summary>Each calling: how far he is from it, and whether it's his to answer. And points from big moments.</summary>
@@ -149,6 +151,7 @@ namespace HockeyGM.Season
                 if (page.Scene?.With is { } with) page.Scene.With = Him(with);
             }
             page.Book = HockeyGM.Season.Callings.Told(c);
+            page.Spots = HockeyGM.Season.Callings.Book(c).ToList();
             page.CallingPoints = HockeyGM.Season.Callings.Points(c);
             if (c.Life != null)
                 foreach (var k in HockeyGM.Season.Callings.Kinds)

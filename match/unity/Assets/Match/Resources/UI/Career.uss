@@ -181,3 +181,22 @@
 .career-club { flex-direction: row; align-items: center; width: 330px; }
 .career-club-name { font-size: 24px; color: #e6edf6; }
 .under-pick { margin: -6px 0 8px 250px; }
+
+/* The net, as goalies think he sees it */
+.book-net { width: 300px; height: 200px; margin: 8px 0 14px 0; border-width: 6px; border-bottom-width: 0; border-color: #C8452F; border-top-left-radius: 8px; border-top-right-radius: 8px; background-color: #20252B; flex-shrink: 0; }
+.book-net .book-spot { position: absolute; width: 58px; height: 58px; margin: 0; border-radius: 29px; background-color: #4A535E; }
+.book-net .book-spot.hot-1 { background-color: #E8775C; }
+.book-net .book-spot.hot-2 { background-color: #F2A950; }
+.book-net .book-spot.hot-4 { background-color: #A7D65C; }
+.book-net .spot-1 { left: 14px; top: 14px; }
+.book-net .spot-2 { right: 14px; top: 14px; }
+.book-net .spot-3 { left: 14px; bottom: 10px; }
+.book-net .spot-4 { right: 14px; bottom: 10px; }
+.book-net .spot-5 { left: 115px; bottom: 10px; }
+.gm .friend .solid { background-color: #434C57; color: #EDEFF2; }
+.gm .friend .solid:hover, .gm .friend .solid:focus { background-color: #FFEE85; color: #14171B; }
+.gm .friend .web-spots .view { background-color: #3A424C; font-size: 22px; }
+.gm .friend .web-spots .view.on { background-color: #56606D; color: #FFFFFF; }
+.gm .friend .web-spots .view:hover, .gm .friend .web-spots .view:focus { background-color: #F0DC64; color: #14171B; }
+.gm .friend .setting-label { width: 120px; min-width: 0; flex-grow: 0; }
+.gm .friend .league-field { flex-grow: 1; width: auto; }

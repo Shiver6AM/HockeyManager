@@ -1260,3 +1260,11 @@ The trial with made-up lag, a scripted person on each side:
   hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
 - **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as
   the computer can. It has its own camera setting, broadcast to begin with.
+
+### Four moves and callings (core 0.41.0)
+
+- **`Match.Moves.cs`**: a one-handed shot with a man on him (*Free Arm*), a turn away from a check with the puck (*Spin*), standing up a hitter (*Reverse Hit*) and a pass that looks like a
+  slap shot (*Slap Pass*). Only a player whose `skills` has them can do them; how is in the skill web's own words. `MovesTests`.
+- **`Match.Callings.cs`**: what a calling's skills do, what goalies know of a shooter (`book-1` to `book-5`), and referees who watch or like somebody. Two new penalties, embellishment and
+  unsportsmanlike conduct, are only ever called on somebody with `referees` in his setup. `CallingTests`.
+- A game in which nobody has any `skills` is what it was, to the last digit.

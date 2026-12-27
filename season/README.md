@@ -174,7 +174,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
 - **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
 
-**Pro career, stage 4, his people** (`core/Careers`; the parts on the ice come next):
+**Pro career, stage 4, his people** (`core/Careers`):
 
 - **`People.cs`**: five men at most who are his, out of everybody he's been good to. Each wants one of eight things (`Wants`), told in two scenes weeks apart, and each could teach him one named skill
   (`CareerLife.lesson`, `taught`): it costs games and no point, and three is the most he'll ever have. The player drafted beside him is compared with him for life.
@@ -184,6 +184,17 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **Long fuses**: `Cast.Light("f-...")` in an answer, and the scene of the same name goes off years later, with what he did shown above it. Scenes he's been through come round less and less.
 - **`SceneBook.People.cs`** and **`SceneBook.Stories.cs`** have the scenes; `core.tests/PeopleTests.cs` plays every answer of every scene there is.
 - **Unity**: `Runtime/Career/CareerPeople.cs`, the people page, the vote, and the calls above a scene's answers.
+
+**Pro career, stage 4, on the ice** (`core/Careers/Callings.cs`, and `match/core/Sim/Match.Callings.cs`):
+
+- **Callings**: six of them, each for something he did. What counts toward them is in `CareerLife.facts` (`booed:TEAM`, `beauties`, `goals`, `right`, `straight`), counted after each game;
+  `Career.called` has the ones he may answer and `Career.calling` the one he did. A skill of a calling costs a point from something big (`Callings.Big`: a series, the letter, every 250th game).
+- **The book on him**: the watcher counts which of five spots each shot goes to (`spot-1` to `spot-5`), a game's shots count 2% less with each game after it, and other teams' goalies are told in their own
+  `skills` (`book-1`…: 1 is nothing, up to 2 where they wait, under 1 where they don't expect him). They move sooner and guess better there, and worse where he never goes.
+- **Referees**: `referees` in his `skills`, 10 for somebody they have no view of, less for penalties, arguing and going down, more for clean nights.
+- **Stars**: skaters of 84 and up have a keystone of their own by their kind (`Callings.Star`), always the same one, in a career's games only. He knows it once he has played them, or with *Film Room*.
+- **At his back**: of the friends who'd do anything for him, the one who hits hardest has *Nobody Touches Him* for him.
+- **`core.tests/CallingTests.cs`** in both `season` and `match`. **Unity**: `Runtime/Career/CareerCallings.cs`.
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

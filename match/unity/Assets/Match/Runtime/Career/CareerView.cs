@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -29,7 +29,7 @@ namespace HockeyGM.Game.Pro
         public CareerPage? Data { get; private set; }
 
         private readonly Action _leave;
-        private readonly Action<string, string?> _play;
+        private readonly Action<string, string?, string?> _play;
         private readonly VisualElement _picture, _body, _strip, _fill, _foot;
         private readonly Label _stripText, _say;
         private readonly Room _room = new Room();
@@ -49,7 +49,7 @@ namespace HockeyGM.Game.Pro
         private LookEditor? _looks;
 
         /// <param name="play">Starts the match, from its setup and the man he's out there against.</param>
-        public CareerView(LocalLeague league, Action leave, Action<string, string?> play)
+        public CareerView(LocalLeague league, Action leave, Action<string, string?, string?> play)
         {
             (League, _leave, _play) = (league, leave, play);
             Designs.In(null, true);
@@ -366,6 +366,7 @@ namespace HockeyGM.Game.Pro
                 case Page.Life: DrawLife(d); break;
                 case Page.People: DrawPeople(d); break;
                 case Page.Vote: DrawVote(d); break;
+                case Page.Calling: DrawCalling(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

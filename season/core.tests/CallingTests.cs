@@ -68,6 +68,8 @@ public sealed class CallingTests
         Assert.Equal(new[] { "captain", "ghost", "professor", "showman", "villain" }, c.Called!.OrderBy(x => x));
         Callings.NewSeason(league);
         Assert.Equal(30, life.Facts["best"]);
+        league.Season += 2;
+        Assert.Equal(0, Callings.Toward(league, "villain").At); // they've somebody else to boo
         Assert.Equal(0, Callings.Toward(league, "ghost").At); // they've seen him now
     }
 
@@ -102,7 +104,7 @@ public sealed class CallingTests
         Assert.InRange(clean, 13, 15);
         for (var i = 0; i < 8; i++) Night(("penalties", 1), ("argued", 1), ("dives", 1));
         Assert.True(Now() < 6, $"{Now()}");
-        Assert.Contains(Callings.Told(c), s => s.StartsWith("The referees"));
+        Assert.NotNull(Callings.Refs(c));
     }
 
     [Fact]

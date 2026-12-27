@@ -235,6 +235,9 @@ namespace HockeyGM.Game
                 _said = calls.Times;
                 if (calls.Said != "") Say(calls.Said);
             }
+            var signed = app.Him >= 0 ? m.Players[app.Him].Feats.Signatures : 0;
+            if (signed > _signed) Say(app.OwnMove);
+            _signed = signed;
 
             _bannerLeft -= dt;
             _toastLeft -= dt;
@@ -419,6 +422,8 @@ namespace HockeyGM.Game
             StoppageReason.NetOff => "The net is off",
             _ => "Whistle",
         };
+
+        private int _signed;
 
         private void Say(string text)
         {

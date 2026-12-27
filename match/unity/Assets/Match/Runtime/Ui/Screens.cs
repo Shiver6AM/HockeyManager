@@ -634,14 +634,14 @@ namespace HockeyGM.Game
         }
 
         /// <summary>A career's next game, on the ice: only his own shifts are his to play.</summary>
-        private void PlayHis(string json, string? star)
+        private void PlayHis(string json, string? star, string? move)
         {
             if (_league is not { } league) return;
             var setup = Dressed(json);
             Shown(() =>
             {
                 _booking = null;
-                _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star);
+                _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star, move);
                 Close();
             });
         }

@@ -101,6 +101,15 @@ namespace HockeyGM.Game.Pro
                     seen.Text("The film", "career-job-who");
                     foreach (var line in film) seen.Text(line, "career-film");
                 }
+                if (d.Book.Count + d.Stars.Count > 0)
+                {
+                    var known = into.Box("career-job");
+                    known.Text("What to know tonight", "career-job-who");
+                    foreach (var (man, key) in d.Stars.Where(s => s.Key != null).Take(3)) known.Text($"{man.LastName}, {man.Pos}: {key!.Name}. {key.Does}", "career-film");
+                    var others = d.Stars.Where(s => s.Key == null).Select(s => s.Man.LastName).Take(3).ToList();
+                    if (others.Count > 0) known.Text($"{(others.Count == 1 ? others[0] + " has" : string.Join(", ", others.Take(others.Count - 1)) + " and " + others[^1] + " have")} something of {(others.Count == 1 ? "his" : "their")} own. Play them and you'll find out what.", "career-film");
+                    foreach (var line in d.Book) known.Text(line, "career-film");
+                }
                 into.Press("Play", Play, "solid tall first career-play").name = "play";
                 var two = into.Box("career-pair");
                 two.Press("Sim it", () => Do(League.CareerOn()), "solid quiet").name = "sim";
@@ -116,7 +125,7 @@ namespace HockeyGM.Game.Pro
         private void Play()
         {
             var (game, star) = (League.CareerGame(), League.CareerMark());
-            Do(System.Threading.Tasks.Task.WhenAll(game, star), () => _play(game.Result, star.Result));
+            Do(System.Threading.Tasks.Task.WhenAll(game, star), () => _play(game.Result, star.Result, Data?.Career.Calling?.Name));
         }
 
         private void Coach(VisualElement into, CareerPage d)
@@ -147,6 +156,7 @@ namespace HockeyGM.Game.Pro
             top.Text($"{d.Into:N0} of {d.Of:N0}", "home-words");
             Bar(into, d.Into / Math.Max(1, d.Of), "career-xp");
             into.Press(d.Points > 0 ? $"Skill web: {Words.Some(d.Points, "point")} to spend" : "Skill web", () => Go(Page.Web), "solid career-play" + (d.Points > 0 ? " spend" : "")).name = "web";
+            CallingIn(into, d);
         }
 
         private static readonly string[] Heads = { "GP", "G", "A", "P", "+/−", "Hits", "TOI" };
