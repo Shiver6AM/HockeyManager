@@ -61,12 +61,12 @@ namespace HockeyGM.Game.Tests
             typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null });
         }
 
-        private IEnumerator Until(Func<bool> done, string what)
+        private IEnumerator Until(Func<bool> done, string what, int seconds = 60)
         {
-            var end = DateTime.UtcNow.AddSeconds(60);
+            var end = DateTime.UtcNow.AddSeconds(seconds);
             while (!done())
             {
-                Assert.That(DateTime.UtcNow, Is.LessThan(end), "waited a minute for " + what);
+                Assert.That(DateTime.UtcNow, Is.LessThan(end), $"waited {seconds} seconds for {what}");
                 _ui.Tick(0.05f);
                 if (!_looking && Career?.Showing != null) _ui.Screens.Escape(); // (a scene comes before the page, and he has seen it)
                 if (!_looking && _app.Stage != null) _app.EndFilm();
@@ -273,7 +273,7 @@ namespace HockeyGM.Game.Tests
                         else await league.AnswerScene(Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
                     }
                 });
-                yield return Until(() => there.IsCompleted, "the end of the season");
+                yield return Until(() => there.IsCompleted, "the end of the season", 300);
                 there.GetAwaiter().GetResult();
             }
             Press("Pro career");

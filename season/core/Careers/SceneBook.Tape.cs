@@ -12,7 +12,7 @@ namespace HockeyGM.Season
             yield return new Scene
             {
                 Id = "tape-read", Title = "Somebody reads it out", Kind = "room", Again = Year * 2, Fits = c => c.Games.Count >= 6 && Wants.On(c.Life).Any() && c.Linemate() ? 30 : 0,
-                Where = c => $"{{mate}} is standing in front of your stall with his gloves off, reading. \"{Wants.On(c.Life).First().Text},\" he says, to everybody.",
+                Where = c => $"{{mate}} is standing in front of your stall with his gloves off, reading. \"{Wants.On(c.Life).FirstOrDefault()?.Text ?? "Captain"},\" he says, to everybody.",
                 Lines = _ => Say(("{mate}", "Is this for us, or is it for you?")),
                 Answers = new[]
                 {
@@ -48,7 +48,7 @@ namespace HockeyGM.Season
             yield return new Scene
             {
                 Id = "late-bus", Title = "The bus is late", Kind = "bus", Place = "any", Again = 40, Fits = c => c.Fact("bus") > 0 && c.Life.Day - c.Fact("bus") <= 6 && c.Life.Routine is { Count: >= 3 } ? 70 : 0,
-                Where = c => $"Forty minutes, for a tire. You've {Number(c.Life.Routine!.Count)} things to do before you can play, and time for one of them.",
+                Where = c => $"Forty minutes, for a tire. You've {Number(c.Life.Routine?.Count ?? 3)} things to do before you can play, and time for one of them.",
                 Lines = _ => Say(("{coach}", "Dressed in ten. What are you looking at your watch for?")),
                 Answers = new[]
                 {

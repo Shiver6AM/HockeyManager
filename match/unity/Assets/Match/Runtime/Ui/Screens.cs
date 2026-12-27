@@ -1080,6 +1080,7 @@ namespace HockeyGM.Game
                 });
                 p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
                 p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
+                p.Text(Device.Pad ? "In a pro career the d-pad is for what your skills let you call. Then only down changes the camera." : "In a pro career I, J, K and L are for what your skills let you call.", "dim note");
                 return;
             }
             if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);

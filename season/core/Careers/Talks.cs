@@ -114,7 +114,10 @@ namespace HockeyGM.Season
             {
                 talks.Day = os.ResignDay ?? Offseason.ResignDays;
                 var own = c.Offers!.Find(o => o.TeamId == c.TeamId);
-                talks.Said = own == null ? "Nobody called." : talks.Day >= talks.Days ? "It's the last day. Tomorrow it's a different conversation." : "A day goes by. The number hasn't moved. Neither have you.";
+                talks.Said = own == null ? "Nobody called." : talks.Day >= talks.Days ? "It's the last day. Tomorrow it's a different conversation." : ((int)talks.Day % 3) switch
+                {
+                    1 => "A day goes by. The number hasn't moved. Neither have you.", 2 => "Nobody rings. You clean the garage, which wasn't dirty.", _ => "They rang to say that they'd ring.",
+                };
                 Friend(league);
                 return;
             }
@@ -296,7 +299,11 @@ namespace HockeyGM.Season
             var (c, me, b) = (league.Career!, Careers.Me(league), Of(league));
             var talks = b.Talks!;
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-sheet:{Js.Text(league.Season)}:{Js.Text(talks.Day)}"));
-            talks.Said = talks.Filed == true ? "The hearing is on the calendar. Either side can still stop it." : "It's quiet. They know where to find you, and you know where to find them.";
+            talks.Said = talks.Filed == true ? "The hearing is on the calendar. Either side can still stop it." : ((int)talks.Day % 4) switch
+            {
+                1 => "It's quiet. They know where to find you, and you know where to find them.", 2 => "Somebody on the radio says you're asking for too much. He doesn't say how much it is.",
+                3 => "A week with nothing in it. You go for a run, and take the phone.", _ => "They've signed two others this week. You read both numbers twice.",
+            };
             if (c.Offers!.RemoveAll(o => o.Kind == "sheet") > 0) talks.Said = "The other team moved on. A sheet doesn't wait.";
             else if (talks.Sheet != true && talks.Filed != true && talks.Day is >= 2 and <= 8 && Ratings.Overall(me) >= 66 && rng.Chance(b.Agent == "firm" ? 0.35 : 0.2))
             {
