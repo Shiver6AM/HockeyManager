@@ -622,7 +622,7 @@ namespace HockeyGM.Game
         public void EnterCareer(LocalLeague league)
         {
             _league = league;
-            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene };
+            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene, Around = LookAround };
             if (_saves != null && _careers != null)
             {
                 Career.Found = (after, chair) => (chair ? _saves : _careers).Away(s => s.Found(after));
@@ -636,6 +636,19 @@ namespace HockeyGM.Game
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
+        }
+
+        /// <summary>The league he plays in, to look at, and back to his page. It's the same league, so it stays open.</summary>
+        private void LookAround()
+        {
+            if (_league == null) return;
+            Season = new LeagueView(_league, () =>
+            {
+                Season?.Close();
+                Season = null;
+                Draw(Page.Career);
+            }, SettingsOf, true);
+            Draw(Page.Season);
         }
 
         private void ExitCareer()

@@ -14,6 +14,8 @@ namespace HockeyGM.Game.Pro
     /// <summary>What's kept of his own games: cut as they're played, on a page of its own, and shown when it matters.</summary>
     public sealed partial class CareerView
     {
+        /// <summary>Opens the league he plays in, to look at.</summary>
+        public Action? Around;
         /// <summary>Shows clips, and comes back here after.</summary>
         public Action<IReadOnlyList<string>>? Film;
 

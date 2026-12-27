@@ -62,6 +62,7 @@ namespace HockeyGM.Game.Pro
             Self(c[1], d);
             Numbers(c[1], d);
             Standing(c[1], d);
+            if (Around != null) c[1].Press("Around the league", Around, "solid quiet career-play spaced").name = "around";
             Lately(c[1], d);
             Story(c[1], d, 4);
             ReelIn(c[1]);

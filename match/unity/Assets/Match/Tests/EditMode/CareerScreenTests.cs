@@ -371,6 +371,29 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>The league he plays in has its own pages, with nothing on them to manage, and the way back is his page.</summary>
+        [UnityTest]
+        public IEnumerator HeLooksAroundTheLeague()
+        {
+            yield return Begun();
+            Press("around");
+            yield return Until(() => _ui.Screens.Season?.Drawn == true, "the standings");
+            Assert.That(_ui.Screens.Season.Page.Tab, Is.EqualTo("Standings"));
+            Assert.That((Find("Trades"), Find("Lineup"), Find("Players") != null), Is.EqualTo(((Button)null, (Button)null, true)));
+            foreach (var tab in new[] { "Schedule", "Players", "News" })
+            {
+                _ui.Screens.Season.Tab(tab);
+                yield return Until(() => _ui.Screens.Season.Page.Tab == tab && _ui.Screens.Season.Page.Has, tab);
+            }
+            _ui.Screens.Season.OpenTeam(Career.Data.Team.Id);
+            yield return Until(() => _ui.Screens.Season.Page.Has, "his team's page");
+            _ui.Screens.Escape();
+            yield return Until(() => _ui.Screens.Season.Page.Tab == "News", "the page before it");
+            _ui.Screens.Escape();
+            Assert.That((_ui.Screens.Open, _ui.Screens.Season), Is.EqualTo((Screens.Page.Career, (HockeyGM.Game.Gm.LeagueView)null)));
+            Assert.That(Find("play"), Is.Not.Null);
+        }
+
         /// <summary>He writes something up in his stall, sees it on his own page, and takes it down again with two presses.</summary>
         [UnityTest]
         public IEnumerator HeWritesUpWhatHeWants()

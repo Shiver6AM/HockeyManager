@@ -117,9 +117,12 @@ namespace HockeyGM.Game.Gm
         private string _chosen = "";
         private IReadOnlyList<string> _beside = Array.Empty<string>();
 
-        public LeagueView(ILeague league, Action leave, Action<VisualElement, int> settings)
+        /// <summary>A player's look at the league from his career: the league's own pages, and nothing on them to do.</summary>
+        internal readonly bool Looking;
+
+        public LeagueView(ILeague league, Action leave, Action<VisualElement, int> settings, bool looking = false)
         {
-            (League, _leave, GameSettings) = (league, leave, settings);
+            (League, _leave, GameSettings, Looking) = (league, leave, settings, looking);
             Designs.In(null, league is LocalLeague);
             Root.AddToClassList("gm");
             _picture = Root.Box("room-picture");
@@ -131,6 +134,7 @@ namespace HockeyGM.Game.Gm
             var group = "";
             foreach (var (of, name, make) in Rail)
             {
+                if (Looking && of != "League") continue;
                 if (of != group) pages.Text(group = of, "rail-group");
                 if (make == null)
                 {
@@ -140,8 +144,8 @@ namespace HockeyGM.Game.Gm
                 }
                 _tabs[name] = Railed(pages, name, () => Tab(name));
             }
-            _tabs["Settings"] = Railed(_rail, "Settings", () => Tab("Settings"));
-            Railed(_rail, "Leave league", leave);
+            if (!Looking) _tabs["Settings"] = Railed(_rail, "Settings", () => Tab("Settings"));
+            Railed(_rail, Looking ? "Back to your career" : "Leave league", leave);
 
             var main = Root.Box("gm-main");
             _top = main.Box("top");
@@ -181,7 +185,7 @@ namespace HockeyGM.Game.Gm
             Root.RegisterCallback<PointerLeaveEvent>(_ => Tip(null));
             Root.RegisterCallback<FocusInEvent>(e => Tip(Device.Pad ? e.target as VisualElement : null));
             League.Changed += Stale;
-            Page = new HomeScreen { Frame = this };
+            Page = Looking ? new StandingsScreen { Frame = this } : (LeaguePage)new HomeScreen { Frame = this };
         }
 
         private static Button Railed(VisualElement under, string name, Action act)
@@ -239,7 +243,7 @@ namespace HockeyGM.Game.Gm
             if (Page.Tab == name && Over == "") return;
             Leaving();
             _back.Clear();
-            if (name != "Home") _back.Add(new HomeScreen());
+            if (name != "Home" && !Looking) _back.Add(new HomeScreen());
             Turn(name == "Settings" ? new SettingsScreen() : Rail.First(r => r.Name == name).Make!(this));
         }
 
@@ -291,14 +295,20 @@ namespace HockeyGM.Game.Gm
                 _looks.Keys(pad, Time.unscaledDeltaTime);
                 return;
             }
-            if (pad.buttonNorth.wasPressedThisFrame) Toggle("sim", OpenSim);
+            if (pad.buttonNorth.wasPressedThisFrame)
+            {
+                if (!Looking) Toggle("sim", OpenSim);
+            }
             else if (pad.buttonWest.wasPressedThisFrame && Rows.Main(Focused(Scope)) is { } does)
             {
                 Ui.Pressed?.Invoke();
                 does.Act();
             }
             else if (pad.buttonWest.wasPressedThisFrame && Over == "" && Page.Option != null && Page.Has) Page.Opt();
-            else if (pad.buttonWest.wasPressedThisFrame) Toggle("inbox", OpenInbox);
+            else if (pad.buttonWest.wasPressedThisFrame)
+            {
+                if (!Looking) Toggle("inbox", OpenInbox);
+            }
             else if (Over != "") return;
             else if (pad.selectButton.wasPressedThisFrame) Ask();
             else if (by != 0 && Page.Steps != null) Page.Step(by);
@@ -323,12 +333,13 @@ namespace HockeyGM.Game.Gm
             var what = $"{Device.Pad} {Device.Sony} {Over} {Follows} {ReadyWords} {Page.GetType()} {Drawn} {(Drawn ? Page.Press + Page.Within + Page.Turns + Page.Sorts + Page.SortWords + Page.Steps + Page.Option : "")} {_back.Count > 0} {o?.UnreadNotices} {o?.Phase} {o?.CanAdvance} {running} {Draft?.Words} {(Device.Pad ? Rows.Main(Focused(Scope))?.Words : "")}";
             if (what == _footed) return;
             _footed = what;
-            foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad);
+            foreach (var e in new VisualElement[] { _sim, _more, _inbox, _search }) e.Show(!Device.Pad && (!Looking || e == _search));
             _hints.Clear();
             _hints.Show(Device.Pad);
             var news = o?.UnreadNotices > 0 ? $"Inbox, {o.UnreadNotices} new" : "Inbox";
             if (!Device.Pad)
             {
+                if (Looking) return;
                 _sim.text = running ? "Stop" : Draft?.Words ?? (Follows ? ReadyWords : o?.Phase == "offseason" ? "Next step" : "Sim 1 day");
                 _sim.SetEnabled(o is { CanAdvance: true } || Follows && !running);
                 _more.Show(!running);
@@ -353,11 +364,12 @@ namespace HockeyGM.Game.Gm
                     _hints.Text(Page.SortWords, "hint-words");
                 }
                 _hints.Hint(PadKeys.LB | PadKeys.RB, Drawn && Page.Steps is { } steps ? steps : "Section");
-                _hints.Hint(PadKeys.Y, running ? "Stop" : Follows ? "Ready" : "Move the league on");
-                if (does == null) _hints.Hint(PadKeys.X, Drawn && Page.Option is { } option ? option : news);
+                if (!Looking) _hints.Hint(PadKeys.Y, running ? "Stop" : Follows ? "Ready" : "Move the league on");
+                if (does == null && Drawn && Page.Option is { } option) _hints.Hint(PadKeys.X, option);
+                else if (does == null && !Looking) _hints.Hint(PadKeys.X, news);
                 _hints.Hint(PadKeys.Select, "Search");
             }
-            _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : "Leave league");
+            _hints.Hint(PadKeys.B, Over != "" ? "Close" : Drawn && Page.Within is { } within ? within : _back.Count > 0 ? "Back" : Looking ? "Your career" : "Leave league");
         }
 
         /// <summary>A gamepad has been picked up, or put down.</summary>
@@ -424,7 +436,7 @@ namespace HockeyGM.Game.Gm
                 if (!opened && Page is not (HomeScreen or TradesScreen) && Overview.TradeOffers.Find(x => !_offers.Contains(x.Id)) is { } offer)
                     Say($"{offer.From.City} {(offer.FromAi ? "called" : "sent an offer")} about a trade: see Trades.");
                 _offers = new HashSet<string>(Overview.TradeOffers.Select(x => x.Id));
-                if (opened && Overview.MyTeam == null)
+                if (opened && Overview.MyTeam == null && !Looking)
                 {
                     // Nobody to manage yet: that comes first.
                     Go(new PickTeamScreen());

@@ -175,6 +175,7 @@ namespace HockeyGM.Game.Pro
                 }
             }
             Numbers(c[1], d);
+            if (Around != null) c[1].Press("Around the league", Around, "solid quiet career-play spaced").name = "around";
         }
 
         private void Again(string kind)
