@@ -30,6 +30,8 @@ namespace HockeyGM.Season
         public string Id = "", Title = "";
         /// <summary>"tape", "bench", "room", "phone", "scrum", "office", "home" or "road".</summary>
         public string Kind = "room";
+        /// <summary>"big" for something that only happens with the big team, "farm" for the farm, "any" for wherever he plays.</summary>
+        public string Place = "big";
         /// <summary>Days before it can happen again. None for once in a career.</summary>
         public double Again;
         /// <summary>There's time to ring somebody first.</summary>
@@ -72,6 +74,8 @@ namespace HockeyGM.Season
         public List<CareerGame> Games => _season ??= C.Games.Where(g => g.Season == League.Season && g.How != "camp").ToList();
         /// <summary>Seasons behind him.</summary>
         public int Years => League.CareerStats != null && League.CareerStats.TryGet(C.PlayerId, out var x) ? x.Count : 0;
+        /// <summary>Games his team still has before the regular season is over, today's with them.</summary>
+        public int Left() => League.Schedule.Count(g => g.Result == null && (g.Home == Team.Id || g.Away == Team.Id));
         public CareerGame? Last => Games.Count > 0 ? Games[^1] : null;
         public bool Played => Last?.How is "played" or "simmed";
         public bool Won => Last?.Score.StartsWith("W", StringComparison.Ordinal) == true;
@@ -99,19 +103,21 @@ namespace HockeyGM.Season
         }
 
         private List<Player>? _mates;
-        public List<Player> Mates => _mates ??= Farm.NhlRoster(League, Team).Where(p => p.Id != Me.Id).ToList();
+        public List<Player> Mates => _mates ??= Farm.NhlRoster(League, Team).Where(p => p.Id != Me.Id && !Elsewhere.Extra(p.Id)).ToList();
         private IEnumerable<Player> Fit => Mates.Where(p => p.Injury == null);
 
         /// <summary>Somebody who plays beside him, the one he's closest to, or the one he's furthest from.</summary>
         public bool Linemate(Func<Player, bool>? but = null, bool cold = false)
         {
             var unit = Team.Lines.Forwards.Concat(Team.Lines.Defense).FirstOrDefault(u => u.Contains(Me.Id));
-            var men = (unit ?? new List<string>()).Where(id => id != Me.Id).Select(id => League.Players[id]).Where(p => p.Injury == null && p.TeamId == Team.Id && (but == null || but(p)));
+            var men = (unit ?? new List<string>()).Where(id => id != Me.Id).Select(id => League.Players[id]).Where(p => p.Injury == null && p.TeamId == Team.Id && !Elsewhere.Extra(p.Id) && (but == null || but(p)));
             return Put("mate", men.OrderBy(p => (cold ? 1 : -1) * Season.Life.Regard(Life, p.Id)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
         }
 
         public bool Rival() => Life.Rival is { } id && League.Players.TryGet(id, out var p) && p.TeamId == Team.Id && Put("rival", p);
         public bool Vet() => Put("vet", Fit.Where(p => p.Pos != "G" && p.Id != Life.Rival && Ratings.Age(p, League.Season) >= 30).OrderBy(p => p.BirthYear).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
+        /// <summary>The oldest man in the room, wherever that is.</summary>
+        public bool Old() => Put("old", Fit.Where(p => p.Pos != "G" && p.Id != Life.Rival && Ratings.Age(p, League.Season) >= 26).OrderBy(p => p.BirthYear).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
         public bool Kid() => Put("kid", Fit.Where(p => p.Pos != "G" && p.Id != Life.Rival && Ratings.Age(p, League.Season) <= 21).OrderByDescending(p => p.BirthYear).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
         public bool Star() => Put("star", Fit.Where(p => p.Pos != "G" && p.Id != Life.Rival).OrderByDescending(Ratings.Overall).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
         public bool Goalie() => Put("goalie", Fit.Where(p => p.Pos == "G").OrderByDescending(Ratings.Overall).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault());
@@ -180,7 +186,11 @@ namespace HockeyGM.Season
         /// <summary>What the coach asks for every night.</summary>
         public void Job(string kind, int games, string text) => Season.Life.Effect(League, "job", 1, games, text, key: kind);
         public void Learn(double percent, int games, string text) => Season.Life.Effect(League, "learn", percent, games, text);
-        public void Rate(string rating, double by, int games, string text, string? part = null) => Season.Life.Effect(League, "rating", by, games, text, part == null ? null : Who[part], rating);
+        public void Rate(string rating, double by, int games, string text, string? part = null)
+        {
+            if (!Enum.TryParse<SkaterRating>(rating, out _)) throw new ArgumentException($"Nobody has a {rating}");
+            Season.Life.Effect(League, "rating", by, games, text, part == null ? null : Who[part], rating);
+        }
         public void Trouble(string id, string name, string text, double at, double of, string? part = null) => Season.Life.Clock(League, id, name, text, at, of, part == null ? null : Who[part]);
         public void Wind(string id, double by) => Season.Life.Wind(Life, id, by);
         /// <summary>Another scene follows at once.</summary>
@@ -244,7 +254,7 @@ namespace HockeyGM.Season
         internal static CareerMoment? Next(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || league.Phase == "offseason" || Careers.MyTeam(league) is not { } team || team.Id != c.TeamId) return null;
+            if (c.Ended != null || c.Stage == "camp" || league.Phase == "offseason" || Careers.MyTeam(league) is not { } team || team.Id != c.TeamId) return null;
             var life = Life.Of(league);
             var since = life.Day - life.Facts.Or("scene", -10);
             var pick = new Cast(league, "pick");
@@ -252,6 +262,7 @@ namespace HockeyGM.Season
             var fits = new List<(Scene Scene, double Weight, JsMap<string> Who)>();
             foreach (var s in All)
             {
+                if (s.Place != "any" && s.Place != (c.Away?.Kind ?? "big")) continue;
                 if (life.Seen.TryGet(s.Id, out var seen) && (s.Again <= 0 || life.Day - seen < s.Again)) continue;
                 var cast = new Cast(league, s.Id) { Scene = s.Id };
                 var w = s.Fits(cast);
@@ -290,7 +301,7 @@ namespace HockeyGM.Season
         {
             if (league.Career?.Life?.Scene is not { } now || Find(now.Id) is not { } s) return null;
             var cast = CastOf(league, s.Id, now.Who, 0);
-            var page = new ScenePage { Id = s.Id, Title = s.Title, Kind = s.Kind, Where = Fill(cast, s.Where(cast)), Lines = s.Lines(cast).Select(l => (l.Who == null ? null : Fill(cast, l.Who), Fill(cast, l.Text))).ToList() };
+            var page = new ScenePage { Id = s.Id, Title = s.Title, Kind = s.Kind, Where = Fill(cast, s.Where(cast)), Lines = s.Lines(cast).Select(l => (l.Who == null ? null : Fill(cast, l.Who), Home(l.Who) ? Fill(cast, l.Text) : Tongue.Heard(cast.Life, Fill(cast, l.Text)))).ToList() };
             (page.From, page.Rang, page.Said, page.Advice) = (now.From, now.Rang == null ? null : Caller(league, now.Rang).Name, now.Said, (int?)now.Advice);
             if (s.Big && now.Rang == null)
                 foreach (var who in Callers(league, now)) page.Calls.Add((who, Caller(league, who).Name, Caller(league, who).What));
@@ -304,6 +315,9 @@ namespace HockeyGM.Season
             }
             return page;
         }
+
+        /// <summary>It's only seen, or it's somebody who talks to him as they do at home.</summary>
+        private static bool Home(string? who) => who == null || who == "Pavel" || who.StartsWith("Your ", StringComparison.Ordinal);
 
         /// <summary>"{mate}" is his last name, and "{points:8}" is in how many of eight games he'd have to score.</summary>
         internal static string Fill(Cast cast, string text)
@@ -335,9 +349,16 @@ namespace HockeyGM.Season
             if (nerve != 0) Life.Nerve(league, -nerve);
             if (a.Lean.By != 0) Life.Lean(life, a.Lean.Nature, a.Lean.By);
             var x = new CareerChoice { Season = league.Season, Day = league.Day, Scene = s.Id, Title = s.Title, Answer = said, After = Fill(cast, a.Do(cast)), Rang = now.Rang, Took = now.Rang == null ? null : now.Advice == i };
+            if (Meant.TryGetValue(s.Id, out var part) && now.Who.Has(part.Part)) Ending.Know(league, now.Who[part.Part], part.As);
             Life.Chose(league, x);
             return x;
         }
+
+        /// <summary>What makes somebody a man he'll ask after when it's over.</summary>
+        private static readonly Dictionary<string, (string Part, string As)> Meant = new Dictionary<string, (string, string)>
+        {
+            ["hit"] = ("foe", "hurt"), ["lodger"] = ("kid", "kid"), ["heir"] = ("kid", "kid"), ["basement"] = ("vet", "vet"), ["secret"] = ("mate", "secret"),
+        };
 
         // ---- One phone call ----
 

@@ -437,6 +437,7 @@ namespace HockeyGM.Match.Sim
                     if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
                     Lifted(b);
+                    LedThem(b);
                     if (b.Can(Skill.EatTheShot)) Puck.Velocity = new Vec3(b.Velocity * 0.8, 0); // and there it is at his feet
                     else if ((_marks & ShotMarks.Slap) != 0 && _players[Shot.Shooter].Can(Skill.Cannon)) PutDown(b, Puck.Velocity.XY.Normalized());
                     else HurtByShot(b, Shot.Speed);

@@ -28,6 +28,7 @@ namespace HockeyGM.Season
         internal static void Wear(League league, string part, double by)
         {
             var b = Talks.Of(league);
+            if (by > 1 && Callings.Has(league.Career!, "It's Nothing")) by /= 2; // (an injury, not a night's work)
             b.Wear[part] = Math.Round(Math.Max(0, Math.Min(100, b.Wear.Or(part, 0) + by)) * 100) / 100;
         }
 

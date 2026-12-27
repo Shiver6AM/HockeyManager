@@ -84,6 +84,7 @@ namespace HockeyGM.Match.Sim
             }
             else if (n > opp) unit = n == 5 ? t.PowerPlay[t.SpecialUnit % t.PowerPlay.Length] : n == 4 ? t.PowerPlay4 : t.ThreeOnThree[0];
             else unit = n == 4 ? t.PenaltyKill[t.SpecialUnit % t.PenaltyKill.Length] : t.PenaltyKill3;
+            if (n == opp && n == 5 && LastFive(t) is { } five) unit = five.Concat(unit).ToArray();
             var list = Fill(t, unit, n);
             if (_skilled.Length > 0 && n == opp) Staying(t, list);
             if (t.GoaliePulled)

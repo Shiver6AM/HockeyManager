@@ -30,6 +30,9 @@ namespace HockeyGM.Season
         public static CareerBusiness Of(League league) => league.Career!.Business ??= new CareerBusiness { Agent = "friend", Wear = new JsMap<double>() };
 
         /// <summary>Does his team want him back?</summary>
+        /// <summary>From 34, a man who isn't this good any more gets one call.</summary>
+        private const double Finished = 64;
+
         internal static bool Wanted(League league)
         {
             var c = league.Career!;
@@ -98,6 +101,12 @@ namespace HockeyGM.Season
             if (b.Talks == null)
             {
                 if (os.Stage == "re-sign" && me.Extension == null && os.Expiring.Has(me.Id)) Begin(league);
+                else if (os.Stage == "re-sign" && string.IsNullOrEmpty(me.TeamId))
+                {
+                    // (Back from Europe: he belongs to nobody, and nobody may ring yet.)
+                    b.Talks = new CareerTalks { Stage = "week", Day = os.ResignDay ?? 1, Days = Offseason.ResignDays, Said = "You're home. You sleep for two days. When the week is over, anybody can call." };
+                    c.Offers = new List<CareerOffer>();
+                }
                 return;
             }
             var talks = b.Talks;
@@ -105,7 +114,10 @@ namespace HockeyGM.Season
             {
                 talks.Day = os.ResignDay ?? Offseason.ResignDays;
                 var own = c.Offers!.Find(o => o.TeamId == c.TeamId);
-                talks.Said = own == null ? "Nobody called." : talks.Day >= talks.Days ? "It's the last day. Tomorrow it's a different conversation." : "A day goes by. The number hasn't moved. Neither have you.";
+                talks.Said = own == null ? "Nobody called." : talks.Day >= talks.Days ? "It's the last day. Tomorrow it's a different conversation." : ((int)talks.Day % 3) switch
+                {
+                    1 => "A day goes by. The number hasn't moved. Neither have you.", 2 => "Nobody rings. You clean the garage, which wasn't dirty.", _ => "They rang to say that they'd ring.",
+                };
                 Friend(league);
                 return;
             }
@@ -147,7 +159,9 @@ namespace HockeyGM.Season
                 return;
             }
             var age = Ratings.Age(me, league.Season) + 1;
-            var liked = 0.9 + (c.Trust - 50) * 0.003 + (c.Life == null ? 0 : Life.Regard(c.Life, "gm") * 0.0015);
+            // (What the two of them agreed on a plane.)
+            var said = c.Life == null ? 0 : c.Life.Facts.Or("he-left-room", 0) == league.Season ? 0.07 : c.Life.Facts.Or("room-for", 0) == league.Season ? -0.04 : 0;
+            var liked = 0.9 + said + (c.Trust - 50) * 0.003 + (c.Life == null ? 0 : Life.Regard(c.Life, "gm") * 0.0015);
             var longest = age >= 35 ? 1 : age >= 33 ? 2 : c.Trust >= 70 ? 8 : c.Trust >= 50 ? 5 : 2;
             c.Offers.Add(Deal(league, team, liked - 0.02, liked + 0.15, c.Trust >= 50 ? 3 : 1, longest, c.Trust >= 70 ? "We see you here for a long time." : c.Trust >= 50 ? "We'd like this done quietly." : "One more year. Earn the next one."));
             Friend(league);
@@ -195,6 +209,7 @@ namespace HockeyGM.Season
                 var pay = me.Contract!.Salary;
                 c.Offers!.Add(new CareerOffer { TeamId = me.TeamId!, Kind = "qualifying", Salary = pay, Years = 1, Line = Role(league, league.Teams[me.TeamId!]), Pitch = "It's what the rules say we have to offer." });
                 if (own != null) Priced(own);
+                FromAbroad(league);
                 return;
             }
             talks.Stage = "open";
@@ -211,9 +226,26 @@ namespace HockeyGM.Season
             var winner = others.OrderByDescending(t => Negotiation.ContenderScore(league, t.Id) + rng.Next() * 0.3).First();
             var needy = others.Where(t => t != winner).OrderBy(t => Role(league, t), StringComparer.Ordinal).ThenBy(_ => rng.Next()).First();
             var age = Ratings.Age(me, league.Season) + 1;
+            if (age >= 34 && Ratings.Overall(me) < Finished)
+            {
+                // One phone call, and it isn't about money.
+                c.Offers!.RemoveAll(o => o.Kind == "deal");
+                talks.Said = "It's noon, and the phone doesn't start. At four it rings once.";
+                c.Offers.Add(new CareerOffer { TeamId = winner.Id, Kind = "tryout", Salary = Contracts.MinSalary, Years = 1, Line = me.Pos == "D" ? "P3" : "L4", Pitch = "Two weeks at camp, and no promises. We think we can win it, and we think you'd like to." });
+                FromAbroad(league);
+                return;
+            }
             c.Offers!.Add(Deal(league, winner, 0.82, 0.97, 2, age >= 33 ? 1 : 3, "We think we can win. There's less money, and less ice."));
             c.Offers.Add(Deal(league, needy, 1.0, 1.18, 3, age >= 35 ? 1 : age >= 33 ? 2 : 7, "You'd play here. A lot."));
-            for (var i = b.Agent == "firm" ? 2 : 1; i > 0; i--) Caller(league, rng);
+            for (var i = (b.Agent == "firm" ? 2 : 1) + (c.Life?.Facts.Or("magnet", 0) == league.Season ? 1 : 0); i > 0; i--) Caller(league, rng); // (somebody has his name on a magnet)
+            FromAbroad(league);
+        }
+
+        /// <summary>There's always a team in Europe that would have him.</summary>
+        private static void FromAbroad(League league)
+        {
+            var me = Careers.Me(league);
+            league.Career!.Offers!.Add(new CareerOffer { TeamId = Elsewhere.Offer(league), Kind = "abroad", Salary = Elsewhere.Pays(me), Years = 1, Line = me.Pos == "D" ? "P1" : "L1", Pitch = "You would play very much. We have already made the poster." });
         }
 
         private static bool Caller(League league, Rng rng)
@@ -234,7 +266,7 @@ namespace HockeyGM.Season
             var (c, talks) = (league.Career!, Of(league).Talks!);
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-market:{Js.Text(league.Season)}:{Js.Text(talks.Day)}"));
             var said = new List<string>();
-            foreach (var o in c.Offers!.ToList())
+            foreach (var o in c.Offers!.Where(x => x.Kind is not ("abroad" or "tryout")).ToList()) // (they'll wait)
             {
                 var city = league.Teams[o.TeamId].City;
                 if (c.Offers!.Count > 1 && rng.Chance(0.08 + 0.02 * talks.Day))
@@ -257,7 +289,7 @@ namespace HockeyGM.Season
                 }
                 Priced(o);
             }
-            if (talks.Day is > 1 and < 8 && rng.Chance(0.3) && Caller(league, rng)) said.Add($"{league.Teams[c.Offers!.Last().TeamId].City} are in it now.");
+            if (talks.Day is > 1 and < 8 && c.Offers!.All(o => o.Kind != "tryout") && rng.Chance(0.3) && Caller(league, rng)) said.Add($"{league.Teams[c.Offers!.Last().TeamId].City} are in it now.");
             if (talks.Day == 6) said.Add("Most of the money is spent. From here it only goes down.");
             talks.Said = said.Count > 0 ? string.Join(" ", said) : "Nobody called today.";
         }
@@ -267,7 +299,11 @@ namespace HockeyGM.Season
             var (c, me, b) = (league.Career!, Careers.Me(league), Of(league));
             var talks = b.Talks!;
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"career-sheet:{Js.Text(league.Season)}:{Js.Text(talks.Day)}"));
-            talks.Said = talks.Filed == true ? "The hearing is on the calendar. Either side can still stop it." : "It's quiet. They know where to find you, and you know where to find them.";
+            talks.Said = talks.Filed == true ? "The hearing is on the calendar. Either side can still stop it." : ((int)talks.Day % 4) switch
+            {
+                1 => "It's quiet. They know where to find you, and you know where to find them.", 2 => "Somebody on the radio says you're asking for too much. He doesn't say how much it is.",
+                3 => "A week with nothing in it. You go for a run, and take the phone.", _ => "They've signed two others this week. You read both numbers twice.",
+            };
             if (c.Offers!.RemoveAll(o => o.Kind == "sheet") > 0) talks.Said = "The other team moved on. A sheet doesn't wait.";
             else if (talks.Sheet != true && talks.Filed != true && talks.Day is >= 2 and <= 8 && Ratings.Overall(me) >= 66 && rng.Chance(b.Agent == "firm" ? 0.35 : 0.2))
             {
@@ -473,6 +509,17 @@ namespace HockeyGM.Season
         private static void Sign(League league, CareerOffer o)
         {
             var (c, me) = (league.Career!, Careers.Me(league));
+            if (o.Kind == "abroad")
+            {
+                if (me.TeamId is { Length: > 0 } had) Careers.Tell(league, $"{league.Teams[had].City} let your rights go. It was one line, at the bottom of a page.");
+                Elsewhere.Free(league);
+                Of(league).Abroad = new CareerAbroad { Team = o.TeamId, Salary = o.Salary };
+                Careers.Tell(league, $"You signed for a year in Europe, at {Money(o.Salary)}.");
+                Clauses(league, null);
+                Over(league);
+                return;
+            }
+            if (o.Kind == "tryout" && c.Life != null) c.Life.Facts["tryout"] = league.Season;
             var team = league.Teams[o.TeamId];
             var deal = new ContractOffer { Salary = o.Salary, Years = o.Years, TwoWay = false };
             var terms = $"{Js.Text(o.Years)} year{(o.Years == 1 ? "" : "s")} at {Money(o.Salary)}";
@@ -524,9 +571,10 @@ namespace HockeyGM.Season
         internal static void Paid(League league)
         {
             var (c, me, b) = (league.Career!, Careers.Me(league), Of(league));
-            if (b.Paid == league.Season || me.Contract == null) return;
+            if (b.Paid == league.Season || me.Contract == null && b.Abroad == null) return;
             b.Paid = league.Season;
-            var pay = me.Contract.Salary;
+            var pay = b.Abroad?.Salary ?? me.Contract!.Salary;
+            b.Abroad = null;
             if (b.Bonus != null && Count(league, b.Bonus) >= b.Bonus.Need)
             {
                 pay += b.Bonus.Pays;

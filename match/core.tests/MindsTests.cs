@@ -100,6 +100,36 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void AGiveAndGoIsWorkedOutInTheEnd()
+        {
+            // He has just given it, and skates for the net: how near the nearest of them is. The first times nobody goes with him, and later somebody does.
+            double Room(int returned) => Night("give-and-go", new Vec2(4, 6), new Vec2(6, -1), 160, (m, me, _, t) =>
+            {
+                (me.Feats.Returned, me.Feats.ReturnFor, me.Feats.Mate) = (returned, 100, 1);
+                Assert.Equal(returned >= Sim.Match.WorkedOutAfter, m.WorkedOut(me));
+                return Nearest(m, me, 0);
+            }, with: false);
+            var (first, later) = (Room(0), Room(Sim.Match.WorkedOutAfter));
+            Assert.True(later < first, $"{first:0.0} -> {later:0.0}");
+
+            // And it counts when he gets it back from the one he gave it to.
+            var (m, me, _) = With("give-and-go");
+            var mate = m.Players.First(p => p.OnIce && !p.IsGoalie && p.Side == me.Side && p != me);
+            Give(m, mate);
+            (me.Feats.On, me.Feats.Mate, me.Feats.ReturnFor) = (true, mate.Index + 1, 300);
+            Place(mate, new Vec2(0, 0));
+            Place(me, new Vec2(5, 0), Math.PI);
+            var i = new TickInput();
+            i.SetIntent(mate.Index, default(SkaterIntent).WithAction(ActionKind.ForehandPass, new Vec2(1, 0)));
+            for (var t = 0; t < 120 && me.Feats.Returned == 0; t++)
+            {
+                m.Step(i);
+                i = new TickInput();
+            }
+            Assert.Equal((1, 0), (me.Feats.Returned, me.Feats.ReturnFor));
+        }
+
+        [Fact]
         public void HeLeavesItAndAManGoesWithHim()
         {
             var (m, me, him) = With("leave-it");
