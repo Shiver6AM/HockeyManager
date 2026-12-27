@@ -738,9 +738,72 @@ export interface CareerLife {
   facts: Record<string, number>;
   /** What he chose, the newest last. */
   choices: CareerChoice[];
-  /** What his evenings go to: 'rest', 'extra', 'video', 'mate', 'clock'; with whom, or on what. */
+  /** What his evenings go to: 'rest', 'extra', 'video', 'mate', 'clock', 'home'; with whom, or on what. */
   plan: string;
   planWho?: string;
+  /** His people, five at most, and what each of them wants. */
+  friends?: CareerFriend[];
+  /** What was lit years ago and hasn't gone off. */
+  fuses?: CareerFuse[];
+  /** What the room is deciding. */
+  vote?: CareerVote;
+  /** What somebody is teaching him, and what he has been taught. */
+  lesson?: CareerLesson;
+  taught?: CareerLesson[];
+  /** Who wears the C on his team, and what he wears himself. */
+  captain?: PlayerId;
+  letter?: 'A' | 'C';
+  /** The player drafted next to him: they're compared all their lives. */
+  beside?: PlayerId;
+}
+
+/** One of his people. */
+export interface CareerFriend {
+  id: PlayerId;
+  /** The season it began. */
+  since: number;
+  /** What he wants, how far that has got, and from which day it can go on. */
+  want: string;
+  step: number;
+  next: number;
+  /** How it came out. */
+  end?: 'well' | 'badly';
+}
+
+/** Something he did that comes back years later. */
+export interface CareerFuse {
+  id: string;
+  /** When it was lit, and the season it goes off. */
+  season: number;
+  day: number;
+  due: number;
+  who?: PlayerId;
+  /** What he did, as it's told when it comes back. */
+  text: string;
+}
+
+/** A thing the room votes on. */
+export interface CareerVote {
+  /** 'coach' or 'letter', and whom it's about. */
+  about: string;
+  who?: PlayerId;
+  /** 1 if he's for it, -1 if he's against. */
+  side: number;
+  /** Days until it's counted. */
+  days: number;
+  /** Which way each man leans, -100 to 100, and how he has been spoken to. */
+  lean: Record<PlayerId, number>;
+  talked: Record<PlayerId, string>;
+}
+
+/** A skill no point could buy. */
+export interface CareerLesson {
+  skill: string;
+  who: PlayerId;
+  name: string;
+  season: number;
+  /** Games until he has it. */
+  left: number;
 }
 
 /** Something he said he'd do, counted game by game. */
@@ -784,6 +847,12 @@ export interface CareerEffect {
 export interface CareerMoment {
   id: string;
   who: Record<string, string>;
+  /** The one he rang about it, what was said, and the answer that was meant. */
+  rang?: string;
+  said?: string;
+  advice?: number;
+  /** What it comes from, years ago. */
+  from?: string;
 }
 
 export interface CareerChoice {
@@ -794,6 +863,9 @@ export interface CareerChoice {
   /** What he said or did, and what came of it there and then. */
   answer: string;
   after: string;
+  /** Whom he rang first, and whether he did as they said. */
+  rang?: string;
+  took?: boolean;
 }
 
 export interface CareerGame {

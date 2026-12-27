@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -364,6 +364,8 @@ namespace HockeyGM.Game.Pro
                 case Page.Settings: DrawSettings(d); break;
                 case Page.Scene: DrawScene(d); break;
                 case Page.Life: DrawLife(d); break;
+                case Page.People: DrawPeople(d); break;
+                case Page.Vote: DrawVote(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

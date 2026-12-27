@@ -49,6 +49,15 @@ namespace HockeyGM.Season
         public List<(Player Man, double Regard)> People = new List<(Player, double)>();
         /// <summary>Everybody he could give an evening to.</summary>
         public List<Player> Room = new List<Player>();
+        /// <summary>His five, wherever they play now: what each wants, as far as he has said, and what he could teach.</summary>
+        public List<FriendTold> Friends = new List<FriendTold>();
+        /// <summary>The player drafted next to him, and what each of them has scored in all.</summary>
+        public Player? Beside;
+        public double BesideHas, IHave;
+        /// <summary>Who wears the C, and what the room is voting on: every man, which way he leans and what he'd listen to, if he knows him well enough to tell.</summary>
+        public Player? Captain;
+        public string? VoteOn;
+        public List<(Player Man, double? Leans, string? Works, string? Said)> Voters = new List<(Player, double?, string?, string?)>();
         /// <summary>His body, part by part: how worn it is (0 to 100), and what it'll take off him this summer.</summary>
         public List<(string Name, double Worn, double Takes, string From)> Body = new List<(string, double, double, string)>();
         public CareerBusiness Business = null!;
@@ -58,6 +67,15 @@ namespace HockeyGM.Season
         public bool CanFile, CanHoldOut;
         public List<OfferTold> Offers = new List<OfferTold>();
         public Dictionary<string, TeamInfo> Teams = new Dictionary<string, TeamInfo>();
+    }
+
+    /// <summary>One of his five, as he knows him.</summary>
+    public sealed class FriendTold
+    {
+        public Player Man = null!;
+        public double Regard;
+        public string Team = "", Wants = "";
+        public string? Teaches;
     }
 
     /// <summary>What he can know of an offer besides what's in it.</summary>
@@ -103,6 +121,21 @@ namespace HockeyGM.Season
                 page.Rival = life.Rival is { } r && league.Players.TryGet(r, out var rival) ? Him(rival) : null;
                 page.People = room.Where(p => Math.Abs(Life.Regard(life, p.Id)) >= 5).OrderByDescending(p => Math.Abs(Life.Regard(life, p.Id))).Take(5).OrderByDescending(p => Life.Regard(life, p.Id)).Select(p => (Him(p), Life.Regard(life, p.Id))).ToList();
                 page.Room = room.OrderByDescending(p => Life.Regard(life, p.Id)).ThenBy(p => p.LastName, StringComparer.Ordinal).Select(Him).ToList();
+                foreach (var f in life.Friends ?? new List<CareerFriend>())
+                    if (league.Players.TryGet(f.Id, out var man))
+                        page.Friends.Add(new FriendTold
+                        {
+                            Man = Him(man), Regard = Life.Regard(life, f.Id), Team = man.TeamId == null ? "No team" : league.Teams[man.TeamId].City, Wants = f.Step == 0 ? "" : People.Wants[f.Want] + (f.End == "well" ? ". He got it" : f.End == "badly" ? ". He didn't get it" : ""),
+                            Teaches = People.CanLearn(life) && life.Facts.Or("taught:" + f.Id, 0) == 0 ? People.Teaches(league, man)?.Name : null,
+                        });
+                if (life.Beside is { } b && league.Players.TryGet(b, out var beside)) (page.Beside, page.BesideHas, page.IHave) = (Him(beside), People.Points(league, b), People.Points(league, me.Id));
+                page.Captain = life.Captain != null && league.Players.TryGet(life.Captain, out var captain) ? Him(captain) : null;
+                if (life.Vote is { } vote)
+                {
+                    page.VoteOn = vote.About == "coach" ? $"Whether to go upstairs about {Life.Coach(team)}" : $"Whether {(vote.Who == me.Id ? "you" : league.Players[vote.Who!].LastName)} should have the C";
+                    page.Voters = vote.Lean.Keys().Where(league.Players.Has).Select(id => (Man: league.Players[id], Knows: Votes.Knows(life, id), Id: id)).OrderByDescending(x => Life.Regard(life, x.Id)).ThenBy(x => x.Id, StringComparer.Ordinal)
+                        .Select(x => (Him(x.Man), x.Knows ? vote.Lean[x.Id] : (double?)null, x.Knows ? Votes.Works(x.Man) : null, vote.Talked.Has(x.Id) ? vote.Talked[x.Id] : null)).ToList();
+                }
                 page.Scene = Scenes.Page(league);
                 if (page.Scene?.With is { } with) page.Scene.With = Him(with);
             }
@@ -212,6 +245,12 @@ namespace HockeyGM.Season
             if (league.Career == null) throw No("This league has no career in it");
             return Scenes.Answer(league, answer).Copy();
         });
+
+        /// <summary>One call before he answers: a friend's id, "father", "home" or "agent".</summary>
+        public Task RingFirst(string who) => Change(league => Scenes.Ring(league, who, () => Another(league)));
+
+        /// <summary>Talk to one of the men who'll vote: see <see cref="Votes.Ways"/>.</summary>
+        public Task TalkRound(string who, string way) => Change(league => Votes.Talk(league, who, way));
 
         /// <summary>What his evenings go to: see <see cref="Life.Plans"/>.</summary>
         public Task PlanEvenings(string plan, string? who = null) => Change(league =>

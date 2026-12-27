@@ -174,5 +174,16 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
 - **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
 
+**Pro career, stage 4, his people** (`core/Careers`; the parts on the ice come next):
+
+- **`People.cs`**: five men at most who are his, out of everybody he's been good to. Each wants one of eight things (`Wants`), told in two scenes weeks apart, and each could teach him one named skill
+  (`CareerLife.lesson`, `taught`): it costs games and no point, and three is the most he'll ever have. The player drafted beside him is compared with him for life.
+- **`Votes`** (same file): the room decides about its coach, and about who wears the C. Three days, four talks, and every man listens to one thing: the room, winning, or what he'd get. It goes by his real loyalty, ambition and greed.
+- **One phone call**: a scene marked `Big` lets him ring somebody first (`Scenes.Ring`). Every answer is really tried on a copy of the league, and whoever he rang names the best one for what they know about: home for what it'll take out of him,
+  the agent for the people who pay him, a friend for the room.
+- **Long fuses**: `Cast.Light("f-...")` in an answer, and the scene of the same name goes off years later, with what he did shown above it. Scenes he's been through come round less and less.
+- **`SceneBook.People.cs`** and **`SceneBook.Stories.cs`** have the scenes; `core.tests/PeopleTests.cs` plays every answer of every scene there is.
+- **Unity**: `Runtime/Career/CareerPeople.cs`, the people page, the vote, and the calls above a scene's answers.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

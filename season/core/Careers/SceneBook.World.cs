@@ -179,7 +179,7 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("{press}", "{foe} next. What do you make of him?")),
                 Answers = new[]
                 {
-                    A("\"He doesn't like being hit.\"", "It'll be on their wall", c => So("It's on their wall, in large type. He's been told, and so has everybody who looks after him.", () => c.Regard("press", 12), () => c.Rate("Checking", 4, 2, "You said it"), () => c.Rate("OffIQ", -2, 2, "They've read it"), () => c.Job("hits", 1, "You said it. Now hit him")), lean: ("hot", 14)),
+                    A("\"He doesn't like being hit.\"", "It'll be on their wall", c => So("It's on their wall, in large type. He's been told, and so has everybody who looks after him.", () => c.Light("f-press", 4, 9, "{press} had eleven readers and one question, and you said something true."), () => c.Regard("press", 12), () => c.Rate("Checking", 4, 2, "You said it"), () => c.Rate("OffIQ", -2, 2, "They've read it"), () => c.Job("hits", 1, "You said it. Now hit him")), lean: ("hot", 14)),
                     A("\"He's the best I've played against.\"", "", c => So("{foe} reads that too. He's a little slower to finish on you.", () => c.Rate("OffIQ", 2, 2, "He read it"), () => c.Room(-2), () => c.Trust(1)), lean: ("hot", -10)),
                     A("\"They're a good team. We've got to be ready.\"", "", c => So("Nobody writes it down.", () => c.Regard("press", -5), () => c.Trust(1), () => c.Nerve(2)), lean: ("open", -8)),
                 },
@@ -278,9 +278,9 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("Your father", "Saturday. I've got Tommy doing the ice. It's a direct flight. Are you playing Saturday?")),
                 Answers = new[]
                 {
-                    A("\"I'm playing.\" And then go and make it true", "You'll have to ask the coach", c => So("{coach} doesn't look up. \"Which seat's he in?\" You're on the board on Saturday.", () => c.Line(8, 3, "He's in the stands"), () => c.Trust(-2), () => c.Nerve(6), () => c.Regard("home", 20), () => c.Rate("OffIQ", 2, 2, "He's in the stands")), nerve: 10, lean: ("open", 8)),
-                    A("\"I don't know, Dad.\"", "", c => So("\"Well,\" he says. \"I'll come and see the building.\" He does. He likes the ice.", () => c.Regard("home", 12), () => c.Nerve(5)), lean: ("open", 10)),
-                    A("\"Come next month.\"", "", c => So("\"Sure,\" he says. The machine goes round. \"Tommy'll be disappointed.\"", () => c.Nerve(-6), () => c.Regard("home", -8), () => c.Learn(10, 6, "Next month, then")), lean: ("open", -10)),
+                    A("\"I'm playing.\" And then go and make it true", "You'll have to ask the coach", c => So("{coach} doesn't look up. \"Which seat's he in?\" You're on the board on Saturday.", () => c.Line(8, 3, "He's in the stands"), () => c.Trust(-2), () => c.Nerve(6), () => c.Regard("family", 20), () => c.Rate("OffIQ", 2, 2, "He's in the stands")), nerve: 10, lean: ("open", 8)),
+                    A("\"I don't know, Dad.\"", "", c => So("\"Well,\" he says. \"I'll come and see the building.\" He does. He likes the ice.", () => c.Regard("family", 12), () => c.Nerve(5)), lean: ("open", 10)),
+                    A("\"Come next month.\"", "", c => So("\"Sure,\" he says. The machine goes round. \"Tommy'll be disappointed.\"", () => c.Nerve(-6), () => c.Regard("family", -8), () => c.Learn(10, 6, "Next month, then")), lean: ("open", -10)),
                 },
             };
             yield return new Scene
@@ -290,8 +290,8 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("Your sister", "There's a place that does dumplings and it shuts at nine. There's probably some hockey thing you have to do.")),
                 Answers = new[]
                 {
-                    A("Dumplings", "There's an optional skate. Everybody knows what optional means", c => So("You laugh until something comes out of your nose. It's the first time in a month you've not known the time.", () => c.Nerve(20), () => c.Trust(-2), () => c.Regard("home", 12)), lean: ("team", -8)),
-                    A("The hockey thing", "", c => So("Six of you turn up. {coach} counts.", () => c.Trust(4), () => c.Learn(10, 5, "The optional skate"), () => c.Nerve(-4), () => c.Regard("home", -8)), lean: ("team", 8)),
+                    A("Dumplings", "There's an optional skate. Everybody knows what optional means", c => So("You laugh until something comes out of your nose. It's the first time in a month you've not known the time.", () => c.Nerve(20), () => c.Trust(-2), () => c.Regard("family", 12)), lean: ("team", -8)),
+                    A("The hockey thing", "", c => So("Six of you turn up. {coach} counts.", () => c.Trust(4), () => c.Learn(10, 5, "The optional skate"), () => c.Nerve(-4), () => c.Regard("family", -8)), lean: ("team", 8)),
                 },
             };
             yield return new Scene
@@ -313,8 +313,8 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("Your first coach", "I've got forty kids and no ice. The town's shutting the old barn. If you came and stood there with your face, they might not.")),
                 Answers = new[]
                 {
-                    A("Go, on your day off", "Six hours in a car", c => So("You stand there with your face. A councilman asks for a picture. They keep the barn until spring, and spring's a long way off.", () => c.Nerve(14), () => c.Rate("Skating", -2, 2, "Six hours in a car"), () => c.Regard("press", 10), () => c.Regard("home", 15), () => c.Fact("barn", 1)), lean: ("team", 10)),
-                    A("Send a cheque", "It isn't what he asked for", c => So("He says thank you, and he means it, and he'd wanted your face.", () => c.Regard("home", 3), () => c.Learn(10, 4, "A day to yourself"))),
+                    A("Go, on your day off", "Six hours in a car", c => So("You stand there with your face. A councilman asks for a picture. They keep the barn until spring, and spring's a long way off.", () => c.Nerve(14), () => c.Rate("Skating", -2, 2, "Six hours in a car"), () => c.Regard("press", 10), () => c.Regard("family", 15), () => c.Fact("barn", 1)), lean: ("team", 10)),
+                    A("Send a cheque", "It isn't what he asked for", c => So("He says thank you, and he means it, and he'd wanted your face.", () => c.Regard("family", 3), () => c.Learn(10, 4, "A day to yourself"))),
                     A("\"I can't. Not now.\"", "", c => So("\"No, no,\" he shouts. \"You play hockey!\" They shut it in a month.", () => c.Nerve(-9), () => c.Trust(2), () => c.Fact("barn", -1)), lean: ("team", -8)),
                 },
             };

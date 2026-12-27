@@ -151,11 +151,13 @@ namespace HockeyGM.Season
                 if (SkillWeb.Find(id) is { } n) Has(n);
             foreach (var (m, _) in Worn(c))
                 if (m.Id == "stick" && m.Skill != null) Has(SkillWeb.Find(m.Skill)!);
+            foreach (var t in c.Life?.Taught ?? new List<CareerLesson>())
+                if (SkillWeb.Find(t.Skill) is { } n) Has(n);
             return skills;
         }
 
-        /// <summary>He has this one: taken, or a friend's.</summary>
-        internal static bool Lent(Career c, string name) => c.Marks != null && Worn(c).Any(x => x.Mark.Id == "stick" && x.Mark.Skill != null && SkillWeb.Find(x.Mark.Skill)?.Name == name);
+        /// <summary>He has this one: taught, or a friend's.</summary>
+        internal static bool Lent(Career c, string name) => People.Taught(c, name) || c.Marks != null && Worn(c).Any(x => x.Mark.Id == "stick" && x.Mark.Skill != null && SkillWeb.Find(x.Mark.Skill)?.Name == name);
 
         // ---- Coming by them ----
 

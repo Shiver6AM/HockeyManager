@@ -44,7 +44,7 @@ public sealed class LifeTests : IDisposable
     {
         var l = p.Career.Life!;
         return string.Join("|", p.Career.Trust, l.Nerve, string.Join(",", l.People.Keys().Select(k => k + l.People[k])), l.Promises.Count, string.Join(",", l.Promises.Select(x => x.Text)),
-            string.Join(",", l.Effects.Select(e => e.Kind + e.Who + e.Key + e.By + e.Games)), string.Join(",", l.Clocks.Select(c => c.Id + c.At)), p.Me.Injury?.DaysLeft, p.Me.Skater!.Skating, p.Me.Skater.Checking, p.Me.TeamId, p.Me.Contract?.Salary, p.Career.Business?.Agent, p.Career.Business?.Saved, p.Scene?.Id);
+            l.Vote?.About, l.Captain, l.Lesson?.Skill, l.Fuses?.Count, string.Join(",", (l.Friends ?? new()).Select(f => f.Id + f.Step + f.End)), l.Facts.Or("home", 0), p.Career.Business?.Saved, string.Join(",", l.Effects.Select(e => e.Kind + e.Who + e.Key + e.By + e.Games)), string.Join(",", l.Clocks.Select(c => c.Id + c.At)), p.Me.Injury?.DaysLeft, p.Me.Skater!.Skating, p.Me.Skater.Checking, p.Me.TeamId, p.Me.Contract?.Salary, p.Career.Business?.Agent, p.Career.Business?.Saved, p.Scene?.Id);
     }
 
     private async Task<Lived> Live(int seed, string how, int seasons)
@@ -68,6 +68,14 @@ public sealed class LifeTests : IDisposable
                 var can = Enumerable.Range(0, s.Answers.Count).Where(k => s.Answers[k].Text != "" && !s.Answers[k].Cannot).ToList();
                 Assert.True(can.Count > 0, s.Id + " leaves nothing to say");
                 var k = how == "first" ? can[0] : how == "last" ? can[^1] : rng.Pick(can);
+                if (s.Calls.Count > 0 && rng.Chance(0.7))
+                {
+                    await league.RingFirst(rng.Pick(s.Calls).Id);
+                    var rung = (await league.MyCareer()).Scene!;
+                    Assert.Contains(rung.Advice!.Value, can);
+                    Assert.False(string.IsNullOrWhiteSpace(rung.Said));
+                    if (how == "any") k = rung.Advice.Value;
+                }
                 var x = await league.AnswerScene(k);
                 Assert.False(string.IsNullOrWhiteSpace(x.After) || x.After.Contains('{'), s.Id);
                 lived.Choices.Add(x);
@@ -103,9 +111,11 @@ public sealed class LifeTests : IDisposable
             else
             {
                 // (He looks after himself as anybody would.)
-                var plan = p.Career.Life.Nerve < 35 ? "rest" : rng.Pick(new[] { "extra", "video", "mate", "rest" });
+                if (p.Voters.Count > 0)
+                    foreach (var v in p.Voters.Where(v => v.Works != null && v.Said == null).Take(2)) if (p.Career.Life.Vote!.Talked.Keys().Count() < 3) await league.TalkRound(v.Man.Id, v.Works!);
+                var plan = p.Career.Life.Nerve < 35 || p.Me.TeamId != p.Team.Id ? "rest" : rng.Pick(new[] { "extra", "video", "mate", "rest" });
                 await league.PlanEvenings(plan, plan == "mate" ? p.Room[0].Id : null);
-                await league.CareerOn(10);
+                await league.CareerOn(p.Voters.Count > 0 ? 1 : 10);
             }
         }
         throw new InvalidOperationException($"Career {seed} went nowhere");

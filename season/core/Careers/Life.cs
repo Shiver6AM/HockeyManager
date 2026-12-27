@@ -30,6 +30,7 @@ namespace HockeyGM.Season
             ("video", "Do their homework", "An evening with one opponent's video. You read the first game after it better."),
             ("mate", "Give it to somebody", "He'll think more of you. Close enough, and you play better together."),
             ("clock", "Deal with it", "Work on one thing that's coming, and it goes back."),
+            ("home", "Stay in", "Somebody at home doesn't care how you played. It's the only rest that works when nothing goes in."),
         };
 
         /// <summary>His life, begun if the career is older than this part of the game.</summary>
@@ -117,6 +118,7 @@ namespace HockeyGM.Season
             if (!Plans.Any(p => p.Id == plan)) throw new InvalidOperationException("There's no such evening");
             if (plan == "mate" && (who == null || Careers.MyTeam(league)?.Roster.Contains(who) != true || who == league.Career!.PlayerId)) throw new InvalidOperationException("Choose a teammate");
             if (plan == "clock" && !life.Clocks.Any(c => c.Id == who)) throw new InvalidOperationException("Choose what to deal with");
+            if (plan == "home" && life.Facts.Or("home", 0) <= 0) throw new InvalidOperationException("There's nobody at home");
             (life.Plan, life.PlanWho) = (plan, plan is "mate" or "clock" ? who : null);
         }
 
@@ -133,16 +135,18 @@ namespace HockeyGM.Season
                     Nerve(league, -2);
                     Trust(c, 0.6);
                     break;
+                case "home":
+                    Nerve(league, 10 + Math.Min(8, life.Facts.Or("dry", 0)));
+                    Regard(life, "home", 7);
+                    break;
                 case "video":
                     foreach (var k in new[] { "OffIQ", "DefIQ" }) Effect(league, "rating", 3, 1, "You did their homework", key: k);
                     break;
                 case "mate":
                     if (life.PlanWho is { } who && Careers.MyTeam(league)?.Roster.Contains(who) == true)
                     {
-                        var was = Regard(life, who);
                         Regard(life, who, 9);
                         Nerve(league, 3);
-                        if (was < Close && Regard(life, who) >= Close) Careers.Tell(league, $"{league.Players[who].LastName} has your back now.");
                     }
                     else (life.Plan, life.PlanWho) = ("extra", null);
                     break;
@@ -172,11 +176,13 @@ namespace HockeyGM.Season
             life.Clocks.RemoveAll(x => x.Who != null && !team.Roster.Contains(x.Who));
             life.Effects.RemoveAll(x => x.Who != null && !team.Roster.Contains(x.Who));
             FindRival(league, team);
+            People.AfterDay(league, team);
             if (game != null)
             {
                 AfterGame(league, team, game);
                 if (c.Games.Count > 0) Ticking(league, team, game);
                 Marks.AfterGame(league, game);
+                People.AfterGame(league, game);
             }
             if ((int)life.Day % Week == 0) Evening(league);
             if (life.Scene == null) life.Scene = Scenes.Next(league);
@@ -307,6 +313,20 @@ namespace HockeyGM.Season
             life.Facts["traded"] = 1;
         }
 
+        /// <summary>A friend goes to the best team that'll have him, for somebody as good.</summary>
+        internal static void Away(League league, Team team, Player man)
+        {
+            if (Trades.WindowClosed(league) != null || man.TeamId != team.Id) return;
+            var (his, pay) = (Ratings.Overall(man), man.Contract?.Salary ?? 0);
+            var best = Standings.Of(league).Where(r => r.TeamId != team.Id).OrderByDescending(r => r.Pts).Take(4).Select(r => league.Teams[r.TeamId]).ToList();
+            var found = best.SelectMany(t => Farm.NhlRoster(league, t).Where(p => Ratings.Group(p) == Ratings.Group(man) && p.Injury == null && p.Contract != null).Select(p => (Team: t, Player: p)))
+                .OrderBy(x => Math.Abs(Ratings.Overall(x.Player) - his) * 2 + Math.Abs(x.Player.Contract!.Salary - pay) / 1e6).ThenBy(x => x.Player.Id, StringComparer.Ordinal).First();
+            Trades.Execute(league, team.Id, found.Team.Id, new List<TradeAsset> { Trades.PlayerAsset(man.Id) }, new List<TradeAsset> { Trades.PlayerAsset(found.Player.Id) });
+            Farm.Balance(league, team);
+            Farm.Balance(league, found.Team);
+            Careers.Tell(league, $"{man.LastName} was traded to {found.Team.City} for {found.Player.LastName}.");
+        }
+
         /// <summary>He's with somebody else now: what was between him and the old place is over.</summary>
         internal static void NewTeam(League league, string from)
         {
@@ -319,6 +339,7 @@ namespace HockeyGM.Season
             life.Effects.RemoveAll(e => e.Kind is "line" or "job" or "mate");
             life.Rival = null;
             life.People["gm"] = 0;
+            People.NewTeam(league);
         }
 
         /// <summary>A new season: what was a year ago is forgotten, most of it.</summary>
@@ -326,6 +347,7 @@ namespace HockeyGM.Season
         {
             var life = Of(league);
             Marks.NewSeason(league);
+            People.NewSeason(league);
             life.Promises.Clear();
             life.Effects.Clear();
             life.Clocks.RemoveAll(x => x.Id != "hip");

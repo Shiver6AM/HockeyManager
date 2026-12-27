@@ -200,6 +200,41 @@ namespace HockeyGM.Game.Tests
 
         private bool Busy => ((System.Collections.ICollection)typeof(CareerView).GetField("_doing", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career)).Count > 0 || (bool)typeof(CareerView).GetField("_busy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) || Career.Data == null || typeof(CareerView).GetField("_asking", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career) != null || (bool)typeof(CareerView).GetField("_stale", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(Career);
 
+        /// <summary>He rings somebody before he answers, sees which answer was meant, and can talk to the men who'll vote.</summary>
+        [UnityTest]
+        public IEnumerator HeRingsSomebodyAndTalksTheRoomRound()
+        {
+            yield return Begun();
+            for (var i = 0; i < 12 && Career.Data.Career.Stage == "camp"; i++)
+            {
+                var day = Career.League.CareerOn();
+                yield return Until(() => day.IsCompleted, "a camp day");
+            }
+            var doc = (League)typeof(LocalLeague).GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).First(f => f.FieldType == typeof(League)).GetValue(Career.League);
+            var star = doc.Teams[doc.Career!.TeamId].Roster.First(id => id != doc.Career.PlayerId);
+            Life.Of(doc).People[star] = 40;
+            Life.Of(doc).Nerve = 90;
+            var who = new JsMap<string>();
+            who["star"] = star;
+            Life.Of(doc).Scene = new CareerMoment { Id = "vote-coach", Who = who };
+            typeof(CareerView).GetMethod("Home", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Career, null);
+            yield return Until(() => !Busy && Find("ring father") != null, "somebody to ring");
+            Press("ring father");
+            yield return Until(() => !Busy && Career.Data.Scene?.Said != null, "what he says");
+            Assert.That(_ui.Root.Query<Label>().ToList().Count(l => l.text == "What your father would do"), Is.EqualTo(1));
+            Press("answer 0");
+            yield return Until(() => !Busy && Find("on") != null, "what came of it");
+            Press("on");
+            yield return Until(() => Find("vote") != null, "the vote, at home");
+            Press("vote");
+            Press("room " + star);
+            yield return Until(() => !Busy && Career.Data.Career.Life!.Vote!.Talked.Has(star), "him listening");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Vote));
+            _ui.Screens.Escape();
+            Press("people");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.People));
+        }
+
         /// <summary>A season goes by, he asks for more and signs again (which takes two presses), and he's in the list to come back to.</summary>
         [UnityTest]
         public IEnumerator ASeasonGoesByAndHeSigns()

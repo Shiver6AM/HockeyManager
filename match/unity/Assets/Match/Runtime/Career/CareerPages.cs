@@ -48,6 +48,7 @@ namespace HockeyGM.Game.Pro
             var c = Sheet(2);
             Who(_head, d);
             Next(c[0], d);
+            Voting(c[0], d);
             Owed(c[0], d);
             Coach(c[0], d);
             Line(c[0], d);

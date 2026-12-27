@@ -106,6 +106,25 @@
 .scene-nerve { margin-top: 14px; flex-shrink: 0; }
 .gm .home .scene-on { width: 320px; margin-top: 12px; }
 
+.gm .scene-from { font-size: 24px; color: #F0DC64; white-space: normal; margin: 0 0 14px 0; padding: 0 0 0 14px; border-left-width: 3px; border-left-color: #F0DC64; }
+.gm .scene-terms.advice { color: #F0DC64; }
+.ringing { align-items: center; flex-shrink: 0; margin: 8px 0 4px 0; }
+.gm .ringing-head { font-size: 24px; color: #A2AAB5; margin: 0 14px 6px 4px; }
+.gm .ringing .view { background-color: #2C3239; }
+.gm .ringing .view:hover, .gm .ringing .view:focus { background-color: #56606D; color: #FFFFFF; }
+
+/* His people, and the room when it votes */
+.friend { margin: 0 0 12px 0; padding: 12px 14px; border-radius: 6px; background-color: #2C3239; flex-shrink: 0; }
+.gm .friend-name { font-size: 26px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.voter { flex-direction: row; align-items: center; min-height: 50px; border-bottom-width: 1px; border-bottom-color: #2C3239; flex-shrink: 0; }
+.gm .voter .line-name { width: 190px; flex-grow: 0; }
+.gm .voter-leans { width: 210px; font-size: 24px; }
+.gm .voter-leans.unknown { color: #6E7782; }
+.voter-acts { flex-direction: row; align-items: center; margin-left: auto; }
+.gm .voter-acts .view { font-size: 22px; height: 38px; margin: 0 0 0 6px; background-color: #2C3239; }
+.gm .voter-acts .view.on { background-color: #56606D; color: #FFFFFF; }
+.gm .voter-acts .view:hover, .gm .voter-acts .view:focus { background-color: #F0DC64; color: #14171B; }
+
 /* Off the ice */
 .gm .evening { padding: 8px 16px 10px 13px; margin-bottom: 6px; }
 .gm .evening .scene-answer-text { font-size: 25px; }
