@@ -31,6 +31,8 @@ interface Room {
   touched: number;
   /** The league's game it is. Only the managers whose game it is are told: the result comes from their computers. */
   league?: { leagueId: string; gameId: number; name: string };
+  /** The code of a Unity Relay place the host can be reached by, for two who can't reach each other directly. */
+  relay?: string;
 }
 
 /** No letters or digits that look alike. */
@@ -48,7 +50,7 @@ export class Rooms {
   constructor(private readonly now: () => number = Date.now) {}
 
   /** The host opens one: seat 0 is his. Opening another closes the one before. */
-  open(userId: string, name: string, version: string, seats: SeatWanted[], addresses: string[], league?: Room['league']) {
+  open(userId: string, name: string, version: string, seats: SeatWanted[], addresses: string[], league?: Room['league'], relay?: string) {
     this.sweep();
     for (const r of this.rooms.values()) if (r.seats[0].userId === userId) this.rooms.delete(r.id);
     if (this.rooms.size >= MOST) throw new RoomError('Too many games are being set up right now. Try again in a few minutes.');
@@ -56,7 +58,7 @@ export class Rooms {
     do id = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     while (this.rooms.has(id));
     const now = this.now();
-    const room: Room = { id, version, touched: now, league, seats: seats.map((s) => ({ ...s, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 })) };
+    const room: Room = { id, version, touched: now, league, relay, seats: seats.map((s) => ({ ...s, code: randomBytes(8).toString('hex'), addresses: [], seen: 0 })) };
     Object.assign(room.seats[0], { userId, name, addresses, seen: now });
     this.rooms.set(id, room);
     return this.look(userId, id);
@@ -116,6 +118,7 @@ export class Rooms {
     return {
       room: room.id,
       seat: me,
+      relay: room.relay ?? null,
       league: room.league && (me === 0 || mine.kept?.id === userId) ? room.league : null,
       seats: room.seats.map((s, i) => ({
         side: s.side,

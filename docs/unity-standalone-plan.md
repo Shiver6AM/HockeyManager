@@ -118,7 +118,8 @@ Dropped by the owner on 2026-12-26: several people play online only. Kept here i
 
 ### S13: online for two
 
-- **A player's computer runs the game** (host-authoritative), decided by the owner on 2026-12-25: no paid server and no paid relay. The others send it their controls
+- **A player's computer runs the game** (host-authoritative), decided by the owner on 2026-12-25: no paid server and no paid relay. (Since 2026-12-27 Unity Relay's free allowance introduces
+  the players without the website or an account, and carries the game when their routers won't: see `match/README.md`.) The others send it their controls
   and are sent the state of the ice. The core's results only have to repeat on the same build, so the computers don't have to agree to the last digit.
 - **They connect directly.** The league site, which is already running, only introduces them: who's playing, and at what address. Where a home router won't allow it,
   the game tries the other player as the host, and then says plainly what to change. What works on real home routers is part of the trial below.
@@ -151,7 +152,7 @@ Dropped by the owner on 2026-12-26: several people play online only. Kept here i
 - **Rebuilding 28 pages is most of the work**, more than the engine. S5 exists so that tables, filters and player cards are built once.
 - **Speed in a browser.** The website keeps its own pages for friends' leagues. The full Unity game is for the desktop; nothing here puts the management screens in the web build.
 - **Lag can spoil the 3D game online.** Stick and puck control need quick answers. S13 starts with a trial for that reason, and S12 is worth having without it.
-- **Some home routers will stop a direct connection**, and without a paid relay there's no sure way round it. S13's trial finds out how often that is among the people who'll play.
+- **Some home routers will stop a direct connection.** Unity Relay carries the game then, within its free allowance.
 - **The host could cheat**, and has no lag himself, since his computer runs the game. That's accepted among friends, and it's one reason there's no play against strangers.
 - **A solo save can be edited by its owner.** That's fine for solo play, and it's why solo leagues can't be moved into a friends' league.
 

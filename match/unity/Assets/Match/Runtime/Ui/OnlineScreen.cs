@@ -5,13 +5,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using HockeyGM.Match;
 using HockeyGM.Match.Contract;
+using HockeyGM.Match.Online;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// Playing friends on their own computers, or with them, up to five a side: open a room and tell them its six letters, or type theirs. Everybody
+    /// Playing friends on their own computers, or with them, up to five a side: open a room and tell them its code, or type theirs. Nobody needs an account. Everybody
     /// takes a place, and the host drops the puck. The computer plays in the places nobody has taken.
     /// </summary>
     public sealed class OnlineScreen : WebsitePage
@@ -52,26 +53,18 @@ namespace HockeyGM.Game
                 return;
             }
             Foot.Press("Back", _back);
-            if (!Account.SignedIn)
-            {
-                Body.Text("Play against friends, or with them, each on your own computer. One of your computers runs the game, and the website only introduces them.", "wrap");
-                Body.Text("Each of you needs an account there. The website's first page has a code for you, under your leagues.", "dim wrap");
-                SignIn(() =>
-                {
-                    Draw();
-                    Say("");
-                    return Task.CompletedTask;
-                });
-                return;
-            }
-            var code = Field("Friend's code", "room", "", 7);
-            void Join() => Busy("Looking for the game...", async () => Enter(await OnlineRoom.Join(Account, code.value)));
+            var name = Field("Your name", "name", Known(Account), 20);
+            name.RegisterValueChangedCallback(e => Prefs.Name = e.newValue.Trim());
+            // (A code that has just been copied from a friend's message is the one he's here to type.)
+            var copied = RelayDesk.Tidy(GUIUtility.systemCopyBuffer is { Length: < 20 } c ? c : "");
+            var code = Field("Friend's code", "room", RelayDesk.Could(copied) ? copied : "", 14);
+            void Join() => Busy("Looking for the game...", async () => Enter(await OnlineRoom.Join(Account, code.value, name.value)));
             code.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) Join();
             }, TrickleDown.TrickleDown);
             code.parent.Press("Join", Join, "button").name = "Join";
-            Body.Text("Or host one: your computer runs the game.", "online-or");
+            Body.Text("Or host one: your computer runs the game, and your friends type the code you get.", "online-or");
             _teams(Body);
             Body.Pick("People on your team", new[] { "1", "2", "3", "4", "5" }, Prefs.Mates - 1, i => Many(() => Prefs.Mates = i + 1));
             Body.Pick("On the other team", new[] { "0", "1", "2", "3", "4", "5" }, Prefs.Rivals, i => Many(() => Prefs.Rivals = i));
@@ -83,6 +76,9 @@ namespace HockeyGM.Game
             _opens = Foot.Press("Open a room", () => Busy("Opening a room...", async () => Enter(await OnlineRoom.Open(Account, _setup()))), "button main first");
             _opens.SetEnabled(Prefs.Mates + Prefs.Rivals > 1);
         }
+
+        /// <summary>What he's called: as he has said, or as the website knows him.</summary>
+        public static string Known(LeagueAccount account) => Prefs.Name != "" ? Prefs.Name : account.Name;
 
         private Button? _opens;
 
@@ -168,8 +164,8 @@ namespace HockeyGM.Game
                 if (ready && !was) _drop.Focus();
             }
             if (room.Stuck)
-                Say(room.Hosting ? $"The two computers can't reach each other. Let your friend host instead, or open UDP port {room.Port} to this computer on your router."
-                    : "The two computers can't reach each other. Try hosting it yourself instead, and have your friend join.", true);
+                Say(room.Hosting ? "The two computers can't reach each other, not even by the relay. Check that no firewall stops the game, or let your friend host."
+                    : "The two computers can't reach each other, not even by the relay. Check that no firewall stops the game, or host it yourself.", true);
             else if (!room.Hosting && room.Match.Here(room.Me)) Say("The host drops the puck.");
             else Say("");
         }

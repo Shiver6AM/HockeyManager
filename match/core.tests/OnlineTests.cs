@@ -56,7 +56,7 @@ namespace HockeyGM.Match.Tests
         private static Vec2 Goal(Sim.Match m, Side side) => new Vec2(26 * m.AttackSign(side), 0);
 
         /// <summary>Somebody with a controller, going by what's on his own screen.</summary>
-        private static Pad Hands(OnlineGame g, int person, Rng rng)
+        internal static Pad Hands(OnlineGame g, int person, Rng rng)
         {
             var m = g.Match;
             var who = g.People[person].Controlled;

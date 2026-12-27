@@ -603,7 +603,8 @@ namespace HockeyGM.Game
         {
             _league = league;
             Season = new LeagueView(league, Exit, SettingsOf) { PlayGame = PlayOwn, WatchGame = Watch };
-            if (_account.SignedIn && Site.Here == null) (Season.PlayTogether, Season.JoinRoom) = (PlayTogether, room => Lobby(() => OnlineRoom.Join(_account, room)));
+            // (A league of your own needs nothing but the internet for it. A friends' one is on the website anyway.)
+            if (Site.Here == null && (league is LocalLeague || _account.SignedIn)) (Season.PlayTogether, Season.JoinRoom) = (PlayTogether, room => Lobby(() => OnlineRoom.Join(_account, room)));
             if (league is LocalLeague) (Season.CopySave, Season.DeleteSave) = (CopyLeague, DeleteLeague);
             if (league is LocalLeague) Season.DesignTeam = (team, skater, goalie) =>
             {
@@ -756,7 +757,7 @@ namespace HockeyGM.Game
             var solo = league is LocalLeague;
             if (solo)
             {
-                people[0].Name = _account.Name;
+                people[0].Name = OnlineScreen.Known(_account);
                 setup.People = people;
                 _app.TuneUp(setup.Rules.Sliders);
             }
@@ -942,7 +943,7 @@ namespace HockeyGM.Game
             var setup = _teams.Exhibition(home ? mine : theirs, home ? theirs : mine);
             var (here, there) = home ? ("home", "away") : ("away", "home");
             setup.ControlledSide = null;
-            setup.People = OnlineScreen.People(here, there, _account.Name, Prefs.Mates, Prefs.Rivals, Prefs.Place);
+            setup.People = OnlineScreen.People(here, there, OnlineScreen.Known(_account), Prefs.Mates, Prefs.Rivals, Prefs.Place);
             setup.Difficulty = Prefs.Level;
             _app.TuneUp(setup.Rules.Sliders);
             setup.Rules.PeriodSeconds = Prefs.Minutes * 60;
