@@ -35,6 +35,8 @@ namespace HockeyGM.Season
         public const string PlayerId = "you";
         /// <summary>A camp that leaves the coach thinking less of him than this ends in the general manager's office; more than that, and he's on the team.</summary>
         private const double LastCut = 29, MadeIt = 33;
+        /// <summary>An old man on a tryout has to be better than all right.</summary>
+        private const double TryoutBar = 38;
         public const int CampGames = 3, StartPoints = 4, BackEach = 3;
         private const double FirstLevel = 3000, EachLevel = 120, StoriesKept = 200, GamesKept = 100;
 
@@ -402,7 +404,7 @@ namespace HockeyGM.Season
         public static bool Waits(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
+            if (c.Ended != null || c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
             if (league.Phase == "offseason") return league.Offseason == null;
             if (c.Away != null) return Elsewhere.Due(league) != null && Elsewhere.Dresses(league);
             return Today(league) is { } g && Dresses(league) && PlayedGames.Kept(league, g.Id)?.Result.Played == null;
@@ -540,6 +542,7 @@ namespace HockeyGM.Season
                 Life.NewSeason(league);
                 // (After a year of junior it's camp again.)
                 if (c.Spells?.Find(s => s.Kind is "junior" or "europe" && s.Season == league.Season - 1) is { } was) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, was.Kind == "junior" ? Math.Max(c.Trust, 50) : c.Trust);
+                if (Life.Of(league).Facts.Or("tryout", 0) == league.Season - 1) (c.Stage, c.CampGames, c.Trust, Life.Of(league).Facts["tryout"]) = ("camp", 0, 38, league.Season);
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
                 if (me.TeamId is not { Length: > 0 } && c.Business?.Abroad != null)
                 {
@@ -556,7 +559,9 @@ namespace HockeyGM.Season
             }
             if (league.Offseason == null) return;
             Elsewhere.FromEurope(league);
+            if (c.Ended != null) return;
             Talks.Paid(league);
+            if (Ending.Summer(league)) return;
             Body.Summer(league);
             Talks.Step(league);
         }
@@ -614,6 +619,11 @@ namespace HockeyGM.Season
             if (c.Way == "top" && Ratings.Age(me, league.Season) <= 19 && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
             {
                 Life.Of(league).Scene = new CareerMoment { Id = "go-back", Who = new JsMap<string>() };
+                return;
+            }
+            if (Life.Of(league).Facts.Or("tryout", 0) == league.Season && c.Trust < TryoutBar)
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "tryout-cut", Who = new JsMap<string>() };
                 return;
             }
             // (In between it's him or the other man, and it could go either way.)

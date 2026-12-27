@@ -660,6 +660,49 @@ export interface Career {
   /** Where he plays while it isn't in the big league, and what he has done there before, the newest last. */
   away?: CareerAway;
   spells?: CareerSpell[];
+  /** The season he has said is his last. */
+  last?: number;
+  /** When he became another kind of player, and what he was before. */
+  changed?: CareerChange[];
+  /** He has stopped. */
+  ended?: CareerEnd;
+}
+
+/** How it ended, and what's left of it. */
+export interface CareerEnd {
+  season: number;
+  day: number;
+  /** 'chosen', 'head' (the doctor wouldn't sign), or 'cut' (nobody had room for him). */
+  how: string;
+  age: number;
+  /** Where he played last. */
+  teamId: TeamId;
+  seasons: number;
+  gp: number;
+  g: number;
+  a: number;
+  cups: number;
+  /** The Hall of Fame. */
+  hall?: boolean;
+  /** The team that put his number in the rafters. */
+  raised?: TeamId;
+  /** What became of everybody. */
+  fates: CareerFate[];
+}
+
+/** What became of somebody he knew. */
+export interface CareerFate {
+  id?: PlayerId;
+  name: string;
+  was: string;
+  text: string;
+}
+
+/** The summer he became another kind of player, and what he was until then. */
+export interface CareerChange {
+  season: number;
+  pos: Position;
+  archetype: string;
 }
 
 /** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
@@ -845,6 +888,17 @@ export interface CareerLife {
   letter?: 'A' | 'C';
   /** The player drafted next to him: they're compared all their lives. */
   beside?: PlayerId;
+  /** Everybody who meant something, for good or bad: they're asked after at the end. */
+  known?: CareerKnown[];
+}
+
+/** Somebody he'll want to know about when it's over. */
+export interface CareerKnown {
+  id: PlayerId;
+  name: string;
+  /** 'friend', 'beside', 'kid', 'vet', 'secret' or 'hurt'. */
+  as: string;
+  season: number;
 }
 
 /** One of his people. */

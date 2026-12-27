@@ -78,6 +78,11 @@ namespace HockeyGM.Season
         public Player? Behind;
         /// <summary>What's waiting for an answer, when <see cref="Next"/> is "scene".</summary>
         public ScenePage? Scene;
+        /// <summary>He could say that this season is his last, stop now, or become another kind of player: at what positions, and which.</summary>
+        public bool CanTell, CanStop;
+        public string[] Positions = Array.Empty<string>(), Types = Array.Empty<string>();
+        /// <summary>It's over, and these are the teams it was spent with, the longest first: games, goals and assists.</summary>
+        public List<(TeamInfo Team, double From, double To, double Gp, double G, double A)> Spent = new List<(TeamInfo, double, double, double, double, double)>();
         /// <summary>The man for his job, and those he's closest to and furthest from, with what they think of him.</summary>
         public Player? Rival;
         public List<(Player Man, double Regard)> People = new List<(Player, double)>();
@@ -251,6 +256,16 @@ namespace HockeyGM.Season
                 foreach (var o in c.Offers ?? new List<CareerOffer>())
                     page.Offers.Add(new OfferTold { UpTo = Talks.Agent(c).Id == "friend" ? Talks.Limit(o) : null, Patience = o.Patience ?? 0, Friend = o.Friend != null && league.Players.TryGet(o.Friend, out var friend) ? Him(friend) : null });
             }
+            (page.CanTell, page.CanStop) = (Ending.CanTell(league), Ending.CanStop(league));
+            if (Becoming.Can(league)) (page.Positions, page.Types) = Becoming.Choices(me);
+            if (c.Ended != null)
+            {
+                (page.Next, page.NextText) = ("over", "It's over");
+                var lines = page.Before.Where(l => l.Skater is { Gp: > 0 } && l.TeamId != null && league.Teams.Has(l.TeamId)).ToList();
+                page.Spent = lines.GroupBy(l => l.TeamId!).Select(t => (new TeamInfo(league.Teams[t.Key]), t.Min(l => l.Season), t.Max(l => l.Season), t.Sum(l => l.Skater!.Gp), t.Sum(l => l.Skater!.G), t.Sum(l => l.Skater!.A)))
+                    .OrderByDescending(t => t.Item4).ThenBy(t => t.Item2).ToList();
+                return page;
+            }
             if (page.Scene != null) (page.Next, page.NextText) = ("scene", page.Scene.Title);
             else if (c.Offers != null) (page.Next, page.NextText) = ("offers", "Your contract is up");
             else if (league.Phase == "offseason") (page.Next, page.NextText) = league.Offseason == null ? ("review", "The season is over") : ("on", "On to camp");
@@ -335,6 +350,7 @@ namespace HockeyGM.Season
         /// <param name="games">More than one: sim this many of his. Anything else that needs him still stops it.</param>
         public async Task<AdvanceProgress?> CareerOn(int games = 1)
         {
+            if (await Read(league => league.Career?.Ended != null).ConfigureAwait(false)) throw No("It's over");
             if (await Read(league => league.Career?.Away != null && league.Phase != "offseason").ConfigureAwait(false)) return await On(games).ConfigureAwait(false);
             var camp = await Change(league =>
             {
@@ -379,6 +395,20 @@ namespace HockeyGM.Season
             if (league.Career == null) throw No("This league has no career in it");
             return Elsewhere.Within(league, () => Scenes.Answer(league, answer).Copy());
         });
+
+        /// <summary>This season is his last, and everybody may know it.</summary>
+        public Task TellThem() => Change(league => Ending.Tell(league));
+
+        /// <summary>He stops, now that the season is over.</summary>
+        public async Task<AdvanceProgress?> StopPlaying()
+        {
+            await Change(league => Ending.Stop(league)).ConfigureAwait(false);
+            // (Until the season's in the books it isn't over.)
+            return await Read(league => league.Career!.Ended == null).ConfigureAwait(false) ? await CareerDays(1).ConfigureAwait(false) : null;
+        }
+
+        /// <summary>In the summer: another position, or another kind of player, with all his points back.</summary>
+        public Task BecomeSomebodyElse(string pos, string type) => Change(league => Becoming.Become(league, pos, type));
 
         /// <summary>One call before he answers: a friend's id, "father", "home" or "agent".</summary>
         public Task RingFirst(string who) => Change(league => Elsewhere.Within(league, () => Scenes.Ring(league, who, () => Another(league))));

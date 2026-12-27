@@ -384,6 +384,7 @@ namespace HockeyGM.Season
             life.Effects.Clear();
             life.Clocks.RemoveAll(x => x.Id != "hip");
             life.Rival = null;
+            Becoming.NewSeason(league);
             life.Nerve = Tenth(life.Nerve + (70 - life.Nerve) * 0.7);
             life.Facts["dry"] = 0;
             foreach (var k in life.People.Keys().ToList()) life.People[k] = Tenth(life.People[k] * 0.8);

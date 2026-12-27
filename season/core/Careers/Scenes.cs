@@ -74,6 +74,8 @@ namespace HockeyGM.Season
         public List<CareerGame> Games => _season ??= C.Games.Where(g => g.Season == League.Season && g.How != "camp").ToList();
         /// <summary>Seasons behind him.</summary>
         public int Years => League.CareerStats != null && League.CareerStats.TryGet(C.PlayerId, out var x) ? x.Count : 0;
+        /// <summary>Games his team still has before the regular season is over, today's with them.</summary>
+        public int Left() => League.Schedule.Count(g => g.Result == null && (g.Home == Team.Id || g.Away == Team.Id));
         public CareerGame? Last => Games.Count > 0 ? Games[^1] : null;
         public bool Played => Last?.How is "played" or "simmed";
         public bool Won => Last?.Score.StartsWith("W", StringComparison.Ordinal) == true;
@@ -252,7 +254,7 @@ namespace HockeyGM.Season
         internal static CareerMoment? Next(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || league.Phase == "offseason" || Careers.MyTeam(league) is not { } team || team.Id != c.TeamId) return null;
+            if (c.Ended != null || c.Stage == "camp" || league.Phase == "offseason" || Careers.MyTeam(league) is not { } team || team.Id != c.TeamId) return null;
             var life = Life.Of(league);
             var since = life.Day - life.Facts.Or("scene", -10);
             var pick = new Cast(league, "pick");
@@ -347,9 +349,16 @@ namespace HockeyGM.Season
             if (nerve != 0) Life.Nerve(league, -nerve);
             if (a.Lean.By != 0) Life.Lean(life, a.Lean.Nature, a.Lean.By);
             var x = new CareerChoice { Season = league.Season, Day = league.Day, Scene = s.Id, Title = s.Title, Answer = said, After = Fill(cast, a.Do(cast)), Rang = now.Rang, Took = now.Rang == null ? null : now.Advice == i };
+            if (Meant.TryGetValue(s.Id, out var part) && now.Who.Has(part.Part)) Ending.Know(league, now.Who[part.Part], part.As);
             Life.Chose(league, x);
             return x;
         }
+
+        /// <summary>What makes somebody a man he'll ask after when it's over.</summary>
+        private static readonly Dictionary<string, (string Part, string As)> Meant = new Dictionary<string, (string, string)>
+        {
+            ["hit"] = ("foe", "hurt"), ["lodger"] = ("kid", "kid"), ["heir"] = ("kid", "kid"), ["basement"] = ("vet", "vet"), ["secret"] = ("mate", "secret"),
+        };
 
         // ---- One phone call ----
 
