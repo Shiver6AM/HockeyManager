@@ -648,9 +648,24 @@ namespace HockeyGM.Game
             Current = Mode.Menu;
         }
 
+        /// <summary>The building this game is in: a farm team's is a small one. Only one of them is ever standing.</summary>
+        private void Building(bool small)
+        {
+            if (_arena != null && _arena.Small == small) return;
+            if (_arena != null)
+            {
+                _arena.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(_arena.gameObject);
+                else DestroyImmediate(_arena.gameObject);
+            }
+            _arena = ArenaView.Build(transform, small);
+            if (_trim != null) _trim.Small = small;
+        }
+
         private void Show(CoreMatch m)
         {
             _view = MatchView.Build(m, transform);
+            Building(m.Setup.Game.Venue == "small");
             _rink?.Dress(_view.Home.Design);
             _trim?.Dress(m, _view.Home, _view.Away);
             _arena?.Dress(_view.Home.Cloth, _view.Home.Second, _view.Away.Cloth, _view.Home.Design, _trim?.Named, _view.Away.Design);
@@ -845,7 +860,9 @@ namespace HockeyGM.Game
             if (_view != null) ArenaView.Watch(Stage?.Watched ?? _view.Puck.position);
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
-            Booth.Tick(_alone ? 0 : Stage?.Buzz ?? _cues.Buzz, cheer, dt);
+            // (Three thousand people don't sound like fifteen.)
+            var few = _arena is { Small: true } ? 0.6 : 1;
+            Booth.Tick(_alone ? 0 : (Stage?.Buzz ?? _cues.Buzz) * few, cheer * (few < 1 ? 0.8 : 1), dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>

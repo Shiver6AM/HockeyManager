@@ -73,7 +73,7 @@ namespace HockeyGM.Game
         // ------------------------------------------------------------------ the boards
 
         /// <summary>Words as wide as they like for their height, but no wider than there's room for.</summary>
-        private static List<DrawItem> Words(Artist artist, string words, string font, double x, double y, double tall, double room, string colour)
+        internal static List<DrawItem> Words(Artist artist, string words, string font, double x, double y, double tall, double room, string colour)
         {
             if (words == "") return new List<DrawItem>();
             var (_, ratio) = artist.Words(words, font, 0);
@@ -81,7 +81,7 @@ namespace HockeyGM.Game
             return artist.Layer(new DesignLayer { Shape = "text", Text = words, Font = font, X = x, Y = y, W = h * ratio, H = h, Fill = new DesignFill { A = colour } }, 0);
         }
 
-        private static List<DrawItem> Bar(Artist artist, double wide, double y, double tall, string colour) =>
+        internal static List<DrawItem> Bar(Artist artist, double wide, double y, double tall, string colour) =>
             artist.Layer(new DesignLayer { Shape = "square", X = wide / 2, Y = y, W = wide + 4, H = tall, Fill = new DesignFill { A = colour } }, 0);
 
         /// <summary>A line of words on a coloured board, painted by the same artist as the jerseys.</summary>
@@ -357,17 +357,20 @@ namespace HockeyGM.Game
                 box.transform.localScale = size;
                 box.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            // One in front of the suites at each end...
+            // One in front of the suites at each end (on the wall behind the seats, in a small building)...
             foreach (var s in new[] { 1, -1 })
             {
+                var end = _ends[s > 0 ? 1 : 0] = new GameObject("End scoreboard").transform;
+                end.SetParent(transform, false);
                 var out_ = new Vector3(s, 0, 0);
                 var at = new Vector3(s * ((float)RinkGeometry.HalfLength + 15.2f), 0, 0);
-                Box(transform, at + new Vector3(s * 0.3f, 10.5f, 0), new Vector3(0.5f, 3.9f, 14f));
-                Face(transform, at, out_, 6.6f, 8.85f, 12.15f, 1.2f);
+                Box(end, at + new Vector3(s * 0.3f, 10.5f, 0), new Vector3(0.5f, 3.9f, 14f));
+                Face(end, at, out_, 6.6f, 8.85f, 12.15f, 1.2f);
             }
             // ...and the big one over centre ice, with a ring of its own above and below.
             var hung = new GameObject("Centre scoreboard").transform;
             hung.SetParent(transform, false);
+            _hung = hung.gameObject;
             const float low = 14.2f, high = 17.4f;
             Box(hung, new Vector3(0, (low + high) / 2, 0), new Vector3(8.8f, high - low + 0.7f, 6.2f));
             Box(hung, new Vector3(0, low - 0.65f, 0), new Vector3(6.6f, 0.75f, 4.6f));
@@ -428,6 +431,23 @@ namespace HockeyGM.Game
         {
             if (Application.isPlaying) Destroy(o);
             else DestroyImmediate(o);
+        }
+
+        private readonly Transform[] _ends = new Transform[2];
+        private GameObject _hung = null!;
+
+        /// <summary>A small building has no scoreboard over centre ice, and the ones at the ends hang nearer.</summary>
+        public bool Small
+        {
+            set
+            {
+                _hung.SetActive(!value);
+                for (var i = 0; i < 2; i++)
+                {
+                    _ends[i].localPosition = value ? new Vector3((i == 1 ? 1 : -1) * -3.15f, 0.2f, 0) : Vector3.zero;
+                    _ends[i].localScale = value ? new Vector3(1, 1, 0.8f) : Vector3.one;
+                }
+            }
         }
 
         /// <summary>Whether there's anybody on the benches.</summary>

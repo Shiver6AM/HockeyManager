@@ -169,6 +169,7 @@ namespace HockeyGM.Season
         {
             var (c, life) = (league.Career!, Of(league));
             life.Day++;
+            Openings.AfterDay(life);
             life.Nerve = Tenth(life.Nerve + (70 - life.Nerve) * 0.011); // (days do something by themselves)
             // Whoever has gone isn't his business any more.
             var team = Careers.MyTeam(league);
@@ -185,6 +186,7 @@ namespace HockeyGM.Season
                 Callings.AfterGame(league, game);
                 People.AfterGame(league, game);
             }
+            Wants.Look(league);
             if ((int)life.Day % Week == 0) Evening(league);
             if (life.Scene == null) life.Scene = Scenes.Next(league);
         }
@@ -196,7 +198,26 @@ namespace HockeyGM.Season
             var me = Careers.Me(league);
             if (life.Rival is { } has && team.Roster.Contains(has) && league.Players[has].Farm != true) return;
             var mine = Ratings.Overall(me);
-            life.Rival = Farm.NhlRoster(league, team).Where(p => p.Id != me.Id && p.Pos == me.Pos).OrderBy(p => Math.Abs(Ratings.Overall(p) - mine - 1)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault()?.Id;
+            life.Rival = Farm.NhlRoster(league, team).Where(p => p.Id != me.Id && !Elsewhere.Extra(p.Id) && p.Pos == me.Pos).OrderBy(p => Math.Abs(Ratings.Overall(p) - mine - 1)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault()?.Id;
+        }
+
+        /// <summary>After a game of his in another league.</summary>
+        internal static void AfterGameThere(League league, CareerGame game)
+        {
+            var (c, life) = (league.Career!, Of(league));
+            var there = game.How is "played" or "simmed";
+            AfterGame(league, league.Teams[c.TeamId], game);
+            Wind(life, "again", there ? 0.3 : -0.1);
+            if (there) Wind(life, "hip", life.Effects.Any(e => e.Text is "Playing on it" or "You can't feel it" or "Nobody knows") ? 0.45 : -0.06);
+            foreach (var clock in life.Clocks.Where(x => x.At >= x.Of && x.Id is "again" or "hip").ToList())
+            {
+                life.Clocks.Remove(clock);
+                Full(league, league.Teams[c.TeamId], clock);
+            }
+            Marks.AfterGame(league, game);
+            Callings.AfterGame(league, game);
+            People.AfterGame(league, game);
+            Wants.Look(league);
         }
 
         private static void AfterGame(League league, Team team, CareerGame game)
@@ -210,10 +231,11 @@ namespace HockeyGM.Season
                 // A shift together is worth something, and a goal together more.
                 var unit = team.Lines.Forwards.Concat(team.Lines.Defense).FirstOrDefault(u => u.Contains(c.PlayerId));
                 foreach (var id in unit ?? new List<string>())
-                    if (id != c.PlayerId) Regard(life, id, 0.5 + (game.Goals + game.Assists) * 0.5);
+                    if (id != c.PlayerId && !Elsewhere.Extra(id)) Regard(life, id, 0.5 + (game.Goals + game.Assists) * 0.5);
                 foreach (var e in life.Effects) e.Games--;
                 life.Effects.RemoveAll(e => e.Games <= 0);
             }
+            Routines.AfterGame(league, game, won);
             life.Facts["dry"] = game.Goals + game.Assists > 0 ? 0 : life.Facts.Or("dry", 0) + (game.How is "played" or "simmed" ? 1 : 0);
         }
 
@@ -343,6 +365,17 @@ namespace HockeyGM.Season
             People.NewTeam(league);
         }
 
+        /// <summary>Down to the farm, or back up: another coach, and another room. (Nobody has let him go, so there's nothing to hold against them.)</summary>
+        internal static void Moved(League league)
+        {
+            if (league.Career!.Life is not { } life) return;
+            life.Promises.RemoveAll(p => p.To == "coach");
+            life.Clocks.RemoveAll(x => x.Id is "coach" or "trade" or "secret");
+            life.Effects.RemoveAll(e => e.Kind is "line" or "job" or "mate");
+            (life.Rival, life.Vote, life.Scene) = (null, null, null);
+            if (life.Plan is "mate" or "clock") (life.Plan, life.PlanWho) = ("extra", null);
+        }
+
         /// <summary>A new season: what was a year ago is forgotten, most of it.</summary>
         internal static void NewSeason(League league)
         {
@@ -354,6 +387,7 @@ namespace HockeyGM.Season
             life.Effects.Clear();
             life.Clocks.RemoveAll(x => x.Id != "hip");
             life.Rival = null;
+            Becoming.NewSeason(league);
             life.Nerve = Tenth(life.Nerve + (70 - life.Nerve) * 0.7);
             life.Facts["dry"] = 0;
             foreach (var k in life.People.Keys().ToList()) life.People[k] = Tenth(life.People[k] * 0.8);

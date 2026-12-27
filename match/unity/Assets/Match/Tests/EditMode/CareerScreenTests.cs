@@ -61,12 +61,12 @@ namespace HockeyGM.Game.Tests
             typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null });
         }
 
-        private IEnumerator Until(Func<bool> done, string what)
+        private IEnumerator Until(Func<bool> done, string what, int seconds = 60)
         {
-            var end = DateTime.UtcNow.AddSeconds(60);
+            var end = DateTime.UtcNow.AddSeconds(seconds);
             while (!done())
             {
-                Assert.That(DateTime.UtcNow, Is.LessThan(end), "waited a minute for " + what);
+                Assert.That(DateTime.UtcNow, Is.LessThan(end), $"waited {seconds} seconds for {what}");
                 _ui.Tick(0.05f);
                 if (!_looking && Career?.Showing != null) _ui.Screens.Escape(); // (a scene comes before the page, and he has seen it)
                 if (!_looking && _app.Stage != null) _app.EndFilm();
@@ -77,15 +77,42 @@ namespace HockeyGM.Game.Tests
         /// <summary>The test is about what's shown before a page, so it isn't put away by itself.</summary>
         private bool _looking;
 
-        private IEnumerator Begun()
+        private IEnumerator Begun(params string[] picks)
         {
             Press("Pro career");
             yield return Until(() => Find("New career") != null, "the list");
             Press("New career");
+            foreach (var pick in picks) Press(pick);
             var fields = _ui.Root.Query<TextField>().ToList();
             (fields[0].value, fields[1].value, fields[2].value) = ("Jake", "Morrow", "49");
             Press("Go to camp");
             yield return Until(() => Career?.Data != null && Find("play") != null, "his first camp game");
+        }
+
+        /// <summary>Play the game that's on, and go to what the coach saw.</summary>
+        private IEnumerator ToTheEnd()
+        {
+            var end = DateTime.UtcNow.AddSeconds(100);
+            while (!_app.Match.IsOver && DateTime.UtcNow < end)
+            {
+                if (_app.PeriodOver) _app.Continue();
+                _app.Hurry(600);
+                Assert.That(_app.Controlled, Is.EqualTo(-1).Or.EqualTo(_app.Him), "he's never anybody else");
+                yield return null;
+            }
+            Assert.That(_app.Match.IsOver, "the game ends");
+            yield return Until(() => Find("What the coach saw") != null, "the final score");
+            Press("What the coach saw");
+            yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Career.On == CareerView.Page.Report, "the report");
+        }
+
+        /// <summary>The career that's in the folder already.</summary>
+        private IEnumerator Opened()
+        {
+            Press("Pro career");
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ")), "the list");
+            Press(_ui.Root.Query<Button>().ToList().First(b => b.name.StartsWith("open ")).name);
+            yield return Until(() => Career?.Data != null && Find("play") != null, "his page");
         }
 
         /// <summary>He's made, he plays a camp game, and what the coach saw is there after it. Only his own shifts are his to play.</summary>
@@ -100,19 +127,8 @@ namespace HockeyGM.Game.Tests
             Assert.That(_app.League is { Career: true, Solo: true });
             var him = _app.Match.Players[_app.Him];
             Assert.That((him.Setup.LastName, him.Setup.Number), Is.EqualTo(("Morrow", (int?)49)));
-            var end = DateTime.UtcNow.AddSeconds(100);
-            while (!_app.Match.IsOver && DateTime.UtcNow < end)
-            {
-                if (_app.PeriodOver) _app.Continue();
-                _app.Hurry(600);
-                Assert.That(_app.Controlled, Is.EqualTo(-1).Or.EqualTo(_app.Him), "he's never anybody else");
-                yield return null;
-            }
-            Assert.That(_app.Match.IsOver, "the game ends");
             var cut = _app.Cutting;
-            yield return Until(() => Find("What the coach saw") != null, "the final score");
-            Press("What the coach saw");
-            yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Career.On == CareerView.Page.Report, "the report");
+            yield return ToTheEnd();
             var g = Career.Data.Career.Games.Single();
             Assert.That((g.How, g.Xp > 0, g.Learned?.Count > 0), Is.EqualTo(("camp", true, true)));
             // What was cut from it is beside the save, and in the report.
@@ -129,6 +145,159 @@ namespace HockeyGM.Game.Tests
             }
             Press("on");
             yield return Until(() => Career.On == CareerView.Page.Home && Find("play") != null, "the next game");
+        }
+
+        /// <summary>Sent down, his page is about the farm: its team, its table and the way back. Its games are in a small building.</summary>
+        [UnityTest]
+        public IEnumerator TheFarmHasAPageAndABuildingOfItsOwn()
+        {
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 77, TeamId = "HAL" }))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 400; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Upstairs != null && p.Next == "game" && p.Career.Games.Count(g => g.Opponent.StartsWith("farm:")) >= 2) return;
+                        if (p.Next != "scene") await league.CareerOn();
+                        else await league.AnswerScene(p.Scene.Id is "last-cut" or "sent-down" ? 0 : Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "being sent down");
+                there.GetAwaiter().GetResult();
+            }
+            yield return Opened();
+            Assert.That(Career.Data.Upstairs, Is.Not.Null);
+            var words = _ui.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Has.Some.EqualTo("Getting back to Halifax").And.Some.StartsWith(Career.Data.Team.City + ","));
+            Press("play");
+            yield return Until(() => _app.Career != null && _app.Match != null, "the ice");
+            Assert.That(_app.Match.Setup.Game.Venue, Is.EqualTo("small"));
+            var arena = _root.GetComponentsInChildren<ArenaView>().Single();
+            Assert.That(arena.Small);
+            Assert.That(_app.Match.Players[_app.Him].Setup.LastName, Is.EqualTo("Holloway"));
+            var (games, them) = (Career.Data.Career.Away.Games, Career.Data.Opponent.Id);
+            yield return ToTheEnd();
+            var last = Career.Data.Career.Games[^1];
+            Assert.That((last.How, last.Opponent, last.Xp > 0), Is.EqualTo(("played", them, true)));
+            Assert.That(Career.Data.Career.Away.Games, Is.EqualTo(games + 1));
+            Assert.That(Career.Data.Table.Sum(x => x.Row.Gf), Is.EqualTo(Career.Data.Table.Sum(x => x.Row.Ga)));
+        }
+
+        /// <summary>He's made as the form says, and a high pick who goes back to junior has its page, its table and its small rink.</summary>
+        [UnityTest]
+        public IEnumerator AHighPickFromAbroadGoesBackToJunior()
+        {
+            yield return Begun("One of the first", "The import");
+            Assert.That((Career.Data.Career.Way, Career.Data.Career.Opening, Career.Data.Age), Is.EqualTo(("top", "import", 18.0)));
+            Assert.That(Career.Data.Class[^1].Name, Is.EqualTo("Jake Morrow"));
+            _ui.Screens.Escape();
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ", StringComparison.Ordinal)), "the list");
+            var opens = _ui.Root.Query<Button>().ToList().First(b => b.name.StartsWith("open ", StringComparison.Ordinal)).name;
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Open(saves.List().Single().Id))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 200; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Upstairs != null && p.Next == "game") return;
+                        if (p.Next != "scene") await league.CareerOn();
+                        else await league.AnswerScene(p.Scene.Id == "go-back" ? 1 : Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "going back");
+                there.GetAwaiter().GetResult();
+            }
+            Press(opens);
+            yield return Until(() => Career?.Data?.Upstairs != null && Find("play") != null, "his page in junior");
+            Assert.That(Career.Data.Career.Away.Kind, Is.EqualTo("junior"));
+            Assert.That(_ui.Root.Query<Label>().ToList().Select(l => l.text), Has.Some.StartsWith("They can't call you up from here"));
+            Press("play");
+            yield return Until(() => _app.Career != null && _app.Match != null, "the ice");
+            Assert.That(_app.Match.Setup.Game.Venue, Is.EqualTo("small"));
+            yield return ToTheEnd();
+            Assert.That((Career.Data.Career.Games[^1].How, Career.Data.Career.Away.Games), Is.EqualTo(("played", 1.0)));
+            Press("on");
+            yield return Until(() => Career.On == CareerView.Page.Home || Career.On == CareerView.Page.Scene, "what comes after it");
+            if (Career.On == CareerView.Page.Home) Assert.That(_ui.Root.Query<Label>().ToList().Select(l => l.text), Has.Some.StartsWith(Career.Data.Team.City + ","), "the table");
+        }
+
+        /// <summary>Two weeks for his country: its table, its sweater, a big building, and a game that counts there.</summary>
+        [UnityTest]
+        public IEnumerator HePlaysForHisCountry()
+        {
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 40, TeamId = "HAL", Way = "top", Opening = "import" }))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 400; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Career.Away?.Kind == "juniors" && p.Career.Away.Games > 0 && p.Next == "game") return;
+                        if (p.Next != "scene") await league.CareerOn();
+                        else await league.AnswerScene(p.Scene.Id == "go-back" ? 1 : Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "the week before Christmas");
+                there.GetAwaiter().GetResult();
+            }
+            yield return Opened();
+            var words = _ui.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Has.Some.EqualTo("Meanwhile, in Halifax").And.Some.EqualTo("Two go through"));
+            var games = Career.Data.Career.Away.Games;
+            Press("play");
+            yield return Until(() => _app.Career != null && _app.Match != null, "the ice");
+            Assert.That(_app.Match.Setup.Game.Venue, Is.Not.EqualTo("small"));
+            yield return ToTheEnd();
+            Assert.That((Career.Data.Career.Games[^1].How, Career.Data.Career.Away.Games), Is.EqualTo(("played", games + 1)));
+        }
+
+        /// <summary>He becomes somebody else, stops, and what's left is a page: then somebody new begins in the same league, or he runs a team.</summary>
+        [UnityTest]
+        public IEnumerator HeStopsAndTheNextOneBegins()
+        {
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 5, TeamId = "HAL", Way = "late" }))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 400; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Next == "review") return;
+                        if (p.Next != "scene") await league.CareerOn(5);
+                        else await league.AnswerScene(Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "the end of the season", 300);
+                there.GetAwaiter().GetResult();
+            }
+            Press("Pro career");
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ")), "the list");
+            Press(_ui.Root.Query<Button>().ToList().First(b => b.name.StartsWith("open ")).name);
+            yield return Until(() => Career?.Data != null && Find("stop") != null, "the season that's over");
+            Press("stop");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Review), "it asks once more");
+            Press("stop");
+            yield return Until(() => Career?.On == CareerView.Page.Over && Find("next one") != null, "it's over");
+            var words = _ui.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Has.Some.EqualTo("You stopped when you wanted to").And.Some.EqualTo("What comes after"));
+            Assert.That(Find("web"), Is.Null, "nothing left to spend");
+            Press("chair");
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("take ")), "teams that would have him");
+            Assert.That(_ui.Root.Query<Button>().ToList().Count(b => b.name.StartsWith("take ")), Is.InRange(2, 3));
+            Press("Not now");
+            Press("next one");
+            var fields = _ui.Root.Query<TextField>().ToList();
+            (fields[0].value, fields[1].value, fields[2].value) = ("Robbie", "Marsh", "71");
+            Press("begin");
+            yield return Until(() => Career?.Data?.Me.LastName == "Marsh" && Find("play") != null, "the next one's first camp");
+            Assert.That((Career.Data.Next, Career.Data.Number, Career.Data.Career.Marks.Single().Id), Is.EqualTo(("camp", 71.0, "stick")));
+            Assert.That(saves.List().Select(s => s.About.Stage), Has.Some.EqualTo("It's over"), "and the first one's is still there");
         }
 
         /// <summary>What there is to see comes before the page: one at a time with A, and B is enough of it.</summary>
@@ -202,6 +371,48 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>The league he plays in has its own pages, with nothing on them to manage, and the way back is his page.</summary>
+        [UnityTest]
+        public IEnumerator HeLooksAroundTheLeague()
+        {
+            yield return Begun();
+            Press("around");
+            yield return Until(() => _ui.Screens.Season?.Drawn == true, "the standings");
+            Assert.That(_ui.Screens.Season.Page.Tab, Is.EqualTo("Standings"));
+            Assert.That((Find("Trades"), Find("Lineup"), Find("Players") != null), Is.EqualTo(((Button)null, (Button)null, true)));
+            foreach (var tab in new[] { "Schedule", "Players", "News" })
+            {
+                _ui.Screens.Season.Tab(tab);
+                yield return Until(() => _ui.Screens.Season.Page.Tab == tab && _ui.Screens.Season.Page.Has, tab);
+            }
+            _ui.Screens.Season.OpenTeam(Career.Data.Team.Id);
+            yield return Until(() => _ui.Screens.Season.Page.Has, "his team's page");
+            _ui.Screens.Escape();
+            yield return Until(() => _ui.Screens.Season.Page.Tab == "News", "the page before it");
+            _ui.Screens.Escape();
+            Assert.That((_ui.Screens.Open, _ui.Screens.Season), Is.EqualTo((Screens.Page.Career, (HockeyGM.Game.Gm.LeagueView)null)));
+            Assert.That(Find("play"), Is.Not.Null);
+        }
+
+        /// <summary>He writes something up in his stall, sees it on his own page, and takes it down again with two presses.</summary>
+        [UnityTest]
+        public IEnumerator HeWritesUpWhatHeWants()
+        {
+            yield return Begun();
+            Press("want");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Life));
+            var want = Career.Data.CouldWant[0];
+            Press("want " + want.Id);
+            yield return Until(() => Find("drop " + want.Id) != null, "it to be up");
+            Career.Escape();
+            Assert.That(_ui.Root.Query(className: "tape").ToList().Count, Is.EqualTo(1));
+            Press("life");
+            Press("drop " + want.Id);
+            Assert.That(Wants.On(Career.Data.Career.Life).Count(), Is.EqualTo(1), "it asks once more");
+            Press("drop " + want.Id);
+            yield return Until(() => !Wants.On(Career.Data.Career.Life).Any(), "it to be down");
+        }
+
         /// <summary>He's called something: it takes two presses, for it's for good. Then he learns its first skill and makes a move of his own.</summary>
         [UnityTest]
         public IEnumerator HeAnswersACallingAndNamesHisMove()
@@ -269,7 +480,9 @@ namespace HockeyGM.Game.Tests
         [UnityTest]
         public IEnumerator HeIsAskedSomethingAndGivesHisWord()
         {
-            yield return Begun();
+            // (One who's on the team when camp is over.)
+            new SaveFolder(Path.Combine(_dir, "careers")).Begin(new NewCareer { FirstName = "Jake", LastName = "Morrow", Seed = 500, Pos = "C", Archetype = "Two-Way" }).Dispose();
+            yield return Opened();
             for (var i = 0; i < 12 && Career.On != CareerView.Page.Scene; i++)
             {
                 Press(Find("sim") != null ? "sim" : "on");

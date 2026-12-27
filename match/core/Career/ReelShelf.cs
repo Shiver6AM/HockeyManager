@@ -10,6 +10,8 @@ namespace HockeyGM.Match.Career
     {
         /// <summary>This many of his own, at about 50 KB each.</summary>
         public const int Most = 60;
+        /// <summary>And of every year at least these.</summary>
+        public const int OfAYear = 2;
         private const string Ending = ".clip";
 
         private readonly string _folder;
@@ -46,8 +48,10 @@ namespace HockeyGM.Match.Career
                 File.Move(name + ".new", name + Ending);
             }
             var his = List().Where(x => !Reel.IsTheCoachs(x.Info.Kind)).ToList();
-            // (List has the newest first, so of two worth the same the older goes.)
-            foreach (var (file, _) in his.OrderByDescending(x => x.Info.Worth).Skip(Most)) File.Delete(file);
+            // (List has the newest first, so of two worth the same the older goes. The best of every year stay, whatever comes after: they're the
+            // film of it all, when it's over.)
+            var years = new HashSet<string>(his.GroupBy(x => x.Info.Season).SelectMany(y => y.OrderByDescending(x => x.Info.Worth).Take(OfAYear)).Select(x => x.File));
+            foreach (var (file, _) in his.OrderByDescending(x => x.Info.Worth).Skip(Most)) if (!years.Contains(file)) File.Delete(file);
         }
 
         public static Clip Open(string file)
