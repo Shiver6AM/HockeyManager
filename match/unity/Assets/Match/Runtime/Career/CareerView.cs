@@ -122,7 +122,7 @@ namespace HockeyGM.Game.Pro
             Data = asked.Result;
             // What he can't walk past: what the coach saw, the deals on the table, the season that's over.
             if (_justPlayed && Data.Career.Games.Count > 0) (On, _about) = (Page.Report, 0);
-            else if (On is Page.Home or Page.Offers or Page.Review) On = Data.Next switch { "offers" => Page.Offers, "review" => Page.Review, _ => Page.Home };
+            else if (On is Page.Home or Page.Offers or Page.Review) On = First;
             _justPlayed = false;
             Draw();
         }
@@ -172,6 +172,7 @@ namespace HockeyGM.Game.Pro
         internal void Go(Page page)
         {
             if (Data == null) return;
+            _signing = -1;
             On = page;
             Draw();
         }
@@ -184,9 +185,12 @@ namespace HockeyGM.Game.Pro
             else Home();
         }
 
+        /// <summary>The page he comes to first: home, or what he can't walk past.</summary>
+        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, _ => Page.Home };
+
         private void Home()
         {
-            On = Page.Home;
+            On = First;
             _stale = true;
             if (Data != null) Draw();
         }
