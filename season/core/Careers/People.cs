@@ -45,7 +45,7 @@ namespace HockeyGM.Season
                     life.Friends.Remove(f);
                     if (league.Players.TryGet(f.Id, out var gone)) Careers.Tell(league, $"You and {gone.LastName} don't talk any more.");
                 }
-            foreach (var p in Farm.NhlRoster(league, team).Where(p => p.Id != c.PlayerId && Life.Regard(life, p.Id) >= Life.Close).OrderByDescending(p => Life.Regard(life, p.Id)).ThenBy(p => p.Id, StringComparer.Ordinal))
+            foreach (var p in Farm.NhlRoster(league, team).Where(p => p.Id != c.PlayerId && !Elsewhere.Extra(p.Id) && Life.Regard(life, p.Id) >= Life.Close).OrderByDescending(p => Life.Regard(life, p.Id)).ThenBy(p => p.Id, StringComparer.Ordinal))
             {
                 if (life.Friends.Count >= Most) break;
                 if (life.Friends.Any(f => f.Id == p.Id)) continue;

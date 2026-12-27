@@ -49,6 +49,32 @@ public sealed class MomentsTests
     }
 
     [Fact]
+    public void DownOnABusAndUpToASweater()
+    {
+        var d = Page();
+        d.Next = "game";
+        var seen = Settled(d);
+        (d.Upstairs, d.Team) = (d.Team, Team("farm:HAL", "Belleville"));
+        var m = Moments.Next(d, seen)!;
+        Assert.Equal(("bus", "Belleville", "farm:HAL"), (m.Kind, m.Title, m.Team));
+        Moments.Take(d, seen, m);
+        // His first goal there isn't his first, and nobody films him walking out.
+        d.Career.Games.Add(new CareerGame { Season = 2026, Day = 41, Opponent = "farm:POR", Score = "W 1-0", How = "played", Goals = 1 });
+        d.Season = new SkaterSeasonStats { Gp = 1, G = 1 };
+        Assert.Null(Moments.Next(d, seen));
+        Assert.Null(Moments.Walk(d, seen));
+        (d.Upstairs, d.Team, d.Season) = (null, Team("HAL", "Halifax"), null);
+        d.Career.Spells = new() { new CareerSpell { Season = 2026, Kind = "farm", Team = "Belleville Foxes", Gp = 1, G = 1 } };
+        m = Moments.Next(d, seen)!;
+        Assert.Equal(("sweater", "Back in Halifax"), (m.Kind, m.Title));
+        Moments.Take(d, seen, m);
+        Assert.Null(Moments.Next(d, seen));
+        Assert.Equal("The first one", Moments.Walk(d, seen)!.Title);
+        d.Career.Spells[0].Won = true;
+        Assert.Equal("Belleville Foxes win it all", Moments.Next(d, seen)!.Title);
+    }
+
+    [Fact]
     public void ItBeginsWithTheSummerNobodyReadHisNameOut()
     {
         var d = Page();

@@ -170,7 +170,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   is where he works on it, or has the operation.
 - **`SceneBook.Business.cs`**: scenes about an agent, deadline day hour by hour, a trade he can refuse, waivers, the concussion room, the summer and the hearing.
 - What he's paid goes in the bank (`CareerBusiness.saved`), and enough of it lets him say no: to a trade, or to an offer.
-- A knock on the head can't end a career yet (stage 7), and nobody is sent down to the farm yet (stage 6).
+- A knock on the head can't end a career yet (stage 7).
 - **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
 - **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
 
@@ -204,6 +204,20 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`LocalLeague.CareerScene`**: both teams as the match would get them, for a scene that's acted out. Nothing about it can go into the league.
 - **Unity**: `Runtime/Career/CareerStills.cs` draws the stills (draft day, his stall, the line-up sheet, the paper, a television, a phone, the letter, a bus, the lights) over his page: A goes on, B is enough.
   The ones on the ice are in `match/README.md`. `core.tests/MomentsTests.cs`, `CareerScreenTests`, `StageFilmTests`.
+
+**Pro career, stage 6, the farm** (`core/Careers/Elsewhere.cs`, scenes in `SceneBook.Farm.cs`):
+
+- The big league only knows him as one of his team's farm players. What's kept of the other league is its table and his line in it (`Career.away`),
+  and what he did there in other years (`Career.spells`). Its teams (`farm:HAL`) are made when they're needed, out of the real farm players and enough
+  others (`extra:` ids) to fill a bench, and never stay in the league.
+- **`Elsewhere.Within(league, ...)`** puts him on his farm team, does something, and puts everything back. Whatever is about "his team" (the coach, lines, scenes,
+  the page, the match) goes through it, so none of it needs to know. A move asked for in there waits until it's over.
+- Down: the last cut of camp (`Careers.AfterCamp`; under 29 of the coach's trust he goes, from 33 he stays, in between it's a coin), or the general manager's office when he
+  has sat five of eight. Up: `Elsewhere.Wanted`, after six games there and with that coach's trust, more likely when they're short of men or a scout has noticed him.
+- About 72 games, three a week, a quarter less experience from each. Sixteen make the playoffs, four rounds, best of five. Winning them is worth a skill point. Two winters
+  of twenty games leave a mark (Bus Legs).
+- A scene has a `Place`: "big" (the default), "farm" or "any". The match gets `game.venue: "small"`, and Unity builds `ArenaView`'s small building for it.
+- `core.tests/ElsewhereTests.cs`, and `CareerScreenTests.TheFarmHasAPageAndABuildingOfItsOwn`.
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

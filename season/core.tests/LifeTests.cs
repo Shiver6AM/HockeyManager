@@ -32,7 +32,7 @@ public sealed class LifeTests : IDisposable
         public int Seed;
         public double Trust, Overall, Level, Kept, Broken, Nerve, Least = 100;
         public List<CareerChoice> Choices = new();
-        public List<string> Told = new(), Talks = new();
+        public List<string> Told = new(), Talks = new(), Spells = new();
         public HashSet<int> Years = new();
         public Dictionary<string, int> Clocks = new();
         /// <summary>By scene and answer: what the coach thought and what he had, before and ten games after.</summary>
@@ -105,6 +105,7 @@ public sealed class LifeTests : IDisposable
             {
                 (lived.Trust, lived.Overall, lived.Level, lived.Kept, lived.Broken, lived.Nerve) = (p.Career.Trust, p.Overall, p.Level, p.Career.Life.Kept, p.Career.Life.Broken, p.Career.Life.Nerve);
                 lived.Ends = $"{p.Team.Id} {p.Career.Line} {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}";
+                lived.Spells = (p.Career.Spells ?? new()).Select(s => $"{s.Season}:{s.Gp}gp {s.G}-{s.A}{(s.Won == true ? " won" : "")}").ToList();
                 lived.Told = p.Career.Story.Select(s => s.Text).ToList();
                 lived.Talks.Add($"-- called {string.Join(", ", p.Career.Called ?? new())}; is {p.Career.Calling?.Id ?? "nothing"} since {p.Career.Calling?.Season}: {string.Join(", ", p.Career.Calling?.Skills ?? new())}, {p.CallingPoints} left | {string.Join(", ", p.Callings.Select(k => $"{k.Kind.Id} {k.At:0}/{k.Of:0}"))} | refs {p.Career.Life.Facts.Or("refs", 0)}, {p.Book.Count} lines in the book");
                 return lived;
@@ -149,7 +150,7 @@ public sealed class LifeTests : IDisposable
             }
         }));
         var each = all.SelectMany(l => l.Choices).GroupBy(x => x.Scene).ToDictionary(g => g.Key, g => g.Count());
-        foreach (var l in all.OrderBy(l => l.Seed)) _out.WriteLine($"{l.Seed} {l.Pos}: {l.Choices.Count} scenes, {l.Ends}, trust {l.Trust}, overall {l.Overall}, level {l.Level}, word {l.Kept}/{l.Kept + l.Broken}, nerve {l.Nerve} (least {l.Least}), clocks {string.Join(" ", l.Clocks.Keys)}, traded {l.Told.Count(t => t.Contains("traded to"))}, fired {l.Told.Count(t => t.Contains("was fired"))}, hip {l.Told.Count(t => t.StartsWith("The hip"))}");
+        foreach (var l in all.OrderBy(l => l.Seed)) _out.WriteLine($"{l.Seed} {l.Pos}: {l.Choices.Count} scenes, {l.Ends}, trust {l.Trust}, overall {l.Overall}, level {l.Level}, word {l.Kept}/{l.Kept + l.Broken}, nerve {l.Nerve} (least {l.Least}), clocks {string.Join(" ", l.Clocks.Keys)}, traded {l.Told.Count(t => t.Contains("traded to"))}, fired {l.Told.Count(t => t.Contains("was fired"))}, hip {l.Told.Count(t => t.StartsWith("The hip"))}, down {l.Told.Count(t => t.StartsWith("You were sent down"))}, up {l.Told.Count(t => t.Contains("called you up"))}, spells {string.Join(" ", l.Spells)}");
         foreach (var l in all.OrderBy(l => l.Seed).Take(6)) _out.WriteLine($"{l.Seed}\n  " + string.Join("\n  ", l.Talks));
         foreach (var s in Scenes.All) _out.WriteLine($"  {s.Id,-16}{(each.TryGetValue(s.Id, out var k) ? k : 0),4}  {string.Join(" / ", all.SelectMany(l => l.Choices).Where(x => x.Scene == s.Id).GroupBy(x => x.Answer).Select(g => g.Count()))}");
         Assert.True(Scenes.All.Count >= 40);

@@ -31,6 +31,8 @@ namespace HockeyGM.Season
     public static class Careers
     {
         public const string PlayerId = "you";
+        /// <summary>A camp that leaves the coach thinking less of him than this ends in the general manager's office; more than that, and he's on the team.</summary>
+        private const double LastCut = 29, MadeIt = 33;
         public const int CampGames = 3, StartPoints = 4, BackEach = 3;
         private const double FirstLevel = 3000, EachLevel = 120, StoriesKept = 200, GamesKept = 100;
 
@@ -309,7 +311,7 @@ namespace HockeyGM.Season
         /// <param name="skipped">It's played without him at the controls, so what the match would do for his skills has to be in his ratings.</param>
         internal static T AsTonight<T>(League league, ScheduledGame g, bool playoff, Func<T> play, bool skipped = false)
         {
-            if (league.Career == null || Me(league).TeamId is not { Length: > 0 } team || g.Home != team && g.Away != team) return play();
+            if (league.Career == null || Me(league).Farm == true || Me(league).TeamId is not { Length: > 0 } team || g.Home != team && g.Away != team) return play();
             // (Who's on his line has to be known first.)
             Rosters.PrepareForGame(league, league.Teams[team]);
             var were = new List<(Player P, SkaterRatings R)>();
@@ -356,7 +358,7 @@ namespace HockeyGM.Season
         /// <summary>The coach's pins for an AI team's lines: only him, if he's theirs.</summary>
         internal static JsMap<LinePin>? Pins(League league, Team team)
         {
-            if (league.Career == null || Me(league).TeamId != team.Id) return null;
+            if (league.Career == null || Me(league) is var him && (him.TeamId != team.Id || him.Farm == true)) return null;
             var me = Me(league);
             var pins = new JsMap<LinePin>();
             var spot = Spot(league, team);
@@ -375,6 +377,7 @@ namespace HockeyGM.Season
         public static ScheduledGame? Today(League league)
         {
             if (league.Career == null || league.Phase == "offseason" || MyTeam(league) is not { } team) return null;
+            if (league.Career.Away != null) return Elsewhere.Due(league);
             return LeagueYear.Upcoming(league).Find(g => g.Home == team.Id || g.Away == team.Id);
         }
 
@@ -384,6 +387,7 @@ namespace HockeyGM.Season
             var c = league.Career!;
             if (c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
             if (league.Phase == "offseason") return league.Offseason == null;
+            if (c.Away != null) return Elsewhere.Due(league) != null && Elsewhere.Dresses(league);
             return Today(league) is { } g && Dresses(league) && PlayedGames.Kept(league, g.Id)?.Result.Played == null;
         }
 
@@ -391,6 +395,12 @@ namespace HockeyGM.Season
         internal static void AfterDay(League league, List<ScheduledGame> games)
         {
             var (c, me) = (league.Career!, Me(league));
+            if (c.Away != null)
+            {
+                Elsewhere.AfterDay(league);
+                NewTeam(league);
+                return;
+            }
             NewTeam(league);
             var g = games.Find(x => x.Home == c.TeamId || x.Away == c.TeamId);
             if (g?.Result?.Box == null)
@@ -408,16 +418,28 @@ namespace HockeyGM.Season
                 Score = $"{(us > them ? "W" : "L")} {Js.Text(us)}-{Js.Text(them)}{(g.Result.Shootout ? " SO" : g.Result.Overtime ? " OT" : "")}",
             };
             var dressed = (home ? g.Result.Box.Rosters.Home : g.Result.Box.Rosters.Away).Contains(me.Id);
-            if (dressed)
+            game.How = !dressed ? me.Injury != null ? "hurt" : "scratched" : c.Watched != null && g.Result.Played != null ? "played" : "simmed";
+            After(league, game, league.Teams[c.TeamId], g.Result.Box.Skaters.TryGet(me.Id, out var line) ? line : null, c.Watched);
+            c.Watched = null;
+            c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
+            Talks.AfterGame(league);
+            Life.AfterDay(league, game);
+            NewTeam(league);
+        }
+
+        /// <summary>What a game his team has played did to him, whether he was in it or not.</summary>
+        internal static void After(League league, CareerGame game, Team team, SkaterGameLine? l, string? watched)
+        {
+            var (c, me) = (league.Career!, Me(league));
+            if (game.How is "played" or "simmed")
             {
-                var line = WhereHeWas(league.Teams[c.TeamId], me.Id);
+                var line = WhereHeWas(team, me.Id);
                 c.Same = line == c.Line ? c.Same + 1 : 0;
                 (c.Line, c.Sat, game.Line) = (line, 0, line);
-                game.How = c.Watched != null && g.Result.Played != null ? "played" : "simmed";
-                CoachBook.Judge(league, game, g.Result.Box.Skaters.TryGet(me.Id, out var l) ? l : null, game.How == "played" ? c.Watched : null);
-                Body.AfterGame(league, l ?? new SkaterGameLine(), game.How == "played" ? CoachBook.Counted(c.Watched, "taken") : -1);
+                CoachBook.Judge(league, game, l, game.How == "played" ? watched : null);
+                Body.AfterGame(league, l ?? new SkaterGameLine(), game.How == "played" ? CoachBook.Counted(watched, "taken") : -1);
                 if (Has(c, "Paid in Blood")) Wear(c, me, game.How == "played" ? l?.Hits ?? 0 : 0);
-                if (me.Injury != null && me.Injury.SinceDay == g.Day)
+                if (me.Injury != null && me.Injury.SinceDay == game.Day)
                 {
                     var heals = Count(c, "Heals faster");
                     if (heals > 0) me.Injury.DaysLeft = Math.Max(1, Js.Round(me.Injury.DaysLeft * Math.Pow(0.9, heals)));
@@ -427,7 +449,6 @@ namespace HockeyGM.Season
             }
             else
             {
-                game.How = me.Injury != null ? "hurt" : "scratched";
                 c.Same = 0;
                 if (game.How == "scratched")
                 {
@@ -440,12 +461,7 @@ namespace HockeyGM.Season
                 game.After = c.Trust;
             }
             c.Resting = null;
-            c.Watched = null;
-            c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
             Keep(c, game);
-            Talks.AfterGame(league);
-            Life.AfterDay(league, game);
-            NewTeam(league);
         }
 
         internal static void Keep(Career c, CareerGame game)
@@ -569,6 +585,12 @@ namespace HockeyGM.Season
             if (c.CampGames < CampGames) return;
             c.Stage = "season";
             c.Line = "";
+            // (In between it's him or the other man, and it could go either way.)
+            if ((c.Trust < LastCut || c.Trust < MadeIt && new Rng(Rng.DeriveSeed(league.Seed, "last-cut")).Chance(0.5)) && Elsewhere.CanGo(league))
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "last-cut", Who = new JsMap<string>() };
+                return;
+            }
             var spot = Spot(league, league.Teams[c.TeamId]);
             Tell(league, spot == "scratch" ? "You made the team. The twenty-third man: you'll watch most nights, and it's up to you how long." : $"You made the team, and you're in on opening night.");
         }

@@ -41,6 +41,7 @@
 .career-row { flex-direction: row; align-items: center; height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
 .gm .career-cell { font-size: 23px; color: #EDEFF2; width: 48px; -unity-text-align: middle-right; flex-shrink: 0; }
 .gm .career-cell.name { flex-grow: 1; flex-shrink: 1; width: auto; -unity-text-align: middle-left; }
+.gm .career-row.his .career-cell { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
 .gm .career-row.heads .career-cell { font-size: 21px; color: #A2AAB5; }
 .gm .career-score { width: 92px; font-size: 24px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-align: middle-left; flex-shrink: 0; }
 .gm .career-game .line-end { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); }

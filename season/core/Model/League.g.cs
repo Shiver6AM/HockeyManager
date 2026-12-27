@@ -385,6 +385,9 @@ namespace HockeyGM.Season
         /// <summary>Everything off the ice. (Careers begun before there was any have none until their next day.)</summary>
         public CareerLife? Life;
         public CareerBusiness? Business;
+        /// <summary>Where he plays while it isn't in the big league, and what he has done there before, the newest last.</summary>
+        public CareerAway? Away;
+        public List<CareerSpell>? Spells;
 
         public static Career Read(JsReader r)
         {
@@ -427,6 +430,8 @@ namespace HockeyGM.Season
                     case "story": o.Story = r.List(static r => CareerEvent.Read(r)); seen |= 1UL << 20; break;
                     case "life": if (r.Null()) r.Note("null"); else o.Life = CareerLife.Read(r); break;
                     case "business": if (r.Null()) r.Note("null"); else o.Business = CareerBusiness.Read(r); break;
+                    case "away": if (r.Null()) r.Note("null"); else o.Away = CareerAway.Read(r); break;
+                    case "spells": if (r.Null()) r.Note("null"); else o.Spells = r.List(static r => CareerSpell.Read(r)); break;
                     default: o.Keep(key, r); break;
                 }
             if (seen != (1UL << 21) - 1) r.Missing(seen, "playerId", "opening", "number", "level", "minutes", "stage", "campGames", "xp", "extra", "back", "taken", "trust", "teamId", "line", "sat", "rested", "same", "wear", "met", "games", "story");
@@ -436,6 +441,7 @@ namespace HockeyGM.Season
         public override void Write(JsWriter w)
         {
             w.BeginObject();
+            if (Away != null) { w.Key("away"); Away.Write(w); }
             w.Key("back"); w.Value(Back);
             if (Business != null) { w.Key("business"); Business.Write(w); }
             if (Called != null) { w.Key("called"); w.List(Called, static (w, x) => { w.Value(x); }); }
@@ -459,6 +465,7 @@ namespace HockeyGM.Season
             w.Key("same"); w.Value(Same);
             w.Key("sat"); w.Value(Sat);
             if (Shadow != null) { w.Key("shadow"); w.Value(Shadow); }
+            if (Spells != null) { w.Key("spells"); w.List(Spells, static (w, x) => { x.Write(w); }); }
             if (Spot != null) { w.Key("spot"); w.Value(Spot.Value); }
             w.Key("stage"); w.Value(Stage);
             w.Key("story"); w.List(Story, static (w, x) => { x.Write(w); });
@@ -469,6 +476,146 @@ namespace HockeyGM.Season
             if (Watched != null) { w.Key("watched"); w.Value(Watched); }
             w.Key("wear"); w.Value(Wear);
             w.Key("xp"); w.Value(Xp);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered.</summary>
+    public sealed partial class CareerAway : JsObject
+    {
+        /// <summary>'farm'.</summary>
+        public string Kind = "";
+        public double Season;
+        /// <summary>His team there, by the team it belongs to.</summary>
+        public string Team = "";
+        /// <summary>What the coach upstairs thought of him when he left.</summary>
+        public double Trust;
+        /// <summary>The first day of the season that hasn't been played there yet, and the games since he came.</summary>
+        public double Next;
+        public double Games;
+        public JsMap<CareerAwayRow> Table = new();
+        public SkaterSeasonStats Stats = null!;
+        /// <summary>Their play-offs, while they last.</summary>
+        public CareerAwayRun? Run;
+
+        public static CareerAway Read(JsReader r)
+        {
+            var o = new CareerAway();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "kind": o.Kind = r.String(); seen |= 1UL << 0; break;
+                    case "season": o.Season = r.Number(); seen |= 1UL << 1; break;
+                    case "team": o.Team = r.String(); seen |= 1UL << 2; break;
+                    case "trust": o.Trust = r.Number(); seen |= 1UL << 3; break;
+                    case "next": o.Next = r.Number(); seen |= 1UL << 4; break;
+                    case "games": o.Games = r.Number(); seen |= 1UL << 5; break;
+                    case "table": o.Table = r.Map(static r => CareerAwayRow.Read(r)); seen |= 1UL << 6; break;
+                    case "stats": o.Stats = SkaterSeasonStats.Read(r); seen |= 1UL << 7; break;
+                    case "run": if (r.Null()) r.Note("null"); else o.Run = CareerAwayRun.Read(r); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 8) - 1) r.Missing(seen, "kind", "season", "team", "trust", "next", "games", "table", "stats");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("games"); w.Value(Games);
+            w.Key("kind"); w.Value(Kind);
+            w.Key("next"); w.Value(Next);
+            if (Run != null) { w.Key("run"); Run.Write(w); }
+            w.Key("season"); w.Value(Season);
+            w.Key("stats"); Stats.Write(w);
+            w.Key("table"); w.Map(Table, static (w, x) => { x.Write(w); });
+            w.Key("team"); w.Value(Team);
+            w.Key("trust"); w.Value(Trust);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    public sealed partial class CareerAwayRow : JsObject
+    {
+        public double W;
+        public double L;
+        public double Otl;
+        public double Gf;
+        public double Ga;
+
+        public static CareerAwayRow Read(JsReader r)
+        {
+            var o = new CareerAwayRow();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "w": o.W = r.Number(); seen |= 1UL << 0; break;
+                    case "l": o.L = r.Number(); seen |= 1UL << 1; break;
+                    case "otl": o.Otl = r.Number(); seen |= 1UL << 2; break;
+                    case "gf": o.Gf = r.Number(); seen |= 1UL << 3; break;
+                    case "ga": o.Ga = r.Number(); seen |= 1UL << 4; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 5) - 1) r.Missing(seen, "w", "l", "otl", "gf", "ga");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("ga"); w.Value(Ga);
+            w.Key("gf"); w.Value(Gf);
+            w.Key("l"); w.Value(L);
+            w.Key("otl"); w.Value(Otl);
+            w.Key("w"); w.Value(W);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Four rounds, best of five.</summary>
+    public sealed partial class CareerAwayRun : JsObject
+    {
+        public double Round;
+        public string Against = "";
+        public double Wins;
+        public double Losses;
+        /// <summary>Everybody they've met in it.</summary>
+        public List<string> Met = new();
+
+        public static CareerAwayRun Read(JsReader r)
+        {
+            var o = new CareerAwayRun();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "round": o.Round = r.Number(); seen |= 1UL << 0; break;
+                    case "against": o.Against = r.String(); seen |= 1UL << 1; break;
+                    case "wins": o.Wins = r.Number(); seen |= 1UL << 2; break;
+                    case "losses": o.Losses = r.Number(); seen |= 1UL << 3; break;
+                    case "met": o.Met = r.List(static r => r.String()); seen |= 1UL << 4; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 5) - 1) r.Missing(seen, "round", "against", "wins", "losses", "met");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("against"); w.Value(Against);
+            w.Key("losses"); w.Value(Losses);
+            w.Key("met"); w.List(Met, static (w, x) => { w.Value(x); });
+            w.Key("round"); w.Value(Round);
+            w.Key("wins"); w.Value(Wins);
             WriteKept(w);
             w.EndObject();
         }
@@ -1490,6 +1637,61 @@ namespace HockeyGM.Season
             w.Key("text"); w.Value(Text);
             w.Key("to"); w.Value(To);
             w.Key("who"); w.Map(Who, static (w, x) => { w.Value(x); });
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Time spent in another league: one line of his record.</summary>
+    public sealed partial class CareerSpell : JsObject
+    {
+        public double Season;
+        public string Kind = "";
+        /// <summary>What the team was called.</summary>
+        public string Team = "";
+        public double Gp;
+        public double G;
+        public double A;
+        public double Pm;
+        public double Pim;
+        /// <summary>They won it, with him.</summary>
+        public bool? Won;
+
+        public static CareerSpell Read(JsReader r)
+        {
+            var o = new CareerSpell();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "season": o.Season = r.Number(); seen |= 1UL << 0; break;
+                    case "kind": o.Kind = r.String(); seen |= 1UL << 1; break;
+                    case "team": o.Team = r.String(); seen |= 1UL << 2; break;
+                    case "gp": o.Gp = r.Number(); seen |= 1UL << 3; break;
+                    case "g": o.G = r.Number(); seen |= 1UL << 4; break;
+                    case "a": o.A = r.Number(); seen |= 1UL << 5; break;
+                    case "pm": o.Pm = r.Number(); seen |= 1UL << 6; break;
+                    case "pim": o.Pim = r.Number(); seen |= 1UL << 7; break;
+                    case "won": if (r.Null()) r.Note("null"); else o.Won = r.Bool(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 8) - 1) r.Missing(seen, "season", "kind", "team", "gp", "g", "a", "pm", "pim");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("a"); w.Value(A);
+            w.Key("g"); w.Value(G);
+            w.Key("gp"); w.Value(Gp);
+            w.Key("kind"); w.Value(Kind);
+            w.Key("pim"); w.Value(Pim);
+            w.Key("pm"); w.Value(Pm);
+            w.Key("season"); w.Value(Season);
+            w.Key("team"); w.Value(Team);
+            if (Won != null) { w.Key("won"); w.Value(Won.Value); }
             WriteKept(w);
             w.EndObject();
         }

@@ -89,7 +89,7 @@ namespace HockeyGM.Season
                 if (m.Key != null) seen.Keys.Add(m.Key);
                 if (m.Weight < Once) seen.Day = d.Career.Life?.Day ?? 0;
             }
-            seen.Team = d.Career.TeamId;
+            seen.Team = d.Team.Id;
             // (A sheet that had to wait is still news: he only knows where he plays once he's seen it, or once it's what it was.)
             if (d.Spot != "" && (m?.Kind == "sheet" || seen.Line == "" || Rank(d.Spot) == Rank(seen.Line) || d.Me.Injury != null)) seen.Line = d.Spot;
             seen.Mates = d.Mates.Where(x => x.Id != "").GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Name);
@@ -102,10 +102,10 @@ namespace HockeyGM.Season
         public static Moment? Walk(CareerPage d, MomentsSeen seen)
         {
             var c = d.Career;
-            if (c.Stage == "camp") return null;
+            if (c.Stage == "camp" || d.Upstairs != null) return null; // (nobody films the farm)
             var (city, team, spring) = (d.Team.City, $"walk:team:{c.TeamId}", $"walk:playoffs:{d.Year}");
             // (A career from before there were any has played its first already.)
-            var played = c.Games.Any(g => g.How is "played" or "simmed");
+            var played = c.Games.Any(g => g.How is "played" or "simmed" && !Elsewhere.Is(g.Opponent));
             var elsewhere = seen.Keys.Any(k => k.StartsWith("walk:team:", StringComparison.Ordinal) && k != team);
             var fresh = seen.Keys.Add(team) && elsewhere;
             var first = seen.Keys.Add("walk:first") && !played;
@@ -123,34 +123,41 @@ namespace HockeyGM.Season
             var last = c.Games.Count > 0 ? c.Games[c.Games.Count - 1] : null;
             var life = c.Life;
             var camp = c.Stage == "camp";
+            var at = d.Team.Id;
             var season = d.Year;
             string City(string? id) => id != null && d.Teams.TryGetValue(id, out var t) ? t.City : "";
 
             // ---- Somewhere to hang it ----
             if (camp && c.CampGames == 0 && d.Class.Count > 0)
-                yield return new Moment { Kind = "draft", Weight = 145, Key = "draft-day", Team = c.TeamId, Title = "Two summers ago", Text = "Seven rounds. Your mother had bought a cake, and nobody knew what to write on it." };
+                yield return new Moment { Kind = "draft", Weight = 145, Key = "draft-day", Team = at, Title = "Two summers ago", Text = "Seven rounds. Your mother had bought a cake, and nobody knew what to write on it." };
             if (camp && c.CampGames == 0)
-                yield return new Moment { Kind = "sweater", Weight = 140, Key = "first-room", Team = c.TeamId, Title = "The stall by the door", Text = $"{d.Mates.Count + 1} names at camp, and yours is the last one on the list. Somebody hung it up anyway." };
-            else if (seen.Team != "" && seen.Team != c.TeamId)
+                yield return new Moment { Kind = "sweater", Weight = 140, Key = "first-room", Team = at, Title = "The stall by the door", Text = $"{d.Mates.Count + 1} names at camp, and yours is the last one on the list. Somebody hung it up anyway." };
+            else if (d.Upstairs is { } up && seen.Team == up.Id)
+                yield return new Moment { Kind = "bus", Weight = 150, Team = at, Other = up.Id, Title = city, Text = $"You had a flight to {up.City}, once. This is the other way of getting about. There's a man asleep on your shoulder, and you don't know his name yet." };
+            else if (Elsewhere.Is(seen.Team) && Elsewhere.Parent(seen.Team) == at)
+            {
+                if (d.Next == "game") yield return new Moment { Kind = "sweater", Weight = 150, Team = at, Other = seen.Team, Title = $"Back in {city}", Text = $"Number {Js.Text(d.Number)}. Somebody kept it for you, or nobody else asked." };
+            }
+            else if (seen.Team != "" && seen.Team != at)
                 yield return new Moment
                 {
-                    Kind = "phone", Weight = 150, Key = $"moved:{season}:{Js.Text(life?.Day ?? 0)}", Team = c.TeamId, Other = seen.Team, Title = d.TradedFor != null ? $"{City(seen.Team)} have traded you" : $"You're going to {city}",
+                    Kind = "phone", Weight = 150, Key = $"moved:{season}:{Js.Text(life?.Day ?? 0)}", Team = at, Other = Elsewhere.Parent(seen.Team), Title = d.TradedFor != null ? $"{City(Elsewhere.Parent(seen.Team))} have traded you" : $"You're going to {city}",
                     Text = d.TradedFor != null ? $"For {d.TradedFor}. There's a flight at six. Somebody will pack your stall." : "There's a flight in the morning. Somebody will pack your stall.",
                 };
 
             // ---- The big ones ----
-            if (d.Champion && season >= 0) yield return new Moment { Kind = "cup", Weight = 200, Key = $"cup:{season}", Team = c.TeamId, Title = $"{city} win the Cup", Text = "It's heavier than it looks. Nobody ever tells you that." };
+            if (d.Champion && season >= 0) yield return new Moment { Kind = "cup", Weight = 200, Key = $"cup:{season}", Team = at, Title = $"{city} win the Cup", Text = "It's heavier than it looks. Nobody ever tells you that." };
             if (life?.Letter is "C" or "A")
                 yield return new Moment
                 {
-                    Kind = "letter", Weight = 130, Key = $"letter:{life.Letter}:{c.TeamId}", Team = c.TeamId, Name = life.Letter, Title = life.Letter == "C" ? "The C" : "The A",
+                    Kind = "letter", Weight = 130, Key = $"letter:{life.Letter}:{at}", Team = at, Name = life.Letter, Title = life.Letter == "C" ? "The C" : "The A",
                     Text = life.Letter == "C" ? "Sewn on while you were at practice. It's a piece of felt." : "Not the big one. They still had to agree on it.",
                 };
             if (last?.How == "played" && d.Me.Injury is { } hurt && hurt.DaysLeft >= 14 && last.Day == hurt.SinceDay)
-                yield return new Moment { Kind = "lights", Weight = 120, Key = $"hurt:{season}:{Js.Text(hurt.SinceDay)}", Team = c.TeamId, Title = "The lights", Text = $"Somebody is asking you what day it is. {hurt.Type}. About {Js.Text(hurt.DaysLeft)} days." };
+                yield return new Moment { Kind = "lights", Weight = 120, Key = $"hurt:{season}:{Js.Text(hurt.SinceDay)}", Team = at, Title = "The lights", Text = $"Somebody is asking you what day it is. {hurt.Type}. About {Js.Text(hurt.DaysLeft)} days." };
 
             // ---- The rest of it ----
-            if (!camp && d.Me.Injury == null && c.Resting != true && d.Spot != "" && seen.Line != "" && seen.Team == c.TeamId && Rank(d.Spot) >= 0 && Rank(seen.Line) >= 0 && Rank(d.Spot) != Rank(seen.Line))
+            if (!camp && d.Me.Injury == null && c.Resting != true && d.Spot != "" && seen.Line != "" && seen.Team == at && Rank(d.Spot) >= 0 && Rank(seen.Line) >= 0 && Rank(d.Spot) != Rank(seen.Line))
             {
                 var (was, now) = (Rank(seen.Line), Rank(d.Spot));
                 var up = now > was;
@@ -158,14 +165,14 @@ namespace HockeyGM.Season
                 var tells = was == 0 || now == 0 ? 60 : Math.Abs(now - was) >= 2 ? 50 : up && now >= 3 ? 45 : 25;
                 yield return new Moment
                 {
-                    Kind = "sheet", Weight = tells, Team = c.TeamId, From = seen.Line, To = d.Spot,
+                    Kind = "sheet", Weight = tells, Team = at, From = seen.Line, To = d.Spot,
                     Title = now == 0 ? "You're not on it" : was == 0 ? "You're on it" : up ? "Up" : "Down",
                     Text = now == 0 ? $"{d.Coach} taped it up and didn't look round." : up ? $"{d.Coach} never said a word about it. It's just there." : "Nobody says anything. Everybody has read it.",
                 };
             }
             if (d.ToDeadline == 0 && d.Wire.Count > 0)
-                yield return new Moment { Kind = "tv", Weight = 70, Key = $"deadline:{season}", Team = c.TeamId, Title = "Deadline day", Text = life?.Clocks.Any(x => x.Id == "trade") == true ? "The sound is off. Nobody has asked for it back on. You keep looking for your own name." : "The sound is off, and nobody has asked for it back on." };
-            if (seen.Team == c.TeamId && !camp)
+                yield return new Moment { Kind = "tv", Weight = 70, Key = $"deadline:{season}", Team = at, Title = "Deadline day", Text = life?.Clocks.Any(x => x.Id == "trade") == true ? "The sound is off. Nobody has asked for it back on. You keep looking for your own name." : "The sound is off, and nobody has asked for it back on." };
+            if (seen.Team == at && !camp)
                 foreach (var (id, who) in seen.Mates)
                 {
                     if (d.Mates.Any(m => m.Id == id) || !d.Gone.TryGetValue(id, out var to)) continue;
@@ -174,10 +181,16 @@ namespace HockeyGM.Season
                     if (!friend && near < 25) continue;
                     yield return new Moment
                     {
-                        Kind = "stall", Weight = friend ? 80 : 40, Team = c.TeamId, Other = to, Name = who, Title = $"{who}'s stall",
+                        Kind = "stall", Weight = friend ? 80 : 40, Team = at, Other = to, Name = who, Title = $"{who}'s stall",
                         Text = $"{City(to)}. He was gone before practice. They haven't taken the name down yet.",
                     };
                 }
+            if (c.Spells is { Count: > 0 } spells && spells[spells.Count - 1] is { Won: true } won && won.Season == season)
+                yield return new Moment
+                {
+                    Kind = "paper", Weight = 160, Key = $"farm-cup:{season}", Team = at, Name = life?.Names.Or("press", "") ?? "", Title = $"{won.Team} win it all",
+                    Text = $"Page nine, under the bowling. {name} had {Js.Text(won.G + won.A)} points in {Js.Text(won.Gp)} games there. There was a parade. It was two buses.",
+                };
             foreach (var p in Papers(d, last, season)) yield return p;
 
             // ---- Quiet ones ----
@@ -186,10 +199,10 @@ namespace HockeyGM.Season
                 var recent = c.Games.Where(g => g.Season == last.Season && g.How is "played" or "simmed").Reverse().ToList();
                 var lost = recent.TakeWhile(g => g.Score.StartsWith("L", StringComparison.Ordinal)).Count();
                 if (lost >= 3 && !last.Home)
-                    yield return new Moment { Kind = "bus", Weight = 30, Key = $"bus:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = c.TeamId, Other = last.Opponent, Title = $"Out of {City(last.Opponent)}", Text = $"{Words(lost)} in a row. Nobody has put any music on." };
+                    yield return new Moment { Kind = "bus", Weight = 30, Key = $"bus:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = at, Other = last.Opponent, Title = $"Out of {City(last.Opponent)}", Text = $"{Words(lost)} in a row. Nobody has put any music on." };
                 var dry = recent.TakeWhile(g => g.Goals == 0).Count();
                 if (dry >= 10 && d.Me.Pos != "D")
-                    yield return new Moment { Kind = "net", Weight = 32, Key = $"net:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = c.TeamId, Title = "An hour after practice", Text = $"{Words(dry)} games without one. There's nobody in the net, and nobody in the building." };
+                    yield return new Moment { Kind = "net", Weight = 32, Key = $"net:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = at, Title = "An hour after practice", Text = $"{Words(dry)} games without one. There's nobody in the net, and nobody in the building." };
             }
         }
 
@@ -199,10 +212,10 @@ namespace HockeyGM.Season
         private static IEnumerable<Moment> Papers(CareerPage d, CareerGame? last, int season)
         {
             var c = d.Career;
-            var (city, name) = (d.Team.City, d.Me.LastName);
+            var (city, name, at) = (d.Team.City, d.Me.LastName, d.Team.Id);
             var press = c.Life == null ? 0 : Life.Regard(c.Life, "press");
             var by = c.Life?.Names.Or("press", "") ?? "";
-            Moment Paper(double weight, string key, string kind, string sour, string plain) => new Moment { Kind = "paper", Weight = weight, Key = key, Team = c.TeamId, Name = by, Title = press >= 15 ? kind : press <= -15 ? sour : plain };
+            Moment Paper(double weight, string key, string kind, string sour, string plain) => new Moment { Kind = "paper", Weight = weight, Key = key, Team = at, Name = by, Title = press >= 15 ? kind : press <= -15 ? sour : plain };
             if (last == null || last.How is not ("played" or "simmed")) yield break;
             var them = d.Teams.TryGetValue(last.Opponent, out var t) ? t.City : "";
             var won = last.Score.StartsWith("W", StringComparison.Ordinal);
@@ -214,11 +227,11 @@ namespace HockeyGM.Season
             }
             var goals = (d.Season?.G ?? 0) + d.Before.Sum(l => l.Skater?.G ?? 0);
             var line = $"{city} {(won ? "beat" : "lost to")} {them} {last.Score.Substring(2)}.";
-            if (goals > 0 && goals <= last.Goals && last.Goals > 0)
+            if (d.Upstairs == null && goals > 0 && goals <= last.Goals && last.Goals > 0)
                 yield return With(Paper(90, "first-goal", $"{name} gets his first, and it won't be his last", $"{name} finally on the board", $"First of his career for {name}"), $"{line} Number {Js.Text(d.Number)} kept the puck.");
             else if (last.Goals >= 3)
                 yield return With(Paper(55, $"hat:{season}:{Js.Text(last.Day)}", $"Hats off to {name}", $"{name} gets three, and tells you about it", $"Three for {name}"), $"{line} The hats came down, and it took them five minutes to pick them all up.");
-            for (var n = 1000; n >= 100; n -= 100)
+            for (var n = 1000; n >= 100 && d.Upstairs == null; n -= 100)
                 if (goals >= n && goals - last.Goals < n)
                     yield return With(Paper(110, $"goals:{n}", $"{n}, and {name} isn't done", $"{name} gets to {n} the long way", $"{name} scores number {n}"), $"{line} It's a number that they stop the game for.");
             if (won && c.Trust < 35 && last.Goals + last.Assists == 0 && press <= -15)

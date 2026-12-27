@@ -655,6 +655,60 @@ export interface Career {
   /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
   life?: CareerLife;
   business?: CareerBusiness;
+  /** Where he plays while it isn't in the big league, and what he has done there before, the newest last. */
+  away?: CareerAway;
+  spells?: CareerSpell[];
+}
+
+/** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
+export interface CareerAway {
+  /** 'farm'. */
+  kind: string;
+  season: number;
+  /** His team there, by the team it belongs to. */
+  team: TeamId;
+  /** What the coach upstairs thought of him when he left. */
+  trust: number;
+  /** The first day of the season that hasn't been played there yet, and the games since he came. */
+  next: number;
+  games: number;
+  table: Record<TeamId, CareerAwayRow>;
+  stats: SkaterSeasonStats;
+  /** Their play-offs, while they last. */
+  run?: CareerAwayRun;
+}
+
+export interface CareerAwayRow {
+  w: number;
+  l: number;
+  otl: number;
+  gf: number;
+  ga: number;
+}
+
+/** Four rounds, best of five. */
+export interface CareerAwayRun {
+  round: number;
+  against: TeamId;
+  wins: number;
+  losses: number;
+  /** Everybody they've met in it. */
+  met: TeamId[];
+}
+
+/** Time spent in another league: one line of his record. */
+export interface CareerSpell {
+  season: number;
+  kind: string;
+  /** What the team was called. */
+  team: string;
+  gp: number;
+  g: number;
+  a: number;
+  pm: number;
+  pim: number;
+  /** They won it, with him. */
+  won?: boolean;
 }
 
 /** What his career has made of him (docs/pro-career-plan.md, "Callings"): one, for good. */

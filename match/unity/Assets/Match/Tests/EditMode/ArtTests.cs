@@ -69,6 +69,9 @@ namespace HockeyGM.Game.Tests
         {
             var arena = ArenaView.Build(_root.transform);
             Assert.That(arena.People, Is.InRange(6000, 16000));
+            var small = ArenaView.Build(_root.transform, small: true);
+            Assert.That(small.People, Is.InRange(2000, 5000));
+            Assert.That((small.transform.Find("Suites") == null, small.transform.Find("Walls") != null), Is.EqualTo((true, true)));
             var rafters = arena.transform.Find("Rafters");
             Assert.That(rafters.GetComponentsInChildren<Transform>().All(t => t.gameObject.layer == Layers.Rafters));
             var trim = RinkTrim.Build(_root.transform);

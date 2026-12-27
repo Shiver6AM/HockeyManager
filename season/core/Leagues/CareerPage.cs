@@ -49,6 +49,12 @@ namespace HockeyGM.Season
         public List<string> Wire = new List<string>();
         /// <summary>Whom he has been with who was traded this season, and where to.</summary>
         public Dictionary<string, string> Gone = new Dictionary<string, string>();
+        /// <summary>While he's on the farm: the team that sent him there, that league's table with the best first, and how the series he's in stands. (Team, Season and the rest are the farm's then.)</summary>
+        public TeamInfo? Upstairs;
+        public List<(TeamInfo Team, CareerAwayRow Row)> Table = new List<(TeamInfo, CareerAwayRow)>();
+        public string Series = "";
+        /// <summary>What stands between him and going back up.</summary>
+        public string UpSays = "";
         /// <summary>He was traded today: for whom.</summary>
         public string? TradedFor;
         /// <summary>What the coach thinks of him, in his words.</summary>
@@ -121,7 +127,9 @@ namespace HockeyGM.Season
     public sealed partial class LocalLeague
     {
         /// <summary>His screen. Everything in it is a copy.</summary>
-        public Task<CareerPage> MyCareer() => Read(league =>
+        public Task<CareerPage> MyCareer() => Read(league => Elsewhere.Within(league, () => PageOf(league)));
+
+        private CareerPage PageOf(League league)
         {
             var c = Copy(league.Career ?? throw No("This league has no career in it"), (x, w) => x.Write(w), HockeyGM.Season.Career.Read);
             Player Him(Player p) => Copy(p, (x, w) => x.Write(w), HockeyGM.Season.Player.Read);
@@ -139,8 +147,20 @@ namespace HockeyGM.Season
             };
             page.Mates = Farm.ActiveRoster(league, team).Where(p => p.Id != me.Id).Select(p => (p.LastName, p.Pos, p.Id)).ToList();
             foreach (var t in league.Teams.Values()) page.Teams[t.Id] = new TeamInfo(t);
+            foreach (var g in c.Games) if (!page.Teams.ContainsKey(g.Opponent)) page.Teams[g.Opponent] = Elsewhere.Info(league, g.Opponent);
+            if (c.Away != null) page.Teams[team.Id] = page.Team;
+            if (c.Away is { } away)
+            {
+                page.Upstairs = new TeamInfo(league.Teams[away.Team]);
+                page.Label = away.Run != null ? $"{Elsewhere.Name}, {Elsewhere.Round(away.Run.Round)}" : Elsewhere.Name;
+                if (away.Run is { } run) page.Series = $"{Js.Text(run.Wins)}-{Js.Text(run.Losses)}";
+                (page.Season, page.Playoffs) = (Copy(away.Stats, (y, w) => y.Write(w), SkaterSeasonStats.Read), null);
+                page.UpSays = Elsewhere.Says(league);
+                page.Table = Elsewhere.Table(away).Select(x => (Elsewhere.Info(league, x.Team), x.Row)).ToList();
+                if (away.Table.TryGet(away.Team, out var won)) page.Record = $"{Js.Text(won.W)}-{Js.Text(won.L)}-{Js.Text(won.Otl)}";
+            }
             page.Year = (int)league.Season;
-            page.Champion = league.Playoffs?.Champion == team.Id && me.TeamId == team.Id;
+            page.Champion = c.Away == null && league.Playoffs?.Champion == team.Id && me.TeamId == team.Id;
             if (c.Stage == "camp" && c.Opening == "rink-rat")
                 page.Class = league.Players.Values().Where(p => p.Id != me.Id && p.BirthYear == me.BirthYear && !string.IsNullOrEmpty(p.TeamId)).OrderByDescending(p => p.Hidden.Potential).ThenBy(p => p.Id, StringComparer.Ordinal)
                     .Take(60).Select(p => ($"{p.FirstName} {p.LastName}", league.Teams[p.TeamId!].City)).ToList();
@@ -175,7 +195,7 @@ namespace HockeyGM.Season
             var game = c.Stage == "camp" ? Careers.CampGame(league) : Careers.Today(league);
             if (c.Life is { } life)
             {
-                var room = Farm.NhlRoster(league, team).Where(p => p.Id != me.Id).ToList();
+                var room = Farm.NhlRoster(league, team).Where(p => p.Id != me.Id && !Elsewhere.Extra(p.Id)).ToList();
                 page.Rival = life.Rival is { } r && league.Players.TryGet(r, out var rival) ? Him(rival) : null;
                 page.People = room.Where(p => Math.Abs(Life.Regard(life, p.Id)) >= 5).OrderByDescending(p => Math.Abs(Life.Regard(life, p.Id))).Take(5).OrderByDescending(p => Life.Regard(life, p.Id)).Select(p => (Him(p), Life.Regard(life, p.Id))).ToList();
                 page.Room = room.OrderByDescending(p => Life.Regard(life, p.Id)).ThenBy(p => p.LastName, StringComparer.Ordinal).Select(Him).ToList();
@@ -232,14 +252,14 @@ namespace HockeyGM.Season
                 if (Careers.Has(c, "Film Room")) page.Film = Careers.Film(league);
                 page.Stars = PlayedGames.Dressed(league.Teams[page.Opponent.Id]).Select(id => league.Players[id]).Where(p => HockeyGM.Season.Callings.Star(p) != null).OrderByDescending(Ratings.Overall).ThenBy(p => p.Id, StringComparer.Ordinal)
                     .Select(p => (Him(p), HockeyGM.Season.Callings.Knows(league, p) ? HockeyGM.Season.Callings.Star(p) : null)).ToList();
-                page.CanRest = c.Stage != "camp" && league.Phase == "regular-season" && Careers.Has(c, "Save It for Spring");
+                page.CanRest = c.Stage != "camp" && c.Away == null && league.Phase == "regular-season" && Careers.Has(c, "Save It for Spring");
                 var lines = Rosters.CoachLines(league, team); // (somebody called up tonight could still change it)
                 var line = lines.Forwards.Concat(lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
                 if (line != null) page.Line = line.Select(id => Him(league.Players[id])).ToList();
             }
             else page.NextText = me.Injury?.Type == "Not signed" ? $"You've missed camp: about {Js.Text(me.Injury.DaysLeft)} days until you play" : me.Injury != null ? $"Hurt: about {Js.Text(me.Injury.DaysLeft)} more days" : page.Spot == "scratch" ? "You're not in the lineup" : "On to the next game";
             return page;
-        });
+        }
 
         private static T Copy<T>(T x, Action<T, JsWriter> write, Func<JsReader, T> read)
         {
@@ -249,7 +269,7 @@ namespace HockeyGM.Season
         }
 
         /// <summary>The setup of his next game, for the match.</summary>
-        public Task<string> CareerGame() => Read(league => PlayedGames.Career(Another(league), NextCareerGame(league)));
+        public Task<string> CareerGame() => Read(league => PlayedGames.Career(Another(league), Elsewhere.Within(league, () => NextCareerGame(league))));
 
         /// <summary>
         /// His team at home to anybody at all, for a scene that's acted out and not played: everybody in his own sweater, and nothing about it
@@ -258,7 +278,7 @@ namespace HockeyGM.Season
         public Task<string> CareerScene() => Read(league => PlayedGames.Scene(Another(league)));
 
         /// <summary>Who the coach has him out against tonight, if anybody.</summary>
-        public Task<string?> CareerMark() => Read(league => CoachBook.Job(league, NextCareerGame(league)).Against);
+        public Task<string?> CareerMark() => Read(league => Elsewhere.Within(league, () => CoachBook.Job(league, NextCareerGame(league)).Against));
 
         private static ScheduledGame NextCareerGame(League league)
         {
@@ -276,8 +296,14 @@ namespace HockeyGM.Season
         {
             var camp = await Change(league =>
             {
-                var g = NextCareerGame(league);
+                var g = Elsewhere.Within(league, () => NextCareerGame(league));
                 var c = league.Career!;
+                if (c.Away != null)
+                {
+                    var there = PlayedGames.Camp(league, g, result, c.PlayerId);
+                    Elsewhere.Over(league, g, there.Home, there.Away, there.Overtime, there.Shootout, there.Line, watched, "played");
+                    return Careers.Waits(league); // (two games the league got to at once)
+                }
                 if (c.Stage == "camp")
                 {
                     var r = PlayedGames.Camp(league, g, result, c.PlayerId);
@@ -295,6 +321,7 @@ namespace HockeyGM.Season
         /// <param name="games">More than one: sim this many of his. Anything else that needs him still stops it.</param>
         public async Task<AdvanceProgress?> CareerOn(int games = 1)
         {
+            if (await Read(league => league.Career?.Away != null).ConfigureAwait(false)) return await On(games).ConfigureAwait(false);
             var camp = await Change(league =>
             {
                 var c = league.Career ?? throw No("This league has no career in it");
@@ -312,6 +339,23 @@ namespace HockeyGM.Season
             return camp ? null : await CareerDays(games).ConfigureAwait(false);
         }
 
+        /// <summary>The same in another league: his game is simmed first, and then the day goes by.</summary>
+        private async Task<AdvanceProgress?> On(int games)
+        {
+            await Read(league =>
+            {
+                if (league.Career!.Offers != null) throw No("Choose a contract first");
+                return league.Career.Life?.Scene != null ? throw No("Somebody's waiting for an answer") : true;
+            }).ConfigureAwait(false);
+            AdvanceProgress? days = null;
+            while (true)
+            {
+                if (await Change(league => Elsewhere.Sim(league, () => Another(league))).ConfigureAwait(false)) games--;
+                if (!await Read(Careers.Waits).ConfigureAwait(false)) days = await CareerDays(1).ConfigureAwait(false);
+                if (games <= 0 || await Read(league => league.Career!.Away == null || league.Career.Offers != null || league.Career.Life?.Scene != null || league.Phase == "offseason" || !Careers.Waits(league)).ConfigureAwait(false)) return days;
+            }
+        }
+
         private Task<AdvanceProgress> CareerDays(int games) =>
             Advance(AdvanceTarget.For(1), league => Careers.Waits(league) && (Careers.Today(league) == null || league.Career!.Offers != null || league.Career.Life?.Scene != null || --games <= 0));
 
@@ -319,11 +363,11 @@ namespace HockeyGM.Season
         public Task<CareerChoice> AnswerScene(int answer) => Change(league =>
         {
             if (league.Career == null) throw No("This league has no career in it");
-            return Scenes.Answer(league, answer).Copy();
+            return Elsewhere.Within(league, () => Scenes.Answer(league, answer).Copy());
         });
 
         /// <summary>One call before he answers: a friend's id, "father", "home" or "agent".</summary>
-        public Task RingFirst(string who) => Change(league => Scenes.Ring(league, who, () => Another(league)));
+        public Task RingFirst(string who) => Change(league => Elsewhere.Within(league, () => Scenes.Ring(league, who, () => Another(league))));
 
         /// <summary>Talk to one of the men who'll vote: see <see cref="Votes.Ways"/>.</summary>
         public Task TalkRound(string who, string way) => Change(league => Votes.Talk(league, who, way));
@@ -332,16 +376,16 @@ namespace HockeyGM.Season
         public Task PlanEvenings(string plan, string? who = null) => Change(league =>
         {
             if (league.Career == null) throw No("This league has no career in it");
-            Life.Plan(league, plan, who);
+            Elsewhere.Within(league, () => Life.Plan(league, plan, who));
         });
 
         /// <summary>The man he follows tonight, or the one he looks after.</summary>
-        public Task Choose(bool shadow, string player) => Change(league =>
+        public Task Choose(bool shadow, string player) => Change(league => Elsewhere.Within(league, () =>
         {
             if (Careers.CouldChoose(league, shadow).All(p => p.Id != player)) throw No("He isn't playing");
             if (shadow) league.Career!.Shadow = player;
             else league.Career!.Ward = player;
-        });
+        }));
 
         /// <summary>Put one of his marks in a socket, for one skill if it's that kind, or take it out.</summary>
         public Task SetMark(int mark, string? socket, string? skill = null) => Change(league => Marks.Set(league, mark, socket, skill));
