@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.Maths;
+using HockeyGM.Match.Design;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using UnityEngine;
@@ -13,7 +14,8 @@ using Side = HockeyGM.Match.Sim.Side;
 namespace HockeyGM.Game
 {
     /// <summary>
-    /// A scene played by the game's own players and not cut from a game: the walk out before a night that counts, and a lap with the Cup. Where
+    /// A scene played by the game's own players and not cut from a game: the walk out before a night that counts, a lap with the Cup, the last skate
+    /// of all with nobody there, and the night his number goes up. Where
     /// everybody is comes from here, frame by frame, and how they move from the same place as in a match.
     /// </summary>
     public sealed class StageFilm
@@ -45,12 +47,16 @@ namespace HockeyGM.Game
         /// <summary>The corridor is a long way from the ice: nothing of the building is in it.</summary>
         private const float TunnelX = 400, TunnelLong = 17;
 
-        public StageFilm(string kind, CoreMatch m, int him, MatchView view, Transform parent)
+        /// <summary>On the ice, and not in the corridor to it.</summary>
+        private bool Ice => Kind != "walk";
+
+        /// <param name="years">What's sewn on the banner under his number.</param>
+        public StageFilm(string kind, CoreMatch m, int him, MatchView view, Transform parent, string years = "")
         {
             (Kind, _m, _him, _view) = (kind, m, him, view);
-            Seconds = kind == "cup" ? 17 : 13.5f;
+            Seconds = kind switch { "cup" => 17, "skate" => 22, "banner" => 21, _ => 13.5f };
             var side = m.Players[him].Side;
-            _men = m.Players.Where(p => p.Side == side && !p.IsGoalie && p.Index != him).Select(p => p.Index).Take(kind == "cup" ? 9 : 5).ToArray();
+            _men = m.Players.Where(p => p.Side == side && !p.IsGoalie && p.Index != him).Select(p => p.Index).Take(kind switch { "cup" => 9, "skate" => 0, "banner" => 14, _ => 5 }).ToArray();
             _set = new GameObject("Set");
             _set.transform.SetParent(parent, false);
             _b.Capture(m);
@@ -61,7 +67,8 @@ namespace HockeyGM.Game
             _a.CopyFrom(_b);
             var kit = side == Side.Home ? view.Home : view.Away;
             if (kind == "cup") Trophy();
-            else Corridor(kit.Cloth, kit.Second);
+            else if (kind == "banner") Hang(kit, years);
+            else if (kind == "walk") Corridor(kit.Cloth, kit.Second);
             if (kind != "cup") return;
             view.Figure(him).Model.Stick.gameObject.SetActive(false); // somebody else has it
             // (The way he enjoys it goes by who he is and the score: this one is with both arms up.)
@@ -72,6 +79,11 @@ namespace HockeyGM.Game
 
         public void Dispose()
         {
+            if (_print != null) 
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(_print);
+                else UnityEngine.Object.DestroyImmediate(_print);
+            }
             if (Application.isPlaying) UnityEngine.Object.Destroy(_set);
             else UnityEngine.Object.DestroyImmediate(_set);
         }
@@ -83,20 +95,20 @@ namespace HockeyGM.Game
             Age += dt;
             _a.CopyFrom(_b);
             _b.Tick++;
-            var (place, face, go) = Kind == "cup" ? Lap(0) : Walk(0);
+            var (place, face, go) = Where(0);
             Put(_him, place, face, go);
             for (var k = 0; k < _men.Length; k++)
             {
-                (place, face, go) = Kind == "cup" ? Lap(k + 1) : Walk(k + 1);
+                (place, face, go) = Where(k + 1);
                 Put(_men[k], place, face, go);
             }
             if (Kind == "cup") _b.Scorer = _him;
             // (It's the same moment twice: nothing here is between two ticks.)
             // They look where they're going, or at what he's holding up.
-            var seen = Kind == "cup" ? _view.Player(_him).position + _view.Player(_him).forward * 0.7f + Vector3.up * 2.2f : new Vector3(TunnelX + 60, 1.7f, 0);
+            var seen = Kind == "cup" ? _view.Player(_him).position + _view.Player(_him).forward * 0.7f + Vector3.up * 2.2f : Kind == "banner" ? _banner!.position : Kind == "skate" ? Gaze() : new Vector3(TunnelX + 60, 1.7f, 0);
             _b.Puck = new Vec3(seen.x, seen.z, seen.y);
             _view.Apply(_b, _b, 1, -1, camera, -1, dt);
-            if (Kind != "cup")
+            if (!Ice)
             {
                 // On their feet, not skating: it's rubber they're on.
                 for (var k = 0; k <= _men.Length; k++)
@@ -106,10 +118,19 @@ namespace HockeyGM.Game
                     _view.Figure(i).Motion.Walk(Age + k, gone);
                 }
             }
+            // (For this they stand like people, and not like players waiting for a puck.)
+            if (Kind == "banner")
+                for (var k = 0; k <= _men.Length; k++) _view.Figure(k == 0 ? _him : _men[k - 1]).Motion.Walk(0.4f * Mathf.Sin(Age * 0.5f + k), 0.02f * k);
+            // (It's only for this last piece of it, so nobody sees him straighten up.)
+            if (Kind == "skate" && Age >= Glides) _view.Figure(_him).Motion.Walk(Age, 0, 0);
             if (_cup != null) Lift(dt);
             if (Kind == "cup") Cup(camera, dt, film);
+            else if (Kind == "skate") Skate(camera, dt, film);
+            else if (Kind == "banner") Rise(camera, dt, film);
             else Tunnel(camera, dt, film);
         }
+
+        private (Vector3, Vector3, Vector3) Where(int k) => Kind switch { "cup" => Lap(k), "skate" => Alone(), "banner" => Stand(k), _ => Walk(k) };
 
         private void Put(int i, Vector3 at, Vector3 face, Vector3 go)
         {
@@ -347,6 +368,148 @@ namespace HockeyGM.Game
                 paper.Play();
                 _paper.Add(paper);
             }
+        }
+
+        // ------------------------------------------------------------------ the last skate
+
+        /// <summary>Until then he goes round, and after it he lets himself run out.</summary>
+        private const float Glides = 13.5f, Round = 9.5f, Pace = 4.1f, Stops = 5;
+
+        /// <summary>Wide and slow, and in the end he stops, and looks at it.</summary>
+        private (Vector3, Vector3, Vector3) Alone()
+        {
+            var t = Mathf.Max(0, Age - Glides);
+            var gone = Pace * Mathf.Min(Age, Glides) + (t < Stops ? Pace * (t - t * t / (2 * Stops)) : Pace * Stops / 2);
+            var turn = -2.4f + gone / Round;
+            var way = new Vector3(Mathf.Cos(turn) * 1.25f, 0, Mathf.Sin(turn));
+            var ahead = new Vector3(-Mathf.Sin(turn) * 1.25f, 0, Mathf.Cos(turn)).normalized;
+            return (way * Round, ahead, ahead * (Pace * Mathf.Clamp01(1 - t / Stops)));
+        }
+
+        /// <summary>Where he's going, and when he has stopped, the seats.</summary>
+        private Vector3 Gaze()
+        {
+            var man = _view.Player(_him);
+            var up = Ease((Age - Glides - 2) / 3);
+            return man.position + man.forward * 12 + Vector3.up * Mathf.Lerp(1.2f, 5, up) + man.right * (up * 6 * Mathf.Sin((Age - Glides) * 0.55f));
+        }
+
+        private Vector3 Head => _view.Figure(_him).Model.Where(Bone.Head);
+
+        private void Skate(Camera camera, float dt, bool film)
+        {
+            var man = _view.Player(_him);
+            var (him, ahead, right) = (man.position, man.forward, man.right);
+            (Buzz, Cheer) = (0, 0);
+            Black = Mathf.Clamp01(Mathf.Max(1 - Age / 1.6f, (Age - (Seconds - 2.8f)) / 2.4f));
+            Watched = him;
+            if (!film) return;
+            // From high in the seats, so that you see how much room there is.
+            if (Age < 5.2f)
+            {
+                Shoot(camera, 0, new Vector3(-17 + Age * 0.35f, 9.5f, -16.5f), new Vector3(him.x * 0.6f, 0.4f, him.z * 0.6f), 40, 5, dt);
+                Watched = null;
+            }
+            else if (Age < Glides) Shoot(camera, 1, him - ahead * 3.1f + right * 1.7f + Vector3.up * 0.55f, him + ahead * 1.5f + Vector3.up * 1.15f, 36, 7, dt);
+            else Shoot(camera, 2, him + ahead * 2.9f - right * 1.0f + Vector3.up * (Head.y - 0.02f), Head - Vector3.up * 0.12f, 30 - Mathf.Min(5, (Age - Glides) * 0.6f), 9, dt);
+        }
+
+        // ------------------------------------------------------------------ his number
+
+        private Transform? _banner;
+        private Texture2D? _print;
+        private const float BannerX = 11, BannerWide = 3.0f, BannerTall = 4.9f, Starts = 2.6f, Climbs = 16.4f;
+
+        /// <summary>He's in front, and the rest are behind him along the line.</summary>
+        private (Vector3, Vector3, Vector3) Stand(int k)
+        {
+            if (k == 0) return (new Vector3(1.2f, 0, 0), Vector3.right, Vector3.zero);
+            var out_ = ((k + 1) / 2) * 1.45f * (k % 2 == 0 ? 1 : -1);
+            return (new Vector3(-6.4f + 0.2f * Mathf.Sin(k * 2.3f), 0, out_), new Vector3(1, 0, -out_ * 0.03f), Vector3.zero);
+        }
+
+        private void Rise(Camera camera, float dt, bool film)
+        {
+            // (Two men with a winch: it starts with a jerk, and stops with one.)
+            var up = Ease((Age - Starts) / Climbs);
+            _banner!.position = new Vector3(BannerX, Mathf.Lerp(BannerTall / 2 + 0.15f, 14.6f, up), 0);
+            _banner.rotation = Quaternion.Euler(1.3f * Mathf.Sin(Age * 1.1f), 2.6f * Mathf.Sin(Age * 0.63f), 0.7f * Mathf.Sin(Age * 0.9f));
+            var him = _view.Player(_him).position;
+            Buzz = 0.8f;
+            Cheer = 0.35f + 0.65f * Ease(Age / 5);
+            Black = Mathf.Clamp01(Mathf.Max(1 - Age / 1.2f, (Age - (Seconds - 2)) / 1.8f));
+            Watched = null;
+            if (!film) return;
+            if (Age < 7.4f) Shoot(camera, 0, him + new Vector3(-3.5f, 1.75f, 1.25f), Vector3.Lerp(him + Vector3.up * 1.6f, _banner.position, 0.62f), 45, 6, dt);
+            else if (Age < 12.2f)
+            {
+                Watched = him;
+                Shoot(camera, 1, him + new Vector3(2.5f, Head.y - 0.02f, -0.75f + (Age - 7.4f) * 0.08f), Head - Vector3.up * 0.10f, 27, 20, dt);
+            }
+            else Shoot(camera, 2, new Vector3(-9.8f, 0.9f, 3.4f), new Vector3(BannerX * 0.7f, _banner.position.y * 0.62f, 0), 52, 4, dt);
+        }
+
+        /// <summary>In the club's colours: his number as big as it goes, his name over it and his years under it.</summary>
+        private void Hang(TeamKit kit, string years)
+        {
+            var who = _m.Players[_him].Setup;
+            string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
+            var (cloth, ink) = (Hex(kit.Cloth), Hex(Tell(kit.Cloth, kit.Second)));
+            var artist = new Artist(Designs.Parts, new List<string> { cloth, ink });
+            const double wide = 100.0 * BannerWide / BannerTall;
+            var d = new Drawing(wide, 100);
+            d.Items.AddRange(RinkTrim.Bar(artist, wide, 50, 104, cloth));
+            foreach (var y in new[] { 2.5, 97.5 }) d.Items.AddRange(RinkTrim.Bar(artist, wide, y, 5, ink));
+            d.Items.AddRange(RinkTrim.Words(artist, who.LastName.ToUpperInvariant(), "oswald", wide / 2, 17, 11, wide - 10, ink));
+            d.Items.AddRange(RinkTrim.Words(artist, KitCheck.Numbers(_m.Players[_him].Side == Side.Home ? _m.Setup.Home : _m.Setup.Away)[who.Id].ToString(System.Globalization.CultureInfo.InvariantCulture), "oswald", wide / 2, 51, 44, wide - 12, ink));
+            d.Items.AddRange(RinkTrim.Words(artist, years.Replace(" – ", "-"), "oswald", wide / 2, 85, 7.5, wide - 14, ink));
+            var r = new Raster(624, 1020);
+            r.Draw(d, 0, 0, r.W, r.H);
+            var m = Mats.Hard(new Color(0.95f, 0.95f, 0.95f), 0.12f);
+            m?.SetTexture("_BaseMap", _print = Designs.Picture(r, "Banner"));
+
+            _banner = new GameObject("Banner").transform;
+            _banner.SetParent(_set.transform, false);
+            foreach (var f in new[] { -1, 1 })
+            {
+                var right = Vector3.Cross(Vector3.up, Vector3.left * f);
+                var mb = new MeshBuilder { Uv = (p, _) => new Vector2(Vector3.Dot(p, right) / BannerWide + 0.5f, p.y / BannerTall + 0.5f) };
+                Vector3 P(float s, float y) => right * (s * BannerWide / 2) + Vector3.up * (y * BannerTall / 2);
+                mb.Face(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), Vector3.right * f);
+                mb.Spawn("Cloth", _banner, m);
+            }
+            var pole = Mats.Hard(new Color(0.7f, 0.71f, 0.73f), 0.6f, 0.8f);
+            foreach (var y in new[] { -1, 1 })
+            {
+                var bar = Shapes.Primitive(PrimitiveType.Cylinder, "Pole", _banner, pole);
+                bar.transform.localPosition = new Vector3(0, y * BannerTall / 2, 0);
+                bar.transform.localRotation = Quaternion.Euler(90, 0, 0);
+                bar.transform.localScale = new Vector3(0.06f, BannerWide / 2 + 0.12f, 0.06f);
+            }
+            foreach (var z in new[] { -1, 1 })
+            {
+                var rope = Shapes.Primitive(PrimitiveType.Cylinder, "Rope", _banner, pole);
+                rope.transform.localPosition = new Vector3(0, BannerTall / 2 + 8, z * BannerWide * 0.45f);
+                rope.transform.localScale = new Vector3(0.018f, 8, 0.018f);
+            }
+            // One lamp for it, and one for him.
+            void Spot(Vector3 from, Vector3 at, float power, float angle, Transform on)
+            {
+                var l = new GameObject("Spot").AddComponent<Light>();
+                l.transform.SetParent(on, false);
+                l.transform.localPosition = from;
+                l.transform.localRotation = Quaternion.LookRotation(at - from);
+                (l.type, l.color, l.intensity, l.range, l.spotAngle, l.innerSpotAngle, l.shadows) = (LightType.Spot, new Color(1, 0.96f, 0.88f), power, 30, angle, angle * 0.6f, LightShadows.Soft);
+            }
+            Spot(new Vector3(-9, 5, 0), Vector3.zero, 260, 38, _banner);
+            Spot(new Vector3(8, 11, -4), new Vector3(1.2f, 1, 0), 330, 26, _set.transform);
+        }
+
+        /// <summary>What can be read on it: his team's other colour, or white or black.</summary>
+        private static Color Tell(Color cloth, Color other)
+        {
+            float L(Color c) => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
+            return Mathf.Abs(L(cloth) - L(other)) > 0.28f ? other : L(cloth) < 0.5f ? Color.white : new Color(0.07f, 0.07f, 0.08f);
         }
 
         private static Mesh Turned(List<(float R, float Y)> rings, int round)

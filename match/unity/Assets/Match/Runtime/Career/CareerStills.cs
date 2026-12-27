@@ -120,7 +120,7 @@ namespace HockeyGM.Game.Pro
                 Staged(m, file);
                 return true;
             }
-            var scene = League.CareerScene();
+            var scene = League.CareerScene(m.Kind == "banner" ? m.Team : null);
             Do(scene, () => Staged(m, scene.Result));
             return true;
         }
@@ -145,7 +145,7 @@ namespace HockeyGM.Game.Pro
                 return;
             }
             var m = _coming.Dequeue();
-            if (m.Kind is "net" or "cup")
+            if (m.Kind is "net" or "cup" or "skate" or "banner")
             {
                 if (OnTheIce(m)) return;
                 NextStill();

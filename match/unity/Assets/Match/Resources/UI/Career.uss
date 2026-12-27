@@ -38,7 +38,7 @@
 .gm .career-story { font-size: 23px; color: #CDD3DA; white-space: normal; margin: 3px 0; }
 
 /* Tables and games */
-.career-row { flex-direction: row; align-items: center; height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.career-row { flex-direction: row; align-items: center; min-height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
 .gm .career-cell { font-size: 23px; color: #EDEFF2; width: 48px; -unity-text-align: middle-right; flex-shrink: 0; }
 .gm .career-cell.name { flex-grow: 1; flex-shrink: 1; width: auto; -unity-text-align: middle-left; }
 .gm .career-row.his .career-cell { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
@@ -134,6 +134,7 @@
 .gm .career-owed { font-size: 24px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); white-space: normal; flex-shrink: 1; }
 .gm .career-clock { font-size: 22px; color: #A2AAB5; white-space: normal; margin: 0 0 8px 0; }
 .owed-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 32px; flex-shrink: 0; }
+.gm .owed-row > .career-owed { flex-grow: 1; flex-basis: 0; }
 .pips { flex-direction: row; flex-shrink: 0; }
 .pip { width: 18px; height: 10px; margin-right: 4px; background-color: #3A424D; }
 .pip.hot-4 { background-color: #A7D65C; }
@@ -181,7 +182,7 @@
 .career-kinds .segment { min-width: 60px; padding: 0 15px; }
 .career-club { flex-direction: row; align-items: center; width: 330px; }
 .career-club-name { font-size: 24px; color: #e6edf6; }
-.under-pick { margin: -6px 0 8px 250px; }
+.gm .under-pick { margin: -6px 0 18px 250px; }
 
 /* The net, as goalies think he sees it */
 .book-net { width: 300px; height: 200px; margin: 8px 0 14px 0; border-width: 6px; border-bottom-width: 0; border-color: #C8452F; border-top-left-radius: 8px; border-top-right-radius: 8px; background-color: #20252B; flex-shrink: 0; }
@@ -284,3 +285,22 @@
 .bus-pillar.right { right: 118px; }
 .bus-seat { position: absolute; left: -140px; bottom: -80px; width: 460px; height: 760px; border-radius: 90px; background-color: #0D0F13; border-top-width: 4px; border-top-color: #1D222A; border-right-width: 3px; border-right-color: #191D24; }
 .still-lights { background-color: #0B0D12; }
+
+/* ---------------------------------------------------------------- when it's over (CareerOver.cs) */
+.over-team { align-items: center; }
+.gm .over-team .crest-row { margin-right: 10px; }
+.gm .over-team .voter-leans { width: 130px; }
+.gm .career-play.spaced { margin-top: 18px; }
+.gm .next-one .small-button { background-color: #2C3239; color: #EDEFF2; }
+.gm .next-one .small-button:hover, .gm .next-one .small-button:focus { background-color: #4A5462; }
+.gm .next-one .league-field .unity-base-text-field__input { background-color: #2C3239; border-color: #4A5462; color: #EDEFF2; }
+.gm .career-play.apart { margin-top: 14px; }
+
+/* What he wants, on hockey tape. */
+.gm .tape { background-color: #E4E0D3; padding: 6px 18px; margin: 0 0 10px 0; align-self: flex-start; max-width: 100%; rotate: -0.6deg; border-radius: 2px; }
+.gm .tape-words { font-size: 24px; color: #1B1D22; -unity-font-style: bold; white-space: normal; }
+.gm .tape.done { background-color: #9CCB9A; }
+.gm .tape.gone { background-color: #7A7C80; }
+.gm .tape-row { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0 4px 0; }
+.gm .tape-row .tape { flex-shrink: 1; }
+.gm .deal-tape { font-size: 22px; white-space: normal; margin: 4px 0 0 0; }

@@ -8,7 +8,7 @@ namespace HockeyGM.Season
     /// <summary>Something worth stopping for (docs/pro-career-plan.md, "Cinematics"): what it is, and what's written on it.</summary>
     public sealed class Moment
     {
-        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup".</summary>
+        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup", "skate", "banner".</summary>
         public string Kind = "";
         /// <summary>The most telling goes first; from <see cref="Moments.Once"/> it doesn't wait its turn.</summary>
         public double Weight;
@@ -116,6 +116,9 @@ namespace HockeyGM.Season
             return fresh ? Out(city, "Thirty steps, and nobody in front of you that you've known for longer than a week.") : null;
         }
 
+        /// <summary>One he has seen already, to look at once more.</summary>
+        public static Moment? Again(CareerPage d, string kind) => All(d, new MomentsSeen()).FirstOrDefault(m => m.Kind == kind);
+
         private static IEnumerable<Moment> All(CareerPage d, MomentsSeen seen)
         {
             var c = d.Career;
@@ -127,18 +130,48 @@ namespace HockeyGM.Season
             var season = d.Year;
             string City(string? id) => id != null && d.Teams.TryGetValue(id, out var t) ? t.City : "";
 
+            // ---- When it's over, there's this and nothing else ----
+            if (c.Ended is { } end)
+            {
+                var there = City(end.TeamId);
+                yield return new Moment
+                {
+                    Kind = "skate", Weight = 320, Key = "last-skate", Team = end.TeamId, Title = "The last one",
+                    Text = end.How == "chosen" ? "The man with the keys said ten minutes. He's gone to have his lunch." : end.How == "head" ? "Nobody said you couldn't skate. You just can't be hit." : "They forgot to ask for your pass back.",
+                };
+                yield return new Moment
+                {
+                    Kind = "paper", Weight = 310, Key = "over", Team = end.TeamId, Name = life?.Names.Or("press", "") ?? "",
+                    Title = (life == null ? 0 : Life.Regard(life, "press")) switch { >= 15 => $"Thank you, {name}", <= -15 => $"{name} goes, and takes his opinions with him", _ => $"{name} is done" },
+                    Text = $"{Js.Text(end.Gp)} games, {Js.Text(end.G)} goals and {Js.Text(end.A)} assists. {(end.Cups > 0 ? $"He won it {(end.Cups == 1 ? "once" : end.Cups == 2 ? "twice" : $"{Js.Text(end.Cups)} times")}." : "He never won it.")} The last of it was in {there}.",
+                };
+                if (end.Raised != null)
+                    yield return new Moment
+                    {
+                        Kind = "banner", Weight = 300, Key = "banner", Team = end.Raised, Title = $"Number {Js.Text(d.Number)}", Name = $"{Years(end, c, d)}",
+                        Text = $"Nobody in {City(end.Raised)} will ever wear it again. It takes nineteen seconds to get up there.",
+                    };
+                yield break;
+            }
+
             // ---- Somewhere to hang it ----
             if (camp && c.CampGames == 0 && d.Class.Count > 0)
                 yield return new Moment { Kind = "draft", Weight = 145, Key = "draft-day", Team = at, Title = c.Way == "top" ? "The end of June" : c.Way == "late" ? "Last summer" : "Two summers ago", Text = c.Way == "top" ? "A borrowed jacket. Your mother holding on to your sleeve, and not knowing that she was." : c.Way == "late" ? "By round four they'd started stacking the chairs. You were outside, looking at the bus times." : "Seven rounds. Your mother had bought a cake, and nobody knew what to write on it." };
             if (camp && c.CampGames == 0)
                 yield return new Moment { Kind = "sweater", Weight = 140, Key = "first-room", Team = at, Title = "The stall by the door", Text = c.Games.Count > 0 ? "They've moved it one along. It took a year." : c.Way == "top" ? "They've cleared the one next to it, for the cameras." : $"{d.Mates.Count + 1} names at camp, and yours is the last one on the list. Somebody hung it up anyway." };
-            else if (d.Upstairs is { } up && seen.Team == up.Id)
+            else if (c.Away is { } gone && Elsewhere.Cup(gone.Kind))
+            {
+                if (seen.Team != at)
+                    yield return new Moment { Kind = "sweater", Weight = 150, Team = at, Title = city, Text = gone.Kind == "juniors" ? "You've drawn this one on every schoolbook you ever had. It's heavier than you drew it." : "Everybody in the room is trying not to touch it too often." };
+            }
+            else if (Elsewhere.Is(seen.Team) && Elsewhere.Cup(seen.Team.Substring(0, seen.Team.IndexOf(':')))) { } // (he went home from there, and there was nobody to see it)
+            else if (d.Upstairs is { } up && seen.Team == up.Id && c.Away?.Kind != "europe")
                 yield return new Moment { Kind = "bus", Weight = 150, Team = at, Other = up.Id, Title = city, Text = c.Away?.Kind == "junior" ? $"The same road, the same driver, the same seat. {up.City} have a picture of you in a sweater that you've worn four times." : $"You had a flight to {up.City}, once. This is the other way of getting about. There's a man asleep on your shoulder, and you don't know his name yet." };
             else if (Elsewhere.Is(seen.Team) && Elsewhere.Parent(seen.Team) == at)
             {
                 if (d.Next == "game") yield return new Moment { Kind = "sweater", Weight = 150, Team = at, Other = seen.Team, Title = $"Back in {city}", Text = $"Number {Js.Text(d.Number)}. Somebody kept it for you, or nobody else asked." };
             }
-            else if (seen.Team != "" && seen.Team != at)
+            else if (seen.Team != "" && seen.Team != at && (d.Next is "game" or "camp" || !Elsewhere.Is(seen.Team)))
                 yield return new Moment
                 {
                     Kind = "phone", Weight = 150, Key = $"moved:{season}:{Js.Text(life?.Day ?? 0)}", Team = at, Other = Elsewhere.Parent(seen.Team), Title = d.TradedFor != null ? $"{City(Elsewhere.Parent(seen.Team))} have traded you" : $"You're going to {city}",
@@ -188,8 +221,8 @@ namespace HockeyGM.Season
             if (c.Spells is { Count: > 0 } spells && spells[spells.Count - 1] is { Won: true } won && won.Season == season)
                 yield return new Moment
                 {
-                    Kind = "paper", Weight = 160, Key = $"farm-cup:{season}", Team = at, Name = life?.Names.Or("press", "") ?? "", Title = $"{won.Team} win it all",
-                    Text = $"Page nine, under the bowling. {name} had {Js.Text(won.G + won.A)} points in {Js.Text(won.Gp)} games there. There was a parade. It was two buses.",
+                    Kind = "paper", Weight = 160, Key = $"farm-cup:{season}", Team = at, Name = life?.Names.Or("press", "") ?? "", Title = won.Kind is "juniors" or "country" ? "Gold" : $"{won.Team} win it all",
+                    Text = won.Kind is "juniors" or "country" ? $"The front page, at home. You're third from the left with your eyes shut. {name} had {Js.Text(won.G + won.A)} points in {Js.Text(won.Gp)} games." : won.Kind == "europe" ? $"You can't read it, but that's you, on somebody's shoulders. {name}, {Js.Text(won.G + won.A)} points in {Js.Text(won.Gp)} games. The rest is about the sausages." : $"Page nine, under the bowling. {name} had {Js.Text(won.G + won.A)} points in {Js.Text(won.Gp)} games there. There was a parade. It was two buses.",
                 };
             foreach (var p in Papers(d, last, season)) yield return p;
 
@@ -204,6 +237,13 @@ namespace HockeyGM.Season
                 if (dry >= 10 && d.Me.Pos != "D")
                     yield return new Moment { Kind = "net", Weight = 32, Key = $"net:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = at, Title = "An hour after practice", Text = $"{Words(dry)} games without one. There's nobody in the net, and nobody in the building." };
             }
+        }
+
+        /// <summary>His years there, as they're sewn on a banner.</summary>
+        private static string Years(CareerEnd end, Career c, CareerPage d)
+        {
+            var at = d.Before.Where(l => l.TeamId == end.Raised).Select(l => l.Season).DefaultIfEmpty(end.Season).ToList();
+            return $"{Js.Text(at.Min())} – {Js.Text(at.Max() + 1)}";
         }
 
         private static string Words(int n) => n switch { 3 => "Three", 4 => "Four", 5 => "Five", 6 => "Six", 7 => "Seven", 8 => "Eight", 9 => "Nine", 10 => "Ten", 11 => "Eleven", 12 => "Twelve", _ => Js.Text(n) };

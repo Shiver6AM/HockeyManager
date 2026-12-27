@@ -35,6 +35,8 @@ namespace HockeyGM.Season
         public const string PlayerId = "you";
         /// <summary>A camp that leaves the coach thinking less of him than this ends in the general manager's office; more than that, and he's on the team.</summary>
         private const double LastCut = 29, MadeIt = 33;
+        /// <summary>An old man on a tryout has to be better than all right.</summary>
+        private const double TryoutBar = 38;
         public const int CampGames = 3, StartPoints = 4, BackEach = 3;
         private const double FirstLevel = 3000, EachLevel = 120, StoriesKept = 200, GamesKept = 100;
 
@@ -103,7 +105,7 @@ namespace HockeyGM.Season
             });
         }
 
-        private static string Clean(string name)
+        internal static string Clean(string name)
         {
             var s = string.Join(" ", (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             return s.Length > 24 ? s.Substring(0, 24).Trim() : s;
@@ -402,7 +404,7 @@ namespace HockeyGM.Season
         public static bool Waits(League league)
         {
             var c = league.Career!;
-            if (c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
+            if (c.Ended != null || c.Stage == "camp" || c.Offers != null || c.Life?.Scene != null) return true;
             if (league.Phase == "offseason") return league.Offseason == null;
             if (c.Away != null) return Elsewhere.Due(league) != null && Elsewhere.Dresses(league);
             return Today(league) is { } g && Dresses(league) && PlayedGames.Kept(league, g.Id)?.Result.Played == null;
@@ -539,8 +541,15 @@ namespace HockeyGM.Season
                 c.Trust = 50 + (c.Trust - 50) * 0.6;
                 Life.NewSeason(league);
                 // (After a year of junior it's camp again.)
-                if (c.Spells?.Any(s => s.Kind == "junior" && s.Season == league.Season - 1) == true) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, Math.Max(c.Trust, 50));
+                if (c.Spells?.Find(s => s.Kind is "junior" or "europe" && s.Season == league.Season - 1) is { } was) (c.Stage, c.CampGames, c.Trust) = ("camp", 0, was.Kind == "junior" ? Math.Max(c.Trust, 50) : c.Trust);
+                if (Life.Of(league).Facts.Or("tryout", 0) == league.Season - 1) (c.Stage, c.CampGames, c.Trust, Life.Of(league).Facts["tryout"]) = ("camp", 0, 38, league.Season);
                 if (Has(c, "Old Dog") && Ratings.Age(me, league.Season) > 30) c.Extra++;
+                if (me.TeamId is not { Length: > 0 } && c.Business?.Abroad != null)
+                {
+                    Elsewhere.ToEurope(league);
+                    Body.Opening(league);
+                    return;
+                }
                 if (me.TeamId is not { Length: > 0 }) SignAnywhere(league, me);
                 me.Farm = null;
                 Body.Opening(league);
@@ -549,15 +558,20 @@ namespace HockeyGM.Season
                 return;
             }
             if (league.Offseason == null) return;
+            Elsewhere.FromEurope(league);
+            if (c.Ended != null) return;
             Talks.Paid(league);
+            if (Ending.Summer(league)) return;
             Body.Summer(league);
             Talks.Step(league);
+            Wants.Look(league);
         }
 
         public static void Accept(League league, int offer)
         {
             Talks.Accept(league, offer);
             NewTeam(league);
+            Wants.Look(league);
         }
 
         /// <summary>Whatever happened to him over the summer, somebody has him at camp.</summary>
@@ -575,7 +589,7 @@ namespace HockeyGM.Season
         internal static ScheduledGame CampGame(League league)
         {
             var c = league.Career!;
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, Life.Of(league).Facts.Or("went-back", 0) > 0 ? "camp again" : "camp"));
+            var rng = new Rng(Rng.DeriveSeed(league.Seed, Life.Of(league).Facts.Or("europe", 0) > 0 ? $"camp:{Js.Text(league.Season)}" : Life.Of(league).Facts.Or("went-back", 0) > 0 ? "camp again" : "camp"));
             var others = league.Teams.Keys().Where(id => id != c.TeamId).ToList();
             var n = (int)c.CampGames;
             var against = "";
@@ -604,9 +618,14 @@ namespace HockeyGM.Season
             if (c.CampGames < CampGames) return;
             c.Stage = "season";
             c.Line = "";
-            if (c.Way == "top" && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
+            if (c.Way == "top" && Ratings.Age(me, league.Season) <= 19 && Life.Of(league).Facts.Or("went-back", 0) == 0 && Elsewhere.CanGo(league))
             {
                 Life.Of(league).Scene = new CareerMoment { Id = "go-back", Who = new JsMap<string>() };
+                return;
+            }
+            if (Life.Of(league).Facts.Or("tryout", 0) == league.Season && c.Trust < TryoutBar)
+            {
+                Life.Of(league).Scene = new CareerMoment { Id = "tryout-cut", Who = new JsMap<string>() };
                 return;
             }
             // (In between it's him or the other man, and it could go either way.)

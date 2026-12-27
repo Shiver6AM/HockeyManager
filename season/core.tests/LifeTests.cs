@@ -54,6 +54,14 @@ public sealed class LifeTests : IDisposable
         var lived = new Lived { Seed = seed, Pos = pos, How = how };
         var rng = new Rng((uint)(seed * 31 + 7));
         using var league = _saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Pos = pos, Archetype = type, Seed = 5000 + seed * 101, Way = Openings.Ways[(int)seed % 3].Id, Opening = Openings.Places[(int)seed % 4].Id });
+        if (int.TryParse(Environment.GetEnvironmentVariable("ROBOT_OLDER"), out var older))
+            await league.Change(l =>
+            {
+                var me = Careers.Me(l);
+                me.BirthYear -= older;
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++) me.Skater![k] = Math.Min(95, me.Skater[k] + 14);
+                return true;
+            });
         var years = 0;
         for (var i = 0; i < 400 * seasons; i++)
         {
@@ -86,7 +94,9 @@ public sealed class LifeTests : IDisposable
                 // (He asks for this and that, sleeps on it, files, stays at home, and signs in the end.)
                 var o = p.Career.Offers!;
                 lived.Talks.Add($"{p.Career.Business!.Talks!.Stage} {p.Career.Business.Talks.Day}: {string.Join(", ", o.Select(x => $"{x.TeamId} {x.Kind} {x.Years}x{x.Salary / 1e6:0.00}"))} | {p.Career.Business.Talks.Said}");
-                if (how != "any") { if (o.Count > 0) await league.AcceptOffer(0); else await league.SleepOnIt(); }
+                if (seed % 6 == 3 && o.FindIndex(x => x.Kind == "abroad") is >= 0 and var abroad) await league.AcceptOffer(abroad); // (somebody has to go to Europe)
+                else if (seed % 6 == 3 && p.Career.Business.Talks.Stage == "week") await league.SleepOnIt();
+                else if (how != "any") { if (o.Count > 0) await league.AcceptOffer(0); else await league.SleepOnIt(); }
                 else if (p.CanHoldOut && rng.Chance(0.5)) await league.HoldOut();
                 else if (p.CanFile && rng.Chance(0.3)) await league.FileForArbitration();
                 else if (o.Count == 0 || rng.Chance(0.45)) await league.SleepOnIt();
@@ -101,17 +111,22 @@ public sealed class LifeTests : IDisposable
             }
             else if (p.Next == "review" && lived.Years.Add(p.Before.Count) && p.Career.Business is { } b)
                 lived.Talks.Add($"-- {p.Age}: {p.Team.Id} {p.Overall}, {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}, ${p.Me.Contract?.Salary / 1e6:0.00}M, saved {b.Saved / 1e6:0.0}, worn {string.Join(" ", p.Body.Select(x => x.Worn.ToString("0")))}, takes {string.Join(" ", p.Body.Select(x => x.Takes.ToString("0.0")))}");
-            else if (p.Next == "review" && ++years >= seasons)
+            else if (p.Next == "over" || p.Next == "review" && ++years >= seasons)
             {
                 (lived.Trust, lived.Overall, lived.Level, lived.Kept, lived.Broken, lived.Nerve) = (p.Career.Trust, p.Overall, p.Level, p.Career.Life.Kept, p.Career.Life.Broken, p.Career.Life.Nerve);
-                lived.Ends = $"{p.Team.Id} {p.Career.Line} {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}";
+                lived.Ends = $"{(p.Career.Ended is { } end ? $"over at {end.Age} ({end.How}) " : "")}{p.Team.Id} {p.Career.Line} {p.Season?.Gp}gp {p.Season?.G}-{p.Season?.A}";
                 lived.Spells = (p.Career.Spells ?? new()).Select(s => $"{s.Season}:{s.Gp}gp {s.G}-{s.A}{(s.Won == true ? " won" : "")}").ToList();
                 lived.Told = p.Career.Story.Select(s => s.Text).ToList();
                 lived.Talks.Add($"-- called {string.Join(", ", p.Career.Called ?? new())}; is {p.Career.Calling?.Id ?? "nothing"} since {p.Career.Calling?.Season}: {string.Join(", ", p.Career.Calling?.Skills ?? new())}, {p.CallingPoints} left | {string.Join(", ", p.Callings.Select(k => $"{k.Kind.Id} {k.At:0}/{k.Of:0}"))} | refs {p.Career.Life.Facts.Or("refs", 0)}, {p.Book.Count} lines in the book");
                 return lived;
             }
+            else if (p.Types.Length > 0 && rng.Chance(0.3)) await league.BecomeSomebodyElse(p.Me.Pos, rng.Pick(p.Types));
             else
             {
+                if (p.CanTell && p.Age >= 33 && rng.Chance(0.1)) await league.TellThem();
+                // (He wants things, and does what he did on good nights.)
+                if (p.CouldWant.Count > 0 && rng.Chance(0.4)) await league.WriteDown(rng.Pick(p.CouldWant).Id);
+                if (p.Career.Life.NextStep != null && rng.Chance(0.7)) await league.AddToRoutine();
                 // (Called something, he answers sooner or later, and learns what it has.)
                 if (p.Career.Calling == null && p.Career.Called is { Count: > 0 } called && rng.Chance(0.3)) await league.AnswerCalling(rng.Pick(called));
                 else if (p.Career.Calling is { } calling && p.CallingPoints > 0 && Callings.Kind(calling.Id).Skills.FirstOrDefault(s => !calling.Skills.Contains(s.Name)) is { } next) await league.LearnCalling(next.Name);
@@ -128,7 +143,7 @@ public sealed class LifeTests : IDisposable
 
     /// <summary>
     /// The robot lives careers and looks for what's wrong with them: scenes nobody sees, scenes seen too often, and answers that change
-    /// nothing. ROBOT=1000 for a long look, and ROBOT_YEARS=15 for whole careers.
+    /// nothing. ROBOT=1000 for a long look, ROBOT_YEARS=15 for whole careers, and ROBOT_OLDER=11 for how they end.
     /// </summary>
     [Fact]
     public async Task ARobotLivesManyCareers()
@@ -158,7 +173,12 @@ public sealed class LifeTests : IDisposable
         Assert.True(still.Count == 0, "Changes nothing: " + string.Join("; ", still));
         // About thirty things a season to decide, and most of the book seen.
         Assert.InRange(all.Average(l => l.Choices.Count) / seasons, 18, 42);
-        Assert.True(each.Count >= Scenes.All.Count * 0.7, $"{each.Count} of {Scenes.All.Count} scenes were seen");
+        // (What was lit goes off years later, and the big tournament is every fourth year.)
+        // (And the last of them are for old men, and for whoever comes after somebody.)
+        var old = new[] { "both-up", "boyhood", "home-team", "home-town", "paper", "trap", "heir", "heir-now", "half-step", "if-mine", "tryout", "tryout-cut", "last-time", "last-morning", "that-number", "his-rink" };
+        bool Late(string id) => old.Contains(id) || seasons < 5 && (id.StartsWith("f-") || id.StartsWith("co-"));
+        var (seen, could) = (each.Count(x => !Late(x.Key)), Scenes.All.Count(s => !Late(s.Id)));
+        Assert.True(seen >= could * 0.75, $"{seen} of {could} scenes were seen");
     }
 
     /// <summary>Two seasons played differently end differently.</summary>

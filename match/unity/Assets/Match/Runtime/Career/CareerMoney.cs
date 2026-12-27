@@ -45,6 +45,7 @@ namespace HockeyGM.Game.Pro
                 if (_staying = !_staying) Draw();
                 else Do(League.HoldOut());
             });
+            Summer(c[0], d);
             if (d.CanFile) c[0].Text("Arbitration: on the last day somebody from outside sets your pay for a year or two. You have to sit there while your own team says why it should be less.", "career-clock");
             if (d.CanHoldOut) c[0].Text($"Staying home costs {Words.Money((pay ?? 0) * 0.15)} and the start of the season. Mostly they pay. Not always.", "career-clock");
         }
@@ -76,6 +77,8 @@ namespace HockeyGM.Game.Pro
             if (o.Bonus != null) clauses.Add($"{Words.Money(o.Bonus.Pays)} more with {Words.N(o.Bonus.Need)} {o.Bonus.Of}");
             if (o.Keeps == true && told.Friend != null) clauses.Add($"{Words.Money(o.Cut ?? 0)} a year goes to keeping {told.Friend.LastName}");
             if (clauses.Count > 0) box.Text(string.Join("  ·  ", clauses), "deal-clauses");
+            foreach (var w in told.For) box.Text($"It says in your stall: “{w}”. This is how.", "deal-tape up");
+            foreach (var w in told.Against) box.Text($"It says in your stall: “{w}”. Not if you sign this.", "deal-tape down");
 
             var acts = box.Box("deal-acts");
             Button Act(string words, string what, string more = "")
@@ -96,6 +99,8 @@ namespace HockeyGM.Game.Pro
                 Do(League.AcceptOffer(k));
             }, "view deal-sign" + (_signing == k ? " sure" : "") + (k == 0 ? " first" : ""));
             sign.name = $"offer {k}";
+            if (o.Kind == "abroad") box.Text("The European league: big minutes, small buildings, and nobody from here watching. When you come back you start with camp, like anybody.", "career-clock");
+            if (o.Kind == "tryout") box.Text("A tryout: a sweater with no name on it, and three games at camp. If they don't like what they see there's nothing, and it's over.", "career-clock");
             if (o.Kind == "sheet") box.Text($"{d.Team.City} can match it. If they don't, you go, and it costs {t.City} draft picks.", "career-clock");
             if (o.Kind != "deal") return;
             Act("More money", "more");
@@ -123,6 +128,7 @@ namespace HockeyGM.Game.Pro
                 into.Said("Trades", b.NoTrade == true ? "They have to ask you" : b.Saved >= deal.Salary ? "You could afford to say no" : "They don't have to ask you", b.NoTrade == true ? "up" : "");
                 if (b.Bonus is { } x) into.Said($"{Words.N(x.Need)} {x.Of} pays {Words.Money(x.Pays)}", d.BonusAt >= x.Need ? "You got there" : $"{Words.N(d.BonusAt)} so far", d.BonusAt >= x.Need ? "up" : "");
             }
+            if (b.Abroad is { } abroad) into.Said("Your year in Europe", Words.Money(abroad.Salary));
             into.Said("Put away", Words.Money(b.Saved));
             var agent = Talks.Agents.First(a => a.Id == b.Agent);
             into.Said("Speaks for you", b.Agent == "friend" ? d.Career.Life?.Names.Or("agent", agent.Name) ?? agent.Name : agent.Name);

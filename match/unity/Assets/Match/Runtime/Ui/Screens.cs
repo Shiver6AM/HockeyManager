@@ -622,10 +622,33 @@ namespace HockeyGM.Game
         public void EnterCareer(LocalLeague league)
         {
             _league = league;
-            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene };
+            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene, Around = LookAround };
+            if (_saves != null && _careers != null)
+            {
+                Career.Found = (after, chair) => (chair ? _saves : _careers).Away(s => s.Found(after));
+                Career.Into = (after, chair) =>
+                {
+                    Shut();
+                    if (chair) Enter(after);
+                    else EnterCareer(after);
+                };
+            }
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
+        }
+
+        /// <summary>The league he plays in, to look at, and back to his page. It's the same league, so it stays open.</summary>
+        private void LookAround()
+        {
+            if (_league == null) return;
+            Season = new LeagueView(_league, () =>
+            {
+                Season?.Close();
+                Season = null;
+                Draw(Page.Career);
+            }, SettingsOf, true);
+            Draw(Page.Season);
         }
 
         private void ExitCareer()
@@ -659,7 +682,7 @@ namespace HockeyGM.Game
             else
             {
                 var setup = Dressed(from);
-                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce);
+                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce, m.Kind == "banner" ? m.Name : "");
             }
             Close();
         }
@@ -1057,6 +1080,7 @@ namespace HockeyGM.Game
                 });
                 p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
                 p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
+                p.Text(Device.Pad ? "In a pro career the d-pad is for what your skills let you call. Then only down changes the camera." : "In a pro career I, J, K and L are for what your skills let you call.", "dim note");
                 return;
             }
             if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);

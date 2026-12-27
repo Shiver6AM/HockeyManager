@@ -166,7 +166,7 @@ namespace HockeyGM.Game.Gm
 
         private void Teams(VisualElement sheet)
         {
-            var free = Frame.Overview!.MyTeam == null;
+            var free = Frame.Overview!.MyTeam == null && !Frame.Looking;
             sheet.Text(free ? "Pick any team nobody runs yet. The rating is the average overall of the lineup it would dress today." : "The rating is the average overall of the lineup a team would dress today.", "dim");
             var all = sheet.Box("divisions");
             var tables = new List<DataTable<StandingRow>>();

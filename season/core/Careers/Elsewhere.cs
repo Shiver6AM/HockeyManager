@@ -10,14 +10,24 @@ namespace HockeyGM.Season
     /// some to fill the benches, whenever they're needed: <see cref="Within{T}"/> puts him on one of them, and everything that's about his team
     /// (the coach, the lines, the room, the match) is about that one until it's done.
     /// </summary>
-    public static class Elsewhere
+    public static partial class Elsewhere
     {
         private const string Filler = "extra:";
         /// <summary>He plays this many before anybody upstairs thinks about him again.</summary>
         private const int Look = 6;
-        private const int Forwards = 13, Defense = 7, Goalies = 2, InPlayoffs = 16, Rounds = 4, ToWin = 3;
-        /// <summary>What a game there teaches, beside one in the big league.</summary>
-        internal const double Teaches = -25;
+        private const int Forwards = 13, Defense = 7, Goalies = 2, ToWin = 3;
+
+        /// <summary>What a game there teaches, beside one in the big league, of a hundred.</summary>
+        internal static (string Why, double By) Teaches(string kind) => kind switch
+        {
+            "junior" => ("They're boys", -35),
+            "europe" => ("Twenty-five minutes a night", -10),
+            "juniors" or "country" => ("For your country", 60),
+            _ => ("It's a league below", -25),
+        };
+
+        /// <summary>Teams in the play-offs there, and rounds of it.</summary>
+        private static (int Teams, int Rounds) Spring(string kind) => kind == "europe" ? (8, 3) : (16, 4);
 
         /// <summary>He's one of those who fill a bench: nobody the league knows.</summary>
         public static bool Extra(string id) => id.StartsWith(Filler, StringComparison.Ordinal);
@@ -35,10 +45,18 @@ namespace HockeyGM.Season
 
         internal static bool Is(string team) => team.IndexOf(':') > 0;
 
-        internal static string Name(string kind) => kind == "junior" ? "Junior" : "The American league";
+        internal static string Name(string kind) => kind switch { "junior" => "Junior", "europe" => "The European league", "juniors" => "The world juniors", "country" => "The world tournament", _ => "The American league" };
+
+        /// <summary>The league, and how far they've got in what comes after it.</summary>
+        internal static string Label(CareerAway a) => a.Run is not { } run ? Name(a.Kind) : Cup(a.Kind)
+            ? run.Round >= 3 ? $"{Name(a.Kind)}, the morning after" : $"{Name(a.Kind)}, {(run.Round == 1 ? "semifinal" : run.Losses > 0 ? "for bronze" : "final")}"
+            : Done(a) ? $"{Name(a.Kind)}, the season is over" : $"{Name(a.Kind)}, {Round(run.Round, a.Kind)}";
+
+        /// <summary>There's nothing left of their season.</summary>
+        private static bool Done(CareerAway a) => a.Run is { } run && (Cup(a.Kind) ? run.Round >= 3 : run.Losses >= ToWin || run.Wins >= ToWin);
 
         /// <summary>The other league's team, as it's shown.</summary>
-        public static TeamInfo Info(League league, string team) => new TeamInfo(Shell(league, league.Teams[Parent(team)], KindOf(team)));
+        public static TeamInfo Info(League league, string team) => new TeamInfo(Shell(league, Host(league, KindOf(team), Parent(team)), KindOf(team)));
 
         private static readonly string[] Towns =
         {
@@ -50,6 +68,8 @@ namespace HockeyGM.Season
         /// <summary>What a team there is called.</summary>
         private static (string City, string Name) Called(League league, string kind, string parent)
         {
+            if (Cup(kind)) return (Nations[parent].Name, kind == "juniors" ? "Juniors" : "Nationals");
+            if (kind == "europe") return Abroads[Members(league, kind).IndexOf(parent)];
             if (kind != "junior")
             {
                 var a = Farm.Affiliate(league, league.Teams[parent]);
@@ -64,13 +84,23 @@ namespace HockeyGM.Season
 
         private static string Label(League league, string kind, string parent) => Called(league, kind, parent) is var (city, name) ? $"{city} {name}" : "";
 
+        /// <summary>Three letters of its name that nobody in the big league has: a crest goes by them.</summary>
+        private static string Letters(League league, string of)
+        {
+            var taken = new HashSet<string>(league.Teams.Values().Where(t => !Is(t.Id)).Select(t => t.Abbr));
+            for (var i = 1; i < of.Length - 1; i++)
+                for (var j = i + 1; j < of.Length; j++)
+                    if ($"{of[0]}{of[i]}{of[j]}" is var x && !taken.Contains(x)) return x;
+            return of.Substring(0, Math.Min(3, of.Length));
+        }
+
         private static Team Shell(League league, Team parent, string kind)
         {
             var a = Called(league, kind, parent.Id);
             var letters = new string(a.City.Where(char.IsLetter).ToArray());
             return new Team
             {
-                Id = $"{kind}:{parent.Id}", City = a.City, Name = a.Name, Abbr = letters.Substring(0, Math.Min(3, letters.Length)).ToUpperInvariant(), Colors = parent.Colors,
+                Id = $"{kind}:{parent.Id}", City = a.City, Name = a.Name, Abbr = Cup(kind) ? parent.Id : Letters(league, letters.ToUpperInvariant()), Colors = parent.Colors,
                 Conference = parent.Conference, Division = parent.Division, Controller = new TeamController { Kind = "ai" },
             };
         }
@@ -81,7 +111,8 @@ namespace HockeyGM.Season
         private static List<Player> Men(League league, Team parent, string? him)
         {
             var men = new List<Player>();
-            if (!Farmed(league)) return Boys(league, parent);
+            if (Kind(league) == "country") return Best(league, parent.Id, him);
+            if (!Farmed(league)) return Made(league, parent.Id);
             var farm = Farm.FarmRoster(league, parent).Where(p => p.Injury == null && p.Id != him).ToList();
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"farm-men:{Js.Text(league.Season)}:{parent.Id}"));
             foreach (var (group, most) in new[] { ('F', Forwards), ('D', Defense), ('G', Goalies) })
@@ -97,24 +128,6 @@ namespace HockeyGM.Season
                 }
                 men.AddRange(have);
             }
-            return men;
-        }
-
-        /// <summary>How good a junior team is this year: some are, and his isn't.</summary>
-        private static double Junior(League league, string team) => team == league.Career?.Away?.Team ? 55 : 56 + Rng.DeriveSeed(league.Seed, $"junior:{Js.Text(league.Season)}:{team}") % 6;
-
-        private static List<Player> Boys(League league, Team parent)
-        {
-            var rng = new Rng(Rng.DeriveSeed(league.Seed, $"junior-men:{Js.Text(league.Season)}:{parent.Id}"));
-            var level = Junior(league, parent.Id);
-            var men = new List<Player>();
-            foreach (var (group, most) in new[] { ('F', Forwards), ('D', Defense), ('G', Goalies) })
-                for (var i = 0; i < most; i++)
-                {
-                    var p = Generator.Player(rng, group == 'F' ? new[] { "C", "LW", "RW" }[i % 3] : group.ToString(), level + 3 - i * (group == 'F' ? 0.6 : 1), league.Season, 17 + i % 4);
-                    (p.Id, p.Contract) = ($"{Filler}{parent.Id}:{group}{i}", new Contract { Salary = Contracts.MinSalary, YearsLeft = 1, Kind = "ELC", ExpiresAs = "RFA", TwoWay = true, MinorSalary = 75_000 });
-                    men.Add(p);
-                }
             return men;
         }
 
@@ -154,11 +167,11 @@ namespace HockeyGM.Season
             var about = new List<string> { away.Team };
             if (Due(league) is { } g) about.Add(Parent(Parent(g.Home) == away.Team ? g.Away : g.Home));
             if (also != null) about.Add(Parent(also));
-            if (c.Games.Count > 0 && Is(c.Games[^1].Opponent)) about.Add(Parent(c.Games[^1].Opponent));
+            if (c.Games.Count > 0 && KindOf(c.Games[^1].Opponent) == away.Kind) about.Add(Parent(c.Games[^1].Opponent));
             foreach (var id in about.Distinct())
             {
                 var his = id == away.Team;
-                var side = Side(league, league.Teams[id], his ? me.Id : null);
+                var side = Side(league, Host(league, away.Kind, id), his ? me.Id : null);
                 foreach (var p in side.Roster.Select(x => league.Players[x]))
                 {
                     were.Add((p, p.TeamId, p.Farm));
@@ -215,12 +228,13 @@ namespace HockeyGM.Season
         // ---- Its season ----
 
         /// <summary>Three days of the week, and nobody asks how far it is between them.</summary>
-        private static bool PlaysOn(int day) => day % 7 is 1 or 4 or 5;
+        private static bool PlaysOn(string kind, int day) => kind == "europe" ? day % 7 is 2 or 5 : day % 7 is 1 or 4 or 5;
 
         private static List<(string Home, string Away)> Pairs(League league, int day)
         {
-            if (!PlaysOn(day)) return new List<(string, string)>();
-            var ids = new Rng(Rng.DeriveSeed(league.Seed, $"{Kind(league)}:{Js.Text(league.Season)}:{day}")).Shuffle(league.Teams.Keys().Where(id => !Is(id)).OrderBy(id => id, StringComparer.Ordinal).ToList());
+            if (Cup(Kind(league))) return Drawn(league, day);
+            if (!PlaysOn(Kind(league), day)) return new List<(string, string)>();
+            var ids = new Rng(Rng.DeriveSeed(league.Seed, $"{Kind(league)}:{Js.Text(league.Season)}:{day}")).Shuffle(Members(league, Kind(league)));
             return Enumerable.Range(0, ids.Count / 2).Select(i => (ids[i * 2], ids[i * 2 + 1])).ToList();
         }
 
@@ -229,7 +243,8 @@ namespace HockeyGM.Season
         /// <summary>His team's next game there that the league has got to, whether he's in it or not.</summary>
         internal static ScheduledGame? Due(League league)
         {
-            if (league.Career?.Away is not { } a || a.Season != league.Season) return null;
+            if (league.Career?.Away is not { } a || a.Season != league.Season || Done(a)) return null;
+            if (Cup(a.Kind)) return CupGame(league, a);
             if (league.Phase == "regular-season")
                 for (var day = (int)a.Next; day <= league.Day; day++)
                     foreach (var (home, away) in Pairs(league, day))
@@ -242,7 +257,8 @@ namespace HockeyGM.Season
 
         private static double Strength(League league, string team)
         {
-            if (!Farmed(league)) return Junior(league, team);
+            if (Kind(league) == "country") return Best(league, team, null).Average(Ratings.Overall);
+            if (!Farmed(league)) return Level(league, team);
             var farm = Farm.FarmRoster(league, league.Teams[team]).Where(p => p.Injury == null).ToList();
             double sum = 0;
             foreach (var (group, n, worth) in new[] { ('F', 9, 1.0), ('D', 5, 1.0), ('G', 1, 5.0) })
@@ -317,7 +333,7 @@ namespace HockeyGM.Season
             // (Junior or not, to the league he's one of theirs who isn't with them.)
             Farm.SendDown(league, team, me);
             c.Away = new CareerAway { Kind = kind, Season = league.Season, Team = id, Trust = c.Trust, Next = league.Day, Stats = new SkaterSeasonStats() };
-            foreach (var t in league.Teams.Keys()) c.Away.Table[t] = new CareerAwayRow();
+            foreach (var t in Members(league, kind)) c.Away.Table[t] = new CareerAwayRow();
             Others(league, 0, (int)league.Day, true);
             (c.Trust, c.Sat, c.Same, c.Line) = (50, 0, 0, "");
             Life.Moved(league);
@@ -356,6 +372,7 @@ namespace HockeyGM.Season
             if (spell == null) c.Spells.Add(spell = new CareerSpell { Season = a.Season, Kind = a.Kind, Team = team });
             (spell.Gp, spell.G, spell.A, spell.Pm, spell.Pim) = (spell.Gp + a.Stats.Gp, spell.G + a.Stats.G, spell.A + a.Stats.A, spell.Pm + a.Stats.Pm, spell.Pim + a.Stats.Pim);
             if (won) spell.Won = true;
+            if (a.Kind == "country" || a.Kind == "juniors") spell.Won = Life.Of(league).Facts.Or("medal", 0) == 1 && a.Run?.Round >= 3 ? true : (bool?)null;
             a.Stats = new SkaterSeasonStats();
             if (c.Spells.Where(s => s.Kind == "farm").Select(s => s.Season).Distinct().Count() >= 2 && c.Spells.Where(s => s.Kind == "farm").Sum(s => s.Gp) >= 40) Marks.Give(league, "bus-legs");
         }
@@ -395,7 +412,8 @@ namespace HockeyGM.Season
                 (s.G, s.A, s.Pm, s.Pim, s.Sog, s.Att, s.Ppg, s.Ppa) = (s.G + line.G, s.A + line.A, s.Pm + line.Pm, s.Pim + line.Pim, s.Sog + line.Sog, s.Att + line.Att, s.Ppg + line.Ppg, s.Ppa + line.Ppa);
                 (s.Shg, s.Hits, s.Blk, s.Fow, s.Fol, s.Toi) = (s.Shg + line.Shg, s.Hits + line.Hits, s.Blk + line.Blk, s.Fow + line.Fow, s.Fol + line.Fol, s.Toi + line.Toi);
             }
-            if (playoff) Series(league, a, us > them);
+            if (Cup(a.Kind)) CupOver(league, a, g, us > them);
+            else if (playoff) Series(league, a, us > them);
         }
 
         private static void Series(League league, CareerAway a, bool won)
@@ -407,33 +425,33 @@ namespace HockeyGM.Season
             var them = Town(league, a.Kind, run.Against);
             if (run.Losses >= ToWin)
             {
-                Careers.Tell(league, $"{them} knocked {city} out in the {Round(run.Round)}.");
-                Up(league, "over");
+                Careers.Tell(league, $"{them} knocked {city} out in the {Round(run.Round, a.Kind)}.");
+                if (a.Kind != "europe") Up(league, "over");
             }
             else if (run.Wins >= ToWin)
             {
-                if (run.Round >= Rounds)
+                if (run.Round >= Spring(a.Kind).Rounds)
                 {
-                    Remember(league, a, true);
+                    if (a.Kind != "europe") Remember(league, a, true); // (there, he has the summer to look at it first)
                     league.Career!.Extra++;
                     Life.Of(league).Facts["farm-cup"] = league.Season;
                     Life.Nerve(league, 30);
-                    Careers.Tell(league, $"{city} won it all. Two thousand people, and a cup nobody back home has heard of, and you'd have done it for nothing. It's worth a skill point.");
-                    Up(league, "over");
+                    Careers.Tell(league, a.Kind == "europe" ? $"{city} won it all. They sang in the square until it got light, and somebody's grandmother kissed you. It's worth a skill point." : $"{city} won it all. Two thousand people, and a cup nobody back home has heard of, and you'd have done it for nothing. It's worth a skill point.");
+                    if (a.Kind != "europe") Up(league, "over");
                     return;
                 }
-                Careers.Tell(league, $"{city} beat {them} in the {Round(run.Round)}.");
+                Careers.Tell(league, $"{city} beat {them} in the {Round(run.Round, a.Kind)}.");
                 Next(league, a);
             }
         }
 
-        public static string Round(double round) => (int)round switch { 1 => "first round", 2 => "second round", 3 => "semifinal", _ => "final" };
+        public static string Round(double round, string kind) => (Spring(kind).Rounds - (int)round) switch { 0 => "final", 1 => "semifinal", 2 => "second round", _ => "first round" };
 
         private static void Next(League league, CareerAway a)
         {
             var run = a.Run ??= new CareerAwayRun { Round = 0, Met = new List<string>() };
             run.Round++;
-            var left = Table(a).Take(InPlayoffs).Select(x => x.Team).Where(id => id != a.Team && !run.Met.Contains(id)).ToList();
+            var left = Table(a).Take(Spring(a.Kind).Teams).Select(x => x.Team).Where(id => id != a.Team && !run.Met.Contains(id)).ToList();
             // (The good ones are still there at the end.)
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"{a.Kind}-run:{Js.Text(league.Season)}:{Js.Text(run.Round)}"));
             var from = run.Round <= 2 ? left.Skip(left.Count / 3).ToList() : left.Take(Math.Max(3, left.Count / 2)).ToList();
@@ -464,11 +482,16 @@ namespace HockeyGM.Season
             return true;
         }
 
+        /// <summary>What that's about.</summary>
+        internal static string Head(CareerAway a, string city) => a.Kind == "europe" ? "Over there" : Cup(a.Kind) ? $"Meanwhile, in {city}" : $"Getting back to {city}";
+
         /// <summary>What the phone's waiting for, as he'd be told it.</summary>
         internal static string Says(League league)
         {
             var c = league.Career!;
             if (c.Away is not { } a) return "";
+            if (Cup(a.Kind)) return a.Back == null ? $"{league.Teams[Careers.Me(league).TeamId is { Length: > 0 } at && !Is(at) ? at : a.From!].City} are playing without you. You go back the morning after the last one." : "They're playing without you. You go back the morning after the last one.";
+            if (a.Kind == "europe") return Done(a) ? "There's nothing left to play. In the summer the phone's allowed to ring." : "Nobody over there is watching. You signed for the year, and in the summer anybody can ring.";
             if (a.Kind == "junior") return a.Run != null ? "Nobody can call you before this is over, and nobody's asked you to hurry." : "They can't call you up from here. You play it out, and they watch, and then it's camp again.";
             if (a.Run != null) return "The phone can wait. You're still playing.";
             if (league.Phase != "regular-season") return "Nobody's moving anybody now.";
@@ -485,6 +508,12 @@ namespace HockeyGM.Season
         {
             var (c, me) = (league.Career!, Careers.Me(league));
             var a = c.Away!;
+            if (Cup(a.Kind) || a.Kind == "europe")
+            {
+                Abroad(league, a);
+                Within(league, () => Life.AfterDay(league, null));
+                return;
+            }
             var junior = a.Kind == "junior";
             if (junior && me.TeamId is { Length: > 0 }) me.Farm = true; // (nobody can send for him, and whoever has traded for him will wait)
             if (me.Farm != true || me.TeamId != a.Team && !junior) Up(league, "hurt"); // (somebody upstairs needed a man, or he has been traded)
@@ -495,7 +524,7 @@ namespace HockeyGM.Season
                 if (league.Phase == "playoffs" && a.Run == null)
                 {
                     a.Next = league.Day;
-                    if (Table(a).Take(InPlayoffs).Any(x => x.Team == a.Team)) Next(league, a);
+                    if (Table(a).Take(Spring(a.Kind).Teams).Any(x => x.Team == a.Team)) Next(league, a);
                     else Up(league, "over");
                 }
                 else if (league.Phase == "offseason")

@@ -172,7 +172,7 @@ namespace HockeyGM.Season
                 {
                     Name = Name,
                     Season = _league.Season,
-                    Stage = Calendar.Label(_league, _clock()),
+                    Stage = _league.Career?.Ended != null ? "It's over" : Calendar.Label(_league, _clock()),
                     TeamId = mine?.Id,
                     Team = mine == null ? null : $"{mine.City} {mine.Name}",
                     Colors = mine?.Colors,
