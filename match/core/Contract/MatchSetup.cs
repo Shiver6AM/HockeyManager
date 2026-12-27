@@ -67,6 +67,9 @@ namespace HockeyGM.Match.Contract
         /// <summary>LW | C | RW | LD | RD if he keeps one position all game; null if he switches.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Position { get; set; }
+        /// <summary>The one player he is all game, from his first shift to his last (a pro career). The AI plays while that man is on the bench.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PlayerId { get; set; }
     }
 
     public sealed class LeagueInfo
@@ -230,6 +233,9 @@ namespace HockeyGM.Match.Contract
         /// <summary>What he looks like, if somebody chose it (Design.Look reads it). Without it his looks follow from his id.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Look { get; set; }
+        /// <summary>A pro career's skills (Sim.SkillSet.Names), with how much of each he has. An empty list still says he's the man somebody's career is about.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, double>? Skills { get; set; }
         /// <summary>Badges by id, tier 1-4.</summary>
         public Dictionary<string, int> Traits { get; set; } = new Dictionary<string, int>();
         public HiddenValues Hidden { get; set; } = new HiddenValues();

@@ -29,6 +29,8 @@ namespace HockeyGM.Game
         public int GameId;
         /// <summary>It belongs to the solo league that's open on this computer, not to one on the website.</summary>
         public bool Solo;
+        /// <summary>It's one of a pro career's.</summary>
+        public bool Career;
         /// <summary>Nobody plays in it: it was only watched.</summary>
         public bool Watched;
         /// <summary>Taken up from its simcast, whose result counts if this one isn't finished.</summary>

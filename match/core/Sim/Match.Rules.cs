@@ -298,7 +298,7 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>How likely this player is to take a penalty: <c>discipline</c>, and the commissioner's slider.</summary>
         private double FoulRate(PlayerState p) =>
-            FoulScale * Setup.Rules.Sliders.Penalties * (1.6 - 1.2 * ActionSpec.Scale(p.Setup.Skater?.Discipline ?? 60));
+            FoulScale * Setup.Rules.Sliders.Penalties * (1.6 - 1.2 * ActionSpec.Scale(p.Ratings?.Discipline ?? 60));
 
         /// <summary>
         /// A referee's arm goes up. Play stops at once if the offending team has the puck; otherwise
@@ -308,6 +308,11 @@ namespace HockeyGM.Match.Sim
         {
             if (Phase != MatchPhase.Play || offender.IsGoalie) return;
             foreach (var p in _pending) if (p.Player == offender.Index) return; // one at a time
+            if (minutes == 2 && offender.Can(Skill.TheEar) && !offender.Feats.EarUsed)
+            {
+                offender.Feats.EarUsed = true;
+                return;
+            }
             _pending.Add(new Penalty { Player = offender.Index, Minutes = minutes, Infraction = (byte)infraction, Counts = true });
             var both = _pendingSide >= 0 && _pendingSide != (int)offender.Side;
             _pendingSide = (int)offender.Side;

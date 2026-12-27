@@ -203,6 +203,8 @@ namespace HockeyGM.Match.Sim
             for (var i = 0; i < _touches.Length; i++) Copy.Array(o._touches[i], ref _touches[i]);
             Tips = o.Tips;
             _froze = o._froze;
+            Copy.Array(o._skilled, _skilled);
+            _marks = o._marks;
         }
     }
 
@@ -277,6 +279,11 @@ namespace HockeyGM.Match.Sim
             Shg = o.Shg;
             ShotsAgainst = o.ShotsAgainst;
             GoalsAgainst = o.GoalsAgainst;
+            Feats = o.Feats;
+            _now = o._now;
+            Pace = o.Pace;
+            Push = o.Push;
+            Thrift = o.Thrift;
         }
     }
 
@@ -421,6 +428,8 @@ namespace HockeyGM.Match.View
             _shootBefore = o._shootBefore;
             _drawing = o._drawing;
             _picker.CopyFrom(o._picker);
+            ComingOff = o.ComingOff;
+            _asks = o._asks;
             Controlled = o.Controlled;
             Absent = o.Absent;
         }

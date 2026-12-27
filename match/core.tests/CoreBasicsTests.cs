@@ -151,7 +151,7 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void QuantizesAndRoundTrips()
         {
-            var i = SkaterIntent.Skate(new Vec2(3, 4), 0.5, IntentButtons.Shoot | IntentButtons.Deke);
+            var i = SkaterIntent.Skate(new Vec2(3, 4), 0.5, IntentButtons.Shoot | IntentButtons.ComeOff);
             Assert.Equal(SkaterIntent.Quantize(0.3), i.MoveX);
             Assert.Equal(SkaterIntent.Quantize(0.4), i.MoveY);
             Assert.True(i.Move.Length <= 1);

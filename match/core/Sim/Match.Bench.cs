@@ -87,7 +87,7 @@ namespace HockeyGM.Match.Sim
             var list = Fill(t, unit, n);
             if (t.GoaliePulled)
                 foreach (var e in t.ExtraAttacker)
-                    if (!list.Contains(e) && t.CanPlay(e))
+                    if (!list.Contains(e) && t.CanPlay(e) && !Sits(e))
                     {
                         list.Add(e);
                         break;
@@ -102,7 +102,7 @@ namespace HockeyGM.Match.Sim
             foreach (var i in unit)
             {
                 if (list.Count >= n) break;
-                var pick = !t.CanPlay(i) || list.Contains(i) ? Spare(t, list, unit, IsDefence(_players[i]), t.IsHurt(i) ? t.SlotOf(_players[i]) : (LineSlot?)null) : i;
+                var pick = !t.CanPlay(i) || Sits(i) || list.Contains(i) ? Spare(t, list, unit, IsDefence(_players[i]), t.IsHurt(i) ? t.SlotOf(_players[i]) : (LineSlot?)null) : i;
                 if (pick >= 0) list.Add(pick);
             }
             while (list.Count < n)
@@ -119,11 +119,11 @@ namespace HockeyGM.Match.Sim
         {
             if (slot.HasValue)
                 foreach (var i in t.Depth)
-                    if (!taken.Contains(i) && t.CanPlay(i) && !unit.Contains(i) && t.SlotOf(_players[i]) == slot.Value) return i;
+                    if (!taken.Contains(i) && t.CanPlay(i) && !Sits(i) && !unit.Contains(i) && t.SlotOf(_players[i]) == slot.Value) return i;
             for (var pass = 0; pass < 2; pass++)
                 foreach (var i in t.Depth)
                 {
-                    if (taken.Contains(i) || !t.CanPlay(i) || (pass == 0 && unit.Contains(i))) continue;
+                    if (taken.Contains(i) || !t.CanPlay(i) || Sits(i) || (pass == 0 && unit.Contains(i))) continue;
                     if (defence.HasValue && pass == 0 && IsDefence(_players[i]) != defence.Value) continue;
                     return i;
                 }
@@ -166,6 +166,7 @@ namespace HockeyGM.Match.Sim
             t.ForwardUnit = single ? t.ForwardUnit + 1 : NextLine(t.ForwardTime, t.ForwardShare, t.ForwardUnit % t.ForwardLines.Length, t.EvenTicks);
             t.ForwardShiftTicks = 0;
             t.ForwardShiftLength = ShiftLength(false);
+            if (!single) TurnOf(t.ForwardLines[t.ForwardUnit % t.ForwardLines.Length]);
         }
 
         private void NextDefence(TeamState t)
@@ -173,6 +174,7 @@ namespace HockeyGM.Match.Sim
             t.DefenceUnit = NextLine(t.DefenceTime, t.DefenceShare, t.DefenceUnit % t.DefencePairs.Length, t.EvenTicks);
             t.DefenceShiftTicks = 0;
             t.DefenceShiftLength = ShiftLength(true);
+            TurnOf(t.DefencePairs[t.DefenceUnit % t.DefencePairs.Length]);
         }
 
         /// <summary>How much a unit has left. (Not counting its hurt men, who are resting for good.)</summary>
@@ -511,7 +513,7 @@ namespace HockeyGM.Match.Sim
         private PlayerState FaceoffTaker(TeamState t)
         {
             PlayerState? best = null;
-            double Score(PlayerState p) => (p.Setup.Pos == "C" ? 1000 : IsDefence(p) ? -1000 : 0) + (p.Setup.Skater?.Faceoffs ?? 50);
+            double Score(PlayerState p) => (p.Setup.Pos == "C" ? 1000 : IsDefence(p) ? -1000 : 0) + (p.Ratings?.Faceoffs ?? 50);
             foreach (var p in _players)
                 if (p.OnIce && !p.IsGoalie && p.Side == t.Side && (best == null || Score(p) > Score(best))) best = p;
             return best ?? _players[t.Players[0]];

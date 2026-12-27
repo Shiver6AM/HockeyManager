@@ -219,7 +219,7 @@ namespace HockeyGM.Game
             _clock.text = f.Phase == MatchPhase.Final ? "Final" : m.InShootout ? "" : Hud.Clock(f.ClockLeft);
             _period.Show(f.Phase != MatchPhase.Final);
             ShowStrength(m);
-            _waiting.text = app.OnlineNote;
+            _waiting.text = app.Sitting && !ShowsReplay && !ShowsCard ? Bench(app, m) : app.OnlineNote;
             _waiting.Show(_waiting.text != "");
             ShowPlayer(app, m);
             News(m, f);
@@ -232,6 +232,9 @@ namespace HockeyGM.Game
             _toast.EnableInClassList("up", _toastLeft > 0 && _bannerLeft <= 0);
             _keys.Show(app.Current == MatchApp.Mode.Live && Prefs.Hints && !ShowsReplay && !ShowsCard);
         }
+
+        /// <summary>What to say to a career's player while he isn't on the ice.</summary>
+        private static string Bench(MatchApp app, CoreMatch m) => m.Team(app.You).Box.Any(b => b.Player == app.Him) ? "In the box" : "On the bench";
 
         private static string Shots(int n) => n == 1 ? "1 shot" : $"{n} shots";
 
@@ -287,6 +290,7 @@ namespace HockeyGM.Game
             _name.text = number + me.Setup.LastName;
             var team = m.Team(me.Side);
             var on = (me.Setup.Pos.Contains("D") ? team.DefenceShiftTicks : team.ForwardShiftTicks) / CoreInfo.TickRate;
+            if (app.Career is { } his) on = his.ShiftSeconds;
             _pos.text = me.IsGoalie || m.InShootout ? me.Setup.Pos : $"{on} s on the ice";
             _energy.style.width = Length.Percent((float)me.Energy);
             _energy.EnableInClassList("low", me.Energy < 40);
@@ -302,8 +306,18 @@ namespace HockeyGM.Game
                 hint = to >= 0 ? $"Pass to {m.Players[to].Setup.LastName}" : "Pass into space";
                 if (me.IsGoalie) hint += Device.Pad ? $"   {Device.Name(PadLayout.KeyFor(Prefs.Scheme, PadActs.Protect, true))}: cover it" : "   Z: cover it";
             }
+            var called = false;
+            if (app.Career != null && !m.InShootout && !mine)
+            {
+                // (The coach has called his line, or he has had enough himself.)
+                called = app.Career.Called && !app.Person.ComingOff;
+                var off = Device.Pad ? Device.Name(PadLayout.KeyFor(Prefs.Scheme, PadActs.Switch, false)) : "E";
+                if (app.Person.ComingOff) hint = "Coming off";
+                else if (called) hint = $"Change! {off}: come off";
+                else if (hint == "" && me.Energy < 40) hint = $"{off}: come off";
+            }
             _hint.text = hint;
-            _hint.EnableInClassList("hot", app.Person.OneTimerCalled);
+            _hint.EnableInClassList("hot", app.Person.OneTimerCalled || called);
             _power.Show(mine && charge > 0);
             var slap = charge >= 1;
             _powerText.text = slap ? "Slap shot" : "Wrist shot";

@@ -31,8 +31,12 @@ namespace HockeyGM.Match.View
 
         public PersonControl(TeamAI? ai, Side side, LineSlot? keeps = null) : this(ai, side, keeps, null) { }
 
-        internal PersonControl(TeamAI? ai, Side side, LineSlot? keeps, PeopleControl? people)
+        /// <summary>For a pro career: he has this one player all game.</summary>
+        public PersonControl(TeamAI? ai, Side side, string man) : this(ai, side, null, null, man) { }
+
+        internal PersonControl(TeamAI? ai, Side side, LineSlot? keeps, PeopleControl? people, string? man = null)
         {
+            Man = man;
             _ai = ai;
             _side = side;
             Keeps = keeps;
@@ -42,6 +46,11 @@ namespace HockeyGM.Match.View
         public Side Side => _side;
         /// <summary>The position he keeps all game, or nothing if he switches.</summary>
         public LineSlot? Keeps { get; }
+        /// <summary>The one player he is all game (a pro career), or nothing.</summary>
+        public string? Man { get; }
+        /// <summary>He has asked to come off: the AI takes him to the bench as soon as he can go.</summary>
+        public bool ComingOff { get; private set; }
+        private bool _asks;
         /// <summary>The skater the AI has to leave to him: not the man his pass is on its way to, whom it takes to the puck.</summary>
         internal int Leaves => _away ? -1 : Controlled;
 
@@ -61,6 +70,7 @@ namespace HockeyGM.Match.View
         {
             FollowThePass(m, switchNow || Absent);
             var pick = Absent ? -1
+                : Man != null ? Himself(m, switchNow)
                 : Keeps is LineSlot slot ? InPosition(m, slot)
                 : _people != null && _people.Shares(this) ? (_away ? _passTo : _people.Pick(m, this, switchNow))
                 : m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
@@ -70,6 +80,25 @@ namespace HockeyGM.Match.View
             Controlled = pick;
             _pad = new PadControl();
             return true;
+        }
+
+        /// <summary>A pro career's player: his own man from his first shift to his last. Called off, he skates there himself, or asks (the switch button) and is taken.</summary>
+        private int Himself(Sim.Match m, bool switchNow)
+        {
+            var i = m.IndexOf(Man!);
+            if (i < 0) return -1;
+            var p = m.Players[i];
+            if (!p.OnIce) return Off();
+            if (m.InShootout) return m.ShootoutShooter == i ? i : -1;
+            if (m.Phase != MatchPhase.Play) (ComingOff, _asks) = (false, false);
+            else if (switchNow && !ComingOff) (ComingOff, _asks) = (true, true);
+            return ComingOff && p.Changing && m.Puck.Carrier != i ? -1 : i;
+        }
+
+        private int Off()
+        {
+            (ComingOff, _asks) = (false, false);
+            return -1;
         }
 
         /// <summary>The man in his position now: the one he has until he's called off, then the next to come on. -1 while there's none.</summary>
@@ -144,6 +173,7 @@ namespace HockeyGM.Match.View
             if (m.Celebrating && pad.Move.Length < 0.3) return; // he goes with the others, unless he's steered
             var hadPuck = m.Puck.Carrier == Controlled;
             var intent = _pad.Produce(m, Controlled, pad);
+            if (_asks) (intent, _asks) = (intent.With(IntentButtons.ComeOff), false);
             into.SetIntent(Controlled, intent);
             if (hadPuck && ActionSpecIsPass(intent.Action))
             {
@@ -169,7 +199,7 @@ namespace HockeyGM.Match.View
                 _away = false;
                 return;
             }
-            if (loose && !_away && (Keeps != null || _people != null && !_people.Free(this, m.Players[_passTo])))
+            if (loose && !_away && (Keeps != null || Man != null || _people != null && !_people.Free(this, m.Players[_passTo])))
             {
                 // It's for the man who has him, or for the AI if he can't leave his position: he stays where he is.
                 _ai?.ExpectPass(m, _passer, _passTo, false);

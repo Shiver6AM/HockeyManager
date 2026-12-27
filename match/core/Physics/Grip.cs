@@ -87,9 +87,12 @@ namespace HockeyGM.Match.Physics
             var f = Vec2.FromAngle(p.Facing);
             var side = new Vec2(-f.Y, f.X) * p.Hand;
             var to = Within(p, f * aim.X + side * aim.Y, Sweep);
-            var far = (p.Reach + ExtraReach) * p.HandOff / HandTicks + p.Reach * (HandTicks - p.HandOff) / HandTicks;
+            var far = (p.Reach + ExtraReach + Longer(p)) * p.HandOff / HandTicks + p.Reach * (HandTicks - p.HandOff) / HandTicks;
             return p.Position + to * Math.Max(Stick.BodyClearance + 0.3, far * Math.Min(1, aim.Length));
         }
+
+        /// <summary>What his skills add to a stick held out in one hand, metres.</summary>
+        public static double Longer(PlayerState p) => p.Has == null ? 0 : Sim.Match.PokeEach * p.Level(Skill.LongPoke) + (p.Can(Skill.LongArm) ? 0.4 : 0);
 
         /// <summary>The direction, turned back to within <paramref name="most"/> of the way he faces.</summary>
         public static Vec2 Within(PlayerState p, Vec2 dir, double most)

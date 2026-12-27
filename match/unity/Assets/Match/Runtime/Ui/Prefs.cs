@@ -28,6 +28,9 @@ namespace HockeyGM.Game
         /// <summary>What a gamepad's buttons do.</summary>
         public static PadScheme Scheme { get => (PadScheme)Get("scheme", 0, 1); set => Set("scheme", (int)value); }
         public static bool Vibration { get => Get("vibration", 1, 1) == 1; set => Set("vibration", value ? 1 : 0); }
+        /// <summary>In a pro career, while he sits on the bench: 0 goes straight to his next shift, 1 is fast, 2 as it is.</summary>
+        public static int Bench { get => Get("bench", 0, 2); set => Set("bench", value); }
+        public static readonly string[] BenchNames = { "To your next shift", "Fast", "Watch it" };
         public static bool Hints { get => Get("hints", 1, 1) == 1; set => Set("hints", value ? 1 : 0); }
         public static string Mine { get => PlayerPrefs.GetString("mine", "REG"); set => Text("mine", value); }
         public static string Theirs { get => PlayerPrefs.GetString("theirs", "MIL"); set => Text("theirs", value); }

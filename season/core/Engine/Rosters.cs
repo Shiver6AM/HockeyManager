@@ -126,7 +126,7 @@ namespace HockeyGM.Season
         /// <summary>The assistant coach's lines: best players up, systems filled, and the manager's placements honored.</summary>
         public static Lines CoachLines(League league, Team team)
         {
-            var pins = team.Controller.Kind == "human" ? team.LinePins : null;
+            var pins = team.Controller.Kind == "human" ? team.LinePins : Careers.Pins(league, team);
             var healthy = Farm.ActiveRoster(league, team);
             try
             {
@@ -203,7 +203,7 @@ namespace HockeyGM.Season
                 foreach (var g in new[] { 'F', 'D', 'G' })
                 {
                     var up = Farm.BestOnFarm(league, team, g);
-                    var down = Farm.Worst(Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == g));
+                    var down = Farm.Worst(Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == g && !Careers.Is(league, p.Id)));
                     if (up == null || down == null || Ratings.Overall(up) < Ratings.Overall(down) + margin) continue;
                     if (Waivers.Needs(league, down))
                     {

@@ -261,7 +261,7 @@ namespace HockeyGM.Match.AI
                 var level = m.Level(side);
                 if (draw.Ticks == 0)
                 {
-                    var good = ActionSpec.Scale(p.Setup.Skater?.Faceoffs ?? 50);
+                    var good = ActionSpec.Scale(p.Ratings?.Faceoffs ?? 50);
                     var off = (_rng.Range(-1, 1) + _rng.Range(-1, 1)) * (7.5 - 3.5 * good) * level.DrawTiming;
                     _draw[(int)side] = (draw.LandTick + (int)Math.Round(Math.Max(-DrawState.FallTicks + 1, off)), PickDraw(m, p, level));
                 }
@@ -678,7 +678,7 @@ namespace HockeyGM.Match.AI
             foreach (var human in _humans[(int)p.Side])
                 if (calling < 0 && human != p.Index && m.Players[human].OnIce && m.Players[human].Intent.Has(IntentButtons.CallForPuck)) calling = human;
             if (m.Tick < _nextDecide[p.Index] && calling < 0) return intent;
-            var offIq = ActionSpec.Scale(p.Setup.Skater?.OffIQ ?? 50);
+            var offIq = ActionSpec.Scale(p.Ratings?.OffIQ ?? 50);
             // He settles the puck and looks up before he does anything with it.
             // In the slot there's no time for that.
             var pressed = Decisions.Space(m, p.Side, p.Position) < 2.2;
@@ -709,7 +709,7 @@ namespace HockeyGM.Match.AI
         {
             if (m.Tick < _cooldown[p.Index]) return intent;
             var level = m.Level(p.Side);
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var defIq = ActionSpec.Scale(r?.DefIQ ?? 50);
             var checking = ActionSpec.Scale(r?.Checking ?? 50);
             var toCarrier = carrier.Position - p.Position;

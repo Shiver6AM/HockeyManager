@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using HockeyGM.Match;
 using HockeyGM.Match.AI;
+using HockeyGM.Match.Career;
 using HockeyGM.Match.Contract;
 using HockeyGM.Match.Maths;
 using HockeyGM.Match.Online;
@@ -332,7 +333,7 @@ namespace HockeyGM.Game
             Prefs.ReadOnly = checking;
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
             var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
-                Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null);
+                Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null, Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "careers")) : null);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
             else UpdateCheck.Begin(gameObject);
         }
@@ -380,6 +381,24 @@ namespace HockeyGM.Game
             (Level, PeriodMinutes) = (setup.Difficulty, setup.Rules.PeriodSeconds / 60);
             Begin(setup, MatchOptions.Default, false);
         }
+
+        /// <summary>What a pro career's match keeps of its player: who he is, and what he does. Null for any other game.</summary>
+        public Watcher? Career { get; private set; }
+        private int _him = -1;
+
+        /// <summary>Play a pro career's game: one man, his own shifts. <paramref name="star"/> is who he's out there against, if anybody.</summary>
+        public void StartCareer(MatchSetup setup, LeagueGame game, string? star)
+        {
+            StartLeague(setup, game);
+            var id = (setup.People ?? new List<Person>()).Select(p => p.PlayerId).FirstOrDefault(p => p != null) ?? throw new InvalidOperationException("Whose career is it?");
+            (_him, Career) = (Match!.IndexOf(id), new Watcher(Match, id, star));
+            _person = new PersonControl(_ai, You, id);
+        }
+
+        /// <summary>In a career's game, he's on the bench or in the box, and time goes by.</summary>
+        public bool Sitting => Career != null && Match is { IsOver: false } m && _him >= 0 && !m.Players[_him].OnIce && !m.InShootout && m.Phase != MatchPhase.Final;
+        /// <summary>His own player in a career's game, or -1.</summary>
+        public int Him => Career != null ? _him : -1;
 
         /// <summary>
         /// Watch a league's game, the AI playing for both teams: from the opening faceoff, or from where its simcast has got to. It's filmed as
@@ -599,7 +618,7 @@ namespace HockeyGM.Game
             _cursor = null;
             _ai = null;
             _overlay.Source = null;
-            (League, Online) = (null, null);
+            (League, Online, Career, _him) = (null, null, null, -1);
             PeriodOver = false;
             _held = false;
             Current = Mode.Menu;
@@ -697,7 +716,7 @@ namespace HockeyGM.Game
                     var skaters = Match.Players.Where(p => p.OnIce && !p.IsGoalie).Select(p => Coords.ToUnity(p.Position));
                     // Follow the puck, leaning toward the skater you control so he stays in the picture.
                     var focus = _view.Puck.position;
-                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, GameCamera.ControlledPull);
+                    if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, Career != null ? 0.5f : GameCamera.ControlledPull); // (a career is about him)
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);
@@ -848,11 +867,14 @@ namespace HockeyGM.Game
         {
             var m = Match!;
             if (ToTheEnd) return Rush(m);
-            _accumulator += Math.Min(dt, 0.25) * (Watching ? WatchSpeed : 1);
+            // (A goal is looked at first, wherever he was.)
+            var sitting = Sitting && _goalTick < 0;
+            if (sitting && Prefs.Bench == 0) return ToHisShift(m);
+            _accumulator += Math.Min(dt, 0.25) * (Watching ? WatchSpeed : sitting && Prefs.Bench == 1 ? 6 : 1);
             // A goal, some joy, and then a look at it again; the last goal of a game too, though its clock has stopped.
             if (_goalTick >= 0 && m.IsOver && (_afterGoal += dt) > GoalReplay.Wait * CoreInfo.Dt) Roll();
             var hurrying = _hurrying;
-            _hurrying |= Watching && WatchSpeed > 2; // (no sounds, and no goals shown again, when it goes by that fast)
+            _hurrying |= Watching && WatchSpeed > 2 || sitting && Prefs.Bench == 1; // (no sounds, and no goals shown again, when it goes by that fast)
             while (_accumulator >= CoreInfo.Dt && !m.IsOver && !PeriodOver && !Replaying)
             {
                 _accumulator -= CoreInfo.Dt;
@@ -864,6 +886,28 @@ namespace HockeyGM.Game
             if (PeriodOver || m.IsOver) _accumulator = Math.Min(_accumulator, CoreInfo.Dt);
             if (m.IsOver && _recorder != null) EndRecording();
             return (float)(_accumulator / CoreInfo.Dt);
+        }
+
+        /// <summary>The rest of his line's rest, as fast as it goes, until he's over the boards again, the period ends or somebody scores.</summary>
+        private float ToHisShift(CoreMatch m)
+        {
+            var spent = System.Diagnostics.Stopwatch.StartNew();
+            var hurrying = _hurrying;
+            _hurrying = true;
+            while (Sitting && !PeriodOver && _goalTick < 0 && spent.ElapsedMilliseconds < 18)
+            {
+                StepLive(m);
+                if (m.Period > _period && !m.IsOver) (_period, PeriodOver) = (m.Period, true);
+            }
+            _hurrying = hurrying;
+            _accumulator = 0;
+            if (!Sitting)
+            {
+                _reader.Release(); // (what was held on the bench isn't a press)
+                _broadcast.Snap(Coords.ToUnity(m.Players[_him].Position), Attack);
+            }
+            if (m.IsOver && _recorder != null) EndRecording();
+            return 1;
         }
 
         /// <summary>As much of the game as fits in a frame, so it can still be seen going by.</summary>
@@ -899,6 +943,7 @@ namespace HockeyGM.Game
             _prev.CopyFrom(_curr);
             var goals = m.GoalEvents.Count;
             m.Step(input);
+            Career?.Look(m);
             _recorder?.WriteTick(input, m.StateHash());
             _curr.Capture(m);
             _replay.Keep(_curr);

@@ -111,6 +111,7 @@ namespace HockeyGM.Match.Sim
             BodyHeight = (setup.HeightIn > 0 ? setup.HeightIn : 73) * 0.0254 + 0.08;
             Skating = new SkatingLimits(setup);
             Energy = backToBack ? 90 : 100;
+            Has = SkillSet.Of(setup);
             Keeper.Reset();
         }
 
@@ -180,6 +181,7 @@ namespace HockeyGM.Match.Sim
             w.Write(IceTicks);
             w.Write(ShotsAgainst);
             w.Write(GoalsAgainst);
+            if (Has != null) Feats.Write(w);
         }
 
         public void Read(BinaryReader r)
@@ -239,6 +241,7 @@ namespace HockeyGM.Match.Sim
             IceTicks = r.ReadInt32();
             ShotsAgainst = r.ReadInt32();
             GoalsAgainst = r.ReadInt32();
+            if (Has != null) Feats = SkillState.Read(r);
         }
     }
 

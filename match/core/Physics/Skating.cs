@@ -79,7 +79,7 @@ namespace HockeyGM.Match.Physics
         public static void Step(PlayerState p, double speedScale, double dt, Vec2? watch = null)
         {
             var lim = p.Skating;
-            var f = SkatingLimits.Fatigue(p.Energy);
+            var f = p.Wind;
             var backward = p.Intent.Has(IntentButtons.Backskate);
             var v = p.Velocity;
             var speed = v.Length;
@@ -94,9 +94,15 @@ namespace HockeyGM.Match.Physics
             }
             else
             {
-                var top = (backward ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
+                var top = (backward && !(p.Can(Skill.Backpedal) && p.Feats.Back < Sim.Match.BackpedalFor) ? lim.BackwardTopSpeed : lim.TopSpeed) * f * speedScale;
                 var accel = (backward ? lim.BackwardAcceleration : lim.Acceleration) * f;
                 if (direct) accel *= 1 + (DirectStart - 1) * Math.Max(0, Math.Min(1, person ? (DirectStartFades - speed / top) / (DirectStartFades - 0.5) : speed < top * 0.5 ? 1 : 0));
+                accel *= p.Push;
+                if (p.Has != null)
+                {
+                    if (speed < top * 0.5) accel *= 1 + Sim.Match.FirstStepEach * p.Level(Skill.FirstStep);
+                    if (p.Can(Skill.TwoSpeeds)) (top, accel) = Sim.Match.Hustling(p) ? (top, accel * Sim.Match.BurstPush) : (top * Sim.Match.Crawl, accel);
+                }
                 if (easy)
                 {
                     top *= person ? DirectCruise : Cruise;
@@ -117,6 +123,7 @@ namespace HockeyGM.Match.Physics
                     {
                         // Stop (or just glide to a stop with no input, more gently).
                         var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f * (direct ? DirectBrake : 1);
+                        if (p.Can(Skill.NeverStops)) b *= Sim.Match.NeverStopsBrake;
                         var s = Math.Max(0, speed - b * dt);
                         p.Velocity = dir * s;
                     }
@@ -125,11 +132,14 @@ namespace HockeyGM.Match.Physics
                         // Turn toward the wanted direction no faster than the lean allows at this speed.
                         var rate = Math.Min(lim.Pivot, lim.Lean * f / speed);
                         if (direct) rate = Math.Max(rate, lim.Pivot * f * DirectTurn);
+                        if (p.Can(Skill.NeverStops)) rate *= Sim.Match.NeverStopsTurn;
+                        var cuts = angle > 0.2 && speed > 3 && p.Can(Skill.Crossunder);
                         var maxTurn = rate * dt;
                         var heading = TurnToward(v.Angle, desired.Angle, maxTurn);
                         var s = want > speed ? Math.Min(want, speed + accel * dt) : Math.Max(want, speed - (easy && want0 > 0.9 ? EaseOff : lim.Braking * f * 0.5) * dt);
                         // Cutting hard scrubs speed off instead of building it.
-                        if (direct && angle > 0.35 && speed > DirectCutSpeed)
+                        if (cuts) s = Math.Min(Math.Max(s, top * Sim.Match.CrossunderMost), Math.Max(s, speed + Sim.Match.CrossunderGain * dt));
+                        else if (direct && angle > 0.35 && speed > DirectCutSpeed)
                             s = Math.Min(s, Math.Max(DirectCutSpeed, speed - lim.Braking * f * Math.Min(1, angle / (Math.PI / 2)) * dt));
                         p.Velocity = Vec2.FromAngle(heading) * s;
                     }
@@ -265,7 +275,7 @@ namespace HockeyGM.Match.Physics
         /// </summary>
         public static double CradleWidth(PlayerState p, double busy)
         {
-            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             var fast = Math.Min(1, p.Velocity.Length / p.Skating.TopSpeed);
             return (0.10 + 0.07 * hands + 0.05 * busy) * (1 - 0.55 * Math.Max(0, fast - 0.5) * 2 * (1 - busy));
         }
@@ -273,7 +283,7 @@ namespace HockeyGM.Match.Physics
         /// <summary>Side to side and back, times a second.</summary>
         public static double CradleRate(PlayerState p, double busy)
         {
-            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             var fast = Math.Min(1, p.Velocity.Length / p.Skating.TopSpeed);
             return 0.8 + 0.4 * hands + (0.5 + 0.5 * hands) * busy - 0.35 * fast * (1 - busy);
         }
@@ -333,7 +343,7 @@ namespace HockeyGM.Match.Physics
                 {
                     case ActionKind.PokeCheck when p.ActionPhase == ActionPhase.Release:
                         // One hand, at full stretch, where he's jabbing (as far round as he can).
-                        return p.Position + Grip.Within(p, p.ActionAim, PokeTurn) * (r + 0.6);
+                        return p.Position + Grip.Within(p, p.ActionAim, PokeTurn) * (r + 0.6 + Grip.Longer(p));
                     case ActionKind.OneTimer when loosePuck is Vec2 coming && ComingBy(p, coming, puckVelocity, ahead) is Vec2 meet:
                         return meet;
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
@@ -395,7 +405,7 @@ namespace HockeyGM.Match.Physics
             var before = p.Blade;
             // The blade moves with the body, then catches up to where it should be.
             var carried = p.Blade + p.Velocity * dt;
-            p.Blade = carried + (target - carried).ClampLength((Dragging(p, carrying) ? DragSpeed : BladeSpeed) * dt);
+            p.Blade = carried + (target - carried).ClampLength((Dragging(p, carrying) ? DragSpeed : BladeSpeed * (1 + Sim.Match.HandsEach * p.Level(Skill.QuickHands))) * dt);
             // It can't go through the boards or the netting.
             p.Blade = RinkGeometry.ClampInside(p.Blade, PuckState.Radius);
             if (!p.IsGoalie) p.Blade = RinkGeometry.Net(p.Blade.X > 0 ? 1 : -1).KeepStickOut(p.Blade, PuckState.Radius);

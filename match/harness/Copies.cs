@@ -17,7 +17,7 @@ internal static class Copies
     /// <summary>No references in it.</summary>
     private static bool Plain(Type t) => t.IsPrimitive || t.IsEnum || t.IsValueType && Fields(t).All(f => Plain(f.FieldType));
     /// <summary>Nothing in it changes once it's made, so both games can have the same one.</summary>
-    private static bool Shared(Type t) => t == typeof(string) || t.Namespace == "HockeyGM.Match.Contract" || t.Name is "Difficulty" or "MatchOptions" or "SkatingLimits";
+    private static bool Shared(Type t) => t == typeof(string) || t.Namespace == "HockeyGM.Match.Contract" || t.Name is "Difficulty" or "MatchOptions" or "SkatingLimits" or "SkillSet";
     private static bool Value(Type t) => Plain(t) || Shared(t) || t.IsValueType && Fields(t).All(f => Value(f.FieldType));
     private static bool List(Type t) => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>);
     private static bool Map(Type t) => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Dictionary<,>);

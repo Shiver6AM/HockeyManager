@@ -155,7 +155,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(at, net);
             if (u < RinkGeometry.BlueLineX || dist > 22 || angle > 1.3) return advance;
             // In the zone: about the shot he could take from there, plus a little for what he could still make of it.
-            var q = Judged(ShotQuality.Chance(dist, angle, 31, 0, 0, false, holder.Setup.Skater?.Shooting ?? 50, 60, 60));
+            var q = Judged(ShotQuality.Chance(dist, angle, 31, 0, 0, false, holder.Ratings?.Shooting ?? 50, 60, 60));
             return advance + Math.Max(0, q * Accuracy(holder, dist, angle) - ShotGivesUp) + 0.003;
         }
 
@@ -170,7 +170,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(at, net);
             if (!g.OnIce || dist > 14 || angle > 1.2) return 0;
             var off = Math.Max(0, Vec2.Distance(m.GoalieSpot(g, at), g.Position) - 2.5 * flight);
-            var still = ShotQuality.Chance(dist, angle, 31, 0, 0, false, to.Setup.Skater?.Shooting ?? 50, 60, 60);
+            var still = ShotQuality.Chance(dist, angle, 31, 0, 0, false, to.Ratings?.Shooting ?? 50, 60, 60);
             return Judged(still * ShotQuality.Lateral * Math.Min(1, off / 1.2)) * Accuracy(to, dist, angle);
         }
 
@@ -190,7 +190,7 @@ namespace HockeyGM.Match.AI
 
         /// <summary>The chance a shot from here hits the net, before bodies in the way.</summary>
         public static double Accuracy(PlayerState p, double dist, double angle) =>
-            Math.Max(0.25, 0.75 + 0.2 * ActionSpec.Scale(p.Setup.Skater?.Shooting ?? 50) - 0.012 * dist - 0.25 * angle);
+            Math.Max(0.25, 0.75 + 0.2 * ActionSpec.Scale(p.Ratings?.Shooting ?? 50) - 0.012 * dist - 0.25 * angle);
 
         /// <summary>A defender this near him and up ice of him is challenging him, as long as he isn't well off to the side.</summary>
         public const double ChallengeAhead = 4.5, ChallengeWide = 2.2;
@@ -262,7 +262,7 @@ namespace HockeyGM.Match.AI
             for (var i = 0; i < 2; i++)
             {
                 var d = Vec2.Distance(from, to);
-                to = q.Blade + q.Velocity * (windup + d / Math.Max(5, spec.PassSpeed(p.Setup.Skater, PassPower(d)) - 1));
+                to = q.Blade + q.Velocity * (windup + d / Math.Max(5, spec.PassSpeed(p.Ratings, PassPower(d)) - 1));
             }
             return (from, RinkGeometry.ClampInside(to, 0.5));
         }
@@ -280,7 +280,7 @@ namespace HockeyGM.Match.AI
             var (dist, angle) = ShotQuality.Geometry(p.Blade, net);
             if (dist > 18 || angle > 1.2) return 0;
             if (!g.OnIce) return 0.9;
-            var speed = ActionSpec.Of(ActionKind.OneTimer).ShotSpeed(p.Setup.Skater, p.Energy);
+            var speed = ActionSpec.Of(ActionKind.OneTimer).ShotSpeed(p.Ratings, p.Energy);
             return Judged(m.Chance(p, g, p.Blade, speed)) * Accuracy(p, dist, angle) * SkaterLane(m, p, net.GoalCentre) * (Playbook.IsSniper(p.Setup) ? 1.2 : 1);
         }
 
@@ -334,7 +334,7 @@ namespace HockeyGM.Match.AI
             if (d < 3 || d > 25 || Space(m, p.Side, to) < 2) return false;
             var f = new AttackFrame(m.AttackSign(p.Side));
             if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(to) > Sim.Match.ZoneEdge) return false;
-            return LaneOdds(m, p.Side, from, to, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(p.Setup.Skater, PassPower(d))) > 0.7;
+            return LaneOdds(m, p.Side, from, to, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(p.Ratings, PassPower(d))) > 0.7;
         }
 
         /// <summary>How many teammates are open for this carrier.</summary>
@@ -349,7 +349,7 @@ namespace HockeyGM.Match.AI
         public static double SaucerLoft(PlayerState p, double distance, out double speed, out double lift)
         {
             var spec = ActionSpec.Of(ActionKind.SaucerPass);
-            speed = spec.PassSpeed(p.Setup.Skater, PassPower(distance));
+            speed = spec.PassSpeed(p.Ratings, PassPower(distance));
             var flight = 0.75 * distance / speed;
             lift = Math.Max(spec.MinLift, Math.Min(spec.MaxLift, DetMath.Asin(Math.Min(0.6, 4.9 * flight / speed))));
             return (lift - spec.MinLift) / (spec.MaxLift - spec.MinLift);
@@ -410,7 +410,7 @@ namespace HockeyGM.Match.AI
             var z = high ? down ? 0.98 : 0.88 : 0.15;
             var target = new Vec2(net.GoalCentre.X, y);
             var spec = ActionSpec.Of(kind);
-            var speed = spec.ShotSpeed(p.Setup.Skater, p.Energy);
+            var speed = spec.ShotSpeed(p.Ratings, p.Energy);
             var loft = LoftFor(spec, speed, Vec2.Distance(from, target), z);
             return ((target - from).Normalized(), loft);
         }
@@ -424,7 +424,7 @@ namespace HockeyGM.Match.AI
             scratch.Clear();
             var f = brain.Frame(m);
             var u = f.U(p.Position);
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var offIq = ActionSpec.Scale(r?.OffIQ ?? 50);
             var passing = ActionSpec.Scale(r?.Passing ?? 50);
             var space = Space(m, p.Side, p.Position);

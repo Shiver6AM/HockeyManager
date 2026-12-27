@@ -1,0 +1,167 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using HockeyGM.Game.Pro;
+using HockeyGM.Season;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace HockeyGM.Game.Tests
+{
+    /// <summary>A pro career's screens (docs/pro-career-plan.md), over a real career in a folder of its own.</summary>
+    public sealed class CareerScreenTests
+    {
+        private GameObject _root;
+        private GameUi _ui;
+        private MatchApp _app;
+        private string _dir;
+
+        [SetUp]
+        public void SetUp()
+        {
+            Prefs.ReadOnly = true;
+            Device.Use(pad: false);
+            _dir = Path.Combine(Path.GetTempPath(), "hgm-careers-" + Guid.NewGuid().ToString("N"));
+            _root = new GameObject("Career screens test");
+            _app = _root.AddComponent<MatchApp>();
+            typeof(MatchApp).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(_app, null);
+            _ui = _root.AddComponent<GameUi>();
+            _ui.Build(_app, new VisualElement(), null, new SaveFolder(Path.Combine(_dir, "leagues")), new SaveFolder(Path.Combine(_dir, "careers")));
+            _ui.Screens.Go(Screens.Page.Main);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _ui.Screens.Quit();
+            UnityEngine.Object.DestroyImmediate(_root);
+            Prefs.ReadOnly = false;
+            for (var n = 0; Directory.Exists(_dir); n++)
+                try
+                {
+                    Directory.Delete(_dir, true);
+                }
+                catch (Exception e) when (n < 50 && e is IOException or UnauthorizedAccessException)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+        }
+
+        private CareerView Career => _ui.Screens.Career;
+        private Button Find(string name) => _ui.Root.Query<Button>().ToList().FirstOrDefault(b => b.name == name);
+
+        private void Press(string name)
+        {
+            var b = Find(name);
+            Assert.That(b, Is.Not.Null, "a button to press: " + name);
+            typeof(Clickable).GetMethod("Invoke", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(b.clickable, new object[] { null });
+        }
+
+        private IEnumerator Until(Func<bool> done, string what)
+        {
+            var end = DateTime.UtcNow.AddSeconds(60);
+            while (!done())
+            {
+                Assert.That(DateTime.UtcNow, Is.LessThan(end), "waited a minute for " + what);
+                _ui.Tick(0.05f);
+                yield return null;
+            }
+        }
+
+        private IEnumerator Begun()
+        {
+            Press("Pro career");
+            yield return Until(() => Find("New career") != null, "the list");
+            Press("New career");
+            var fields = _ui.Root.Query<TextField>().ToList();
+            (fields[0].value, fields[1].value, fields[2].value) = ("Jake", "Morrow", "49");
+            Press("Go to camp");
+            yield return Until(() => Career?.Data != null && Find("play") != null, "his first camp game");
+        }
+
+        /// <summary>He's made, he plays a camp game, and what the coach saw is there after it. Only his own shifts are his to play.</summary>
+        [UnityTest]
+        public IEnumerator AGameIsPlayedAndTheCoachHasSomethingToSay()
+        {
+            yield return Begun();
+            Assert.That((Career.Data.Me.LastName, Career.Data.Number, Career.Data.Next, Career.Data.Points), Is.EqualTo(("Morrow", 49.0, "camp", Careers.StartPoints + 0)));
+            Assert.That(HockeyGM.Match.Design.Look.Read(Career.Data.Me.Look), Is.Not.Null, "a face of his own");
+            Press("play");
+            yield return Until(() => _app.Career != null && _app.Match != null, "the ice");
+            Assert.That(_app.League is { Career: true, Solo: true });
+            var him = _app.Match.Players[_app.Him];
+            Assert.That((him.Setup.LastName, him.Setup.Number), Is.EqualTo(("Morrow", (int?)49)));
+            var end = DateTime.UtcNow.AddSeconds(100);
+            while (!_app.Match.IsOver && DateTime.UtcNow < end)
+            {
+                if (_app.PeriodOver) _app.Continue();
+                _app.Hurry(600);
+                Assert.That(_app.Controlled, Is.EqualTo(-1).Or.EqualTo(_app.Him), "he's never anybody else");
+                yield return null;
+            }
+            Assert.That(_app.Match.IsOver, "the game ends");
+            yield return Until(() => Find("What the coach saw") != null, "the final score");
+            Press("What the coach saw");
+            yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Career.On == CareerView.Page.Report, "the report");
+            var g = Career.Data.Career.Games.Single();
+            Assert.That((g.How, g.Xp > 0, g.Learned?.Count > 0), Is.EqualTo(("camp", true, true)));
+            Press("on");
+            yield return Until(() => Career.On == CareerView.Page.Home && Find("play") != null, "the next game");
+        }
+
+        /// <summary>The skill web: what's too far can't be taken, what's near can, and it can be given back.</summary>
+        [UnityTest]
+        public IEnumerator ASkillIsTakenAndGivenBack()
+        {
+            yield return Begun();
+            Press("web");
+            var web = _ui.Root.Q<SkillWebView>();
+            Assert.That(web, Is.Not.Null);
+            web.Stand(SkillWeb.Nodes.First(n => n.IsKey && n.Works), true);
+            Assert.That(Find("Take it") == null, "too dear for him");
+            var near = SkillWeb.Find(Career.Data.Career.Taken[0]).Next.First();
+            web.Stand(near, true);
+            var had = Career.Data.Points;
+            Press("Take it");
+            yield return Until(() => Career.Data.Career.Taken.Contains(near.Id), "it to be his");
+            Assert.That(Career.Data.Points, Is.EqualTo(had - 1));
+            _ui.Root.Q<SkillWebView>().Stand(near, true);
+            Press("Give it back");
+            yield return Until(() => !Career.Data.Career.Taken.Contains(near.Id), "it to be given back");
+            Assert.That(Career.Data.Points, Is.EqualTo(had));
+        }
+
+        /// <summary>A season goes by, he signs again (which takes two presses), and he's in the list to come back to.</summary>
+        [UnityTest]
+        public IEnumerator ASeasonGoesByAndHeSigns()
+        {
+            yield return Begun();
+            var reviewed = false;
+            for (var i = 0; i < 40 && Career.Data.Next != "offers"; i++)
+            {
+                reviewed |= Career.On == CareerView.Page.Review;
+                var days = Career.League.CareerOn(20);
+                yield return Until(() => days.IsCompleted, "the days");
+                Assert.That(days.IsFaulted, Is.False, days.Exception?.ToString());
+                // (Asked from here and not from a button, so the page is told to look again.)
+                typeof(CareerView).GetMethod("Home", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(Career, null);
+                var now = Career.League.MyCareer();
+                yield return Until(() => now.IsCompleted && Career.Data.Next == now.Result.Next, "the page");
+            }
+            Assert.That(reviewed, "the season's review was shown");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Offers), "a one-year deal is up");
+            Press("offer 0");
+            for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+            Assert.That(Career.Data.Next, Is.EqualTo("offers"), "one press only asks");
+            Press("offer 0");
+            yield return Until(() => Career.On == CareerView.Page.Home, "him signed");
+            _ui.Screens.Escape();
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ", StringComparison.Ordinal)), "the list");
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text == "Jake Morrow"));
+        }
+    }
+}

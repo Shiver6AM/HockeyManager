@@ -18,7 +18,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>The chance he gets a glove on a puck going by: slow ones mostly, by hands and by reading it, less behind him or over his head.</summary>
         public static double GloveChance(PlayerState p, Vec3 puck, Vec2 puckVelocity)
         {
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var skill = 0.5 * ActionSpec.Scale(r?.DefIQ ?? 50) + 0.5 * ActionSpec.Scale(r?.Handling ?? 50);
             var speed = (puckVelocity - p.Velocity).Length;
             var to = puck.XY - p.Position;

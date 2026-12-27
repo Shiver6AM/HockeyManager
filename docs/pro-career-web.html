@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pro career: the skill web</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0E1319;color:#EDEFF2;font:15px/1.45 "Barlow","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:1fr 360px;height:100%}#map{position:relative;overflow:hidden;min-width:0;min-height:0}
+svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}svg.drag{cursor:grabbing}
+aside{background:#151C24;border-left:1px solid #26303B;padding:16px;overflow:auto}
+h1{font-size:19px;margin:0 0 2px}h2{font-size:14px;margin:20px 0 6px;color:#A2AAB5;font-weight:600}p{margin:6px 0}.dim{color:#A2AAB5}
+select,button,input{font:inherit;color:#EDEFF2;background:#202A35;border:1px solid #344150;border-radius:6px;padding:7px 10px}button{cursor:pointer}button:hover{background:#2A3644}
+:focus-visible{outline:2px solid #F2A950;outline-offset:2px}select,input{width:100%}label{display:block;margin:10px 0 4px;color:#A2AAB5}
+.row{display:flex;gap:8px;flex-wrap:wrap}.points{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+#card{background:#0E1319;border:1px solid #26303B;border-radius:8px;padding:12px;margin-top:12px;min-height:178px}#card h3{margin:0 0 4px;font-size:18px}
+.price{color:#F59078}.pair{color:#A7D65C}.tag{color:#A2AAB5;font-size:13px}ul{margin:6px 0;padding-left:18px}li{margin:4px 0}
+.builds button{width:100%;text-align:left;margin-bottom:6px}.over{color:#F59078}
+#zoom{position:absolute;left:12px;bottom:12px;display:flex;gap:6px}#zoom button{min-width:40px}
+.k-small{r:8}.node{cursor:pointer;outline:none}.node text{fill:#C9D0D8;font-size:14px;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#0E1319;stroke-width:4px;stroke-linejoin:round}
+.node.key text{font-size:18px;font-weight:700;fill:#EDEFF2}.far .node.skill text{display:none}.far .node.key text{font-size:25px;transform:translateY(8px)}.far .region{font-size:40px}.node.dimmed{opacity:.22}.node:focus-visible .shape{stroke:#fff;stroke-width:5}
+.region{font-size:27px;font-weight:700;text-anchor:middle;pointer-events:none}
+@media(max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-left:0;border-top:1px solid #26303B}}
+</style></head><body><div id="app"><div id="map"><svg id="svg" aria-label="The skill web"><g id="g"></g></svg><div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="all">Whole web</button></div></div>
+<aside><h1>The skill web</h1><p class="dim">Point at a skill to read it. Click one to take the shortest road to it. Click it again to give it back.</p>
+<div><span class="points" id="pts">0</span> <span class="dim" id="of"></span></div>
+<div id="card" aria-live="polite"></div>
+<h2>Players you could build</h2><div class="builds" id="builds"></div>
+<label for="start">Where you start</label><select id="start"></select>
+<label for="find">Find</label><input id="find" placeholder="goalie, energy, pass…">
+<div class="row" style="margin-top:10px"><button id="clear">Give everything back</button></div>
+<h2>What you have</h2><div id="have"></div>
+<h2>Callings</h2><p class="dim">Not on the web. You're given one for what you've done, for life.</p><div id="call"></div>
+</aside></div>
+<script id="data">
+// Pro career: the skill web, as data. The page below draws it; pro-career-plan.md describes it.
+// Each skill: [name, what it does, the rule of the match it bends, what it takes to build]
+//   build: N numbers the match already has, A the AI's thinking, M a new motion, S something new on the screen
+// Keystones also have a price, second from last.
+const WEB = {
+  regions: [
+    { id: 'wheels', name: 'Wheels', color: '#5FB4E8', type: 'Speedster',
+      small: ['Skating +2', 'Quicker first step', 'Endurance +2'],
+      skills: [
+        ['Start and Stop', 'Off a hard stop, your first three strides are at full push. Defenders who stopped with you are left standing.', 'the first strides from a standstill', 'N'],
+        ['Slipstream', 'Skate within two metres behind a carrier and it costs you no energy. A drop pass finds you already at full speed.', 'what hustling costs', 'N'],
+        ['Crossunder', 'You gain speed through a turn, where everybody else holds it.', 'speed kept through a turn', 'N'],
+        ['Backpedal', 'You skate backwards as fast as forwards for three seconds. Nobody goes wide on you.', 'backward speed', 'N'],
+        ['Second Wind', 'Once a period, hitting empty gives you half of it back.', 'the energy a shift takes', 'N'],
+        ['Walk the Line', 'Along their blue line the puck can\'t slip over it, and you keep full speed going sideways.', 'the blue line and sideways pace', 'NA'],
+      ],
+      keys: [
+        ['Never Stops', 'Every second you don\'t slow down adds speed, up to 12% over your best.', 'You can\'t glide or stop hard. Any real slowing puts you back to nothing, and you turn wide.', 'top speed', 'N'],
+        ['Rest on the Ice', 'You get your wind back while coasting on the ice. You can stay out for the next line, and the one after.', 'You get nothing back on the bench.', 'where energy comes back', 'NA'],
+        ['Red Line', 'Being tired never slows you. You\'re as fast at the end of a shift as at the start.', 'When it\'s gone it\'s gone: you can barely skate, and you have to miss a shift.', 'what tiredness does', 'N'],
+      ] },
+    { id: 'hands', name: 'Hands', color: '#B58CF2', type: 'Any skilled forward',
+      small: ['Handling +2', 'The puck stays closer', 'A faster stroke'],
+      skills: [
+        ['Pull Through', 'Get the puck past a poke and the man who poked is flat-footed for a full second.', 'what a missed poke costs', 'NA'],
+        ['Turtle', 'Shielding the puck no longer slows you.', 'the pace you lose while protecting (30% now)', 'N'],
+        ['Off the Wall', 'Bank it past a man and it comes back to your stick at the speed you\'re going.', 'how the boards give a puck back', 'NA'],
+        ['Get It Back', 'For one second after you lose it, your poke always finds the puck.', 'how often a poke works', 'N'],
+        ['Free Arm', 'Hold a man off with one arm and still shoot, one-handed, off the drive.', 'one hand on the stick', 'NM'],
+        ['Spin', 'Hit from the side with the puck, you can roll off it. Timed right, he goes past you.', 'riding off a check', 'NM'],
+      ],
+      keys: [
+        ['The Puck Is Yours', 'No poke, lift or sweep can take it from you. Only the body can.', 'Every hit that lands knocks it loose, and knocks you down harder.', 'how a carrier loses the puck', 'N'],
+        ['All the Time in the World', 'Stand still with it and the nearest man has to come at you after a second and a half, leaving his spot.', 'You carry the puck a quarter slower.', 'how long they wait before they come', 'NA'],
+        ['Highlight Reel', 'Each man you beat on one carry makes your shot better, and it adds up.', 'Lose it after beating anybody and their whole team breaks at full speed. The coach sees that, too.', 'shot quality and their break', 'NA'],
+      ] },
+    { id: 'shot', name: 'Shot', color: '#F59078', type: 'Sniper',
+      small: ['Shooting +2', 'A tighter spread', 'A harder shot'],
+      skills: [
+        ['Quick Draw', 'A shot in the first half second after a pass leaves before the goalie has set his feet.', 'a goalie on the move reads worse', 'N'],
+        ['Off the Wrong Foot', 'A man on top of you no longer makes your shot wild.', 'the hurry a close man puts on a shot', 'N'],
+        ['Pad Shot', 'Shoot low and you choose where the rebound goes.', 'where a rebound goes', 'NS'],
+        ['The Freeze', 'Hold a windup half a second and the goalie drops. It works on each goalie once a period.', 'when a goalie goes down', 'NA'],
+        ['Through Traffic', 'Each body in front of him hides your shot twice as much.', 'what a screen does to a goalie', 'N'],
+        ['Knuckler', 'Your slap shot wobbles. The goalie reads it badly, and you don\'t know where it\'s going either.', 'how far off he first reads it', 'N'],
+      ],
+      keys: [
+        ['One Spot', 'Choose one of the five spots on the net, for good. There, no hurry touches you and his reflexes count half.', 'Everywhere else you shoot like a man 20 points worse. And they find out.', 'spread, hurry and the goalie\'s reflexes, by spot', 'N'],
+        ['Never Settles', 'Any pass to you in their zone can be shot at once, twice as true, however bad the pass is.', 'You can\'t stop a pass there. You shoot it or you lose it.', 'one-timers', 'N'],
+        ['Heavy', 'Goalies can\'t catch or hold your shot. Every save is a loose puck in front.', 'Your own shots go straight in much less often.', 'covering and rebounds', 'N'],
+      ] },
+    { id: 'grit', name: 'Grit', color: '#F2A950', type: 'Power Forward, Grinder, Enforcer',
+      small: ['Checking +2', 'Harder to move', 'Endurance +2'],
+      skills: [
+        ['Reverse Hit', 'Brace into the man coming to hit you and he\'s the one who falls.', 'who gives way when two men meet', 'NM'],
+        ['Bounce Up', 'Knocked down, you\'re up in half the time, and going faster.', 'getting up', 'NM'],
+        ['Win the Wall', 'Pinned on the boards you can still kick the puck free, to either side.', 'board battles', 'NM'],
+        ['First One In', 'Chase a dumped puck and the defenseman hurries his first pass.', 'pressure on a pass', 'NA'],
+        ['Rattle', 'A big hit stays with him. For the rest of the period he gets rid of the puck early when you\'re near.', 'how long a man holds the puck', 'A'],
+        ['In His Eyes', 'Stand in front and the goalie plays deeper in his net. The whole team shoots at a bigger one.', 'how far out a goalie stands', 'NA'],
+      ],
+      keys: [
+        ['Freight Train', 'At top speed nothing knocks you down, and whoever you meet goes down.', 'At top speed you can\'t turn sharply or pull up, so a hit that\'s late is always a penalty.', 'balance in a hit', 'NA'],
+        ['Tenant', 'Nobody can move you from the front of the net, and a goalie can\'t see round you.', 'You can only beat him from in close. From further out than the hash marks your shots are passes.', 'net-front battles and screens', 'NA'],
+        ['Paid in Blood', 'Hitting costs no energy: it gives some back. The more you hit, the longer you last.', 'It comes out of your body instead, and that doesn\'t come back in the summer.', 'energy, and wear for life', 'N'],
+      ] },
+    { id: 'leader', name: 'Leader', color: '#F0DC64', type: 'Grinder, Two-Way',
+      small: ['Nerve +', 'Linemates\' energy', 'Discipline +2'],
+      skills: [
+        ['Settle Down', 'Tap your goalie after a goal and he forgets it twice as fast.', 'how long a goal stays on a goalie\'s mind (5 minutes now)', 'NM'],
+        ['Chirp', 'After a whistle, pick a man. On his next shift he\'s hunting you, and out of position.', 'where an opponent plays', 'AS'],
+        ['Lift', 'After you score, hit or block, your line is a step quicker for a minute.', 'linemates\' ratings, for a while', 'N'],
+        ['The Ear', 'The first close call of the night goes your way.', 'close penalty calls', 'N'],
+        ['Rookie\'s Keeper', 'The youngest man on your line plays tonight as good as he\'ll one day be.', 'a young man\'s ratings against his potential', 'N'],
+        ['Timeout', 'You can call it. Everybody on the ice gets half their energy back, once a game.', 'energy, and a stoppage', 'NA'],
+      ],
+      keys: [
+        ['Coach on the Ice', 'You change how your team plays, live: forecheck, breakout, power play. They do it at once.', 'The coach stops adjusting. When it goes wrong it\'s yours, with him and with the paper.', 'the team\'s systems', 'NS'],
+        ['Public Enemy', 'They come at you. A second man is always drawn your way, and somebody\'s always open.', 'You\'re hit twice as often, and it isn\'t always clean.', 'who they cover', 'A'],
+        ['All for One', 'Until you score, your linemates finish like stars.', 'The moment you do, it\'s gone for the night.', 'linemates\' shooting', 'N'],
+      ] },
+    { id: 'pro', name: 'Pro', color: '#A2AAB5', type: 'Two-Way D',
+      small: ['Heals faster', 'Endurance +2', 'Discipline +2'],
+      skills: [
+        ['Short Shifts', 'Come off within 35 seconds and you get double back on the bench.', 'energy on the bench', 'N'],
+        ['Film Room', 'Before the game you see their goalie\'s weakest spot and which way his defensemen turn.', 'what the aim mark shows', 'S'],
+        ['Tape Job', 'Change your stick between periods: more curve, more flex, or longer.', 'stick settings, mid-game', 'NS'],
+        ['Read the Bounce', 'A mark shows where a loose puck is going to stop, a moment before anybody else knows.', 'a loose puck\'s path', 'S'],
+        ['Played With Him', 'Against anybody who was ever your teammate, you see his move coming.', 'an opponent\'s next move', 'AS'],
+        ['Old Dog', 'Every season after 30 gives you one more point.', 'points', 'N'],
+      ],
+      keys: [
+        ['Old Legs', 'Your skating is fixed at 70, for life. It never falls, and points you\'d put in it go to sense instead.', 'It never rises.', 'aging', 'N'],
+        ['Creature of Habit', 'Same line, same stick, same routine: each game in a row adds a little to everything, up to ten games.', 'Any change, even a good one, puts you back to nothing. So does a late bus.', 'all your ratings', 'N'],
+        ['The Last Ten Minutes', 'The final ten minutes are yours: everything 15% better.', 'Until then, everything is 7% worse.', 'all your ratings, by the clock', 'N'],
+      ] },
+    { id: 'shutdown', name: 'Shutdown', color: '#5FD598', type: 'Two-Way, Shutdown D',
+      small: ['Defensive sense +2', 'A longer poke', 'Faceoffs +2'],
+      skills: [
+        ['Long Arm', 'A one-handed poke reaches further and doesn\'t slow you.', 'how far one hand reaches', 'N'],
+        ['Steer Him', 'A carrier you come at from the inside can\'t cut back to the middle.', 'how a carrier picks his way', 'A'],
+        ['Eat the Shot', 'A shot you block doesn\'t hurt, and it drops at your feet.', 'blocked shots', 'N'],
+        ['Stick in the Lane', 'Passes within reach of your blade are tipped even when you\'re looking the other way.', 'how much of your reach stops a pass', 'N'],
+        ['Won Clean', 'Win a draw well and you choose which man gets it.', 'where a won draw goes', 'NS'],
+        ['Last Man', 'Alone against two, you take the pass away completely. He has to shoot, and your goalie knows it.', 'the passing lane and the goalie\'s read', 'NA'],
+      ],
+      keys: [
+        ['The Shadow', 'Choose one opponent before the game. Near you he can\'t get going, and he tires when you do.', 'Everybody else gets past you more easily.', 'one man\'s speed and energy', 'NA'],
+        ['The Thief', 'You see the pass before it\'s made: the lane lights up half a second early.', 'You can\'t throw a check. You bump into people.', 'what the AI has decided', 'S'],
+        ['Stay Home', 'Any shot from in front of your net, with you near, is as hurried as if you were on top of him.', 'You can\'t go past their blue line.', 'the hurry on a shot', 'N'],
+      ] },
+    { id: 'vision', name: 'Vision', color: '#4FD0C8', type: 'Playmaker, Offensive D',
+      small: ['Passing +2', 'Offensive sense +2', 'A pass that lies flat'],
+      skills: [
+        ['Look-Off', 'Pass where you aren\'t looking, and the men in the lane move late.', 'how soon a man reads a pass', 'N'],
+        ['Slap Pass', 'It looks like a shot, the goalie plays it like a shot, and it\'s for the stick beside the net.', 'tips, and a goalie who\'s set for the first shot', 'NM'],
+        ['Leave It', 'Drop the puck dead on the ice and go. The man on you follows you for a moment.', 'who a defender follows', 'NAM'],
+        ['Go There', 'Hold a button and point: a teammate goes to that spot.', 'a teammate\'s run', 'AS'],
+        ['Before You Ask', 'Teammates set off before you\'ve passed, into space.', 'when a teammate starts his run', 'A'],
+        ['Hot Hand', 'The last man to score off your pass keeps finding open ice for the rest of the period.', 'getting open', 'A'],
+      ],
+      keys: [
+        ['Puppeteer', 'A standing stick can\'t stop your passes in their zone.', 'You can\'t shoot, unless the puck has only just come to you.', 'passes through a lane', 'N'],
+        ['Give and Go', 'Whoever you pass to gives it straight back when you ask, from anywhere.', 'He won\'t give it to anybody else first, and everybody works that out in the end.', 'a teammate\'s next pass', 'A'],
+        ['Slow the Game', 'Cross their line at half pace and all five of them back off, while your team gets set.', 'No more rushes: your team won\'t go with you if you hurry.', 'how far they back off', 'A'],
+      ] },
+  ],
+  // Keystones between two regions: this one and the next round the wheel. The first is near the middle, the second at the rim.
+  cross: {
+    wheels: [
+      ['Coast to Coast', 'You\'re faster with the puck than without it.', 'Without it you\'re a step slower than everybody, all the way back.', 'the pace a carrier keeps (95% now)', 'N'],
+      ['Two Speeds', 'From a crawl to full speed in one stride. Whoever had matched your pace is beaten.', 'Those are your only two speeds, and every burst takes a bite of your energy.', 'starts, and what a burst costs', 'N']],
+    hands: [
+      ['Around the Block', 'A shot out of a toe drag can\'t be blocked, and the goalie picks it up late.', 'Your other shots are blocked twice as often.', 'shot blocks, and when he sees it', 'N'],
+      ['Patience', 'Hold it in front of a goalie and he comes apart. After two seconds there\'s a whole net to shoot at.', 'Anything you shoot in the first second hardly troubles him.', 'how set a goalie is', 'NA']],
+    shot: [
+      ['Garbage Man', 'Any loose puck within two stick lengths of their net finds you first.', 'You can\'t score with a first shot: only rebounds, tips and loose pucks.', 'who gets to a loose puck', 'NA'],
+      ['Cannon', 'Your slap shot puts a man who blocks it out of the play, and knocks the goalie back.', 'It\'s the only shot you have from outside the dots, and it needs the full windup.', 'blocked shots and the windup', 'N']],
+    grit: [
+      ['Eye for an Eye', 'When one of yours is hit hard, you\'re a better player for a minute, and you\'re shown who did it.', 'Until you\'ve hit him back you can\'t play: your hands and shot are gone.', 'your ratings, after a hit', 'NS'],
+      ['Nobody Touches Him', 'Choose a teammate. Nobody runs at him all night, and he plays like it.', 'When somebody tests it you have to fight, and that\'s five minutes.', 'who they hit', 'A']],
+    leader: [
+      ['Never Off Duty', 'You choose who goes over the boards and against whom, for all four lines.', 'You only get half your wind back on the bench.', 'line changes and matchups', 'NAS'],
+      ['Save It for Spring', 'Every game you sit out is saved up. Ten of them make you a tenth better all through the playoffs.', 'You have to sit them out: the points, the bonuses and the arguments with the coach.', 'all your ratings, by the calendar', 'N']],
+    pro: [
+      ['Nothing Fancy', 'In your own end you never bobble a puck, miss a short pass or lose one along the boards.', 'You can\'t deke. Anywhere.', 'losing the puck, and the skill stick', 'N'],
+      ['I Know You', 'You\'re better against a team each time you meet. By game four of a series you know them all.', 'Against a team you haven\'t seen this season you\'re worse than you should be.', 'all your ratings, by opponent', 'N']],
+    shutdown: [
+      ['Strike Back', 'For three seconds after you take the puck off them, everybody breaks and your passes can\'t miss.', 'After ten seconds of having it, your passing falls apart.', 'the break, and pass error', 'NA'],
+      ['Home Run', 'From your own end you can hit a stick at their blue line, at any distance. Your wingers leave early for it.', 'So they aren\'t back to help. If it\'s picked off, it\'s five against three.', 'long passes, and when wingers go', 'NA']],
+    vision: [
+      ['Decoy', 'Skate hard without the puck and your man goes with you, and the next one too.', 'Your teammates look at everybody else first.', 'who they cover', 'A'],
+      ['Five-Man Rush', 'When you carry it out, all five go, defensemen too.', 'If it breaks down there\'s nobody home.', 'who joins a rush', 'A']],
+  },
+  // These want opposite things, so you can only have one of each pair.
+  clash: [['Never Stops', 'Two Speeds'], ['Slow the Game', 'Five-Man Rush'], ['Never Settles', 'Patience'], ['Highlight Reel', 'Nothing Fancy'], ['Creature of Habit', 'Save It for Spring'], ['Rest on the Ice', 'Red Line']],
+  // Keystones that pay each other's price.
+  pairs: [
+    ['Rest on the Ice', 'Never Off Duty', 'You get nothing back on the bench anyway, so running it costs you nothing.'],
+    ['Tenant', 'Garbage Man', 'Both say you can only score from in close. You pay that once.'],
+    ['Stay Home', 'Home Run', 'You can\'t cross their blue line. You don\'t need to.'],
+    ['Patience', 'All the Time in the World', 'One makes the defenseman come to you, the other makes the goalie fall over waiting.'],
+    ['Paid in Blood', 'Red Line', 'Hits give energy back, so the bottom never comes. Your body pays for both.'],
+    ['Old Legs', 'Coast to Coast', 'Slow for life, except when you have the puck.'],
+    ['Decoy', 'Puppeteer', 'Nobody passes to you, and you couldn\'t shoot. But two men follow you everywhere, and when it does come, it\'s through.'],
+    ['Save It for Spring', 'I Know You', 'Nothing in November. A monster in game six.'],
+  ],
+  // Marks go in sockets. Each one changes the skills within reach of where it's put.
+  marks: [
+    ['Been There', 'You won a game seven.', 'Everything in reach counts double in the last five minutes, and half before that.'],
+    ['The Empty Net', 'You missed one that mattered.', 'Small skills in reach do nothing on breakaways. Score one like it, and they count double for good.'],
+    ['Bad Wrist', 'You played on it for a month.', 'Small Shot skills in reach turn into Hands.'],
+    ['Bus Legs', 'Two years on the farm.', 'Every small skill in reach also gives endurance.'],
+    ['They Sang Your Name', 'A home crowd that was yours.', 'In reach: double at home, nothing on the road. If you\'re traded, it turns round.'],
+    ['A Friend\'s Stick', 'He retired and gave it to you.', 'Take one named skill in reach without a road to it.'],
+    ['The Grudge', 'They let you go for nothing.', 'Against that team, everything in reach counts double. It never fades.'],
+    ['The Kid You Taught', 'He made it.', 'One named skill in reach is his as well, whenever you\'re on the ice together.'],
+  ],
+  // Callings are given by what you've done, not bought. One, for life. Points for it come from big moments.
+  callings: [
+    ['The Captain', 'The room chose you.', [['Follow Me', 'After you block or hit, your line forechecks harder for the shift.'], ['Look at the Bench', 'The bench gets its energy back faster while you\'re out there.'], ['Last Word', 'In the last minute you choose the five men.']]],
+    ['The Villain', 'You\'ve been booed in ten buildings.', [['Bait', 'Stand still after a whistle and one of them may take a stupid penalty.'], ['Feeds On It', 'On the road you get what home ice gives the home team.'], ['Wide Berth', 'Their skilled men stop coming down your side.']]],
+    ['The Showman', 'A goal they still show.', [['He Bites First', 'Alone with a goalie, he makes the first move.'], ['Signature', 'Put two of your moves together into one of your own, and name it.'], ['Bring the House Down', 'A great goal at home rattles their goalie for twice as long.']]],
+    ['The Ghost', 'You\'ve scored thirty nobody saw coming.', [['Nobody Home', 'Don\'t touch the puck for 30 seconds and they stop covering you.'], ['Back Door', 'Behind a defender\'s back for two seconds, you\'re gone.'], ['Soft Landing', 'The first puck to reach you when you\'re open always settles.']]],
+    ['The Professor', 'Ten years of being right.', [['Seen This Before', 'When they run the same play a third time, you\'re shown it coming.'], ['Teach It', 'A linemate can use one of your named skills.'], ['No Book On Me', 'The league only ever learns half of your habits.']]],
+    ['The Iron Man', '300 games without missing one.', [['It\'s Nothing', 'Injuries take half as much from you.'], ['Grind Them Down', 'Men you\'ve hit have less left in the third, and it lasts through a playoff series.'], ['Every Night', 'The longer the streak, the less anything can put you off.']]],
+  ],
+  // Sets of picks to show in the viewer. Worked out as roads from the start to each named skill.
+  builds: [
+    ['The magnet', 'hands', ['The Puck Is Yours', 'Turtle', 'Reverse Hit', 'Public Enemy'], 'Everybody comes to you, nobody can poke it off you, and the ones who try the body fall over. Somebody\'s always open.'],
+    ['The tenant', 'grit', ['Tenant', 'In His Eyes', 'Heavy', 'Pad Shot'], 'You live in front of the net. Your own shots don\'t go in much, and the pucks they leave behind do.'],
+    ['The conductor', 'vision', ['Puppeteer', 'Go There', 'Look-Off', 'Slow the Game', 'All the Time in the World'], 'You never shoot. The game goes at your speed, and five men are moving because you looked at them.'],
+    ['The runaway', 'wheels', ['Never Stops', 'Crossunder', 'Slipstream', 'Freight Train', 'Rattle'], 'You don\'t stop, for the puck or for people. A whistle is your worst enemy.'],
+    ['The old fox', 'pro', ['Old Legs', 'The Thief', 'Stick in the Lane', 'Before You Ask', 'Old Dog'], 'You were never fast. Now nobody notices, and you\'ve known where the puck\'s going since Tuesday.'],
+    ['The garbage man', 'grit', ['Tenant', 'Garbage Man', 'In His Eyes', 'Bounce Up'], 'Two keystones with one price. You\'ll never score a pretty goal, and you\'ll score thirty.'],
+    ['The bench general', 'leader', ['Never Off Duty', 'Rest on the Ice', 'Coach on the Ice', 'Timeout'], 'You never sit, so you may as well run the bench. The coach is there for the photographs.'],
+    ['The long ball', 'shutdown', ['Stay Home', 'Home Run', 'Strike Back', 'Stick in the Lane'], 'You\'ve never crossed their blue line. Your passes do.'],
+    ['The spring man', 'pro', ['Save It for Spring', 'I Know You', 'The Last Ten Minutes', 'Film Room'], 'Everybody wants you traded in January. Nobody does in May.'],
+    ['One Spot', 'shot', ['One Spot', 'Never Settles', 'Quick Draw', 'Through Traffic'], 'Everybody in the building knows where it\'s going. That\'s been true for nine years.'],
+  ],
+};
+// Lay it out on a wheel: 36 points a region, six of them between it and the next. [radius, sideways within the region -1..1]
+const NODES = [], LINKS = [];
+(function lay() {
+  const n = WEB.regions.length, slice = Math.PI * 2 / n, by = {};
+  const put = (id, k, r, o, reg, more) => { const a = -Math.PI / 2 + (reg + o / 2) * slice; const x = { id, k, x: r * Math.cos(a), y: r * Math.sin(a), reg, ...more }; NODES.push(x); by[id] = x; };
+  WEB.regions.forEach((g, i) => {
+    let s = 0; const p = q => `${g.id}.${q}`, small = (q, r, o) => put(p(q), 'small', r, o, i, { name: g.small[s++ % g.small.length] });
+    const skill = (q, j, r, o) => { const [name, does, bends, build] = g.skills[j]; put(p(q), 'skill', r, o, i, { name, does, bends, build }); };
+    const key = (q, j, r, o) => { const [name, does, price, bends, build] = g.keys[j]; put(p(q), 'key', r, o, i, { name, does, price, bends, build }); };
+    put(p('s'), 'start', 120, 0, i, { name: g.name });
+    small('a', 180, 0); small('h1', 245, 0); small('l1', 245, 1); small('n1s', 305, -.42); skill('n1', 0, 372, -.5); small('n2s', 305, .42); skill('n2', 1, 372, .5);
+    small('b', 312, 0); small('h2', 440, 0); small('r2l', 505, -.55); small('r2r', 505, .55); put(p('o'), 'socket', 530, 1, i, { name: 'Socket' });
+    small('n3s', 515, -.22); skill('n3', 2, 592, -.32); small('n4s', 515, .22); skill('n4', 3, 592, .32);
+    small('d', 545, 0); small('h3', 650, 0); small('n5s', 690, -.32); skill('n5', 4, 725, -.62); small('n6s', 690, .32); skill('n6', 5, 725, .62);
+    small('e', 725, 0); key('k2', 1, 805, 0); small('k1s', 795, -.48); key('k1', 0, 860, -.4); small('k3s', 795, .48); key('k3', 2, 860, .4);
+    const nx = WEB.regions[(i + 1) % n], half = (q, r, o, from) => put(p(q), 'small', r, o, i, { name: from.small[s++ % 3], reg2: from === nx ? (i + 1) % n : undefined });
+    const cross = (q, j, r) => { const [name, does, price, bends, build] = WEB.cross[g.id][j]; put(p(q), 'key', r, 1, i, { name, does, price, bends, build, reg2: (i + 1) % n }); };
+    half('x1a', 385, .77, g); half('x1b', 385, 1.23, nx); cross('x1', 0, 425); half('x2a', 778, .81, g); half('x2b', 778, 1.19, nx); cross('x2', 1, 835);
+  });
+  WEB.regions.forEach((g, i) => {
+    const p = q => `${g.id}.${q}`, nx = q => `${WEB.regions[(i + 1) % n].id}.${q}`, l = (...w) => { for (let j = 1; j < w.length; j++) LINKS.push([w[j - 1], w[j]]); };
+    l(p('s'), p('a'), p('h1'), p('b'), p('h2'), p('d'), p('h3'), p('e'), p('k2')); l(p('h1'), p('l1'), nx('h1'));
+    l(p('h1'), p('n1s'), p('n1'), p('r2l')); l(p('h1'), p('n2s'), p('n2'), p('r2r')); l(p('h2'), p('r2l')); l(p('h2'), p('r2r'), p('o'), nx('r2l'));
+    l(p('h2'), p('n3s'), p('n3')); l(p('h2'), p('n4s'), p('n4')); l(p('h3'), p('n5s'), p('n5'), p('k1s'), p('k1')); l(p('h3'), p('n6s'), p('n6'), p('k3s'), p('k3'));
+    l(p('n2'), p('x1a'), p('x1'), p('x1b'), nx('n1')); l(p('n6'), p('x2a'), p('x2'), p('x2b'), nx('n5'));
+  });
+})();
+</script>
+<script>
+const $=q=>document.querySelector(q),NS='http://www.w3.org/2000/svg',CAREER=60,REACH=175;
+const N=new Map(NODES.map(n=>[n.id,n])),A=new Map(NODES.map(n=>[n.id,[]]));LINKS.forEach(([a,b])=>{A.get(a).push(b);A.get(b).push(a)});
+const el=(t,a,p,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;if(p)p.append(e);return e};
+const color=n=>n.k==='socket'?'#EDEFF2':WEB.regions[n.k==='small'&&n.reg2!=null?n.reg2:n.reg].color,paint=n=>n.k==='key'&&n.reg2!=null?`url(#two${n.reg})`:color(n),where=n=>n.k==='key'&&n.reg2!=null?WEB.regions[n.reg].name+' and '+WEB.regions[n.reg2].name:WEB.regions[n.reg2??n.reg].name,
+ rival=n=>{const c=WEB.clash.find(c=>c.includes(n.name));return c&&c.find(x=>x!==n.name)},held=x=>[...have].some(i=>N.get(i).name===x),build=b=>[...b].map(c=>({N:'numbers the match already has',A:'new thinking for the AI',M:'a new motion',S:'something new on the screen'}[c])).join(', ');
+let start='wheels',have=new Set(),marks={},on=null,view={x:0,y:0,s:.5};
+const g=$('#g'),defs=el('defs',{},$('#svg'));WEB.regions.forEach((r,i)=>{const l=el('linearGradient',{id:'two'+i},defs);el('stop',{offset:'35%','stop-color':r.color},l);el('stop',{offset:'65%','stop-color':WEB.regions[(i+1)%8].color},l)});[245,530,860].forEach(r=>el('circle',{r,fill:'none',stroke:'#1B2530','stroke-width':r===530?5:3},g));el('circle',{r:60,fill:'none',stroke:'#5A2A2A','stroke-width':4},g);el('circle',{r:9,fill:'#8A3B3B'},g);
+const lines=LINKS.map(([a,b])=>{const p=N.get(a),q=N.get(b);return[a,b,el('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#2C3845','stroke-width':3},g)]});
+const reach=el('circle',{r:REACH,fill:'rgba(237,239,242,.06)',stroke:'#EDEFF2','stroke-dasharray':'8 8',visibility:'hidden','pointer-events':'none'},g);
+WEB.regions.forEach((r,i)=>{const a=-Math.PI/2+i*Math.PI/4;el('text',{class:'region',x:990*Math.cos(a),y:990*Math.sin(a)+9,fill:r.color},g,r.name)});
+const E=new Map();NODES.forEach(n=>{const e=el('g',{class:'node '+n.k,transform:`translate(${n.x} ${n.y})`,tabindex:n.k==='small'?-1:0,role:'button','aria-label':n.name},g);
+ const s={small:['circle',{r:8}],skill:['circle',{r:17}],start:['circle',{r:22}],socket:['circle',{r:20,'stroke-dasharray':'6 5'}],key:['polygon',{points:'0,-31 27,-15.5 27,15.5 0,31 -27,15.5 -27,-15.5'}]}[n.k];
+ const sh=el(s[0],{class:'shape',...s[1],'stroke-width':n.k==='small'?2.5:4},e);if(n.k==='skill')el('text',{y:35},e,n.name);if(n.k==='key')el('text',{y:52},e,n.name);
+ e.addEventListener('pointerenter',()=>{on=n.id;card()});e.addEventListener('focus',()=>{on=n.id;card()});e.addEventListener('keydown',v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();take(n.id)}});E.set(n.id,[e,sh])});
+function roads(from){const d=new Map(from.map(f=>[f,0])),p=new Map(),q=[...from];while(q.length){const u=q.shift();if(d.get(u)&&N.get(u).k==='key')continue;for(const v of A.get(u))if(!d.has(v)&&N.get(v).k!=='start'){d.set(v,d.get(u)+1);p.set(v,u);q.push(v)}}return{d,p}}
+const own=()=>[...have,start+'.s'],keys=()=>[...have].filter(i=>N.get(i).k==='key').length,used=()=>have.size+keys()*(keys()-1)/2; // the first keystone costs 1, the second 2, the third 3
+function add(id){const{p}=roads(own());while(id&&!have.has(id)&&N.get(id).k!=='start'){have.add(id);id=p.get(id)}}
+function drop(id){have.delete(id);const ok=new Set([start+'.s']),q=[...ok];while(q.length)for(const v of A.get(q.shift()))if(have.has(v)&&!ok.has(v)){ok.add(v);q.push(v)}have.forEach(h=>{if(!ok.has(h))have.delete(h)});for(const m in marks)if(!have.has(m))delete marks[m]}
+function take(id){const n=N.get(id);if(n.k==='start'){begin(n.id.split('.')[0]);return}if(have.has(id))drop(id);else if(!(n.k==='key'&&rival(n)&&held(rival(n))))add(id);on=id;draw()}
+function begin(r){start=r;have.clear();marks={};$('#start').value=r;draw()}
+const near=n=>NODES.filter(m=>m!==n&&m.k!=='start'&&m.k!=='socket'&&Math.hypot(m.x-n.x,m.y-n.y)<REACH);
+function put(e,...k){e.replaceChildren(...k.filter(Boolean))}const h=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=x;return e};
+function card(){const n=on&&N.get(on),c=$('#card');reach.setAttribute('visibility','hidden');
+ if(!n){put(c,h('h3','','Start here'),h('p','','Hexagons are keystones: each changes a rule of the game for you, and takes something for it. The first costs one point, the second two, the third three, and so on. The two-coloured ones sit between two regions and can be reached from either. Big dots are named skills. Small dots add to a rating on the way. Dashed rings are sockets for marks.'));return}
+ const cost=have.has(n.id)?null:roads(own()).d.get(n.id)+(n.k==='key'?keys():0),foot=h('p','dim',n.k==='start'?'Click to start here.':have.has(n.id)?'You have this.':cost+(cost===1?' point away.':' points away.')+(n.k==='key'&&keys()?' '+(keys()+1)+' of them for the keystone itself, because it would be number '+(keys()+1)+'.':''));
+ if(n.k==='socket'){reach.setAttribute('cx',n.x);reach.setAttribute('cy',n.y);reach.setAttribute('visibility','visible');const s=document.createElement('select');s.setAttribute('aria-label','Mark');s.append(new Option('Empty',''));WEB.marks.forEach(m=>{const o=new Option(m[0],m[0]);o.disabled=Object.entries(marks).some(([k,v])=>v===m[0]&&k!==n.id);s.append(o)});s.value=marks[n.id]||'';s.disabled=!have.has(n.id);s.onchange=()=>{s.value?marks[n.id]=s.value:delete marks[n.id];draw()};
+  const m=WEB.marks.find(m=>m[0]===marks[n.id]),k=near(n);put(c,h('h3','','Socket'),h('p','','A mark goes here, and changes the '+k.length+' skills inside the ring.'),s,m&&h('p','dim',m[1]),m&&h('p','',m[2]),foot);return}
+ put(c,h('h3','',n.name),h('div','tag',{small:'Small skill, '+where(n),skill:'Skill, '+where(n),key:'Keystone, '+where(n),start:WEB.regions[n.reg].type}[n.k]),n.does&&h('p','',n.does),n.price&&h('p','price',n.price),n.k==='key'&&rival(n)&&h('p',held(rival(n))?'price':'tag','Not together with '+rival(n)+(held(rival(n))?', which you have.':'.')),...(n.k==='key'?WEB.pairs.filter(p=>p[0]===n.name||p[1]===n.name).map(p=>h('p','pair','With '+(p[0]===n.name?p[1]:p[0])+': '+p[2])):[]),n.bends&&h('p','tag','Bends: '+n.bends+'. To build: '+build(n.build)+'.'),foot);c.querySelector('h3').style.color=color(n)}
+function draw(){const mine=new Set(own()),f=$('#find').value.trim().toLowerCase();
+ lines.forEach(([a,b,l])=>{const y=mine.has(a)&&mine.has(b);l.setAttribute('stroke',y?'#F2A950':'#2C3845');l.setAttribute('stroke-width',y?7:3)});
+ NODES.forEach(n=>{const[e,s]=E.get(n.id),y=mine.has(n.id),c=color(n);s.setAttribute('fill',y?paint(n):'#0E1319');s.setAttribute('stroke',paint(n));s.setAttribute('stroke-opacity',y||n.k!=='small'?1:.55);e.setAttribute('aria-pressed',y);e.classList.toggle('dimmed',!!f&&![n.name,n.does,n.price,n.bends].join(' ').toLowerCase().includes(f))});
+ const u=used();$('#pts').textContent=u;$('#pts').classList.toggle('over',u>CAREER);$('#of').textContent=u>CAREER?'points: more than one career gives':'of about '+CAREER+' points in a long career';
+ const got=[...have].map(i=>N.get(i)),li=(t,c)=>h('li',c,t),ul=document.createElement('ul');got.filter(n=>n.k==='key').forEach(n=>ul.append(li(n.name+' (keystone)')));got.filter(n=>n.k==='skill').forEach(n=>ul.append(li(n.name)));Object.values(marks).forEach(m=>ul.append(li(m+' (mark)')));
+ const t={};got.filter(n=>n.k==='small').forEach(n=>t[n.name]=(t[n.name]||0)+1);Object.entries(t).forEach(([k,v])=>ul.append(li(k+(v>1?' × '+v:''),'dim')));put($('#have'),got.length?ul:h('p','dim','Nothing yet.'));card()}
+WEB.regions.forEach(r=>$('#start').append(new Option(r.name+': '+r.type,r.id)));$('#start').onchange=e=>begin(e.target.value);$('#find').oninput=draw;$('#clear').onclick=()=>begin(start);
+WEB.builds.forEach(([name,s,want,why])=>{const b=h('button','',name);b.append(h('div','dim',why));b.onclick=()=>{begin(s);let left=want.map(w=>NODES.find(n=>n.name===w).id);while(left.length){const{d}=roads(own());left.sort((a,b)=>(d.get(a)||0)-(d.get(b)||0));add(left.shift())}on=null;draw();fit()};$('#builds').append(b)});
+WEB.callings.forEach(([n,w,s])=>{const d=document.createElement('details'),m=h('summary','',n);const u=document.createElement('ul');s.forEach(([a,b])=>u.append(h('li','',a+': '+b)));d.append(m,h('p','dim',w),u);$('#call').append(d)});
+const svg=$('#svg');function show(){g.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.s})`);svg.classList.toggle('far',view.s<.62)}
+function fit(){const r=svg.getBoundingClientRect();view={s:Math.min(r.width,r.height)/2130,x:r.width/2,y:r.height/2};show()}
+function zoom(k,cx,cy){const s=Math.min(2.5,Math.max(.12,view.s*k)),q=s/view.s;view={s,x:cx-(cx-view.x)*q,y:cy-(cy-view.y)*q};show()}
+const mid=k=>{const r=svg.getBoundingClientRect();zoom(k,r.width/2,r.height/2)};$('#in').onclick=()=>mid(1.4);$('#out').onclick=()=>mid(1/1.4);$('#all').onclick=fit;
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ps=new Map();let moved=0,down=null;svg.addEventListener('pointerdown',e=>{ps.set(e.pointerId,[e.clientX,e.clientY]);if(ps.size===1){moved=0;down=e.target.closest('.node')}else moved=99});
+addEventListener('pointermove',e=>{const p=ps.get(e.pointerId);if(!p)return;const o=[...ps.values()],r=svg.getBoundingClientRect(),was=o.length>1?Math.hypot(o[0][0]-o[1][0],o[0][1]-o[1][1]):0;moved+=Math.abs(e.clientX-p[0])+Math.abs(e.clientY-p[1]);
+ if(o.length===1){if(moved>6){view.x+=e.clientX-p[0];view.y+=e.clientY-p[1];svg.classList.add('drag');show()}}ps.set(e.pointerId,[e.clientX,e.clientY]);
+ if(o.length>1){const w=[...ps.values()],now=Math.hypot(w[0][0]-w[1][0],w[0][1]-w[1][1]);if(was)zoom(now/was,(w[0][0]+w[1][0])/2-r.left,(w[0][1]+w[1][1])/2-r.top)}});
+const up=e=>{if(!ps.delete(e.pointerId))return;svg.classList.remove('drag');if(e.type==='pointerup'&&moved<=6&&down){const n=NODES.find(n=>E.get(n.id)[0]===down);if(n)take(n.id)}down=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('resize',fit);begin('wheels');fit();
+</script></body></html>

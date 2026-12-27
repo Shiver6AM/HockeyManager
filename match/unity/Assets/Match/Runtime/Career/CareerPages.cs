@@ -1,0 +1,348 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HockeyGM.Game.Gm;
+using HockeyGM.Season;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace HockeyGM.Game.Pro
+{
+    /// <summary>What's on each page of a career.</summary>
+    public sealed partial class CareerView
+    {
+        /// <summary>A page down the right side of the room, in one or more columns.</summary>
+        private VisualElement[] Sheet(int columns, string classes = "")
+        {
+            var page = _body.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "career-page " + classes).contentContainer;
+            _head = page.Box("career-head");
+            var row = page.Box("home");
+            return Enumerable.Range(0, columns).Select(i => row.Box("home-column" + (i == columns - 1 ? " last" : ""))).ToArray();
+        }
+
+        private VisualElement _head = null!;
+
+        private static string Position(Player p) => Words.First(Words.Position(p.Pos));
+
+        /// <summary>"First line", "Third pair", "Not dressed".</summary>
+        internal static string Spot(string spot) => spot.Length < 2 || spot == "scratch" ? "Not dressed" : $"{(spot[1] switch { '1' => "First", '2' => "Second", '3' => "Third", _ => "Fourth" })} {(spot[0] == 'P' ? "pair" : "line")}";
+
+        /// <summary>What the coach thinks of him, as a colour.</summary>
+        private static string OfTrust(double t) => t >= 75 ? "hot-5" : t >= 58 ? "hot-4" : t >= 42 ? "hot-3" : t >= 25 ? "hot-2" : "hot-1";
+
+        private static VisualElement Bar(VisualElement into, double share, string level)
+        {
+            var bar = into.Box("bar career-bar");
+            var fill = bar.Box("bar-fill " + level);
+            fill.style.width = Length.Percent(Mathf.Clamp01((float)share) * 100);
+            return bar;
+        }
+
+        private static void Head(VisualElement into, string words, bool first = false) => into.Text(words, "home-head" + (first ? " leads" : ""));
+
+        // ------------------------------------------------------------------ home
+
+        private void DrawHome(CareerPage d)
+        {
+            var c = Sheet(2);
+            Who(_head, d);
+            Next(c[0], d);
+            Coach(c[0], d);
+            Line(c[0], d);
+            var two = c[0].Box("career-pair spaced");
+            two.Press("How you look", () => Go(Page.Looks), "solid quiet").name = "looks";
+            two.Press("How games are played", () => Go(Page.Settings), "solid quiet").name = "settings";
+            Growth(c[1], d);
+            Numbers(c[1], d);
+            Lately(c[1], d);
+            Story(c[1], d, 4);
+        }
+
+        private void Who(VisualElement into, CareerPage d)
+        {
+            Portrait(into.Press("", () => Go(Page.Looks), "career-face"));
+            into.Q<Button>(className: "career-face").tooltip = "How you look";
+            var words = into.Box("career-who");
+            words.Text(d.Me.FirstName, "career-first");
+            words.Text(d.Me.LastName, "career-last");
+            words.Text($"{Position(d.Me)}, {Words.N(d.Age)}, {d.Me.Archetype.ToLowerInvariant()}  ·  {d.Team.City} {d.Team.Name}", "career-line");
+            into.Text(Number(d), "career-number");
+            into.Tag(d.Overall, null, "large");
+        }
+
+        private void Next(VisualElement into, CareerPage d)
+        {
+            into.Text(d.Label, "home-date");
+            var played = d.Next is "game" or "camp";
+            if (d.Opponent is { } o)
+            {
+                var club = into.Box("home-club still");
+                club.Logo(o.Abbr, o.Colors, "crest-next");
+                var words = club.Box("home-club-words");
+                words.Text(d.Next == "camp" ? d.NextText : d.Home ? "Tonight, at home" : "Tonight, on the road", "home-when");
+                words.Text(d.Home ? $"{o.City} {o.Name}" : $"At {o.City}", "home-big");
+            }
+            else into.Text(d.NextText, "home-big career-next");
+            if (played)
+            {
+                if (d.Job is { } job)
+                {
+                    var ask = into.Box("career-job");
+                    ask.Text($"{d.Coach} wants", "career-job-who");
+                    ask.Text(job.Text, "career-job-text");
+                }
+                into.Press("Play", Play, "solid tall first career-play").name = "play";
+                var two = into.Box("career-pair");
+                two.Press("Sim it", () => Do(League.CareerOn()), "solid quiet").name = "sim";
+                if (d.Next == "game") two.Press("Sim five", () => Do(League.CareerOn(5)), "solid quiet").name = "sim five";
+                if (d.CanRest) into.Press("Ask to sit tonight", () => Do(League.RestTonight()), "solid quiet career-play").name = "rest";
+            }
+            else into.Press("On", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
+        }
+
+        /// <summary>Onto the ice.</summary>
+        private void Play()
+        {
+            var (game, star) = (League.CareerGame(), League.CareerMark());
+            Do(System.Threading.Tasks.Task.WhenAll(game, star), () => _play(game.Result, star.Result));
+        }
+
+        private void Coach(VisualElement into, CareerPage d)
+        {
+            Head(into, d.Coach);
+            into.Text($"“{d.CoachSays}”", "career-says");
+            Bar(into, d.Career.Trust / 100, OfTrust(d.Career.Trust));
+            var spot = d.Spot == "" ? Spot(d.Career.Line) : Spot(d.Spot);
+            into.Said("Where you play", spot + (d.Career.Sat > 0 ? $", sat {Words.Some(d.Career.Sat, "game")}" : ""), d.Spot == "scratch" ? "down" : "");
+        }
+
+        private static void Line(VisualElement into, CareerPage d)
+        {
+            if (d.Line.Count < 2) return;
+            Head(into, d.Me.Pos == "D" ? "Your partner" : "Your line");
+            foreach (var p in d.Line.Where(p => p.Id != d.Me.Id))
+            {
+                var row = into.Box("line");
+                row.Text($"{p.FirstName} {p.LastName}, {p.Pos}", "line-name");
+                row.Tag(Ratings.Overall(p));
+            }
+        }
+
+        private void Growth(VisualElement into, CareerPage d)
+        {
+            var top = into.Box("career-level");
+            top.Text($"Level {d.Level}", "home-big");
+            top.Text($"{d.Into:N0} of {d.Of:N0}", "home-words");
+            Bar(into, d.Into / Math.Max(1, d.Of), "career-xp");
+            into.Press(d.Points > 0 ? $"Skill web: {Words.Some(d.Points, "point")} to spend" : "Skill web", () => Go(Page.Web), "solid career-play" + (d.Points > 0 ? " spend" : "")).name = "web";
+        }
+
+        private static readonly string[] Heads = { "GP", "G", "A", "P", "+/−", "Hits", "TOI" };
+
+        private static string[] Row(SkaterSeasonStats s) => new[]
+        {
+            Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), Words.N(s.Hits), Words.Time(s.Toi / Math.Max(1, s.Gp)),
+        };
+
+        private static void Numbers(VisualElement into, CareerPage d)
+        {
+            var rows = d.Before.Where(b => b.Skater != null && b.Skater.Gp > 0).Select(b => (Words.Season(b.Season), Row(b.Skater!))).ToList();
+            if (d.Season is { Gp: > 0 } now && !d.Before.Any(b => b.Season == d.Career.Games.LastOrDefault()?.Season)) rows.Add(("This season", Row(now)));
+            if (d.Playoffs is { Gp: > 0 } spring) rows.Add(("Playoffs", Row(spring)));
+            if (rows.Count == 0) return;
+            Head(into, "What you've done");
+            Table(into, "", Heads, rows.AsEnumerable().Reverse().Take(6).ToList());
+        }
+
+        private static void Table(VisualElement into, string named, string[] heads, List<(string Name, string[] Cells)> rows)
+        {
+            var t = into.Box("career-table");
+            void Line(string name, string[] cells, string classes)
+            {
+                var r = t.Box("career-row " + classes);
+                r.Text(name, "career-cell name");
+                foreach (var x in cells) r.Text(x, "career-cell");
+            }
+            Line(named, heads, "heads");
+            foreach (var (name, cells) in rows) Line(name, cells, "");
+        }
+
+        private static string How(CareerGame g) => g.How switch
+        {
+            "hurt" => "Hurt", "scratched" => "Sat", _ => g.Goals + g.Assists == 0 ? "No points" : $"{(g.Goals > 0 ? Words.N(g.Goals) + " G" : "")}{(g.Goals > 0 && g.Assists > 0 ? ", " : "")}{(g.Assists > 0 ? Words.N(g.Assists) + " A" : "")}",
+        };
+
+        private void Lately(VisualElement into, CareerPage d)
+        {
+            var games = d.Career.Games.AsEnumerable().Reverse().Take(6).ToList();
+            if (games.Count == 0) return;
+            Head(into, "Lately");
+            for (var i = 0; i < games.Count; i++)
+            {
+                var (g, k) = (games[i], i);
+                var row = into.Press("", () => Report(k), "line opens career-game");
+                row.name = $"game {i}";
+                row.Text(g.Score, "career-score " + (g.Score.StartsWith("W") ? "up" : "down"));
+                row.Text($"{(g.Home ? "" : "at ")}{(d.Teams.TryGetValue(g.Opponent, out var t) ? t.City : g.Opponent)}", "line-name");
+                row.Text(How(g), "line-end soft");
+                var by = g.After - g.Before;
+                var moved = row.Box("moved");
+                if (Math.Abs(by) >= 0.5) moved.Add(new Heat.Arrow(by > 0), "moved-by " + (by > 0 ? "up" : "down"));
+            }
+        }
+
+        private static void Story(VisualElement into, CareerPage d, int most)
+        {
+            var said = d.Career.Story.AsEnumerable().Reverse().Take(most).ToList();
+            if (said.Count == 0) return;
+            Head(into, "Your story");
+            foreach (var s in said) into.Text(s.Text, "career-story");
+        }
+
+        // ------------------------------------------------------------------ after a game
+
+        /// <summary>What the coach saw in one of his games, counted back from the last.</summary>
+        private void Report(int back)
+        {
+            if (Data == null) return;
+            _about = Math.Max(0, Math.Min(Data.Career.Games.Count - 1, back));
+            Go(Page.Report);
+        }
+
+        private void DrawReport(CareerPage d)
+        {
+            var g = d.Career.Games[d.Career.Games.Count - 1 - _about];
+            var c = Sheet(2);
+            var them = d.Teams.TryGetValue(g.Opponent, out var t) ? t : d.Team;
+            _head.Logo(them.Abbr, them.Colors, "crest-next");
+            var words = _head.Box("career-who");
+            words.Text($"{(g.How == "camp" ? "Camp" : Words.Date(g.Season, g.Day))}, {(g.Home ? "at home to" : "at")} {them.City}", "career-first");
+            words.Text($"{(g.Score.StartsWith("W") ? "Won" : "Lost")} {g.Score.Substring(2)}", "career-last");
+            words.Text(g.How is "hurt" ? "You were hurt" : g.How == "scratched" ? "You sat" : $"{Spot(g.Line)}, {Words.Time(g.Toi)} on the ice, {How(g).ToLowerInvariant().Replace(" g", " G").Replace(" a", " A")}", "career-line");
+
+            // What he said, and what it did.
+            Head(c[0], d.Coach, true);
+            if (g.Job != null)
+            {
+                var ask = c[0].Box("career-job " + (g.Done switch { true => "did", false => "didnt", _ => "" }));
+                ask.Text(g.Done switch { true => "You did it", false => "You didn't", _ => g.How == "simmed" ? "He asked" : "There was nothing to judge it by" }, "career-job-who");
+                ask.Text(g.Job, "career-job-text");
+            }
+            foreach (var n in g.Notes ?? new List<CareerNote>())
+            {
+                var row = c[0].Box("career-note");
+                row.Box("career-dot " + (n.Good ? "good" : "bad"));
+                row.Text(n.Text, "career-note-text");
+            }
+            if (g.How is not ("hurt" or "scratched"))
+            {
+                var by = g.After - g.Before;
+                c[0].Said("What he thinks of you", Math.Abs(by) < 0.5 ? "About the same" : by >= 3 ? "Much better" : by > 0 ? "Better" : by <= -3 ? "Much worse" : "Worse", by >= 0.5 ? "up" : by <= -0.5 ? "down" : "");
+                Bar(c[0], g.After / 100, OfTrust(g.After));
+            }
+            var next = _about == 0;
+            var on = c[0].Press(next ? "On" : "Back", Home, "solid tall first career-play");
+            on.name = "on";
+
+            // What he learned.
+            if (g.Learned is { Count: > 0 } learned)
+            {
+                Head(c[1], "What you learned", true);
+                foreach (var x in learned)
+                {
+                    var row = c[1].Box("line");
+                    row.Text(x.Text, "line-name");
+                    row.Text(Words.Signed(x.Xp), "line-end " + (x.Xp < 0 ? "down" : ""));
+                }
+                var all = c[1].Box("line career-sum");
+                all.Text("In all", "line-name strong");
+                all.Text(Words.Signed(g.Xp), "line-end");
+            }
+            else if (g.Xp > 0) c[1].Said("What you learned", Words.Signed(g.Xp));
+            if (!next) return;
+            var was = HockeyGM.Season.Careers.LevelAt(Math.Max(0, d.Career.Xp - g.Xp)).Level;
+            var top = c[1].Box("career-level spaced");
+            top.Text(d.Level > was ? $"Level {d.Level}!" : $"Level {d.Level}", "home-big" + (d.Level > was ? " up" : ""));
+            top.Text($"{d.Into:N0} of {d.Of:N0}", "home-words");
+            Bar(c[1], d.Into / Math.Max(1, d.Of), "career-xp");
+            if (d.Points > 0) c[1].Press($"Skill web: {Words.Some(d.Points, "point")} to spend", () => Go(Page.Web), "solid career-play spend").name = "web";
+        }
+
+        // ------------------------------------------------------------------ the contract, and the year
+
+        private void DrawOffers(CareerPage d)
+        {
+            var c = Sheet(1);
+            Who(_head, d);
+            c[0].Text("Your contract is up", "home-big");
+            c[0].Text($"You made {Words.Money(d.Me.Contract?.Salary ?? 0)} this year. {((d.Career.Offers?.Count ?? 0) == 1 ? "This is on the table, and there won't be another." : "These are on the table, and there won't be others.")}", "home-words");
+            var offers = d.Career.Offers ?? new List<CareerOffer>();
+            // (It takes two presses: there's no going back on it.)
+            var signing = -1;
+            var asks = new List<Label>();
+            for (var i = 0; i < offers.Count; i++)
+            {
+                var (o, k) = (offers[i], i);
+                if (!d.Teams.TryGetValue(o.TeamId, out var t)) continue;
+                var row = c[0].Press("", () =>
+                {
+                    if (signing == k) Do(League.AcceptOffer(k));
+                    signing = k;
+                    for (var j = 0; j < asks.Count; j++) asks[j].Show(j == k);
+                }, "career-offer" + (i == 0 ? " first" : ""));
+                row.name = $"offer {i}";
+                row.Logo(t.Abbr, t.Colors, "crest-next");
+                var words = row.Box("career-who");
+                words.Text(o.TeamId == d.Career.TeamId ? $"Stay with {t.City}" : $"{t.City} {t.Name}", "career-offer-team");
+                words.Text($"“{o.Pitch}”", "career-says");
+                var deal = row.Box("career-deal");
+                deal.Text($"{Words.Money(o.Salary)} a year", "career-offer-team");
+                deal.Text($"{Words.Some(o.Years, "year")}, {Spot(o.Line).ToLowerInvariant()}", "home-words");
+                asks.Add(deal.Text("Press again to sign", "career-sign"));
+                asks[^1].Show(false);
+            }
+            Numbers(c[0], d);
+        }
+
+        private void DrawReview(CareerPage d)
+        {
+            var c = Sheet(2);
+            Who(_head, d);
+            c[0].Text("The season is over", "home-big");
+            c[0].Text($"{d.Team.City} finished {d.Record}.", "home-words");
+            var games = d.Career.Games.Where(g => g.Season == d.Career.Games[^1].Season && g.How != "camp").ToList();
+            double Of(params string[] how) => games.Count(g => how.Contains(g.How));
+            if (games.Count > 0)
+            {
+                c[0].Said("Games you played yourself", Words.N(Of("played")));
+                c[0].Said("Games that were simmed", Words.N(Of("simmed")));
+                if (Of("scratched") > 0) c[0].Said("Nights you sat", Words.N(Of("scratched")), "down");
+                if (Of("hurt") > 0) c[0].Said("Nights you were hurt", Words.N(Of("hurt")), "down");
+                var asked = games.Where(g => g.Done != null).ToList();
+                if (asked.Count > 0) c[0].Said("Did what the coach asked", $"{asked.Count(g => g.Done == true)} of {asked.Count}");
+            }
+            Coach(c[0], d);
+            c[0].Press("Into the summer", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
+            Growth(c[1], d);
+            Numbers(c[1], d);
+            Story(c[1], d, 6);
+        }
+
+        // ------------------------------------------------------------------ how his games go
+
+        private static readonly double[] MinuteChoices = { 3, 5, 10, 20 };
+
+        private void DrawSettings(CareerPage d)
+        {
+            var c = Sheet(1, "game-settings");
+            c[0].Text("How your games are played", "home-big");
+            var (level, minutes) = (d.Career.Level, d.Career.Minutes);
+            c[0].Pick("Level", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, level)), i => Do(League.CareerGames(level = MatchApp.Levels[i], minutes)));
+            c[0].Pick("Periods", MinuteChoices.Select(m => $"{m:0} min").ToList(), Math.Max(0, Array.IndexOf(MinuteChoices, minutes)), i => Do(League.CareerGames(level, minutes = MinuteChoices[i])));
+            c[0].Pick("On the bench", Prefs.BenchNames, Prefs.Bench, i => Prefs.Bench = i);
+            c[0].Text("You learn as much from short periods as from long ones. Playing a game teaches you about twice what simming it does.", "home-words");
+            c[0].Press("Back", Home, "solid tall career-play");
+        }
+    }
+}

@@ -138,5 +138,16 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **`ILeague.WatchOnIce` and `BookWatched`** do the same for any of the day's games with nobody playing. `GameSim.Upto` plays a simcast again up to a second and
   stops there, so the match can take it up (`MatchSetup.start`). Left before the end, nothing changes.
 
+**Pro career, stage 1** (`docs/pro-career-plan.md`): one player, in a league of his own. Its own entry on the main menu, and its own folder of saves (`careers`, beside `leagues`).
+
+- **`core/Careers`**: `Careers` moves him along (camp, nights he sits, experience and levels, what the coach thinks of him, offers when his contract is up), `CoachBook` judges a
+  game from what the match's watcher saw, and `SkillWeb` is the web: what's next to what, what a road costs, what can be given back. `SkillWeb.g.cs` is written from
+  `docs/pro-career-web.html` by `npm run career:web`. Everything is kept in the league's document, as `League.career`; the engine only looks at it if it's there.
+- **`LocalLeague`** has a career's own calls (`Leagues/CareerPage.cs`): `MyCareer`, `CareerGame`, `BookCareerGame`, `CareerOn`, `TakeSkill`, `GiveSkillBack`, `AcceptOffer`. A league with a career in it has no manager.
+- **On the ice** (`match/core`): `PlayerSetup.skills` tells the match what he can do and `Sim/Match.Skills.cs` does it; without any, games are what they were to the last digit.
+  `Career/Watcher.cs` writes down his shifts, passes, chances and slips, and changes nothing.
+- **Unity** (`Runtime/Career`): `CareersScreen` lists careers and makes one, `CareerView` and `CareerPages` are its pages, `SkillWebView` the web to walk about on. `MatchApp.StartCareer`
+  gives a person only his own skater, and skips ahead while he's on the bench (`Prefs.Bench`).
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

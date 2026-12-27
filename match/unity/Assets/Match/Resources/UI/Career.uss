@@ -1,0 +1,97 @@
+/* A pro career's pages (Runtime/Career). They stand in the same dressing room as a league's, with the same type and colours (League.uss):
+   yellow for what to press, five colours for how good something is. */
+
+.career .gm-main { flex-grow: 1; }
+.career-body { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.gm .career-page { width: 1010px; margin-left: auto; flex-grow: 1; background-color: #1C2025; }
+.career-page > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 26px 34px 26px 34px; }
+.career .home .solid { margin: 0; }
+
+/* Who he is */
+.career-head { flex-direction: row; align-items: center; margin-bottom: 20px; flex-shrink: 0; }
+.gm .career-face { width: 128px; height: 128px; margin: 0 22px 0 0; padding: 0; border-width: 0; border-radius: 8px; background-color: #2C3239; background-size: cover; background-position: center; flex-shrink: 0; }
+.gm .career-face:hover, .gm .career-face:focus { border-width: 3px; border-color: #F0DC64; }
+.career-who { flex-grow: 1; flex-shrink: 1; }
+.career-first { font-size: 28px; color: #CDD3DA; }
+.career-last { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 62px; color: #EDEFF2; margin: -12px 0 -4px 0; }
+.career-line { font-size: 23px; color: #A2AAB5; }
+.gm .career-number { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 62px; color: #6E7782; margin: 0 26px 0 14px; }
+
+/* What's next */
+.gm .home-club.still:hover { background-color: rgba(0, 0, 0, 0); }
+.gm .career-next { margin: 8px 0 18px 0; }
+.career-job { margin: 0 0 16px 0; padding: 12px 18px 14px 18px; border-radius: 6px; background-color: #2C3239; }
+.career-job.did { background-color: rgba(63, 191, 127, 0.18); }
+.career-job.didnt { background-color: rgba(232, 119, 92, 0.18); }
+.gm .career-job-who { font-size: 21px; color: #A2AAB5; }
+.gm .career-job-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 27px; color: #EDEFF2; white-space: normal; }
+.gm .home .career-play { width: 100%; margin-bottom: 10px; }
+.career-pair { flex-direction: row; margin-bottom: 10px; }
+.gm .career-pair .solid { flex-grow: 1; flex-basis: 0; margin-right: 10px; }
+.gm .career-pair .solid:last-child { margin-right: 0; }
+.gm .solid.spend { color: #F0DC64; }
+.gm .solid.spend:hover, .gm .solid.spend:focus { color: #FFFFFF; }
+.gm .career-says { font-size: 25px; color: #EDEFF2; white-space: normal; margin: 0 0 10px 0; }
+.gm .career-bar { height: 10px; margin: 4px 0 12px 0; flex-shrink: 0; }
+.career-xp { background-color: #EDEFF2; }
+.career-level { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+.gm .career-story { font-size: 23px; color: #CDD3DA; white-space: normal; margin: 3px 0; }
+
+/* Tables and games */
+.career-row { flex-direction: row; align-items: center; height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.gm .career-cell { font-size: 23px; color: #EDEFF2; width: 48px; -unity-text-align: middle-right; flex-shrink: 0; }
+.gm .career-cell.name { flex-grow: 1; flex-shrink: 1; width: auto; -unity-text-align: middle-left; }
+.gm .career-row.heads .career-cell { font-size: 21px; color: #A2AAB5; }
+.gm .career-score { width: 92px; font-size: 24px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-align: middle-left; flex-shrink: 0; }
+.gm .career-game .line-end { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); }
+.gm .career-sum .line-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+
+/* What the coach saw */
+.career-note { flex-direction: row; align-items: flex-start; margin: 0 0 12px 0; }
+.career-dot { width: 12px; height: 12px; border-radius: 6px; margin: 11px 14px 0 2px; flex-shrink: 0; }
+.career-dot.good { background-color: #3FBF7F; }
+.career-dot.bad { background-color: #E8775C; }
+.gm .career-note-text { font-size: 26px; color: #EDEFF2; white-space: normal; flex-shrink: 1; flex-grow: 1; }
+
+/* Contracts */
+.gm .career-offer { flex-direction: row; align-items: center; margin: 14px 0 0 0; padding: 14px 20px; border-width: 0; border-left-width: 5px; border-left-color: rgba(0, 0, 0, 0); border-radius: 6px; background-color: #2C3239; }
+.gm .career-offer:hover, .gm .career-offer:focus { background-color: #3A424D; border-left-color: #F0DC64; }
+.gm .career-offer .career-says { margin: 0; -unity-text-align: middle-left; color: #CDD3DA; }
+.gm .career-offer-team { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 32px; color: #EDEFF2; -unity-text-align: middle-left; }
+.career-deal { align-items: flex-end; margin-left: 20px; flex-shrink: 0; }
+
+.gm .career-sign { font-size: 24px; color: #F0DC64; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.career-pair.spaced { margin-top: 24px; }
+.career-level.spaced { margin-top: 26px; }
+.gm .career-pair .solid { font-size: 24px; }
+
+/* The skill web */
+.web { position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: row; background-color: #0E1013; }
+.web-sky { flex-grow: 1; overflow: hidden; }
+.web-map { position: absolute; left: 50%; top: 50%; width: 2800px; height: 2800px; margin-left: -1400px; margin-top: -1400px; }
+.web-layer { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.web-ring { position: absolute; border-width: 4px; border-color: #F0DC64; border-radius: 60px; }
+.gm .web-name { position: absolute; width: 200px; -unity-text-align: upper-center; font-size: 17px; color: #A2AAB5; text-shadow: 0 0 5px #0E1013; }
+.gm .web-name.key { font-size: 21px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .web-name.has { color: #FFFFFF; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .web-name.later { color: #6E7782; }
+.gm .web-region { position: absolute; width: 200px; height: 60px; margin-top: -30px; -unity-text-align: middle-center; font-size: 46px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.web-side { width: 560px; flex-shrink: 0; background-color: #1C2025; }
+.web-side > .unity-scroll-view__content-and-vertical-scroll-container > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 26px 32px; }
+.web-points { flex-direction: row; align-items: center; margin-bottom: 26px; padding-bottom: 18px; border-bottom-width: 1px; border-bottom-color: #3A424D; }
+.gm .web-count { font-size: 76px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #6E7782; margin: -14px 20px -10px 0; }
+.gm .web-count.some { color: #F0DC64; }
+.gm .web-kind { font-size: 24px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .web-title { font-size: 48px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #EDEFF2; white-space: normal; margin: -6px 0 0 0; }
+.gm .web-does { font-size: 26px; color: #EDEFF2; white-space: normal; margin: 10px 0 12px 0; }
+.gm .web-price { font-size: 26px; color: #F59078; white-space: normal; margin: 0 0 12px 0; }
+.gm .web-later { font-size: 24px; color: #A2AAB5; white-space: normal; margin: 10px 0 0 0; }
+.web-spots { flex-direction: row; flex-wrap: wrap; margin: 4px 0 12px -4px; }
+.gm .web-spots .view { font-size: 23px; height: 38px; margin: 0 4px 6px 0; }
+.web-side .career-play { margin: 22px 0 10px 0; }
+
+/* A new career */
+.career-kinds .segment { min-width: 60px; padding: 0 15px; }
+.career-club { flex-direction: row; align-items: center; width: 330px; }
+.career-club-name { font-size: 24px; color: #e6edf6; }
+.under-pick { margin: -6px 0 8px 250px; }

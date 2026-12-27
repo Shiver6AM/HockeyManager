@@ -38,7 +38,7 @@ namespace HockeyGM.Match.AI
         /// <summary>Good hands go for the deke, a good shot shoots.</summary>
         private void Choose(PlayerState p, Rng rng)
         {
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var hands = 0.25 + ActionSpec.Scale(r?.Handling ?? 50);
             var shot = 0.25 + ActionSpec.Scale(r?.Shooting ?? 50);
             _move = rng.Chance(hands / (hands + shot)) ? (rng.Chance(0.6) ? Move.Backhand : Move.Forehand) : Move.Shoot;
@@ -81,7 +81,7 @@ namespace HockeyGM.Match.AI
             var from = Decisions.ReleasePoint(p, shot);
             var at = new Vec2(net.GoalCentre.X, side * 0.68);
             var spec = ActionSpec.Of(shot);
-            var high = Decisions.LoftFor(spec, spec.ShotSpeed(p.Setup.Skater, p.Energy), Vec2.Distance(from, at), rng.Chance(0.6) ? 0.8 : 0.3);
+            var high = Decisions.LoftFor(spec, spec.ShotSpeed(p.Ratings, p.Energy), Vec2.Distance(from, at), rng.Chance(0.6) ? 0.8 : 0.3);
             return SkaterIntent.Skate(over, 0.6).WithAction(shot, (at - from).Normalized(), high);
         }
 

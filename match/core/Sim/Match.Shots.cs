@@ -292,10 +292,10 @@ namespace HockeyGM.Match.Sim
         /// <summary>How likely this man is to tip a shot going by: his hands and his eye for the play, better if he lives in front of the net, worse with a man on him.</summary>
         public double TipChance(PlayerState p)
         {
-            var r = p.Setup.Skater;
+            var r = p.Ratings;
             var hands = 0.65 * ActionSpec.Scale(r?.Handling ?? 50) + 0.35 * ActionSpec.Scale(r?.OffIQ ?? 50);
             var chance = TipBase + TipHands * hands + (AI.Playbook.IsNetFront(p.Setup) ? 0.08 : 0);
-            return chance * (1 - 0.35 * Hurried(p));
+            return chance * (1 - 0.35 * Rush(p));
         }
 
         /// <summary>A shot going past a teammate in front of the net: his one chance to get a stick on it.</summary>
@@ -322,7 +322,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>He got a piece of it: it changes direction a little, sometimes past the net, and it's his shot now.</summary>
         private void Tip(PlayerState p, NetGeometry net)
         {
-            var hands = ActionSpec.Scale(p.Setup.Skater?.Handling ?? 50);
+            var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             var from = Puck.Position;
             var on = _rng.Chance(0.5 + 0.25 * hands);
             var side = _rng.Chance(0.5) ? 1.0 : -1.0;
@@ -368,10 +368,10 @@ namespace HockeyGM.Match.Sim
             var screens = Screens(at, net, p);
             var off = Vec2.Distance(goalie.Position, GoalieSpot(goalie, at));
             var g = goalie.Setup.Goalie;
-            var v = speed ?? ActionSpec.Of(ActionKind.WristShot).ShotSpeed(p.Setup.Skater, p.Energy);
+            var v = speed ?? ActionSpec.Of(ActionKind.WristShot).ShotSpeed(p.Ratings, p.Energy);
             var nerves = Nerves(goalie);
             var chance = ShotQuality.Chance(dist, angle, v, screens, off, Tick - _lastSave < ReboundTicks,
-                p.Setup.Skater?.Shooting ?? 50, (g?.Reflexes ?? 60) - nerves, (g?.Positioning ?? 60) - nerves);
+                p.Ratings?.Shooting ?? 50, (g?.Reflexes ?? 60) - nerves, (g?.Positioning ?? 60) - nerves);
             chance *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeIce * Setup.Rules.Sliders.HomeIce;
             // Caught out of his net, he isn't stopping it.
             if (off > 2) chance = Math.Max(chance, Math.Min(0.95, (off - 2) * 0.6));
@@ -435,7 +435,10 @@ namespace HockeyGM.Match.Sim
                 {
                     if (!InShootout) b.Blocks++;
                     Emit("block", b.Side, b.Id, _players[Shot.Shooter].Id, at: b.Position);
-                    HurtByShot(b, Shot.Speed);
+                    Lifted(b);
+                    if (b.Can(Skill.EatTheShot)) Puck.Velocity = new Vec3(b.Velocity * 0.8, 0); // and there it is at his feet
+                    else if ((_marks & ShotMarks.Slap) != 0 && _players[Shot.Shooter].Can(Skill.Cannon)) PutDown(b, Puck.Velocity.XY.Normalized());
+                    else HurtByShot(b, Shot.Speed);
                     Shot.Active = false;
                     return;
                 }
@@ -538,6 +541,7 @@ namespace HockeyGM.Match.Sim
             var strength = StrengthFor(side);
             team.Score++;
             scorer.Goals++;
+            Lifted(scorer);
             var assists = new List<string>();
             foreach (var a in helpers)
             {

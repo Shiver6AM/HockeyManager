@@ -56,7 +56,7 @@ namespace HockeyGM.Match.Scripted
         /// <summary>Picks his skater, and what he does with the controller this tick.</summary>
         internal PadState React(Sim.Match m)
         {
-            if (_person.Choose(m, WantsSwitch(m)))
+            if (_person.Choose(m, _person.Man == null && WantsSwitch(m)))
             {
                 _state = default;
                 _shoot = _pass = 0;

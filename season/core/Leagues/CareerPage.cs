@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace HockeyGM.Season
+{
+    /// <summary>A player's whole career as his own screen shows it.</summary>
+    public sealed class CareerPage
+    {
+        public Player Me = null!;
+        public double Age, Overall;
+        /// <summary>His season so far, or null before his first game. And the seasons before.</summary>
+        public SkaterSeasonStats? Season, Playoffs;
+        public List<CareerLine> Before = new List<CareerLine>();
+        public Career Career = null!;
+        public TeamInfo Team = null!;
+        public string Record = "", Label = "";
+
+        public int Level, Points;
+        public double Number => Career.Number;
+        public double Into, Of;
+
+        /// <summary>What there is to do: "camp", "game", "offers", "review", or "on" when it's only time that has to pass.</summary>
+        public string Next = "on";
+        public string NextText = "";
+        /// <summary>His next game, for "camp" and "game".</summary>
+        public TeamInfo? Opponent;
+        public bool Home;
+        public NightJob? Job;
+        /// <summary>Where the coach has him: "L4", "scratch".</summary>
+        public string Spot = "";
+        /// <summary>The men on his line, him included, or nobody.</summary>
+        public List<Player> Line = new List<Player>();
+        /// <summary>Everybody with the club, for their sweaters in the room: name, position and id.</summary>
+        public List<(string Name, string Pos, string Id)> Mates = new List<(string, string, string)>();
+        /// <summary>What the coach thinks of him, in his words.</summary>
+        public string CoachSays = "";
+        public string Coach = "";
+        public bool CanRest;
+        public Dictionary<string, TeamInfo> Teams = new Dictionary<string, TeamInfo>();
+    }
+
+    /// <summary>A pro career, played in a league of its own.</summary>
+    public sealed partial class LocalLeague
+    {
+        /// <summary>His screen. Everything in it is a copy.</summary>
+        public Task<CareerPage> MyCareer() => Read(league =>
+        {
+            var c = Copy(league.Career ?? throw No("This league has no career in it"), (x, w) => x.Write(w), HockeyGM.Season.Career.Read);
+            Player Him(Player p) => Copy(p, (x, w) => x.Write(w), HockeyGM.Season.Player.Read);
+            var me = Him(Careers.Me(league));
+            var team = league.Teams[c.TeamId];
+            var (level, into, of) = Careers.LevelAt(c.Xp);
+            SkaterSeasonStats? Stats(JsMap<SkaterSeasonStats> of) => of.TryGet(me.Id, out var x) ? Copy(x, (y, w) => y.Write(w), SkaterSeasonStats.Read) : null;
+            var row = HockeyGM.Season.Standings.Of(league).Find(r => r.TeamId == team.Id);
+            var page = new CareerPage
+            {
+                Me = me, Age = Ratings.Age(me, league.Season), Overall = Ratings.Overall(me), Career = c, Team = new TeamInfo(team), Label = c.Stage == "camp" ? "Training camp" : league.Offseason != null && c.Offers == null ? "The summer" : Calendar.Label(league, _clock()),
+                Season = Stats(league.SkaterStats), Playoffs = Stats(league.PlayoffSkaterStats),
+                Before = league.CareerStats != null && league.CareerStats.TryGet(me.Id, out var before) ? before.ToList() : new List<CareerLine>(), Record = row == null ? "" : $"{Js.Text(row.W)}-{Js.Text(row.L)}-{Js.Text(row.Otl)}",
+                Level = level, Into = into, Of = of, Points = Careers.PointsLeft(c), Coach = team.Staff != null && team.Staff.TryGet("coach", out var coach) ? coach.Name : "The coach",
+            };
+            page.Mates = Farm.ActiveRoster(league, team).Where(p => p.Id != me.Id).Select(p => (p.LastName, p.Pos, p.Id)).ToList();
+            foreach (var t in league.Teams.Values()) page.Teams[t.Id] = new TeamInfo(t);
+            page.CoachSays = c.Trust >= 85 ? "You're the first name I write down." : c.Trust >= 70 ? "I don't have to look when you're out there." : c.Trust >= 55 ? "You've earned your shifts." : c.Trust >= 40 ? "Some nights I see it. Show me it's not some nights."
+                : c.Trust >= 20 ? "I'm not sure of you yet." : "Give me one reason.";
+            page.Spot = c.Stage == "camp" || team.Id == me.TeamId ? Careers.Spot(league, team) : "";
+            var game = c.Stage == "camp" ? Careers.CampGame(league) : Careers.Today(league);
+            if (c.Offers != null) (page.Next, page.NextText) = ("offers", "Your contract is up");
+            else if (league.Phase == "offseason") (page.Next, page.NextText) = league.Offseason == null ? ("review", "The season is over") : ("on", "On to camp");
+            else if (game != null && (c.Stage == "camp" || Careers.Dresses(league)))
+            {
+                page.Next = c.Stage == "camp" ? "camp" : "game";
+                page.Home = game.Home == team.Id;
+                page.Opponent = page.Teams[page.Home ? game.Away : game.Home];
+                page.NextText = c.Stage == "camp" ? $"Camp game {Js.Text(c.CampGames + 1)} of {Careers.CampGames}" : page.Home ? $"{page.Opponent.City} at home" : $"At {page.Opponent.City}";
+                page.Job = CoachBook.Job(league, game);
+                page.CanRest = c.Stage != "camp" && league.Phase == "regular-season" && Careers.Has(c, "Save It for Spring");
+                var lines = Rosters.CoachLines(league, team); // (somebody called up tonight could still change it)
+                var line = lines.Forwards.Concat(lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
+                if (line != null) page.Line = line.Select(id => Him(league.Players[id])).ToList();
+            }
+            else page.NextText = me.Injury != null ? $"Hurt: about {Js.Text(me.Injury.DaysLeft)} more days" : page.Spot == "scratch" ? "You're not in the lineup" : "On to the next game";
+            return page;
+        });
+
+        private static T Copy<T>(T x, Action<T, JsWriter> write, Func<JsReader, T> read)
+        {
+            var w = new JsWriter();
+            write(x, w);
+            return read(new JsReader(w.ToString()));
+        }
+
+        /// <summary>The setup of his next game, for the match.</summary>
+        public Task<string> CareerGame() => Read(league => PlayedGames.Career(Another(league), NextCareerGame(league)));
+
+        /// <summary>Who the coach has him out against tonight, if anybody.</summary>
+        public Task<string?> CareerMark() => Read(league => CoachBook.Job(league, NextCareerGame(league)).Against);
+
+        private static ScheduledGame NextCareerGame(League league)
+        {
+            var c = league.Career ?? throw No("This league has no career in it");
+            if (c.Stage == "camp") return Careers.CampGame(league);
+            var g = Careers.Today(league) ?? throw No("There's no game to play today");
+            if (!Careers.Dresses(league)) throw No("You're not in the lineup");
+            if (PlayedGames.Kept(league, g.Id)?.Result.Played != null) throw No("This game has already been played");
+            return g;
+        }
+
+        /// <summary>His game is over: it counts, he learns from it, and the league gets to his next.</summary>
+        /// <param name="watched">What the match's watcher wrote.</param>
+        public async Task<AdvanceProgress?> BookCareerGame(string result, string watched)
+        {
+            var camp = await Change(league =>
+            {
+                var g = NextCareerGame(league);
+                var c = league.Career!;
+                if (c.Stage == "camp")
+                {
+                    var r = PlayedGames.Camp(league, g, result, c.PlayerId);
+                    Careers.AfterCamp(league, g, r.Home, r.Away, r.Overtime, r.Shootout, r.Line, watched);
+                    return true;
+                }
+                PlayedGames.Book(league, Another(league), league.Teams[c.TeamId], result, Me);
+                c.Watched = watched;
+                return false;
+            }).ConfigureAwait(false);
+            return camp ? null : await CareerDays(1).ConfigureAwait(false);
+        }
+
+        /// <summary>Let his next game be simmed, or time pass until there's something for him to do.</summary>
+        /// <param name="games">More than one: sim this many of his. Anything else that needs him still stops it.</param>
+        public async Task<AdvanceProgress?> CareerOn(int games = 1)
+        {
+            var camp = await Change(league =>
+            {
+                var c = league.Career ?? throw No("This league has no career in it");
+                if (c.Offers != null) throw No("Choose a contract first");
+                if (c.Stage != "camp") return false;
+                var g = Careers.CampGame(league);
+                var copy = Another(league);
+                Rosters.PrepareForGame(copy, copy.Teams[g.Home]);
+                Rosters.PrepareForGame(copy, copy.Teams[g.Away]);
+                var r = GameSim.Play(copy, copy.Teams[g.Home], copy.Teams[g.Away], GameDay.Seed(copy, g.Id), false, false, false);
+                Careers.AfterCamp(league, g, r.HomeScore, r.AwayScore, r.Overtime, r.Shootout, r.Box!.Skaters.TryGet(c.PlayerId, out var line) ? line : null, null);
+                return true;
+            }).ConfigureAwait(false);
+            return camp ? null : await CareerDays(games).ConfigureAwait(false);
+        }
+
+        private Task<AdvanceProgress> CareerDays(int games) =>
+            Advance(AdvanceTarget.For(1), league => Careers.Waits(league) && (Careers.Today(league) == null || league.Career!.Offers != null || --games <= 0));
+
+        public Task TakeSkill(string id, double? spot = null) => Change(league => { Careers.Take(league, id, spot); });
+        public Task GiveSkillBack(string id) => Change(league => Careers.GiveBack(league, id));
+        public Task AcceptOffer(int offer) => Change(league => Careers.Accept(league, offer));
+        /// <summary>Save It for Spring: ask the coach to sit him tonight. It costs a little of what he thinks of him.</summary>
+        public Task RestTonight() => Change(league =>
+        {
+            var c = league.Career ?? throw No("This league has no career in it");
+            if (!Careers.Has(c, "Save It for Spring")) throw No("The coach doesn't do that");
+            c.Resting = true;
+            c.Trust = Math.Max(0, c.Trust - 1.5);
+        });
+        /// <summary>How his games are played from now on.</summary>
+        public Task CareerGames(string level, double minutes) => Change(league =>
+        {
+            var c = league.Career ?? throw No("This league has no career in it");
+            if (!RulesPage.Levels.Contains(level)) throw No("No such level");
+            (c.Level, c.Minutes) = (level, Math.Max(2, Math.Min(20, minutes)));
+        });
+    }
+}

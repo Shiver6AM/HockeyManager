@@ -220,7 +220,7 @@ namespace HockeyGM.Match.Sim
             d.Home.Timing = d.Timed(d.Home.SwungAt);
             d.Away.Timing = d.Timed(d.Away.SwungAt);
             var by = d.Home.Timing - d.Away.Timing + DrawState.Edge * DrawState.Beats(d.Home.Pick, d.Away.Pick)
-                + ((h.Setup.Skater?.Faceoffs ?? 50) - (a.Setup.Skater?.Faceoffs ?? 50)) / DrawState.RatingWorth + _rng.Range(-DrawState.Luck, DrawState.Luck);
+                + ((h.Ratings?.Faceoffs ?? 50) - (a.Ratings?.Faceoffs ?? 50)) / DrawState.RatingWorth + _rng.Range(-DrawState.Luck, DrawState.Luck);
             var homeWins = by >= 0 || Options.HomeWinsFaceoffs;
             if (by < 0 && homeWins) by = 0.5;
             var (win, lose) = homeWins ? (h, a) : (a, h);

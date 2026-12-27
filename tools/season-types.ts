@@ -57,6 +57,9 @@ const NAMES: Record<string, string> = {
   LeagueSettingsGoalieAnchor: 'RatingAnchor',
   ScoutTargets: 'ScoutTargets',
   ScoutLegTargets: 'ScoutTargets',
+  CareerStoryItem: 'CareerEvent',
+  CareerGameLearnedItem: 'CareerLearned',
+  CareerGameNotesItem: 'CareerNote',
 };
 
 const pascal = (s: string) => s[0].toUpperCase() + s.slice(1);

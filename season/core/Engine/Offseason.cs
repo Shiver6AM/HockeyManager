@@ -153,7 +153,7 @@ namespace HockeyGM.Season
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"retire:{Js.Text(league.Season)}"));
             foreach (var p in league.Players.Values())
             {
-                if (!Active(p)) continue;
+                if (!Active(p) || Careers.Is(league, p.Id)) continue; // (when a career ends is up to whoever plays it)
                 var signed = p.Contract != null || !string.IsNullOrEmpty(p.ProspectOf);
                 var chance = Development.RetirementChance(p, Ratings.Age(p, league.Season) + 1, signed) * (p.Contract != null && p.Contract.YearsLeft > 1 ? 0.5 : 1) * Sliders.Get(league, "retirement");
                 if (rng.Chance(Math.Min(1, chance))) Retire(league, p);
@@ -368,7 +368,7 @@ namespace HockeyGM.Season
                 if (team.Controller.Kind != "ai") continue;
                 var ours = new List<Player>();
                 foreach (var id in os.Expiring.Keys())
-                    if (league.Players.TryGet(id, out var p) && p.TeamId == team.Id && p.Extension == null) ours.Add(p);
+                    if (league.Players.TryGet(id, out var p) && p.TeamId == team.Id && p.Extension == null && !Careers.Is(league, id)) ours.Add(p);
                 var today = Js.Sort(ours.Where(p => !decided.Has(p.Id)).ToList(), (a, b) => Ratings.Overall(b) - Ratings.Overall(a))
                     .Where((p, i) => day >= ResignDays || i % ResignDays < day || Rng.DeriveSeed(league.Seed, $"aiday:{p.Id}") % ResignDays < day).ToList();
                 foreach (var p in today)
@@ -527,7 +527,7 @@ namespace HockeyGM.Season
                     foreach (var p in roster)
                     {
                         var g = Ratings.Group(p);
-                        if (roster.Count(x => Ratings.Group(x) == g) <= Farm.Dress(g)) continue;
+                        if (roster.Count(x => Ratings.Group(x) == g) <= Farm.Dress(g) || Careers.Is(league, p.Id)) continue;
                         var cost = Ratings.Overall(p) + (Waivers.Needs(league, p) ? 1 : 0);
                         if (cut == null || cost < least) (cut, least) = (p, cost);
                     }

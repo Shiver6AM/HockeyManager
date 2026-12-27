@@ -593,6 +593,92 @@ export interface League {
   designs?: Record<TeamId, TeamDesign>;
   /** Goes up whenever a design changes, so pages know to fetch the logos again. */
   designsRev?: number;
+  /** One player's story, in a league the AI runs (docs/pro-career-plan.md). Only the standalone game has these. */
+  career?: Career;
+}
+
+/** A pro career: everything about it that isn't the player himself, who is one of the league's. */
+export interface Career {
+  playerId: PlayerId;
+  /** How it began: 'rink-rat'. */
+  opening: string;
+  /** The number on his back, wherever he plays. */
+  number: number;
+  /** How his games are played: the level, and minutes a period. */
+  level: string;
+  minutes: number;
+  /** 'camp' until opening night of his first season. */
+  stage: 'camp' | 'season';
+  campGames: number;
+  /** What he has learned in all, and points that didn't come from levels. */
+  xp: number;
+  extra: number;
+  /** Points he may still take back this year. */
+  back: number;
+  /** Nodes of the skill web, in the order he took them, the start first. */
+  taken: string[];
+  /** One Spot: which of the five he chose. */
+  spot?: number;
+  /** What the coach thinks of him, 0 to 100. */
+  trust: number;
+  /** The team he's with, and where he played last: 'L4', 'P2', 'scratch'. */
+  teamId: TeamId;
+  line: string;
+  /** Games in a row he has sat, games sat this season, and games in a row on the same line. */
+  sat: number;
+  rested: number;
+  same: number;
+  /** He has asked the coach to sit him. */
+  resting?: boolean;
+  /** Hits he has given, for a man who pays for them. */
+  wear: number;
+  /** Games against each team this season. */
+  met: Record<TeamId, number>;
+  /** What the match saw of the game he has just played, until its day is over. */
+  watched?: string;
+  /** His last games, the newest last. */
+  games: CareerGame[];
+  /** The deals he can choose from, when his is up. */
+  offers?: CareerOffer[];
+  /** What has happened to him, the newest last. */
+  story: Array<{ season: number; day: number; text: string }>;
+}
+
+export interface CareerGame {
+  season: number;
+  day: number;
+  /** The game's id, or none in camp. */
+  id?: number;
+  opponent: TeamId;
+  home: boolean;
+  /** 'W 3-2', 'L 1-4 OT'. */
+  score: string;
+  /** 'played', 'simmed', 'scratched', 'hurt', 'camp'. */
+  how: string;
+  line: string;
+  goals: number;
+  assists: number;
+  toi: number;
+  xp: number;
+  /** What the coach thought of him before and after. */
+  before: number;
+  after: number;
+  /** What he was asked to do, and whether he did. */
+  job?: string;
+  done?: boolean;
+  /** Only the last few games keep these: what he learned, and what the coach had to say. */
+  learned?: Array<{ text: string; xp: number }>;
+  notes?: Array<{ text: string; good: boolean }>;
+}
+
+export interface CareerOffer {
+  teamId: TeamId;
+  salary: number;
+  years: number;
+  /** Where they see him: 'L3'. */
+  line: string;
+  /** What they say. */
+  pitch: string;
 }
 
 export type OffseasonStage = 'fantasy-draft' | 'draft' | 're-sign' | 'free-agency' | 'training-camp';

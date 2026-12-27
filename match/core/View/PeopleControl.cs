@@ -24,7 +24,7 @@ namespace HockeyGM.Match.View
             _ai = ai;
             _all = new PersonControl[people.Count];
             _pads = new PadState[people.Count];
-            for (var i = 0; i < _all.Length; i++) _all[i] = new PersonControl(ai, SideOf(people[i]), SlotOf(people[i]), this);
+            for (var i = 0; i < _all.Length; i++) _all[i] = new PersonControl(ai, SideOf(people[i]), SlotOf(people[i]), this, people[i].PlayerId);
         }
 
         public int Count => _all.Length;
@@ -95,7 +95,7 @@ namespace HockeyGM.Match.View
             if (!Free(who, man)) return false;
             if (man.IsGoalie) return true; // nobody's position
             var slot = m.Team(man.Side).SlotOf(man);
-            foreach (var p in _all) if (p.Side == man.Side && p.Keeps == slot && !p.Absent) return false;
+            foreach (var p in _all) if (p.Side == man.Side && (p.Keeps == slot && p.Man == null || p.Man == man.Id) && !p.Absent) return false;
             return true;
         }
 
@@ -125,7 +125,7 @@ namespace HockeyGM.Match.View
             var switchers = 0;
             foreach (var p in _all)
             {
-                if (p.Side != man.Side || p.Keeps != null || p.Absent) continue;
+                if (p.Side != man.Side || p.Keeps != null || p.Man != null || p.Absent) continue;
                 if (p.Controlled == man.Index) return p;
                 switchers++;
                 var d = p.Controlled < 0 || !m.Players[p.Controlled].OnIce ? -1 : Vec2.Distance(m.Players[p.Controlled].Position, man.Position);
@@ -137,7 +137,7 @@ namespace HockeyGM.Match.View
             var score = m.ShootoutScore;
             var turn = (man.Side == Side.Home ? score.HomeTaken : score.AwayTaken) % switchers;
             foreach (var p in _all)
-                if (p.Side == man.Side && p.Keeps == null && !p.Absent && turn-- == 0) return p;
+                if (p.Side == man.Side && p.Keeps == null && p.Man == null && !p.Absent && turn-- == 0) return p;
             return best;
         }
     }
