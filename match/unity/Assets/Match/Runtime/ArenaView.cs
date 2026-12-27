@@ -48,6 +48,16 @@ namespace HockeyGM.Game
         /// <summary>What everybody's watching.</summary>
         public static void Watch(Vector3 puck) => Shader.SetGlobalVector(Watched, puck);
 
+        /// <summary>Whether anybody has come.</summary>
+        public bool Open
+        {
+            set
+            {
+                var fans = GetComponentInChildren<Fans>(true);
+                if (fans != null) fans.gameObject.SetActive(value);
+            }
+        }
+
         /// <summary>The home crowd on its feet: 0 sits, 1 jumps.</summary>
         public void Cheer(float cheer, float dt)
         {

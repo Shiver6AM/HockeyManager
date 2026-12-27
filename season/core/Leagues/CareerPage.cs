@@ -34,6 +34,23 @@ namespace HockeyGM.Season
         public List<Player> Line = new List<Player>();
         /// <summary>Everybody with the club, for their sweaters in the room: name, position and id.</summary>
         public List<(string Name, string Pos, string Id)> Mates = new List<(string, string, string)>();
+        /// <summary>The line-up sheet: "L1" to "L4", "P1" to "P3" and "G", and who's on it. He's there under his own name, or not at all.</summary>
+        public List<(string Slot, List<(string Id, string Name)> Men)> Sheet = new List<(string, List<(string, string)>)>();
+        /// <summary>The season it is.</summary>
+        public int Year;
+        /// <summary>His team has won it this year, with him.</summary>
+        public bool Champion;
+        /// <summary>The men his age, the best first, with who has them: whose names were read out the summer his wasn't. Only at camp.</summary>
+        public List<(string Name, string Team)> Class = new List<(string, string)>();
+        /// <summary>Today's game, if there is one, is in the playoffs.</summary>
+        public bool PlayoffNight;
+        /// <summary>Days to the trade deadline, or null when there's none ahead; and the last trades anywhere, the newest first.</summary>
+        public double? ToDeadline;
+        public List<string> Wire = new List<string>();
+        /// <summary>Whom he has been with who was traded this season, and where to.</summary>
+        public Dictionary<string, string> Gone = new Dictionary<string, string>();
+        /// <summary>He was traded today: for whom.</summary>
+        public string? TradedFor;
         /// <summary>What the coach thinks of him, in his words.</summary>
         public string CoachSays = "";
         public string Coach = "";
@@ -122,6 +139,36 @@ namespace HockeyGM.Season
             };
             page.Mates = Farm.ActiveRoster(league, team).Where(p => p.Id != me.Id).Select(p => (p.LastName, p.Pos, p.Id)).ToList();
             foreach (var t in league.Teams.Values()) page.Teams[t.Id] = new TeamInfo(t);
+            page.Year = (int)league.Season;
+            page.Champion = league.Playoffs?.Champion == team.Id && me.TeamId == team.Id;
+            if (c.Stage == "camp" && c.Opening == "rink-rat")
+                page.Class = league.Players.Values().Where(p => p.Id != me.Id && p.BirthYear == me.BirthYear && !string.IsNullOrEmpty(p.TeamId)).OrderByDescending(p => p.Hidden.Potential).ThenBy(p => p.Id, StringComparer.Ordinal)
+                    .Take(60).Select(p => ($"{p.FirstName} {p.LastName}", league.Teams[p.TeamId!].City)).ToList();
+            page.PlayoffNight = c.Stage != "camp" && !string.IsNullOrEmpty(Careers.Today(league)?.SeriesId);
+            page.ToDeadline = Trades.DaysToDeadline(league);
+            foreach (var x in Enumerable.Reverse(league.Transactions))
+            {
+                if (x.Season != league.Season) break;
+                if (x.Type != "trade") continue;
+                if (league.Day - x.Day <= 3 && !page.Wire.Contains(x.Note) && page.Wire.Count < 12) page.Wire.Add(x.Note);
+                foreach (var id in x.PlayerIds ?? new List<string>())
+                    if (!page.Gone.ContainsKey(id) && league.Players.TryGet(id, out var gone) && gone.TeamId is { Length: > 0 } now && now != team.Id) page.Gone[id] = now;
+                if (page.TradedFor == null && league.Day - x.Day <= 1 && x.PlayerIds?.Contains(me.Id) == true) page.TradedFor = x.PlayerIds.Where(id => id != me.Id).Select(id => league.Players.TryGet(id, out var other) ? other.LastName : null).FirstOrDefault(n => n != null);
+            }
+            if (page.Mates.Count > 0 && c.Stage != "camp")
+            {
+                try
+                {
+                    var coachs = Rosters.CoachLines(league, team);
+                    (string, string) On(string id) => (id, league.Players[id].LastName);
+                    for (var i = 0; i < coachs.Forwards.Count; i++) page.Sheet.Add(($"L{i + 1}", coachs.Forwards[i].Where(league.Players.Has).Select(On).ToList()));
+                    for (var i = 0; i < coachs.Defense.Count; i++) page.Sheet.Add(($"P{i + 1}", coachs.Defense[i].Where(league.Players.Has).Select(On).ToList()));
+                }
+                catch (NotEnoughPlayers)
+                {
+                    // (In the summer, or with half of them hurt, there are no lines to put up.)
+                }
+            }
             page.CoachSays = c.Trust >= 85 ? "You're the first name I write down." : c.Trust >= 70 ? "I don't have to look when you're out there." : c.Trust >= 55 ? "You've earned your shifts." : c.Trust >= 40 ? "Some nights I see it. Show me it's not some nights."
                 : c.Trust >= 20 ? "I'm not sure of you yet." : "Give me one reason.";
             page.Spot = c.Stage == "camp" || team.Id == me.TeamId ? Careers.Spot(league, team) : "";
@@ -203,6 +250,12 @@ namespace HockeyGM.Season
 
         /// <summary>The setup of his next game, for the match.</summary>
         public Task<string> CareerGame() => Read(league => PlayedGames.Career(Another(league), NextCareerGame(league)));
+
+        /// <summary>
+        /// His team at home to anybody at all, for a scene that's acted out and not played: everybody in his own sweater, and nothing about it
+        /// that could go into the league.
+        /// </summary>
+        public Task<string> CareerScene() => Read(league => PlayedGames.Scene(Another(league)));
 
         /// <summary>Who the coach has him out against tonight, if anybody.</summary>
         public Task<string?> CareerMark() => Read(league => CoachBook.Job(league, NextCareerGame(league)).Against);

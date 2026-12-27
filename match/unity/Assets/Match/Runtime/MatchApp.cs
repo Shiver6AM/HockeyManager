@@ -842,10 +842,10 @@ namespace HockeyGM.Game
         {
             var cheer = Current == Mode.Film ? _filmCheer : _cues.Cheer;
             _arena?.Cheer((float)cheer, dt);
-            if (_view != null) ArenaView.Watch(_view.Puck.position);
+            if (_view != null) ArenaView.Watch(Stage?.Watched ?? _view.Puck.position);
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
-            Booth.Tick(_cues.Buzz, cheer, dt);
+            Booth.Tick(_alone ? 0 : Stage?.Buzz ?? _cues.Buzz, cheer, dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>

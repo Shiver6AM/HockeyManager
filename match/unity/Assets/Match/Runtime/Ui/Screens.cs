@@ -622,7 +622,7 @@ namespace HockeyGM.Game
         public void EnterCareer(LocalLeague league)
         {
             _league = league;
-            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm };
+            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
@@ -639,25 +639,43 @@ namespace HockeyGM.Game
         /// <summary>Clips from his own games, and then back to the page he was on.</summary>
         private void ShowFilm(IReadOnlyList<string> clips)
         {
-            _app.StartFilm(clips, () =>
+            _app.StartFilm(clips, FromTheIce);
+            Close();
+        }
+
+        /// <summary>Back to his page, from something that was filmed.</summary>
+        private void FromTheIce()
+        {
+            _app.StartDemo();
+            _back.Clear();
+            _back.Push(Page.Main);
+            Draw(Page.Career);
+        }
+
+        /// <summary>A scene of a career's that's filmed on the ice (<see cref="CareerView.Staged"/>).</summary>
+        private void ShowScene(HockeyGM.Season.Moment m, string from)
+        {
+            if (m.Kind == "net") _app.StartAlone(from, m.Title, m.Text, FromTheIce);
+            else
             {
-                _app.StartDemo();
-                _back.Clear();
-                _back.Push(Page.Main);
-                Draw(Page.Career);
-            });
+                var setup = Dressed(from);
+                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce);
+            }
             Close();
         }
 
         /// <summary>A career's next game, on the ice: only his own shifts are his to play.</summary>
-        private void PlayHis(string json, string? star, string? move)
+        private void PlayHis(string json, string? star, string? move, HockeyGM.Season.Moment? walk)
         {
             if (_league is not { } league) return;
             var setup = Dressed(json);
             Shown(() =>
             {
                 _booking = null;
-                _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star, move);
+                void Game() => _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star, move);
+                // (The match makes its own of the setup, so the walk out to it can have the same one.)
+                if (walk != null) _app.StartStage(walk.Kind, setup, setup.People![0].PlayerId!, walk.Title, walk.Text, Game);
+                else Game();
                 Close();
             });
         }

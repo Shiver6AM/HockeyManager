@@ -29,7 +29,7 @@ namespace HockeyGM.Game.Pro
         public CareerPage? Data { get; private set; }
 
         private readonly Action _leave;
-        private readonly Action<string, string?, string?> _play;
+        private readonly Action<string, string?, string?, Moment?> _play;
         private readonly VisualElement _picture, _body, _strip, _fill, _foot;
         private readonly Label _stripText, _say;
         private readonly Room _room = new Room();
@@ -48,8 +48,8 @@ namespace HockeyGM.Game.Pro
         private SkillWebView? _web;
         private LookEditor? _looks;
 
-        /// <param name="play">Starts the match, from its setup and the man he's out there against.</param>
-        public CareerView(LocalLeague league, Action leave, Action<string, string?, string?> play)
+        /// <param name="play">Starts the match, from its setup and the man he's out there against, with the walk out to it first if there is one.</param>
+        public CareerView(LocalLeague league, Action leave, Action<string, string?, string?, Moment?> play)
         {
             (League, _leave, _play) = (league, leave, play);
             Designs.In(null, true);
@@ -74,6 +74,7 @@ namespace HockeyGM.Game.Pro
         public void Close()
         {
             League.Changed -= Stale;
+            Clear();
             _room.Dispose();
             _faces.Dispose();
             _looks?.Dispose();
@@ -88,6 +89,7 @@ namespace HockeyGM.Game.Pro
             if (_looks == null && _faces.Step()) Portray();
             _looks?.Tick(dt);
             _web?.Tick(dt);
+            StillTick(dt);
             Strip();
             Foot();
             for (var i = _doing.Count - 1; i >= 0; i--)
@@ -129,12 +131,14 @@ namespace HockeyGM.Game.Pro
             var played = _justPlayed;
             _justPlayed = false;
             Draw();
-            if (played) ShowBig();
+            if (!played || !ShowBig()) Moment();
         }
 
         private void Busy(bool busy)
         {
-            if (busy != _busy) _body.SetEnabled(!(_busy = busy));
+            if (busy == _busy) return;
+            _busy = busy;
+            _body.SetEnabled(!busy && _still == null);
         }
 
         private static string Why(AggregateException e)
@@ -194,6 +198,7 @@ namespace HockeyGM.Game.Pro
         /// <summary>Back a page; from the first one, out of the career.</summary>
         public void Escape()
         {
+            if (Enough()) return;
             if (On == Page.Looks) Looked();
             else if (On == Page.Web && _web is { Inside: true }) _web.Focus();
             else if (Resting || Data == null) _leave();
@@ -211,12 +216,17 @@ namespace HockeyGM.Game.Pro
             if (Data != null) Draw();
         }
 
-        public VisualElement Scope => _looks != null ? _looks : _body;
-        public ScrollView? Scrolls => On is Page.Web or Page.Looks ? null : _body.Q<ScrollView>();
+        public VisualElement Scope => _still != null ? _still : _looks != null ? _looks : _body;
+        public ScrollView? Scrolls => _still != null || On is Page.Web or Page.Looks ? null : _body.Q<ScrollView>();
 
         /// <summary>Something for a gamepad to stand on.</summary>
         internal void Land()
         {
+            if (_still != null)
+            {
+                _still.Focus();
+                return;
+            }
             if (_busy) return;
             if (On == Page.Web && _web is { Inside: false }) _web.Focus();
             else if (On != Page.Web) (_body.Query<Button>(className: "first").Where(b => b.focusable).First() ?? _body.Query<Button>().Where(b => b.focusable).First())?.Focus();
@@ -230,7 +240,7 @@ namespace HockeyGM.Game.Pro
 
         public void Keys(Gamepad? pad)
         {
-            if (pad == null || !Device.Pad || _busy || Data == null) return;
+            if (pad == null || !Device.Pad || _busy || _still != null || Data == null) return;
             if (_looks != null) _looks.Keys(pad, Time.unscaledDeltaTime);
             else if (On == Page.Web) _web?.Keys(pad, Time.unscaledDeltaTime);
             else if (pad.buttonNorth.wasPressedThisFrame) Go(Page.Web);

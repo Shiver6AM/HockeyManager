@@ -59,14 +59,78 @@ namespace HockeyGM.Game
             done?.Invoke();
         }
 
+        /// <summary>A scene that the game's own players act out, or null: <see cref="StageFilm"/>.</summary>
+        public StageFilm? Stage { get; private set; }
+        /// <summary>What a scene says under the picture; empty for a clip, which has words of its own.</summary>
+        public (string Title, string Text) Says { get; private set; }
+
+        /// <summary>
+        /// A scene: "walk" before a night that counts, "cup" after the last one. <paramref name="setup"/> has both teams in it, and
+        /// <paramref name="him"/> is whose it is.
+        /// </summary>
+        public void StartStage(string kind, HockeyGM.Match.Contract.MatchSetup setup, string him, string title, string text, Action done)
+        {
+            Stop();
+            Match = new CoreMatch(setup);
+            Show(Match);
+            _view!.Stage();
+            (_filmDone, _filmed, Current, Says) = (done, 1, Mode.Film, (title, text));
+            Stage = new StageFilm(kind, Match, Match.IndexOf(him), _view, transform);
+            if (kind != "cup") _lens?.Lit(0, 0.16f);
+            Stage.Step(_camera, 0); // (or the first picture is of the rink)
+        }
+
+        /// <summary>One of his goals again, slowly, with nobody else in the building.</summary>
+        public void StartAlone(string file, string title, string text, Action done)
+        {
+            StartFilm(new[] { file }, done);
+            (_alone, Says) = (true, (title, text));
+            Open = false;
+            _lens?.Lit(0.24f, 0.36f);
+        }
+
+        private bool _alone;
+
+        /// <summary>Whether there's anybody in the building but the players.</summary>
+        private bool Open
+        {
+            set
+            {
+                if (_arena != null) _arena.Open = value;
+                if (_trim != null) _trim.Open = value;
+            }
+        }
+
         private void CloseFilm()
         {
+            Stage?.Dispose();
+            if (Stage != null || _alone)
+            {
+                _lens?.Lit(1);
+                Open = true;
+            }
+            (Stage, _alone, Says) = (null, false, ("", ""));
             (Film, _loading, _filmDone, _filmCheer) = (null, null, null, 0);
             _toFilm.Clear();
         }
 
+        private void StageUpdate(StageFilm stage, float dt)
+        {
+            _view!.Named = Names.Off;
+            stage.Step(_camera, Paused ? 0 : dt, !_free.enabled);
+            _filmCheer = stage.Cheer;
+            if (stage.Kind == "cup") _trim?.Show(stage.Frame, Match!, dt);
+            _lens?.Focus(_free.enabled || stage.Watched is not { } man ? 0 : Vector3.Distance(_camera.transform.position, man));
+            if (stage.Over || stage.Age > 0.6f && SkipPressed()) EndFilm();
+        }
+
         private void FilmUpdate(float dt)
         {
+            if (Stage is { } stage)
+            {
+                StageUpdate(stage, dt);
+                return;
+            }
             if (_loading is { IsCompleted: true } read)
             {
                 _loading = null;
@@ -83,7 +147,7 @@ namespace HockeyGM.Game
                 }
                 Match = new CoreMatch(read.Result.Setup);
                 Show(Match);
-                Film = new ClipFilm(read.Result, id => Match.IndexOf(id));
+                Film = new ClipFilm(read.Result, id => Match.IndexOf(id), _alone);
             }
             if (Film is not { } film || _view == null) return;
             _view.Named = Names.Off;
@@ -93,7 +157,8 @@ namespace HockeyGM.Game
                 return;
             }
             film.Step(_view, _camera, Paused ? 0 : dt, !_free.enabled);
-            if (film.Went && film.Clip.Info.Kind is "goal" or "assist")
+            if (_alone) { }
+            else if (film.Went && film.Clip.Info.Kind is "goal" or "assist")
             {
                 var home = film.Clip.Info.Home;
                 if (home) Booth?.Say(Sfx.Horn, 0.7f);
@@ -104,7 +169,7 @@ namespace HockeyGM.Game
             if (film.Frame is { } frame)
             {
                 _rink?.Nets(frame, dt);
-                _trim?.Show(frame, Match!, dt);
+                if (!_alone) _trim?.Show(frame, Match!, dt); // (nobody's there to put the light on)
             }
             _lens?.Focus(film.TheCoachs || _free.enabled || film.Watched is not { } man ? 0 : Vector3.Distance(_camera.transform.position, man));
             if (film.Over) NextClip();

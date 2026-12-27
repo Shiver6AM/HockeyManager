@@ -68,9 +68,14 @@ namespace HockeyGM.Game.Tests
             {
                 Assert.That(DateTime.UtcNow, Is.LessThan(end), "waited a minute for " + what);
                 _ui.Tick(0.05f);
+                if (!_looking && Career?.Showing != null) _ui.Screens.Escape(); // (a scene comes before the page, and he has seen it)
+                if (!_looking && _app.Stage != null) _app.EndFilm();
                 yield return null;
             }
         }
+
+        /// <summary>The test is about what's shown before a page, so it isn't put away by itself.</summary>
+        private bool _looking;
 
         private IEnumerator Begun()
         {
@@ -124,6 +129,55 @@ namespace HockeyGM.Game.Tests
             }
             Press("on");
             yield return Until(() => Career.On == CareerView.Page.Home && Find("play") != null, "the next game");
+        }
+
+        /// <summary>What there is to see comes before the page: one at a time with A, and B is enough of it.</summary>
+        [UnityTest]
+        public IEnumerator ScenesComeBeforeThePage()
+        {
+            _looking = true;
+            yield return Begun();
+            yield return Until(() => Career.Showing != null, "the first of them");
+            Assert.That(Career.Showing.Kind, Is.EqualTo("draft"), "the summer nobody read his name out");
+            Assert.That(Career.Data.Class.Count, Is.GreaterThan(5));
+            for (var n = 0; n < 260; n++) _ui.Tick(0.05f);
+            Assert.That(_ui.Root.Query<Label>().ToList().Any(l => l.text.StartsWith("That's everybody", StringComparison.Ordinal) && l.parent.style.display != DisplayStyle.None));
+            Press("still");
+            Assert.That(Career.Showing.Kind, Is.EqualTo("sweater"), "and his own name on a sweater, before anything else");
+            for (var n = 0; n < 160; n++) _ui.Tick(0.05f);
+            Press("still");
+            Assert.That(Career.Showing, Is.Null);
+            Moment Of(string kind) => new Moment { Kind = kind, Title = kind, Text = "Words", Team = Career.Data.Career.TeamId, Other = Career.Data.Career.TeamId, Name = kind == "letter" ? "C" : "Burr", From = "L4", To = "L2" };
+            foreach (var kind in new[] { "sheet", "paper", "tv", "letter", "bus", "lights", "stall" })
+            {
+                Career.Show(Of(kind));
+                Assert.That(Career.Showing?.Kind, Is.EqualTo(kind));
+                for (var n = 0; n < 200; n++)
+                {
+                    _ui.Tick(0.05f);
+                    if (n % 20 == 0) yield return null;
+                }
+                Press("still");
+                Assert.That(Career.Showing, Is.Null, kind + " is over");
+            }
+            Career.Show(Of("phone"));
+            for (var n = 0; n < 160; n++) _ui.Tick(0.05f);
+            Press("still");
+            Assert.That(Career.Showing?.Kind, Is.EqualTo("sweater"), "a trade is a call, and then a hook in another room");
+            Career.Show(Of("bus"));
+            _ui.Screens.Escape();
+            Assert.That(Career.Showing, Is.Null, "enough of it");
+            Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Career));
+            Press("web");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Web), "and the page is his again");
+            // The Cup is carried on the ice, and he comes back to his page after it.
+            _ui.Screens.Escape();
+            Career.Show(Of("cup"));
+            yield return Until(() => _app.Stage != null, "the ice");
+            Assert.That((_app.Current, _app.Stage.Kind, _ui.Screens.Open), Is.EqualTo((MatchApp.Mode.Film, "cup", Screens.Page.None)));
+            _app.EndFilm();
+            yield return Until(() => _ui.Screens.Open == Screens.Page.Career && Find("play") != null, "his page");
+            Assert.That(_app.Stage, Is.Null);
         }
 
         /// <summary>The skill web: what's too far can't be taken, what's near can, and it can be given back.</summary>

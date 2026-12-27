@@ -12,7 +12,7 @@ namespace HockeyGM.Game
         public readonly VisualElement Root;
         private readonly Label _title, _when, _count;
         private readonly VisualElement _words, _black, _skip;
-        private ClipFilm? _of;
+        private object? _of;
         private bool _pad;
 
         /// <summary>When and where a clip was, in the career's words. Given by whoever has the league open.</summary>
@@ -46,8 +46,19 @@ namespace HockeyGM.Game
                 _of = null;
                 return;
             }
-            var film = app.Film;
-            _black.style.opacity = film?.Black ?? 1;
+            var (film, stage) = (app.Film, app.Stage);
+            _black.style.opacity = stage != null ? Mathf.Max(stage.Black, stage.White) : film?.Black ?? 1;
+            _black.style.backgroundColor = stage != null && stage.White > 0 ? new Color(0.93f, 0.97f, 1) : Color.black;
+            if (stage != null || app.Says.Title != "")
+            {
+                if (_of as string == app.Says.Title && _pad == Device.Pad) return;
+                (_of, _pad) = (app.Says.Title, Device.Pad);
+                (_title.text, _when.text, _count.text) = (app.Says.Title, app.Says.Text, "");
+                Root.EnableInClassList("coachs", false);
+                _skip.Clear();
+                _skip.Hint(PadKeys.A, "Skip");
+                return;
+            }
             if (film == null || film == _of && _pad == Device.Pad) return;
             (_of, _pad) = (film, Device.Pad);
             var info = film.Clip.Info;

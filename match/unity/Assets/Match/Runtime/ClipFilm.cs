@@ -25,7 +25,7 @@ namespace HockeyGM.Game
             public Shot(double from, double to, float speed, Place at) => (From, To, Speed, At) = (from, to, speed, at);
         }
 
-        private enum Place { Beside, Net, Face, Close, High, Held }
+        private enum Place { Beside, Net, Face, Close, High, Held, Seats }
 
         /// <summary>How long it stands still where the coach stops it, in seconds.</summary>
         private const float Hold = 2.2f;
@@ -56,8 +56,12 @@ namespace HockeyGM.Game
         /// <summary>The tick it's about went by since it was last asked, at full speed: the horn goes.</summary>
         public bool Went { get; private set; }
 
-        public ClipFilm(Clip clip, Func<string, int> who)
+        /// <summary>He's there by himself: the same goal, with nobody else in the building.</summary>
+        public readonly bool Alone;
+
+        public ClipFilm(Clip clip, Func<string, int> who, bool alone = false)
         {
+            Alone = alone;
             (Clip, _tape) = (clip, clip.Tape());
             (_him, _other) = (who(clip.Info.Who), clip.Info.Other == "" ? -1 : who(clip.Info.Other));
             var (first, last, at) = ((double)_tape.First, (double)_tape.Last - 1, (double)Mathf.Clamp(clip.Info.At, _tape.First, _tape.Last - 1));
@@ -67,7 +71,12 @@ namespace HockeyGM.Game
                 (from, to) = (Math.Max(first, from), Math.Min(last, to));
                 if (to - from > 8 || place == Place.Held) _shots.Add(new Shot(from, to, speed, place));
             }
-            if (TheCoachs)
+            if (alone)
+            {
+                Add(at - 330, at + 60, 0.8f, Place.Seats);
+                Add(at - 90, at + 40, 0.4f, Place.Net);
+            }
+            else if (TheCoachs)
             {
                 Add(at - 260, at, 1, Place.High);
                 Add(at, at, 1, Place.Held);
@@ -123,6 +132,7 @@ namespace HockeyGM.Game
             Age += dt;
             Frame = b;
             view.Others.Clear();
+            view.Only = Alone ? _him : -1;
             if (TheCoachs && _him >= 0 && _at > Clip.Info.At - 70) view.Others.Add((_him, "You"));
             view.Apply(a, b, (float)t, -1, camera, -1, s.At == Place.Held ? 0 : dt * s.Speed);
             if (film) Film(view, camera, s, dt);
@@ -170,6 +180,12 @@ namespace HockeyGM.Game
                     (fov, quick) = (34, 6);
                     break;
                 }
+                case Place.Seats:
+                    // From somewhere up in the seats, where one man is a long way off.
+                    want = Vector3.Lerp(him, new Vector3(_end * 20, 0, 0), 0.35f);
+                    eye = new Vector3(_end * 6, 7.2f, -wide - 11);
+                    (fov, quick) = (30, 2.5f);
+                    break;
                 case Place.High:
                 case Place.Held:
                     want = Vector3.Lerp(puck, him, s.At == Place.Held ? 0.75f : 0.5f);
@@ -187,7 +203,7 @@ namespace HockeyGM.Game
                     break;
                 }
             }
-            if (s.At is not (Place.High or Place.Held or Place.Net))
+            if (s.At is not (Place.High or Place.Held or Place.Net or Place.Seats))
             {
                 eye.x = Mathf.Clamp(eye.x, -length + 0.7f, length - 0.7f);
                 eye.z = Mathf.Clamp(eye.z, -wide + 0.6f, wide - 0.6f);

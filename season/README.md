@@ -196,5 +196,14 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **At his back**: of the friends who'd do anything for him, the one who hits hardest has *Nobody Touches Him* for him.
 - **`core.tests/CallingTests.cs`** in both `season` and `match`. **Unity**: `Runtime/Career/CareerCallings.cs`.
 
+**Pro career, stage 5, scenes** (`core/Careers/Moments.cs`):
+
+- **`Moments.Next`** works out from his page (`CareerPage`) and from what he has seen whether there's anything to show him, and never changes the league. What happens once (weight 100 and up) comes when it
+  happens; of the small ones there's one in twelve days at most. **`Moments.Walk`** says whether he walks out to tonight's game: his first, a playoffs' first, and the first for another team.
+- **`MomentsSeen`** is kept beside the save in `seen.txt`, not in the league: a career from before there were scenes begins with none of what it missed.
+- **`LocalLeague.CareerScene`**: both teams as the match would get them, for a scene that's acted out. Nothing about it can go into the league.
+- **Unity**: `Runtime/Career/CareerStills.cs` draws the stills (draft day, his stall, the line-up sheet, the paper, a television, a phone, the letter, a bus, the lights) over his page: A goes on, B is enough.
+  The ones on the ice are in `match/README.md`. `core.tests/MomentsTests.cs`, `CareerScreenTests`, `StageFilmTests`.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

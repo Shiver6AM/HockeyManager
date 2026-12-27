@@ -126,7 +126,7 @@ namespace HockeyGM.Game.Pro
         private void Play()
         {
             var (game, star) = (League.CareerGame(), League.CareerMark());
-            Do(System.Threading.Tasks.Task.WhenAll(game, star), () => _play(game.Result, star.Result, Data?.Career.Calling?.Name));
+            Do(System.Threading.Tasks.Task.WhenAll(game, star), () => _play(game.Result, star.Result, Data?.Career.Calling?.Name, WalkOut()));
         }
 
         private void Coach(VisualElement into, CareerPage d)

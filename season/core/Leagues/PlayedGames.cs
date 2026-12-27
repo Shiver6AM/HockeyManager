@@ -157,6 +157,16 @@ namespace HockeyGM.Season
             return Careers.AsTonight(copy, g, !string.IsNullOrEmpty(g.SeriesId), () => Setup(copy, g, yesterday, c.Level, g.Home == c.TeamId ? "home" : "away", c.Minutes, null));
         }
 
+        /// <summary>A game that never was, with his team at home: who's on it and what they wear.</summary>
+        /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
+        public static string Scene(League copy)
+        {
+            var c = copy.Career!;
+            var g = new ScheduledGame { Id = -100, Day = copy.Day, Home = c.TeamId, Away = copy.Teams.Keys().First(id => id != c.TeamId) };
+            foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
+            return Setup(copy, g, new HashSet<string>(), c.Level, "home", c.Minutes, null);
+        }
+
         /// <summary>The line somebody has in a result's box score, for a game that's in no schedule. Refused if it isn't that game's.</summary>
         internal static (double Home, double Away, bool Overtime, bool Shootout, SkaterGameLine? Line) Camp(League league, ScheduledGame g, string json, string player)
         {

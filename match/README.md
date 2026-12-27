@@ -1268,3 +1268,13 @@ The trial with made-up lag, a scripted person on each side:
 - **`Match.Callings.cs`**: what a calling's skills do, what goalies know of a shooter (`book-1` to `book-5`), and referees who watch or like somebody. Two new penalties, embellishment and
   unsportsmanlike conduct, are only ever called on somebody with `referees` in his setup. `CallingTests`.
 - A game in which nobody has any `skills` is what it was, to the last digit.
+
+### Scenes in a pro career (core 0.42.0)
+
+- **`Career/Reel.cs`** cuts clips from a career's own game while it's played (`FrameTape` has the last seconds of it anyway): goals, set-ups, hits, and what the coach wants to show him. `Clip.cs` is one of them, with
+  the setup in it, and `ReelShelf.cs` keeps the best 60 beside the save as `reel-*.clip`. `ClipTests`.
+- **Unity, `Runtime/ClipFilm.cs`** films a clip: from the ice beside him, slowly from the net, and then his face; the coach's from up high, and stopped. With `alone` it's his goal again with nobody else in the building.
+- **Unity, `Runtime/StageFilm.cs`** films scenes nobody played: `walk`, down the corridor before a night that counts (`SkaterMotion.Walk`: on his feet, not skating), and `cup`, a lap with it over his head (`SkaterMotion.Raise`).
+  It writes the frames itself and the match's own `MatchView` draws them.
+- **`MatchApp.Film.cs`** runs both in `Mode.Film`, turns the building's lights down (`Lens.Lit`) and sends everybody home (`Open`) when the scene wants that, and puts it all back in `Stop`.
+- The two pictures of one stall are `stall` and `empty` in `match/art/build_room.py`.

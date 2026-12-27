@@ -430,6 +430,16 @@ namespace HockeyGM.Game
             else DestroyImmediate(o);
         }
 
+        /// <summary>Whether there's anybody on the benches.</summary>
+        public bool Open
+        {
+            set
+            {
+                foreach (Transform t in transform)
+                    if (t.name.StartsWith("Bench ", StringComparison.Ordinal) || t.name.StartsWith("Coaches ", StringComparison.Ordinal) || t.name == "Face") t.gameObject.SetActive(value);
+            }
+        }
+
         /// <summary>Follow the game, or the replay of a goal: the light goes on when the puck is in.</summary>
         public void Show(MatchFrame f, CoreMatch m, float dt)
         {
