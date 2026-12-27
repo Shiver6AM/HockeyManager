@@ -184,6 +184,7 @@ namespace HockeyGM.Game.Pro
         public void Escape()
         {
             if (On == Page.Looks) Looked();
+            else if (On == Page.Web && _web is { Inside: true }) _web.Focus();
             else if (Resting || Data == null) _leave();
             else Home();
         }
@@ -206,8 +207,8 @@ namespace HockeyGM.Game.Pro
         internal void Land()
         {
             if (_busy) return;
-            if (On == Page.Web && _web != null) _web.Focus();
-            else (_body.Query<Button>(className: "first").Where(b => b.focusable).First() ?? _body.Query<Button>().Where(b => b.focusable).First())?.Focus();
+            if (On == Page.Web && _web is { Inside: false }) _web.Focus();
+            else if (On != Page.Web) (_body.Query<Button>(className: "first").Where(b => b.focusable).First() ?? _body.Query<Button>().Where(b => b.focusable).First())?.Focus();
         }
 
         internal void Redevice()
@@ -332,7 +333,9 @@ namespace HockeyGM.Game.Pro
             // (The web stays as it is and only takes what's new: it knows where he was looking.)
             if (On == Page.Web && _web != null)
             {
+                var inside = _web.Inside ? held : null;
                 _web.Set(d);
+                if (inside != null) _web.schedule.Execute(() => _web.Q<Button>(inside)?.Focus());
                 return;
             }
             if (On == Page.Looks && _looks != null) return;
@@ -345,7 +348,7 @@ namespace HockeyGM.Game.Pro
             switch (On)
             {
                 case Page.Web:
-                    _body.Add(_web = new SkillWebView((id, spot) => Do(League.TakeSkill(id, spot)), id => Do(League.GiveSkillBack(id))));
+                    _body.Add(_web = new SkillWebView((id, spot) => Do(League.TakeSkill(id, spot)), id => Do(League.GiveSkillBack(id)), (mark, socket, skill) => Do(League.SetMark(mark, socket, skill))));
                     _web.Set(d);
                     break;
                 case Page.Looks: OpenLooks(d); break;

@@ -176,6 +176,7 @@ namespace HockeyGM.Season
             {
                 AfterGame(league, team, game);
                 if (c.Games.Count > 0) Ticking(league, team, game);
+                Marks.AfterGame(league, game);
             }
             if ((int)life.Day % Week == 0) Evening(league);
             if (life.Scene == null) life.Scene = Scenes.Next(league);
@@ -299,9 +300,12 @@ namespace HockeyGM.Season
         }
 
         /// <summary>He's with somebody else now: what was between him and the old place is over.</summary>
-        internal static void NewTeam(League league)
+        internal static void NewTeam(League league, string from)
         {
             if (league.Career!.Life is not { } life) return;
+            // (Traded by people who didn't ask him, or let go in the summer.)
+            if (life.Facts.Or("leaving", 0) != 1 && from != "") Marks.Give(league, "grudge", team: from);
+            life.Facts["leaving"] = 0;
             life.Promises.RemoveAll(p => p.To == "coach");
             life.Clocks.RemoveAll(x => x.Id is "coach" or "trade" or "secret");
             life.Effects.RemoveAll(e => e.Kind is "line" or "job" or "mate");
@@ -313,6 +317,7 @@ namespace HockeyGM.Season
         internal static void NewSeason(League league)
         {
             var life = Of(league);
+            Marks.NewSeason(league);
             life.Promises.Clear();
             life.Effects.Clear();
             life.Clocks.RemoveAll(x => x.Id != "hip");

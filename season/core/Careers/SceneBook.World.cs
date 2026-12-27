@@ -93,6 +93,7 @@ namespace HockeyGM.Season
                         var where = c.Me.Injury.Type.ToLowerInvariant();
                         var hand = where.Contains("hand") || where.Contains("finger") || where.Contains("wrist") || where.Contains("upper") || where.Contains("shoulder");
                         c.Me.Injury = null;
+                        if (hand) c.Fact("wrist", 1);
                         return So("It's a lot of tape. In the room they see it and don't say anything, which is how they say it.", () => c.Rate(hand ? "Shooting" : "Skating", -6, games, "Playing on it"), () => c.Rate(hand ? "Handling" : "Endurance", -4, games, "Playing on it"), () => c.Trouble("hip", "It isn't healing", "It goes for good. A month out, and it never quite comes back.", 1, 6), () => c.Room(4), () => c.Trust(5));
                     }, lean: ("reckless", 14)),
                     A("\"I'll be sensible.\"", "Somebody else plays in your place", c => So("You learn every spot on the trainer's ceiling. {trainer} says you're healing like a kid.", () => c.Me.Injury!.DaysLeft = Math.Max(1, Js.Round(c.Me.Injury.DaysLeft * 0.75)), () => c.Regard("trainer", 10), () => c.Line(-3, 4, "Somebody took your place"), () => c.Wind("hip", -2)), lean: ("reckless", -12)),
@@ -200,7 +201,7 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("{agent}", "Say the word and I'll ring them. But once I've rung them, I've rung them.")),
                 Answers = new[]
                 {
-                    A("\"Ring them.\"", "You don't pick where. Everybody will know you asked", c => So("It takes {agent} four minutes. It takes the rest of the league about an hour.", () => c.Trouble("trade", "You asked to go", "You're traded, and nobody asks you where.", 3, 6), () => c.Regard("gm", -12), () => c.Room(-4), () => c.Trust(-3)), lean: ("team", -14)),
+                    A("\"Ring them.\"", "You don't pick where. Everybody will know you asked", c => So("It takes {agent} four minutes. It takes the rest of the league about an hour.", () => c.Fact("leaving", 1), () => c.Trouble("trade", "You asked to go", "You're traded, and nobody asks you where.", 3, 6), () => c.Regard("gm", -12), () => c.Room(-4), () => c.Trust(-3)), lean: ("team", -14)),
                     A("\"Not yet.\"", "", c => So("\"Okay,\" says {agent}. \"Then make them sorry.\"", () => c.Trust(3), () => c.Learn(20, 10, "Make them sorry"), () => c.Rate("Checking", 2, 10, "Make them sorry")), nerve: 5, lean: ("team", 10)),
                 },
             };

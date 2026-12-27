@@ -228,8 +228,8 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("His wife", "They're asking if he'd said anything. Before. Did he say anything to anybody?")),
                 Answers = new[]
                 {
-                    A("\"He told me. I said okay.\"", "It'll be round the team by morning", c => So("She doesn't shout. It'd be easier. {coach} hears it, and the room hears it, and what they think of it is about half and half.", () => c.Fact("collapsed", 0), () => c.Nerve(12), () => c.Room(-5), () => c.Trust(-4), () => c.Regard("trainer", 8)), lean: ("open", 20)),
-                    A("\"No.\"", "Only you will know", c => So("\"No,\" she says, as if she's checking how it sounds. You drive home the long way.", () => c.Fact("collapsed", 0), () => c.Nerve(-20), () => c.Rate("Handling", -3, 5, "The long way home"), () => c.Fact("lied", 1)), lean: ("open", -20)),
+                    A("\"He told me. I said okay.\"", "It'll be round the team by morning", c => So("She doesn't shout. It'd be easier. {coach} hears it, and the room hears it, and what they think of it is about half and half.", () => c.Fact("collapsed", 0), () => c.Mark("knew"), () => c.Nerve(12), () => c.Room(-5), () => c.Trust(-4), () => c.Regard("trainer", 8)), lean: ("open", 20)),
+                    A("\"No.\"", "Only you will know", c => So("\"No,\" she says, as if she's checking how it sounds. You drive home the long way.", () => c.Fact("collapsed", 0), () => c.Mark("knew"), () => c.Nerve(-20), () => c.Rate("Handling", -3, 5, "The long way home"), () => c.Fact("lied", 1)), lean: ("open", -20)),
                 },
             };
             yield return new Scene
@@ -262,7 +262,7 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("{kid}", "Is there, like, a place people sit?")),
                 Answers = new[]
                 {
-                    A("\"Next to me.\"", "He'll be next to you for a while", c => So("He asks four hundred questions. On the third day you notice you know the answers.", () => c.Regard("kid", 28), () => c.Rate("OffIQ", 3, 15, "Somebody to ask", "kid"), () => c.Rate("DefIQ", 3, 15, "Somebody to ask", "kid"), () => c.Room(2)), nerve: 4, lean: ("team", 12)),
+                    A("\"Next to me.\"", "He'll be next to you for a while", c => So("He asks four hundred questions. On the third day you notice you know the answers.", () => c.Regard("kid", 28), () => c.Fact("kid:" + c.Who["kid"], c.Overall(c.P("kid"))), () => c.Rate("OffIQ", 3, 15, "Somebody to ask", "kid"), () => c.Rate("DefIQ", 3, 15, "Somebody to ask", "kid"), () => c.Room(2)), nerve: 4, lean: ("team", 12)),
                     A("Point at the empty stall", "", c => So("He sits. Nobody's been unkind. You remember what that's like, exactly.", () => c.Nerve(3), () => c.Learn(10, 5, "Eyes on your own work")), lean: ("team", -8)),
                     A("Send him to sit in the captain's stall", "Everybody will laugh. Nearly everybody", c => So("It gets the biggest laugh since October. He laughs last, and longest, and not very well.", () => c.Room(6), () => c.Regard("kid", -25), () => c.Nerve(5)), lean: ("hot", 8)),
                 },

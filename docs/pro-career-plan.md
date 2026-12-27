@@ -376,10 +376,11 @@ Things that happen to you leave a mark, and not always a good one. It goes in a 
 
 | Mark | How you get it | What it does |
 |---|---|---|
-| **Been There** | You won a game seven. | Everything in reach counts double in the last five minutes, and half before that. |
-| **The Empty Net** | You missed one that mattered. | Small skills in reach do nothing on breakaways. Score one like it, and they count double for good. |
+| **Been There** | You won a game seven. | Small skills in reach count double in the playoffs, and half before them. |
+| **The One You Missed** | Overtime in the playoffs, and it ended without you. | Small skills in reach do nothing until you score in a game that needs overtime. Then they count double for good. |
 | **Bad Wrist** | You played on it for a month. | Small Shot skills in reach turn into Hands. |
-| **Bus Legs** | Two years on the farm. | Every small skill in reach also gives endurance. |
+| **The Press Box** | Twenty nights in a suit in one season. (*Bus Legs*, for two years on the farm, comes with the farm.) | Every small skill in reach also gives endurance. |
+| **What You Knew** | He told you, and you said nothing. | While anybody on your team is hurt, small skills in reach count half. When nobody is, half as much again. |
 | **They Sang Your Name** | A home crowd that was yours. | In reach: double at home, nothing on the road. If you're traded, it turns round. |
 | **A Friend's Stick** | He retired and gave it to you. | Take one named skill in reach without a road to it. |
 | **The Grudge** | They let you go for nothing. | Against that team, everything in reach counts double. It never fades. |

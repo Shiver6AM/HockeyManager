@@ -145,6 +145,7 @@ namespace HockeyGM.Season
         public void Rate(string rating, double by, int games, string text, string? part = null) => Season.Life.Effect(League, "rating", by, games, text, part == null ? null : Who[part], rating);
         public void Trouble(string id, string name, string text, double at, double of, string? part = null) => Season.Life.Clock(League, id, name, text, at, of, part == null ? null : Who[part]);
         public void Wind(string id, double by) => Season.Life.Wind(Life, id, by);
+        public void Mark(string id) => Marks.Give(League, id);
         public void Tell(string text) => Careers.Tell(League, text);
         public void Hurt(string part, string what, double days) => P(part).Injury = new Injury { Type = what, Severity = days > 30 ? "major" : "moderate", DaysLeft = days, SinceDay = League.Day };
 

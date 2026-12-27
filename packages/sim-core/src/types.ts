@@ -638,12 +638,29 @@ export interface Career {
   watched?: string;
   /** His last games, the newest last. */
   games: CareerGame[];
+  /** What has happened to him that stays: they go in the sockets of the skill web. */
+  marks?: CareerMark[];
   /** The deals he can choose from, when his is up. */
   offers?: CareerOffer[];
   /** What has happened to him, the newest last. */
   story: Array<{ season: number; day: number; text: string }>;
   /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
   life?: CareerLife;
+}
+
+/** Something that happened to him, and where on the skill web he has put it. */
+export interface CareerMark {
+  /** 'been-there', 'overtime', 'bad-wrist', 'press-box', 'song', 'stick', 'grudge', 'kid', 'knew'. */
+  id: string;
+  season: number;
+  /** The player or the team it's about. */
+  who?: PlayerId;
+  team?: TeamId;
+  /** The socket it's in, and the named skill it's for. */
+  at?: string;
+  skill?: string;
+  /** He has made up for it. */
+  done?: boolean;
 }
 
 /** A career off the ice: who's on his side, what he has promised, what's coming, and what he has to meet it with. */

@@ -115,6 +115,84 @@ public sealed class LifeRulesTests
     }
 
     [Fact]
+    public void AMarkBendsTheSkillsNearIt()
+    {
+        var league = Started();
+        var (c, me) = (league.Career!, Careers.Me(league));
+        var game = Careers.Today(league)!;
+        var (home, other) = (game.Home == "HAL", game.Home == "HAL" ? game.Away : game.Home);
+        // The Shot socket, a small Shooting skill near it and another by it for the match, as if he'd walked there.
+        var socket = SkillWeb.Find("shot.o")!;
+        var near = SkillWeb.Nodes.Where(n => n.Kind == "small" && Marks.Near(socket, n)).ToList();
+        var (rating, spread) = (near.First(n => n.Name == "Shooting +2"), near.First(n => n.Match != null && n.Region.Id == "shot"));
+        c.Taken.AddRange(new[] { socket.Id, rating.Id, spread.Id });
+        (double Shooting, double Handling, double Endurance, SortedDictionary<string, double> Skills) Night(bool playoff = false) => Careers.AsTonight(league, game, playoff, () => (me.Skater!.Shooting, me.Skater.Handling, me.Skater.Endurance, Careers.ForMatch(league, me.Id)!));
+        var plain = Night();
+        Assert.Equal(1, plain.Skills[spread.Match!]);
+        void Wear(string mark, string? team = null, string? who = null, string? skill = null)
+        {
+            Marks.Give(league, mark, who, team);
+            Marks.Set(league, c.Marks!.FindIndex(m => m.Id == mark && m.Team == team), socket.Id, skill);
+        }
+        Wear("been-there");
+        Assert.Equal((plain.Shooting + 2, 2.0), (Night(true).Shooting, Night(true).Skills[spread.Match!]));
+        Assert.Equal((plain.Shooting - 1, 0.5), (Night().Shooting, Night().Skills[spread.Match!]));
+        Wear("grudge", other);
+        Assert.Equal(plain.Shooting + 2, Night().Shooting);
+        Assert.Null(c.Marks![0].At); // (one to a socket)
+        Wear("song", "HAL");
+        Assert.Equal(home ? 2 : 0, Night().Skills.TryGetValue(spread.Match!, out var x) ? x : 0);
+        Wear("bad-wrist");
+        Assert.Equal((plain.Shooting - 2, plain.Handling + 2), (Night().Shooting, Night().Handling));
+        Wear("press-box");
+        Assert.Equal(plain.Endurance + 2, Night().Endurance);
+        // A friend's stick is one skill without its road; the kid has what he was taught.
+        var lent = Marks.InReach(socket).First();
+        Wear("stick", skill: lent.Id);
+        Assert.Equal(1, Night().Skills[lent.Match!]);
+        c.Taken.Add(lent.Id);
+        var kid = league.Teams["HAL"].Roster.First(id => id != me.Id);
+        Wear("kid", who: kid, skill: lent.Id);
+        Assert.Equal(new[] { lent.Match! }, Careers.AsTonight(league, game, false, () => Careers.ForMatch(league, kid)!.Keys.ToArray()));
+        Assert.Throws<InvalidOperationException>(() => Marks.Set(league, 0, "hands.o"));
+        // And he's himself again afterwards.
+        Assert.Equal(plain, Taken(plain, () => { foreach (var m in c.Marks!) m.At = null; }, () => Night()));
+    }
+
+    private static (double, double, double, SortedDictionary<string, double>) Taken((double Shooting, double Handling, double Endurance, SortedDictionary<string, double> Skills) was, Action undo, Func<(double Shooting, double Handling, double Endurance, SortedDictionary<string, double> Skills)> night)
+    {
+        undo();
+        var now = night();
+        return (now.Shooting, now.Handling, now.Endurance, was.Skills);
+    }
+
+    [Fact]
+    public void MarksAreComeByHonestly()
+    {
+        var league = Started();
+        var c = league.Career!;
+        CareerGame Game(string score, double goals = 0, double assists = 0, string how = "simmed", bool home = false) => new() { Season = league.Season, Opponent = "MTL", How = how, Score = score, Goals = goals, Assists = assists, Home = home };
+        league.Phase = "playoffs";
+        for (var i = 1; i <= 7; i++) Marks.AfterGame(league, Game(i % 2 == 0 ? "L 1-2" : "W 3-2"));
+        Marks.AfterGame(league, Game("L 1-2 OT"));
+        league.Phase = "regular-season";
+        Marks.AfterGame(league, Game("W 5-2", 2, 1, home: true));
+        c.Rested = 20;
+        Marks.AfterGame(league, Game("W 5-2", how: "scratched"));
+        Assert.Equal(new[] { "been-there", "overtime", "song", "press-box" }, c.Marks!.Select(m => m.Id));
+        // The one he missed is made up for, once it's in the web.
+        c.Taken.Add("shot.o");
+        Marks.Set(league, 1, "shot.o");
+        Marks.AfterGame(league, Game("W 3-2 OT", 1));
+        Assert.True(c.Marks![1].Done);
+        // Traded without being asked, and then for having asked.
+        Life.Trade(league, league.Teams[c.TeamId]);
+        league.Phase = "regular-season";
+        Careers.AfterDay(league, new List<ScheduledGame>());
+        Assert.Contains(c.Marks!, m => m.Id == "grudge" && m.Team == "HAL");
+    }
+
+    [Fact]
     public void TradedAndANewCoach()
     {
         var league = Started();

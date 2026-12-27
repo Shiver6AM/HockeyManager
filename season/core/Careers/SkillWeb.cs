@@ -99,7 +99,7 @@ namespace HockeyGM.Season
                     n.Works = true;
                     n.Does = "Where a player like you begins.";
                 }
-                else if (n.Kind == "socket") n.Does = "A place for a mark: what happens to you leaves one, good or bad.";
+                else if (n.Kind == "socket") (n.Works, n.Does) = (true, "A place for a mark. What happens to you leaves one, good or bad, and it changes the skills near where you put it.");
                 else if (Array.IndexOf(InMatch, n.Name) >= 0) (n.Works, n.Match) = (true, Kebab(n.Name));
                 else n.Works = Array.IndexOf(InSeason, n.Name) >= 0;
             }

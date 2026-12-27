@@ -412,11 +412,11 @@ namespace HockeyGM.Season
             Number("weightLb", weight);
             Text("archetype", p.Archetype);
             Number("overall", Ratings.Overall(p));
-            if (Careers.Is(league, p.Id))
+            if (Careers.ForMatch(league, p.Id) is { } web)
             {
                 w.Key("skills");
                 w.BeginObject();
-                foreach (var s in Careers.ForMatch(league.Career!)) Number(s.Key, s.Value);
+                foreach (var s in web) Number(s.Key, s.Value);
                 w.EndObject();
             }
             w.Key("traits");

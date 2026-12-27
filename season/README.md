@@ -155,6 +155,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   what is said, and answers that each change something he notices within ten games. At least one answer must cost no nerve. `{mate}` in a text is that person's last name, and `{points:8}` how many of eight games
   he'd have to score in for it to be worth promising (a little more than he does now).
 - **`Life.cs`** is what they act on: nerve, nature, regard, promises that are counted game by game, clocks for what's coming, effects that last some games, and what his evenings go to. Kept in `League.career.life`.
+- **`Marks.cs`**: what happened to him, in the sockets of the skill web. What a mark does to the skills near it is worked out for each night (`Marks.Worth`), so nothing has to be undone.
 - **`core.tests/LifeTests.cs`** has a robot that lives careers and lists scenes nobody sees and answers that change nothing: `ROBOT=100 dotnet test season/core.tests --filter ARobot` for a longer look.
 - **Unity**: `Runtime/Career/CareerScenes.cs`, the scene page, what came of it, and the "Off the ice" page.
 

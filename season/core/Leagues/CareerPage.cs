@@ -184,6 +184,9 @@ namespace HockeyGM.Season
             Life.Plan(league, plan, who);
         });
 
+        /// <summary>Put one of his marks in a socket, for one skill if it's that kind, or take it out.</summary>
+        public Task SetMark(int mark, string? socket, string? skill = null) => Change(league => Marks.Set(league, mark, socket, skill));
+
         public Task TakeSkill(string id, double? spot = null) => Change(league => { Careers.Take(league, id, spot); });
         public Task GiveSkillBack(string id) => Change(league => Careers.GiveBack(league, id));
         public Task AcceptOffer(int offer) => Change(league => Careers.Accept(league, offer));

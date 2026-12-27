@@ -368,6 +368,8 @@ namespace HockeyGM.Season
         public string? Watched;
         /// <summary>His last games, the newest last.</summary>
         public List<CareerGame> Games = new();
+        /// <summary>What has happened to him that stays: they go in the sockets of the skill web.</summary>
+        public List<CareerMark>? Marks;
         /// <summary>The deals he can choose from, when his is up.</summary>
         public List<CareerOffer>? Offers;
         /// <summary>What has happened to him, the newest last.</summary>
@@ -406,6 +408,7 @@ namespace HockeyGM.Season
                     case "met": o.Met = r.Map(static r => r.Number()); seen |= 1UL << 18; break;
                     case "watched": if (r.Null()) r.Note("null"); else o.Watched = r.String(); break;
                     case "games": o.Games = r.List(static r => CareerGame.Read(r)); seen |= 1UL << 19; break;
+                    case "marks": if (r.Null()) r.Note("null"); else o.Marks = r.List(static r => CareerMark.Read(r)); break;
                     case "offers": if (r.Null()) r.Note("null"); else o.Offers = r.List(static r => CareerOffer.Read(r)); break;
                     case "story": o.Story = r.List(static r => CareerEvent.Read(r)); seen |= 1UL << 20; break;
                     case "life": if (r.Null()) r.Note("null"); else o.Life = CareerLife.Read(r); break;
@@ -425,6 +428,7 @@ namespace HockeyGM.Season
             w.Key("level"); w.Value(Level);
             if (Life != null) { w.Key("life"); Life.Write(w); }
             w.Key("line"); w.Value(Line);
+            if (Marks != null) { w.Key("marks"); w.List(Marks, static (w, x) => { x.Write(w); }); }
             w.Key("met"); w.Map(Met, static (w, x) => { w.Value(x); });
             w.Key("minutes"); w.Value(Minutes);
             w.Key("number"); w.Value(Number);
@@ -880,6 +884,57 @@ namespace HockeyGM.Season
             w.Key("season"); w.Value(Season);
             w.Key("skater"); if (Skater == null) w.Null(); else Skater.Write(w);
             w.Key("teamId"); if (TeamId == null) w.Null(); else w.Value(TeamId);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>Something that happened to him, and where on the skill web he has put it.</summary>
+    public sealed partial class CareerMark : JsObject
+    {
+        /// <summary>'been-there', 'overtime', 'bad-wrist', 'press-box', 'song', 'stick', 'grudge', 'kid', 'knew'.</summary>
+        public string Id = "";
+        public double Season;
+        /// <summary>The player or the team it's about.</summary>
+        public string? Who;
+        public string? Team;
+        /// <summary>The socket it's in, and the named skill it's for.</summary>
+        public string? At;
+        public string? Skill;
+        /// <summary>He has made up for it.</summary>
+        public bool? Done;
+
+        public static CareerMark Read(JsReader r)
+        {
+            var o = new CareerMark();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "id": o.Id = r.String(); seen |= 1UL << 0; break;
+                    case "season": o.Season = r.Number(); seen |= 1UL << 1; break;
+                    case "who": if (r.Null()) r.Note("null"); else o.Who = r.String(); break;
+                    case "team": if (r.Null()) r.Note("null"); else o.Team = r.String(); break;
+                    case "at": if (r.Null()) r.Note("null"); else o.At = r.String(); break;
+                    case "skill": if (r.Null()) r.Note("null"); else o.Skill = r.String(); break;
+                    case "done": if (r.Null()) r.Note("null"); else o.Done = r.Bool(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 2) - 1) r.Missing(seen, "id", "season");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            if (At != null) { w.Key("at"); w.Value(At); }
+            if (Done != null) { w.Key("done"); w.Value(Done.Value); }
+            w.Key("id"); w.Value(Id);
+            w.Key("season"); w.Value(Season);
+            if (Skill != null) { w.Key("skill"); w.Value(Skill); }
+            if (Team != null) { w.Key("team"); w.Value(Team); }
+            if (Who != null) { w.Key("who"); w.Value(Who); }
             WriteKept(w);
             w.EndObject();
         }
