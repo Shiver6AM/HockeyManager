@@ -682,7 +682,8 @@ namespace HockeyGM.Game
             else
             {
                 var setup = Dressed(from);
-                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce, m.Kind == "banner" ? m.Name : "");
+                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce, m.Kind == "banner" ? m.Name : "",
+                    m.With == null ? null : new StageFilm.Talk { WithId = m.With, Title = m.Title, Lines = m.Said });
             }
             Close();
         }

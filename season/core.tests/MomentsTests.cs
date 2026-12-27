@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HockeyGM.Season;
@@ -109,6 +110,33 @@ public sealed class MomentsTests
         // Hurt isn't scratched.
         d.Me.Injury = new Injury { Type = "Knee", DaysLeft = 9 };
         Assert.Null(Moments.Next(d, seen));
+    }
+
+    /// <summary>A talk in the room is filmed first, once, and only when the man who's talking could be sitting there in his gear.</summary>
+    [Fact]
+    public void ATalkInTheRoomIsFilmed()
+    {
+        CareerPage Talking(Action<Player>? but = null, string id = "n-nose")
+        {
+            var d = Page();
+            var vet = new Player { Id = "p1", LastName = "Lindqvist", Pos = "LW", TeamId = "HAL" };
+            d.Me.TeamId = "HAL";
+            but?.Invoke(vet);
+            d.Scene = new ScenePage { Id = id, Where = "He sits down.", With = vet, Lines = new() { ("Lindqvist", "Your father broke my nose."), (null, "He goes back to his tape.") } };
+            return d;
+        }
+        var d = Talking();
+        var seen = Settled(d);
+        var m = Moments.Next(d, seen)!;
+        Assert.Equal(("talk", "p1", "Lindqvist"), (m.Kind, m.With, m.Title));
+        Assert.Equal(new[] { (true, "Your father broke my nose."), (false, "He goes back to his tape.") }, m.Said);
+        Moments.Take(d, seen, m);
+        d.Career.Life!.Day += Moments.Apart * 2;
+        Assert.Null(Moments.Next(d, seen));
+        foreach (var no in new[] { Talking(p => p.Pos = "G"), Talking(p => p.Injury = new Injury()), Talking(p => p.TeamId = "POR"), Talking(p => p.LastName = "Somebody"), Talking(id: "kid") })
+            Assert.Null(Moments.Next(no, Settled(no)));
+        // Every one of them is a scene there is, in the room.
+        Assert.All(Moments.Seated, id => Assert.Equal("room", Scenes.Find(id)!.Kind));
     }
 
     [Fact]

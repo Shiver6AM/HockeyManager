@@ -18,7 +18,7 @@ namespace HockeyGM.Game
     /// of all with nobody there, and the night his number goes up. Where
     /// everybody is comes from here, frame by frame, and how they move from the same place as in a match.
     /// </summary>
-    public sealed class StageFilm
+    public sealed partial class StageFilm
     {
         public readonly string Kind;
         public readonly float Seconds;
@@ -48,15 +48,19 @@ namespace HockeyGM.Game
         private const float TunnelX = 400, TunnelLong = 17;
 
         /// <summary>On the ice, and not in the corridor to it.</summary>
-        private bool Ice => Kind != "walk";
+        private bool Ice => Kind is not ("walk" or "talk");
 
         /// <param name="years">What's sewn on the banner under his number.</param>
-        public StageFilm(string kind, CoreMatch m, int him, MatchView view, Transform parent, string years = "")
+        /// <param name="talk">Who's in the next stall, and what's said ("talk").</param>
+        public StageFilm(string kind, CoreMatch m, int him, MatchView view, Transform parent, string years = "", Talk? talk = null)
         {
             (Kind, _m, _him, _view) = (kind, m, him, view);
-            Seconds = kind switch { "cup" => 17, "skate" => 22, "banner" => 21, _ => 13.5f };
+            _talk = talk ?? new Talk();
+            if (kind == "talk") _talk.With = m.IndexOf(_talk.WithId);
+            Seconds = kind switch { "talk" => Plan(), "cup" => 17, "skate" => 22, "banner" => 21, _ => 13.5f };
             var side = m.Players[him].Side;
             _men = m.Players.Where(p => p.Side == side && !p.IsGoalie && p.Index != him).Select(p => p.Index).Take(kind switch { "cup" => 9, "skate" => 0, "banner" => 14, _ => 5 }).ToArray();
+            if (kind == "talk") _men = new[] { _talk.With };
             _set = new GameObject("Set");
             _set.transform.SetParent(parent, false);
             _b.Capture(m);
@@ -69,6 +73,7 @@ namespace HockeyGM.Game
             if (kind == "cup") Trophy();
             else if (kind == "banner") Hang(kit, years);
             else if (kind == "walk") Corridor(kit.Cloth, kit.Second);
+            else if (kind == "talk") Stalls(kit);
             if (kind != "cup") return;
             view.Figure(him).Model.Stick.gameObject.SetActive(false); // somebody else has it
             // (The way he enjoys it goes by who he is and the score: this one is with both arms up.)
@@ -79,6 +84,7 @@ namespace HockeyGM.Game
 
         public void Dispose()
         {
+            if (Kind == "talk") Hats();
             if (_print != null) 
             {
                 if (Application.isPlaying) UnityEngine.Object.Destroy(_print);
@@ -108,7 +114,8 @@ namespace HockeyGM.Game
             var seen = Kind == "cup" ? _view.Player(_him).position + _view.Player(_him).forward * 0.7f + Vector3.up * 2.2f : Kind == "banner" ? _banner!.position : Kind == "skate" ? Gaze() : new Vector3(TunnelX + 60, 1.7f, 0);
             _b.Puck = new Vec3(seen.x, seen.z, seen.y);
             _view.Apply(_b, _b, 1, -1, camera, -1, dt);
-            if (!Ice)
+            if (Kind == "talk") Seated(dt);
+            else if (!Ice)
             {
                 // On their feet, not skating: it's rubber they're on.
                 for (var k = 0; k <= _men.Length; k++)
@@ -127,10 +134,11 @@ namespace HockeyGM.Game
             if (Kind == "cup") Cup(camera, dt, film);
             else if (Kind == "skate") Skate(camera, dt, film);
             else if (Kind == "banner") Rise(camera, dt, film);
+            else if (Kind == "talk") Between(camera, dt, film);
             else Tunnel(camera, dt, film);
         }
 
-        private (Vector3, Vector3, Vector3) Where(int k) => Kind switch { "cup" => Lap(k), "skate" => Alone(), "banner" => Stand(k), _ => Walk(k) };
+        private (Vector3, Vector3, Vector3) Where(int k) => Kind switch { "cup" => Lap(k), "skate" => Alone(), "banner" => Stand(k), "talk" => Place(k), _ => Walk(k) };
 
         private void Put(int i, Vector3 at, Vector3 face, Vector3 go)
         {

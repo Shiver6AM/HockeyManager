@@ -40,7 +40,7 @@ namespace HockeyGM.Game
         private int _shot = -1;
         private double _at;
         private float _held, _side = 1;
-        private Vector3 _look, _eye, _ahead;
+        private Vector3 _look, _eye;
         private bool _fresh;
 
         public float Age { get; private set; }
@@ -144,6 +144,8 @@ namespace HockeyGM.Game
         }
 
         private static readonly Vector3 Up = Vector3.up;
+        /// <summary>Where it stands for as long as this shot lasts.</summary>
+        private Vector3 _post;
 
         private void Film(MatchView view, Camera camera, Shot s, float dt)
         {
@@ -163,12 +165,12 @@ namespace HockeyGM.Game
                     break;
                 case Place.Face:
                 {
-                    // Low and close, in front of him, and slowly round.
-                    // (It keeps pace with him, and doesn't swing about when he turns.)
-                    if (_fresh) _ahead = _him >= 0 ? view.Player(_him).forward : Vector3.right;
+                    // Low, in front of him: from one place, that he can be seen from until the end of it.
+                    if (_fresh) _post = Post(s, him);
                     want = him + Up * 1.42f;
-                    eye = him + Quaternion.Euler(0, 24 * _side + (float)(_at - s.From) * 0.12f, 0) * _ahead * 3.7f + Up * 1.3f;
-                    (fov, quick) = (27, 60);
+                    eye = _post + Vector3.Cross(Up, (him - _post).normalized) * ((float)(_at - s.From) * 0.0022f);
+                    fov = Mathf.Clamp(2 * Mathf.Atan(0.92f / Mathf.Max(1, Vector3.Distance(eye, want))) * Mathf.Rad2Deg, 13, 38);
+                    quick = 60;
                     break;
                 }
                 case Place.Close:
@@ -205,9 +207,8 @@ namespace HockeyGM.Game
             }
             if (s.At is not (Place.High or Place.Held or Place.Net or Place.Seats))
             {
-                eye.x = Mathf.Clamp(eye.x, -length + 0.7f, length - 0.7f);
-                eye.z = Mathf.Clamp(eye.z, -wide + 0.6f, wide - 0.6f);
-                eye = Clear(view, eye, want);
+                eye = Inside(eye);
+                if (s.At != Place.Face) eye = Clear(view, eye, want);
             }
             _look = _fresh ? want : Vector3.Lerp(_look, want, 1 - Mathf.Exp(-quick * dt));
             _eye = _fresh ? eye : Vector3.Lerp(_eye, eye, 1 - Mathf.Exp(-quick * 0.7f * dt));
@@ -215,6 +216,60 @@ namespace HockeyGM.Game
             Watched = s.At == Place.Net ? puck : s.At is Place.Face or Place.Close or Place.Beside ? him : (Vector3?)null;
             camera.transform.SetPositionAndRotation(_eye, Quaternion.LookRotation(_look - _eye, Up));
             camera.fieldOfView = fov;
+        }
+
+        /// <summary>
+        /// Where to stand for all of a shot of him. It's on the tape where he goes and who jumps on him, so it's where most of his face is seen for most of
+        /// the time, with nobody between and nobody too near.
+        /// </summary>
+        private Vector3 Post(Shot s, Vector3 him)
+        {
+            const int looks = 7;
+            var (at, face, others) = (new List<Vector3>(), new List<Vector3>(), new List<List<Vector3>>());
+            for (var k = 0; k < looks && _him >= 0; k++)
+            {
+                if (!_tape.Read(s.From + (s.To - 1 - s.From) * k / (looks - 1.0), out _, out var f, out _)) continue;
+                at.Add(Coords.ToUnity(f.Players[_him].Position));
+                face.Add(new Vector3((float)Math.Cos(f.Players[_him].Facing), 0, (float)Math.Sin(f.Players[_him].Facing)));
+                others.Add(f.Players.Where((p, i) => i != _him && p.OnIce).Select(p => Coords.ToUnity(p.Position)).ToList());
+            }
+            if (at.Count == 0) return Inside(him + Vector3.right * 4) + Up * 1.35f;
+            var middle = at.Aggregate((a, b) => a + b) / at.Count;
+            var (best, least) = (middle, float.MaxValue);
+            foreach (var far in new[] { 4.2f, 5.6f, 7.2f })
+                for (var turn = 0; turn < 360; turn += 12)
+                {
+                    var from = middle + Quaternion.Euler(0, turn, 0) * Vector3.forward * far;
+                    if (Vector3.Distance(Inside(from), from) > 0.01f) continue;
+                    var cost = far * 6;
+                    for (var k = 0; k < at.Count; k++)
+                    {
+                        var line = at[k] - from;
+                        var long_ = line.magnitude;
+                        // (A profile is fine. The back of him isn't, and nor is he when he fills it.)
+                        cost += 0.55f * Mathf.Max(0, Vector3.Angle(face[k], -line) - 35) + 130 * Mathf.InverseLerp(3.4f, 1.8f, long_);
+                        line /= Mathf.Max(0.01f, long_);
+                        foreach (var p in others[k])
+                        {
+                            var along = Vector3.Dot(p - from, line);
+                            cost += 200 * Mathf.InverseLerp(1.7f, 0.8f, Vector3.Distance(p, from));
+                            if (along > 0 && along < long_ - 0.35f) cost += 70 * Mathf.InverseLerp(0.85f, 0.4f, (p - from - line * along).magnitude);
+                        }
+                    }
+                    if (cost < least) (best, least) = (from, cost);
+                }
+            return best + Up * 1.35f;
+        }
+
+        /// <summary>The nearest place to it that's on this side of the boards, round corners and all.</summary>
+        internal static Vector3 Inside(Vector3 p)
+        {
+            const float off = 0.65f;
+            var r = (float)RinkGeometry.CornerRadius;
+            var (x, z) = ((float)RinkGeometry.HalfLength - r, (float)RinkGeometry.HalfWidth - r);
+            var (nearX, nearZ) = (Mathf.Clamp(p.x, -x, x), Mathf.Clamp(p.z, -z, z));
+            var out_ = Vector2.ClampMagnitude(new Vector2(p.x - nearX, p.z - nearZ), r - off);
+            return new Vector3(nearX + out_.x, p.y, nearZ + out_.y);
         }
 
         /// <summary>Up and over anybody who stands between it and what it's looking at, or too near to it.</summary>

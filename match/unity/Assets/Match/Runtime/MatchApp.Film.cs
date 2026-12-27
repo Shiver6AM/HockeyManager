@@ -68,20 +68,21 @@ namespace HockeyGM.Game
         /// A scene: "walk" before a night that counts, "cup" after the last one. <paramref name="setup"/> has both teams in it, and
         /// <paramref name="him"/> is whose it is.
         /// </summary>
-        public void StartStage(string kind, HockeyGM.Match.Contract.MatchSetup setup, string him, string title, string text, Action done, string years = "")
+        public void StartStage(string kind, HockeyGM.Match.Contract.MatchSetup setup, string him, string title, string text, Action done, string years = "", StageFilm.Talk? talk = null)
         {
             Stop();
             Match = new CoreMatch(setup);
             Show(Match);
             _view!.Stage();
             (_filmDone, _filmed, Current, Says) = (done, 1, Mode.Film, (title, text));
-            Stage = new StageFilm(kind, Match, Match.IndexOf(him), _view, transform, years);
+            Stage = new StageFilm(kind, Match, Match.IndexOf(him), _view, transform, years, talk);
             if (kind == "skate")
             {
                 Open = false;
                 _lens?.Lit(0.30f, 0.42f);
             }
             else if (kind == "banner") _lens?.Lit(0.16f, 0.26f);
+            else if (kind == "talk") _lens?.Lit(0, 0.42f);
             else if (kind != "cup") _lens?.Lit(0, 0.16f);
             Stage.Step(_camera, 0); // (or the first picture is of the rink)
         }
@@ -125,8 +126,11 @@ namespace HockeyGM.Game
             _view!.Named = Names.Off;
             stage.Step(_camera, Paused ? 0 : dt, !_free.enabled);
             _filmCheer = stage.Cheer;
+            if (stage.Line is { } line) Says = line;
             if (stage.Kind == "cup") _trim?.Show(stage.Frame, Match!, dt);
-            _lens?.Focus(_free.enabled || stage.Watched is not { } man ? 0 : Vector3.Distance(_camera.transform.position, man));
+            var far = _free.enabled || stage.Watched is not { } man ? 0 : Vector3.Distance(_camera.transform.position, man);
+            if (stage.Kind == "talk") _lens?.Focus(far, 0.35f, 3.2f);
+            else _lens?.Focus(far);
             if (stage.Over || stage.Age > 0.6f && SkipPressed()) EndFilm();
         }
 

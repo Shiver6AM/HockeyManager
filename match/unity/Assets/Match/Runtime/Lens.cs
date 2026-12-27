@@ -78,14 +78,15 @@ namespace HockeyGM.Game
         /// Keep what's this many metres off sharp and let the stands behind it go soft, as a long lens does; 0 keeps everything sharp.
         /// For replays and close pictures: in play you need to see it all.
         /// </summary>
-        public void Focus(float distance)
+        /// <param name="after">From how far behind that it starts to blur, and how far behind it's as blurred as it gets.</param>
+        public void Focus(float distance, float after = 5, float gone = 24)
         {
             if (_depth == null) return;
             var on = distance > 0;
             if (_depth.mode.value != DepthOfFieldMode.Off != on) _depth.mode.Override(on ? DepthOfFieldMode.Gaussian : DepthOfFieldMode.Off);
             if (!on) return;
-            _depth.gaussianStart.Override(distance + 5);
-            _depth.gaussianEnd.Override(distance + 24);
+            _depth.gaussianStart.Override(distance + after);
+            _depth.gaussianEnd.Override(distance + gone);
         }
 
         /// <summary>A camera of its own (the kit editor's) that should see the way the match's does.</summary>

@@ -51,8 +51,9 @@ namespace HockeyGM.Game
             _black.style.backgroundColor = stage != null && stage.White > 0 ? new Color(0.93f, 0.97f, 1) : Color.black;
             if (stage != null || app.Says.Title != "")
             {
-                if (_of as string == app.Says.Title && _pad == Device.Pad) return;
-                (_of, _pad) = (app.Says.Title, Device.Pad);
+                var says = $"{app.Says.Title}\n{app.Says.Text}";
+                if (_of as string == says && _pad == Device.Pad) return;
+                (_of, _pad) = (says, Device.Pad);
                 (_title.text, _when.text, _count.text) = (app.Says.Title, app.Says.Text, "");
                 Root.EnableInClassList("coachs", false);
                 _skip.Clear();
