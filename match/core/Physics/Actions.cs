@@ -28,6 +28,15 @@ namespace HockeyGM.Match.Sim
         ShotBlock = 14,
         /// <summary>Nothing he does with his stick: he's calling something (<see cref="Sim.Call"/>). The match takes it out before anybody moves.</summary>
         Call = 15,
+        // Four a career's skills give him (Match.Moves.cs).
+        /// <summary>A slap shot, all but the shot: the goalie plays it like one, and it's for a stick beside the net.</summary>
+        SlapPass = 16,
+        /// <summary>Braced into the man coming to hit him.</summary>
+        ReverseHit = 17,
+        /// <summary>Rolling off a man who's come at him from the side, with the puck.</summary>
+        Spin = 18,
+        /// <summary>A shot with one hand on the stick, the other arm holding a man off.</summary>
+        OneHand = 19,
     }
 
     public enum ActionPhase : byte
@@ -64,10 +73,13 @@ namespace HockeyGM.Match.Sim
         public int Total => Windup + Release + Recovery;
 
         /// <summary>The swing itself, in ticks: with the puck already drawn back, this much of the windup is still to come.</summary>
-        public int Swing => Kind == ActionKind.SlapShot ? 8 : 4;
+        public int Swing => Kind == ActionKind.SlapShot || Kind == ActionKind.SlapPass ? 8 : 4;
 
         /// <summary>Ticks from the start of this action to the puck leaving, with the puck drawn back for that long already.</summary>
-        public int Until(int drawback) => IsShot && NeedsPuck ? Math.Max(Swing, Windup - drawback) : Windup;
+        public int Until(int drawback) => DrawnBack ? Math.Max(Swing, Windup - drawback) : Windup;
+
+        /// <summary>It starts from a puck drawn back, if it has been.</summary>
+        public bool DrawnBack => NeedsPuck && (IsShot || Kind == ActionKind.SlapPass);
 
         private ActionSpec(ActionKind kind, int windup, int release, int recovery, bool needsPuck = false, double minSpeed = 0, double maxSpeed = 0,
             double maxLift = 0, double minLift = 0, double spread = 0, bool shot = false, bool pass = false)
@@ -108,6 +120,11 @@ namespace HockeyGM.Match.Sim
             new ActionSpec(ActionKind.StickLift, 6, 4, 14),
             new ActionSpec(ActionKind.BodyCheck, 10, 10, 20),
             new ActionSpec(ActionKind.ShotBlock, 12, 60, 30),
+            new ActionSpec(ActionKind.Call, 0, 0, 0),
+            new ActionSpec(ActionKind.SlapPass, 30, 2, 24, needsPuck: true, minSpeed: 14, maxSpeed: 32, maxLift: 0.05, spread: 0.08, pass: true),
+            new ActionSpec(ActionKind.ReverseHit, 3, 24, 14),
+            new ActionSpec(ActionKind.Spin, 0, 28, 6),
+            new ActionSpec(ActionKind.OneHand, 9, 2, 12, needsPuck: true, minSpeed: 46 * Mph, maxSpeed: 63 * Mph, maxLift: 0.42, spread: 0.16, shot: true),
         };
 
         public static ActionSpec Of(ActionKind kind) => (int)kind < Table.Length ? Table[(int)kind] : Table[0];

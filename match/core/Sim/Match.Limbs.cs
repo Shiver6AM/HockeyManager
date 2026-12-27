@@ -217,6 +217,7 @@ namespace HockeyGM.Match.Sim
             {
                 LimbStumbles++;
                 p.StumbleTicks = Math.Max(p.StumbleTicks, BodyContact.Lasts(p.Knock));
+                if (by.Side != p.Side) GoesDown(p, by);
             }
         }
 

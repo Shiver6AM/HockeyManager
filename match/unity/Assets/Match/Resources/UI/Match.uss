@@ -584,3 +584,15 @@
 .calls-row.on .calls-text { color: #0a1a3a; }
 .calls-row.on .calls-now { color: #33456b; }
 .calls-foot { flex-direction: row; align-items: center; padding: 6px 16px 0 16px; }
+
+/* ---------------------------------------------------------------- clips from a career's own games */
+
+.film { position: absolute; left: 0; top: 0; right: 0; bottom: 0; justify-content: space-between; }
+.film-black { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #000000; }
+.film-bar { height: 13%; background-color: #000000; flex-direction: row; align-items: center; padding: 0 56px; }
+.film-words { flex-grow: 1; }
+.film-title { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 46px; color: #f3f7fc; margin-bottom: -4px; }
+.film-when { font-size: 27px; color: #a9b4c4; }
+.film-count { font-size: 27px; color: #a9b4c4; margin-right: 36px; }
+.film-skip { flex-direction: row; align-items: center; color: #cbd6e8; }
+.film.coachs .film-title { color: #ffc24d; }

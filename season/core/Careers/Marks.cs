@@ -27,6 +27,7 @@ namespace HockeyGM.Season
             new MarkKind { Id = "overtime", Name = "The One You Missed", How = "Overtime in the playoffs, and it ended without you.", Does = "Small skills in reach do nothing, until you score in a game that needs overtime. Then they count double, for good." },
             new MarkKind { Id = "bad-wrist", Name = "Bad Wrist", How = "You played on it when you shouldn't have.", Does = "Small Shot skills in reach work as Hands instead." },
             new MarkKind { Id = "press-box", Name = "The Press Box", How = "Twenty nights in a suit in one season.", Does = "Every small skill in reach gives a point of endurance as well." },
+            new MarkKind { Id = "bus-legs", Name = "Bus Legs", How = "Two winters on the farm.", Does = "You've slept worse than this: small skills in reach count half as much again on the road." },
             new MarkKind { Id = "song", Name = "They Sang Your Name", How = "Three points at home, and a building that was yours.", Does = "Small skills in reach count double at home and nothing on the road. If you leave that team, it turns round." },
             new MarkKind { Id = "stick", Name = "A Friend's Stick", How = "He retired, and gave it to you.", Does = "One named skill in reach is yours, without a road to it.", Picks = true },
             new MarkKind { Id = "grudge", Name = "The Grudge", How = "They let you go.", Does = "Against that team, small skills in reach count double. It never fades." },
@@ -86,7 +87,7 @@ namespace HockeyGM.Season
                 if (!Near(socket, n)) continue;
                 worth *= m.Id switch
                 {
-                    "been-there" => night.Playoff ? 2 : 0.5, "overtime" => m.Done == true ? 2 : 0, "song" => m.Team == c.TeamId == night.Home ? 2 : 0, "grudge" => m.Team == night.Opponent ? 2 : 1, "knew" => night.Hurt ? 0.5 : 1.5, _ => 1,
+                    "been-there" => night.Playoff ? 2 : 0.5, "overtime" => m.Done == true ? 2 : 0, "song" => m.Team == c.TeamId == night.Home ? 2 : 0, "bus-legs" => night.Home ? 1 : 1.5, "grudge" => m.Team == night.Opponent ? 2 : 1, "knew" => night.Hurt ? 0.5 : 1.5, _ => 1,
                 };
             }
             return Math.Min(3, worth);
@@ -133,6 +134,13 @@ namespace HockeyGM.Season
                     if (him.Goalie != null) skills["weak-spot"] = Careers.WeakSpot(him);
                     else if (him.Pos == "D") skills["bad-turn"] = Careers.TurnsBadlyLeft(him) ? 1 : 2;
                 }
+                if (league.Players[player] is { Goalie: not null } g && g.TeamId != c.TeamId)
+                {
+                    var book = Callings.Book(c);
+                    for (var i = 1; i <= 5; i++) if (book[i] != 1) skills["book-" + i] = book[i];
+                }
+                Callings.ForMate(league, player, night, skills);
+                if (Callings.Star(league.Players[player]) is { Match: { } key } star) skills[key] = Callings.StarLevel(league.Players[player], star);
                 return skills.Count > 0 ? skills : null;
             }
             void Has(WebNode n)
@@ -151,11 +159,14 @@ namespace HockeyGM.Season
                 if (SkillWeb.Find(id) is { } n) Has(n);
             foreach (var (m, _) in Worn(c))
                 if (m.Id == "stick" && m.Skill != null) Has(SkillWeb.Find(m.Skill)!);
+            foreach (var t in c.Life?.Taught ?? new List<CareerLesson>())
+                if (SkillWeb.Find(t.Skill) is { } n) Has(n);
+            Callings.ForMatch(league, skills);
             return skills;
         }
 
-        /// <summary>He has this one: taken, or a friend's.</summary>
-        internal static bool Lent(Career c, string name) => c.Marks != null && Worn(c).Any(x => x.Mark.Id == "stick" && x.Mark.Skill != null && SkillWeb.Find(x.Mark.Skill)?.Name == name);
+        /// <summary>He has this one: taught, or a friend's.</summary>
+        internal static bool Lent(Career c, string name) => People.Taught(c, name) || c.Marks != null && Worn(c).Any(x => x.Mark.Id == "stick" && x.Mark.Skill != null && SkillWeb.Find(x.Mark.Skill)?.Name == name);
 
         // ---- Coming by them ----
 

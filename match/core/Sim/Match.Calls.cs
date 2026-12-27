@@ -26,6 +26,10 @@ namespace HockeyGM.Match.Sim
         Draws,
         /// <summary>Tape Job: which stick he comes out with.</summary>
         Stick,
+        /// <summary>Last Word: this man is one of the five for the last minute, or isn't any more.</summary>
+        Last,
+        /// <summary>To a referee, at a whistle; and whether he goes down when a stick touches him.</summary>
+        Argue, Falls,
         /// <summary>Not a person's: the computer's man with the puck means to pass to this one, and somebody can see it coming (The Thief).</summary>
         Tell,
     }
@@ -34,6 +38,7 @@ namespace HockeyGM.Match.Sim
     public static class Calls
     {
         public static readonly string[] Forechecks = { "balanced", "aggressive", "trap" }, Attacks = { "cycle", "crash", "perimeter", "rush" }, PowerPlays = { "umbrella", "1-3-1", "overload" }, Kills = { "box", "diamond", "aggressive" };
+        public static readonly string[] Falls = { "Stay on your feet", "Go down" };
         public static readonly string[] Draws = { "Wherever you send it", "The strong side point", "The far point", "Your left wing", "Your right wing" };
         public static readonly string[] Sticks = { "As it was", "More curve", "More flex", "Longer" };
     }
@@ -63,7 +68,13 @@ namespace HockeyGM.Match.Sim
             if (call == Call.Tell)
             {
                 foreach (var i in _skilled)
-                    if (_players[i].Side != p.Side && _players[i].OnIce && _players[i].Can(Skill.TheThief) && a >= 0 && a < _players.Count) (_players[i].Feats.TellFrom, _players[i].Feats.TellTo, _players[i].Feats.Telling) = (p.Index + 1, a + 1, TellFor);
+                {
+                    var q = _players[i];
+                    if (q.Side == p.Side || !q.OnIce || a < 0 || a >= _players.Count) continue;
+                    var near = q.Can(Skill.TheThief) && Vec2.Distance(q.Position, p.Position) <= ReadsWithin + 2;
+                    // (One who only knows plays he has seen twice: any other goes at once, and he's shown nothing.)
+                    if (near || q.Can(Skill.SeenThisBefore)) (q.Feats.TellFrom, q.Feats.TellTo, q.Feats.Telling) = (p.Index + 1, a + 1, near || KnowsThePlay(q, p, _players[a]) ? TellFor : 1);
+                }
                 return;
             }
             if (p.Has == null) return;
@@ -103,6 +114,9 @@ namespace HockeyGM.Match.Sim
                     s.Against = s.Against & ~(15 << 4 * b) | a << 4 * b;
                     break;
                 case Call.Draws when p.Can(Skill.WonClean) && One(Calls.Draws): s.DrawTo = a; break;
+                case Call.Last: Names(p, a); break;
+                case Call.Argue: Argues(p); break;
+                case Call.Falls when p.Can(Skill.Referees) && One(Calls.Falls): s.Falls = a; break;
                 case Call.Stick when p.Can(Skill.TapeJob) && One(Calls.Sticks) && AtTheBench: s.StickAs = a; break;
             }
         }
@@ -198,14 +212,14 @@ namespace HockeyGM.Match.Sim
             foreach (var i in _skilled)
             {
                 var p = _players[i];
-                if (!p.OnIce || p.Side == carrier.Side || !p.Can(Skill.TheThief) || p.Feats.TellFrom != carrier.Index + 1 && (p.Feats.Telling < 0 || Vec2.Distance(p.Position, carrier.Position) > ReadsWithin)) continue;
+                if (!p.OnIce || p.Side == carrier.Side || !p.Can(Skill.TheThief) && (!p.Can(Skill.SeenThisBefore) || p.Feats.SeenTwice == 0) || p.Feats.TellFrom != carrier.Index + 1 && (p.Feats.Telling < 0 || !p.Can(Skill.SeenThisBefore) && Vec2.Distance(p.Position, carrier.Position) > ReadsWithin)) continue;
                 return (true, p.Feats.TellFrom != carrier.Index + 1 ? -1 : p.Feats.Telling > 1 ? -2 : p.Feats.TellTo - 1);
             }
             return (false, -1);
         }
 
         /// <summary>The pass he can see coming, from whom to whom.</summary>
-        public (PlayerState From, PlayerState To)? Sees(PlayerState p) => p.Can(Skill.TheThief) && p.Feats.Telling > 0 && p.Feats.TellFrom > 0 ? (_players[p.Feats.TellFrom - 1], _players[p.Feats.TellTo - 1]) : ((PlayerState, PlayerState)?)null;
+        public (PlayerState From, PlayerState To)? Sees(PlayerState p) => (p.Can(Skill.TheThief) && p.Feats.Telling > 0 || p.Can(Skill.SeenThisBefore) && p.Feats.Telling > 1) && p.Feats.TellFrom > 0 ? (_players[p.Feats.TellFrom - 1], _players[p.Feats.TellTo - 1]) : ((PlayerState, PlayerState)?)null;
 
         /// <summary>Read the Bounce: where a loose puck will have all but stopped, or be in two and a half seconds.</summary>
         public Vec2? Bounces(PlayerState p)

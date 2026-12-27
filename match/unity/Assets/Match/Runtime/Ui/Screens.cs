@@ -395,6 +395,9 @@ namespace HockeyGM.Game
             }
             switch (Open)
             {
+                case Page.None when _app.Current == MatchApp.Mode.Film:
+                    _app.EndFilm();
+                    break;
                 case Page.None:
                     Go(Page.Pause);
                     break;
@@ -619,10 +622,33 @@ namespace HockeyGM.Game
         public void EnterCareer(LocalLeague league)
         {
             _league = league;
-            Career = new CareerView(league, ExitCareer, PlayHis);
+            Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene, Around = LookAround };
+            if (_saves != null && _careers != null)
+            {
+                Career.Found = (after, chair) => (chair ? _saves : _careers).Away(s => s.Found(after));
+                Career.Into = (after, chair) =>
+                {
+                    Shut();
+                    if (chair) Enter(after);
+                    else EnterCareer(after);
+                };
+            }
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
+        }
+
+        /// <summary>The league he plays in, to look at, and back to his page. It's the same league, so it stays open.</summary>
+        private void LookAround()
+        {
+            if (_league == null) return;
+            Season = new LeagueView(_league, () =>
+            {
+                Season?.Close();
+                Season = null;
+                Draw(Page.Career);
+            }, SettingsOf, true);
+            Draw(Page.Season);
         }
 
         private void ExitCareer()
@@ -633,15 +659,46 @@ namespace HockeyGM.Game
             Draw(Page.Careers);
         }
 
+        /// <summary>Clips from his own games, and then back to the page he was on.</summary>
+        private void ShowFilm(IReadOnlyList<string> clips)
+        {
+            _app.StartFilm(clips, FromTheIce);
+            Close();
+        }
+
+        /// <summary>Back to his page, from something that was filmed.</summary>
+        private void FromTheIce()
+        {
+            _app.StartDemo();
+            _back.Clear();
+            _back.Push(Page.Main);
+            Draw(Page.Career);
+        }
+
+        /// <summary>A scene of a career's that's filmed on the ice (<see cref="CareerView.Staged"/>).</summary>
+        private void ShowScene(HockeyGM.Season.Moment m, string from)
+        {
+            if (m.Kind == "net") _app.StartAlone(from, m.Title, m.Text, FromTheIce);
+            else
+            {
+                var setup = Dressed(from);
+                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce, m.Kind == "banner" ? m.Name : "");
+            }
+            Close();
+        }
+
         /// <summary>A career's next game, on the ice: only his own shifts are his to play.</summary>
-        private void PlayHis(string json, string? star)
+        private void PlayHis(string json, string? star, string? move, HockeyGM.Season.Moment? walk)
         {
             if (_league is not { } league) return;
             var setup = Dressed(json);
             Shown(() =>
             {
                 _booking = null;
-                _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star);
+                void Game() => _app.StartCareer(setup, new LeagueGame { LeagueId = league.Id, LeagueName = league.Name, GameId = setup.Game.Id, Solo = true, Career = true }, star, move);
+                // (The match makes its own of the setup, so the walk out to it can have the same one.)
+                if (walk != null) _app.StartStage(walk.Kind, setup, setup.People![0].PlayerId!, walk.Title, walk.Text, Game);
+                else Game();
                 Close();
             });
         }
@@ -730,7 +787,7 @@ namespace HockeyGM.Game
         /// <summary>The game just played goes into the league that's open.</summary>
         public void Book(MatchResult result)
         {
-            if (_app.Career is { } his && Career != null) _booking = Career.Book(ContractJson.Write(result), his.Write());
+            if (_app.Career is { } his && Career != null) _booking = Career.Book(ContractJson.Write(result), his.Write(), _app.Cutting is { } reel && _app.Match is { } over ? goals => reel.Finish(over, goals) : null);
             else if (_league != null) _booking = _app.League?.Watched == true ? _league.BookWatched(ContractJson.Write(result)) : _league.BookOwnGame(ContractJson.Write(result));
         }
 
@@ -1023,6 +1080,7 @@ namespace HockeyGM.Game
                 });
                 p.Pick("Button reminders", new[] { "On", "Off" }, Prefs.Hints ? 0 : 1, i => Prefs.Hints = i == 0);
                 p.Text(Device.Pad ? "In a game, up on the d-pad changes the camera, and left and right zoom." : "In a game, V changes the camera and the mouse wheel zooms.", "dim note");
+                p.Text(Device.Pad ? "In a pro career the d-pad is for what your skills let you call. Then only down changes the camera." : "In a pro career I, J, K and L are for what your skills let you call.", "dim note");
                 return;
             }
             if (_saves != null) p.Pick("Text size in leagues", Prefs.TextNames, Prefs.TextSize, i => Prefs.TextSize = i);

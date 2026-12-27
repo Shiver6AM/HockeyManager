@@ -25,6 +25,8 @@ namespace HockeyGM.Game
         private Vector3 _look;
         private bool _fresh;
 
+        /// <summary>The last of the game as it was drawn: a career's clips are cut from it too.</summary>
+        public FrameTape Tape => _tape;
         public bool On { get; private set; }
         /// <summary>Seconds it has been on.</summary>
         public float Age { get; private set; }

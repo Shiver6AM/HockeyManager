@@ -36,7 +36,7 @@ namespace HockeyGM.Game
                 return;
             }
             // Whatever can only be said now is named; the rest is a list.
-            var first = rows[0].Call is Call.Tap or Call.Timeout or Call.Chirp ? rows[0].Text : rows[rows.Count - 1].Call == Call.Stick ? rows[rows.Count - 1].Text : "Calls";
+            var first = rows[0].Call is Call.Tap or Call.Timeout or Call.Chirp or Call.Argue ? rows[0].Text : rows[rows.Count - 1].Call == Call.Stick ? rows[rows.Count - 1].Text : "Calls";
             var now = !calls!.Open ? first : $"{calls.At}|{calls.Option}|{string.Join("|", System.Linq.Enumerable.Select(rows, r => r.Text + r.Now + r.Options.Count))}";
             if (now == _shown && _pad == Device.Pad) return;
             (_shown, _pad) = (now, Device.Pad);

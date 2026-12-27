@@ -142,6 +142,9 @@ namespace HockeyGM.Match.Sim
             _netByAttack = o._netByAttack;
             Trips = o.Trips;
             NetsOff = o.NetsOff;
+            _plan = o._plan;
+            _planKey = o._planKey;
+            _planSide = o._planSide;
             Copy.Array(o._level, _level);
             Home.CopyFrom(o.Home);
             Away.CopyFrom(o.Away);

@@ -10,7 +10,7 @@ namespace HockeyGM.Season
     /// </summary>
     internal static partial class SceneBook
     {
-        public static readonly IReadOnlyList<Scene> All = Coach().Concat(Room()).Concat(Rival()).Concat(Hurt()).Concat(Press()).Concat(Upstairs()).Concat(Home()).Concat(Business()).ToList();
+        public static readonly IReadOnlyList<Scene> All = Coach().Concat(Room()).Concat(Rival()).Concat(Hurt()).Concat(Press()).Concat(Upstairs()).Concat(Home()).Concat(Business()).Concat(Friends()).Concat(Stories()).Concat(FarmBook()).Concat(JuniorBook()).Concat(AbroadBook()).Concat(LongRun()).Concat(Before()).Concat(Tape()).Concat(OpeningBook()).ToList();
         public static readonly IReadOnlyDictionary<string, Scene> ById = All.ToDictionary(s => s.Id);
 
         private static SceneAnswer A(string text, string terms, Func<Cast, string> does, double nerve = 0, (string, double) lean = default, Func<Cast, bool>? when = null, Func<Cast, string>? kept = null, Func<Cast, string>? broken = null) =>
@@ -50,7 +50,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "tape", Title = "He's got the clip", Kind = "tape", Again = 28,
+                Id = "tape", Title = "He's got the clip", Kind = "tape", Place = "any", Again = 28,
                 Fits = c => c.Last is { How: "played" } g && Clip(g) != null ? 45 : 0,
                 Where = _ => "The video room. One chair is out.",
                 Lines = c => Say(("{coach}", Clip(c.Last!)!.Text), (null, "He runs it again without saying anything.")),
@@ -69,7 +69,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "sat", Title = "Not on the board", Kind = "office", Again = 40, Fits = c => c.C.Sat >= 2 && c.Last?.How == "scratched" ? 80 : 0,
+                Id = "sat", Title = "Not on the board", Kind = "office", Place = "any", Again = 40, Fits = c => c.C.Sat >= 2 && c.Last?.How == "scratched" ? 80 : 0,
                 Where = _ => "The lines are on the whiteboard. You read it twice.",
                 Lines = _ => Say(("{coach}", "Something on your mind?")),
                 Answers = new[]
@@ -119,7 +119,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "meeting", Title = "The meeting without him", Kind = "room", Again = 120, Fits = c => c.Clock("coach") && c.Life.Clocks.Find(x => x.Id == "coach")!.At >= 3 && c.Vet() ? 90 : 0,
+                Id = "meeting", Title = "The meeting without him", Kind = "room", Again = 120, Fits = c => c.Years == 0 && c.Clock("coach") && c.Life.Clocks.Find(x => x.Id == "coach")!.At >= 3 && c.Vet() ? 90 : 0,
                 Where = _ => "Players only. Somebody has put a towel over the camera.",
                 Lines = _ => Say(("{vet}", "He's lost it. We all know he has. If ten of us say it upstairs, it's done by the weekend."), (null, "They go round the room. It gets to you.")),
                 Answers = new[]
@@ -154,7 +154,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "long-shifts", Title = "The stopwatch", Kind = "bench", Again = 60, Fits = c => c.C.Games.Skip(Math.Max(0, c.C.Games.Count - 4)).Count(g => g.Learned?.Any(l => l.Text.EndsWith("too long", StringComparison.Ordinal)) == true) >= 2 ? 50 : 0,
+                Id = "long-shifts", Title = "The stopwatch", Kind = "bench", Place = "any", Again = 60, Fits = c => c.C.Games.Skip(Math.Max(0, c.C.Games.Count - 4)).Count(g => g.Learned?.Any(l => l.Text.EndsWith("too long", StringComparison.Ordinal)) == true) >= 2 ? 50 : 0,
                 Where = _ => "Practice. He's holding a stopwatch, and he's looking at you.",
                 Lines = _ => Say(("{coach}", "You know what the other four do when you stay out? They wait for you. Tired.")),
                 Answers = new[]
@@ -171,7 +171,7 @@ namespace HockeyGM.Season
         {
             yield return new Scene
             {
-                Id = "wants-puck", Title = "He wants the puck", Kind = "bench", Again = 85, Fits = c => c.Played && c.Linemate(p => p.Pos != "G" && p.Hidden.Personality.Ambition >= 0.5, cold: true) ? 30 : 0,
+                Id = "wants-puck", Title = "He wants the puck", Kind = "bench", Place = "any", Again = 85, Fits = c => c.Played && c.Linemate(p => p.Pos != "G" && p.Hidden.Personality.Ambition >= 0.5, cold: true) ? 30 : 0,
                 Where = _ => "Between drills. {mate} bangs his stick once, hard.",
                 Lines = _ => Say(("{mate}", "Three times. Three times last night I'm standing there alone. Am I invisible?")),
                 Answers = new[]
@@ -184,7 +184,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "after-practice", Title = "One more time", Kind = "bench", Again = 75, Fits = c => c.Played && c.Linemate(p => p.Pos != "G") && c.Regard("mate") >= 5 ? 24 : 0,
+                Id = "after-practice", Title = "One more time", Kind = "bench", Place = "any", Again = 75, Fits = c => c.Played && c.Linemate(p => p.Pos != "G") && c.Regard("mate") >= 5 ? 24 : 0,
                 Where = _ => "Everybody's gone in. {mate} hasn't.",
                 Lines = _ => Say(("{mate}", "That thing off the half wall. We nearly had it. Ten minutes.")),
                 Answers = new[]
@@ -201,7 +201,7 @@ namespace HockeyGM.Season
                 Answers = new[]
                 {
                     A("\"Okay.\"", "He plays tomorrow. You'll know why he shouldn't", c => So("He sleeps, or acts like it. You watch the road.", () => c.Regard("mate", 16), () => c.Trouble("secret", $"{c.N("mate")}'s headaches", $"{c.N("mate")} takes one more hit than he should.", 1, 5, "mate"), () => c.Fact("knew", 1)), lean: ("open", -16)),
-                    A("\"You tell him or I do. By morning.\"", "He'll be out for weeks, and he'll know it was you", c => So("He tells them. Three weeks. He doesn't sit with you until February.", () => c.Hurt("mate", "Concussion", 21), () => c.Regard("mate", -30), () => c.Regard("trainer", 14), () => c.Nerve(5)), nerve: 8, lean: ("open", 14)),
+                    A("\"You tell him or I do. By morning.\"", "He'll be out for weeks, and he'll know it was you", c => So("He tells them. Three weeks. He doesn't sit with you until February.", () => c.Light("f-secret", 3, 7, "You made {mate} tell them about the headaches.", "mate"), () => c.Hurt("mate", "Concussion", 21), () => c.Regard("mate", -30), () => c.Regard("trainer", 14), () => c.Nerve(5)), nerve: 8, lean: ("open", 14)),
                     A("Say nothing to him. Tell {trainer} at breakfast", "He'll be out for weeks. He won't know who", c => So("{trainer} finds a reason to look at him. Three weeks. {mate} goes round the room working out who.", () => c.Hurt("mate", "Concussion", 21), () => c.Regard("trainer", 10), () => c.Fact("told", 1), () => c.Fact("told-day", c.Life.Day)), lean: ("open", -6)),
                 },
             };
@@ -262,9 +262,9 @@ namespace HockeyGM.Season
                 Lines = _ => Say(("{kid}", "Is there, like, a place people sit?")),
                 Answers = new[]
                 {
-                    A("\"Next to me.\"", "He'll be next to you for a while", c => So("He asks four hundred questions. On the third day you notice you know the answers.", () => c.Regard("kid", 28), () => c.Fact("kid:" + c.Who["kid"], c.Overall(c.P("kid"))), () => c.Rate("OffIQ", 3, 15, "Somebody to ask", "kid"), () => c.Rate("DefIQ", 3, 15, "Somebody to ask", "kid"), () => c.Room(2)), nerve: 4, lean: ("team", 12)),
+                    A("\"Next to me.\"", "He'll be next to you for a while", c => So("He asks four hundred questions. On the third day you notice you know the answers.", () => c.Light("f-kid", 4, 8, "{kid} came in with his skates in a grocery bag, and you said: next to me.", "kid"), () => c.Regard("kid", 28), () => c.Fact("kid:" + c.Who["kid"], c.Overall(c.P("kid"))), () => c.Rate("OffIQ", 3, 15, "Somebody to ask", "kid"), () => c.Rate("DefIQ", 3, 15, "Somebody to ask", "kid"), () => c.Room(2)), nerve: 4, lean: ("team", 12)),
                     A("Point at the empty stall", "", c => So("He sits. Nobody's been unkind. You remember what that's like, exactly.", () => c.Nerve(3), () => c.Learn(10, 5, "Eyes on your own work")), lean: ("team", -8)),
-                    A("Send him to sit in the captain's stall", "Everybody will laugh. Nearly everybody", c => So("It gets the biggest laugh since October. He laughs last, and longest, and not very well.", () => c.Room(6), () => c.Regard("kid", -25), () => c.Nerve(5)), lean: ("hot", 8)),
+                    A("Send him to sit in the captain's stall", "Everybody will laugh. Nearly everybody", c => So("It gets the biggest laugh since October. He laughs last, and longest, and not very well.", () => c.Fact("kid-laughed", 1), () => c.Light("f-kid", 4, 8, "{kid} came in with his skates in a grocery bag, and you sent him to sit in the captain's stall.", "kid"), () => c.Room(6), () => c.Regard("kid", -25), () => c.Nerve(5)), lean: ("hot", 8)),
                 },
             };
             yield return new Scene
@@ -297,7 +297,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "stick", Title = "The man with the sticks", Kind = "room", Again = 120, Fits = c => c.Games.Count >= 6 ? 14 : 0,
+                Id = "stick", Title = "The man with the sticks", Kind = "room", Place = "any", Again = 120, Fits = c => c.Games.Count >= 6 ? 14 : 0,
                 Where = _ => "The equipment room. It smells of glue, and there's always coffee.",
                 Lines = _ => Say(("The equipment man", "I've watched you. Your stick's fighting you. I could have a dozen done by tomorrow, but you've got to pick which way.")),
                 Answers = new[]
@@ -325,7 +325,7 @@ namespace HockeyGM.Season
             };
             yield return new Scene
             {
-                Id = "goalie", Title = "Nobody talks to him", Kind = "room", Again = Year, Fits = c => c.Lost(4) >= 3 && c.Goalie() ? 26 : 0,
+                Id = "goalie", Title = "Nobody talks to him", Kind = "room", Place = "any", Again = Year, Fits = c => c.Lost(4) >= 3 && c.Goalie() ? 26 : 0,
                 Where = _ => "{goalie} is sitting in full gear, two hours after practice. There's a rule about not speaking to him.",
                 Lines = _ => Say((null, "He's looking at the wall. He's been looking at it for some time.")),
                 Answers = new[]

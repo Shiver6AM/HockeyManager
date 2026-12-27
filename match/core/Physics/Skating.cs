@@ -160,7 +160,8 @@ namespace HockeyGM.Match.Physics
             p.Position = next;
 
             // The body faces the way he's going, or away from it skating backward.
-            if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
+            if (p.Action == ActionKind.Spin) { } // (the match turns him)
+            else if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
             {
                 // Steered by a person, he turns to where he's told to go, before his feet get there.
                 var to = backward ? (-p.Intent.Move).Angle : p.Intent.Move.Angle;
@@ -348,9 +349,13 @@ namespace HockeyGM.Match.Physics
                         return p.Position + Grip.Within(p, p.ActionAim, PokeTurn) * (r + 0.6 + Grip.Longer(p));
                     case ActionKind.OneTimer when loosePuck is Vec2 coming && ComingBy(p, coming, puckVelocity, ahead) is Vec2 meet:
                         return meet;
+                    case ActionKind.SlapPass when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.SlapShot when p.ActionPhase == ActionPhase.Windup:
                     case ActionKind.OneTimer when p.ActionPhase == ActionPhase.Windup:
                         return p.Position + f * 0.45 * r + side * 0.5 * r;
+                    case ActionKind.Spin:
+                        return p.Position + f * 0.55 * r + side * 0.2 * r; // tight in to him
+                    case ActionKind.OneHand when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.WristShot when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.SnapShot when p.ActionPhase != ActionPhase.Recovery:
                     case ActionKind.Backhand when p.ActionPhase != ActionPhase.Recovery:

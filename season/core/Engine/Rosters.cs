@@ -202,7 +202,7 @@ namespace HockeyGM.Season
                 var swapped = false;
                 foreach (var g in new[] { 'F', 'D', 'G' })
                 {
-                    var up = Farm.BestOnFarm(league, team, g);
+                    var up = Farm.Best(Farm.FarmRoster(league, team).Where(p => p.Injury == null && Ratings.Group(p) == g && !Careers.Is(league, p.Id))); // (when a career goes up is a scene)
                     var down = Farm.Worst(Farm.ActiveRoster(league, team).Where(p => Ratings.Group(p) == g && !Careers.Is(league, p.Id)));
                     if (up == null || down == null || Ratings.Overall(up) < Ratings.Overall(down) + margin) continue;
                     if (Waivers.Needs(league, down))

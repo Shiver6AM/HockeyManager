@@ -131,12 +131,12 @@ namespace HockeyGM.Season
                 {
                     A("Put on weight", "Harder to move. A step slower", c => So("Eggs. So many eggs. You come back eight pounds heavier and none of it's fat.", () => Body.Rate(c.Me, SkaterRating.Checking, 4), () => Body.Rate(c.Me, SkaterRating.Skating, -1), () => Body.Wear(c.League, "legs", 1.5)), lean: ("reckless", 4)),
                     A("Get faster", "Hills. It takes most of what you had left", c => So("There's a hill behind the school. You know every stone in it by August.", () => Body.Rate(c.Me, SkaterRating.Skating, 2), () => Body.Rate(c.Me, SkaterRating.Checking, -1), () => c.Nerve(-12)), lean: ("team", 4)),
-                    A("Have the operation", "It mends most of what's worn. You miss camp, and the start of the season, and somebody won't", c =>
+                    A("Have the operation", "It mends most of what's worn. You miss camp and the start of the season, and somebody else doesn't", c =>
                     {
                         var w = Worst(c)!.Value;
                         return So($"You wake up and it's already done. \"There was a lot in there,\" says the surgeon, about your {w.Name.ToLowerInvariant()}.", () => Body.Wear(c.League, w.Id, -Body.Of(c.C, w.Id) * 0.6), () => c.Wind("hip", -20), () => c.Fact("operated", 1), () => c.Trust(-6));
                     }, nerve: 6, when: c => Worst(c) is { } w && (Body.Of(c.C, w.Id) >= 25 || c.Clock("hip")), lean: ("reckless", -10)),
-                    A("Go home", "Nothing gets better, except you", c => So("You mow the lawn. You go to a wedding. One morning you wake up and want to skate.", () => c.Nerve(60), () => c.Regard("home", 20), () => { foreach (var p in Body.Parts) Body.Wear(c.League, p.Id, -4); }), lean: ("reckless", -6)),
+                    A("Go home", "Nothing gets better, except you", c => So("You mow the lawn. You go to a wedding. One morning you wake up and want to skate.", () => c.Nerve(60), () => c.Regard("family", 20), () => { foreach (var p in Body.Parts) Body.Wear(c.League, p.Id, -4); }), lean: ("reckless", -6)),
                 },
             };
             yield return new Scene

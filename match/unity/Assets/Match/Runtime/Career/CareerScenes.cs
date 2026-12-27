@@ -36,6 +36,7 @@ namespace HockeyGM.Game.Pro
                 _head.Text(was.Title, "scene-title");
                 c[0].Text(Quotes(was.Answer), "scene-said");
                 c[0].Text(Quotes(was.After), "scene-text");
+                if (was.Took == false) c[0].Text("It isn't what you were told on the phone.", "career-clock");
                 if (_before != null) Changed(c[0].Box("scene-changed"), _before, d);
                 c[0].Press("On", () =>
                 {
@@ -49,12 +50,14 @@ namespace HockeyGM.Game.Pro
             var words = _head.Box("career-who");
             words.Text(Place(s.Kind), "career-first");
             words.Text(s.Title, "scene-title");
+            if (s.From != null) c[0].Text(s.From, "scene-from");
             c[0].Text(s.Where, "scene-text soft");
             foreach (var (who, text) in s.Lines)
             {
                 if (who != null) c[0].Text(who, "scene-who");
                 c[0].Text(who == null ? Quotes(text) : $"“{text}”", who == null ? "scene-text" : "scene-line");
             }
+            Calls(c[0], s);
             var answers = c[0].Box("scene-answers");
             var first = true;
             for (var i = 0; i < s.Answers.Count; i++)
@@ -66,6 +69,7 @@ namespace HockeyGM.Game.Pro
                 var said = b.Box("scene-answer-words");
                 said.Text(Quotes(a.Text), "scene-answer-text");
                 if (a.Terms != "") said.Text(a.Terms, "scene-terms");
+                if (s.Advice == i) said.Text($"What {(s.Rang == "Your father" ? "your father" : s.Rang)} would do", "scene-terms advice");
                 if (a.Against) said.Text("It isn't like you", "scene-terms against");
                 if (a.Nerve > 0) b.Text(a.Cannot ? $"Takes {Words.N(a.Nerve)} nerve. You have {Words.N(Math.Floor(d.Career.Life!.Nerve))}" : $"{Words.N(a.Nerve)} nerve", "scene-cost" + (a.Cannot ? " cannot" : ""));
                 b.SetEnabled(!a.Cannot);
@@ -188,7 +192,9 @@ namespace HockeyGM.Game.Pro
             Head(into, "Off the ice");
             Nerve(into, life);
             into.Said("Your evenings", Evening(d));
-            into.Press("Who you are, and who's with you", () => Go(Page.Life), "solid quiet career-play").name = "life";
+            var two = into.Box("career-pair spaced");
+            two.Press("Your people", () => Go(Page.People), "solid quiet").name = "people";
+            two.Press("Your life", () => Go(Page.Life), "solid quiet").name = "life";
         }
 
         private static string Evening(CareerPage d)
@@ -206,7 +212,7 @@ namespace HockeyGM.Game.Pro
 
         private static readonly Dictionary<string, string> Skills = new Dictionary<string, string>
         {
-            ["Skating"] = "Skating", ["Shooting"] = "Shooting", ["Passing"] = "Passing", ["Handling"] = "Handling", ["Checking"] = "Checking", ["OffIQ"] = "Reading the attack", ["DefIQ"] = "Reading the defence", ["Endurance"] = "Endurance",
+            ["Skating"] = "Skating", ["Shooting"] = "Shooting", ["Passing"] = "Passing", ["Handling"] = "Handling", ["Checking"] = "Checking", ["OffIQ"] = "Reading the attack", ["DefIQ"] = "Reading the defence", ["Endurance"] = "Endurance", ["Discipline"] = "Discipline", ["Faceoffs"] = "Faceoffs",
         };
 
         /// <summary>The evening being chosen, while there's still somebody or something to choose for it.</summary>
@@ -222,7 +228,7 @@ namespace HockeyGM.Game.Pro
             var on = _planning ?? life.Plan;
             foreach (var (id, name, text) in Life.Plans)
             {
-                if (id == "clock" && life.Clocks.Count == 0) continue;
+                if (id == "clock" && life.Clocks.Count == 0 || id == "mate" && d.Room.Count == 0 || id == "home" && life.Facts.Or("home", 0) <= 0) continue;
                 var b = c[0].Press("", () => Evenings(id), "scene-answer evening" + (id == on ? " on first" : ""));
                 b.name = "evening " + id;
                 var words = b.Box("scene-answer-words");
@@ -251,19 +257,9 @@ namespace HockeyGM.Game.Pro
 
             Money(c[0], d);
             Bones(c[0], d);
+            Telling(c[0], d);
 
-            if (d.Rival is { } r)
-            {
-                Head(c[1], "The man for your job", true);
-                Man(c[1], r, Life.Regard(life, r.Id));
-            }
-            if (d.People.Count > 0)
-            {
-                Head(c[1], "The room", d.Rival == null);
-                foreach (var (man, regard) in d.People.Where(p => p.Man.Id != d.Rival?.Id)) Man(c[1], man, regard);
-            }
-            Head(c[1], "The others");
-            foreach (var (id, what) in new[] { ("gm", "general manager"), ("trainer", "trainer"), ("press", "the paper") }) c[1].Said($"{life.Names.Or(id, "")}, {what}", Thinks(Life.Regard(life, id)), "hot-" + Warm(Life.Regard(life, id)));
+            Tape(c[1], d);
             var rated = life.Effects.Where(e => e.By != 0).ToList();
             if (rated.Count > 0)
             {

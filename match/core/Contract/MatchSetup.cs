@@ -88,6 +88,9 @@ namespace HockeyGM.Match.Contract
         public string? SeriesId { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public int? GameNumber { get; set; }
+        /// <summary>"small" for a farm team's building.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Venue { get; set; }
     }
 
     public sealed class Rules

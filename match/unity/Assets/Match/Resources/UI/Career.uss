@@ -18,7 +18,7 @@
 .gm .career-number { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 62px; color: #6E7782; margin: 0 26px 0 14px; }
 
 /* What's next */
-.gm .home-club.still:hover { background-color: rgba(0, 0, 0, 0); }
+.gm .home-club.moment:hover { background-color: rgba(0, 0, 0, 0); }
 .gm .career-next { margin: 8px 0 18px 0; }
 .career-job { margin: 0 0 16px 0; padding: 12px 18px 14px 18px; border-radius: 6px; background-color: #2C3239; }
 .career-job.did { background-color: rgba(63, 191, 127, 0.18); }
@@ -38,9 +38,10 @@
 .gm .career-story { font-size: 23px; color: #CDD3DA; white-space: normal; margin: 3px 0; }
 
 /* Tables and games */
-.career-row { flex-direction: row; align-items: center; height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
+.career-row { flex-direction: row; align-items: center; min-height: 32px; border-bottom-width: 1px; border-bottom-color: #2C3239; }
 .gm .career-cell { font-size: 23px; color: #EDEFF2; width: 48px; -unity-text-align: middle-right; flex-shrink: 0; }
 .gm .career-cell.name { flex-grow: 1; flex-shrink: 1; width: auto; -unity-text-align: middle-left; }
+.gm .career-row.his .career-cell { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
 .gm .career-row.heads .career-cell { font-size: 21px; color: #A2AAB5; }
 .gm .career-score { width: 92px; font-size: 24px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); -unity-text-align: middle-left; flex-shrink: 0; }
 .gm .career-game .line-end { -unity-font-definition: url("BarlowCondensed-Regular.ttf"); }
@@ -106,6 +107,25 @@
 .scene-nerve { margin-top: 14px; flex-shrink: 0; }
 .gm .home .scene-on { width: 320px; margin-top: 12px; }
 
+.gm .scene-from { font-size: 24px; color: #F0DC64; white-space: normal; margin: 0 0 14px 0; padding: 0 0 0 14px; border-left-width: 3px; border-left-color: #F0DC64; }
+.gm .scene-terms.advice { color: #F0DC64; }
+.ringing { align-items: center; flex-shrink: 0; margin: 8px 0 4px 0; }
+.gm .ringing-head { font-size: 24px; color: #A2AAB5; margin: 0 14px 6px 4px; }
+.gm .ringing .view { background-color: #2C3239; }
+.gm .ringing .view:hover, .gm .ringing .view:focus { background-color: #56606D; color: #FFFFFF; }
+
+/* His people, and the room when it votes */
+.friend { margin: 0 0 12px 0; padding: 12px 14px; border-radius: 6px; background-color: #2C3239; flex-shrink: 0; }
+.gm .friend-name { font-size: 26px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.voter { flex-direction: row; align-items: center; min-height: 50px; border-bottom-width: 1px; border-bottom-color: #2C3239; flex-shrink: 0; }
+.gm .voter .line-name { width: 190px; flex-grow: 0; }
+.gm .voter-leans { width: 210px; font-size: 24px; }
+.gm .voter-leans.unknown { color: #6E7782; }
+.voter-acts { flex-direction: row; align-items: center; margin-left: auto; }
+.gm .voter-acts .view { font-size: 22px; height: 38px; margin: 0 0 0 6px; background-color: #2C3239; }
+.gm .voter-acts .view.on { background-color: #56606D; color: #FFFFFF; }
+.gm .voter-acts .view:hover, .gm .voter-acts .view:focus { background-color: #F0DC64; color: #14171B; }
+
 /* Off the ice */
 .gm .evening { padding: 8px 16px 10px 13px; margin-bottom: 6px; }
 .gm .evening .scene-answer-text { font-size: 25px; }
@@ -114,6 +134,7 @@
 .gm .career-owed { font-size: 24px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); white-space: normal; flex-shrink: 1; }
 .gm .career-clock { font-size: 22px; color: #A2AAB5; white-space: normal; margin: 0 0 8px 0; }
 .owed-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 32px; flex-shrink: 0; }
+.gm .owed-row > .career-owed { flex-grow: 1; flex-basis: 0; }
 .pips { flex-direction: row; flex-shrink: 0; }
 .pip { width: 18px; height: 10px; margin-right: 4px; background-color: #3A424D; }
 .pip.hot-4 { background-color: #A7D65C; }
@@ -161,4 +182,125 @@
 .career-kinds .segment { min-width: 60px; padding: 0 15px; }
 .career-club { flex-direction: row; align-items: center; width: 330px; }
 .career-club-name { font-size: 24px; color: #e6edf6; }
-.under-pick { margin: -6px 0 8px 250px; }
+.gm .under-pick { margin: -6px 0 18px 250px; }
+
+/* The net, as goalies think he sees it */
+.book-net { width: 300px; height: 200px; margin: 8px 0 14px 0; border-width: 6px; border-bottom-width: 0; border-color: #C8452F; border-top-left-radius: 8px; border-top-right-radius: 8px; background-color: #20252B; flex-shrink: 0; }
+.book-net .book-spot { position: absolute; width: 58px; height: 58px; margin: 0; border-radius: 29px; background-color: #4A535E; }
+.book-net .book-spot.hot-1 { background-color: #E8775C; }
+.book-net .book-spot.hot-2 { background-color: #F2A950; }
+.book-net .book-spot.hot-4 { background-color: #A7D65C; }
+.book-net .spot-1 { left: 14px; top: 14px; }
+.book-net .spot-2 { right: 14px; top: 14px; }
+.book-net .spot-3 { left: 14px; bottom: 10px; }
+.book-net .spot-4 { right: 14px; bottom: 10px; }
+.book-net .spot-5 { left: 115px; bottom: 10px; }
+.gm .friend .solid { background-color: #434C57; color: #EDEFF2; }
+.gm .friend .solid:hover, .gm .friend .solid:focus { background-color: #FFEE85; color: #14171B; }
+.gm .friend .web-spots .view { background-color: #3A424C; font-size: 22px; }
+.gm .friend .web-spots .view.on { background-color: #56606D; color: #FFFFFF; }
+.gm .friend .web-spots .view:hover, .gm .friend .web-spots .view:focus { background-color: #F0DC64; color: #14171B; }
+.gm .friend .setting-label { width: 120px; min-width: 0; flex-grow: 0; }
+.gm .friend .league-field { flex-grow: 1; width: auto; }
+
+/* ---------------------------------------------------------------- scenes without people (CareerStills.cs) */
+
+.gm .moment { position: absolute; left: 0; top: 0; right: 0; bottom: 0; margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: #000000; overflow: hidden; justify-content: space-between; align-items: stretch; }
+.gm .moment:hover, .gm .moment:focus, .gm .moment:active { background-color: #000000; border-width: 0; }
+.gm .moment .film-bar.top { height: 13%; background-color: #000000; border-width: 0; } /* (a page's own top bar is called that too) */
+.moment .film-title, .moment .film-when { -unity-text-align: middle-left; white-space: normal; }
+.still-stage { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-size: cover; background-position: center; align-items: center; justify-content: center; -unity-text-align: upper-left; }
+.still-edge { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* The board */
+.still-sheet { background-color: #3A3F45; }
+.lines-board { width: 1340px; height: 640px; background-color: #F1F3F4; border-width: 12px; border-color: #9AA1A8; border-top-color: #C3C8CD; border-bottom-color: #7C848C; border-radius: 6px; padding: 20px 34px; rotate: -0.6deg; }
+.board-head { flex-direction: row; justify-content: space-between; border-bottom-width: 3px; border-bottom-color: #1E3A8A; padding-bottom: 6px; margin-bottom: 16px; }
+.gm .board-team { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 44px; color: #14171B; }
+.gm .board-game { font-size: 34px; color: #1E3A8A; -unity-text-align: middle-right; }
+.board-rows { flex-direction: row; flex-grow: 1; }
+.board-half { flex-grow: 2; flex-basis: 0; margin-left: 46px; }
+.board-half.wide { flex-grow: 3; margin-left: 0; }
+.board-line { flex-direction: row; align-items: center; height: 76px; margin-bottom: 20px; }
+.gm .board-slot { width: 34px; font-size: 34px; color: #B42318; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .board-slot.out { width: 160px; font-size: 28px; }
+.board-out { margin-top: 30px; }
+.board-place { flex-grow: 1; flex-basis: 0; height: 58px; margin-right: 12px; }
+.board-place.waits { position: absolute; right: -14px; width: 170px; top: 26px; }
+.board-out .board-place.waits { position: relative; right: 0; top: 0; }
+.gm .strip-name { flex-grow: 1; font-size: 31px; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); color: #14171B; background-color: #FFFFFF; border-width: 1px; border-color: #C6CBD0; border-bottom-width: 3px; border-bottom-color: #A9AFB5; border-radius: 3px; -unity-text-align: middle-center; margin: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
+.gm .strip-name.his { position: absolute; height: 58px; background-color: #F0DC64; border-color: #C9B53C; border-bottom-color: #A08E22; }
+
+/* The paper */
+.still-paper { background-color: #2B2119; }
+.paper { width: 1080px; height: 860px; margin-top: 170px; background-color: #E9E4D8; padding: 26px 44px; }
+.paper-top { flex-direction: row; justify-content: space-between; }
+.gm .paper-small { font-size: 21px; color: #55504A; }
+.gm .paper-mast { -unity-font-definition: url("Oswald-Medium.ttf"); font-size: 40px; color: #2A2724; -unity-text-align: middle-center; border-bottom-width: 2px; border-top-width: 2px; border-color: #2A2724; margin: 2px 0 14px 0; padding: 2px 0 6px 0; }
+.gm .paper-head { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 78px; color: #1B1917; white-space: normal; margin: -10px 0 14px 0; }
+.paper-under { flex-direction: row; }
+.paper-picture { width: 430px; height: 390px; background-size: cover; background-position: center; background-color: #8F8A80; -unity-background-image-tint-color: #C9C3B6; margin-right: 32px; flex-shrink: 0; }
+.paper-words { flex-grow: 1; flex-shrink: 1; }
+.gm .paper-by { font-size: 22px; color: #55504A; margin-bottom: 4px; }
+.gm .paper-lead { font-size: 32px; color: #1B1917; white-space: normal; margin-bottom: 16px; }
+.paper-columns { flex-direction: row; }
+.paper-column { flex-grow: 1; flex-basis: 0; margin-right: 22px; }
+.paper-line { height: 6px; margin-bottom: 11px; background-color: rgba(42, 39, 36, 0.34); }
+
+/* The television */
+.still-tv, .still-draft { background-color: #07090C; }
+.tv { width: 1260px; height: 690px; border-width: 14px; border-color: #15181C; border-radius: 8px; background-color: #12254A; overflow: hidden; }
+.tv-head { flex-direction: row; align-items: center; height: 84px; background-color: #B42318; padding: 0 28px; }
+.gm .tv-title { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 46px; color: #FFFFFF; flex-grow: 1; }
+.gm .tv-clock { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 40px; color: #FFFFFF; margin-right: 34px; }
+.gm .tv-mute { font-size: 28px; color: #7BE3A0; background-color: rgba(0, 0, 0, 0.55); padding: 4px 14px; }
+.tv-list { flex-grow: 1; padding: 16px 28px; }
+.tv-row { flex-direction: row; align-items: center; min-height: 66px; border-bottom-width: 1px; border-bottom-color: rgba(255, 255, 255, 0.16); }
+.gm .tv-kind { width: 104px; font-size: 25px; color: #F0DC64; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); flex-shrink: 0; }
+.gm .tv-text { font-size: 28px; color: #FFFFFF; white-space: normal; flex-shrink: 1; -unity-text-align: middle-left; }
+.tv-row.his { background-color: rgba(240, 220, 100, 0.20); }
+.tv-ticker { height: 46px; background-color: #0A1530; justify-content: center; overflow: hidden; }
+.gm .tv-left { font-size: 25px; color: #A9B8D6; -unity-text-align: middle-center; }
+.gm .tv-ticking { position: absolute; left: 0; font-size: 25px; color: #A9B8D6; }
+
+/* The telephone */
+.still-phone { background-color: #0C0B0A; }
+.phone-table { position: absolute; left: -80px; right: -80px; top: 250px; bottom: -200px; background-color: #1E1812; border-top-width: 5px; border-top-color: #352A1E; rotate: -3deg; }
+.phone { width: 360px; height: 640px; border-width: 9px; border-color: #050505; border-radius: 44px; background-color: #1B2433; align-items: center; padding: 34px 20px; }
+.gm .phone-time { font-size: 28px; color: #CDD3DA; margin-bottom: 70px; }
+.gm .phone-who { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 54px; color: #FFFFFF; white-space: normal; -unity-text-align: middle-center; }
+.gm .phone-what { font-size: 30px; color: #A2AAB5; flex-grow: 1; }
+.phone-keys { flex-direction: row; justify-content: space-around; width: 100%; margin-bottom: 30px; }
+.phone-key { width: 84px; height: 84px; border-radius: 42px; }
+.phone-key.no { background-color: #D3412F; }
+.phone-key.yes { background-color: #34B36B; }
+
+/* The bus, and the lights */
+.still-bus { background-color: #050608; }
+.bus-outside { position: absolute; left: 190px; right: 150px; top: 0; bottom: 0; background-color: #06080F; }
+.bus-lights { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.bus-face { position: absolute; right: 120px; top: 170px; width: 1000px; height: 1000px; background-size: cover; background-position: center; -unity-background-image-tint-color: #93A6C8; }
+.bus-pillar { position: absolute; top: 0; bottom: 0; width: 34px; background-color: #14171C; border-left-width: 3px; border-right-width: 3px; border-left-color: #22272F; border-right-color: #07080A; }
+.bus-pillar.left { left: 160px; }
+.bus-pillar.right { right: 118px; }
+.bus-seat { position: absolute; left: -140px; bottom: -80px; width: 460px; height: 760px; border-radius: 90px; background-color: #0D0F13; border-top-width: 4px; border-top-color: #1D222A; border-right-width: 3px; border-right-color: #191D24; }
+.still-lights { background-color: #0B0D12; }
+
+/* ---------------------------------------------------------------- when it's over (CareerOver.cs) */
+.over-team { align-items: center; }
+.gm .over-team .crest-row { margin-right: 10px; }
+.gm .over-team .voter-leans { width: 130px; }
+.gm .career-play.spaced { margin-top: 18px; }
+.gm .next-one .small-button { background-color: #2C3239; color: #EDEFF2; }
+.gm .next-one .small-button:hover, .gm .next-one .small-button:focus { background-color: #4A5462; }
+.gm .next-one .league-field .unity-base-text-field__input { background-color: #2C3239; border-color: #4A5462; color: #EDEFF2; }
+.gm .career-play.apart { margin-top: 14px; }
+
+/* What he wants, on hockey tape. */
+.gm .tape { background-color: #E4E0D3; padding: 6px 18px; margin: 0 0 10px 0; align-self: flex-start; max-width: 100%; rotate: -0.6deg; border-radius: 2px; }
+.gm .tape-words { font-size: 24px; color: #1B1D22; -unity-font-style: bold; white-space: normal; }
+.gm .tape.done { background-color: #9CCB9A; }
+.gm .tape.gone { background-color: #7A7C80; }
+.gm .tape-row { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0 4px 0; }
+.gm .tape-row .tape { flex-shrink: 1; }
+.gm .deal-tape { font-size: 22px; white-space: normal; margin: 4px 0 0 0; }

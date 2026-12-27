@@ -27,7 +27,7 @@ namespace HockeyGM.Game.Pro
         private readonly ScrollView _side;
         private readonly Dictionary<WebNode, Label> _names = new Dictionary<WebNode, Label>();
         private CareerPage? _data;
-        private HashSet<string> _taken = new HashSet<string>();
+        private HashSet<string> _taken = new HashSet<string>(), _taught = new HashSet<string>();
         private HashSet<WebNode> _onRoad = new HashSet<WebNode>();
         private WebNode _at;
         private Vector2 _pan, _to;
@@ -139,6 +139,7 @@ namespace HockeyGM.Game.Pro
         {
             _data = d;
             _taken = new HashSet<string>(d.Career.Taken);
+            _taught = new HashSet<string>((d.Career.Life?.Taught ?? new List<CareerLesson>()).Select(t => t.Skill));
             if (d.Career.Spot is double spot) _spot = spot;
             if (!_began)
             {
@@ -149,7 +150,7 @@ namespace HockeyGM.Game.Pro
             }
             foreach (var (n, l) in _names)
             {
-                l.EnableInClassList("has", _taken.Contains(n.Id));
+                l.EnableInClassList("has", _taken.Contains(n.Id) || _taught.Contains(n.Id));
                 l.EnableInClassList("later", !n.Works);
             }
             _lines.MarkDirtyRepaint();
@@ -215,7 +216,7 @@ namespace HockeyGM.Game.Pro
         {
             foreach (var n in SkillWeb.Nodes)
             {
-                var (at, r, c, has) = (Of(n), Size(n), Colour(n.Region), _taken.Contains(n.Id));
+                var (at, r, c, has) = (Of(n), Size(n), Colour(n.Region), _taken.Contains(n.Id) || _taught.Contains(n.Id));
                 var near = !has && n.Next.Any(x => _taken.Contains(x.Id));
                 var faint = !n.Works && !has;
                 p.BeginPath();
@@ -416,6 +417,11 @@ namespace HockeyGM.Game.Pro
                 }
                 into.Text(can ? $"You can take {Words.Some(d.Career.Back, "more point")} back this year." : "Others you have hang on it.", "dim wrap");
                 return;
+            }
+            if (d.Career.Life?.Taught?.Find(t => t.Skill == n.Id) is { } lesson)
+            {
+                into.Said($"{lesson.Name} taught you this", "You have it", "up");
+                into.Text("It cost no point. You can still take it to get past it.", "dim wrap");
             }
             if (road == null || n.Kind == "start") return;
             var cost = CostOf(road);

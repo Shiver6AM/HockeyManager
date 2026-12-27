@@ -48,7 +48,7 @@ namespace HockeyGM.Match.View
         private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
         /// <summary>He has a skill that needs the D-pad.</summary>
-        public static bool Needs(PlayerState p) => p.Can(Skill.GoThere) || p.Can(Skill.SettleDown) || p.Can(Skill.Chirp) || p.Can(Skill.Timeout) || p.Can(Skill.CoachOnTheIce) || p.Can(Skill.NeverOffDuty) || p.Can(Skill.WonClean) || p.Can(Skill.TapeJob);
+        public static bool Needs(PlayerState p) => p.Can(Skill.GoThere) || p.Can(Skill.SettleDown) || p.Can(Skill.Chirp) || p.Can(Skill.Timeout) || p.Can(Skill.CoachOnTheIce) || p.Can(Skill.NeverOffDuty) || p.Can(Skill.WonClean) || p.Can(Skill.TapeJob) || p.Can(Skill.LastWord) || p.Can(Skill.Referees);
 
         /// <summary>Everything he can call at this moment.</summary>
         public static List<Row> For(Sim.Match m, PlayerState p)
@@ -69,6 +69,9 @@ namespace HockeyGM.Match.View
                 var men = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != p.Side && q.Index < 64 && (s.Chirped & 1ul << q.Index) == 0).Select(q => ($"{q.Setup.LastName}, {q.Setup.Pos}", q.Index)).ToList();
                 if (men.Count > 0) Add(Call.Chirp, "Have a word with", s.Prey > 0 ? $"{Man(s.Prey - 1)} is after you" : "", men);
             }
+            if (m.CanArgue(p)) Add(Call.Argue, "A word with the referee", s.Argued > 0 ? $"{s.Argued} already" : "");
+            if (p.Can(Skill.LastWord))
+                Add(Call.Last, "The last minute", s.Five == 0 ? "Whoever is up" : $"{Sim.Match.Named(s.Five)} named", m.Players.Where(q => !q.IsGoalie && q.Side == p.Side && q.Index < 64).Select(q => ((s.Five & 1ul << q.Index) != 0 ? $"{q.Setup.LastName}, {q.Setup.Pos}: in" : $"{q.Setup.LastName}, {q.Setup.Pos}", q.Index)));
             if (tactics != null)
             {
                 Add(Call.Forecheck, "Forecheck", Capital(tactics.Forecheck), All(Calls.Forechecks));
@@ -89,6 +92,7 @@ namespace HockeyGM.Match.View
             }
             if (p.Can(Skill.WonClean)) Add(Call.Draws, "Draws you win go to", Calls.Draws[s.DrawTo], All(Calls.Draws));
             if (p.Can(Skill.TapeJob) && m.AtTheBench) Add(Call.Stick, "Your stick", Calls.Sticks[s.StickAs], All(Calls.Sticks));
+            if (p.Can(Skill.Referees)) Add(Call.Falls, "When a stick catches you", Calls.Falls[s.Falls], All(Calls.Falls));
             return rows;
         }
 
@@ -149,7 +153,7 @@ namespace HockeyGM.Match.View
                 {
                     var (text, which) = Option < 0 ? (row.Text, 0) : row.Options[Option];
                     (_says, Said, Times) = ((row.Call, which, row.Of, null), Option < 0 ? text : $"{row.Text}: {text}", Times + 1);
-                    Option = -1;
+                    if (row.Call != Call.Last) Option = -1; // (he's naming five)
                     if (row.Options.Count == 0 || row.Call == Call.Chirp || row.Call == Call.Forwards || row.Call == Call.Pair) Close();
                 }
             }
