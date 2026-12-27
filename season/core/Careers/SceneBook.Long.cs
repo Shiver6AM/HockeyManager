@@ -225,6 +225,36 @@ namespace HockeyGM.Season
             };
         }
 
+        // ------------------------------------------------------------------ whoever was here before
+
+        private static IEnumerable<Scene> Before()
+        {
+            yield return new Scene
+            {
+                Id = "that-number", Title = "Somebody used to do that", Kind = "scrum", Place = "any", Fits = c => c.Fact("next-one") > 0 && c.Games.Count >= 2 ? 105 : 0,
+                Where = c => $"They've got a photograph of {{last-one}}. They hold it up next to you. {(c.League.Before?.LastOrDefault()?.End.Raised == c.C.TeamId ? "The real one is over your head, forty feet up, with his number on it." : "He was in this league for a long time, and they've all got a story.")}",
+                Lines = _ => Say(("{press}", "You stand like him. Has anybody told you that you stand like him?")),
+                Answers = new[]
+                {
+                    A("\"He taught me to stand.\"", "It'll be in every story from now on", c => So("It's in every story from now on. He rings that night. He says you stand like a heron, and that he never did.", () => c.Regard("press", 14), () => c.Nerve(14), () => c.Learn(12, 30, "Like him")), lean: ("open", 8)),
+                    A("\"I'm not him.\"", "They'll want you to prove it", c => So("It's a good headline, and it's a bad week. After the week people start using your name.", () => c.Regard("press", -8), () => c.Nerve(-6), () => c.Rate("Shooting", 4, 12, "You're not him"), () => c.Rate("Passing", -3, 12, "You're not him")), nerve: 4, lean: ("hot", 10)),
+                    A("\"Who?\"", "", c => So("There's a silence. Then the oldest of them starts to laugh, and has to be helped to a chair. {last-one} rings that night to say it's the best thing anybody has ever said about him.", () => c.Room(4), () => c.Nerve(18), () => c.Trust(-1)), lean: ("hot", -8)),
+                },
+            };
+            yield return new Scene
+            {
+                Id = "his-rink", Title = "He's in row four", Kind = "phone", Place = "any", Again = Year, Fits = c => c.Fact("next-one") > 0 && c.Games.Count >= 14 && c.Played && c.Last!.Goals + c.Last.Assists == 0 ? 34 : 0,
+                Where = _ => "{last-one} was at the game. He didn't tell you. You saw him going up the stairs with a hot dog, one step at a time, holding the rail.",
+                Lines = _ => Say(("{last-one}", "I'm not going to say anything about your hands. I'm going to say that you're looking at the puck, and it isn't going anywhere without you.")),
+                Answers = new[]
+                {
+                    A("\"What do I look at?\"", "He'll be on the phone for an hour", c => So("\"The man who's about to be sorry,\" he says. He tells you eleven stories about it. Nine of them end with him being sorry.", () => c.Rate("OffIQ", 5, 14, "The man who's about to be sorry"), () => c.Nerve(-4), () => c.Learn(10, 14, "Eleven stories"))),
+                    A("\"You could barely get up those stairs.\"", "", c => So("\"That's what it costs,\" he says, quite cheerfully. \"Block fewer than I did.\" You think about that rail for a long time.", () => c.Nerve(12), () => Body.Wear(c.League, "legs", -3), () => c.Rate("DefIQ", 3, 10, "What it costs"))),
+                    A("\"Come tomorrow as well.\"", "He'll be watching. You'll know where", c => So("He comes. Row four, on the aisle, so that he can put his leg out. You don't look at him once, and you could draw the hat.", () => c.Rate("Handling", 4, 8, "Row four"), () => c.Rate("Shooting", 3, 8, "Row four"), () => c.Nerve(-8)), nerve: 3, lean: ("open", 8)),
+                },
+            };
+        }
+
         /// <summary>Who it was about, for later.</summary>
         private static void Keep(Cast c, string name, string part) => c.Life.Names[name] = c.Who[part];
 

@@ -105,7 +105,7 @@ namespace HockeyGM.Season
             });
         }
 
-        private static string Clean(string name)
+        internal static string Clean(string name)
         {
             var s = string.Join(" ", (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             return s.Length > 24 ? s.Substring(0, 24).Trim() : s;

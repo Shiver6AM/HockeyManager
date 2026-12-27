@@ -595,6 +595,21 @@ export interface League {
   designsRev?: number;
   /** One player's story, in a league the AI runs (docs/pro-career-plan.md). Only the standalone game has these. */
   career?: Career;
+  /** Whoever had one here before, the first one first. */
+  before?: CareerPast[];
+}
+
+/** A career that's over, in a league that went on. */
+export interface CareerPast {
+  playerId: PlayerId;
+  name: string;
+  number: number;
+  pos: Position;
+  end: CareerEnd;
+  /** What people think of him still. */
+  people: Record<PlayerId, number>;
+  /** The team he manages now. */
+  chair?: TeamId;
 }
 
 /** A pro career: everything about it that isn't the player himself, who is one of the league's. */
@@ -688,6 +703,16 @@ export interface CareerEnd {
   raised?: TeamId;
   /** What became of everybody. */
   fates: CareerFate[];
+  /** The one he didn't choose, played out. */
+  other?: CareerOther;
+}
+
+/** What the league would have done if he'd signed the other thing. */
+export interface CareerOther {
+  /** The summer it was, and who wanted him. */
+  season: number;
+  teamId: TeamId;
+  lines: string[];
 }
 
 /** What became of somebody he knew. */

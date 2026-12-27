@@ -124,6 +124,9 @@ namespace HockeyGM.Season
                 .Where(t => t.Gp >= (hall ? 280 : 420) && t.Value >= (hall ? 250 : 420)).OrderByDescending(t => t.Value).ThenBy(t => t.Team, StringComparer.Ordinal).Select(t => t.Team).FirstOrDefault();
         }
 
+        /// <summary>The team he played the most games for.</summary>
+        internal static string? LongestWith(League league) => Seasons(league).Where(s => s.Team != null && league.Teams.Has(s.Team)).GroupBy(s => s.Team!).OrderByDescending(t => t.Sum(s => s.Gp)).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => t.Key).FirstOrDefault();
+
         // ---- What became of them ----
 
         private static List<CareerFate> Fates(League league)

@@ -1041,6 +1041,8 @@ namespace HockeyGM.Season
         public string? Raised;
         /// <summary>What became of everybody.</summary>
         public List<CareerFate> Fates = new();
+        /// <summary>The one he didn't choose, played out.</summary>
+        public CareerOther? Other;
 
         public static CareerEnd Read(JsReader r)
         {
@@ -1063,6 +1065,7 @@ namespace HockeyGM.Season
                     case "hall": if (r.Null()) r.Note("null"); else o.Hall = r.Bool(); break;
                     case "raised": if (r.Null()) r.Note("null"); else o.Raised = r.String(); break;
                     case "fates": o.Fates = r.List(static r => CareerFate.Read(r)); seen |= 1UL << 10; break;
+                    case "other": if (r.Null()) r.Note("null"); else o.Other = CareerOther.Read(r); break;
                     default: o.Keep(key, r); break;
                 }
             if (seen != (1UL << 11) - 1) r.Missing(seen, "season", "day", "how", "age", "teamId", "seasons", "gp", "g", "a", "cups", "fates");
@@ -1081,6 +1084,7 @@ namespace HockeyGM.Season
             w.Key("gp"); w.Value(Gp);
             if (Hall != null) { w.Key("hall"); w.Value(Hall.Value); }
             w.Key("how"); w.Value(How);
+            if (Other != null) { w.Key("other"); Other.Write(w); }
             if (Raised != null) { w.Key("raised"); w.Value(Raised); }
             w.Key("season"); w.Value(Season);
             w.Key("seasons"); w.Value(Seasons);
@@ -1836,6 +1840,91 @@ namespace HockeyGM.Season
             w.Key("salary"); w.Value(Salary);
             w.Key("teamId"); w.Value(TeamId);
             w.Key("years"); w.Value(Years);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>What the league would have done if he'd signed the other thing.</summary>
+    public sealed partial class CareerOther : JsObject
+    {
+        /// <summary>The summer it was, and who wanted him.</summary>
+        public double Season;
+        public string TeamId = "";
+        public List<string> Lines = new();
+
+        public static CareerOther Read(JsReader r)
+        {
+            var o = new CareerOther();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "season": o.Season = r.Number(); seen |= 1UL << 0; break;
+                    case "teamId": o.TeamId = r.String(); seen |= 1UL << 1; break;
+                    case "lines": o.Lines = r.List(static r => r.String()); seen |= 1UL << 2; break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 3) - 1) r.Missing(seen, "season", "teamId", "lines");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            w.Key("lines"); w.List(Lines, static (w, x) => { w.Value(x); });
+            w.Key("season"); w.Value(Season);
+            w.Key("teamId"); w.Value(TeamId);
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>A career that's over, in a league that went on.</summary>
+    public sealed partial class CareerPast : JsObject
+    {
+        public string PlayerId = "";
+        public string Name = "";
+        public double Number;
+        public string Pos = "";
+        public CareerEnd End = null!;
+        /// <summary>What people think of him still.</summary>
+        public JsMap<double> People = new();
+        /// <summary>The team he manages now.</summary>
+        public string? Chair;
+
+        public static CareerPast Read(JsReader r)
+        {
+            var o = new CareerPast();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "playerId": o.PlayerId = r.String(); seen |= 1UL << 0; break;
+                    case "name": o.Name = r.String(); seen |= 1UL << 1; break;
+                    case "number": o.Number = r.Number(); seen |= 1UL << 2; break;
+                    case "pos": o.Pos = r.String(); seen |= 1UL << 3; break;
+                    case "end": o.End = CareerEnd.Read(r); seen |= 1UL << 4; break;
+                    case "people": o.People = r.Map(static r => r.Number()); seen |= 1UL << 5; break;
+                    case "chair": if (r.Null()) r.Note("null"); else o.Chair = r.String(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 6) - 1) r.Missing(seen, "playerId", "name", "number", "pos", "end", "people");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            if (Chair != null) { w.Key("chair"); w.Value(Chair); }
+            w.Key("end"); End.Write(w);
+            w.Key("name"); w.Value(Name);
+            w.Key("number"); w.Value(Number);
+            w.Key("people"); w.Map(People, static (w, x) => { w.Value(x); });
+            w.Key("playerId"); w.Value(PlayerId);
+            w.Key("pos"); w.Value(Pos);
             WriteKept(w);
             w.EndObject();
         }
@@ -3803,6 +3892,8 @@ namespace HockeyGM.Season
         public double? DesignsRev;
         /// <summary>One player's story, in a league the AI runs (docs/pro-career-plan.md). Only the standalone game has these.</summary>
         public Career? Career;
+        /// <summary>Whoever had one here before, the first one first.</summary>
+        public List<CareerPast>? Before;
 
         public static League Read(JsReader r)
         {
@@ -3854,6 +3945,7 @@ namespace HockeyGM.Season
                     case "designs": if (r.Null()) r.Note("null"); else o.Designs = r.Map(static r => TeamDesign.Read(r)); break;
                     case "designsRev": if (r.Null()) r.Note("null"); else o.DesignsRev = r.Number(); break;
                     case "career": if (r.Null()) r.Note("null"); else o.Career = Career.Read(r); break;
+                    case "before": if (r.Null()) r.Note("null"); else o.Before = r.List(static r => CareerPast.Read(r)); break;
                     default: o.Keep(key, r); break;
                 }
             if (seen != (1UL << 18) - 1) r.Missing(seen, "id", "name", "seed", "season", "day", "phase", "settings", "teams", "players", "schedule", "skaterStats", "goalieStats", "playoffs", "playoffSkaterStats", "playoffGoalieStats", "awards", "history", "transactions");
@@ -3864,6 +3956,7 @@ namespace HockeyGM.Season
         {
             w.BeginObject();
             w.Key("awards"); w.Map(Awards, static (w, x) => { x.Write(w); });
+            if (Before != null) { w.Key("before"); w.List(Before, static (w, x) => { x.Write(w); }); }
             if (Career != null) { w.Key("career"); Career.Write(w); }
             if (CareerStats != null) { w.Key("careerStats"); w.Map(CareerStats, static (w, x) => { w.List(x, static (w, x) => { x.Write(w); }); }); }
             if (Css != null) { w.Key("css"); Css.Write(w); }
