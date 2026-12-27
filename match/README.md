@@ -1149,10 +1149,22 @@ in, pads and the camera are S12's.
 
 ## Online (stages S13 to S15)
 
-`core/Online` is two to ten people playing one match from different computers, up to five a side: "Play online" on the main menu. It's tested over a pretend
-connection and between two programs on one computer (`core.tests/OnlineTests.cs`, `Tests/EditMode/OnlineTests.cs`), not yet between two houses.
+`core/Online` is two to ten people playing one match from different computers, up to five a side: "Play online" on the main menu. The host gets a code of six
+letters, the others type it, and nobody needs an account. It's tested over a pretend connection and a pretend relay (`core.tests/OnlineTests.cs`, `RelayTests.cs`,
+`Tests/EditMode/OnlineTests.cs`), and over the real relay between two programs on one computer, not yet between two houses.
 
-- **On screen:** `OnlineRoom` finds this computer's addresses, opens or joins the room on the website and asks who's there; `OnlineScreen` shows it. `OnlineMatch` is one face
+- **Unity Relay introduces them** (core 0.43.0): `RelayDesk` signs the computer in with Unity without a name or password and gets a place and its code over https, and `Relay`
+  speaks the relay's own protocol through the same UDP port as the game. No Unity package is used: the netcode is ours, with its packets inside the relay's. The project's
+  number is in `ProjectSettings.asset`, and Unity's number for the computer is kept in `relay.txt` beside the saves.
+- **Straight when it can be, by the relay when it can't.** `Search` tries the host's addresses alone for 2.5 seconds, then both; whenever the straight way has been quiet for a
+  second and a half the relay carries the game, and if it comes back the game goes back to it. So nearly nothing of the free allowance is used: 50 people at once on average over
+  a month, and 150 GB. Two people who do need the relay use about 75 MB an hour. Without a card on the Unity account it stops when that's used up; it never costs anything.
+- **The host's computer keeps the room** (`Lobby`; the others ask with `Caller`): names, places, moving and coming back. Friends' leagues still have theirs on the website, which
+  knows whose game it is; the relay's code goes with it for two who can't reach each other. A league of your own is played with friends the first way.
+- **Somebody to test with:** `npm run match -- friend <code>` joins a real room and plays, not well; without a code he hosts and says his. `--relay-only` for a friend whose router
+  lets nobody in. `core/Scripted/PretendRelay.cs` is the relay for tests, as strict as the real one, with lag, loss and outages.
+
+- **On screen:** `OnlineRoom` finds this computer's addresses, opens or joins the room and asks who's there; `OnlineScreen` shows it. `OnlineMatch` is one face
   for host and guest, and `MatchApp.OnlineUpdate` runs it: it always listens, and a pause or an intermission on one computer holds the game for both. Whoever joined can
   leave and come back with the same code; when the host leaves it's over. There are no goal replays or opening card, since the game can't stop for one person.
 - **A computer with two networks** (Wi-Fi and a VPN) is reached by both at once. The host hears every way a guest has come by and answers the last one that worked.
@@ -1173,9 +1185,9 @@ connection and between two programs on one computer (`core.tests/OnlineTests.cs`
 - **After adding a field to anything a match keeps**, run `npm run match -- copies match/core/Online/Copies.g.cs`. A test fails until then.
 - **`Host`** plays everyone's controls as they come and sends each tick at once. It keeps every tick, so whoever comes late or comes back is sent them all and plays
   through to now. If someone goes quiet the game can hold (`Holding`), and after 15 seconds the AI plays for him until he's back.
-- **`Door`, `Search`:** one UDP port, straight to the others. A public STUN server says what address it has from outside; it's free and is told nothing else.
-- **The league site introduces them** (`server/src/rooms.ts`, `online.*`): the host opens a room, the others join by its six letters, and each is told the addresses. The game
-  itself never goes through the site. Only the people in a room learn each other's addresses.
+- **`Door`:** one UDP port for everything. A public STUN server says what address it has from outside; it's free and is told nothing else.
+- **The league site introduces the two managers of a friends' league's game** (`server/src/rooms.ts`, `online.*`), and tells each the addresses. The game itself never goes through
+  the site. Only the people in a room learn each other's addresses.
 
 The trial with made-up lag, a scripted person on each side:
 
@@ -1190,7 +1202,7 @@ The trial with made-up lag, a scripted person on each side:
 - **What's left of the lag** is in the others: what they do shows late by about the time in the table, and somebody who turns suddenly is eased over. A poke that was there
   on your screen can miss in the host's game. Scripted people are steadier than real ones, so expect more of both.
 - **For the screens:** draw with `Guest.Draw`, but take the score, the horn and the report from `Game`, so a goal that wasn't one is never celebrated.
-- **Still to do:** the first match between two houses, and one between more. The website needs `online.*`, which is on `unity-check` and not on `main`, so codes don't work with the live site yet.
+- **Still to do:** the first match between two houses, and one between more.
 
 ### Goalies with the puck, dump-ins, and your own physics (core 0.34.0)
 

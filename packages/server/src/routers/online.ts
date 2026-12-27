@@ -33,6 +33,8 @@ export const onlineRouter = router({
         version,
         addresses,
         seats: z.array(z.object({ side, position: z.enum(['LW', 'C', 'RW', 'LD', 'RD']).optional() })).min(2).max(10),
+        /** Where the host can be reached when his router lets nobody in: the code of his place on Unity Relay. */
+        relay: z.string().regex(/^[0-9A-Z]{6,12}$/).optional(),
         /** The league's game it is, opened with play.open before this. */
         league: z.object({ leagueId: z.string().max(64), gameId: z.number().int() }).optional(),
       }),
@@ -49,7 +51,7 @@ export const onlineRouter = router({
         if (his && g.rival) his.kept = g.rival;
         league = { ...input.league, name: g.league };
       }
-      const room = orRefuse(() => rooms.open(ctx.user.id, ctx.user.displayName, input.version, seats, input.addresses, league));
+      const room = orRefuse(() => rooms.open(ctx.user.id, ctx.user.displayName, input.version, seats, input.addresses, league, input.relay));
       if (input.league) {
         await setRoom(ctx.db, input.league.leagueId, input.league.gameId, ctx.user.id, room.room);
         publish(input.league.leagueId, { type: 'changed' }); // (so the other manager sees he's wanted)

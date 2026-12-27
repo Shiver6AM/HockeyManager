@@ -250,6 +250,10 @@
 .online .team-card { padding: 8px 16px 10px 16px; }
 .online .team-card .dim { display: none; }
 .online .versus { margin-bottom: 8px; }
+.online .team-row { margin-top: -14px; margin-bottom: -14px; }
+.online .team-row .badge { width: 104px; height: 104px; }
+.online .team-city { margin-top: 0; }
+.online .team-name { font-size: 36px; }
 .online .setting { height: 56px; }
 .online-or { font-size: 22px; color: #b4c2d6; margin: 14px 0 12px 0; }
 .online-code { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 96px; letter-spacing: 14px; color: #f5f8fc; margin: 4px 0 10px 0; }

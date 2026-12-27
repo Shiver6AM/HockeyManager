@@ -6,6 +6,7 @@ using System.Net;
 using System.Reflection;
 using HockeyGM.Match;
 using HockeyGM.Match.Online;
+using HockeyGM.Match.Scripted;
 using HockeyGM.Match.Sim;
 using HockeyGM.Match.View;
 using NUnit.Framework;
@@ -27,6 +28,12 @@ namespace HockeyGM.Game.Tests
         private Door _door;
         private OnlineMatch _friend;
         private string[] _tellers;
+        private PretendRelay _relay;
+        private RelayDesk.Http _http;
+        /// <summary>The friend's side of a room: his way to the relay, the room if he hosts, and his questions if he doesn't.</summary>
+        private Relay _way;
+        private Lobby _lobby;
+        private Caller _caller;
 
         [SetUp]
         public void SetUp()
@@ -34,6 +41,9 @@ namespace HockeyGM.Game.Tests
             Prefs.ReadOnly = true;
             Device.Use(pad: false);
             (_tellers, OnlineRoom.Tellers) = (OnlineRoom.Tellers, Array.Empty<string>());
+            _relay = new PretendRelay();
+            (_http, OnlineRoom.Http) = (OnlineRoom.Http, (m, u, h, b) => _relay.Web(m, u, h, b));
+            (_way, _lobby, _caller) = (null, null, null);
             _dir = Path.Combine(Path.GetTempPath(), "hgm-online-" + Guid.NewGuid().ToString("N"));
             _site = new LeagueTests.Website();
             _site.Data("play.link", "{\"token\":\"secret-token\",\"displayName\":\"Pat\"}");
@@ -59,6 +69,8 @@ namespace HockeyGM.Game.Tests
             Object.DestroyImmediate(_root);
             _site.Dispose();
             OnlineRoom.Tellers = _tellers;
+            OnlineRoom.Http = _http;
+            _relay.Dispose();
             Prefs.ReadOnly = false;
             // (A league left open is closed, which takes a moment.)
             for (var n = 0; Directory.Exists(_dir); n++)
@@ -88,7 +100,20 @@ namespace HockeyGM.Game.Tests
         {
             if (_app.Online != null) typeof(MatchApp).GetMethod("OnlineUpdate", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(_app, new object[] { (float)CoreInfo.Dt });
             _ui.Tick((float)CoreInfo.Dt);
-            if (_friend == null) return;
+            _relay.Step(CoreInfo.Dt);
+            _caller?.Wait(CoreInfo.Dt);
+            _lobby?.Wait(CoreInfo.Dt);
+            if (_friend == null)
+            {
+                _way?.Listen(CoreInfo.Dt, (_, _) => false);
+                if (_way != null) _door.Listen((_, _) => { });
+                return;
+            }
+            if (_lobby != null)
+            {
+                var seats = _lobby.News().Seats;
+                for (var i = 1; i < seats.Count; i++) _friend.Reach(i, seats[i].At, seats[i].Code);
+            }
             _friend.Listen(CoreInfo.Dt);
             if (_friend.Started) _friend.Tick(Pad.Of(new PadState { Move = new HockeyGM.Match.Maths.Vec2(1, 0) }, false));
         }
@@ -104,19 +129,35 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        private static T Now<T>(System.Threading.Tasks.Task<T> t) => t.IsCompleted ? t.Result : throw new InvalidOperationException("it isn't there at once");
+
+        /// <summary>A friend types the code and has a place. His router lets nobody in, so it all goes by the relay, unless he's to be found.</summary>
+        private IEnumerator Comes(string code, string name, bool found = false)
+        {
+            var place = Now(_relay.Desk().Join(code));
+            _way = new Relay(_door.To(place.At), place);
+            var caller = _caller = new Caller(_way.ToHost, place.Person, name);
+            _way.Desk = (p, _) => caller.Hear(p);
+            var asked = caller.Join(found ? new[] { new IPEndPoint(IPAddress.Loopback, _door.Port) } : Array.Empty<IPEndPoint>());
+            yield return Until(() => asked.IsCompleted, name + "'s place");
+            var news = asked.Result;
+            _friend = new OnlineMatch(_door, found ? news.Seats[0].At : new System.Collections.Generic.List<IPEndPoint>(), news.Seats[news.Seat].Code) { Relay = _way };
+        }
+
+        /// <summary>A friend has a room of his own. Returns its code.</summary>
+        private string Hosts(HockeyGM.Match.Contract.MatchSetup setup)
+        {
+            var place = Now(_relay.Desk().Open(8, "us-east1"));
+            _lobby = new Lobby(place.Code, "Sam", setup.People.Select(p => (p.Side, p.Position)));
+            _way = new Relay(_door.To(place.At), place) { Desk = _lobby.Hear };
+            _friend = new OnlineMatch(_door, setup, 0, _lobby.News().Seats.Select(x => x.Code).ToList()) { Relay = _way };
+            return place.Code;
+        }
+
         private string At(Door d) => $"\"127.0.0.1:{d.Port}\"";
         private static string Seat(string side, string name, string code, string at, string kept = "", string place = "") =>
             $"{{\"side\":\"{side}\",\"position\":{(place == "" ? "null" : $"\"{place}\"")},\"keptFor\":{(kept == "" ? "null" : $"\"{kept}\"")},\"name\":{(name == "" ? "null" : $"\"{name}\"")},\"here\":{(name == "" ? "false" : "true")},\"code\":\"{code}\",\"addresses\":[{at}]}}";
         private static string Room(int seat, params string[] seats) => $"{{\"room\":\"QWERTY\",\"seat\":{seat},\"seats\":[{string.Join(",", seats)}]}}";
-
-        private IEnumerator SignedIn()
-        {
-            Press(Find("Play online"));
-            _ui.Root.Q<TextField>("website").value = _site.Url;
-            _ui.Root.Q<TextField>("code").value = "abcd-2345";
-            Press(Find("Sign in"));
-            yield return Until(() => Find("Open a room") != null, "signing in");
-        }
 
         [UnityTest]
         public IEnumerator AFriendsLeagueIsJoinedWithItsCodeAndRunHere()
@@ -161,8 +202,6 @@ namespace HockeyGM.Game.Tests
         [UnityTest]
         public IEnumerator ASoloLeaguesGameIsPlayedWithAFriend()
         {
-            yield return SignedIn();
-            Press(Find("Back"));
             Press(Find("Leagues"));
             yield return Until(() => Find("New league") != null, "the list");
             Press(Find("New league"));
@@ -186,18 +225,15 @@ namespace HockeyGM.Game.Tests
             string mine = null;
             yield return Until(() => Find("Open a room") != null, "the way to a room");
             mine = Words("tonight-when").Contains("at home") ? "home" : "away";
-            _site.Data("online.open", Room(0, Seat(mine, "Pat", "00000000000000a1", ""), Seat(mine, "", "00000000000000b2", "")));
-            _site.Data("online.look", Room(0, Seat(mine, "Pat", "00000000000000a1", ""), Seat(mine, "Sam", "00000000000000b2", At(_door))));
             Press(Find("Open a room"));
-            yield return Until(() => Words("online-code") == "QWERTY", "the room");
-            lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What.StartsWith("play.") && a.What != "play.link"), Is.False, "the website has nothing to do with this league");
-            var room = (OnlineRoom)typeof(Screens).GetField("_room", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
-            _friend = new OnlineMatch(_door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xb2);
+            yield return Until(() => Words("online-code") != "", "the room");
+            yield return Comes(Words("online-code"), "Sam");
+            lock (_site.Asked) Assert.That(_site.Asked, Is.Empty, "the website has nothing to do with this league");
             yield return Until(() => Find("Drop the puck") is { enabledSelf: true }, "Sam");
             Press(Find("Drop the puck"));
             yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 60 && _friend.Started, "the game");
             var setup = _app.Match.Setup;
-            Assert.That((_app.League.Solo, setup.ControlledSide, setup.People.Count, setup.People[0].Name), Is.EqualTo((true, mine, 2, "Pat")));
+            Assert.That((_app.League.Solo, setup.ControlledSide, setup.People.Count, setup.People[0].Name), Is.EqualTo((true, mine, 2, OnlineScreen.Known(_ui.Account))));
             Assert.That(_friend.Game.Match.Setup.Seed, Is.EqualTo(setup.Seed));
             _ui.Screens.Leave();
             Assert.That(_ui.Screens.Open, Is.EqualTo(Screens.Page.Season));
@@ -278,24 +314,23 @@ namespace HockeyGM.Game.Tests
         [UnityTest]
         public IEnumerator ARoomIsOpenedAndTheGamePlayedWithAFriend()
         {
-            yield return SignedIn();
-            _site.Data("online.open", Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", "", "00000000000000b2", "")));
-            _site.Data("online.look", Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", "", "00000000000000b2", "")));
+            Press(Find("Play online"));
+            Assert.That(Find("Sign in"), Is.Null, "nobody needs an account");
             Press(Find("Open a room"));
-            yield return Until(() => Words("online-code") == "QWERTY", "the room");
+            yield return Until(() => Words("online-code") != "", "the room");
+            Assert.That(RelayDesk.Could(Words("online-code")));
             Assert.That(Find("Drop the puck").enabledSelf, Is.False, "nobody to play yet");
             StringAssert.Contains("Free", Words("online-state"));
             StringAssert.Contains("The computer", Words("league-game"));
 
-            // Sam joins.
-            _site.Data("online.look", Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", "Sam", "00000000000000b2", At(_door))));
-            var room = (OnlineRoom)typeof(Screens).GetField("_room", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
-            _friend = new OnlineMatch(_door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xb2);
+            // Sam joins, and his computer can be reached straight.
+            yield return Comes(Words("online-code"), "Sam", found: true);
             yield return Until(() => Find("Drop the puck").enabledSelf, "Sam");
             StringAssert.Contains("Sam", Words("league-game"));
             Press(Find("Drop the puck"));
             yield return Until(() => _app.Match != null && _app.Online != null && _app.Match.PeriodTicks > 60 && _friend.Started, "the game");
             Assert.That((_ui.Screens.Open, _app.Current, _app.Controlled >= 0), Is.EqualTo((Screens.Page.None, MatchApp.Mode.Live, true)));
+            Assert.That((_friend.ByRelay, _relay.Carried < 200), Is.EqualTo((false, true)), "the relay only introduces them");
             var others = _root.GetComponentInChildren<MatchView>().Others;
             Assert.That(others.Single().Name, Is.EqualTo("Sam"));
 
@@ -327,27 +362,35 @@ namespace HockeyGM.Game.Tests
             Against(2);
             try
             {
-                yield return SignedIn();
-                string Now(string sam, string code) => Room(0, Seat("home", "Pat", "00000000000000a1", ""), Seat("away", sam, code, At(_door)),
-                    Seat("away", "Alex", "00000000000000c3", "").Replace("\"here\":true", "\"here\":false"));
-                _site.Data("online.open", Now("Sam", "00000000000000b2"));
-                _site.Data("online.look", Now("Sam", "00000000000000b2"));
+                Press(Find("Play online"));
                 Press(Find("Open a room"));
-                yield return Until(() => Words("online-code") == "QWERTY", "the room");
+                yield return Until(() => Words("online-code") != "", "the room");
+                var code = Words("online-code");
                 Assert.That(Application.runInBackground, Is.True);
-                StringAssert.Contains("Gone quiet", Words("online-state"));
                 var room = (OnlineRoom)typeof(Screens).GetField("_room", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_ui.Screens);
                 Assert.That((room.Match.Game.People.Count, room.Ready), Is.EqualTo((3, false)));
-                _friend = new OnlineMatch(_door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xb2);
+
+                // Alex joins and closes the program at once. Half a minute later nobody waits.
+                yield return Comes(code, "Alex");
+                (_way, _caller) = (null, null);
+                _friend.Dispose();
+                _friend = null;
+                _door = new Door();
+                yield return Comes(code, "Sam");
+                yield return Until(() => room.Match.Here(2), "Sam's game");
+                Assert.That(Find("Drop the puck").enabledSelf, Is.False, "Alex may still be on the way");
+                ((Lobby)room.GetType().GetField("_keeper", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(room).GetType().GetField("_lobby", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .GetValue(room.GetType().GetField("_keeper", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(room))).Wait(31);
                 yield return Until(() => Find("Drop the puck").enabledSelf, "Sam, and not Alex");
+                StringAssert.Contains("Gone quiet", Words("online-state"));
 
                 // Sam goes, and somebody else has the place.
                 _friend.Leave();
-                _friend = null;
-                _site.Data("online.look", Now("Kim", "00000000000000d4"));
+                _caller.Leave();
                 yield return Until(() => !Find("Drop the puck").enabledSelf, "Sam to be gone");
-                using var door = new Door();
-                _friend = new OnlineMatch(door, new[] { new IPEndPoint(IPAddress.Loopback, room.Port) }, 0xd4);
+                _friend.Dispose();
+                (_friend, _door) = (null, new Door());
+                yield return Comes(code, "Kim");
                 yield return Until(() => Find("Drop the puck").enabledSelf, "Kim");
                 Press(Find("Drop the puck"));
                 yield return Until(() => _app.Online != null && _app.Match.PeriodTicks > 60 && _friend.Started, "the game");
@@ -360,6 +403,36 @@ namespace HockeyGM.Game.Tests
             }
         }
 
+        /// <summary>A friends' league's game has its room on the website. When the two routers let nobody in, the relay's code in it gets him there.</summary>
+        [UnityTest]
+        public IEnumerator ALeaguesGameComesByTheRelayWhenItMust()
+        {
+            var setup = Teams.Load().Exhibition(0, 1);
+            setup.ControlledSide = null;
+            setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new() { Side = "home" }, new() { Side = "away" } };
+            var code = Hosts(setup);
+            var invited = _lobby.News().Seats[1].Code.ToString("x16");
+            _lobby = null; // (the website has the room)
+            var account = _ui.Account;
+            var signed = account.SignIn(_site.Url, "abcd-2345");
+            yield return Until(() => signed.IsCompleted, "signing in");
+            var there = Room(1, Seat("home", "Sam", "", ""), Seat("away", "Pat", invited, "", "Pat")).Replace("\"seat\":1", $"\"seat\":1,\"relay\":\"{code}\"");
+            _site.Data("online.join", there);
+            _site.Data("online.look", there);
+            var asked = OnlineRoom.Join(account, "QWERTY");
+            yield return Until(() => asked.IsCompleted, "the room");
+            var room = asked.Result;
+            for (var i = 0; i < 60; i++) room.Update((float)CoreInfo.Dt, false);
+            Assert.That(_relay.Asked.Contains("join"), Is.False, "the straight way is tried first");
+            yield return Until(() =>
+            {
+                room.Update((float)CoreInfo.Dt, false);
+                return room.Match.Here(1) && _friend.Here(1);
+            }, "getting in by the relay");
+            Assert.That((room.Match.ByRelay, room.Trouble), Is.EqualTo((true, (string)null)));
+            room.Leave(keep: false);
+        }
+
         [UnityTest]
         public IEnumerator AFriendsGameIsJoinedWithACode()
         {
@@ -367,31 +440,22 @@ namespace HockeyGM.Game.Tests
             setup.ControlledSide = null;
             setup.Rules.PeriodSeconds = 60;
             setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new() { Side = "home" }, new() { Side = "home" }, new() { Side = "away" }, new() { Side = "away" } };
-            _friend = new OnlineMatch(_door, setup, 0, new ulong[] { 1, 0xb2, 0xc3, 0xd4 });
-            yield return SignedIn();
-            _site.No("online.join", 400, "There's no game with that code. It may have ended.");
-            _ui.Root.Q<TextField>("room").value = "abcdef";
+            var code = Hosts(setup);
+            Press(Find("Play online"));
+            _ui.Root.Q<TextField>("name").value = "Pat";
+            _ui.Root.Q<TextField>("room").value = "bcdfgh";
             Press(Find("Join"));
             yield return Until(() => Words("league-note").Contains("no game with that code"), "the refusal");
 
-            var host = Seat("home", "Sam", "00000000000000a1", At(_door));
-            var there = Room(1, host, Seat("home", "Pat", "00000000000000b2", ""), Seat("away", "", "", ""), Seat("away", "", "", "", "Lou"));
-            _site.Data("online.join", there);
-            _site.Data("online.look", there);
-            _ui.Root.Q<TextField>("room").value = "qwe-rty";
+            // The code as somebody might type it. His router lets nobody in: it comes by the relay.
+            _ui.Root.Q<TextField>("room").value = code.Substring(0, 3).ToLowerInvariant() + "-" + code.Substring(3);
             Press(Find("Join"));
             yield return Until(() => _friend.Here(1) && Words("online-state").Contains("Connected"), "getting in");
-            Assert.That(Words("league-game"), Is.EqualTo("Sam\nPat (you)\nThe computer\nLou"));
+            Assert.That(Words("league-game"), Is.EqualTo("Sam\nPat (you)\nThe computer\nThe computer"));
 
-            // Another place is free: he takes it, and is somebody else to the host. The one kept for Lou he can't have.
-            Assert.That((Find("Take 2") != null, Find("Take 3")), Is.EqualTo((true, (Button)null)));
-            var moved = Room(2, host, Seat("home", "", "", ""), Seat("away", "Pat", "00000000000000c3", ""), Seat("away", "", "", "", "Lou"));
-            _site.Data("online.sit", moved);
-            _site.Data("online.look", moved);
+            // Another place is free: he takes it, and is somebody else to the host.
             Press(Find("Take 2"));
             yield return Until(() => _friend.Here(2) && !_friend.Here(1) && Words("online-state").Contains("Connected"), "the other place");
-            _site.Data("online.sit", there);
-            _site.Data("online.look", there);
             Press(Find("Take 1"));
             yield return Until(() => _friend.Here(1) && !_friend.Here(2) && Words("online-state").Contains("Connected"), "the first place again");
             _friend.Start();

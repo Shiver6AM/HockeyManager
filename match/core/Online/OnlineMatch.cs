@@ -25,6 +25,7 @@ namespace HockeyGM.Match.Online
         private readonly List<IPEndPoint>[] _at;
         private double _knock, _due;
         private bool _begun;
+        private Relay? _relay;
 
         /// <summary>Host it: the setup has everybody in its people, and <paramref name="mine"/> of them is here.</summary>
         public OnlineMatch(Door door, MatchSetup setup, int mine, IReadOnlyList<ulong> codes)
@@ -56,6 +57,20 @@ namespace HockeyGM.Match.Online
                 return new Door();
             }
         }
+
+        /// <summary>A relay the others can come by, or he can, when there's no straight way.</summary>
+        public Relay? Relay
+        {
+            get => _relay;
+            set
+            {
+                _relay = value;
+                if (_search != null) _search.Spare = value?.ToHost;
+            }
+        }
+
+        /// <summary>A guest whose game comes by the relay now.</summary>
+        public bool ByRelay => _search is { ByRelay: true };
 
         public bool Hosting => _host != null;
         private int _person = -1;
@@ -106,6 +121,7 @@ namespace HockeyGM.Match.Online
             if (_host != null)
             {
                 _door.Listen(_host.Knock);
+                _relay?.Listen(dt, _host.Knock);
                 if ((_knock -= dt) <= 0)
                 {
                     _knock = KnockEvery;
@@ -119,6 +135,8 @@ namespace HockeyGM.Match.Online
                 return;
             }
             _door.Listen((_, __) => { });
+            _relay?.Listen(dt, (_, __) => false);
+            _search!.Wait(dt);
             _guest!.Pauses = Pauses;
             if (Started) return; // (its ticks do the rest)
             // Not playing yet: the setup is on its way, or the start, or what he missed.
@@ -173,6 +191,10 @@ namespace HockeyGM.Match.Online
             for (var n = 0; n < 4; n++) _guest?.Leave();
         }
 
-        public void Dispose() => _door.Dispose();
+        public void Dispose()
+        {
+            _relay?.Close();
+            _door.Dispose();
+        }
     }
 }

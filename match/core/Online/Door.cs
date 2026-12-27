@@ -160,13 +160,25 @@ namespace HockeyGM.Match.Online
         public void Dispose() => _socket.Dispose();
     }
 
-    /// <summary>A guest's way to the host, who may be at any of several addresses: it goes to all of them until one answers, and then only there.</summary>
+    /// <summary>
+    /// A guest's way to the host, who may be at any of several addresses: it goes to all of them until one answers, and then only there. If none
+    /// has in a moment, or the one that did goes quiet, it goes by the relay as well.
+    /// </summary>
     public sealed class Search : ILink
     {
-        private readonly List<(IPEndPoint At, ILink Link)> _ways = new List<(IPEndPoint, ILink)>();
+        /// <summary>The straight way is tried alone for this long, and has to have been quiet for this long, before the relay carries anything (seconds).</summary>
+        public const double Straight = 2.5, Quiet = 1.5;
 
-        /// <summary>Where the host turned out to be.</summary>
+        private readonly List<(IPEndPoint At, ILink Link)> _ways = new List<(IPEndPoint, ILink)>();
+        private ILink? _on;
+        private double _waited, _quiet;
+
+        /// <summary>Where the host turned out to be. (Null as well when he's only reached by the relay.)</summary>
         public IPEndPoint? Found { get; private set; }
+        /// <summary>The relay's way to him, if there is one.</summary>
+        public ILink? Spare;
+        /// <summary>What came last came by the relay.</summary>
+        public bool ByRelay { get; private set; }
 
         public Search(Door door, IEnumerable<IPEndPoint> addresses)
         {
@@ -181,8 +193,14 @@ namespace HockeyGM.Match.Online
                 if (_ways.Count < 20 && !_ways.Exists(w => w.At.Equals(a))) _ways.Add((a, door.To(a)));
         }
 
+        /// <summary>Time goes by.</summary>
+        public void Wait(double dt) => (_waited, _quiet) = (_waited + dt, _quiet + dt);
+
         public void Send(byte[] packet)
         {
+            // (The host answers by the way he heard from last. So that he keeps to the straight one, it's sent to last.)
+            if (Spare != null && (_on == null ? _waited > Straight : _on == Spare || _quiet > Quiet)) Spare.Send(packet);
+            if (_on == Spare && _on != null && _quiet <= Quiet) return;
             foreach (var w in _ways) w.Link.Send(packet);
         }
 
@@ -197,8 +215,16 @@ namespace HockeyGM.Match.Online
                         Found = w.At;
                         _ways.RemoveAll(x => x.At != w.At);
                     }
+                    (_on, _quiet, ByRelay) = (w.Link, 0, false);
                     return packet;
                 }
+            if (Spare?.Receive() is byte[] far)
+            {
+                // (Late ones by the relay don't matter while the straight way works.)
+                if (_on == null || _quiet > Quiet) _on = Spare;
+                if (_on == Spare) (_quiet, ByRelay) = (0, true);
+                return far;
+            }
             return null;
         }
     }

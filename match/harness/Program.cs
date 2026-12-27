@@ -13,6 +13,7 @@
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X]  a scripted person at each difficulty, against the same games without one
 //   copies <core/Online/Copies.g.cs>                 write how a game is copied (after adding a field to anything a match keeps)
+//   friend [code] [--name N] [--relay-only] [--seconds N]  somebody to play online with, over the real Unity Relay: joins a room by its code, or hosts
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
@@ -375,6 +376,13 @@ switch (args[0])
             Console.WriteLine(line);
         }
         return 0;
+    }
+    case "friend":
+    {
+        var root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath("match/contract/match.schema.json")))!;
+        var setup = ContractJson.ReadSetup(File.ReadAllText(Path.Combine(root, "fixtures", "game-243.setup.json")));
+        setup.Rules.PeriodSeconds = 60;
+        return Friend.Play(args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null, Path.Combine(root, "unity", "ProjectSettings", "ProjectSettings.asset"), setup, Opt(args, "--name") ?? "Sam", !args.Contains("--relay-only"), double.Parse(Opt(args, "--seconds") ?? "3600", System.Globalization.CultureInfo.InvariantCulture));
     }
     case "copies":
         File.WriteAllText(args[1], Copies.Write());

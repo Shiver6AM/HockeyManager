@@ -333,6 +333,7 @@ namespace HockeyGM.Game
             Booth = SoundBooth.Build(transform);
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
+            OnlineRoom.Remembered = checking ? null : Path.Combine(Site.Lasting, "relay.txt");
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
             var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
                 Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null, Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "careers")) : null);

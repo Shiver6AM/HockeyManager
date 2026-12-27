@@ -40,6 +40,19 @@ describe('phase 52: rooms for online games', () => {
     expect(all.seats[1]).toMatchObject({ addresses: at(2), code: joined.seats[1].code });
     expect(new Set(all.seats.map((s) => s.code)).size).toBe(3);
 
+    // The code of the host's place on Unity Relay is for everybody in the room, for when they can't reach each other directly.
+    expect(all.relay).toBeNull();
+    const relayed = await host.online.open({ version: '1', addresses: at(1), seats: [{ side: 'home' }, { side: 'away' }], relay: 'BCDFGH' });
+    expect((await one.online.join({ version: '1', room: relayed.room, addresses: at(2) })).relay).toBe('BCDFGH');
+    await expect(host.online.open({ version: '1', addresses: [], seats: [{ side: 'home' }, { side: 'away' }], relay: 'http://x' })).rejects.toThrow();
+  });
+
+  it('gives a seat back to whoever comes again, and up when he leaves', async () => {
+    const [host, one, two] = people;
+    const at = (n: number) => [`203.0.113.${n}:40000`];
+    const opened = await host.online.open({ version: '1', addresses: at(1), seats: [{ side: 'home' }, { side: 'away' }, { side: 'home' }] });
+    const joined = await one.online.join({ version: '1', room: opened.room, addresses: at(2), side: 'away' });
+    await two.online.join({ version: '1', room: opened.room, addresses: at(3) });
     // Joining again is the same seat; leaving gives it up, and its code with it.
     expect((await one.online.join({ version: '1', room: opened.room, addresses: at(4) })).seats[1].code).toBe(joined.seats[1].code);
     await one.online.leave({ room: opened.room });

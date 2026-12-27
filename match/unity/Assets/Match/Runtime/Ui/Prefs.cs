@@ -40,6 +40,8 @@ namespace HockeyGM.Game
         public static int Mates { get => Mathf.Max(1, Get("mates", 1, 5)); set => Set("mates", value); }
         public static int Rivals { get => Get("rivals", 1, 5); set => Set("rivals", value); }
         public static string Place { get => PlayerPrefs.GetString("place", "C"); set => Text("place", value); }
+        /// <summary>What the others see you as. Empty until you've said.</summary>
+        public static string Name { get => PlayerPrefs.GetString("name", ""); set => Text("name", value); }
         public static bool AtHome { get => Get("athome", 1, 1) == 1; set => Set("athome", value ? 1 : 0); }
 
         public static readonly string[] VolumeNames = { "Off", "Low", "Medium", "High" };
