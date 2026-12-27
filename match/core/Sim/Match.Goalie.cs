@@ -35,7 +35,8 @@ namespace HockeyGM.Match.Sim
             for (var i = _goals.Count - 1; i >= 0; i--)
             {
                 var ago = now - ((_goals[i].Period - 1) * length + _goals[i].Time);
-                if (ago > RattleSeconds) break;
+                if (ago > 2 * RattleSeconds) break;
+                if (_skilled.Length > 0) ago /= Rattles(g, _goals[i].Scorer);
                 if (tapped > 0 && now - ago < tapped) ago += Math.Max(0, now - tapped); // somebody went over to him: it goes twice as fast from there
                 if (ago > RattleSeconds) continue;
                 if (_goals[i].TeamId != own && _goals[i].Strength != "EN") recent += 1 - Math.Max(0, ago) / RattleSeconds;

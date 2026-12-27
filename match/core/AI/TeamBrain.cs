@@ -524,7 +524,7 @@ namespace HockeyGM.Match.AI
             var lured = Lured(m, humans);
             if (Situation != Situation.DefensiveZone) return;
             var net = Frame(m).OwnNet;
-            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && !lured.Contains(q.Index) && !m.Hot(q) && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
+            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && !lured.Contains(q.Index) && !m.Hot(q) && !m.Unmarked(q) && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
                 .OrderBy(q => Vec2.Distance(q.Position, net) + 0.5 * System.Math.Abs(q.Position.Y)).ThenBy(q => q.Index).ToList();
             foreach (var q in threats)
             {

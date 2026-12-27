@@ -133,6 +133,13 @@ namespace HockeyGM.Season
                     if (him.Goalie != null) skills["weak-spot"] = Careers.WeakSpot(him);
                     else if (him.Pos == "D") skills["bad-turn"] = Careers.TurnsBadlyLeft(him) ? 1 : 2;
                 }
+                if (league.Players[player] is { Goalie: not null } g && g.TeamId != c.TeamId)
+                {
+                    var book = Callings.Book(c);
+                    for (var i = 1; i <= 5; i++) if (book[i] != 1) skills["book-" + i] = book[i];
+                }
+                Callings.ForMate(league, player, night, skills);
+                if (Callings.Star(league.Players[player]) is { Match: { } key } star) skills[key] = Callings.StarLevel(league.Players[player], star);
                 return skills.Count > 0 ? skills : null;
             }
             void Has(WebNode n)
@@ -153,6 +160,7 @@ namespace HockeyGM.Season
                 if (m.Id == "stick" && m.Skill != null) Has(SkillWeb.Find(m.Skill)!);
             foreach (var t in c.Life?.Taught ?? new List<CareerLesson>())
                 if (SkillWeb.Find(t.Skill) is { } n) Has(n);
+            Callings.ForMatch(league, skills);
             return skills;
         }
 

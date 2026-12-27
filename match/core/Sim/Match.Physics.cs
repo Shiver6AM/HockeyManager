@@ -380,6 +380,7 @@ namespace HockeyGM.Match.Sim
                         if (!_rng.Chance(PokeChance(p, c)))
                         {
                             if (_skilled.Length > 0) Fooled(p);
+                            GoesDown(c, p);
                             return;
                         }
                         KnockLoose(c.Velocity + away * 4.0, p.Index);
@@ -409,6 +410,7 @@ namespace HockeyGM.Match.Sim
                     p.ActionLanded = true;
                     target.LiftedTicks = LiftedTicks;
                     LiftFoul(p);
+                    GoesDown(target, p);
                     if (Puck.Carrier == target.Index && !target.Can(Skill.ThePuckIsYours))
                     {
                         var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Ratings?.Handling ?? 50));
@@ -836,6 +838,7 @@ namespace HockeyGM.Match.Sim
                     if (p.Action == ActionKind.OneTimer || (p.Action != ActionKind.None && p.ActionPhase == ActionPhase.Release && ActionSpec.Of(p.Action).NeedsPuck)) continue;
                     var handling = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
                     d = Passed(pxy - p.Blade, Puck.Velocity.XY - p.Velocity);
+                    var soft = SoftLanding(p);
                     // The other team's pass, moving: he has to be right on it, where a receiver only has to cushion it.
                     if (_skilled.Length > 0 && Scraps(p) && d < ScrapsReach && (Puck.Velocity.XY - p.Velocity).Length < 25)
                     {
@@ -843,8 +846,8 @@ namespace HockeyGM.Match.Sim
                         break;
                     }
                     var quick = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side != p.Side && (Puck.Velocity.XY - p.Velocity).Length > 9;
-                    if (d > (0.3 + 0.15 * handling) * (quick ? p.Can(Skill.StickInTheLane) ? 2 * QuickReach : QuickReach : 1) * (1 - 0.35 * p.Jarred)) continue;
-                    if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
+                    if (d > (0.3 + 0.15 * handling) * (quick ? p.Can(Skill.StickInTheLane) ? 2 * QuickReach : QuickReach : 1) * (1 - 0.35 * p.Jarred) * (soft ? 1.5 : 1)) continue;
+                    if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling && !soft) continue;
                 }
                 if (d < bestDist)
                 {
@@ -854,7 +857,7 @@ namespace HockeyGM.Match.Sim
             }
             if (best == null || OffHisStick(best)) return;
             var on = Puck.Velocity.XY - best.Velocity;
-            if (!best.IsGoalie && best.Intent.Has(IntentButtons.Reach) && best.HandOff > Grip.HandTicks / 2 && on.Length > Grip.OneHandCatch)
+            if (!best.IsGoalie && best.Intent.Has(IntentButtons.Reach) && best.HandOff > Grip.HandTicks / 2 && on.Length > Grip.OneHandCatch && !SoftLanding(best))
             {
                 // One hand can stop a hard pass, not catch it: it drops off his blade.
                 var side = _rng.Range(-1, 1);

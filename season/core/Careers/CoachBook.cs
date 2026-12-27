@@ -159,6 +159,7 @@ namespace HockeyGM.Season
             var job = Job(league, g);
             var did = saw ? Did(job, N) : null;
             (game.Job, game.Done) = (job.Text, did);
+            Callings.Count(league, game, N, saw, did);
             if (did == true) learned.Add(new CareerLearned { Text = "You did what he asked", Xp = JobPays });
             if (c.Life?.Effects.FirstOrDefault(e => e.Kind == "learn") is { } more) learned.Add(new CareerLearned { Text = more.Text, Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * more.By / 100) });
             if (c.Life?.Plan == "extra") learned.Add(new CareerLearned { Text = "Stayed after practice", Xp = Js.Round(Math.Max(30, learned.Sum(x => x.Xp)) * 0.25) });

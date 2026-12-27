@@ -182,6 +182,7 @@ namespace HockeyGM.Season
                 AfterGame(league, team, game);
                 if (c.Games.Count > 0) Ticking(league, team, game);
                 Marks.AfterGame(league, game);
+                Callings.AfterGame(league, game);
                 People.AfterGame(league, game);
             }
             if ((int)life.Day % Week == 0) Evening(league);
@@ -347,6 +348,7 @@ namespace HockeyGM.Season
         {
             var life = Of(league);
             Marks.NewSeason(league);
+            Callings.NewSeason(league);
             People.NewSeason(league);
             life.Promises.Clear();
             life.Effects.Clear();

@@ -119,6 +119,23 @@ namespace HockeyGM.Match.Sim
         Spin,
         ReverseHit,
         SlapPass,
+        // The callings (Match.Callings.cs): given, never bought.
+        FollowMe,
+        LookAtTheBench,
+        LastWord,
+        Bait,
+        WideBerth,
+        HeBitesFirst,
+        /// <summary>His two moves, as <see cref="Match.Signature"/> has them.</summary>
+        Signature,
+        BringTheHouseDown,
+        NobodyHome,
+        BackDoor,
+        SoftLanding,
+        SeenThisBefore,
+        GrindThemDown,
+        /// <summary>Not a skill: how he stands with the referees, 10 for like anybody else.</summary>
+        Referees,
     }
 
     /// <summary>The skills one man brought to the game. It never changes while it's played.</summary>
@@ -205,9 +222,22 @@ namespace HockeyGM.Match.Sim
         /// <summary>Ticks he has been covering the puck for; and the man he last rolled off, or didn't, counted from 1 (Match.Moves.cs).</summary>
         public int Covered, Past;
 
+        // For his calling, and the referees (Match.Callings.cs).
+        /// <summary>Ticks: left of his line's following him, since he touched it, behind somebody's back, stood still after a whistle, left of a referee's listening; and the move he's in, how long ago the first of his two was, and left of the pair (below 0, until he can again).</summary>
+        public int Follow, Unseen, Behind, Quiet, Listening, Move, MoveFor, Signed;
+        /// <summary>How many times he's put the two together, gone down and argued; the periods he last baited somebody and argued in; and whether he goes down.</summary>
+        public int Signatures, Dives, Argued, BaitedIn, ArguedIn, Falls;
+        /// <summary>By bit: men he has hit, the five he wants for the last minute, and their plays he has seen once and twice.</summary>
+        public ulong Ground, Five, SeenOnce, SeenTwice;
+        /// <summary>The goalie has gone for him already this time in.</summary>
+        public bool Bit;
+
         public void Write(BinaryWriter w)
         {
             foreach (var x in new[] { LastCall, GoMan, Going, Tapped, Prey, Hunted, Fore, Attack, Pp, Pk, NextF, NextD, Against, DrawTo, StickAs, TellFrom, TellTo, Telling, Covered, Past }) w.Write(x);
+            foreach (var x in new[] { Follow, Unseen, Behind, Quiet, Listening, Move, MoveFor, Signed, Signatures, Dives, Argued, BaitedIn, ArguedIn, Falls }) w.Write(x);
+            foreach (var x in new[] { Ground, Five, SeenOnce, SeenTwice }) w.Write(x);
+            w.Write(Bit);
             w.Write(GoX);
             w.Write(GoY);
             w.Write(Chirped);
@@ -226,6 +256,8 @@ namespace HockeyGM.Match.Sim
         public static SkillState Read(BinaryReader r) => new SkillState
         {
             LastCall = r.ReadInt32(), GoMan = r.ReadInt32(), Going = r.ReadInt32(), Tapped = r.ReadInt32(), Prey = r.ReadInt32(), Hunted = r.ReadInt32(), Fore = r.ReadInt32(), Attack = r.ReadInt32(), Pp = r.ReadInt32(), Pk = r.ReadInt32(), NextF = r.ReadInt32(), NextD = r.ReadInt32(), Against = r.ReadInt32(), DrawTo = r.ReadInt32(), StickAs = r.ReadInt32(), TellFrom = r.ReadInt32(), TellTo = r.ReadInt32(), Telling = r.ReadInt32(), Covered = r.ReadInt32(), Past = r.ReadInt32(),
+            Follow = r.ReadInt32(), Unseen = r.ReadInt32(), Behind = r.ReadInt32(), Quiet = r.ReadInt32(), Listening = r.ReadInt32(), Move = r.ReadInt32(), MoveFor = r.ReadInt32(), Signed = r.ReadInt32(), Signatures = r.ReadInt32(), Dives = r.ReadInt32(), Argued = r.ReadInt32(), BaitedIn = r.ReadInt32(), ArguedIn = r.ReadInt32(), Falls = r.ReadInt32(),
+            Ground = r.ReadUInt64(), Five = r.ReadUInt64(), SeenOnce = r.ReadUInt64(), SeenTwice = r.ReadUInt64(), Bit = r.ReadBoolean(),
             GoX = r.ReadDouble(), GoY = r.ReadDouble(), Chirped = r.ReadUInt64(), TookTimeout = r.ReadBoolean(),
             Streak = r.ReadDouble(), Fastest = r.ReadDouble(),
             SinceFast = r.ReadInt32(), Start = r.ReadInt32(), Back = r.ReadInt32(), Lost = r.ReadInt32(), Drag = r.ReadInt32(), Lift = r.ReadInt32(), Shift = r.ReadInt32(),

@@ -645,6 +645,9 @@ export interface Career {
   games: CareerGame[];
   /** What has happened to him that stays: they go in the sockets of the skill web. */
   marks?: CareerMark[];
+  /** Callings he has earned, and the one he answered. */
+  called?: string[];
+  calling?: CareerCalling;
   /** The deals he can choose from, when his is up. */
   offers?: CareerOffer[];
   /** What has happened to him, the newest last. */
@@ -652,6 +655,22 @@ export interface Career {
   /** Everything off the ice. (Careers begun before there was any have none until their next day.) */
   life?: CareerLife;
   business?: CareerBusiness;
+}
+
+/** What his career has made of him (docs/pro-career-plan.md, "Callings"): one, for good. */
+export interface CareerCalling {
+  /** 'captain', 'villain', 'showman', 'ghost', 'professor', 'iron'. */
+  id: string;
+  season: number;
+  /** The ones of its three skills he has, by name. */
+  skills: string[];
+  /** Signature: the two moves it's made of, counted from 1, and what he calls it. */
+  first?: number;
+  second?: number;
+  name?: string;
+  /** Teach It: whom, and what (a node of the skill web). */
+  who?: PlayerId;
+  lesson?: string;
 }
 
 /** What he earns, who speaks for him, and what his body has been through. */

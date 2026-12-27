@@ -375,6 +375,9 @@ namespace HockeyGM.Season
         public List<CareerGame> Games = new();
         /// <summary>What has happened to him that stays: they go in the sockets of the skill web.</summary>
         public List<CareerMark>? Marks;
+        /// <summary>Callings he has earned, and the one he answered.</summary>
+        public List<string>? Called;
+        public CareerCalling? Calling;
         /// <summary>The deals he can choose from, when his is up.</summary>
         public List<CareerOffer>? Offers;
         /// <summary>What has happened to him, the newest last.</summary>
@@ -418,6 +421,8 @@ namespace HockeyGM.Season
                     case "watched": if (r.Null()) r.Note("null"); else o.Watched = r.String(); break;
                     case "games": o.Games = r.List(static r => CareerGame.Read(r)); seen |= 1UL << 19; break;
                     case "marks": if (r.Null()) r.Note("null"); else o.Marks = r.List(static r => CareerMark.Read(r)); break;
+                    case "called": if (r.Null()) r.Note("null"); else o.Called = r.List(static r => r.String()); break;
+                    case "calling": if (r.Null()) r.Note("null"); else o.Calling = CareerCalling.Read(r); break;
                     case "offers": if (r.Null()) r.Note("null"); else o.Offers = r.List(static r => CareerOffer.Read(r)); break;
                     case "story": o.Story = r.List(static r => CareerEvent.Read(r)); seen |= 1UL << 20; break;
                     case "life": if (r.Null()) r.Note("null"); else o.Life = CareerLife.Read(r); break;
@@ -433,6 +438,8 @@ namespace HockeyGM.Season
             w.BeginObject();
             w.Key("back"); w.Value(Back);
             if (Business != null) { w.Key("business"); Business.Write(w); }
+            if (Called != null) { w.Key("called"); w.List(Called, static (w, x) => { w.Value(x); }); }
+            if (Calling != null) { w.Key("calling"); Calling.Write(w); }
             w.Key("campGames"); w.Value(CampGames);
             w.Key("extra"); w.Value(Extra);
             w.Key("games"); w.List(Games, static (w, x) => { x.Write(w); });
@@ -560,6 +567,60 @@ namespace HockeyGM.Season
             if (Summer != null) { w.Key("summer"); w.Value(Summer.Value); }
             if (Talks != null) { w.Key("talks"); Talks.Write(w); }
             w.Key("wear"); w.Map(Wear, static (w, x) => { w.Value(x); });
+            WriteKept(w);
+            w.EndObject();
+        }
+    }
+
+    /// <summary>What his career has made of him (docs/pro-career-plan.md, "Callings"): one, for good.</summary>
+    public sealed partial class CareerCalling : JsObject
+    {
+        /// <summary>'captain', 'villain', 'showman', 'ghost', 'professor', 'iron'.</summary>
+        public string Id = "";
+        public double Season;
+        /// <summary>The ones of its three skills he has, by name.</summary>
+        public List<string> Skills = new();
+        /// <summary>Signature: the two moves it's made of, counted from 1, and what he calls it.</summary>
+        public double? First;
+        public double? Second;
+        public string? Name;
+        /// <summary>Teach It: whom, and what (a node of the skill web).</summary>
+        public string? Who;
+        public string? Lesson;
+
+        public static CareerCalling Read(JsReader r)
+        {
+            var o = new CareerCalling();
+            ulong seen = 0;
+            r.BeginObject();
+            while (r.NextKey() is string key)
+                switch (key)
+                {
+                    case "id": o.Id = r.String(); seen |= 1UL << 0; break;
+                    case "season": o.Season = r.Number(); seen |= 1UL << 1; break;
+                    case "skills": o.Skills = r.List(static r => r.String()); seen |= 1UL << 2; break;
+                    case "first": if (r.Null()) r.Note("null"); else o.First = r.Number(); break;
+                    case "second": if (r.Null()) r.Note("null"); else o.Second = r.Number(); break;
+                    case "name": if (r.Null()) r.Note("null"); else o.Name = r.String(); break;
+                    case "who": if (r.Null()) r.Note("null"); else o.Who = r.String(); break;
+                    case "lesson": if (r.Null()) r.Note("null"); else o.Lesson = r.String(); break;
+                    default: o.Keep(key, r); break;
+                }
+            if (seen != (1UL << 3) - 1) r.Missing(seen, "id", "season", "skills");
+            return o;
+        }
+
+        public override void Write(JsWriter w)
+        {
+            w.BeginObject();
+            if (First != null) { w.Key("first"); w.Value(First.Value); }
+            w.Key("id"); w.Value(Id);
+            if (Lesson != null) { w.Key("lesson"); w.Value(Lesson); }
+            if (Name != null) { w.Key("name"); w.Value(Name); }
+            w.Key("season"); w.Value(Season);
+            if (Second != null) { w.Key("second"); w.Value(Second.Value); }
+            w.Key("skills"); w.List(Skills, static (w, x) => { w.Value(x); });
+            if (Who != null) { w.Key("who"); w.Value(Who); }
             WriteKept(w);
             w.EndObject();
         }

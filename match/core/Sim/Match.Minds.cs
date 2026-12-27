@@ -135,6 +135,7 @@ namespace HockeyGM.Match.Sim
                 (p.Feats.Beaten, p.Feats.Ahead) = (0, 0);
                 if (p.Can(Skill.StrikeBack) && was != null && was.Side != p.Side) p.Feats.Struck = StruckFor;
             }
+            if (_skilled.Length > 0 && was != null && was.Side == p.Side) Completed(was, p);
             if (was?.Has == null) return;
             if (was.Side != p.Side)
             {
@@ -148,6 +149,7 @@ namespace HockeyGM.Match.Sim
         private void Landed(PlayerState hitter, PlayerState target, double closing, bool down)
         {
             if (_skilled.Length == 0) return;
+            LedThem(hitter, target);
             if (hitter.Can(Skill.Rattle) && (down || closing > 5) && target.Index < 64)
             {
                 if (hitter.Feats.RattledIn != Period) hitter.Feats.Rattled = 0;

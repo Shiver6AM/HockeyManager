@@ -241,6 +241,7 @@ namespace HockeyGM.Season
             if (Has(c, "Creature of Habit")) by += 0.005 * Math.Min(10, c.Same);
             if (Has(c, "Save It for Spring") && playoff) by += 0.01 * Math.Min(10, c.Rested);
             if (Has(c, "I Know You")) by += (c.Met.TryGet(opponent, out var met) ? met : 0) is var n && n > 0 ? 0.015 * Math.Min(5, n) : -0.03;
+            if (Callings.Has(c, "Feeds On It") && !_night.Home) by += 0.03;
             var old = Has(c, "Old Legs");
             if (by != 1 || old)
             {
@@ -263,6 +264,8 @@ namespace HockeyGM.Season
             if (skipped)
                 foreach (var id in c.Taken)
                     if (SkillWeb.Find(id) is { Match: { }, Rating: null } n) Add(league, tonight, me.Id, n.Region.Skipped, n.IsKey ? 1.5 : n.Kind == "skill" ? 0.8 : 0.4);
+            if (skipped)
+                for (var k = 0; k < (c.Calling?.Skills.Count ?? 0); k++) Add(league, tonight, me.Id, k == 1 ? SkaterRating.DefIQ : SkaterRating.OffIQ, 1.5);
             Marks.OnRatings(league, _night, (k, more) => Add(league, tonight, me.Id, k, more));
             Different(league, team, tonight);
             return tonight;
@@ -418,6 +421,7 @@ namespace HockeyGM.Season
                 {
                     var heals = Count(c, "Heals faster");
                     if (heals > 0) me.Injury.DaysLeft = Math.Max(1, Js.Round(me.Injury.DaysLeft * Math.Pow(0.9, heals)));
+                    if (Callings.Has(c, "It's Nothing")) me.Injury.DaysLeft = Math.Max(1, Js.Round(me.Injury.DaysLeft / 2));
                     Tell(league, $"Hurt: {me.Injury.Type}, about {Js.Text(me.Injury.DaysLeft)} days.");
                 }
             }

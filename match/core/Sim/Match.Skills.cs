@@ -54,6 +54,7 @@ namespace HockeyGM.Match.Sim
                 if (me.Can(Skill.NeverStops)) me.Pace *= 1 + Math.Min(NeverStopsMost, NeverStopsEach * me.Feats.Streak);
                 if (me.Feats.Start > 0) me.Push *= StartPush;
                 Others(me);
+                Followed(me);
                 OnHisBadSide(me);
                 var (thrift, star) = (Math.Max(0.5, 1 - LinematesEach * me.Level(Skill.Linemates)), me.Can(Skill.AllForOne) && me.Goals == 0);
                 foreach (var p in _players)
@@ -111,6 +112,7 @@ namespace HockeyGM.Match.Sim
                 s.Burst = burst;
                 if (p.Energy <= 0.5 && s.WindIn != Period && p.Can(Skill.SecondWind)) (p.Energy, s.WindIn) = (50, Period);
                 Minds(p, ref s);
+                Callings(p, ref s);
                 if (p.Energy <= 0.5 && !s.Spent && p.Can(Skill.RedLine)) (s.Spent, s.Sits) = (true, 2);
             }
         }
@@ -260,6 +262,8 @@ namespace HockeyGM.Match.Sim
             if (!tipped && (_marks & ShotMarks.FirstShot) != 0) (react, off) = (react * 0.4, off * 0.15);
             if (!tipped && p.Feats.Beaten > 0) (react, off) = (react * (1 + 0.12 * Math.Min(4, p.Feats.Beaten)), off * (1 + 0.2 * Math.Min(4, p.Feats.Beaten)));
             if (PassTaken(p.Side == Side.Home ? Side.Away : Side.Home)) (react, off) = (react * 0.75, off * 0.55);
+            if (p.Feats.Signed > 0 && !tipped) (react, off) = (react * 1.3, off * 1.5);
+            Read(_players[Opponent(p.Side).Goalie], ref react, ref off);
             if (p.Can(Skill.Heavy)) (react, off) = (react * 0.85, off * 0.6);
         }
 

@@ -42,6 +42,15 @@ namespace HockeyGM.Season
         /// <summary>What he saw on film of tonight's goalie and defensemen.</summary>
         public List<string>? Film;
         public bool CanRest;
+        /// <summary>What they say about him: where he shoots, and how the referees see him.</summary>
+        public List<string> Book = new List<string>();
+        /// <summary>Tonight's opponents with a keystone of their own, and what it is once he knows.</summary>
+        public List<(Player Man, WebNode? Key)> Stars = new List<(Player, WebNode?)>();
+        /// <summary>Each calling: how far he is from it, and whether it's his to answer. And points from big moments.</summary>
+        public List<(Calling Kind, double At, double Of, string What, bool Called)> Callings = new List<(Calling, double, double, string, bool)>();
+        public int CallingPoints;
+        /// <summary>Whoever won't have him touched.</summary>
+        public Player? Behind;
         /// <summary>What's waiting for an answer, when <see cref="Next"/> is "scene".</summary>
         public ScenePage? Scene;
         /// <summary>The man for his job, and those he's closest to and furthest from, with what they think of him.</summary>
@@ -139,6 +148,15 @@ namespace HockeyGM.Season
                 page.Scene = Scenes.Page(league);
                 if (page.Scene?.With is { } with) page.Scene.With = Him(with);
             }
+            page.Book = HockeyGM.Season.Callings.Told(c);
+            page.CallingPoints = HockeyGM.Season.Callings.Points(c);
+            if (c.Life != null)
+                foreach (var k in HockeyGM.Season.Callings.Kinds)
+                {
+                    var (at, need, what) = HockeyGM.Season.Callings.Toward(league, k.Id);
+                    page.Callings.Add((k, Math.Min(at, need), need, what, c.Called?.Contains(k.Id) == true));
+                }
+            page.Behind = HockeyGM.Season.Callings.Behind(league) is { } behind ? Him(league.Players[behind]) : null;
             page.Business = Copy(Talks.Of(league), (x, w) => x.Write(w), CareerBusiness.Read);
             page.BonusAt = page.Business.Bonus == null ? 0 : Talks.Count(league, page.Business.Bonus);
             foreach (var x in Body.Parts) page.Body.Add((x.Name, Body.Of(c, x.Id), Body.Takes(league, x.Id), x.From));
@@ -162,6 +180,8 @@ namespace HockeyGM.Season
                 if (Careers.Has(c, "The Shadow")) page.Shadows = Careers.CouldChoose(league, true).Select(Him).ToList();
                 if (Careers.Has(c, "Nobody Touches Him")) page.Wards = Careers.CouldChoose(league, false).Select(Him).ToList();
                 if (Careers.Has(c, "Film Room")) page.Film = Careers.Film(league);
+                page.Stars = PlayedGames.Dressed(league.Teams[page.Opponent.Id]).Select(id => league.Players[id]).Where(p => HockeyGM.Season.Callings.Star(p) != null).OrderByDescending(Ratings.Overall).ThenBy(p => p.Id, StringComparer.Ordinal)
+                    .Select(p => (Him(p), HockeyGM.Season.Callings.Knows(league, p) ? HockeyGM.Season.Callings.Star(p) : null)).ToList();
                 page.CanRest = c.Stage != "camp" && league.Phase == "regular-season" && Careers.Has(c, "Save It for Spring");
                 var lines = Rosters.CoachLines(league, team); // (somebody called up tonight could still change it)
                 var line = lines.Forwards.Concat(lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
@@ -269,6 +289,12 @@ namespace HockeyGM.Season
 
         /// <summary>Put one of his marks in a socket, for one skill if it's that kind, or take it out.</summary>
         public Task SetMark(int mark, string? socket, string? skill = null) => Change(league => Marks.Set(league, mark, socket, skill));
+
+        /// <summary>His calling: answer one, learn one of its three, make a move of his own, teach somebody.</summary>
+        public Task AnswerCalling(string id) => Change(league => HockeyGM.Season.Callings.Answer(league, id));
+        public Task LearnCalling(string skill) => Change(league => HockeyGM.Season.Callings.Learn(league, skill));
+        public Task SignMove(int first, int second, string name) => Change(league => HockeyGM.Season.Callings.Sign(league, first, second, name));
+        public Task TeachMate(string who, string skill) => Change(league => HockeyGM.Season.Callings.Teach(league, who, skill));
 
         public Task TakeSkill(string id, double? spot = null) => Change(league => { Careers.Take(league, id, spot); });
         public Task GiveSkillBack(string id) => Change(league => Careers.GiveBack(league, id));

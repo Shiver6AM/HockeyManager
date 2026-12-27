@@ -400,6 +400,7 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         private void ReadWindup(PlayerState g, NetGeometry net)
         {
+            if (_skilled.Length > 0 && Bites(g, net)) return;
             ref var k = ref g.Keeper;
             var c = Puck.Carrier >= 0 ? _players[Puck.Carrier] : Swinging(g);
             var up = c != null && c.Side != g.Side && !c.IsGoalie
