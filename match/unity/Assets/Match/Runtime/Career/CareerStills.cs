@@ -121,7 +121,12 @@ namespace HockeyGM.Game.Pro
                 return true;
             }
             var scene = League.CareerScene(m.Kind == "banner" ? m.Team : null);
-            Do(scene, () => Staged(m, scene.Result));
+            Do(scene, () =>
+            {
+                // (Whoever isn't dressed tonight isn't in it to be filmed: then it's only read.)
+                if (m.With != null && !scene.Result.Contains($"\"{m.With}\"")) NextStill();
+                else Staged(m, scene.Result);
+            });
             return true;
         }
 
@@ -145,7 +150,7 @@ namespace HockeyGM.Game.Pro
                 return;
             }
             var m = _coming.Dequeue();
-            if (m.Kind is "net" or "cup" or "skate" or "banner")
+            if (m.Kind is "net" or "cup" or "skate" or "banner" or "talk" or "office")
             {
                 if (OnTheIce(m)) return;
                 NextStill();

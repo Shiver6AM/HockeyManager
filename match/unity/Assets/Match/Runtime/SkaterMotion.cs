@@ -897,6 +897,40 @@ namespace HockeyGM.Game
         /// </summary>
         public void Walk(float time, float gone, float share = 1) => Stand(time, gone, share);
 
+        /// <summary>
+        /// Sitting on a bench in all his gear, forearms on his thighs and his hands together between his knees. <paramref name="trunk"/> and
+        /// <paramref name="head"/> are how far round he's turned (degrees, the head past the trunk), <paramref name="down"/> how far his head hangs,
+        /// <paramref name="hunch"/> how far he's bent over (0 upright, 1 elbows on his knees), and <paramref name="says"/> how much his right hand
+        /// is saying it as well.
+        /// </summary>
+        public void Sit(float time, float trunk, float head, float down, float hunch, float says)
+        {
+            var breath = Mathf.Sin(time * 1.5f);
+            _m.MoveHips(new Vector3(0, 0.59f, 0));
+            var bend = Mathf.Lerp(6, 24, hunch) + 0.5f * breath;
+            _m.Turn(Bone.Hips, Quaternion.Euler(Mathf.Lerp(-6, 6, hunch), trunk * 0.1f, 0));
+            _m.Turn(Bone.Spine, Quaternion.Euler(bend * 0.6f, trunk * 0.5f, 0));
+            var chest = Quaternion.Euler(bend, trunk, 1.5f * Mathf.Sin(time * 0.31f));
+            foreach (var b in new[] { Bone.Chest, Bone.ShoulderL, Bone.ShoulderR }) _m.Turn(b, chest);
+            _m.Turn(Bone.Neck, Quaternion.Euler(bend * 0.6f + down * 0.45f, trunk + head * 0.45f, 0));
+            _m.Turn(Bone.Head, Quaternion.Euler(down, trunk + head, 0));
+            for (var k = 0; k < 2; k++)
+            {
+                var side = k == 0 ? -1 : 1;
+                Plant(k, new Vector3(side * 0.21f, 0, 0.44f + (k == Further ? 0.07f : 0)), Quaternion.Euler(0, side * 9, 0), new Vector3(side * 0.22f, 0.5f, 1));
+                var (arm, fore, hand) = k == 0 ? (Bone.UpperArmL, Bone.ForearmL, Bone.HandL) : (Bone.UpperArmR, Bone.ForearmR, Bone.HandR);
+                var rest = new Vector3(side * 0.085f, 0.66f + 0.004f * breath, 0.45f + side * 0.02f);
+                // (What a hand does when its owner's making a point: up a little, out a little, and back where it was.)
+                var talk = k == 1 ? says : says * 0.25f;
+                rest += talk * new Vector3(side * (0.09f + 0.05f * Mathf.Sin(time * 2.3f)), 0.13f + 0.05f * Mathf.Sin(time * 3.7f + 1), 0.04f + 0.03f * Mathf.Sin(time * 2.9f));
+                _m.Reach(arm, fore, hand, rest, new Vector3(side * 0.9f, -0.5f, -0.5f), kept: true);
+                _m.Turn(hand, Quaternion.Inverse(_m.Root.rotation) * _m.Facing(fore));
+            }
+        }
+
+        /// <summary>The foot he sits with further out.</summary>
+        private int Further => _hand > 0 ? 0 : 1;
+
         private const float Pace = 0.62f; // from one foot to the other
 
         private void Stand(float time, float gone, float share)

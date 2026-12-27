@@ -160,8 +160,8 @@ namespace HockeyGM.Game
             }
             Hud.Update(_app, dt);
             Film.When = Screens.Career != null ? Screens.Career.When : (System.Func<HockeyGM.Match.Career.ClipInfo, string>?)null;
-            Film.Update(_app);
             Screens.Update(dt);
+            Film.Update(_app); // (after the screens: one of them may have begun a scene just now, and its first picture is black)
         }
     }
 }

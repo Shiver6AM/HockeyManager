@@ -238,7 +238,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
 - **His country** ("juniors" at 18 and 19 in the week before Christmas, "country" every fourth February): eight nations, a group of four, a semifinal, and a final or a game for bronze.
   The juniors are made up; the big one has the league's real players, picked by nationality. `Elsewhere.Asked` says whether they want him. His own team plays without him, his promises
   and clocks wait (`Away.promises`), and where he was before (junior, the farm, Europe) waits in `Away.back`. He comes back tired.
-- The big league doesn't stop for the big tournament: the others play for their teams in those two weeks as well.
+- **The league stops for the big tournament** (`Elsewhere.Stop`), in careers only: every game from day 125 on comes twelve days later. The schedule itself is made as before, since the website makes the same one. Whoever isn't asked, or stays, has twelve days off (the scene `still-days`). The farm and Europe play on.
 - `core.tests/AbroadTests.cs`, and `CareerScreenTests.HePlaysForHisCountry`.
 
 **Pro career, stage 7, the long run** (`core/Careers/Ending.cs`, `Becoming.cs`, `OtherLife.cs`, `Succession.cs`, scenes in `SceneBook.Long.cs`):

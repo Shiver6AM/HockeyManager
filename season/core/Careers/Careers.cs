@@ -96,6 +96,7 @@ namespace HockeyGM.Season
                 Line = SpotName(group == 'D', 2),
             };
             Openings.Begin(league);
+            Elsewhere.Stop(league);
             Farm.Balance(league, team); // (somebody has gone down so that he can be looked at)
             Tell(league, o.Way switch
             {
@@ -414,6 +415,7 @@ namespace HockeyGM.Season
         internal static void AfterDay(League league, List<ScheduledGame> games)
         {
             var (c, me) = (league.Career!, Me(league));
+            Elsewhere.Stop(league); // (for a career that began before the league did that)
             if (c.Away != null)
             {
                 Elsewhere.AfterDay(league);
@@ -537,6 +539,7 @@ namespace HockeyGM.Season
             if (league.Phase == "regular-season")
             {
                 // A new season.
+                Elsewhere.Stop(league);
                 (c.Rested, c.Sat, c.Same, c.Back, c.Met) = (0, 0, 0, BackEach, new JsMap<double>());
                 c.Trust = 50 + (c.Trust - 50) * 0.6;
                 Life.NewSeason(league);

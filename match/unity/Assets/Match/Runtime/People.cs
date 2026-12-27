@@ -389,6 +389,12 @@ namespace HockeyGM.Game
             }
 
             /// <summary>How much he shines with it: 0 fresh from the shower, 1 deep in the third.</summary>
+            /// <summary>He sits, and his hair hangs as a sitting man's does; or he's skating again.</summary>
+            public void Settle(bool sits)
+            {
+                if (_hairSway != null) _hairSway.Falls = sits ? 0.7f : Sway.Skating;
+            }
+
             public void Sweat(float how) => _skin.SetFloat("_Sweat", how);
 
             private void Act(string name, float how)

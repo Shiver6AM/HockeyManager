@@ -46,6 +46,7 @@ namespace HockeyGM.Season
             var (last, deadline) = (GameDay.LastDay(league), Trades.Deadline(league));
             var dates = new List<(double Day, string What)> { (0, "Opening night"), (deadline, "Trade deadline"), (last, "Regular season ends") };
             if (league.Playoffs == null) dates.Add((last + 2, "Playoffs begin"));
+            if (league.Career != null && Elsewhere.BigWinter(league)) dates.Add((Elsewhere.Stops, "The league stops for the world tournament"));
             return dates.Where(d => d.Day >= league.Day).OrderBy(d => d.Day).ToList();
         }
 

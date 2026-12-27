@@ -38,6 +38,9 @@ namespace HockeyGM.Game
         private readonly float _firm;
         private readonly Vector3[] _at, _speed, _goal, _last, _out;
         private bool _was;
+        /// <summary>How far it hangs straight down, and not along his back: more when he sits still with his head up than when he's bent over his stick.</summary>
+        public float Falls = Skating;
+        public const float Skating = 0.22f;
 
         /// <summary>His head, and then a bone for each link of each lock.</summary>
         public readonly Transform[] Bones;
@@ -137,7 +140,7 @@ namespace HockeyGM.Game
                         with = Vector3.Lerp(with, _chest.position + chest * ((r - _chestAt) * size), low);
                         var above = _goal[i - 1];
                         var (long_, way) = (Vector3.Distance(r, _rest[c][k - 1]) * size, (with - above).normalized);
-                        with = above + Vector3.Slerp(way, Vector3.down, 0.22f) * long_;
+                        with = above + Vector3.Slerp(way, Vector3.down, Falls) * long_;
                     }
                     (_last[i], _goal[i]) = (_goal[i], with);
                     _out[i] = Quaternion.Slerp(head, chest, low) * (_beard ? new Vector3(0, 0, 1) : new Vector3(r.x, 0, r.z).normalized);

@@ -57,6 +57,26 @@ public sealed class CareerTests : IDisposable
         Assert.Equal(1, road.Count(n => n.IsKey));
     }
 
+    /// <summary>A scene is filmed with him in it, also on the nights he sits or is hurt.</summary>
+    [Fact]
+    public void HeIsDressedForEveryScene()
+    {
+        foreach (var (how, trust, hurt) in new[] { ("dressed", 100, false), ("sitting", 0, false), ("hurt", 50, true) })
+        {
+            var league = LeagueMaker.Create(new NewLeague { Seed = 11, Start = "season" });
+            LeagueYear.Ensure(league);
+            Careers.Begin(league, Someone());
+            (league.Career!.Stage, league.Career.Trust) = ("season", trust);
+            var me = Careers.Me(league);
+            if (hurt) me.Injury = new Injury { Type = "Knee", Severity = "major", DaysLeft = 20, SinceDay = 0 };
+            Rosters.PrepareForGame(league, league.Teams["HAL"]);
+            Assert.True(PlayedGames.Dressed(league.Teams["HAL"]).Contains(me.Id) == (how == "dressed"), how);
+            var home = Regex.Match(PlayedGames.Scene(league), "\"home\":\\{.*?\"away\":\\{", RegexOptions.Singleline).Value;
+            var lines = Regex.Match(home, "\"lines\":\\{.*", RegexOptions.Singleline).Value;
+            Assert.True(lines.Contains($"\"{me.Id}\""), how);
+        }
+    }
+
     [Fact]
     public void HeComesToCampTheLastOfThem()
     {

@@ -627,6 +627,7 @@ namespace HockeyGM.Game
             EndRecording();
             if (Watching && Application.isPlaying) _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
             Watching = ToTheEnd = false;
+            CloseFilm(); // (while the men in it are still there to be dressed again)
             if (_view != null)
             {
                 if (Application.isPlaying) Destroy(_view.gameObject);
@@ -634,7 +635,6 @@ namespace HockeyGM.Game
             }
             _view = null;
             Match = null;
-            CloseFilm();
             Cutting = null;
             _replay.Clear();
             (_goalTick, _opening) = (-1, 0);

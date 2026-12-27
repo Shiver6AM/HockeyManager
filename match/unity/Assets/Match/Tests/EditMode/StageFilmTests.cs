@@ -70,6 +70,56 @@ namespace HockeyGM.Game.Tests
             if (kind == "banner") Assert.That((low < 3, high > 13), Is.EqualTo((true, true)), $"from {low:0.0} to {high:0.0}");
         }
 
+        /// <summary>Two of them sit and talk: on the bench, not through it, bareheaded, no joint past what it does; and in the next match they have their helmets on.</summary>
+        [TestCase("talk")]
+        [TestCase("office")]
+        public void TwoOfThemTalk(string kind)
+        {
+            var desk = kind == "office"; // (the coach isn't one of the players)
+            var setup = ContractJson.ReadSetup(Fixtures.All()[0].Text);
+            var (him, with) = (setup.Home.Lines.Forwards[3][1], setup.Home.Lines.Forwards[0][0]);
+            var talk = new StageFilm.Talk { WithId = desk ? "" : with, Title = "Him", Lines = { (true, "Your father broke my nose in my first game."), (false, "He goes back to his tape.") } };
+            _app.StartStage(kind, setup, him, "Him", "", () => { }, "", talk);
+            var view = (MatchView)typeof(MatchApp).GetField("_view", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_app);
+            var stage = _app.Stage!;
+            var men = new[] { stage.Sitter(0).Model, stage.Sitter(1).Model };
+            Assert.That(stage.Seconds, Is.InRange(8, 38));
+            var said = new System.Collections.Generic.List<string>();
+            float past = 0, near = 9, low = 9, high = 0, quick = 0;
+            var was = men.Select(m => m.Where(Bone.Head)).ToArray();
+            for (var t = 0; !stage.Over; t++)
+            {
+                stage.Step(_camera, Dt);
+                if (stage.Line is { Text: { Length: > 0 } text } && said.LastOrDefault() != text) said.Add(text);
+                for (var k = 0; k < 2; k++)
+                {
+                    var m = men[k];
+                    if (t < 5)
+                    {
+                        was[k] = m.Where(Bone.Head);
+                        continue;
+                    }
+                    foreach (Bone b in System.Enum.GetValues(typeof(Bone))) past = Mathf.Max(past, m.Past(b));
+                    near = Mathf.Min(near, Vector3.Distance(_camera.transform.position, m.Where(Bone.Head)));
+                    var hips = m.Where(Bone.Hips).y;
+                    (low, high) = (Mathf.Min(low, hips), Mathf.Max(high, hips));
+                    quick = Mathf.Max(quick, Vector3.Distance(was[k], m.Where(Bone.Head)) / Dt);
+                    was[k] = m.Where(Bone.Head);
+                }
+            }
+            Assert.That(said, Is.EqualTo(talk.Lines.Select(l => l.Text)));
+            Assert.That(past, Is.LessThan(1), "degrees past what a joint does");
+            Assert.That(near, Is.GreaterThan(0.4f), "the camera's in nobody's face");
+            Assert.That(new[] { low, high }, Is.All.EqualTo(0.6f).Within(0.08f), "on the bench");
+            Assert.That(quick, Is.LessThan(0.9f), "nobody's head jerks round");
+            Assert.That(Enumerable.Range(0, view.Count).Count(i => view.Player(i).gameObject.activeSelf), Is.EqualTo(desk ? 1 : 2));
+            // (Bare for this, and dressed again after.)
+            var bare = men[0].Skin!.sharedMesh.name;
+            Assert.That(bare, Does.Contain("without a hat"));
+            stage.Dispose();
+            Assert.That(men[0].Skin!.sharedMesh.name, Does.Not.Contain("without a hat"));
+        }
+
         /// <summary>Upright, one foot down at a time and that one still, no joint past what it can do, and nobody in the camera's way.</summary>
         [Test]
         public void HeWalksOutOnHisFeet()
