@@ -177,6 +177,14 @@ namespace HockeyGM.Season
             else Elsewhere.Enter(copy);
             var g = new ScheduledGame { Id = -100, Day = copy.Day, Home = c.TeamId, Away = copy.Teams.Keys().First(id => id != c.TeamId) };
             foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
+            if (!Dressed(copy.Teams[g.Home]).Contains(c.PlayerId))
+            {
+                // Hurt, or sitting tonight: he's still the one it's about. (It's a copy, and nobody plays this.)
+                var me = Careers.Me(copy);
+                (me.Injury, me.Farm, c.Trust) = (null, null, 100);
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++) me.Skater![k] = 95;
+                Rosters.PrepareForGame(copy, copy.Teams[g.Home]);
+            }
             return Setup(copy, g, new HashSet<string>(), c.Level, "home", c.Minutes, null);
         }
 

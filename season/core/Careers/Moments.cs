@@ -8,7 +8,7 @@ namespace HockeyGM.Season
     /// <summary>Something worth stopping for (docs/pro-career-plan.md, "Cinematics"): what it is, and what's written on it.</summary>
     public sealed class Moment
     {
-        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup", "skate", "banner", "talk".</summary>
+        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup", "skate", "banner", "talk", "office".</summary>
         public string Kind = "";
         /// <summary>The most telling goes first; from <see cref="Moments.Once"/> it doesn't wait its turn.</summary>
         public double Weight;
@@ -125,12 +125,24 @@ namespace HockeyGM.Season
         /// <summary>The talks that are had sitting down, in the room, by two men in their gear: only those are filmed.</summary>
         internal static readonly HashSet<string> Seated = new HashSet<string> { "n-nose", "i-voice", "i-truth", "read-1", "baby-1", "heir", "beside-here", "two-friends", "who-told", "eve", "vote-coach", "new-room" };
 
+        /// <summary>And the ones in the coach's office, with the coach talking first.</summary>
+        internal static readonly HashSet<string> Desk = new HashSet<string> { "sat", "shadow", "split", "new-coach", "your-word", "heir-now", "cloth", "after-2" };
+
         /// <summary>Somebody in the next stall has something to say to him. The page with his answers comes after it.</summary>
         private static Moment? Talk(CareerPage d)
         {
-            if (d.Scene is not { Rang: null, With: { } with } s || !Seated.Contains(s.Id) || d.Career.Away != null || d.Career.Stage == "camp") return null;
+            if (d.Scene is not { Rang: null } s || d.Career.Away != null || d.Career.Stage == "camp" || d.Me.TeamId != d.Team.Id) return null;
+            Moment Film(string kind, string who) => new Moment { Kind = kind, Weight = 90, Key = $"talk:{s.Id}", Team = d.Team.Id, Name = who, Title = who, Text = s.Where, Said = s.Lines.Select(l => (l.Who != null, l.Text)).ToList() };
+            if (Desk.Contains(s.Id))
+            {
+                var coach = d.Coach.Split(' ').Last();
+                return d.Me.Injury == null && s.Lines.Find(l => l.Who != null).Who == coach ? Film("office", coach) : null;
+            }
+            if (s.With is not { } with || !Seated.Contains(s.Id)) return null;
             if (with.Injury != null || d.Me.Injury != null || with.Pos == "G" || with.TeamId != d.Me.TeamId || s.Lines.Find(l => l.Who != null).Who != with.LastName) return null;
-            return new Moment { Kind = "talk", Weight = 90, Key = $"talk:{s.Id}", Team = d.Team.Id, With = with.Id, Name = with.LastName, Title = with.LastName, Text = s.Where, Said = s.Lines.Select(l => (l.Who != null, l.Text)).ToList() };
+            var m = Film("talk", with.LastName);
+            m.With = with.Id;
+            return m;
         }
 
         private static IEnumerable<Moment> All(CareerPage d, MomentsSeen seen)

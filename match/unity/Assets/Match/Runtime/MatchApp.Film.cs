@@ -82,7 +82,7 @@ namespace HockeyGM.Game
                 _lens?.Lit(0.30f, 0.42f);
             }
             else if (kind == "banner") _lens?.Lit(0.16f, 0.26f);
-            else if (kind == "talk") _lens?.Lit(0, 0.42f);
+            else if (kind is "talk" or "office") _lens?.Lit(0, 0.42f);
             else if (kind != "cup") _lens?.Lit(0, 0.16f);
             Stage.Step(_camera, 0); // (or the first picture is of the rink)
         }
@@ -129,7 +129,7 @@ namespace HockeyGM.Game
             if (stage.Line is { } line) Says = line;
             if (stage.Kind == "cup") _trim?.Show(stage.Frame, Match!, dt);
             var far = _free.enabled || stage.Watched is not { } man ? 0 : Vector3.Distance(_camera.transform.position, man);
-            if (stage.Kind == "talk") _lens?.Focus(far, 0.35f, 3.2f);
+            if (stage.Kind is "talk" or "office") _lens?.Focus(far, 0.35f, 3.2f);
             else _lens?.Focus(far);
             if (stage.Over || stage.Age > 0.6f && SkipPressed()) EndFilm();
         }

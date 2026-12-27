@@ -150,7 +150,7 @@ namespace HockeyGM.Game.Pro
                 return;
             }
             var m = _coming.Dequeue();
-            if (m.Kind is "net" or "cup" or "skate" or "banner" or "talk")
+            if (m.Kind is "net" or "cup" or "skate" or "banner" or "talk" or "office")
             {
                 if (OnTheIce(m)) return;
                 NextStill();

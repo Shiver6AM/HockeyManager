@@ -121,6 +121,7 @@ public sealed class MomentsTests
             var d = Page();
             var vet = new Player { Id = "p1", LastName = "Lindqvist", Pos = "LW", TeamId = "HAL" };
             d.Me.TeamId = "HAL";
+            (d.Me.Injury, d.Coach) = (null, "Dale Marsh");
             but?.Invoke(vet);
             d.Scene = new ScenePage { Id = id, Where = "He sits down.", With = vet, Lines = new() { ("Lindqvist", "Your father broke my nose."), (null, "He goes back to his tape.") } };
             return d;
@@ -137,6 +138,14 @@ public sealed class MomentsTests
             Assert.Null(Moments.Next(no, Settled(no)));
         // Every one of them is a scene there is, in the room.
         Assert.All(Moments.Seated, id => Assert.Equal("room", Scenes.Find(id)!.Kind));
+
+        // The coach's are at his desk, and they need nobody else.
+        Assert.All(Moments.Desk, id => Assert.Equal("office", Scenes.Find(id)!.Kind));
+        d = Talking(id: "sat");
+        d.Scene!.With = null;
+        Assert.Null(Moments.Next(d, Settled(d))); // (it isn't the coach who's talking)
+        d.Scene.Lines[0] = ("Marsh", "Something on your mind?");
+        Assert.Equal(("office", null, "Marsh"), Moments.Next(d, Settled(d)) is { } o ? (o.Kind, o.With, o.Title) : default);
     }
 
     [Fact]
