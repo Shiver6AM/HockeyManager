@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildMatchSetup, nextPlayable, statSimResult, type Contract, type League } from '@hockey-gm/sim-core';
 import { contractValidators } from '../../../tools/check-match';
-import { Scheduler } from '../src/advance';
+import { mutateLeague, Scheduler } from '../src/advance';
 import { appRouter } from '../src/app';
 import { userFromToken } from '../src/auth';
 import { createDb, type Db } from '../src/db';
@@ -36,9 +36,17 @@ describe('phase 55: league games played online', () => {
   const league = () => readLeague(db, leagueId);
   const day = () => pat.sim.advance({ leagueId, target: { days: 1 } });
   const next = async (c: typeof pat) => (await c.play.status({ leagueId })).next!;
-  /** Pat's next game against Sam, on its day. */
+  /** Pat's next game against Sam, on its day. (The schedule is a random one: the first day both teams play, they play each other.) */
   const meeting = async () => {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 20; i++) {
+      await mutateLeague(db, leagueId, (L) => {
+        const today = (team: string) => L.schedule.find((g) => g.day === L.day && !g.result && [g.home, g.away].includes(team));
+        const [a, b] = [today('HAL'), today('MON')];
+        if (!a || !b || a === b) return;
+        const from = a.home === 'HAL' ? 'away' : 'home';
+        const to = b.home === 'MON' ? 'home' : 'away';
+        [a[from], b[to]] = [b[to], a[from]];
+      });
       const n = nextPlayable(await league(), 'HAL', true);
       if (n && !n.why && [n.game.home, n.game.away].includes('MON')) return n;
       await day();

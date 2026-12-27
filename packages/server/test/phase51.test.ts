@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMatchSetup, generateLeague, nextPlayable, type League } from '@hockey-gm/sim-core';
 import { pack, unpack } from '../src/codec';
+import { setupFor } from '../src/play';
 
 describe('phase 51: looks', () => {
   it('keeps a chosen look with the player and sends it with the match', async () => {
@@ -19,5 +20,10 @@ describe('phase 51: looks', () => {
     const again = JSON.parse(unpack(await pack(JSON.stringify(L)))) as League;
     const after = buildMatchSetup(again, next.game.id);
     expect([...after.home.players, ...after.away.players].filter((p) => p.look).map((p) => [p.id, p.look])).toEqual([[id, 'chosen']]);
+
+    // The match on the website is older than looks, and won't open a game with one in it.
+    expect(JSON.stringify(setupFor(after, '0.16.0'))).not.toContain('"look"');
+    expect(setupFor(after, '0.16.0').home.players.length).toBe(after.home.players.length);
+    expect(setupFor(after, '0.38.1')).toEqual(after);
   });
 });

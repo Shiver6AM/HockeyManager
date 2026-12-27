@@ -35,12 +35,23 @@ import { teamInfo } from './views';
 /** The oldest match core whose results count. Raise it when a version's games shouldn't. */
 export const MIN_MATCH_VERSION = '0.14.0';
 
-export function versionOk(v: string): boolean {
+export const versionOk = (v: string): boolean => atLeast(v, MIN_MATCH_VERSION);
+
+function atLeast(v: string, least: string): boolean {
   const parse = (s: string) => /^(\d+)\.(\d+)\.(\d+)$/.exec(s)?.slice(1).map(Number);
-  const [a, b] = [parse(v), parse(MIN_MATCH_VERSION)!];
+  const [a, b] = [parse(v), parse(least)!];
   if (!a) return false;
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
   return true;
+}
+/** The first match core that knows what a chosen look is. An older one (the website's) won't open a game with anything in it that it doesn't know. */
+const KNOWS_LOOKS = '0.27.0';
+
+/** The game as this version of the match can read it. */
+export function setupFor(setup: Contract.MatchSetup, version: string): Contract.MatchSetup {
+  if (atLeast(version, KNOWS_LOOKS)) return setup;
+  const plain = (t: Contract.MatchSetup['home']) => ({ ...t, players: t.players.map(({ look: _, ...p }) => p) });
+  return { ...setup, home: plain(setup.home), away: plain(setup.away) };
 }
 export const UPDATE_MESSAGE = `Your copy of the game is too old for league games (they need version ${MIN_MATCH_VERSION} or later).`;
 

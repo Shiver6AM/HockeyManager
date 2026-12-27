@@ -19,6 +19,7 @@ import {
   redeemLinkCode,
   releaseGame,
   UPDATE_MESSAGE,
+  setupFor,
   versionOk,
 } from '../play';
 import { readLeague } from '../state';
@@ -112,7 +113,8 @@ export const playRouter = router({
       if (!versionOk(input.version)) throw badRequest(UPDATE_MESSAGE); // (before he plays it, not after)
       const teamId = ctx.membership.teamId;
       if (!teamId) throw badRequest("You don't manage a team in this league");
-      return orRefuse(openGame(ctx.db, { ...input, teamId, userId: ctx.user.id }, () => isSimming(input.leagueId)));
+      const game = await orRefuse(openGame(ctx.db, { ...input, teamId, userId: ctx.user.id }, () => isSimming(input.leagueId)));
+      return { ...game, setup: setupFor(game.setup, input.version) };
     }),
 
   submit: memberProcedure.input(z.object({ gameId: z.number().int(), result: matchResultSchema })).mutation(async ({ ctx, input }) => {
