@@ -215,7 +215,7 @@ It borrows its shape from Path of Exile. There's one big web and not a tree for 
 |  | **Creature of Habit** | Same line, same stick, same routine: each game in a row adds a little to everything, up to ten games. | Any change, even a good one, puts you back to nothing. So does a late bus. |
 |  | **The Last Ten Minutes** | The final ten minutes are yours: everything 15% better. | Until then, everything is 7% worse. |
 | **Shutdown** | **The Shadow** | Choose one opponent before the game. Near you he can't get going, and he tires when you do. | Everybody else gets past you more easily. |
-|  | **The Thief** | You see the pass before it's made: the lane lights up half a second early. | You can't throw a check. You bump into people. |
+|  | **The Thief** | Near the man with the puck, you see his pass before it's made: the lane lights up half a second early. Every few seconds, not every time. | You can't throw a check. You bump into people. |
 |  | **Stay Home** | Any shot from in front of your net, with you near, is as hurried as if you were on top of him. | You can't go past their blue line. |
 | **Vision** | **Puppeteer** | A standing stick can't stop your passes in their zone. | You can't shoot, unless the puck has only just come to you. |
 |  | **Give and Go** | Whoever you pass to gives it straight back when you ask, from anywhere. | He won't give it to anybody else first, and everybody works that out in the end. |

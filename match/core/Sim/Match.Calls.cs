@@ -41,10 +41,11 @@ namespace HockeyGM.Match.Sim
     /// <summary>The skills with a button of their own.</summary>
     public sealed partial class Match
     {
-        public const int GoFor = 5 * CoreInfo.TickRate, PreyFor = 45 * CoreInfo.TickRate, TellFor = CoreInfo.TickRate / 2;
+        public const int GoFor = 5 * CoreInfo.TickRate, PreyFor = 45 * CoreInfo.TickRate, TellFor = CoreInfo.TickRate / 2, ReadsAgain = 4 * CoreInfo.TickRate;
         /// <summary>A line he calls for goes now, unless it hasn't been back this long, and one he wants against theirs waits this long into a shift.</summary>
         private const int AgainstAfter = 12 * CoreInfo.TickRate;
-        public const double CleanWin = 0.3, LongerStick = 0.17;
+        /// <summary>How well a draw has to be won to be sent somewhere; what a longer stick adds; and how near a man has to be for The Thief to read him (metres): from any farther, and more often than every few seconds, all their passing slowed down for him.</summary>
+        public const double CleanWin = 0.3, LongerStick = 0.17, ReadsWithin = 11;
 
         /// <summary>Somebody in this game has this skill, whichever side he's on, whether or not he's on the ice.</summary>
         private PlayerState? Holder(Skill s, Side? side = null)
@@ -165,7 +166,8 @@ namespace HockeyGM.Match.Sim
         /// <summary>What these skills keep count of, once a tick of play.</summary>
         private void Called(PlayerState p, ref SkillState s)
         {
-            if (s.TellFrom > 0 && (Puck.Carrier != s.TellFrom - 1 || !_players[s.TellTo - 1].OnIce)) (s.Telling, s.TellFrom, s.TellTo) = (0, 0, 0);
+            if (s.TellFrom > 0 && (Puck.Carrier != s.TellFrom - 1 || !_players[s.TellTo - 1].OnIce)) (s.Telling, s.TellFrom, s.TellTo) = (-ReadsAgain, 0, 0);
+            if (s.Telling < 0) s.Telling++;
             if (s.Telling > 1) s.Telling--; // (at 1 he may pass it)
             if (s.Going > 0 && (--s.Going == 0 || Puck.Carrier == s.GoMan - 1 || Puck.Carrier >= 0 && _players[Puck.Carrier].Side != p.Side || !_players[s.GoMan - 1].OnIce)) (s.Going, s.GoMan) = (0, 0);
             if (s.Prey > 0 && _players[s.Prey - 1].OnIce && --s.Hunted <= 0) s.Prey = 0;
@@ -196,7 +198,7 @@ namespace HockeyGM.Match.Sim
             foreach (var i in _skilled)
             {
                 var p = _players[i];
-                if (!p.OnIce || p.Side == carrier.Side || !p.Can(Skill.TheThief)) continue;
+                if (!p.OnIce || p.Side == carrier.Side || !p.Can(Skill.TheThief) || p.Feats.TellFrom != carrier.Index + 1 && (p.Feats.Telling < 0 || Vec2.Distance(p.Position, carrier.Position) > ReadsWithin)) continue;
                 return (true, p.Feats.TellFrom != carrier.Index + 1 ? -1 : p.Feats.Telling > 1 ? -2 : p.Feats.TellTo - 1);
             }
             return (false, -1);

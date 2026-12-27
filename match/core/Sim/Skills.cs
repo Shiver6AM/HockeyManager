@@ -191,7 +191,7 @@ namespace HockeyGM.Match.Sim
         public int LastCall, GoMan, Going, Tapped, Prey, Hunted;
         /// <summary>What he has his team play, counted from 1, 0 for as the coach had it; who he wants over the boards next; which of our lines he wants against each of theirs (four bits each); where his draws go; the stick he's using.</summary>
         public int Fore, Attack, Pp, Pk, NextF, NextD, Against, DrawTo, StickAs;
-        /// <summary>The pass he can see coming: from, to, and ticks until it's made.</summary>
+        /// <summary>The pass he can see coming: from, to, and ticks until it's made; below 0, until he can read another.</summary>
         public int TellFrom, TellTo, Telling;
         public double GoX, GoY;
         public ulong Chirped;
