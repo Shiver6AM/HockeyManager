@@ -40,6 +40,7 @@ namespace HockeyGM.Game.Tests
                 case "crossing over": (push, i.Spin) = (new Vector3(6.5f, 0, 1), 6.5f / 6 * Mathf.Rad2Deg); break;
                 case "backward": (v.z, push.z) = (-4, -1.5f); break;
                 case "getting going backward": (v.z, push.z) = (-3, -4); break;
+                case "crossing over backward": (v.z, push, i.Spin) = (-5, new Vector3(5.5f, 0, -0.5f), -5.5f / 5 * Mathf.Rad2Deg); break;
                 case "stopping": // hard, turned side on to the way he's still going
                     v = new Vector3(0, 0, Mathf.Max(0.3f, 8 - 11 * Mathf.Max(0, t)));
                     if (t > 0) (v, push) = (Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * v, Quaternion.Euler(0, Mathf.Min(180, 490 * t), 0) * new Vector3(0, 0, v.z > 0.31f ? -11 : 0));
@@ -92,7 +93,7 @@ namespace HockeyGM.Game.Tests
         }
 
         [Test]
-        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "getting going backward", "from a stop", "stopping", "turning round")] string what)
+        public void NothingJumps([Values("easy", "all out", "getting going", "puck", "crossing over", "backward", "getting going backward", "crossing over backward", "from a stop", "stopping", "turning round")] string what)
         {
             var (most, where) = Jolt(Skate(what, 3, "Coleford7"));
             Assert.That(most, Is.LessThan(3.6f), where);
@@ -185,6 +186,17 @@ namespace HockeyGM.Game.Tests
             Assert.That(easy.Average(m => m.Of(Bone.Hips).y) - hard.Average(m => m.Of(Bone.Hips).y), Is.GreaterThan(0.04f), "lower, pushing");
             float Wide(List<Moment> a) => a.Max(m => m.Of(Bone.FootR).x) - a.Min(m => m.Of(Bone.FootL).x);
             Assert.That(Wide(hard), Is.GreaterThan(Wide(easy) + 0.05f), "and he cuts wider");
+        }
+
+        [Test]
+        public void HisOutsideSkateCrossesInFrontOfTheOther([Values("crossing over", "crossing over backward")] string what)
+        {
+            var all = Skate(what, 4);
+            // (Turning to his right, his left skate is the outside one.)
+            var over = all.Where(m => m.Of(Bone.FootL).x > m.Of(Bone.FootR).x + 0.05f).ToList();
+            Assert.That(over, Is.Not.Empty, "his feet cross");
+            Assert.That(over.Min(m => m.Of(Bone.FootL).z - m.Of(Bone.FootR).z), Is.GreaterThan(0.10f), "clear of each other, the outside one in front");
+            Assert.That(all.Count(m => m.Of(Bone.FootR).x > m.Of(Bone.FootL).x + 0.30f), Is.GreaterThan(all.Count / 4), "and come apart again");
         }
 
         [Test]

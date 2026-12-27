@@ -154,6 +154,28 @@ namespace HockeyGM.Game
             { 0.84f, 0.12f, 0.00f, 0.000f, 0, 0, 1.0f },
         };
 
+        // Crossing over backward, the outside leg: cuts out and round, then comes across in front of the other, hardly off the ice.
+        private static readonly float[,] BackOutside =
+        {
+            { 0.00f, 0.18f, 0.04f, 0.000f, -6, 0, 0.8f },
+            { 0.22f, 0.36f, 0.09f, 0.000f, 0, 0, 0.8f },
+            { 0.42f, 0.24f, 0.20f, 0.025f, 4, 0, 0.2f },
+            { 0.56f, -0.05f, 0.24f, 0.035f, -2, 0, 0.0f },
+            { 0.70f, -0.20f, 0.18f, 0.000f, -4, 0, 0.6f },
+            { 0.86f, -0.02f, 0.10f, 0.000f, -2, 0, 1.0f },
+        };
+
+        // The inside leg: drawn under him onto its outside edge, pushed right out past the other, then set down again to the inside.
+        private static readonly float[,] BackInside =
+        {
+            { 0.00f, 0.22f, 0.00f, 0.000f, 0, 0, 0.9f },
+            { 0.25f, 0.10f, -0.04f, 0.000f, 0, 0, 1.0f },
+            { 0.48f, -0.10f, -0.10f, 0.000f, 3, 0, 1.0f },
+            { 0.68f, -0.30f, -0.15f, 0.000f, 6, 8, 0.4f },
+            { 0.80f, -0.16f, -0.19f, 0.055f, 4, 8, 0.0f },
+            { 0.92f, 0.12f, -0.09f, 0.035f, 1, 0, 0.0f },
+        };
+
         private struct Leg
         {
             public float Side, Fore, Lift, Out, Toe, Load;
@@ -409,7 +431,7 @@ namespace HockeyGM.Game
             var ahead = Quaternion.Euler(0, _along, 0) * Vector3.forward;
             var sideways = Vector3.Dot(_push, new Vector3(ahead.z, 0, -ahead.x));
             var turning = Smooth(2.5f, 7f, Mathf.Abs(sideways)) * Smooth(1.5f, 3.5f, speed);
-            _cross = Flow(2, _cross, skating && !backward && !_goalie ? turning * Mathf.Sign(sideways) : 0, 0.13f, dt);
+            _cross = Flow(2, _cross, skating && !_goalie ? turning * Mathf.Sign(sideways) : 0, 0.13f, dt);
             // (Backward it's the way he's going that counts, not the way he's facing, and he gets there with less.)
             _drive = Flow(3, _drive, Mathf.Clamp01(backward ? Vector3.Dot(_push, way) / 4f : Vector3.Dot(_push, ahead) / 5f), 0.12f, dt);
             // Players stand up whenever they can: knees soft, back nearly straight. They only get down to it to skate hard,
@@ -538,6 +560,7 @@ namespace HockeyGM.Game
                 back.Side = 0.12f + (back.Side - 0.12f) * Mathf.Lerp(0.90f, 1.12f, _drive) * broad;
                 var leg = Leg.Mix(glide, stride, _stride * pushing);
                 leg = Leg.Mix(leg, cross, Mathf.Abs(_cross) * _stride);
+                back = Leg.Mix(back, (outside ? BackOutsides : BackInsides).At(_clock + (_cross > 0 ? 0 : 0.5f)), Mathf.Abs(_cross));
                 leg = Leg.Mix(leg, Leg.Mix(new Leg { Side = 0.21f, Fore = k == 0 ? 0.05f : -0.03f, Out = 2, Load = 1 }, back, _stride), _back);
                 leg = Leg.Mix(leg, new Leg { Side = 0.23f, Fore = k == 0 ? 0.07f : -0.07f, Out = 0, Load = 1 }, _stop);
                 // A slap shot or a hit plants the front foot: the action borrows the legs for a moment.

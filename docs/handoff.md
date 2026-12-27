@@ -94,6 +94,7 @@ until the owner says "merge". It was opened in Unity and checked on 26 December 
 ## Since playtest-27
 
 - Speeding up backward he sits low and pushes wide C-cuts, then rises at speed; before, he stood nearly upright throughout.
+- Turning while going backward his feet cross over; before, he only made C-cuts.
 
 ## Still to do
 

@@ -47,6 +47,9 @@ frame (`Arm.SweepSpeed`; shots are free of it); and a top hand that liked a plac
 
 **Getting going backward** he sits down into it and cuts wide, then comes up as he reaches his speed: `_drive` goes by the way he's moving, not the way he faces.
 
+**Crossing over backward.** The outside skate cuts out, then comes across in front of the other; the inside leg is drawn under him onto its outside edge and
+pushed right out ([How To Hockey](https://howtohockey.com/how-to-perform-backwards-crossovers-step-by-step-instruction)). `BackOutside`, `BackInside`; the timing is the forward crossover's.
+
 ### Edges, frame by frame (stage 15.19)
 
 Read off video from the front, the side and behind; angles are by eye.

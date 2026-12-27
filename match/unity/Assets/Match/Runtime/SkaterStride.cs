@@ -83,7 +83,8 @@ namespace HockeyGM.Game
         }
 
         private static readonly Cycle Strides = new Cycle(Stride), Sprints = new Cycle(Sprint), Dashes = new Cycle(Dash),
-            Outsides = new Cycle(CrossOutside), Insides = new Cycle(CrossInside), CCuts = new Cycle(CCut);
+            Outsides = new Cycle(CrossOutside), Insides = new Cycle(CrossInside), CCuts = new Cycle(CCut),
+            BackOutsides = new Cycle(BackOutside), BackInsides = new Cycle(BackInside);
 
         /// <summary>How fast each weight is changing, so that it comes in and goes out gently.</summary>
         private readonly float[] _flow = new float[16];
