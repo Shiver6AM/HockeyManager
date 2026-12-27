@@ -17,6 +17,8 @@ namespace HockeyGM.Match.AI
     {
         /// <summary>Ticks between decisions: 5 Hz.</summary>
         public const int ThinkTicks = CoreInfo.TickRate / 5;
+        /// <summary>How much farther up the ice they start for a man they needn't wait for: Before You Ask (metres).</summary>
+        public const double EarlyBy = 3;
         /// <summary>With a person on the puck, how far from his spot a teammate goes to get open, what a clear lane is worth to him, and how clear it must be (metres).</summary>
         public const double SupportRadius = 6, SupportLane = 0.7, SupportWidth = 2.2;
         /// <summary>A role is kept at least this long unless the situation changes.</summary>
@@ -129,7 +131,7 @@ namespace HockeyGM.Match.AI
             if (special == SpecialPlay.PowerPlay && Special != SpecialPlay.PowerPlay) PowerPlaySide = StrongSide;
             Special = special;
             _skaters = skaters.Count;
-            Tactics = Shape(m, m.Team(Side).Setup.Tactics, mine, theirs);
+            Tactics = m.CalledBy(Side) ?? Shape(m, m.Team(Side).Setup.Tactics, mine, theirs); // (one of them runs it: the coach has stopped adjusting)
 
             var roles = (special == SpecialPlay.PowerPlay ? Playbook.PowerPlayRoles(Tactics.Pp, skaters.Count)
                 : special == SpecialPlay.PenaltyKill ? Playbook.PenaltyKillRoles(Tactics.Pk, skaters.Count)
@@ -138,11 +140,19 @@ namespace HockeyGM.Match.AI
             var tactics = Tactics;
             _nudge.Clear();
             var support = humans.Contains(carrier);
+            var early = carrier >= 0 && m.Players[carrier].Side == Side && m.Players[carrier].Can(Skill.BeforeYouAsk);
             if (Roles.Attacking(situation) && special == SpecialPlay.None)
                 foreach (var r in roles)
                 {
                     if (Roles.Chases(r) || r == Role.Cover) continue;
                     var spot = Anchors.Spot(r, situation, f, PuckSpot, tactics, StrongSide);
+                    if (early)
+                    {
+                        // They're off before he has looked up.
+                        var ahead = f.At(f.U(spot) + EarlyBy, spot.Y);
+                        _nudge[r] = Map.Nudge(ahead, PuckSpot, SupportRadius * 1.5, SupportLane * 1.6, SupportWidth * 1.3) - spot;
+                        continue;
+                    }
                     // A person can't tell them where he's looking, so they work harder to get open for him.
                     _nudge[r] = (support ? Map.Nudge(spot, PuckSpot, SupportRadius, SupportLane, SupportWidth) : Map.Nudge(spot, PuckSpot)) - spot;
                 }
@@ -511,9 +521,10 @@ namespace HockeyGM.Match.AI
         {
             var before = (int[])_mark.Clone();
             for (var i = 0; i < _mark.Length; i++) _mark[i] = -1;
+            var lured = Lured(m, humans);
             if (Situation != Situation.DefensiveZone) return;
             var net = Frame(m).OwnNet;
-            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
+            var threats = m.Players.Where(q => q.OnIce && !q.IsGoalie && q.Side != Side && q.Index != m.Puck.Carrier && !lured.Contains(q.Index) && !m.Hot(q) && Vec2.Distance(q.Position + q.Velocity * 0.5, net) < MarkWithin)
                 .OrderBy(q => Vec2.Distance(q.Position, net) + 0.5 * System.Math.Abs(q.Position.Y)).ThenBy(q => q.Index).ToList();
             foreach (var q in threats)
             {
@@ -521,7 +532,7 @@ namespace HockeyGM.Match.AI
                 var least = MarkReach;
                 foreach (var p in m.Players)
                 {
-                    if (!p.OnIce || p.IsGoalie || p.Side != Side || humans.Contains(p.Index) || p.Changing || _mark[p.Index] >= 0 || !Marks(_role[p.Index])) continue;
+                    if (!p.OnIce || p.IsGoalie || p.Side != Side || humans.Contains(p.Index) || p.Changing || _mark[p.Index] >= 0 || !Marks(_role[p.Index]) || _role[p.Index] == Role.High && Early(m)) continue;
                     var d = Vec2.Distance(p.Position + p.Velocity * 0.3, q.Position) - (before[p.Index] == q.Index ? 2.5 : 0); // he stays with his man
                     if (d >= least) continue;
                     least = d;
@@ -530,6 +541,27 @@ namespace HockeyGM.Match.AI
                 if (best >= 0) _mark[best] = q.Index;
             }
         }
+
+        /// <summary>A man skating hard without the puck, if that's what he's good at: the nearest goes with him wherever it is, and so does the next. Who they are.</summary>
+        private List<int> Lured(Sim.Match m, IReadOnlyList<int> humans)
+        {
+            var after = new List<int>();
+            if (Roles.Attacking(Situation) || Situation == Situation.Forecheck) return after;
+            foreach (var q in m.Players)
+            {
+                if (q.Side == Side || !m.Lures(q)) continue;
+                after.Add(q.Index);
+                foreach (var p in m.Players.Where(p => p.OnIce && !p.IsGoalie && p.Side == Side && !humans.Contains(p.Index) && !p.Changing && p.DownTicks == 0 && !Roles.Chases(_role[p.Index]) && Vec2.Distance(p.Position, q.Position) < LureReach)
+                             .OrderBy(p => Vec2.Distance(p.Position, q.Position)).ThenBy(p => p.Index).Take(2)) _mark[p.Index] = q.Index;
+            }
+            return after;
+        }
+
+        /// <summary>How near a man has to be to go with a decoy (metres).</summary>
+        public const double LureReach = 11;
+
+        /// <summary>We have a man who hits a stick at their line from our own end, so the wingers leave for it early.</summary>
+        private bool Early(Sim.Match m) => Special == SpecialPlay.None && m.With(Side, Skill.HomeRun) != null;
 
         /// <summary>Where to stand to cover a man: goal side of him, shaded toward the puck so his stick is in the lane.</summary>
         public Vec2 MarkSpot(Sim.Match m, int man)
@@ -643,7 +675,13 @@ namespace HockeyGM.Match.AI
             if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
             if (who != null && GoesUp(r)) spot = UpIce(m, spot, f, who);
             spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
-            if (Special == SpecialPlay.None && Roles.ForDefence(r) && Situation != Situation.DefensiveZone && Situation != Situation.Breakout) spot = StayBack(m, spot, r, f, loose);
+            if (Early(m))
+            {
+                if (Situation == Situation.Breakout && (r == Role.Far || r == Role.Wide)) spot = f.At(RinkGeometry.BlueLineX - 1.2, spot.Y);
+                else if (Situation == Situation.DefensiveZone && r == Role.High) spot = f.At(-1, spot.Y);
+            }
+            if (m.AllGo(Side) && Roles.ForDefence(r) && Roles.Attacking(Situation)) spot = f.At(System.Math.Max(f.U(spot), System.Math.Min(f.U(PuckSpot) - 2.5, RinkGeometry.GoalLineX - 7)), spot.Y); // all five
+            else if (Special == SpecialPlay.None && Roles.ForDefence(r) && Situation != Situation.DefensiveZone && Situation != Situation.Breakout) spot = StayBack(m, spot, r, f, loose);
             return Anchors.Onside(spot, f, m.Puck.Position.XY);
         }
 

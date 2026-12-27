@@ -54,6 +54,8 @@ namespace HockeyGM.Game
         private DrawRing _ring = null!;
         /// <summary>Where your shot is aimed, on the net.</summary>
         public AimMark Aim { get; private set; } = null!;
+        public IceMarks Marks { get; private set; } = null!;
+        public Vector3 PuckAt => _puckAt;
         /// <summary>The man who drops the puck.</summary>
         public Linesman Linesman { get; private set; } = null!;
         /// <summary>How wide the ring that times your faceoff is now, metres across; 0 when it isn't there.</summary>
@@ -118,6 +120,7 @@ namespace HockeyGM.Game
             Linesman = new Linesman(transform, font);
             _ring = new DrawRing(transform);
             Aim = new AimMark(transform);
+            Marks = new IceMarks(transform);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
             _snow.transform.SetParent(transform, false);

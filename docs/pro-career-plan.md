@@ -1,6 +1,6 @@
 # Pro career: a separate game mode
 
-Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so is the first half of stage 2: scenes, promises, clocks, nerve and nature. "Be a Pro" is EA's name, so *Pro career* is a working title.
+Plan written 2026-12-26. The owner said to build it the same day; stage 1 is built (2026-12-27), and so is stage 2: scenes, promises, clocks, nerve and nature, marks and sockets, and every skill but the four that need a new motion (*Free Arm*, *Spin*, *Reverse Hit*, *Slap Pass*), which come with stage 4. "Be a Pro" is EA's name, so *Pro career* is a working title.
 
 ## The mode in short
 
@@ -399,6 +399,7 @@ I went through the match's own rules for this, and every skill above names the o
 
 - **Nothing superhuman to look at.** Bodies keep their limits. What changes is timing, reading, effort and what the others do.
 - **Balance can be measured.** The AI can be given any skill, and a whole undrawn match takes about six seconds, so a few hundred games with a keystone and without it show what it's worth. All the figures here are first guesses until then.
+- **Skills you call.** Eight of them are on the D-pad: right opens the list (coach, lines, timeout, a word with somebody, your goalie, your stick, your draws), and holding up points a teammate somewhere. The game waits while the list is open at a whistle or on the bench. On a keyboard it's I, J, K and L.
 - **Only in this mode.** League games, online games and the GM mode play as they do now.
 
 ### Gear

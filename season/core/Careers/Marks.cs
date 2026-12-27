@@ -126,6 +126,13 @@ namespace HockeyGM.Season
             {
                 foreach (var (m, _) in Worn(c))
                     if (m.Id == "kid" && m.Who == player && m.Skill != null && SkillWeb.Find(m.Skill)?.Match is { } taught) skills[taught] = 1;
+                if (Careers.Has(c, "Played With Him") && c.Mates?.Contains(player) == true && league.Players[player].TeamId != c.TeamId) skills["known"] = 1;
+                if (Careers.Has(c, "Film Room") && league.Players[player].TeamId != c.TeamId)
+                {
+                    var him = league.Players[player];
+                    if (him.Goalie != null) skills["weak-spot"] = Careers.WeakSpot(him);
+                    else if (him.Pos == "D") skills["bad-turn"] = Careers.TurnsBadlyLeft(him) ? 1 : 2;
+                }
                 return skills.Count > 0 ? skills : null;
             }
             void Has(WebNode n)
@@ -133,7 +140,7 @@ namespace HockeyGM.Season
                 if (n.Match is not { } name) return;
                 if (n.Kind != "small")
                 {
-                    skills[name] = n.Name == "One Spot" ? c.Spot ?? 1 : 1;
+                    skills[name] = n.Name switch { "One Spot" => c.Spot ?? 1, "The Shadow" => Careers.Ordinal(league, c.Shadow, night), "Nobody Touches Him" => Careers.Ordinal(league, c.Ward, night), _ => 1 };
                     return;
                 }
                 if (Turned(c, n)) name = name switch { "tight-spread" => "close-control", "hard-shot" => "quick-hands", _ => name };

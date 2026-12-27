@@ -85,6 +85,7 @@ namespace HockeyGM.Match.Sim
             else if (n > opp) unit = n == 5 ? t.PowerPlay[t.SpecialUnit % t.PowerPlay.Length] : n == 4 ? t.PowerPlay4 : t.ThreeOnThree[0];
             else unit = n == 4 ? t.PenaltyKill[t.SpecialUnit % t.PenaltyKill.Length] : t.PenaltyKill3;
             var list = Fill(t, unit, n);
+            if (_skilled.Length > 0 && n == opp) Staying(t, list);
             if (t.GoaliePulled)
                 foreach (var e in t.ExtraAttacker)
                     if (!list.Contains(e) && t.CanPlay(e) && !Sits(e))
@@ -163,7 +164,8 @@ namespace HockeyGM.Match.Sim
         private void NextForwards(TeamState t)
         {
             var single = BaseSkaters < 5;
-            t.ForwardUnit = single ? t.ForwardUnit + 1 : NextLine(t.ForwardTime, t.ForwardShare, t.ForwardUnit % t.ForwardLines.Length, t.EvenTicks);
+            var wanted = single ? -1 : Wanted(t, false);
+            t.ForwardUnit = single ? t.ForwardUnit + 1 : wanted >= 0 ? wanted : NextLine(t.ForwardTime, t.ForwardShare, t.ForwardUnit % t.ForwardLines.Length, t.EvenTicks);
             t.ForwardShiftTicks = 0;
             t.ForwardShiftLength = ShiftLength(false);
             if (!single) TurnOf(t.ForwardLines[t.ForwardUnit % t.ForwardLines.Length]);
@@ -171,7 +173,8 @@ namespace HockeyGM.Match.Sim
 
         private void NextDefence(TeamState t)
         {
-            t.DefenceUnit = NextLine(t.DefenceTime, t.DefenceShare, t.DefenceUnit % t.DefencePairs.Length, t.EvenTicks);
+            var wanted = Wanted(t, true);
+            t.DefenceUnit = wanted >= 0 ? wanted : NextLine(t.DefenceTime, t.DefenceShare, t.DefenceUnit % t.DefencePairs.Length, t.EvenTicks);
             t.DefenceShiftTicks = 0;
             t.DefenceShiftLength = ShiftLength(true);
             TurnOf(t.DefencePairs[t.DefenceUnit % t.DefencePairs.Length]);
@@ -216,6 +219,7 @@ namespace HockeyGM.Match.Sim
             var f = t.ForwardLines[t.ForwardUnit % t.ForwardLines.Length];
             var d = t.DefencePairs[t.DefenceUnit % t.DefencePairs.Length];
             t.EvenTicks++;
+            Matching(t);
             t.ForwardTime[t.ForwardUnit % t.ForwardLines.Length]++;
             t.DefenceTime[t.DefenceUnit % t.DefencePairs.Length]++;
             if (AllOn(t, f)) t.ForwardShiftTicks++;
@@ -238,6 +242,7 @@ namespace HockeyGM.Match.Sim
                 }
                 return;
             }
+            if (n == 5) Matching(t);
             if (t.ForwardShiftTicks >= t.ForwardShiftLength * 0.55) NextForwards(t);
             if (n == 5 && t.DefenceShiftTicks >= t.DefenceShiftLength * 0.55) NextDefence(t);
         }

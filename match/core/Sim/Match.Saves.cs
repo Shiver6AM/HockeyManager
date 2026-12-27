@@ -410,6 +410,7 @@ namespace HockeyGM.Match.Sim
                 if (!Shot.Active && k.Guess != -1 && (c == null || !up)) k.Guess = -1;
                 return;
             }
+            if (c is { Has: not null } && k.Guess != 1 && Freezes(g, c)) k.Guess = 1;
             if (k.Guess >= 0) return;
             var real = c!.Action != ActionKind.None;
             var reads = ActionSpec.Scale((g.Setup.Goalie?.Positioning ?? 60) - Nerves(g));
@@ -462,6 +463,7 @@ namespace HockeyGM.Match.Sim
                 g.Keeper.Recover = Math.Max(g.Keeper.Recover, 40);
             }
             if (Shot.Active && Shot.OnNet && Shot.Side != g.Side) BookSave(g, kind);
+            if (OffThePad(g, plate)) return;
             if (heavy) return; // nobody holds that one
             var gr = g.Setup.Goalie;
             var spot = GoalieGear.In(g, Puck.Position);

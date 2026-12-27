@@ -94,10 +94,18 @@ namespace HockeyGM.Game.Pro
                     ask.Text($"{d.Coach} wants", "career-job-who");
                     ask.Text(job.Text, "career-job-text");
                 }
+                if (d.Film is { Count: > 0 } film)
+                {
+                    var seen = into.Box("career-job");
+                    seen.Text("The film", "career-job-who");
+                    foreach (var line in film) seen.Text(line, "career-film");
+                }
                 into.Press("Play", Play, "solid tall first career-play").name = "play";
                 var two = into.Box("career-pair");
                 two.Press("Sim it", () => Do(League.CareerOn()), "solid quiet").name = "sim";
                 if (d.Next == "game") two.Press("Sim five", () => Do(League.CareerOn(5)), "solid quiet").name = "sim five";
+                Choice(into, d, true);
+                Choice(into, d, false);
                 if (d.CanRest) into.Press("Ask to sit tonight", () => Do(League.RestTonight()), "solid quiet career-play").name = "rest";
             }
             else into.Press("On", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
@@ -352,6 +360,16 @@ namespace HockeyGM.Game.Pro
             c[0].Pick("On the bench", Prefs.BenchNames, Prefs.Bench, i => Prefs.Bench = i);
             c[0].Text("You learn as much from short periods as from long ones. Playing a game teaches you about twice what simming it does.", "home-words");
             c[0].Press("Back", Home, "solid tall career-play");
+        }
+
+        /// <summary>The man his skill is for tonight: a press goes on to the next of them.</summary>
+        private void Choice(VisualElement into, CareerPage d, bool shadow)
+        {
+            var men = shadow ? d.Shadows : d.Wards;
+            if (men == null || men.Count == 0) return;
+            var at = Mathf.Max(0, men.FindIndex(p => p.Id == (shadow ? d.Career.Shadow : d.Career.Ward)));
+            var b = into.Press($"{(shadow ? "Your shadow" : "You look after")}: {men[at].FirstName} {men[at].LastName}, {men[at].Pos}", () => Do(League.Choose(shadow, men[(at + 1) % men.Count].Id)), "solid quiet career-play");
+            b.name = shadow ? "shadow" : "ward";
         }
     }
 }

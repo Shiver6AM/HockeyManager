@@ -37,6 +37,10 @@ namespace HockeyGM.Season
         /// <summary>What the coach thinks of him, in his words.</summary>
         public string CoachSays = "";
         public string Coach = "";
+        /// <summary>Whom he could follow tonight, and whom he could look after, if he has the skill for it.</summary>
+        public List<Player>? Shadows, Wards;
+        /// <summary>What he saw on film of tonight's goalie and defensemen.</summary>
+        public List<string>? Film;
         public bool CanRest;
         /// <summary>What's waiting for an answer, when <see cref="Next"/> is "scene".</summary>
         public ScenePage? Scene;
@@ -93,6 +97,9 @@ namespace HockeyGM.Season
                 page.Opponent = page.Teams[page.Home ? game.Away : game.Home];
                 page.NextText = c.Stage == "camp" ? $"Camp game {Js.Text(c.CampGames + 1)} of {Careers.CampGames}" : page.Home ? $"{page.Opponent.City} at home" : $"At {page.Opponent.City}";
                 page.Job = CoachBook.Job(league, game);
+                if (Careers.Has(c, "The Shadow")) page.Shadows = Careers.CouldChoose(league, true).Select(Him).ToList();
+                if (Careers.Has(c, "Nobody Touches Him")) page.Wards = Careers.CouldChoose(league, false).Select(Him).ToList();
+                if (Careers.Has(c, "Film Room")) page.Film = Careers.Film(league);
                 page.CanRest = c.Stage != "camp" && league.Phase == "regular-season" && Careers.Has(c, "Save It for Spring");
                 var lines = Rosters.CoachLines(league, team); // (somebody called up tonight could still change it)
                 var line = lines.Forwards.Concat(lines.Defense).FirstOrDefault(u => u.Contains(me.Id));
@@ -182,6 +189,14 @@ namespace HockeyGM.Season
         {
             if (league.Career == null) throw No("This league has no career in it");
             Life.Plan(league, plan, who);
+        });
+
+        /// <summary>The man he follows tonight, or the one he looks after.</summary>
+        public Task Choose(bool shadow, string player) => Change(league =>
+        {
+            if (Careers.CouldChoose(league, shadow).All(p => p.Id != player)) throw No("He isn't playing");
+            if (shadow) league.Career!.Shadow = player;
+            else league.Career!.Ward = player;
         });
 
         /// <summary>Put one of his marks in a socket, for one skill if it's that kind, or take it out.</summary>

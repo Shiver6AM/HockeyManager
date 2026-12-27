@@ -158,7 +158,7 @@ namespace HockeyGM.Match.Sim
         {
             if (IsOver) throw new InvalidOperationException("The game is over");
             foreach (var kv in input.Intents)
-                if (kv.Key >= 0 && kv.Key < _players.Count) _players[kv.Key].Intent = _players[kv.Key].Has == null ? kv.Value : Within(_players[kv.Key], kv.Value);
+                if (kv.Key >= 0 && kv.Key < _players.Count) _players[kv.Key].Intent = _skilled.Length == 0 ? kv.Value : Heard(_players[kv.Key], kv.Value);
             Uplift();
 
             switch (Phase)
@@ -209,9 +209,10 @@ namespace HockeyGM.Match.Sim
                     Skating.Step(p, SpeedScale(p), CoreInfo.Dt, Puck.Carrier == p.Index ? null : Puck.Position.XY);
                     HoldAtTheLine(p);
                     p.IceTicks++;
-                    if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift);
+                    if (Rests(p) is double rest) p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * rest);
+                    else if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift);
                 }
-                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (p.Feats.Quick ? 2.0 : 1.0));
+                else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (Rests(p) ?? (p.Feats.Quick ? 2.0 : 1.0)));
             }
             if (Phase != MatchPhase.Play) return; // a penalty called on a stick play
             foreach (var t in new[] { Home, Away })

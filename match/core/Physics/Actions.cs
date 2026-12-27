@@ -26,6 +26,8 @@ namespace HockeyGM.Match.Sim
         BodyCheck = 13,
         /// <summary>Drop down in the shooting lane.</summary>
         ShotBlock = 14,
+        /// <summary>Nothing he does with his stick: he's calling something (<see cref="Sim.Call"/>). The match takes it out before anybody moves.</summary>
+        Call = 15,
     }
 
     public enum ActionPhase : byte

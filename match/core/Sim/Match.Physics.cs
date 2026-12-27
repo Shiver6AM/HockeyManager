@@ -53,6 +53,8 @@ namespace HockeyGM.Match.Sim
         {
             var carrying = Puck.Carrier == p.Index;
             var scale = p.Can(Skill.CoastToCoast) ? carrying ? CoastWith : CoastWithout : carrying ? CarryPace : 1.0;
+            if (carrying && p.Can(Skill.AllTheTimeInTheWorld)) scale *= WorldPace;
+            if (carrying && p.Can(Skill.WalkTheLine) && OnTheLine(p)) scale /= CarryPace;
             if (carrying && p.Intent.Has(IntentButtons.Protect) && !p.Can(Skill.Turtle)) scale *= ProtectSpeed; // shielding it, low and slow
             if (p.StumbleTicks > 0) scale *= StumbleSpeed;
             else scale *= 1 - RockedSpeed * p.Rocked;
@@ -115,6 +117,7 @@ namespace HockeyGM.Match.Sim
                     if (spec.IsShot || spec.IsPass || spec.NeedsPuck) Launch(p, spec);
                     break;
                 case ActionPhase.Release:
+                    if (_skilled.Length > 0 && p.Action == ActionKind.PokeCheck && !p.ActionLanded) Fooled(p);
                     p.ActionPhase = ActionPhase.Recovery;
                     break;
                 default:
@@ -204,6 +207,8 @@ namespace HockeyGM.Match.Sim
             {
                 speed *= 1 + HardEach * p.Level(Skill.HardShot);
                 if (p.Can(Skill.Cannon) && spec.Kind != ActionKind.SlapShot && Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade) > CannonFrom) speed *= 0.5;
+                if (OnlyAPass(p)) speed *= 0.4;
+                speed *= p.Feats.StickAs == 2 ? 1.05 : p.Feats.StickAs == 3 ? 0.97 : 1;
             }
             return speed * (1 - 0.25 * p.Jarred) * ShotPower;
         }
@@ -230,6 +235,7 @@ namespace HockeyGM.Match.Sim
             var err = spec.Error(rating) * (spec.IsShot ? ShotError * (1 + (assisted ? AssistHurry : HurryError) * rush) : 1) * (1 + 0.8 * p.Rocked) * (1 + 1.2 * p.Jarred);
             if (assisted) err *= Helped(Help(spec.Kind, Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade)));
             if (p.Has != null) err *= Truer(p, spec);
+            if (_skilled.Length > 0 && spec.IsPass) err *= PassNerves(p);
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
             var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
@@ -246,6 +252,7 @@ namespace HockeyGM.Match.Sim
             if (spec.IsShot) Controls(p);
             Released(p);
             if (p.Has != null) (p.Feats.Passing, p.Feats.LookedOff, p.Feats.Drag) = (spec.IsPass, spec.IsPass && p.Can(Skill.LookOff) && Math.Abs(Skating.AngleBetween(Vec2.FromAngle(p.Facing), dir)) > LooksAway, 0);
+            if (p.Has != null) Dropped(p, spec, dir);
             _marks = marks;
             if (spec.IsShot) StartShot(p);
         }
@@ -308,6 +315,7 @@ namespace HockeyGM.Match.Sim
             var chance = PokeBase + 0.4 * (ActionSpec.Scale(p.Ratings?.Checking ?? 50) - ActionSpec.Scale(c.Ratings?.Handling ?? 50));
             chance = Math.Max(0.1, Math.Min(0.8, chance));
             if (c.Can(Skill.ThePuckIsYours)) return 0;
+            chance = Math.Min(0.9, chance * KnowsHim(p, c));
             if (p.Feats.Lost > 0 && p.Can(Skill.GetItBack)) return 1;
             // A puck on the move is harder to poke; a protected one harder still.
             if (c.Intent.Has(IntentButtons.Stick)) chance *= 1 - 0.45 * Math.Min(1, c.BladeVelocity.Length / FullStroke);
@@ -362,7 +370,11 @@ namespace HockeyGM.Match.Sim
                     {
                         var c = _players[Puck.Carrier];
                         if (c.Side == p.Side) return;
-                        if (!_rng.Chance(PokeChance(p, c))) return;
+                        if (!_rng.Chance(PokeChance(p, c)))
+                        {
+                            if (_skilled.Length > 0) Fooled(p);
+                            return;
+                        }
                         KnockLoose(c.Velocity + away * 4.0, p.Index);
                     }
                     else
@@ -393,7 +405,7 @@ namespace HockeyGM.Match.Sim
                     if (Puck.Carrier == target.Index && !target.Can(Skill.ThePuckIsYours))
                     {
                         var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Ratings?.Handling ?? 50));
-                        chance = Math.Max(0.15, Math.Min(0.85, chance));
+                        chance = Math.Max(0.15, Math.Min(0.85, chance)) * KnowsHim(p, target);
                         if (_rng.Chance(chance + (0.9 - chance) * Overheld)) KnockLoose(target.Velocity * 0.6, p.Index);
                     }
                     return;
@@ -427,7 +439,13 @@ namespace HockeyGM.Match.Sim
                     var (sawA, sawB) = (BodyContact.Sees(a, n, Puck.Carrier == a.Index), BodyContact.Sees(b, -n, Puck.Carrier == b.Index));
                     var opponents = a.Side != b.Side;
                     var (hitA, hitB) = (opponents && BodyContact.Hitting(a), opponents && BodyContact.Hitting(b));
+                    var (wereA, wereB, wentA, wentB) = (a.Position, b.Position, a.Velocity, b.Velocity);
                     if (!BodyContact.Resolve(a, b, opponents, out var met)) continue;
+                    if (_skilled.Length > 0)
+                    {
+                        Stands(a, wereA, wentA, b);
+                        Stands(b, wereB, wentB, a);
+                    }
                     if (hitA) a.ActionLanded = true;
                     if (hitB) b.ActionLanded = true;
                     if (!opponents || a.IsGoalie || b.IsGoalie)
@@ -473,10 +491,11 @@ namespace HockeyGM.Match.Sim
         /// <summary>What meeting another man does to him: nothing much, off balance, or off his feet, and the puck off his stick. True if he went down.</summary>
         private bool TakeKnock(PlayerState p, PlayerState by, Vec2 way, in BodyContact.Meeting met, double hold, bool saw, bool check)
         {
-            if (Phase != MatchPhase.Play || p.DownTicks > 0) return false;
+            if (Phase != MatchPhase.Play || p.DownTicks > 0 || p.Feats.Flying) return false;
             var luck = (_rng.Next() + _rng.Next() + _rng.Next() - 1.5) * 2;
             var blow = check || BodyContact.Hitting(p) || p.Action == ActionKind.BodyCheck && !p.Intent.Has(IntentButtons.Person) ? 1 : saw ? BodyContact.RideOff : BodyContact.Blindside;
             var knock = BodyContact.Judge(p, way, met.Shove * blow * (check ? Hitting : 1), met.Across, hold, luck);
+            var ranOver = RunOver(p, by, way, ref knock);
             if (knock.Kind == KnockKind.None || (knock.Kind == KnockKind.Bump && !check)) return false; // leaning on each other
             p.Knock = knock;
             var lasts = BodyContact.Lasts(knock);
@@ -491,6 +510,7 @@ namespace HockeyGM.Match.Sim
             // The harder he's rocked, the likelier it comes off his stick; good hands keep more of them.
             var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             if (Puck.Carrier == p.Index && !(SafeHands(p) && !down) && (down || check && p.Can(Skill.ThePuckIsYours) || _rng.Chance((0.12 + 0.60 * (knock.Force - 0.25)) * (1.3 - 0.6 * hands)))) KnockLoose(p.Velocity, by.Index);
+            if (ranOver && !check) LandHit(by, p, met.Closing, down);
             return down;
         }
 
@@ -500,6 +520,7 @@ namespace HockeyGM.Match.Sim
             if (hitter.Can(Skill.PaidInBlood)) hitter.Energy = Math.Min(100, hitter.Energy + BloodGives);
             Lifted(hitter);
             Emit("hit", hitter.Side, hitter.Id, target.Id, at: target.Position);
+            Landed(hitter, target, closing, down);
             HitFoul(hitter, target, closing, down);
         }
 
@@ -540,6 +561,7 @@ namespace HockeyGM.Match.Sim
             Puck.Position = pos;
             Puck.Velocity = vel;
             Puck.InNet = inNet;
+            Banked();
             if (hit >= 0)
             {
                 Puck.LastTouch = hit;
@@ -742,7 +764,11 @@ namespace HockeyGM.Match.Sim
         private void KnockLoose(Vec2 velocity, int touchedBy)
         {
             var loser = Puck.Carrier;
-            if (loser >= 0 && _players[loser].Has != null) _players[loser].Feats.Lost = GetItBackFor;
+            if (loser >= 0 && _players[loser].Has != null)
+            {
+                _players[loser].Feats.Lost = GetItBackFor;
+                velocity = OffTheBoards(_players[loser], velocity);
+            }
             Puck.Carrier = -1;
             Puck.Velocity = new Vec3(velocity, 0);
             Puck.Position = new Vec3(Puck.Position.XY, 0);
@@ -796,6 +822,11 @@ namespace HockeyGM.Match.Sim
                     var handling = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
                     d = Passed(pxy - p.Blade, Puck.Velocity.XY - p.Velocity);
                     // The other team's pass, moving: he has to be right on it, where a receiver only has to cushion it.
+                    if (_skilled.Length > 0 && Scraps(p) && d < ScrapsReach && (Puck.Velocity.XY - p.Velocity).Length < 25)
+                    {
+                        best = p;
+                        break;
+                    }
                     var quick = Puck.LastTouch >= 0 && _players[Puck.LastTouch].Side != p.Side && (Puck.Velocity.XY - p.Velocity).Length > 9;
                     if (d > (0.3 + 0.15 * handling) * (quick ? p.Can(Skill.StickInTheLane) ? 2 * QuickReach : QuickReach : 1) * (1 - 0.35 * p.Jarred)) continue;
                     if ((Puck.Velocity.XY - p.Velocity).Length > 14 + 16 * handling) continue;
@@ -843,6 +874,7 @@ namespace HockeyGM.Match.Sim
             var from = Puck.LastTouch;
             if (_skilled.Length > 0)
             {
+                Changed(p, from);
                 p.Feats.Fed = from >= 0 && from != p.Index && _players[from].Side == p.Side;
                 if (from >= 0 && _players[from].Has != null && _players[from].Side != p.Side) _players[from].Feats.Lost = GetItBackFor;
             }

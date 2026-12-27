@@ -36,11 +36,12 @@ public sealed class CareerTests : IDisposable
         // Every keystone and skill that works can be reached from every start.
         foreach (var start in SkillWeb.Regions.Select(r => r.Start))
             foreach (var n in SkillWeb.Nodes.Where(n => n.Works && n.Kind != "start")) Assert.NotNull(SkillWeb.Road(new List<string> { start.Id }, n));
-        Assert.Equal(20, SkillWeb.Nodes.Count(n => n.IsKey && n.Works));
+        Assert.Equal(40, SkillWeb.Nodes.Count(n => n.IsKey && n.Works));
         Assert.All(SkillWeb.Nodes.Where(n => n.Kind == "small"), n => Assert.False(string.IsNullOrEmpty(n.Does)));
         // The match has a rule for each it's told of, and tells of none the web hasn't got.
         var there = Regex.Match(File.ReadAllText(Path.Combine(Root(), "match", "core", "Sim", "Skills.cs")), @"public enum Skill\s*\{(.*?)\n    \}", RegexOptions.Singleline).Groups[1].Value;
         var names = Regex.Matches(Regex.Replace(there, "//.*", ""), @"\b[A-Z]\w+(?=,)").Select(m => Regex.Replace(m.Value, "(?<!^)([A-Z])", "-$1").ToLowerInvariant()).ToHashSet();
+        names.Remove("known"); // what the other man has, for Played With Him
         Assert.Equal(names.OrderBy(x => x), SkillWeb.Nodes.Where(n => n.Match != null).Select(n => n.Match!).Distinct().OrderBy(x => x));
     }
 

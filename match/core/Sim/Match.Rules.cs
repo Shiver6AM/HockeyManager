@@ -473,9 +473,9 @@ namespace HockeyGM.Match.Sim
         private void HitFoul(PlayerState hitter, PlayerState target, double closing, bool down)
         {
             var k = FoulRate(hitter);
-            var noPuck = Puck.Carrier != target.Index && Vec2.Distance(Puck.Position.XY, target.Position) > 3.0;
+            var noPuck = Late(target);
             var fromBehind = Vec2.Dot((target.Position - hitter.Position).Normalized(), Vec2.FromAngle(target.Facing)) > 0.6;
-            if (noPuck && _rng.Chance(0.3 * k)) CallFoul(hitter, Infraction.Interference);
+            if (noPuck && (hitter.Feats.Flying || _rng.Chance(0.3 * k))) CallFoul(hitter, Infraction.Interference);
             else if (fromBehind && RinkGeometry.BoardDistance(target.Position) > -1.2 && _rng.Chance(0.3 * k)) CallFoul(hitter, Infraction.Boarding);
             else if (closing > 6.0 && _rng.Chance(0.12 * k)) CallFoul(hitter, Infraction.Charging);
             else if (_rng.Chance(0.03 * k)) CallFoul(hitter, _rng.Chance(0.5) ? Infraction.Roughing : Infraction.CrossChecking);
@@ -535,6 +535,8 @@ namespace HockeyGM.Match.Sim
             foreach (var q in _players)
                 if (q.OnIce && !q.IsGoalie && q.Side != a.Side && (b == null || Vec2.Distance(q.Position, a.Position) < Vec2.Distance(b.Position, a.Position)))
                     b = q;
+            if (a.Feats.Tester > 0 && _players[a.Feats.Tester - 1].OnIce) b = _players[a.Feats.Tester - 1];
+            a.Feats.Tester = 0;
             if (b == null || !a.OnIce) return;
             Emit("fight", a.Side, a.Id, b.Id, text: "Fighting, 5 minutes each");
             Assess(a, Infraction.Fighting, 5, counts: false);

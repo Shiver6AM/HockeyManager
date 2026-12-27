@@ -135,6 +135,43 @@ namespace HockeyGM.Game.Tests
             Assert.That(Career.Data.Points, Is.EqualTo(had));
         }
 
+        /// <summary>What he can call is a list on the D-pad: the game waits for it before the puck's down, and what he says is done.</summary>
+        [Test]
+        public void HeCallsSomething()
+        {
+            var setup = HockeyGM.Match.Contract.ContractJson.ReadSetup(Fixtures.All()[0].Text);
+            setup.ControlledSide = "home";
+            var id = setup.Home.Lines.Forwards[0][1];
+            setup.Home.Players.First(p => p.Id == id).Skills = new System.Collections.Generic.Dictionary<string, double> { ["coach-on-the-ice"] = 1, ["tape-job"] = 1 };
+            setup.People = new System.Collections.Generic.List<HockeyGM.Match.Contract.Person> { new HockeyGM.Match.Contract.Person { Side = "home", Name = "Me", PlayerId = id } };
+            _app.StartCareer(setup, new LeagueGame { LeagueName = "Try", Solo = true, Career = true }, null);
+            _ui.Screens.Close();
+            if (_app.Opening) _app.EndShow();
+            void Tap(HockeyGM.Match.View.PadKeys k)
+            {
+                foreach (var held in new[] { k, HockeyGM.Match.View.PadKeys.None })
+                {
+                    _app.HeldKeys = held;
+                    _app.LookAtCalls();
+                    _app.Hurry(2);
+                    _ui.Hud.Update(_app, 0.02f);
+                }
+            }
+            Tap(HockeyGM.Match.View.PadKeys.Right);
+            Assert.That(_app.Calls!.Open);
+            Assert.That(_ui.Hud.Calls.Words, Is.EqualTo("Forecheck"));
+            var tick = _app.Match.Tick;
+            Tap(HockeyGM.Match.View.PadKeys.Up);
+            Assert.That((_ui.Hud.Calls.Words, _app.Match.Tick), Is.EqualTo(("Your stick", tick)), "the game waits");
+            Tap(HockeyGM.Match.View.PadKeys.Right);
+            Tap(HockeyGM.Match.View.PadKeys.Down);
+            Assert.That(_ui.Hud.Calls.Words, Is.EqualTo("Your stick: More curve"));
+            Tap(HockeyGM.Match.View.PadKeys.Right);
+            Assert.That(_app.Match.Players[_app.Him].Feats.StickAs, Is.EqualTo(1));
+            Tap(HockeyGM.Match.View.PadKeys.Left);
+            Assert.That(_app.Calls.Open, Is.False);
+        }
+
         /// <summary>Somebody wants an answer: he gives one, reads what came of it, and his word is on the home page. Then he chooses his evenings.</summary>
         [UnityTest]
         public IEnumerator HeIsAskedSomethingAndGivesHisWord()

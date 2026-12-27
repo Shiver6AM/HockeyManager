@@ -375,6 +375,32 @@ namespace HockeyGM.Match.AI
                 v = Steering.Seek(p, target, 1.0);
                 return SkaterIntent.Skate(v, 1, IntentButtons.Hustle);
             }
+            if (carrier != p && m.Follows(p) is { } gone && p.DownTicks == 0)
+            {
+                // He hasn't got it any more, and nobody has told this one.
+                target = gone.Position + gone.Velocity * 0.4;
+                (_target[p.Index], _chasing[p.Index], _decision[p.Index]) = (target, true, "fooled");
+                return SkaterIntent.Skate(Steering.Seek(p, target, 1.0), 1);
+            }
+            if (carrier != p && role != Role.Retrieve && p.DownTicks == 0)
+            {
+                Vec2? asked = null;
+                if (m.SentTo(p) is Vec2 spot) (asked, _decision[p.Index]) = (spot, "sent");
+                else if (m.Hunts(p) is { } prey) (asked, _decision[p.Index]) = (prey.Position + prey.Velocity * 0.3, "hunting him");
+                else if (m.Sees(p) is (var from, var to))
+                {
+                    // He knows where it's going: into the lane, if he can get there.
+                    var lane = to.Position - from.Position;
+                    var along = Math.Max(0.15, Math.Min(0.9, Vec2.Dot(p.Position - from.Position, lane) / Math.Max(1, lane.LengthSquared)));
+                    if (Vec2.Distance(from.Position + lane * along, p.Position) < 6) (asked, _decision[p.Index]) = (from.Position + lane * along, "reads it");
+                }
+                if (asked is Vec2 there)
+                {
+                    (_target[p.Index], _chasing[p.Index]) = (there, false);
+                    v = _decision[p.Index] == "sent" ? Steering.Arrive(p, there) : Steering.Seek(p, there, 1.0);
+                    return SkaterIntent.Skate(v, Math.Min(1, v.Length / top));
+                }
+            }
             switch (role)
             {
                 case Role.Carrier:
@@ -386,6 +412,7 @@ namespace HockeyGM.Match.AI
                         target = f.At(Sim.Match.ZoneEdge - (f.U(p.Position) > Sim.Match.ZoneEdge - 4 ? 6 : 3), target.Y);
                     v = Steering.Arrive(p, target).ClampLength(top * 0.95);
                     v = Escape(m, p, v, top);
+                    if (m.KeptOutside(p) && v.Y * p.Position.Y < 0) v = new Vec2(v.X, 0); // there's a man between him and the middle
                     chase = true;
                     break;
                 case Role.Retrieve:
@@ -401,7 +428,7 @@ namespace HockeyGM.Match.AI
                 {
                     var trap = brain.Situation == Situation.Forecheck && brain.Tactics?.Forecheck == "trap";
                     target = carrier.Position;
-                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : StandOff(p, carrier) * (1 - 0.7 * m.Overheld));
+                    v = Steering.Pursue(p, carrier, f.OwnNet, trap ? 1.8 : StandOff(p, carrier) * (1 - 0.7 * m.Overheld) + m.BacksOff(carrier));
                     if (trap && m.Overheld <= 0 && m.SkatersFor(p.Side) < m.SkatersFor(carrier.Side))
                     {
                         // Killing a penalty: hold the middle in front of him and back up with the play.
@@ -643,7 +670,7 @@ namespace HockeyGM.Match.AI
         /// <summary>The nearest man who isn't on the carrier already, once the carrier has overstayed (<see cref="Sim.Match.Overheld"/>).</summary>
         private bool Helps(Sim.Match m, PlayerState p, PlayerState? carrier)
         {
-            if (carrier == null || carrier.Side == p.Side || m.Overheld <= 0) return false;
+            if (carrier == null || carrier.Side == p.Side || m.Overheld <= 0 && !m.DrawsAnother(carrier)) return false;
             var mine = Vec2.Distance(p.Position, carrier.Position);
             foreach (var q in m.Players)
             {
@@ -665,9 +692,12 @@ namespace HockeyGM.Match.AI
         /// <summary>The carrier's choice, rethought 4-10 times a second by offIQ.</summary>
         private SkaterIntent Carry(Sim.Match m, PlayerState p, TeamBrain brain, SkaterIntent intent, Vec2 v, double top)
         {
+            // One who's owed it back gets it from anywhere. Nobody else calling for it does, for now.
+            var owed = m.WantsItBack(p);
+            var wanted = owed != null && owed.Intent.Has(IntentButtons.CallForPuck);
             // In alone on the goalie: his move, and he sees it through.
             if (_inAlone != p.Index || m.Tick - _inAloneAt > 2 * SteerTicks) _move.Reset();
-            if (Breakaway.Alone(m, p))
+            if (!wanted && Breakaway.Alone(m, p))
             {
                 (_inAlone, _inAloneAt) = (p.Index, m.Tick);
                 _decision[p.Index] = LastPick[p.Index] = "breakaway";
@@ -677,22 +707,35 @@ namespace HockeyGM.Match.AI
             var calling = -1;
             foreach (var human in _humans[(int)p.Side])
                 if (calling < 0 && human != p.Index && m.Players[human].OnIce && m.Players[human].Intent.Has(IntentButtons.CallForPuck)) calling = human;
+            if (owed != null) calling = wanted ? owed.Index : -1;
+            // Somebody out there reads him: he has shown whom it's for, and half a second later it goes.
+            var (seen, shown) = m.Shows(p);
+            if (seen && shown == -2) return intent;
+            if (seen && shown >= 0)
+            {
+                var (kind, aim, loft) = View.PadControl.PassTo(m, p, m.Players[shown].Blade + m.Players[shown].Velocity * 0.4, Vec2.Zero, ActionKind.ForehandPass);
+                (_passFrom, _passTo, _passTick, _personsPass) = (p.Index, shown, m.Tick, false);
+                return intent.WithAction(kind, aim, loft);
+            }
+            var nervy = m.Nervy(p);
             if (m.Tick < _nextDecide[p.Index] && calling < 0) return intent;
             var offIq = ActionSpec.Scale(p.Ratings?.OffIQ ?? 50);
             // He settles the puck and looks up before he does anything with it.
             // In the slot there's no time for that.
             var pressed = Decisions.Space(m, p.Side, p.Position) < 2.2;
             var settle = Decisions.InSlot(m, p) ? SlotSettleTicks : (SettleTicks - 5 * offIq) * (pressed ? 0.6 : 1);
+            settle *= 1 - 0.7 * nervy;
             if (m.Puck.CarryTicks < m.Level(p.Side).Ticks(settle) && calling < 0) return intent;
             _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks((15 - 9 * offIq) * (pressed ? 0.6 : 1));
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
-            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt, _scratch, calling, m.Level(p.Side).Noise);
+            var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt + 2 * nervy, _scratch, calling, m.Level(p.Side).Noise * (1 + 2.5 * nervy), owed?.Index ?? -1);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
             LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;
             if (pick.Label == "protect")
                 return SkaterIntent.Skate(v, Math.Min(0.65, Math.Max(0.45, v.Length / top)), IntentButtons.Protect);
             if (pick.Action == ActionKind.None) return intent;
+            if (pick.To >= 0 && seen) return intent.Calling(Call.Tell, pick.To);
             if (pick.To >= 0)
             {
                 _passFrom = p.Index;
@@ -734,7 +777,7 @@ namespace HockeyGM.Match.AI
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
             // The more speed he has on him, the likelier he is to finish it.
-            if (dBody < 3.0 && closing > 0.8 && !carrier.IsGoalie && _rng.Chance((0.27 + 0.05 * Math.Min(6, closing)) * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            if (dBody < 3.0 && closing > 0.8 && !carrier.IsGoalie && _rng.Chance(m.HitShare(carrier) * (0.27 + 0.05 * Math.Min(6, closing)) * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());

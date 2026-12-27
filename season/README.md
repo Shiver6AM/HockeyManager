@@ -145,6 +145,8 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   `docs/pro-career-web.html` by `npm run career:web`. Everything is kept in the league's document, as `League.career`; the engine only looks at it if it's there.
 - **`LocalLeague`** has a career's own calls (`Leagues/CareerPage.cs`): `MyCareer`, `CareerGame`, `BookCareerGame`, `CareerOn`, `TakeSkill`, `GiveSkillBack`, `AcceptOffer`. A league with a career in it has no manager.
 - **On the ice** (`match/core`): `PlayerSetup.skills` tells the match what he can do and `Sim/Match.Skills.cs` does it; without any, games are what they were to the last digit.
+  `Sim/Match.Minds.cs` has the skills that change what the others think (the teams' AI asks it), and `Sim/Match.Calls.cs` those with a button: what he calls travels in his input as
+  `ActionKind.Call`, from the list on the D-pad (`View/CallMenu.cs`, `Ui/CallsPanel.cs`); what he's let see is drawn by `IceMarks.cs`. `match-harness skills match/fixtures --games 100` measures what each is worth.
   `Career/Watcher.cs` writes down his shifts, passes, chances and slips, and changes nothing.
 - **Unity** (`Runtime/Career`): `CareersScreen` lists careers and makes one, `CareerView` and `CareerPages` are its pages, `SkillWebView` the web to walk about on. `MatchApp.StartCareer`
   gives a person only his own skater, and skips ahead while he's on the bench (`Prefs.Bench`).

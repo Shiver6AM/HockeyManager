@@ -349,6 +349,11 @@ namespace HockeyGM.Season
         public List<string> Taken = new();
         /// <summary>One Spot: which of the five he chose.</summary>
         public double? Spot;
+        /// <summary>The Shadow: the opponent he follows. Nobody Touches Him: the teammate he looks after. (None leaves it to the match: their best.)</summary>
+        public string? Shadow;
+        public string? Ward;
+        /// <summary>Everybody he has ever played beside.</summary>
+        public List<string>? Mates;
         /// <summary>What the coach thinks of him, 0 to 100.</summary>
         public double Trust;
         /// <summary>The team he's with, and where he played last: 'L4', 'P2', 'scratch'.</summary>
@@ -397,6 +402,9 @@ namespace HockeyGM.Season
                     case "back": o.Back = r.Number(); seen |= 1UL << 9; break;
                     case "taken": o.Taken = r.List(static r => r.String()); seen |= 1UL << 10; break;
                     case "spot": if (r.Null()) r.Note("null"); else o.Spot = r.Number(); break;
+                    case "shadow": if (r.Null()) r.Note("null"); else o.Shadow = r.String(); break;
+                    case "ward": if (r.Null()) r.Note("null"); else o.Ward = r.String(); break;
+                    case "mates": if (r.Null()) r.Note("null"); else o.Mates = r.List(static r => r.String()); break;
                     case "trust": o.Trust = r.Number(); seen |= 1UL << 11; break;
                     case "teamId": o.TeamId = r.String(); seen |= 1UL << 12; break;
                     case "line": o.Line = r.String(); seen |= 1UL << 13; break;
@@ -429,6 +437,7 @@ namespace HockeyGM.Season
             if (Life != null) { w.Key("life"); Life.Write(w); }
             w.Key("line"); w.Value(Line);
             if (Marks != null) { w.Key("marks"); w.List(Marks, static (w, x) => { x.Write(w); }); }
+            if (Mates != null) { w.Key("mates"); w.List(Mates, static (w, x) => { w.Value(x); }); }
             w.Key("met"); w.Map(Met, static (w, x) => { w.Value(x); });
             w.Key("minutes"); w.Value(Minutes);
             w.Key("number"); w.Value(Number);
@@ -439,12 +448,14 @@ namespace HockeyGM.Season
             if (Resting != null) { w.Key("resting"); w.Value(Resting.Value); }
             w.Key("same"); w.Value(Same);
             w.Key("sat"); w.Value(Sat);
+            if (Shadow != null) { w.Key("shadow"); w.Value(Shadow); }
             if (Spot != null) { w.Key("spot"); w.Value(Spot.Value); }
             w.Key("stage"); w.Value(Stage);
             w.Key("story"); w.List(Story, static (w, x) => { x.Write(w); });
             w.Key("taken"); w.List(Taken, static (w, x) => { w.Value(x); });
             w.Key("teamId"); w.Value(TeamId);
             w.Key("trust"); w.Value(Trust);
+            if (Ward != null) { w.Key("ward"); w.Value(Ward); }
             if (Watched != null) { w.Key("watched"); w.Value(Watched); }
             w.Key("wear"); w.Value(Wear);
             w.Key("xp"); w.Value(Xp);

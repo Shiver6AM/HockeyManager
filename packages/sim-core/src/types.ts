@@ -619,6 +619,11 @@ export interface Career {
   taken: string[];
   /** One Spot: which of the five he chose. */
   spot?: number;
+  /** The Shadow: the opponent he follows. Nobody Touches Him: the teammate he looks after. (None leaves it to the match: their best.) */
+  shadow?: PlayerId;
+  ward?: PlayerId;
+  /** Everybody he has ever played beside. */
+  mates?: PlayerId[];
   /** What the coach thinks of him, 0 to 100. */
   trust: number;
   /** The team he's with, and where he played last: 'L4', 'P2', 'scratch'. */

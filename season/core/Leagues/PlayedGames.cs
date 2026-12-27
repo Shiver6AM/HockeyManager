@@ -316,7 +316,7 @@ namespace HockeyGM.Season
         }
 
         /// <summary>Everyone who dresses, skaters first.</summary>
-        private static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
+        internal static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
         private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {

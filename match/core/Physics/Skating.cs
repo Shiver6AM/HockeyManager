@@ -124,6 +124,7 @@ namespace HockeyGM.Match.Physics
                         // Stop (or just glide to a stop with no input, more gently).
                         var b = want < 1e-6 ? lim.Braking * f * 0.35 : lim.Braking * f * (direct ? DirectBrake : 1);
                         if (p.Can(Skill.NeverStops)) b *= Sim.Match.NeverStopsBrake;
+                        if (p.Feats.Flying) b *= 0.4;
                         var s = Math.Max(0, speed - b * dt);
                         p.Velocity = dir * s;
                     }
@@ -133,6 +134,7 @@ namespace HockeyGM.Match.Physics
                         var rate = Math.Min(lim.Pivot, lim.Lean * f / speed);
                         if (direct) rate = Math.Max(rate, lim.Pivot * f * DirectTurn);
                         if (p.Can(Skill.NeverStops)) rate *= Sim.Match.NeverStopsTurn;
+                        if (p.Feats.Flying) rate *= 0.4;
                         var cuts = angle > 0.2 && speed > 3 && p.Can(Skill.Crossunder);
                         var maxTurn = rate * dt;
                         var heading = TurnToward(v.Angle, desired.Angle, maxTurn);

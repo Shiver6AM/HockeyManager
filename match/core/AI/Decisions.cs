@@ -418,8 +418,10 @@ namespace HockeyGM.Match.AI
         /// <summary>Score every option and pick one.</summary>
         /// <summary>What a teammate calling for the puck adds to a pass to him (a person asking; stage 8).</summary>
         public const double CallBonus = 0.03;
+        /// <summary>What's added for a man who gave him the puck and wants it straight back, taken off everybody else meanwhile, off a man who's only there to be followed, and added for one who's hot.</summary>
+        public const double OwedBonus = 1, OwedCost = 0.03, DecoyCost = 0.02, HotBonus = 0.008;
 
-        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch, int callingForIt = -1, double noise = 1)
+        public static PuckOption Decide(Sim.Match m, PlayerState p, TeamBrain brain, LooseRead loose, Rng rng, int lastPassedToMe, double holdSeconds, List<PuckOption> scratch, int callingForIt = -1, double noise = 1, int owed = -1)
         {
             scratch.Clear();
             var f = brain.Frame(m);
@@ -528,6 +530,7 @@ namespace HockeyGM.Match.AI
                         (from, lead) = (from2, lead2);
                     }
                 }
+                if (m.PassTaken(p.Side == Side.Home ? Side.Away : Side.Home)) odds *= 0.15; // the last man back has taken it away
                 var success = odds * (0.92 + 0.06 * passing - d * (0.006 - 0.003 * passing)) * (1 - 0.25 * pressure);
                 var receiverSpace = Space(m, p.Side, lead);
                 if (receiverSpace < 2) success *= 0.6;
@@ -539,8 +542,11 @@ namespace HockeyGM.Match.AI
                 // From behind centre, a missed pass up ice runs on for icing: a faceoff in our end.
                 if (u < 0 && !shortHanded && f.U(lead) > u + 5) value -= (1 - success) * IcingCost;
                 value -= slot * SlotPassCost;
-                if (q.Index == lastPassedToMe) value *= 0.6; // no ping-pong
-                if (q.Index == callingForIt) value += CallBonus;
+                if (q.Index == lastPassedToMe && q.Index != callingForIt) value *= 0.6; // no ping-pong
+                if (q.Index == callingForIt) value += q.Index == owed ? OwedBonus : CallBonus;
+                else if (owed >= 0) value -= OwedCost;
+                else if (q.Can(Skill.Decoy)) value -= DecoyCost; // they look at everybody else first
+                if (m.Hot(q)) value += HotBonus;
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
                 if (openAhead && f.U(lead) < u - 2) value -= BackCost * (1 - 0.5 * pressure);
                 value -= RiskCost * (1 - success);
