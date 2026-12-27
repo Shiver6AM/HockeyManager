@@ -1,10 +1,11 @@
 /**
- * Play your team's next game yourself, in the desktop app: what the game is, a code that signs the app in, and
- * what the league is waiting for while someone plays.
+ * Play your team's next game yourself: what the game is, what the league is waiting for while someone plays, and a
+ * code that signs the Windows game in (for its leagues and for playing online; it has no other way in).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SignIn } from '../components/SignIn';
 import { Badge, Button, Card, Empty, ErrorBox, Spinner, TeamChip } from '../components/ui';
 import { dayLabel, timeUntil } from '../format';
 import { LEVELS } from '../levels';
@@ -107,6 +108,7 @@ export function PlayPage() {
           </p>
         </Card>
         <HowTo leagueId={L.id} />
+        <SignIn />
       </div>
     </div>
   );

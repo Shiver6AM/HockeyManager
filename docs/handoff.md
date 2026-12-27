@@ -100,6 +100,9 @@ Branch `unity-check`, which holds everything below and the whole stack of pull r
 
 - Sharing one computer (S12) was dropped by the owner on 2026-12-26.
 - The first online game between two houses, and with more people.
+  Tried on one computer on 26 December against the real server (not the tests' stand-in): a code from the website, both signed in, a room, and the
+  two games in step. The website had lost its sign-in code in stage 15, so nobody new could have signed in; it's back, on the first page and on Play
+  (`components/SignIn.tsx`), and needs its own merge to `main`.
 - The match on the website is still core 0.16.0. The server leaves players' chosen looks out of the games it hands to that one (`setupFor` in `play.ts`): it won't open
   a game with anything in it that it doesn't know. Remember that when a league's match setup gets a new field.
 

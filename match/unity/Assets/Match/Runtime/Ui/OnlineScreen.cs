@@ -55,7 +55,7 @@ namespace HockeyGM.Game
             if (!Account.SignedIn)
             {
                 Body.Text("Play against friends, or with them, each on your own computer. One of your computers runs the game, and the website only introduces them.", "wrap");
-                Body.Text("Each of you needs an account there. On the website, open a league, press Play at the top, and get a code.", "dim wrap");
+                Body.Text("Each of you needs an account there. The website's first page has a code for you, under your leagues.", "dim wrap");
                 SignIn(() =>
                 {
                     Draw();
