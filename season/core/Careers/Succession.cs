@@ -132,6 +132,7 @@ namespace HockeyGM.Season
             var taken = (league.Before ?? new List<CareerPast>()).Select(b => (b.End, b.Number)).Append((league.Career!.Ended!, league.Career.Number)).ToList();
             if (o.TeamId != null && taken.Any(t => t.Item1.Raised == o.TeamId && t.Item2 == Math.Floor(o.Number))) throw new InvalidOperationException("That number is in the rafters there");
 
+            var lodger = kid != null && league.Career.Life!.Known!.Any(k => k.Id == kid && k.As == "kid");
             var after = Retired(league, out var past);
             after.Seed = Rng.DeriveSeed(after.Seed, $"next:{Js.Text(after.Before!.Count)}");
             while (after.Phase != "regular-season" || after.Schedule.Any(g => g.Result != null))
@@ -139,7 +140,7 @@ namespace HockeyGM.Season
                 else LeagueYear.ToEndOfSeason(after);
             if (kid != null && (!after.Players.TryGet(kid, out var grown) || string.IsNullOrEmpty(grown.TeamId))) throw new InvalidOperationException("He stopped, that summer. Somebody else, then");
             after.Name = SaveFolder.CleanName(kid != null ? Signings.Name(after.Players[kid]) : $"{o.FirstName} {o.LastName}");
-            if (kid != null) after = As(after, kid, o);
+            if (kid != null) after = As(after, kid, o, lodger ? "You've lived in his basement, and eaten his cereal, and now it's you they're looking at." : "You had the stall next to his, and now it's you they're looking at.");
             else Careers.Begin(after, o);
 
             var (c, life) = (after.Career!, Life.Of(after));
@@ -160,7 +161,7 @@ namespace HockeyGM.Season
         }
 
         /// <summary>Somebody who's in the league already: his body, his contract and his team, and from now on he's played.</summary>
-        private static League As(League league, string kid, NewCareer o)
+        private static League As(League league, string kid, NewCareer o, string said)
         {
             league = Renamed(league, kid, Careers.PlayerId);
             var me = league.Players[Careers.PlayerId];
@@ -175,7 +176,7 @@ namespace HockeyGM.Season
             };
             Openings.Begin(league);
             Farm.Balance(league, team);
-            Careers.Tell(league, $"You're {Signings.Name(me)}. You've lived in his basement, and eaten his cereal, and now it's you they're looking at.");
+            Careers.Tell(league, $"You're {Signings.Name(me)}. {said}");
             return league;
         }
     }

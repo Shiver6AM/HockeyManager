@@ -41,6 +41,35 @@ namespace HockeyGM.Game.Tests
             return ((MatchView)typeof(MatchApp).GetField("_view", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_app), _app.Match!.IndexOf(him));
         }
 
+        /// <summary>Alone he goes round and stops, upright; and his number goes up to the roof while they stand behind him. No joint past what it does.</summary>
+        [TestCase("skate")]
+        [TestCase("banner")]
+        public void TheLastTwo(string kind)
+        {
+            var (view, him) = Start(kind);
+            var m = view.Figure(him).Model;
+            float past = 0, near = 9, low = 99, high = 0;
+            var last = Vector3.zero;
+            for (var t = 0; !_app.Stage!.Over; t++)
+            {
+                last = view.Player(him).position;
+                _app.Stage.Step(_camera, Dt);
+                if (t < 5) continue;
+                foreach (var b in new[] { Bone.FootL, Bone.FootR, Bone.UpperArmL, Bone.UpperArmR, Bone.ForearmL, Bone.ForearmR }) past = Mathf.Max(past, m.Past(b));
+                for (var i = 0; i < view.Count; i++)
+                    if (view.Player(i).gameObject.activeSelf) near = Mathf.Min(near, Vector3.Distance(_camera.transform.position, view.Figure(i).Model.Where(Bone.Chest)));
+                if (kind != "banner") continue;
+                var y = _root.GetComponentsInChildren<Transform>().First(x => x.name == "Banner").position.y;
+                (low, high) = (Mathf.Min(low, y), Mathf.Max(high, y));
+            }
+            Assert.That(past, Is.LessThan(1), "degrees past what a joint does");
+            Assert.That(near, Is.GreaterThan(0.9f), "nobody in the camera's way");
+            Assert.That(m.Where(Bone.Head).y, Is.GreaterThan(1.5f * m.Root.lossyScale.y), "he's up straight at the end");
+            Assert.That(Vector3.Distance(last, view.Player(him).position), Is.LessThan(0.01f), "and stands still");
+            Assert.That(Enumerable.Range(0, view.Count).Count(i => view.Player(i).gameObject.activeSelf), kind == "skate" ? (NUnit.Framework.Constraints.IResolveConstraint)Is.EqualTo(1) : Is.GreaterThan(8));
+            if (kind == "banner") Assert.That((low < 3, high > 13), Is.EqualTo((true, true)), $"from {low:0.0} to {high:0.0}");
+        }
+
         /// <summary>Upright, one foot down at a time and that one still, no joint past what it can do, and nobody in the camera's way.</summary>
         [Test]
         public void HeWalksOutOnHisFeet()

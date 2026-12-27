@@ -45,6 +45,7 @@ namespace HockeyGM.Game.Pro
                 if (_staying = !_staying) Draw();
                 else Do(League.HoldOut());
             });
+            Summer(c[0], d);
             if (d.CanFile) c[0].Text("Arbitration: on the last day somebody from outside sets your pay for a year or two. You have to sit there while your own team says why it should be less.", "career-clock");
             if (d.CanHoldOut) c[0].Text($"Staying home costs {Words.Money((pay ?? 0) * 0.15)} and the start of the season. Mostly they pay. Not always.", "career-clock");
         }
@@ -97,6 +98,7 @@ namespace HockeyGM.Game.Pro
             }, "view deal-sign" + (_signing == k ? " sure" : "") + (k == 0 ? " first" : ""));
             sign.name = $"offer {k}";
             if (o.Kind == "abroad") box.Text("The European league: big minutes, small buildings, and nobody from here watching. When you come back you start with camp, like anybody.", "career-clock");
+            if (o.Kind == "tryout") box.Text("A tryout: a sweater with no name on it, and three games at camp. If they don't like what they see there's nothing, and it's over.", "career-clock");
             if (o.Kind == "sheet") box.Text($"{d.Team.City} can match it. If they don't, you go, and it costs {t.City} draft picks.", "career-clock");
             if (o.Kind != "deal") return;
             Act("More money", "more");

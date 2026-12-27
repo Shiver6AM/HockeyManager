@@ -160,10 +160,21 @@ namespace HockeyGM.Season
 
         /// <summary>A game that never was, with his team at home: who's on it and what they wear.</summary>
         /// <param name="copy">Another copy of the league: getting the teams ready changes it.</param>
-        public static string Scene(League copy)
+        /// <param name="team">Not his team now but this one, for the night his number goes up there.</param>
+        public static string Scene(League copy, string? team = null)
         {
             var c = copy.Career!;
-            Elsewhere.Enter(copy);
+            if (c.Ended != null)
+            {
+                // (He's nobody's any more, so for this he's put where he was, and fit to be seen there.)
+                var me = Careers.Me(copy);
+                foreach (var t in copy.Teams.Values()) t.Roster.Remove(me.Id);
+                (c.TeamId, me.Injury, me.Farm, c.Away) = (team ?? c.Ended.TeamId, null, null, null);
+                me.TeamId = c.TeamId;
+                for (var k = SkaterRating.Skating; k <= SkaterRating.Endurance; k++) me.Skater![k] = 95;
+                copy.Teams[c.TeamId].Roster.Add(me.Id);
+            }
+            else Elsewhere.Enter(copy);
             var g = new ScheduledGame { Id = -100, Day = copy.Day, Home = c.TeamId, Away = copy.Teams.Keys().First(id => id != c.TeamId) };
             foreach (var id in new[] { g.Home, g.Away }) Rosters.PrepareForGame(copy, copy.Teams[id]);
             return Setup(copy, g, new HashSet<string>(), c.Level, "home", c.Minutes, null);

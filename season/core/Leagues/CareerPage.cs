@@ -311,7 +311,7 @@ namespace HockeyGM.Season
         /// His team at home to anybody at all, for a scene that's acted out and not played: everybody in his own sweater, and nothing about it
         /// that could go into the league.
         /// </summary>
-        public Task<string> CareerScene() => Read(league => PlayedGames.Scene(Another(league)));
+        public Task<string> CareerScene(string? team = null) => Read(league => PlayedGames.Scene(Another(league), team));
 
         /// <summary>Who the coach has him out against tonight, if anybody.</summary>
         public Task<string?> CareerMark() => Read(league => Elsewhere.Within(league, () => CoachBook.Job(league, NextCareerGame(league)).Against));

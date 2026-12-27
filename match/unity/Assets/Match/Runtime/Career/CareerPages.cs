@@ -53,6 +53,7 @@ namespace HockeyGM.Game.Pro
             Coach(c[0], d);
             Line(c[0], d);
             Upstairs(c[0], d);
+            Summer(c[0], d);
             var two = c[0].Box("career-pair spaced");
             two.Press("How you look", () => Go(Page.Looks), "solid quiet").name = "looks";
             two.Press("How games are played", () => Go(Page.Settings), "solid quiet").name = "settings";
@@ -339,6 +340,7 @@ namespace HockeyGM.Game.Pro
             Coach(c[0], d);
             ReelOfTheYear(c[0], d);
             c[0].Press("Into the summer", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
+            Summer(c[0], d);
             Growth(c[1], d);
             Numbers(c[1], d);
             Story(c[1], d, 6);

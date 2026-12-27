@@ -256,6 +256,50 @@ namespace HockeyGM.Game.Tests
             Assert.That((Career.Data.Career.Games[^1].How, Career.Data.Career.Away.Games), Is.EqualTo(("played", games + 1)));
         }
 
+        /// <summary>He becomes somebody else, stops, and what's left is a page: then somebody new begins in the same league, or he runs a team.</summary>
+        [UnityTest]
+        public IEnumerator HeStopsAndTheNextOneBegins()
+        {
+            var saves = new SaveFolder(Path.Combine(_dir, "careers"));
+            using (var league = saves.Begin(new NewCareer { FirstName = "Sam", LastName = "Holloway", Seed = 5, TeamId = "HAL", Way = "late" }))
+            {
+                var there = System.Threading.Tasks.Task.Run(async () =>
+                {
+                    for (var i = 0; i < 400; i++)
+                    {
+                        var p = await league.MyCareer();
+                        if (p.Next == "review") return;
+                        if (p.Next != "scene") await league.CareerOn(5);
+                        else await league.AnswerScene(Enumerable.Range(0, p.Scene.Answers.Count).First(k => p.Scene.Answers[k].Text != "" && !p.Scene.Answers[k].Cannot));
+                    }
+                });
+                yield return Until(() => there.IsCompleted, "the end of the season");
+                there.GetAwaiter().GetResult();
+            }
+            Press("Pro career");
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("open ")), "the list");
+            Press(_ui.Root.Query<Button>().ToList().First(b => b.name.StartsWith("open ")).name);
+            yield return Until(() => Career?.Data != null && Find("stop") != null, "the season that's over");
+            Press("stop");
+            Assert.That(Career.On, Is.EqualTo(CareerView.Page.Review), "it asks once more");
+            Press("stop");
+            yield return Until(() => Career?.On == CareerView.Page.Over && Find("next one") != null, "it's over");
+            var words = _ui.Root.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Has.Some.EqualTo("You stopped when you wanted to").And.Some.EqualTo("What comes after"));
+            Assert.That(Find("web"), Is.Null, "nothing left to spend");
+            Press("chair");
+            yield return Until(() => _ui.Root.Query<Button>().ToList().Any(b => b.name.StartsWith("take ")), "teams that would have him");
+            Assert.That(_ui.Root.Query<Button>().ToList().Count(b => b.name.StartsWith("take ")), Is.InRange(2, 3));
+            Press("Not now");
+            Press("next one");
+            var fields = _ui.Root.Query<TextField>().ToList();
+            (fields[0].value, fields[1].value, fields[2].value) = ("Robbie", "Marsh", "71");
+            Press("begin");
+            yield return Until(() => Career?.Data?.Me.LastName == "Marsh" && Find("play") != null, "the next one's first camp");
+            Assert.That((Career.Data.Next, Career.Data.Number, Career.Data.Career.Marks.Single().Id), Is.EqualTo(("camp", 71.0, "stick")));
+            Assert.That(saves.List().Select(s => s.About.Stage), Has.Some.EqualTo("It's over"), "and the first one's is still there");
+        }
+
         /// <summary>What there is to see comes before the page: one at a time with A, and B is enough of it.</summary>
         [UnityTest]
         public IEnumerator ScenesComeBeforeThePage()

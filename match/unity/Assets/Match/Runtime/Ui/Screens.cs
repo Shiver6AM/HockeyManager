@@ -623,6 +623,16 @@ namespace HockeyGM.Game
         {
             _league = league;
             Career = new CareerView(league, ExitCareer, PlayHis) { Film = ShowFilm, Staged = ShowScene };
+            if (_saves != null && _careers != null)
+            {
+                Career.Found = (after, chair) => (chair ? _saves : _careers).Away(s => s.Found(after));
+                Career.Into = (after, chair) =>
+                {
+                    Shut();
+                    if (chair) Enter(after);
+                    else EnterCareer(after);
+                };
+            }
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Career);
@@ -659,7 +669,7 @@ namespace HockeyGM.Game
             else
             {
                 var setup = Dressed(from);
-                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce);
+                _app.StartStage(m.Kind, setup, setup.People![0].PlayerId!, m.Title, m.Text, FromTheIce, m.Kind == "banner" ? m.Name : "");
             }
             Close();
         }

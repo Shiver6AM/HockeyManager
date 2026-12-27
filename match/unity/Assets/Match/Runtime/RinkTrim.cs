@@ -73,7 +73,7 @@ namespace HockeyGM.Game
         // ------------------------------------------------------------------ the boards
 
         /// <summary>Words as wide as they like for their height, but no wider than there's room for.</summary>
-        private static List<DrawItem> Words(Artist artist, string words, string font, double x, double y, double tall, double room, string colour)
+        internal static List<DrawItem> Words(Artist artist, string words, string font, double x, double y, double tall, double room, string colour)
         {
             if (words == "") return new List<DrawItem>();
             var (_, ratio) = artist.Words(words, font, 0);
@@ -81,7 +81,7 @@ namespace HockeyGM.Game
             return artist.Layer(new DesignLayer { Shape = "text", Text = words, Font = font, X = x, Y = y, W = h * ratio, H = h, Fill = new DesignFill { A = colour } }, 0);
         }
 
-        private static List<DrawItem> Bar(Artist artist, double wide, double y, double tall, string colour) =>
+        internal static List<DrawItem> Bar(Artist artist, double wide, double y, double tall, string colour) =>
             artist.Layer(new DesignLayer { Shape = "square", X = wide / 2, Y = y, W = wide + 4, H = tall, Fill = new DesignFill { A = colour } }, 0);
 
         /// <summary>A line of words on a coloured board, painted by the same artist as the jerseys.</summary>

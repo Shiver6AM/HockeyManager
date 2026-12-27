@@ -257,6 +257,7 @@ namespace HockeyGM.Game.Pro
 
             Money(c[0], d);
             Bones(c[0], d);
+            Telling(c[0], d);
 
             var rated = life.Effects.Where(e => e.By != 0).ToList();
             if (rated.Count > 0)

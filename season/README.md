@@ -170,7 +170,7 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   is where he works on it, or has the operation.
 - **`SceneBook.Business.cs`**: scenes about an agent, deadline day hour by hour, a trade he can refuse, waivers, the concussion room, the summer and the hearing.
 - What he's paid goes in the bank (`CareerBusiness.saved`), and enough of it lets him say no: to a trade, or to an offer.
-- A knock on the head can't end a career yet (stage 7).
+- A knock on the head can end a career (stage 7).
 - **`core.tests/BusinessTests.cs`** has the rules; `ROBOT=6 ROBOT_YEARS=12` with the robot above lives whole careers and prints them season by season, with pay, savings and wear.
 - **Unity**: `Runtime/Career/CareerMoney.cs`, the talks page, and the money and body on "Off the ice".
 
@@ -240,6 +240,19 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   and clocks wait (`Away.promises`), and where he was before (junior, the farm, Europe) waits in `Away.back`. He comes back tired.
 - The big league doesn't stop for the big tournament: the others play for their teams in those two weeks as well.
 - `core.tests/AbroadTests.cs`, and `CareerScreenTests.HePlaysForHisCountry`.
+
+**Pro career, stage 7, the long run** (`core/Careers/Ending.cs`, `Becoming.cs`, `OtherLife.cs`, `Succession.cs`, scenes in `SceneBook.Long.cs`):
+
+- **Stopping**: he can say in the winter that it's his last (from 30, `Ending.Tell`), stop in any summer (`Ending.Stop`), be stopped by a doctor, or have a last tryout go wrong. From 34, under an overall of 64,
+  nobody offers more than a tryout. Then there's `Career.ended`: what it came to, whether a team hangs his number up (years there, points and Cups), the Hall, and what became of everybody in `CareerLife.known`.
+- **Becoming somebody else** (`Becoming`): twice at most, six years apart, from 23, in the summer. The points come back, he moves toward another kind of player, and the first season is spent learning.
+- **The other life** (`OtherLife`): when he signs and another team wanted him too, the league as it was that day is kept beside the save (`other-life.gz`, only the biggest such day). When it's over it's played
+  out with the other signature on it, about two seconds a season. What he put into the skill web later he gets there too, a year at a time. `CareerEnd.other` keeps what came of it.
+- **After it** (`Succession`): both begin in a copy of the league, so the career itself stays. *A team to manage*: a league like any other, in which he's in the books as retired (`you-1`), and whoever loved playing
+  with him signs there for less, or for more if he didn't (`Negotiation.InterestIn`). *The next one*: the next opening night with somebody new, or a young one he knew as he is, and one thing left to him: the stick,
+  the grudge, or a skill. `League.before` has everybody who had a career there.
+- `core.tests/EndingTests.cs` and `SuccessionTests.cs`; `ROBOT=12 ROBOT_YEARS=6 ROBOT_OLDER=11` with the robot in `LifeTests` sends old players to their ends.
+- **Unity**: `Runtime/Career/CareerOver.cs`; the last skate and his number going up are in `StageFilm.cs`. The film of it all is the best clip of every year (`ReelShelf` always keeps two of each).
 
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

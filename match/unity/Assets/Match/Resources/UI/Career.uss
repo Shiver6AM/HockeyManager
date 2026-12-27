@@ -285,3 +285,13 @@
 .bus-pillar.right { right: 118px; }
 .bus-seat { position: absolute; left: -140px; bottom: -80px; width: 460px; height: 760px; border-radius: 90px; background-color: #0D0F13; border-top-width: 4px; border-top-color: #1D222A; border-right-width: 3px; border-right-color: #191D24; }
 .still-lights { background-color: #0B0D12; }
+
+/* ---------------------------------------------------------------- when it's over (CareerOver.cs) */
+.over-team { align-items: center; }
+.gm .over-team .crest-row { margin-right: 10px; }
+.gm .over-team .voter-leans { width: 130px; }
+.gm .career-play.spaced { margin-top: 18px; }
+.gm .next-one .small-button { background-color: #2C3239; color: #EDEFF2; }
+.gm .next-one .small-button:hover, .gm .next-one .small-button:focus { background-color: #4A5462; }
+.gm .next-one .league-field .unity-base-text-field__input { background-color: #2C3239; border-color: #4A5462; color: #EDEFF2; }
+.gm .career-play.apart { margin-top: 14px; }

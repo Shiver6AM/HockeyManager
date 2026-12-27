@@ -8,7 +8,7 @@ namespace HockeyGM.Season
     /// <summary>Something worth stopping for (docs/pro-career-plan.md, "Cinematics"): what it is, and what's written on it.</summary>
     public sealed class Moment
     {
-        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup".</summary>
+        /// <summary>Without people: "sheet", "paper", "stall", "tv", "phone", "letter". On the ice or by it: "sweater", "bus", "net", "lights", "cup", "skate", "banner".</summary>
         public string Kind = "";
         /// <summary>The most telling goes first; from <see cref="Moments.Once"/> it doesn't wait its turn.</summary>
         public double Weight;
@@ -116,6 +116,9 @@ namespace HockeyGM.Season
             return fresh ? Out(city, "Thirty steps, and nobody in front of you that you've known for longer than a week.") : null;
         }
 
+        /// <summary>One he has seen already, to look at once more.</summary>
+        public static Moment? Again(CareerPage d, string kind) => All(d, new MomentsSeen()).FirstOrDefault(m => m.Kind == kind);
+
         private static IEnumerable<Moment> All(CareerPage d, MomentsSeen seen)
         {
             var c = d.Career;
@@ -126,6 +129,30 @@ namespace HockeyGM.Season
             var at = d.Team.Id;
             var season = d.Year;
             string City(string? id) => id != null && d.Teams.TryGetValue(id, out var t) ? t.City : "";
+
+            // ---- When it's over, there's this and nothing else ----
+            if (c.Ended is { } end)
+            {
+                var there = City(end.TeamId);
+                yield return new Moment
+                {
+                    Kind = "skate", Weight = 320, Key = "last-skate", Team = end.TeamId, Title = "The last one",
+                    Text = end.How == "chosen" ? "The man with the keys said ten minutes. He's gone to have his lunch." : end.How == "head" ? "Nobody said you couldn't skate. You just can't be hit." : "They forgot to ask for your pass back.",
+                };
+                yield return new Moment
+                {
+                    Kind = "paper", Weight = 310, Key = "over", Team = end.TeamId, Name = life?.Names.Or("press", "") ?? "",
+                    Title = (life == null ? 0 : Life.Regard(life, "press")) switch { >= 15 => $"Thank you, {name}", <= -15 => $"{name} goes, and takes his opinions with him", _ => $"{name} is done" },
+                    Text = $"{Js.Text(end.Gp)} games, {Js.Text(end.G)} goals and {Js.Text(end.A)} assists. {(end.Cups > 0 ? $"He won it {(end.Cups == 1 ? "once" : end.Cups == 2 ? "twice" : $"{Js.Text(end.Cups)} times")}." : "He never won it.")} The last of it was in {there}.",
+                };
+                if (end.Raised != null)
+                    yield return new Moment
+                    {
+                        Kind = "banner", Weight = 300, Key = "banner", Team = end.Raised, Title = $"Number {Js.Text(d.Number)}", Name = $"{Years(end, c, d)}",
+                        Text = $"Nobody in {City(end.Raised)} will ever wear it again. It takes nineteen seconds to get up there.",
+                    };
+                yield break;
+            }
 
             // ---- Somewhere to hang it ----
             if (camp && c.CampGames == 0 && d.Class.Count > 0)
@@ -210,6 +237,13 @@ namespace HockeyGM.Season
                 if (dry >= 10 && d.Me.Pos != "D")
                     yield return new Moment { Kind = "net", Weight = 32, Key = $"net:{season}:{Js.Text(Math.Floor(last.Day / 60))}", Team = at, Title = "An hour after practice", Text = $"{Words(dry)} games without one. There's nobody in the net, and nobody in the building." };
             }
+        }
+
+        /// <summary>His years there, as they're sewn on a banner.</summary>
+        private static string Years(CareerEnd end, Career c, CareerPage d)
+        {
+            var at = d.Before.Where(l => l.TeamId == end.Raised).Select(l => l.Season).DefaultIfEmpty(end.Season).ToList();
+            return $"{Js.Text(at.Min())} – {Js.Text(at.Max() + 1)}";
         }
 
         private static string Words(int n) => n switch { 3 => "Three", 4 => "Four", 5 => "Five", 6 => "Six", 7 => "Seven", 8 => "Eight", 9 => "Nine", 10 => "Ten", 11 => "Eleven", 12 => "Twelve", _ => Js.Text(n) };
