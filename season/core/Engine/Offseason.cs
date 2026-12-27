@@ -58,7 +58,7 @@ namespace HockeyGM.Season
             }
         }
 
-        private static void Retire(League league, Player p)
+        internal static void Retire(League league, Player p)
         {
             var teamId = p.TeamId ?? p.ProspectOf;
             Team? team = null;

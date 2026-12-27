@@ -20,7 +20,7 @@ namespace HockeyGM.Game.Pro
     /// </summary>
     public sealed partial class CareerView
     {
-        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling, Reel }
+        public enum Page { Home, Web, Report, Offers, Review, Settings, Looks, Scene, Life, People, Vote, Calling, Reel, Over, Turn, Chair, Next }
 
         public readonly LocalLeague League;
         public readonly VisualElement Root = new VisualElement();
@@ -74,6 +74,7 @@ namespace HockeyGM.Game.Pro
         public void Close()
         {
             League.Changed -= Stale;
+            _closed = true;
             Clear();
             _room.Dispose();
             _faces.Dispose();
@@ -163,7 +164,13 @@ namespace HockeyGM.Game.Pro
         {
             var p = League.Progress is { Running: true } running && _doing.Count > 0 ? running : null;
             var trouble = League.Trouble;
-            _strip.Show(p != null || trouble != null);
+            _strip.Show(p != null || trouble != null || _otherAt != null);
+            if (_otherAt is { } gone)
+            {
+                _fill.style.width = Length.Percent(gone * 100);
+                _stripText.text = "The other one goes by";
+                return;
+            }
             if (p != null)
             {
                 _fill.style.width = Length.Percent((float)p.Fraction * 100);
@@ -189,7 +196,7 @@ namespace HockeyGM.Game.Pro
         internal void Go(Page page)
         {
             if (Data == null) return;
-            (_signing, _staying) = (-1, false);
+            (_signing, _staying, _twice) = (-1, false, "");
             _planning = null;
             On = page;
             Draw();
@@ -206,12 +213,12 @@ namespace HockeyGM.Game.Pro
         }
 
         /// <summary>The page he comes to first: home, or what he can't walk past.</summary>
-        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, "scene" => Page.Scene, _ => Page.Home };
-        private bool Resting => On is Page.Home or Page.Offers or Page.Review or Page.Scene;
+        private Page First => Data?.Next switch { "offers" => Page.Offers, "review" => Page.Review, "scene" => Page.Scene, "over" => Page.Over, _ => Page.Home };
+        private bool Resting => On is Page.Home or Page.Offers or Page.Review or Page.Scene or Page.Over;
 
         private void Home()
         {
-            On = First;
+            (On, _twice) = (First, "");
             _stale = true;
             if (Data != null) Draw();
         }
@@ -243,6 +250,7 @@ namespace HockeyGM.Game.Pro
             if (pad == null || !Device.Pad || _busy || _still != null || Data == null) return;
             if (_looks != null) _looks.Keys(pad, Time.unscaledDeltaTime);
             else if (On == Page.Web) _web?.Keys(pad, Time.unscaledDeltaTime);
+            else if (Data.Next == "over") return; // (there's nothing left to spend, and no last game to go over)
             else if (pad.buttonNorth.wasPressedThisFrame) Go(Page.Web);
             else if (pad.buttonWest.wasPressedThisFrame && On == Page.Home && Data.Career.Games.Count > 0) Report(0);
             else if (On == Page.Report && (pad.rightShoulder.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame)) Report(_about + (pad.leftShoulder.wasPressedThisFrame ? 1 : -1));
@@ -250,7 +258,7 @@ namespace HockeyGM.Game.Pro
 
         private void Foot()
         {
-            var what = $"{Device.Pad} {Device.Sony} {On} {Data?.Points} {Data?.Career.Games.Count > 0}";
+            var what = $"{Device.Pad} {Device.Sony} {On} {Data?.Next == "over"} {Data?.Points} {Data?.Career.Games.Count > 0}";
             if (what == _footed) return;
             _footed = what;
             _foot.Clear();
@@ -262,7 +270,7 @@ namespace HockeyGM.Game.Pro
                 else
                 {
                     hints.Hint(PadKeys.A, "Select");
-                    hints.Hint(PadKeys.Y, Data?.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web");
+                    if (Data?.Next != "over") hints.Hint(PadKeys.Y, Data?.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web");
                     if (On == Page.Home && Data?.Career.Games.Count > 0) hints.Hint(PadKeys.X, "Last game");
                     if (On == Page.Report) hints.Hint(PadKeys.LB | PadKeys.RB, "Game before and after");
                     hints.Hint(PadKeys.B, Resting ? "Leave" : "Back");
@@ -277,7 +285,7 @@ namespace HockeyGM.Game.Pro
             }
             if (Resting) Foot("Leave", _leave);
             else Foot("Back", Escape, " go");
-            if (On == Page.Web || On == Page.Looks || Data == null) return;
+            if (On == Page.Web || On == Page.Looks || Data == null || Data.Next == "over") return;
             Foot(Data.Points > 0 ? $"Skill web, {Words.Some(Data.Points, "point")} to spend" : "Skill web", () => Go(Page.Web), Data.Points > 0 ? " go" : "");
             Foot("How you look", () => Go(Page.Looks));
             Foot("How games are played", () => Go(Page.Settings));
@@ -383,6 +391,10 @@ namespace HockeyGM.Game.Pro
                 case Page.Vote: DrawVote(d); break;
                 case Page.Calling: DrawCalling(d); break;
                 case Page.Reel: DrawReel(d); break;
+                case Page.Over: DrawOver(d); break;
+                case Page.Turn: DrawTurn(d); break;
+                case Page.Chair: DrawChair(d); break;
+                case Page.Next: DrawNext(d); break;
                 default: DrawHome(d); break;
             }
             _body.schedule.Execute(() =>

@@ -595,6 +595,21 @@ export interface League {
   designsRev?: number;
   /** One player's story, in a league the AI runs (docs/pro-career-plan.md). Only the standalone game has these. */
   career?: Career;
+  /** Whoever had one here before, the first one first. */
+  before?: CareerPast[];
+}
+
+/** A career that's over, in a league that went on. */
+export interface CareerPast {
+  playerId: PlayerId;
+  name: string;
+  number: number;
+  pos: Position;
+  end: CareerEnd;
+  /** What people think of him still. */
+  people: Record<PlayerId, number>;
+  /** The team he manages now. */
+  chair?: TeamId;
 }
 
 /** A pro career: everything about it that isn't the player himself, who is one of the league's. */
@@ -660,6 +675,59 @@ export interface Career {
   /** Where he plays while it isn't in the big league, and what he has done there before, the newest last. */
   away?: CareerAway;
   spells?: CareerSpell[];
+  /** The season he has said is his last. */
+  last?: number;
+  /** When he became another kind of player, and what he was before. */
+  changed?: CareerChange[];
+  /** He has stopped. */
+  ended?: CareerEnd;
+}
+
+/** How it ended, and what's left of it. */
+export interface CareerEnd {
+  season: number;
+  day: number;
+  /** 'chosen', 'head' (the doctor wouldn't sign), or 'cut' (nobody had room for him). */
+  how: string;
+  age: number;
+  /** Where he played last. */
+  teamId: TeamId;
+  seasons: number;
+  gp: number;
+  g: number;
+  a: number;
+  cups: number;
+  /** The Hall of Fame. */
+  hall?: boolean;
+  /** The team that put his number in the rafters. */
+  raised?: TeamId;
+  /** What became of everybody. */
+  fates: CareerFate[];
+  /** The one he didn't choose, played out. */
+  other?: CareerOther;
+}
+
+/** What the league would have done if he'd signed the other thing. */
+export interface CareerOther {
+  /** The summer it was, and who wanted him. */
+  season: number;
+  teamId: TeamId;
+  lines: string[];
+}
+
+/** What became of somebody he knew. */
+export interface CareerFate {
+  id?: PlayerId;
+  name: string;
+  was: string;
+  text: string;
+}
+
+/** The summer he became another kind of player, and what he was until then. */
+export interface CareerChange {
+  season: number;
+  pos: Position;
+  archetype: string;
 }
 
 /** A league he plays in that isn't the big one. Its teams are made when they're needed; this is what has to be remembered. */
@@ -845,6 +913,33 @@ export interface CareerLife {
   letter?: 'A' | 'C';
   /** The player drafted next to him: they're compared all their lives. */
   beside?: PlayerId;
+  /** Everybody who meant something, for good or bad: they're asked after at the end. */
+  known?: CareerKnown[];
+  /** What he has written up in his stall that he wants, three at a time, and what came of the others. */
+  wants?: CareerWant[];
+  /** What he always does before a game, and what he did before the last good one. */
+  routine?: string[];
+  nextStep?: string;
+}
+
+/** Something he wants. */
+export interface CareerWant {
+  /** What it is and whom it's about: 'win:HAL', 'never:QUE', 'terms'. */
+  id: string;
+  text: string;
+  season: number;
+  state: 'open' | 'done' | 'gone' | 'dropped';
+  /** The season it was settled in. */
+  ended?: number;
+}
+
+/** Somebody he'll want to know about when it's over. */
+export interface CareerKnown {
+  id: PlayerId;
+  name: string;
+  /** 'friend', 'beside', 'kid', 'vet', 'secret' or 'hurt'. */
+  as: string;
+  season: number;
 }
 
 /** One of his people. */

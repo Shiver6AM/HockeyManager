@@ -186,6 +186,7 @@ namespace HockeyGM.Season
                 Callings.AfterGame(league, game);
                 People.AfterGame(league, game);
             }
+            Wants.Look(league);
             if ((int)life.Day % Week == 0) Evening(league);
             if (life.Scene == null) life.Scene = Scenes.Next(league);
         }
@@ -216,6 +217,7 @@ namespace HockeyGM.Season
             Marks.AfterGame(league, game);
             Callings.AfterGame(league, game);
             People.AfterGame(league, game);
+            Wants.Look(league);
         }
 
         private static void AfterGame(League league, Team team, CareerGame game)
@@ -233,6 +235,7 @@ namespace HockeyGM.Season
                 foreach (var e in life.Effects) e.Games--;
                 life.Effects.RemoveAll(e => e.Games <= 0);
             }
+            Routines.AfterGame(league, game, won);
             life.Facts["dry"] = game.Goals + game.Assists > 0 ? 0 : life.Facts.Or("dry", 0) + (game.How is "played" or "simmed" ? 1 : 0);
         }
 
@@ -384,6 +387,7 @@ namespace HockeyGM.Season
             life.Effects.Clear();
             life.Clocks.RemoveAll(x => x.Id != "hip");
             life.Rival = null;
+            Becoming.NewSeason(league);
             life.Nerve = Tenth(life.Nerve + (70 - life.Nerve) * 0.7);
             life.Facts["dry"] = 0;
             foreach (var k in life.People.Keys().ToList()) life.People[k] = Tenth(life.People[k] * 0.8);

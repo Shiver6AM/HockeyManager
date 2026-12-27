@@ -53,13 +53,16 @@ namespace HockeyGM.Game.Pro
             Coach(c[0], d);
             Line(c[0], d);
             Upstairs(c[0], d);
+            Summer(c[0], d);
             var two = c[0].Box("career-pair spaced");
             two.Press("How you look", () => Go(Page.Looks), "solid quiet").name = "looks";
             two.Press("How games are played", () => Go(Page.Settings), "solid quiet").name = "settings";
             Growth(c[1], d);
+            Wanted(c[1], d);
             Self(c[1], d);
             Numbers(c[1], d);
             Standing(c[1], d);
+            if (Around != null) c[1].Press("Around the league", Around, "solid quiet career-play spaced").name = "around";
             Lately(c[1], d);
             Story(c[1], d, 4);
             ReelIn(c[1]);
@@ -191,14 +194,14 @@ namespace HockeyGM.Game.Pro
 
         private static void Numbers(VisualElement into, CareerPage d)
         {
-            var rows = d.Before.Where(b => b.Skater != null && b.Skater.Gp > 0).Select(b => (Words.Season(b.Season), Row(b.Skater!))).ToList();
-            if (d.Season is { Gp: > 0 } now && !d.Before.Any(b => b.Season == d.Career.Games.LastOrDefault()?.Season)) rows.Add(("This season", Row(now)));
-            if (d.Playoffs is { Gp: > 0 } spring) rows.Add(("Playoffs", Row(spring)));
+            var rows = d.Before.Where(b => b.Skater != null && b.Skater.Gp > 0).Select(b => (At: b.Season, Name: Words.Season(b.Season), Cells: Row(b.Skater!))).ToList();
+            if (d.Season is { Gp: > 0 } now && !d.Before.Any(b => b.Season == d.Career.Games.LastOrDefault()?.Season)) rows.Add((9999, "This season", Row(now)));
+            if (d.Playoffs is { Gp: > 0 } spring) rows.Add((9999, "Playoffs", Row(spring)));
             foreach (var s in d.Career.Spells ?? new List<CareerSpell>())
-                rows.Add(($"{Words.Season(s.Season)}, {Elsewhere.Short(s.Kind)}{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
+                rows.Add((s.Season, $"{Words.Season(s.Season)},\n{Elsewhere.Short(s.Kind)}{(s.Won == true ? ", won it" : "")}", new[] { Words.N(s.Gp), Words.N(s.G), Words.N(s.A), Words.N(s.G + s.A), Words.Signed(s.Pm), "", "" }));
             if (rows.Count == 0) return;
             Head(into, "What you've done");
-            Table(into, "", Heads, rows.AsEnumerable().Reverse().Take(6).ToList());
+            Table(into, "", Heads, rows.OrderBy(r => r.At).Reverse().Take(6).Select(r => (r.Name, r.Cells)).ToList());
         }
 
         private static void Table(VisualElement into, string named, string[] heads, List<(string Name, string[] Cells)> rows, int his = -1)
@@ -339,6 +342,7 @@ namespace HockeyGM.Game.Pro
             Coach(c[0], d);
             ReelOfTheYear(c[0], d);
             c[0].Press("Into the summer", () => Do(League.CareerOn()), "solid tall first career-play").name = "on";
+            Summer(c[0], d);
             Growth(c[1], d);
             Numbers(c[1], d);
             Story(c[1], d, 6);
