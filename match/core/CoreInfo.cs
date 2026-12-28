@@ -1,4 +1,5 @@
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HockeyGM.Match.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("HockeyGM.Game.Tests")]
 
 namespace HockeyGM.Match
 {

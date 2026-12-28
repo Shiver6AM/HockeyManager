@@ -56,6 +56,7 @@ namespace HockeyGM.Game
         private bool _watching;
         private float _bannerLeft, _toastLeft, _drawLeft;
         private readonly VisualElement _draw;
+        public readonly FightHud Fight;
         /// <summary>Online: what the game waits for.</summary>
         private readonly Label _waiting;
         private readonly Label _drawTitle, _drawNote;
@@ -120,6 +121,8 @@ namespace HockeyGM.Game
             _drawNote = _draw.Text("", "draw-note");
             _drawHow = _draw.Text("", "draw-how");
 
+            Fight = new FightHud(Root);
+
             _tag = Root.Box("replay-tag");
             _tag.Text("Replay", "replay-word");
             _card = Root.Box("card");
@@ -135,6 +138,7 @@ namespace HockeyGM.Game
         {
             _keys.Clear();
             _skip.Clear();
+            Fight?.Redevice();
             void Key(VisualElement at, string key, string words)
             {
                 at.Text(key, "cap");
@@ -230,6 +234,9 @@ namespace HockeyGM.Game
             ShowPlayer(app, m);
             News(m, f);
             ShowDraw(app, m, dt);
+            if (Fight.Update(m, app.Controlled, app.Current is MatchApp.Mode.Live or MatchApp.Mode.Replay && !app.Replaying && !app.Opening) is { } said) Say(said);
+            if (Fight.Up) _drawLeft = 0;
+            _draw.EnableInClassList("up", _drawLeft > 0);
             Calls.Update(app);
             if (app.Calls is { } calls && calls.Times != _said)
             {
@@ -263,6 +270,7 @@ namespace HockeyGM.Game
             (_goals, _penalties, _phase, _periodSeen) = (m.GoalEvents.Count, m.PenaltyEvents.Count, f.Phase, f.Period);
             (_hurt, _inGoal) = (m.InjuryEvents.Count, (m.Home.Goalie, m.Away.Goalie));
             _bannerLeft = _toastLeft = _drawLeft = 0;
+            Fight.Clear();
         }
 
         private void ShowStrength(CoreMatch m)

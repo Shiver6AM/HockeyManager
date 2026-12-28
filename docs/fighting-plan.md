@@ -1,6 +1,7 @@
 # A fighting system: what it would take
 
-Asked for on 2026-12-28 ("Look into a fighting system"). This is the look, and a recommendation. Nothing here is built.
+Asked for on 2026-12-28 ("Look into a fighting system"). The whole of it was built the same day, stages 1 to 3
+(core 0.45.0): see "Fights" in [match/README.md](../match/README.md). What follows is the plan as it was chosen.
 
 ## What there is now
 

@@ -269,6 +269,16 @@ namespace HockeyGM.Season
                 Text("playerId", league.Career.PlayerId);
                 w.EndObject();
                 w.EndArray();
+                if (Scraps.Tonight(league, g) is { } foe)
+                {
+                    w.Key("badBlood");
+                    w.BeginArray();
+                    w.BeginObject();
+                    Text("by", foe);
+                    Text("on", league.Career.PlayerId);
+                    w.EndObject();
+                    w.EndArray();
+                }
             }
             w.Key("home");
             TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);

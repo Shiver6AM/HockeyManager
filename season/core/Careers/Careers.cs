@@ -441,6 +441,7 @@ namespace HockeyGM.Season
             var dressed = (home ? g.Result.Box.Rosters.Home : g.Result.Box.Rosters.Away).Contains(me.Id);
             game.How = !dressed ? me.Injury != null ? "hurt" : "scratched" : c.Watched != null && g.Result.Played != null ? "played" : "simmed";
             After(league, game, league.Teams[c.TeamId], g.Result.Box.Skaters.TryGet(me.Id, out var line) ? line : null, c.Watched);
+            Scraps.AfterGame(league, game, g.Result.Box, c.Watched);
             c.Watched = null;
             c.Met[opponent] = (c.Met.TryGet(opponent, out var met) ? met : 0) + 1;
             Talks.AfterGame(league);

@@ -28,6 +28,8 @@ namespace HockeyGM.Game
         public readonly PadLayout Layout = new PadLayout();
         /// <summary>He has the puck, or is about to draw for it; and his own pass is on its way to him. The match says, before each look.</summary>
         public bool Puck, Receiving;
+        /// <summary>His gloves are off.</summary>
+        public bool Fighting;
 
         /// <summary>Presses that count even if they came and went between two ticks.</summary>
         private const PadActs Presses = PadActs.Shoot | PadActs.Pass | PadActs.Saucer | PadActs.Check | PadActs.Poke | PadActs.Lift | PadActs.Block | PadActs.Flip | PadActs.Toe;
@@ -115,7 +117,7 @@ namespace HockeyGM.Game
         {
             Layout.Scheme = Prefs.Scheme;
             var r = new RawPad { Move = Vector2.ClampMagnitude(pad.leftStick.ReadValue(), 1), FlickHits = Layout.FlickHits };
-            r.Acts = Layout.Read(Device.Keys(pad), Puck, out var pressed);
+            r.Acts = Layout.Read(Device.Keys(pad), Puck, out var pressed, Fighting);
             SwitchPressed |= (pressed & PadActs.Switch) != 0;
             // One click and he skates all out until the stick is eased off.
             r.Acts &= ~PadActs.Hustle;

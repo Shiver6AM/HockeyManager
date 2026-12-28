@@ -30,6 +30,8 @@ namespace HockeyGM.Match.Sim
         AllNight = 5,
         /// <summary>Nothing but one man asking.</summary>
         Asked = 6,
+        /// <summary>Something from the last time these two met (<see cref="Contract.BadBlood"/>).</summary>
+        LastTime = 7,
     }
 
     /// <summary>How it ended.</summary>
@@ -79,6 +81,8 @@ namespace HockeyGM.Match.Sim
         public int Thrown, Landed;
         /// <summary>The last request seen: a punch starts on a change.</summary>
         public ActionKind Asked;
+        /// <summary>He was going down, and caught himself (a career's skill). Once a fight.</summary>
+        public bool Caught;
 
         public void Write(BinaryWriter w)
         {
@@ -99,6 +103,7 @@ namespace HockeyGM.Match.Sim
             w.Write(Thrown);
             w.Write(Landed);
             w.Write((byte)Asked);
+            w.Write(Caught);
         }
 
         public static Fighter Read(BinaryReader r) => new Fighter
@@ -106,6 +111,7 @@ namespace HockeyGM.Match.Sim
             Man = r.ReadInt32(), Says = (FightAnswer)r.ReadByte(), Ready = r.ReadBoolean(), Balance = r.ReadDouble(), Wind = r.ReadDouble(), Grip = r.ReadDouble(),
             Tuck = r.ReadDouble(), Punch = (ActionKind)r.ReadByte(), At = r.ReadDouble(), Spent = r.ReadBoolean(), Rocked = r.ReadInt32(), Lean = r.ReadInt32(),
             Push = r.ReadDouble(), Turn = r.ReadDouble(), Thrown = r.ReadInt32(), Landed = r.ReadInt32(), Asked = (ActionKind)r.ReadByte(),
+            Caught = r.ReadBoolean(),
         };
     }
 
@@ -140,6 +146,8 @@ namespace HockeyGM.Match.Sim
         public int Refused { get; internal set; } = -1;
         public int RefusedBy { get; internal set; } = -1;
         public int RefusedTick { get; internal set; } = -100000;
+        /// <summary>Which of the setup's old scores (by bit) have been brought up tonight.</summary>
+        public int Raised { get; internal set; }
 
         /// <summary>There's one going on, or being asked about: nothing else happens until it's settled.</summary>
         public bool On => Stage != FightStage.None;
@@ -182,6 +190,7 @@ namespace HockeyGM.Match.Sim
             w.Write(Refused);
             w.Write(RefusedBy);
             w.Write(RefusedTick);
+            w.Write(Raised);
         }
 
         internal void Read(BinaryReader r)
@@ -204,6 +213,7 @@ namespace HockeyGM.Match.Sim
             Refused = r.ReadInt32();
             RefusedBy = r.ReadInt32();
             RefusedTick = r.ReadInt32();
+            Raised = r.ReadInt32();
         }
     }
 }

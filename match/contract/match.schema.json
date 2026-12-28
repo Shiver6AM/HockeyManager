@@ -119,6 +119,13 @@
         "away": {
           "$ref": "#/$defs/TeamSetup"
         },
+        "badBlood": {
+          "description": "Men with something to settle from another night. Left out when nobody has.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BadBlood"
+          }
+        },
         "start": {
           "$ref": "#/$defs/GameStart",
           "description": "Take the game up from here. Without it, it starts with the opening faceoff."
@@ -136,6 +143,23 @@
         "home",
         "away"
       ]
+    },
+    "BadBlood": {
+      "description": "One man has it in for another: at the first whistle with both of them on the ice, he goes over and asks him to fight.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "on"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        }
+      }
     },
     "Person": {
       "type": "object",

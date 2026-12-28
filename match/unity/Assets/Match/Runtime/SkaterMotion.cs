@@ -78,6 +78,8 @@ namespace HockeyGM.Game
         public Vector3? Coming;
         /// <summary>For the animation studio: the save he's to make, and how long after the puck gets to him this is.</summary>
         public Move? Save;
+        /// <summary>His gloves are off.</summary>
+        public Fists Fists;
         public float SaveAt;
         public float Dt;
     }
@@ -415,6 +417,7 @@ namespace HockeyGM.Game
             var i = given;
             var dt = _started ? Mathf.Max(1e-5f, i.Dt) : 1f; // paused is a very short step, not none
             Enjoy(ref i, _started ? dt : 0);
+            Squared(ref i, dt);
             _m.Next(_started ? dt : 0);
             _started = true;
             _dt = dt;
@@ -444,7 +447,7 @@ namespace HockeyGM.Game
             // turn, stop, or play the puck or a man.
             _sprint = Flow(4, _sprint, i.Hustle && skating && !backward && !_goalie ? 1 : 0, 0.20f, dt);
             // Both hands on the stick, he's ready to play it: knees bent and over it, more so with the puck.
-            _play = Ease(_play, _goalie || i.Down || i.Official || i.Joy > 0 ? 0 : (1 - i.HandOff) * (i.Carrying ? 1 : Mathf.Lerp(0.7f, 0.3f, Smooth(5, 11, i.Watch.magnitude))), 7, dt);
+            _play = Ease(_play, _goalie || i.Down || i.Official || i.Fists.On || i.Joy > 0 ? 0 : (1 - i.HandOff) * (i.Carrying ? 1 : Mathf.Lerp(0.7f, 0.3f, Smooth(5, 11, i.Watch.magnitude))), 7, dt);
             _handle = Ease(_handle, i.Carrying && i.Action == ActionKind.None && !i.Down ? 1 - Smooth(1, 5, speed) : 0, 6, dt);
             _pace = Flow(5, _pace, Smooth(2.5f, 6, speed), 0.12f, dt);
             Shoot(i, dt);
@@ -458,7 +461,8 @@ namespace HockeyGM.Game
             _set = Ease(_set, busy ? 1 : i.Carrying ? 1 - 0.40f * Smooth(3, 6, speed) * (1 - Smooth(0, 0.4f, _hand * i.Blade.x)) : Mathf.Lerp(0.10f, 0.95f, Smooth(9, 4.5f, near) * (i.Gloom > 0 ? 0 : 1)) * (1 - 0.12f * Smooth(2, 6, speed)), busy ? 18 : 5, dt);
             // Up straight, the low arm doesn't reach the stick: with the puck a way off he carries it in one hand, and as it comes nearer he bends down to
             // it and takes hold with both.
-            _alone = !busy && !i.Carrying && i.Joy <= 0 && !_goalie && !i.Official && !i.Down && (_alone ? _set < 0.72f : _set < 0.55f);
+            if (i.Fists.On) (_wait, _set) = (0, 0);
+            _alone = !busy && !i.Fists.On && !i.Carrying && i.Joy <= 0 && !_goalie && !i.Official && !i.Down && (_alone ? _set < 0.72f : _set < 0.55f);
             if (_alone) i.HandOff = 1;
             work = Mathf.Max(work, (0.80f + 0.35f * _wait) * _play * _set);
             // A bend taken easily he rides standing up; it's a hard one that he gets down for.
@@ -708,6 +712,7 @@ namespace HockeyGM.Game
             _m.Turn(Bone.ShoulderL, chestTurn);
             _m.Turn(Bone.ShoulderR, chestTurn);
             if (i.Official) Bare(i, chestTurn);
+            else if (i.Fists.On) FistsUp(i, chestTurn);
             else Hands(i);
         }
 
@@ -1731,6 +1736,7 @@ namespace HockeyGM.Game
         private Upper Playing(in MotionInput i)
         {
             var p = i.Progress;
+            if (i.Fists.On && !i.Down) return Squared(i.Fists);
             var ready = U(0, 0, 0, 0, 0);
             Upper Run(in Upper wound, in Upper hit, in Upper through)
             {

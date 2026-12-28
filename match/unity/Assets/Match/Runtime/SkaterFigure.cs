@@ -163,6 +163,12 @@ namespace HockeyGM.Game
             i.WallOff /= _size;
             i.Blade = home * (i.Blade - pos) / _size;
             i.Watch = home * (i.Watch - pos) / _size;
+            if (i.Fists.On)
+            {
+                ref var f = ref i.Fists;
+                (f.Sweater, f.Far, f.Face) = (home * (f.Sweater - pos) / _size, home * (f.Far - pos) / _size, home * (f.Face - pos) / _size);
+            }
+            Model.Gloves(!i.Fists.On);
             if (i.Fend is Vector3 man) i.Fend = home * man / _size;
             if (i.Catch is Vector3 puck) i.Catch = home * puck / _size;
             if (i.Offer is Vector3 offer) i.Offer = home * offer / _size;

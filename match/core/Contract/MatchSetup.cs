@@ -24,9 +24,19 @@ namespace HockeyGM.Match.Contract
         public List<Person>? People { get; set; }
         public TeamSetup Home { get; set; } = new TeamSetup();
         public TeamSetup Away { get; set; } = new TeamSetup();
+        /// <summary>Men with something to settle from another night; null for nobody.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BadBlood>? BadBlood { get; set; }
         /// <summary>Take the game up from here; null for the opening faceoff.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public GameStart? Start { get; set; }
+    }
+
+    /// <summary>One man has it in for another: at the first whistle with both of them out there, he goes over and asks.</summary>
+    public sealed class BadBlood
+    {
+        public string By { get; set; } = "";
+        public string On { get; set; } = "";
     }
 
     /// <summary>Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.</summary>

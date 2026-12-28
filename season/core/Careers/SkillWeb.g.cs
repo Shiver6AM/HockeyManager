@@ -125,7 +125,7 @@ namespace HockeyGM.Season
             N("grit.n1s", "small", 248, 177, 3, -1, "Checking +2", "", "");
             N("grit.n1", "skill", 309, 207, 3, -1, "Reverse Hit", "Brace into the man coming to hit you and he's the one who falls.", "");
             N("grit.n2s", "small", 177, 248, 3, -1, "Harder to move", "", "");
-            N("grit.n2", "skill", 207, 309, 3, -1, "Bounce Up", "Knocked down, you're up in half the time, and going faster.", "");
+            N("grit.n2", "skill", 207, 309, 3, -1, "Bounce Up", "Knocked down, you're up in half the time, and going faster. In a fight you catch yourself once.", "");
             N("grit.b", "small", 221, 221, 3, -1, "Endurance +2", "", "");
             N("grit.h2", "small", 311, 311, 3, -1, "Checking +2", "", "");
             N("grit.r2l", "small", 425, 272, 3, -1, "Harder to move", "", "");
@@ -138,7 +138,7 @@ namespace HockeyGM.Season
             N("grit.d", "small", 385, 385, 3, -1, "Endurance +2", "", "");
             N("grit.h3", "small", 460, 460, 3, -1, "Checking +2", "", "");
             N("grit.n5s", "small", 545, 423, 3, -1, "Harder to move", "", "");
-            N("grit.n5", "skill", 621, 374, 3, -1, "Rattle", "A big hit stays with him. For the rest of the period he gets rid of the puck early when you're near.", "");
+            N("grit.n5", "skill", 621, 374, 3, -1, "Rattle", "A big hit stays with him. For the rest of the period he gets rid of the puck early when you're near. So does losing a fight to you.", "");
             N("grit.n6s", "small", 423, 545, 3, -1, "Endurance +2", "", "");
             N("grit.n6", "skill", 374, 621, 3, -1, "In His Eyes", "Stand in front and the goalie plays deeper in his net. The whole team shoots at a bigger one.", "");
             N("grit.e", "small", 513, 513, 3, -1, "Checking +2", "", "");

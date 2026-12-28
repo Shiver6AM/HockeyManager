@@ -49,6 +49,7 @@ namespace HockeyGM.Match.Sim
             FightCause.FromBehind => $"hitting {who} from behind",
             FightCause.Goalie => "running the goalie",
             FightCause.AllNight => "hitting everybody all night",
+            FightCause.LastTime => "the last time they met",
             _ => "",
         };
     }

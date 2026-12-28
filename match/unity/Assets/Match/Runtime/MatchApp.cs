@@ -704,6 +704,7 @@ namespace HockeyGM.Game
             {
                 _reader.Puck = Seen is { } seen && (seen.Phase == MatchPhase.Faceoff || (Controlled >= 0 && seen.Puck.Carrier == Controlled));
                 _reader.Receiving = _person.Receiving;
+                _reader.Fighting = Seen is { } fought && fought.Fight.Dropped && fought.Fight.Has(Controlled);
                 _reader.Sample(_camera);
             }
             if (Current == Mode.Film)
@@ -765,6 +766,9 @@ namespace HockeyGM.Game
                     // Follow the puck, leaning toward the skater you control so he stays in the picture.
                     var focus = _view.Puck.position;
                     if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, Career != null ? 0.5f : GameCamera.ControlledPull); // (a career is about him)
+                    var fought = _curr.Fight >= FightStage.Squaring;
+                    _broadcast.Near = fought ? 1 : 0;
+                    if (fought) focus = (_view.Player(_curr.FightA.Man).position + _view.Player(_curr.FightB.Man).position) / 2;
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);

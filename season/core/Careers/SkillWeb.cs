@@ -62,7 +62,7 @@ namespace HockeyGM.Season
             ["A faster stroke"] = ("quick-hands", "Your blade moves 5% faster."),
             ["A tighter spread"] = ("tight-spread", "Your shots go 4% closer to where you aimed."),
             ["A harder shot"] = ("hard-shot", "1.2% more speed on every shot."),
-            ["Harder to move"] = ("solid", "It takes 3% more to knock you off the puck."),
+            ["Harder to move"] = ("solid", "It takes 3% more to knock you off the puck, or off your feet in a fight."),
             ["Nerve +"] = ("nerve", "A man on you hurries your shot 6% less."),
             ["Linemates' energy"] = ("linemates", "A shift takes 3% less out of whoever is on the ice with you."),
             ["A longer poke"] = ("long-poke", "3 cm more reach."),

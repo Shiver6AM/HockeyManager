@@ -57,6 +57,10 @@ export interface MatchSetup {
   people?: People;
   home: TeamSetup;
   away: TeamSetup;
+  /**
+   * Men with something to settle from another night. Left out when nobody has.
+   */
+  badBlood?: BadBlood[];
   start?: GameStart;
 }
 export interface Rules {
@@ -533,6 +537,13 @@ export interface GoalieDesign {
      */
     layers?: DesignLayer[];
   };
+}
+/**
+ * One man has it in for another: at the first whistle with both of them on the ice, he goes over and asks him to fight.
+ */
+export interface BadBlood {
+  by: string;
+  on: string;
 }
 /**
  * Take the game up from here. Without it, it starts with the opening faceoff.

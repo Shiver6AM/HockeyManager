@@ -30,7 +30,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>When the linesmen step in, and how long that takes.</summary>
         public const int FightLimit = 20 * CoreInfo.TickRate, BreakTicks = 150;
         /// <summary>How far apart they stand: a hold on each other, and not.</summary>
-        public const double Close = 0.78, Apart = 1.0;
+        public const double Close = 0.92, Apart = 1.1;
 
         /// <summary>An overhand and an uppercut: ticks back, through and home, and what one does to a man's balance.</summary>
         public static (double Back, double Through, double Home, double Hurts, double Costs) Swing(ActionKind punch) =>
@@ -73,6 +73,7 @@ namespace HockeyGM.Match.Sim
         {
             Spend(); // (calling for the puck isn't asking)
             var g = Fight;
+            if (g.GrudgeBy < 0 && OldScore()) return;
             if (g.GrudgeBy < 0 || Stoppage == StoppageReason.InNet || InShootout) return;
             var him = _players[g.GrudgeBy];
             if (Tick - g.GrudgeTick > GrudgeTicks || Setup.Rules.Sliders.Fights <= 0)
@@ -106,6 +107,28 @@ namespace HockeyGM.Match.Sim
             g.Forget();
             g.Begin(man.Index, him.Index, cause, over, false);
             if (sure) (g.A.Says, g.B.Says) = (FightAnswer.Yes, FightAnswer.Yes);
+        }
+
+        /// <summary>Two men who have something to settle from the last time are both out there: he goes over and says so. Once a night.</summary>
+        private bool OldScore()
+        {
+            if (Setup.BadBlood == null || Stoppage == StoppageReason.InNet || InShootout || Setup.Rules.Sliders.Fights <= 0) return false;
+            for (var i = 0; i < Setup.BadBlood.Count && i < 31; i++)
+            {
+                if ((Fight.Raised & 1 << i) != 0) continue;
+                PlayerState? by = null, on = null;
+                foreach (var p in _players)
+                {
+                    if (!p.OnIce || p.IsGoalie || p.DownTicks > 0 || p.Fights > 0) continue;
+                    if (p.Id == Setup.BadBlood[i].By) by = p;
+                    else if (p.Id == Setup.BadBlood[i].On) on = p;
+                }
+                if (by == null || on == null || by.Side == on.Side || Person(by)) continue;
+                Fight.Raised |= 1 << i;
+                Fight.Begin(by.Index, on.Index, FightCause.LastTime, -1, false);
+                return true;
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------ asking
@@ -324,9 +347,17 @@ namespace HockeyGM.Match.Sim
             Stand(a, middle - u * (gap / 2), u);
             Stand(b, middle + u * (gap / 2), -u);
 
+            Catches(ref g.A, a);
+            Catches(ref g.B, b);
             if (g.A.Balance <= 0 || g.B.Balance <= 0) Finish(g.A.Balance <= g.B.Balance ? b : a, FightEnd.Down, u);
             else if (g.Ticks >= FightLimit) Finish(Better(a, b), FightEnd.Linesmen, u);
             else if (g.A.Wind < 0.07 && g.B.Wind < 0.07 && g.A.Punch == ActionKind.None && g.B.Punch == ActionKind.None) Finish(Better(a, b), FightEnd.Spent, u);
+        }
+
+        /// <summary>Bounce Up: the first time he'd go down, he doesn't.</summary>
+        private static void Catches(ref Fighter f, PlayerState p)
+        {
+            if (f.Balance <= 0 && !f.Caught && p.Can(Skill.BounceUp)) (f.Balance, f.Caught) = (0.22, true);
         }
 
         private static void Stand(PlayerState p, Vec2 at, Vec2 look)
@@ -366,10 +397,12 @@ namespace HockeyGM.Match.Sim
         /// <summary>What the other man's pulling does to him: nothing much if he's going against it, plenty with an arm back.</summary>
         private static void Pull(ref Fighter f, PlayerState p, in Fighter by, PlayerState other)
         {
-            var hard = Math.Abs(by.Push) * by.Grip * Fights.Strength(other);
-            var braced = Math.Max(0, f.Push * Math.Sign(by.Push)) * Fights.Strength(p);
+            // (Half of this is balance and timing: a strong man has less of an edge pulling than hitting.)
+            static double Pulls(PlayerState q) => 0.45 + 0.55 * Fights.Strength(q);
+            var hard = Math.Abs(by.Push) * by.Grip * Pulls(other);
+            var braced = Math.Max(0, f.Push * Math.Sign(by.Push)) * Pulls(p);
             var over = Math.Max(0, hard - 1.1 * braced - 0.15);
-            f.Balance -= over * CoreInfo.Dt * 0.17 * (f.Punch != ActionKind.None ? 2 : 1) * (1 - 0.35 * f.Tuck);
+            f.Balance -= over * CoreInfo.Dt * 0.17 * (f.Punch != ActionKind.None ? 2 : 1) * (1 - 0.35 * f.Tuck) / (1 + SolidEach * p.Level(Skill.Solid));
             // A man dragging hard on somebody loses his own hold of him a little.
             if (by.Push < -0.5 && f.Push > 0.2) f.Grip = Math.Max(0, f.Grip - 0.02);
         }
@@ -400,7 +433,7 @@ namespace HockeyGM.Match.Sim
                 return;
             }
             var luck = FightRng("punch", p.Index).Range(0.65, 1.35);
-            var hurts = s.Hurts * luck * (1 + 0.55 * (Fights.Strength(p) - Fights.Strength(other)) + 0.6 * (Fights.Arms(p) - Fights.Arms(other))) * (0.5 + 0.5 * f.Wind);
+            var hurts = s.Hurts * luck * (1 + 0.42 * (Fights.Strength(p) - Fights.Strength(other)) + 0.6 * (Fights.Arms(p) - Fights.Arms(other))) * (0.5 + 0.5 * f.Wind);
             if (f.Punch == ActionKind.Overhand) hurts *= 1 - 0.82 * him.Tuck;
             else hurts *= him.Tuck > 0.5 ? 1.35 : 0.9;
             if (him.Punch != ActionKind.None && him.At < 1) hurts *= 1.35; // wide open
@@ -424,6 +457,7 @@ namespace HockeyGM.Match.Sim
             g.A.Punch = g.B.Punch = ActionKind.None;
             g.A.At = g.B.At = 0;
             var lost = won == null ? null : _players[g.Other(won.Index)];
+            if (won != null && lost != null) Shaken(won, lost);
             if (end == FightEnd.Down && lost != null)
             {
                 // Down he goes, the way he was sent.
@@ -498,7 +532,7 @@ namespace HockeyGM.Match.Sim
             {
                 if (!p.OnIce || Fight.Has(p.Index)) continue;
                 var way = p.Position - middle;
-                var in_ = 3.2 - way.Length;
+                var in_ = 5.0 - way.Length;
                 if (in_ <= 0) continue;
                 var out_ = way.Length < 0.1 ? new Vec2(1, 0) : way.Normalized();
                 p.Position = RinkGeometry.ClampInside(p.Position + out_ * Math.Min(in_, 2.2 * CoreInfo.Dt), p.Radius);

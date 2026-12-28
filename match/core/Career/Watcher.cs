@@ -246,6 +246,7 @@ namespace HockeyGM.Match.Career
             _shotLive = live;
             if (p.Attempts > _attempts) Add("tries", p.Attempts - _attempts);
             _attempts = p.Attempts;
+            Refusals(m);
             for (; _events < m.Events.Count; _events++)
             {
                 var e = m.Events[_events];
@@ -261,6 +262,23 @@ namespace HockeyGM.Match.Career
                     }
                 }
                 if (e.Type == "hit" && e.Other == p.Id) Add("taken");
+                if (e.Type == "fight" && (e.Player == p.Id || e.Other == p.Id))
+                {
+                    Add("fights");
+                    var by = m.Team(p.Side).Score - m.Opponent(p.Side).Score;
+                    if (m.Fight.Jumped && m.Fight.A.Man == _him)
+                    {
+                        Add("jumped");
+                        Saw(m, "jumped");
+                    }
+                    else if (by < 0) Saw(m, "fight-behind");
+                    else if (by > 0 && by < 3 && m.Period >= m.Setup.Rules.Periods) Saw(m, "fight-ahead");
+                }
+                if (e.Type == "fight-over" && e.Side != null)
+                {
+                    if (e.Player == p.Id) Add("fights-won");
+                    else if (e.Other == p.Id) Add("fights-lost");
+                }
                 if (e.Player == p.Id && e.Type == "penalty")
                 {
                     Add("penalties");
@@ -268,6 +286,17 @@ namespace HockeyGM.Match.Career
                 }
                 if (e.Type == "goal" && _star >= 0 && e.Player == m.Players[_star].Id) Add(p.OnIce ? "star-goals-on" : "star-goals-off");
             }
+        }
+
+        private int _refusedAt = -100000;
+
+        /// <summary>Somebody wanted a word about something he did, and he wouldn't.</summary>
+        private void Refusals(Sim.Match m)
+        {
+            var f = m.Fight;
+            if (f.RefusedTick == _refusedAt) return;
+            _refusedAt = f.RefusedTick;
+            if (f.RefusedBy == _him && f.Cause != FightCause.Asked) Add("turned-down");
         }
 
         /// <summary>They carry it over our line: is he back?</summary>

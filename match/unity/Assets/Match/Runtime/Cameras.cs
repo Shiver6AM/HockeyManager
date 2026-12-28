@@ -65,6 +65,9 @@ namespace HockeyGM.Game
             _ => (90, 90),
         };
 
+        /// <summary>0 to 1: in close on what it's following (a fight), and how far in it has got.</summary>
+        public float Near;
+        private float _near;
         private float _x;
         private float _fov = 45f;
         private Vector3 _look;
@@ -105,8 +108,10 @@ namespace HockeyGM.Game
             Settle(dt);
             var k = 1 - Mathf.Exp(-(View == GameView.Broadcast ? Follow : Follow * 1.8f) * dt);
             _x = Mathf.Lerp(_x, Mathf.Clamp(puck.x * 0.85f, -24f, 24f), k);
-            _look = Vector3.Lerp(_look, Focus(puck), k);
-            _fov = Mathf.Lerp(_fov, Mathf.Clamp(MinFov + spread * 1.1f, MinFov, MaxFov), k * 0.5f);
+            _near = Mathf.MoveTowards(_near, Near, dt / 1.1f);
+            var close = Mathf.SmoothStep(0, 1, _near);
+            _look = Vector3.Lerp(_look, Vector3.Lerp(Focus(puck), new Vector3(puck.x, 0.6f, puck.z), close), k);
+            _fov = Mathf.Lerp(_fov, Mathf.Lerp(Mathf.Clamp(MinFov + spread * 1.1f, MinFov, MaxFov), 11, close), k * 0.5f);
             Place(GetComponent<Camera>());
         }
 
@@ -131,8 +136,9 @@ namespace HockeyGM.Game
                 if (cam != null) cam.fieldOfView = _fov;
                 return;
             }
-            var turn = Quaternion.Euler(Tilt(View), _attack > 0 ? 90 : -90, 0);
-            var away = OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
+            var into = Mathf.SmoothStep(0, 1, _near);
+            var turn = Quaternion.Euler(Mathf.Lerp(Tilt(View), Mathf.Min(Tilt(View), 24), into), _attack > 0 ? 90 : -90, 0);
+            var away = OverheadLength * Mathf.Lerp(Zoom, 0.24f, into) / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
             transform.SetPositionAndRotation(_look + _jolt - turn * Vector3.forward * away, turn);
             if (cam != null) cam.fieldOfView = OverheadFov;
         }

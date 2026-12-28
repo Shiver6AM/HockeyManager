@@ -113,6 +113,28 @@
 .toast.up { opacity: 1; }
 .toast-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 30px; color: #0a1a3a; }
 
+/* ---------------------------------------------------------------- a fight */
+
+.fight {
+    position: absolute; left: 50%; bottom: 28px; width: 760px; margin-left: -380px; padding: 12px 20px 14px 20px;
+    background-color: rgba(6, 14, 32, 0.92); align-items: center; opacity: 0; transition-property: opacity; transition-duration: 0.12s;
+}
+.fight.up { opacity: 1; }
+.fight-men { flex-direction: row; width: 720px; justify-content: space-between; }
+.fight-man { width: 346px; border-top-width: 4px; padding: 6px 0 0 0; }
+.fight-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; color: #cbd6e8; margin: 0; padding: 0; }
+.fight-name.you { color: #ffffff; }
+.fight-row { flex-direction: row; align-items: center; height: 26px; }
+.fight-what { font-size: 20px; color: #cbd6e8; width: 84px; margin: 0; padding: 0; }
+.fight-bar { height: 12px; flex-grow: 1; background-color: rgba(183, 196, 218, 0.18); }
+.fight-fill { height: 100%; background-color: #7be3a0; }
+.fight-fill.low { background-color: #ffc24d; }
+.fight-fill.bad { background-color: #ff6b5e; }
+.fight-doing { font-size: 20px; color: #ffc24d; height: 26px; margin: 0; padding: 0; }
+.fight-keys { flex-direction: row; align-items: center; margin-top: 8px; }
+.fight-time { width: 420px; height: 6px; margin-top: 10px; background-color: rgba(183, 196, 218, 0.18); }
+.fight-time .fight-fill { background-color: #f3f7fc; }
+
 /* ---------------------------------------------------------------- your faceoff */
 
 .draw {

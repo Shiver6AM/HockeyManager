@@ -171,6 +171,7 @@ namespace HockeyGM.Match.Sim
             Refused = o.Refused;
             RefusedBy = o.RefusedBy;
             RefusedTick = o.RefusedTick;
+            Raised = o.Raised;
         }
     }
 

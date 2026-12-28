@@ -165,6 +165,7 @@ namespace HockeyGM.Game
         /// <summary>Give him this face, with the hair that shows under his helmet or mask.</summary>
         public void Face(Look look, People.Hat? hat = null)
         {
+            _skin = People.Of(Look.Skins[Mathf.Clamp(look.Skin, 0, Look.Skins.Length - 1)].Hex);
             Levels(Head.Wear(look, hat ?? (Goalie ? People.Hat.Mask : People.Hat.Helmet), Detail));
         }
 
@@ -186,6 +187,144 @@ namespace HockeyGM.Game
             far.AddRange(_farBody);
             _group.SetLODs(new[] { new LOD(FaceToFace, near.ToArray()), new LOD(CloseUp, middle.ToArray()), new LOD(0, far.ToArray()) });
         }
+
+        private static readonly Dictionary<Mesh, Mesh> Gloveless = new Dictionary<Mesh, Mesh>();
+        private static readonly Dictionary<(Mesh, int), (Mesh Mesh, int[] Pieces)> Loose = new Dictionary<(Mesh, int), (Mesh, int[])>();
+        private readonly List<(SkinnedMeshRenderer On, Mesh Was)> _gloved = new List<(SkinnedMeshRenderer, Mesh)>();
+        private GameObject[]? _bareHands;
+        private Color _skin = People.Of(Look.Skins[0].Hex);
+
+        /// <summary>Whether what moves with a bone is a glove's.</summary>
+        private bool Hand(Transform bone, int k = -1)
+        {
+            var name = bone.name.Replace(".", "").Replace("_", "");
+            return name is "HandL" or "CuffL" && k != 1 || name is "HandR" or "CuffR" && k != 0;
+        }
+
+        /// <summary>His gloves on, with his stick in them; or off, his bare hands and no stick.</summary>
+        public void Gloves(bool on)
+        {
+            if (on == (_gloved.Count == 0) || Goalie) return;
+            Stick.gameObject.SetActive(on);
+            if (on)
+            {
+                foreach (var (r, was) in _gloved) r.sharedMesh = was;
+                _gloved.Clear();
+                foreach (var h in _bareHands!) h.SetActive(false);
+                return;
+            }
+            foreach (var r in Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var with = r.sharedMesh;
+                if (r != Skin && !r.name.EndsWith("Far")) continue;
+                if (!Gloveless.TryGetValue(with, out var bare) || bare == null)
+                {
+                    bare = UnityEngine.Object.Instantiate(with);
+                    bare.name = with.name + " without gloves";
+                    var (weights, bones) = (bare.boneWeights, r.bones);
+                    var hand = Array.ConvertAll(bones, b => Hand(b));
+                    for (var k = 0; k < bare.subMeshCount; k++)
+                    {
+                        var t = bare.GetTriangles(k);
+                        var keep = new List<int>(t.Length);
+                        for (var q = 0; q < t.Length; q += 3)
+                            if (!hand[weights[t[q]].boneIndex0]) keep.AddRange(new[] { t[q], t[q + 1], t[q + 2] });
+                        if (keep.Count < t.Length) bare.SetTriangles(keep, k);
+                    }
+                    Gloveless[with] = bare;
+                }
+                _gloved.Add((r, with));
+                r.sharedMesh = bare;
+            }
+            if (_bareHands == null)
+            {
+                // Made where the model's own hands are at rest, and hung on them there.
+                var both = Spawn("Fists", Root);
+                OwnMaterials(both);
+                _bareHands = new GameObject[2];
+                for (var k = 0; k < 2; k++)
+                {
+                    var bone = k == 0 ? Bone.HandL : Bone.HandR;
+                    foreach (var t in both.GetComponentsInChildren<MeshRenderer>())
+                    {
+                        if (!t.name.EndsWith(k == 0 ? "L" : "R")) continue;
+                        var off = Root.InverseTransformPoint(t.transform.position) - Rest(bone);
+                        var turn = Quaternion.Inverse(Root.rotation) * t.transform.rotation;
+                        t.transform.SetParent(this[bone], true);
+                        t.transform.rotation = Root.rotation * Quaternion.Inverse(Root.rotation) * Facing(bone) * turn;
+                        t.transform.position = this[bone].position + Facing(bone) * Vector3.Scale(off, Root.lossyScale);
+                        _bareHands[k] = t.gameObject;
+                    }
+                }
+                Gone(both);
+            }
+            Gear.Colour(Piece("Skin")!, _skin);
+            foreach (var h in _bareHands) h.SetActive(true);
+        }
+
+        private static void Gone(UnityEngine.Object o)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(o);
+            else UnityEngine.Object.DestroyImmediate(o);
+        }
+
+        /// <summary>One of his gloves by itself, in his colours, where his hand is: to throw down.</summary>
+        public Transform? Glove(int k)
+        {
+            if (Skin == null) return null;
+            var with = _gloved.Find(g => g.On == Skin).Was;
+            if (with == null) with = Skin.sharedMesh;
+            var bone = k == 0 ? Bone.HandL : Bone.HandR;
+            if (!Loose.TryGetValue((with, k), out var made) || made.Mesh == null)
+            {
+                var (weights, bones) = (with.boneWeights, Skin.bones);
+                var mine = Array.ConvertAll(bones, b => Hand(b, k));
+                var at = Array.IndexOf(bones, this[bone]);
+                var home = with.bindposes[at];
+                var (points, normals, uvs) = (with.vertices, with.normals, with.uv);
+                var mesh = new Mesh { name = "Glove" };
+                var (into, v, n, uv, parts, pieces) = (new Dictionary<int, int>(), new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<List<int>>(), new List<int>());
+                for (var s = 0; s < with.subMeshCount; s++)
+                {
+                    var t = with.GetTriangles(s);
+                    var part = new List<int>();
+                    for (var q = 0; q < t.Length; q += 3)
+                    {
+                        if (!mine[weights[t[q]].boneIndex0]) continue;
+                        for (var c = 0; c < 3; c++)
+                        {
+                            if (!into.TryGetValue(t[q + c], out var to))
+                            {
+                                into[t[q + c]] = to = v.Count;
+                                v.Add(home.MultiplyPoint3x4(points[t[q + c]]));
+                                n.Add(home.MultiplyVector(normals[t[q + c]]).normalized);
+                                uv.Add(uvs[t[q + c]]);
+                            }
+                            part.Add(to);
+                        }
+                    }
+                    if (part.Count == 0) continue;
+                    parts.Add(part);
+                    pieces.Add(s);
+                }
+                mesh.SetVertices(v);
+                mesh.SetNormals(n);
+                mesh.SetUVs(0, uv);
+                mesh.subMeshCount = parts.Count;
+                for (var s = 0; s < parts.Count; s++) mesh.SetTriangles(parts[s], s);
+                mesh.RecalculateTangents();
+                Loose[(with, k)] = made = (mesh, pieces.ToArray());
+            }
+            var go = new GameObject("Dropped glove");
+            go.transform.SetParent(this[bone], false);
+            go.AddComponent<MeshFilter>().sharedMesh = made.Mesh;
+            var mats = Skin.sharedMaterials;
+            go.AddComponent<MeshRenderer>().sharedMaterials = Array.ConvertAll(made.Pieces, s => mats[s]);
+            return go.transform;
+        }
+
+        /// <summary>The way a limb's own piece runs, in its bone's frame at rest.</summary>
+        public Vector3 Along(Bone b) => _along[(int)b];
 
         private static readonly Dictionary<Mesh, Mesh> Hatless = new Dictionary<Mesh, Mesh>();
         private Mesh? _hatted;

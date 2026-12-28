@@ -95,6 +95,19 @@ namespace HockeyGM.Match.View
             },
         };
 
+        /// <summary>With his gloves off, whichever layout he likes: hold on, chin down, and the two punches.</summary>
+        private static readonly (PadKeys Key, PadActs With, PadActs Without)[] Fists =
+        {
+            (PadKeys.LT, PadActs.Check, PadActs.Check),
+            (PadKeys.LB, PadActs.Check, PadActs.Check),
+            (PadKeys.RT, PadActs.Protect, PadActs.Protect),
+            (PadKeys.RB, PadActs.Protect, PadActs.Protect),
+            (PadKeys.A, PadActs.Shoot, PadActs.Shoot),
+            (PadKeys.X, PadActs.Shoot, PadActs.Shoot),
+            (PadKeys.B, PadActs.Saucer, PadActs.Saucer),
+            (PadKeys.Y, PadActs.Call, PadActs.Call),
+        };
+
         public PadScheme Scheme = PadScheme.SkillStick;
 
         /// <summary>Flicking the right stick without the puck throws a hit, rather than a poke.</summary>
@@ -114,15 +127,15 @@ namespace HockeyGM.Match.View
 
         /// <summary>
         /// What's being asked for now. <paramref name="pressed"/> is what was pressed since the last look, of those.
-        /// <paramref name="puck"/>: he has the puck, or is about to draw for it.
+        /// <paramref name="puck"/>: he has the puck, or is about to draw for it. <paramref name="fight"/>: his gloves are off.
         /// </summary>
-        public PadActs Read(PadKeys keys, bool puck, out PadActs pressed)
+        public PadActs Read(PadKeys keys, bool puck, out PadActs pressed, bool fight = false)
         {
             _spent &= keys;
             keys &= ~_spent;
             var now = PadActs.None;
             pressed = PadActs.None;
-            foreach (var (key, with, without) in Schemes[(int)Scheme])
+            foreach (var (key, with, without) in fight ? Fists : Schemes[(int)Scheme])
             {
                 if ((keys & key) == 0)
                 {

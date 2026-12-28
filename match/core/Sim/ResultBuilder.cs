@@ -87,8 +87,35 @@ namespace HockeyGM.Match.Sim
                 Overtime = overtime,
                 Shootout = shootout,
                 Box = box,
-                Events = m.Events.ToList(),
+                Events = Told(m),
             };
+        }
+
+        /// <summary>
+        /// What happened, as a league keeps it. How a fight came out goes with the fight: leagues made before 0.45 know of no event for it,
+        /// and turn down a result with something in it that they don't know.
+        /// </summary>
+        internal static List<PlayEvent> Told(Match m)
+        {
+            var all = new List<PlayEvent>();
+            foreach (var e in m.Events)
+            {
+                var at = e.Type == "fight-over" ? all.FindLastIndex(x => x.Type == "fight") : -1;
+                if (at < 0)
+                {
+                    if (e.Type != "fight-over") all.Add(e);
+                    continue;
+                }
+                var name = m.Players.FirstOrDefault(p => p.Id == e.Player)?.Setup.LastName ?? "";
+                var how = e.Side == null ? "even" : e.Text?.StartsWith("Wins", StringComparison.Ordinal) == true ? $"{name} puts him down" : $"{name} gets the better of it";
+                var f = all[at];
+                all[at] = new PlayEvent
+                {
+                    T = f.T, Period = f.Period, Clock = f.Clock, Type = f.Type, Side = f.Side, Player = f.Player, Other = f.Other, X = f.X, Y = f.Y, Text = $"{f.Text}; {how}",
+                    HomeScore = f.HomeScore, AwayScore = f.AwayScore, HomeShots = f.HomeShots, AwayShots = f.AwayShots, Box = f.Box, Pulled = f.Pulled,
+                };
+            }
+            return all;
         }
 
         private static TeamGameLine TeamLine(Match m, TeamState t) => new TeamGameLine

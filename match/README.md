@@ -61,6 +61,23 @@ npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: np
 A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
 `check-match` 15/15, so it's the reference the match core's results are held to.
 
+## Fights (stage 15.28, core 0.45.0)
+
+The plan is [docs/fighting-plan.md](../docs/fighting-plan.md). About one in five games has one.
+
+- **Why** (`Sim/Fights.cs`, `Match.Fight.cs`): a hard hit, one from behind, on a star or on the goalie can be held against a man. At the next
+  whistle somebody who's the sort comes over and asks. So can a person: hold *call for the puck* at a whistle or before a draw. Anybody can say no, and
+  nobody is asked twice. Going after a man who said no is 2 for instigating and a misconduct. The league's Fighting slider scales it, and 0 means never.
+  `badBlood` in a setup is something to settle from another night.
+- **The fight**: each man has his balance and his wind. Hold on to his sweater (LT), overhand (stick up, or A), uppercut (stick down, or B), chin down
+  (RT), and the left stick pulls and pushes. An overhand is stopped by a tucked chin and an uppercut isn't; leaning away makes one miss a man nobody has hold of.
+  No balance and he's down. `AI/Brawler.cs` plays the rest.
+- **What it costs**: five each, tired men, a sore hand now and then, and a small lift for the benches.
+- **The look**: `SkaterFists.cs` (guard, holds, punches that get there as the match says they land), `Dropped.cs` (gloves and sticks on the ice), `Linesman.cs`
+  (both of them stand by and step in), bare hands from `art/build_fists.py`, `Ui/FightHud.cs`, and a closer camera.
+- **Results**: how it came out is in the text of the `fight` event, since a website from before this turns down events it doesn't know.
+- `match-harness brawls` counts them; `core.tests/FightTests.cs` and `Tests/EditMode/FightViewTests.cs`.
+
 ## Unity (stage 4)
 
 `match/core` is a local package (`package.json`, `HockeyGM.Match.asmdef`) that the Unity project
