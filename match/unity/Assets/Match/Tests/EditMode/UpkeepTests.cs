@@ -84,7 +84,10 @@ namespace HockeyGM.Game.Tests
         {
             const string page = Release.Home + "releases/tag/v0.31.0";
             Assert.That(Release.Read($"{{\"tag_name\":\"v0.31.0\",\"html_url\":\"{page}\",\"draft\":false}}").Page, Is.EqualTo(page));
-            Assert.That(Release.Remembered(Release.Of("v0.31.0", page).ToString()).Version, Is.EqualTo("0.31.0"));
+            Assert.That(Release.Of("v0.31.0", page).File("a.b"), Is.EqualTo(Release.Home + "releases/download/v0.31.0/a.b"));
+            var whole = Release.Read($"{{\"tag_name\":\"v0.31.0\",\"html_url\":\"{page}\",\"body\":\"New\\r\\nthings\",\"prerelease\":true,\"assets\":[{{\"name\":\"HockeyGM.files\"}},{{\"name\":\"HockeyGM.pack\"}}]}}", true);
+            Assert.That((whole.Version, whole.Notes, whole.Whole), Is.EqualTo(("0.31.0", "New\nthings", true)));
+            Assert.That(Release.Read($"{{\"tag_name\":\"v0.31.0\",\"html_url\":\"{page}\",\"assets\":[{{\"name\":\"HockeyGM.files\"}}]}}").Whole, Is.False);
             foreach (var bad in new[] { "https://evil.example/", "http://github.com/Shiver6AM/HockeyManager/", "https://github.com/Shiver6AM/HockeyManager/../../evil/", "file:///c:/x.exe", "" })
                 Assert.That(Release.Of("v0.31.0", bad), Is.Null, bad);
             foreach (var bad in new[] { "", "[]", "not json", "{}", "{\"tag_name\":5,\"html_url\":{}}", $"{{\"tag_name\":\"nightly\",\"html_url\":\"{page}\"}}", $"{{\"tag_name\":\"v9.0.0\",\"html_url\":\"{page}\",\"prerelease\":true}}" })
@@ -108,6 +111,14 @@ namespace HockeyGM.Game.Tests
                 ui.Screens.Update(0.1f);
                 var expected = Prefs.Updates ? 1 : 0; // (whoever runs this may have turned it off)
                 Assert.That(ui.Root.Query<Button>(className: "menu-update").ToList().Count, Is.EqualTo(expected));
+                UpdateCheck.Newer = Release.Read($"{{\"tag_name\":\"v99.0.0\",\"html_url\":\"{Release.Home}releases/tag/v99.0.0\",\"body\":\"Fights\",\"assets\":[{{\"name\":\"HockeyGM.files\"}},{{\"name\":\"HockeyGM.pack\"}}]}}");
+                if (Prefs.Updates)
+                {
+                    ui.Screens.Go(Screens.Page.Update);
+                    ui.Screens.Update(0.1f);
+                    Assert.That(ui.Root.Query<Label>().ToList().Select(l => l.text), Does.Contain("VERSION 99.0.0").And.Contain("Fights"));
+                    Assert.That(ui.Root.Q<Button>("Cancel"), Is.Not.Null);
+                }
                 ui.Screens.Go(Screens.Page.Settings);
                 Assert.That(ui.Root.Query<Label>(className: "setting-label").ToList().Select(l => l.text), Does.Contain("Look for new versions").And.Contain("Crash reports"));
                 Assert.That(ui.Root.Q<Button>("Open the folder"), Is.Not.Null);

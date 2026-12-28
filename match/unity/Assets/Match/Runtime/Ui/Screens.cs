@@ -45,6 +45,7 @@ namespace HockeyGM.Game
             Box,
             Intermission,
             Final,
+            Update,
         }
 
         private readonly MatchApp _app;
@@ -58,6 +59,9 @@ namespace HockeyGM.Game
         private Label? _sending;
         /// <summary>The main menu's line about a newer version, if there is one.</summary>
         private Button? _update;
+        /// <summary>The newer version being put in, and where the page says how that's going.</summary>
+        private Updater? _updater;
+        private Action? _updating;
         private Studio? _studio;
         /// <summary>The team of a league it's opened for.</summary>
         private Teams? _designing;
@@ -289,6 +293,7 @@ namespace HockeyGM.Game
             if (Open == Page.Career) Career?.Update(dt);
             Prompts();
             Newer();
+            _updating?.Invoke();
             if (_sending != null)
             {
                 var (words, trouble) = _app.League?.Solo == true ? Booked : (_account.Note, _account.Trouble);
@@ -501,6 +506,9 @@ namespace HockeyGM.Game
             Crashes.Where = _app.Current == MatchApp.Mode.Menu || _app.Match is not { } m ? page.ToString() : $"{page}, {_app.Current}, {m.Setup.Away.Abbr} at {m.Setup.Home.Abbr}";
             _sending = null;
             _update = null;
+            _updating = null;
+            _updater?.Stop(); // (backed out of it)
+            _updater = null;
             _leagues = null;
             _careerList = null;
             _online = null;
@@ -542,6 +550,7 @@ namespace HockeyGM.Game
                 case Page.Box: BoxPage(); break;
                 case Page.Intermission: PeriodOver(); break;
                 case Page.Final: GameOver(); break;
+                case Page.Update: UpdatePage(); break;
             }
             // So the keyboard and a pad can work it at once.
             var waits = Device.Pad && page is Page.Intermission or Page.Final;
@@ -583,14 +592,60 @@ namespace HockeyGM.Game
             else if (!Application.isEditor) p.Press("Quit", Application.Quit, "menu-button");
             if (_app.Status != "") p.Text(_app.Status, "menu-status");
             else if (_account.Waiting().Count > 0) p.Text("A league game's result is still to be sent. Open Friends' leagues to send it.", "menu-status");
+            UpdateCheck.AtMenu();
             Newer();
         }
 
-        /// <summary>Say at the foot of the main menu that there's a newer version, whenever the answer comes. Pressed, it opens the release's page.</summary>
+        /// <summary>Say beside the main menu that there's a newer version, whenever the answer comes. Pressed, it's put in; one the game can't put in itself is shown on GitHub.</summary>
         private void Newer()
         {
             if (_update != null || Open != Page.Main || UpdateCheck.Newer is not { } newer) return;
-            _update = _root.Q(className: "menu")?.Press($"Version {newer.Version} is out. See it on GitHub.", () => Application.OpenURL(newer.Page), "menu-update");
+            var itself = newer.Whole && (Updater.Can || Application.isEditor);
+            if (itself && UpdateCheck.AtOnce)
+            {
+                Go(Page.Update);
+                return;
+            }
+            _update = _root.Q(className: "menu")?.Press(itself ? $"Version {newer.Version} is out. Update now" : $"Version {newer.Version} is out. See it on GitHub.",
+                () =>
+                {
+                    if (itself) Go(Page.Update);
+                    else Application.OpenURL(newer.Page);
+                }, "menu-update");
+        }
+
+        /// <summary>The newer version going in, with what's new in it to read meanwhile. It has begun already.</summary>
+        private void UpdatePage()
+        {
+            var newer = UpdateCheck.Newer!;
+            var p = Panel($"VERSION {newer.Version}", "panel update");
+            var doing = p.Text("", "update-doing");
+            var bar = p.Box("bar tall");
+            var fill = bar.Box("bar-fill update-fill");
+            if (newer.Notes != "") p.Add(new ScrollView(ScrollViewMode.Vertical), "list update-notes").contentContainer.Text(newer.Notes, "update-note");
+            var foot = p.Box("foot");
+            var again = foot.Press("Try again", Start, "button main first");
+            var stop = foot.Press("Cancel", Back);
+            Start();
+            _updating = Show;
+            Show();
+
+            void Start()
+            {
+                _updater?.Stop();
+                _updater = Updater.Can ? Updater.Begin(_app.gameObject, newer) : null;
+            }
+
+            void Show()
+            {
+                if (_updater == null) return;
+                doing.text = _updater.Doing;
+                doing.EnableInClassList("trouble", _updater.Wrong);
+                bar.Show(!_updater.Wrong);
+                fill.style.width = Length.Percent(100 * _updater.Share);
+                again.Show(_updater.Wrong);
+                stop.SetEnabled(!_updater.Leaving);
+            }
         }
 
         // ------------------------------------------------------------------ a league

@@ -345,7 +345,11 @@ namespace HockeyGM.Game
             var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
                 Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null, Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "careers")) : null);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
-            else UpdateCheck.Begin(gameObject);
+            else
+            {
+                if (Updater.Tidy() is { Length: > 0 } words) Status = words;
+                UpdateCheck.Begin(gameObject);
+            }
         }
 
         // ------------------------------------------------------------------ files

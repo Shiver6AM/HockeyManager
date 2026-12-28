@@ -2,6 +2,8 @@
 using System;
 using System.Globalization;
 using Newtonsoft.Json;
+using System.Linq;
+using HockeyGM.Match.Upkeep;
 using Newtonsoft.Json.Linq;
 
 namespace HockeyGM.Game
@@ -13,24 +15,42 @@ namespace HockeyGM.Game
         public const string Home = "https://github.com/Shiver6AM/HockeyManager/";
 
         public readonly string Version, Page;
+        /// <summary>What's new in it, as its page says.</summary>
+        public string Notes { get; private set; } = "";
+        /// <summary>It has what the game needs to update itself (<see cref="File"/>).</summary>
+        public bool Whole { get; private set; }
+        private readonly string _tag;
+        private const int MostNotes = 4000;
 
-        private Release(string version, string page) => (Version, Page) = (version, page);
+        private Release(string tag, string page) => (_tag, Version, Page) = (tag, tag.TrimStart('v', 'V'), page);
+
+        /// <summary>Where a file of it is.</summary>
+        public string File(string name) => $"{Home}releases/download/{_tag}/{name}";
+
+        /// <summary>A tag that's a version's.</summary>
+        public static bool Named(string tag) => Numbers(tag) != null;
 
         /// <summary>A release by its tag ("v0.31.0") and its page's address, or null if either isn't what it should be.</summary>
         public static Release? Of(string? tag, string? page)
         {
             if (Numbers(tag) == null || !Uri.TryCreate(page, UriKind.Absolute, out var u)) return null;
             // (As the browser will read it, with any ".." worked out.)
-            return u.AbsoluteUri.StartsWith(Home, StringComparison.Ordinal) ? new Release(tag!.Trim().TrimStart('v', 'V'), u.AbsoluteUri) : null;
+            return u.AbsoluteUri.StartsWith(Home, StringComparison.Ordinal) ? new Release(tag!.Trim(), u.AbsoluteUri) : null;
         }
 
         /// <summary>GitHub's answer about the latest release, or null if it makes no sense or isn't out yet.</summary>
-        public static Release? Read(string json)
+        /// <param name="early">One that's only out to be tried will do.</param>
+        public static Release? Read(string json, bool early = false)
         {
             try
             {
                 var o = JObject.Parse(json);
-                return True(o["draft"]) || True(o["prerelease"]) ? null : Of(Words(o["tag_name"]), Words(o["html_url"]));
+                if (True(o["draft"]) || (True(o["prerelease"]) && !early) || Of(Words(o["tag_name"]), Words(o["html_url"])) is not { } r) return null;
+                var notes = (Words(o["body"]) ?? "").Replace("\r", "").Trim();
+                r.Notes = notes.Length > MostNotes ? notes.Substring(0, MostNotes) : notes;
+                var files = (o["assets"] as JArray)?.OfType<JObject>().Select(a => Words(a["name"])).ToList();
+                r.Whole = files != null && files.Contains(Manifest.ListName) && files.Contains(Manifest.PackName);
+                return r;
             }
             catch (JsonException)
             {
@@ -39,15 +59,6 @@ namespace HockeyGM.Game
 
             static bool True(JToken? t) => t?.Type == JTokenType.Boolean && (bool)t;
             static string? Words(JToken? t) => t?.Type == JTokenType.String ? (string?)t : null;
-        }
-
-        /// <summary>As it's remembered between runs, and back.</summary>
-        public override string ToString() => $"{Version} {Page}";
-
-        public static Release? Remembered(string kept)
-        {
-            var at = kept.IndexOf(' ');
-            return at < 0 ? null : Of(kept.Substring(0, at), kept.Substring(at + 1));
         }
 
         /// <summary>Newer than the version given: 0.10.0 is newer than 0.9.1, and 1.0 is the same as 1.0.0.</summary>

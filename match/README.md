@@ -402,13 +402,34 @@ games and no too-many-men, with 5.3 goals a game and 29 shots a team.
 
 **Newer versions and crash reports (S10).** Only the Windows build does either.
 
-- `UpdateCheck.cs` asks GitHub for the repo's latest release, at most once a day, and the main menu says so if its tag is newer than the
-  build. Pressing the line opens the release's page; nothing is downloaded. So a release's tag has to be the build's `CoreInfo.Version`
-  with a `v` before it (`v0.31.0`), and that number has to go up for every release, even one that only changes the interface.
-  Drafts and pre-releases don't count. It's turned off in the settings.
+- `UpdateCheck.cs` asks GitHub for the repo's latest release when the game starts, and on the main menu again if it's been half an hour. If its tag is
+  newer than the build, the menu has a button for it. So a release's tag has to be the build's `CoreInfo.Version` with a `v` before it (`v0.46.0`), and that
+  number has to go up for every release, even one that only changes the interface. Drafts and pre-releases don't count. It's turned off in the settings.
 - `CrashLog.cs` writes an error to `crashes` in the game's folder under `AppData\LocalLow` (the settings open it): the versions, Windows, the graphics
   card, the screen, the stack and the last 50 lines of the log. Nothing is sent. Each error once, ten a run, the newest 20 files kept, and tokens,
   sign-in codes, email addresses and the Windows user's name are taken out. If the whole program dies at once (a driver crash), only Unity's own `Player.log` has it.
+
+**The game updates itself (core 0.46.0).** One press, nothing else to install, and a typical update downloads about 20 MB instead of the whole 190.
+
+- `core/Upkeep`: a build is cut into pieces of about 64 KB where its contents say so (`Pieces`), so a change in the middle of a big file only changes the pieces
+  round it. A release has a list of its files and pieces (`HockeyGM.files`, `Manifest`) and all the pieces packed one after another (`HockeyGM.pack`). The game's own
+  folder has its version's list too.
+- `Patch` checks the pieces that are here, asks for the rest by byte range, and puts the whole new version together in `HockeyGM_Update` inside the game's folder,
+  with every piece and every file checked by its SHA-256. The running version isn't touched.
+- `Swap`: a program can't replace itself, so the new version is started from there, waits for the old one to close, and moves the changed files into its place. If one
+  won't move, they all go back. If the computer goes off in the middle, it's finished at the next start. Files that are on neither version's list (somebody's own) are left alone.
+- `Runtime/Updater.cs` does the downloading and starts things; `Screens.UpdatePage` shows how it's going.
+
+**Making a release:** raise `CoreInfo.Version`, build for Windows as usual, then
+
+```bash
+npm run match -- release <build folder> --out <dir>      # HockeyGM.zip, HockeyGM.files and HockeyGM.pack; takes the builder's Windows name out of the build
+gh release create v0.46.0 <dir>/HockeyGM.zip <dir>/HockeyGM.files <dir>/HockeyGM.pack --prerelease --target <commit> --title "..." --notes "..."
+HockeyGM.exe -update-to v0.46.0                          # from the version before: updates itself at once, though it isn't out for everybody yet
+gh release edit v0.46.0 --prerelease=false --latest      # out for everybody
+```
+
+What the page says is what the game shows while it updates. `npm run match -- between <list> <list>` says how much an update downloads.
 
 ## After the first playtest (0.12.1)
 
