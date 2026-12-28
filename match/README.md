@@ -61,6 +61,21 @@ npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: np
 A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
 `check-match` 15/15, so it's the reference the match core's results are held to.
 
+## The evening before a game (stage 15.29)
+
+About a minute, played by the game's own men before the puck drops; A (or space) goes on to the next part, B (or Enter) straight to the
+faceoff. *Pre-game show* in the settings: Full, Short (the lights, the walkout, the goalies) or Off (only the matchup card, as it was).
+Online games and practices have none.
+
+- **`Runtime/PreGame.cs`** is all of it, in parts: the building filling up, both teams' warm-up, the people in the seats, the lights going down, your team
+  in the tunnel (`StageFilm`'s `walk`), the home team skating out one by one, both lineups on the blue lines, the two goalies, and the lights coming up. It fills its own
+  `MatchFrame`s and never steps the match.
+- **`Runtime/LightShow.cs`** has the moving lamps and their beams, the crest thrown on the ice, the phones and the smoke (`Beam.shader`, `Phones.shader`). `ArenaView.House` is
+  how much of the building's own light is on, with `Lens.Lit`; both are put back however the show ends.
+- **`Runtime/Ui/PreGameHud.cs`** writes the names and numbers. A goalie's record, average, saves and shutouts come from `season` in his setup and a team's from
+  `record`, which leagues and careers fill in (`PlayedGames.cs`); without them he's shown by his ratings.
+- The music is `Sfx.Entrance`, made in `SoundBank.March` like everything else that's heard. `PreGameTests`.
+
 ## Fights (stage 15.28, core 0.45.0)
 
 The plan is [docs/fighting-plan.md](../docs/fighting-plan.md). About one in five games has one.

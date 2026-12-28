@@ -24,7 +24,7 @@ namespace HockeyGM.Match.Tests
                 var d = SoundBank.Make(s);
                 Assert.True(d.All(v => !float.IsNaN(v) && Math.Abs(v) <= 1), $"{s} is out of range");
                 Assert.True(d.Max(v => Math.Abs(v)) > 0.2, $"{s} can't be heard");
-                Assert.InRange(d.Length / (double)Synth.Rate, 0.3, 20);
+                Assert.InRange(d.Length / (double)Synth.Rate, 0.3, s == Sfx.Entrance ? 31 : 20);
                 Assert.True(Math.Abs(d.Average(v => (double)v)) < 0.02, $"{s} sits off centre");
                 if (SoundBank.Loops(s))
                 {

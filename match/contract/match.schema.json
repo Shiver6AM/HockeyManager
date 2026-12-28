@@ -144,6 +144,35 @@
         "away"
       ]
     },
+    "SeasonLine": {
+      "description": "A player's season so far, to be shown before a game: a skater's goals and assists, or what a goalie has done.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gp", "g", "a", "w", "l", "otl", "so", "sa", "ga", "toi"],
+      "properties": {
+        "gp": { "type": "number" },
+        "g": { "type": "number" },
+        "a": { "type": "number" },
+        "w": { "type": "number" },
+        "l": { "type": "number" },
+        "otl": { "type": "number" },
+        "so": { "type": "number", "description": "Shutouts." },
+        "sa": { "type": "number", "description": "Shots he has faced, and the goals on them." },
+        "ga": { "type": "number" },
+        "toi": { "type": "number", "description": "Seconds in goal." }
+      }
+    },
+    "TeamRecord": {
+      "description": "Won, lost, and lost in overtime or a shootout.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["w", "l", "otl"],
+      "properties": {
+        "w": { "type": "number" },
+        "l": { "type": "number" },
+        "otl": { "type": "number" }
+      }
+    },
     "BadBlood": {
       "description": "One man has it in for another: at the first whistle with both of them on the ice, he goes over and asks him to fight.",
       "type": "object",
@@ -462,6 +491,10 @@
         "players"
       ],
       "properties": {
+        "record": {
+          "$ref": "#/$defs/TeamRecord",
+          "description": "Its season so far. Left out when it isn't in one."
+        },
         "id": {
           "type": "string"
         },
@@ -683,6 +716,10 @@
         "hidden"
       ],
       "properties": {
+        "season": {
+          "$ref": "#/$defs/SeasonLine",
+          "description": "What he has done this season. Left out before his first game, and by whoever doesn't keep it."
+        },
         "id": {
           "type": "string"
         },

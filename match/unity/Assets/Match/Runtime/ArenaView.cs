@@ -45,7 +45,10 @@ namespace HockeyGM.Game
             new Color(0.75f, 0.75f, 0.78f), new Color(0.10f, 0.11f, 0.14f), new Color(0.30f, 0.34f, 0.42f), new Color(0.48f, 0.38f, 0.30f),
         };
         private Material? _ribbon, _banner, _crest;
+        private Material? _lampsLit;
         private float _time, _up;
+        private static readonly Color LampColour = new Color(1f, 0.98f, 0.94f);
+        private const float LampPower = 5;
 
         /// <summary>A farm team's building.</summary>
         public bool Small { get; private set; }
@@ -66,12 +69,31 @@ namespace HockeyGM.Game
             }
         }
 
+        /// <summary>Everybody's head, or nobody's.</summary>
+        public Vector3[] Heads() => GetComponentInChildren<Fans>(true) is { } f ? f.Heads : Array.Empty<Vector3>();
+
+        /// <summary>How much of the building's light is on, 0 to 1: the stands, and the lamps themselves.</summary>
+        public float House
+        {
+            get => _house;
+            set
+            {
+                if (Mathf.Approximately(_house, value)) return;
+                _house = value;
+                var on = LampPower * Mathf.InverseLerp(0.10f, 1, value);
+                _lampsLit?.SetColor("_BaseColor", new Color(LampColour.r * on + 0.02f, LampColour.g * on + 0.02f, LampColour.b * on + 0.02f, 1));
+                Shader.SetGlobalVector(Mood, new Vector4(_up, _time, 0, _house));
+            }
+        }
+
+        private float _house = 1;
+
         /// <summary>The home crowd on its feet: 0 sits, 1 jumps.</summary>
         public void Cheer(float cheer, float dt)
         {
             _time += dt;
             _up = Mathf.Lerp(_up, Mathf.InverseLerp(0.25f, 0.8f, cheer), 1 - Mathf.Exp(-6 * dt));
-            Shader.SetGlobalVector(Mood, new Vector4(_up, _time, 0, 1));
+            Shader.SetGlobalVector(Mood, new Vector4(_up, _time, 0, _house));
             _ribbon?.SetVector(Slide, new Vector4(1, 1, -_time * 0.12f, 0)); // round and round
         }
 
@@ -643,7 +665,7 @@ namespace HockeyGM.Game
                         lamps.Face(at - a - b, at + a - b, at + a + b, at - a + b, Vector3.down);
                         foreach (var (s, t) in new[] { (a, b), (-a, b), (b, a), (-b, a) }) cans.Face(at + s - t, at + s + t, at + s + t + Y * 0.3f, at + s - t + Y * 0.3f, s);
                     }
-            lamps.Spawn("Lamps", root, Mats.Glow(new Color(1f, 0.98f, 0.94f), 5f));
+            lamps.Spawn("Lamps", root, _lampsLit = Mats.Glow(LampColour, LampPower));
             cans.Spawn("Lamp housings", root, Mats.Flat(new Color(0.03f, 0.03f, 0.035f)));
 
             // Banners over the ends: the home team's colour with its crest.

@@ -56,6 +56,9 @@ namespace HockeyGM.Game
         /// <summary>Goals are shown again, and games begin with the matchup card.</summary>
         public static bool Broadcast { get => Get("broadcast", 1, 1) == 1; set => Set("broadcast", value ? 1 : 0); }
 
+        /// <summary>What's shown before the puck drops: one of <see cref="PreGame.Lengths"/>.</summary>
+        public static int Evening { get => ReadOnly ? 2 : Get("evening", 0, 2); set => Set("evening", value); }
+
         /// <summary>Your team wears its third jersey.</summary>
         public static bool Third { get => Get("third", 0, 1) == 1; set => Set("third", value ? 1 : 0); }
 

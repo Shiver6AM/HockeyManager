@@ -281,9 +281,10 @@ namespace HockeyGM.Season
                 }
             }
             w.Key("home");
-            TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
+            var table = Standings.Of(league);
+            TeamSetup(w, league, table, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
             w.Key("away");
-            TeamSetup(w, league, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away), start?.Away.Goalie);
+            TeamSetup(w, league, table, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away), start?.Away.Goalie);
             if (start != null)
             {
                 w.Key("start");
@@ -360,7 +361,7 @@ namespace HockeyGM.Season
         /// <summary>Everyone who dresses, skaters first.</summary>
         internal static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
-        private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
+        private static void TeamSetup(JsWriter w, League league, List<StandingsRow> table, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {
             var tactics = team.Tactics ?? Systems.DefaultTactics();
             var skaters = team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Select(id => league.Players[id]).ToList();
@@ -390,6 +391,17 @@ namespace HockeyGM.Season
             {
                 w.Key("design");
                 design.Write(w);
+            }
+            if (table.Find(x => x.TeamId == team.Id) is { Gp: > 0 } record)
+            {
+                w.Key("record");
+                w.BeginObject();
+                foreach (var (key, value) in new[] { ("w", record.W), ("l", record.L), ("otl", record.Otl) })
+                {
+                    w.Key(key);
+                    w.Value(value);
+                }
+                w.EndObject();
             }
             w.Key("tactics");
             w.BeginObject();
@@ -485,6 +497,24 @@ namespace HockeyGM.Season
                 p.Goalie.Write(w);
             }
             if (!string.IsNullOrEmpty(p.Look)) Text("look", p.Look!);
+            var played = league.SkaterStats.TryGet(p.Id, out var skated) ? skated : null;
+            var n = league.GoalieStats.TryGet(p.Id, out var kept) ? kept : null;
+            if ((played?.Gp ?? 0) + (n?.Gp ?? 0) > 0)
+            {
+                w.Key("season");
+                w.BeginObject();
+                Number("gp", p.Goalie != null ? n?.Gp ?? 0 : played?.Gp ?? 0);
+                Number("g", played?.G ?? 0);
+                Number("a", played?.A ?? 0);
+                Number("w", n?.W ?? 0);
+                Number("l", n?.L ?? 0);
+                Number("otl", n?.Otl ?? 0);
+                Number("so", n?.So ?? 0);
+                Number("sa", n?.Sa ?? 0);
+                Number("ga", n?.Ga ?? 0);
+                Number("toi", n?.Toi ?? 0);
+                w.EndObject();
+            }
             w.EndObject();
         }
 

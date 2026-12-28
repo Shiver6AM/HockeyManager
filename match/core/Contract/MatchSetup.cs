@@ -174,11 +174,38 @@ namespace HockeyGM.Match.Contract
         /// <summary>Its logo and uniforms, if it has made its own.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public TeamDesign? Design { get; set; }
+        /// <summary>Its season so far; null when it isn't in one.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TeamRecord? Record { get; set; }
         public Tactics Tactics { get; set; } = new Tactics();
         public LinesSetup Lines { get; set; } = new LinesSetup();
         public string StartingGoalie { get; set; } = "";
         public bool BackToBack { get; set; }
         public List<PlayerSetup> Players { get; set; } = new List<PlayerSetup>();
+    }
+
+    /// <summary>Won, lost, and lost in overtime or a shootout.</summary>
+    public sealed class TeamRecord
+    {
+        public double W { get; set; }
+        public double L { get; set; }
+        public double Otl { get; set; }
+    }
+
+    /// <summary>A player's season so far: a skater's goals and assists, or what a goalie has done.</summary>
+    public sealed class SeasonLine
+    {
+        public double Gp { get; set; }
+        public double G { get; set; }
+        public double A { get; set; }
+        public double W { get; set; }
+        public double L { get; set; }
+        public double Otl { get; set; }
+        /// <summary>Shutouts; shots faced and the goals on them; seconds in goal.</summary>
+        public double So { get; set; }
+        public double Sa { get; set; }
+        public double Ga { get; set; }
+        public double Toi { get; set; }
     }
 
     public sealed class Tactics
@@ -249,6 +276,9 @@ namespace HockeyGM.Match.Contract
         /// <summary>A pro career's skills (Sim.SkillSet.Names), with how much of each he has. An empty list still says he's the man somebody's career is about.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, double>? Skills { get; set; }
+        /// <summary>What he has done this season, to show before a game. Null before his first, and when nobody keeps it.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SeasonLine? Season { get; set; }
         /// <summary>Badges by id, tier 1-4.</summary>
         public Dictionary<string, int> Traits { get; set; } = new Dictionary<string, int>();
         public HiddenValues Hidden { get; set; } = new HiddenValues();

@@ -57,6 +57,7 @@ namespace HockeyGM.Game
         private float _bannerLeft, _toastLeft, _drawLeft;
         private readonly VisualElement _draw;
         public readonly FightHud Fight;
+        public readonly PreGameHud Evening;
         /// <summary>Online: what the game waits for.</summary>
         private readonly Label _waiting;
         private readonly Label _drawTitle, _drawNote;
@@ -129,6 +130,7 @@ namespace HockeyGM.Game
             _cardAway = _card.Box("card-side");
             _card.Text("at", "card-at");
             _cardHome = _card.Box("card-side home");
+            Evening = new PreGameHud(Root);
             _skip = Root.Box("skip");
             Redevice();
         }
@@ -182,7 +184,7 @@ namespace HockeyGM.Game
             side.style.borderBottomColor = Ui.OnDark(Ui.Colour(t, 0, Color.gray));
             side.Badge(t, "card-crest");
             var words = side.Box("card-words");
-            words.Text(t.City, "card-city");
+            words.Text(PreGameHud.Record(t) is { Length: > 0 } record ? $"{t.City}   {record}" : t.City, "card-city");
             words.Text(t.Name, "card-name");
             var g = m.Players[team.Goalie].Setup;
             words.Text($"{g.FirstName} {g.LastName} in goal", "card-goalie");
@@ -215,11 +217,14 @@ namespace HockeyGM.Game
                 Redevice();
             }
             if (m != _match) Begin(m, f);
+            Evening.Update(app);
+            // (The card is the end of the show, and before that there's nothing else on the screen.)
             (ShowsReplay, ShowsCard) = (app.Replaying, app.Opening);
+            var early = app.Opening && app.Evening!.Now != PreGame.Part.Faceoff;
             _tag.Show(ShowsReplay);
-            _card.EnableInClassList("up", ShowsCard);
+            _card.EnableInClassList("up", ShowsCard && !early);
             _bug.Show(!ShowsCard);
-            _skip.Show(ShowsReplay || ShowsCard);
+            _skip.Show((ShowsReplay || ShowsCard) && !early);
 
             _away.Score.text = f.AwayScore.ToString();
             _home.Score.text = f.HomeScore.ToString();

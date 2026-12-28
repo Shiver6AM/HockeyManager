@@ -214,7 +214,11 @@ namespace HockeyGM.Game
         /// <summary>A goal is about to be shown again, or is.</summary>
         public bool ReplayComing => Replaying || (_goalTick >= 0 && Showtime && Prefs.Broadcast);
         /// <summary>The camera is coming down to the first faceoff; the match waits.</summary>
-        public bool Opening => _opening > 0 && Current == Mode.Live;
+        public bool Opening => Evening is { Over: false } && Current == Mode.Live;
+        /// <summary>What's shown before the puck drops, or null once it has.</summary>
+        public PreGame? Evening { get; private set; }
+        /// <summary>How much of it to show, whatever the setting is (tests, and a build checking itself).</summary>
+        public int? EveningOf;
         /// <summary>The sounds; none in tests.</summary>
         public SoundBooth? Booth { get; private set; }
         public Cues Cues => _cues;
@@ -225,7 +229,7 @@ namespace HockeyGM.Game
         private readonly List<Cue> _heard = new List<Cue>();
         private RinkTrim? _trim;
         private int _goalTick = -1;
-        private float _afterGoal, _opening;
+        private float _afterGoal;
         private bool _hurrying, _forGoals;
         private MatchPhase _phaseHeard;
 
@@ -535,8 +539,9 @@ namespace HockeyGM.Game
             _overlay.Source = _ai;
             Current = Mode.Live;
             Status = "";
-            _opening = Showtime && Prefs.Broadcast && !practice ? Game.Opening.Seconds : 0;
-            if (_opening > 0) Booth?.Music(Sfx.OrganWalk, 0.8f);
+            CloseEvening();
+            // (A game that's taken up in the middle has had its evening.)
+            if (Showtime && Prefs.Broadcast && !practice) Evening = new PreGame(setup.Start != null ? 2 : EveningOf ?? Prefs.Evening, Match, _view!, You, transform, _lens, _arena, Booth, _trim);
         }
 
         private int _period = 1;
@@ -628,6 +633,7 @@ namespace HockeyGM.Game
             EndRecording();
             if (Watching && Application.isPlaying) _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view", 0), 0, ViewNames.Length - 1);
             Watching = ToTheEnd = false;
+            CloseEvening();
             CloseFilm(); // (while the men in it are still there to be dressed again)
             if (_view != null)
             {
@@ -638,7 +644,7 @@ namespace HockeyGM.Game
             Match = null;
             Cutting = null;
             _replay.Clear();
-            (_goalTick, _opening) = (-1, 0);
+            _goalTick = -1;
             Booth?.Cut();
             _cursor = null;
             _ai = null;
@@ -715,7 +721,16 @@ namespace HockeyGM.Game
             }
             var alpha = 1f;
             var moving = Current == Mode.Replay ? !_paused : !PeriodOver && (Online == null || Online.Match.Halt == Halt.None);
-            if ((Opening || Replaying) && !Paused && (Opening ? Game.Opening.Seconds - _opening : _replay.Age) > 0.35f && SkipPressed()) EndShow();
+            if (Opening && !Paused && Evening!.Age > 0.35f)
+            {
+                if (EnoughPressed()) EndShow();
+                else if (NextPressed())
+                {
+                    Evening.Next();
+                    if (Evening.Over) EndShow();
+                }
+            }
+            else if (Replaying && !Paused && _replay.Age > 0.35f && SkipPressed()) EndShow();
             switch (Current)
             {
                 case Mode.Menu when Match != null && !_hidden:
@@ -732,8 +747,8 @@ namespace HockeyGM.Game
                     alpha = _alpha;
                     break;
                 case Mode.Live when Opening:
-                    _opening -= Time.deltaTime;
-                    if (_opening <= 0) EndShow();
+                    Evening!.Step(_camera, Time.deltaTime, !_free.enabled);
+                    if (Evening.Over) EndShow();
                     break;
                 case Mode.Live:
                     LookAtCalls();
@@ -754,11 +769,11 @@ namespace HockeyGM.Game
                     _replay.Step(_view, _camera, Paused ? 0 : Time.deltaTime, !_free.enabled);
                     if (!_replay.On) EndShow();
                 }
-                else _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : Watching ? WatchSpeed : 1) : 0, ShotSpot);
+                else if (!Opening) _view.Apply(_prev, _curr, alpha, Controlled, _camera, PassTarget, moving ? Time.deltaTime * (Current == Mode.Replay ? _speed : Watching ? WatchSpeed : 1) : 0, ShotSpot);
                 _view.Marks.Show(Current == Mode.Live && !show && Career != null ? Match : null, _him, Calls, i => _view.Player(i).position, _view.PuckAt, Time.deltaTime);
                 if (show)
                 {
-                    if (Opening && !_free.enabled) Game.Opening.Film(_camera, 1 - _opening / Game.Opening.Seconds);
+                    // (Evening.Step has done all of it.)
                 }
                 else if (!_free.enabled)
                 {
@@ -778,7 +793,8 @@ namespace HockeyGM.Game
                 }
                 _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);
                 _trim?.Show(_replay.Frame ?? _curr, Match, Time.deltaTime);
-                _lens?.Focus(Replaying && !_free.enabled ? Vector3.Distance(_camera.transform.position, _view.Puck.position) : 0);
+                if (Opening) _lens?.Focus(Evening!.Sharp is { } sharp && !_free.enabled ? Vector3.Distance(_camera.transform.position, sharp) : 0, 3, 16);
+                else _lens?.Focus(Replaying && !_free.enabled ? Vector3.Distance(_camera.transform.position, _view.Puck.position) : 0);
             }
             Sounds(Time.deltaTime);
         }
@@ -854,11 +870,27 @@ namespace HockeyGM.Game
                 || pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame);
         }
 
+        /// <summary>On to the next part of the pre-game show, or to the end of it.</summary>
+        private static bool NextPressed() => Keyboard.current?.spaceKey.wasPressedThisFrame == true || Mouse.current?.leftButton.wasPressedThisFrame == true || Device.Current?.buttonSouth.wasPressedThisFrame == true;
+
+        private static bool EnoughPressed() => Keyboard.current?.enterKey.wasPressedThisFrame == true || Device.Current?.buttonEast.wasPressedThisFrame == true;
+
+        private void CloseEvening()
+        {
+            Evening?.Dispose();
+            Evening = null;
+        }
+
         /// <summary>Back to the game, with nothing pressed.</summary>
         public void EndShow()
         {
             _replay.Stop();
-            _opening = 0;
+            if (Evening != null)
+            {
+                CloseEvening();
+                Booth?.Quiet();
+                _lens?.Focus(0);
+            }
             _reader.Release();
             _broadcast.Snap(_view != null ? Coords.ToUnity(_curr.Puck) : Vector3.zero, Attack);
         }
@@ -866,14 +898,14 @@ namespace HockeyGM.Game
         /// <summary>The mix: full in a game, low behind the menu and while a screen is up.</summary>
         private void Sounds(float dt)
         {
-            var cheer = Current == Mode.Film ? _filmCheer : _cues.Cheer;
+            var cheer = Current == Mode.Film ? _filmCheer : Opening ? Evening!.Cheer : _cues.Cheer;
             _arena?.Cheer((float)cheer, dt);
-            if (_view != null) ArenaView.Watch(Stage?.Watched ?? _view.Puck.position);
+            if (_view != null) ArenaView.Watch(Stage?.Watched ?? (Opening ? Evening!.Watched : _view.Puck.position));
             if (Booth == null) return;
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
             // (Three thousand people don't sound like fifteen.)
             var few = _arena is { Small: true } ? 0.6 : 1;
-            Booth.Tick(_alone ? 0 : (Stage?.Buzz ?? _cues.Buzz) * few, cheer * (few < 1 ? 0.8 : 1), dt);
+            Booth.Tick(_alone ? 0 : (Stage?.Buzz ?? (Opening ? Evening!.Buzz : _cues.Buzz)) * few, cheer * (few < 1 ? 0.8 : 1), dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>

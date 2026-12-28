@@ -147,6 +147,7 @@ export interface Person {
   playerId?: string;
 }
 export interface TeamSetup {
+  record?: TeamRecord;
   id: string;
   city: string;
   name: string;
@@ -167,6 +168,14 @@ export interface TeamSetup {
   backToBack: boolean;
   players: PlayerSetup[];
   design?: TeamDesign;
+}
+/**
+ * Its season so far. Left out when it isn't in one.
+ */
+export interface TeamRecord {
+  w: number;
+  l: number;
+  otl: number;
 }
 export interface Tactics {
   forecheck: 'aggressive' | 'balanced' | 'trap';
@@ -211,6 +220,7 @@ export interface LinesSetup {
   shootout: Unit;
 }
 export interface PlayerSetup {
+  season?: SeasonLine;
   id: string;
   firstName: string;
   lastName: string;
@@ -260,6 +270,30 @@ export interface PlayerSetup {
     consistency: number;
     injuryProneness: number;
   };
+}
+/**
+ * What he has done this season. Left out before his first game, and by whoever doesn't keep it.
+ */
+export interface SeasonLine {
+  gp: number;
+  g: number;
+  a: number;
+  w: number;
+  l: number;
+  otl: number;
+  /**
+   * Shutouts.
+   */
+  so: number;
+  /**
+   * Shots he has faced, and the goals on them.
+   */
+  sa: number;
+  ga: number;
+  /**
+   * Seconds in goal.
+   */
+  toi: number;
 }
 export interface SkaterRatings {
   skating: number;

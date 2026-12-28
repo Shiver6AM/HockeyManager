@@ -164,11 +164,12 @@ namespace HockeyGM.Game
         private bool _staged;
 
         /// <summary>For a scene that's nobody's game: no puck, no linesman and no boards beside anyone.</summary>
-        public void Stage()
+        public void Stage(bool on = true)
         {
-            _staged = true;
-            _puck.gameObject.SetActive(false);
-            _shadow.gameObject.SetActive(false);
+            _staged = on;
+            _puck.gameObject.SetActive(!on);
+            _shadow.gameObject.SetActive(!on);
+            if (!on) return;
             Linesman.Figure.Show(false);
             Partner.Figure.Show(false);
         }
