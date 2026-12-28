@@ -11,6 +11,7 @@ import { newId, userFromToken } from './auth';
 import type { Db } from './db';
 import { subscribe } from './events';
 import { boxes, mirror } from './mirror';
+import { readPicture } from './pictures';
 import { leagueMeta, readLeague, readLeagueJson } from './state';
 import { authRouter } from './routers/auth';
 import { dataRouter } from './routers/data';
@@ -121,6 +122,16 @@ export async function buildApp(opts: { db: Db; scheduler?: Scheduler; logger?: b
     // A comment line now and then keeps idle connections from being closed along the way.
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
     req.raw.on('close', close);
+  });
+  // A picture in a team design, for the page to show. It's named after what's in it, so a browser keeps it for good.
+  app.get<{ Params: { file: string } }>('/api/pictures/:file', async (req, reply) => {
+    const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+    const user = await userFromToken(opts.db, bearer || req.cookies[SESSION_COOKIE] || undefined);
+    if (!user) return reply.code(401).send({ error: 'Sign in first' });
+    const id = /^([0-9a-f]{16})\.png$/.exec(req.params.file)?.[1];
+    const png = id && (await readPicture(opts.db, user.id, id));
+    if (!png) return reply.code(404).send({ error: 'No such picture' });
+    return reply.header('Content-Type', 'image/png').header('X-Content-Type-Options', 'nosniff').header('Cache-Control', 'private, max-age=31536000, immutable').send(png);
   });
   // The desktop app's copy of a league: the pieces of it that have changed since it last asked (see mirror.ts), and box scores.
   const forApp = async (req: { headers: { authorization?: string }; params: { id: string } }, reply: FastifyReply) => {

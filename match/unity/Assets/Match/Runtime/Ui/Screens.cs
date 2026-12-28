@@ -611,6 +611,12 @@ namespace HockeyGM.Game
                 _designing = _teams.JustThis(team, (skater.LastName, skater.Id), (goalie.LastName, goalie.Id));
                 Go(Page.Design);
             };
+            // (On the website a team's own manager designs it, and it goes to everybody in the league.)
+            else if (Site.Here == null) Season.DesignTeam = (team, skater, goalie) =>
+            {
+                _designing = _teams.JustThis(team, (skater.LastName, skater.Id), (goalie.LastName, goalie.Id), Season.Kept(team));
+                Go(Page.Design);
+            };
             _back.Clear();
             _back.Push(Page.Main);
             Draw(Page.Season);

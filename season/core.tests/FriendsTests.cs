@@ -123,6 +123,34 @@ public sealed class FriendsTests : IDisposable
         await league.Close();
     }
 
+    [Fact]
+    public async Task ADesignGoesToTheWebsiteAfterThePicturesItHasntGot()
+    {
+        var league = await Open();
+        _site.Answers["design.missing"] = "{\"ids\":[\"0123456789abcdef\"]}";
+        await league.SaveDesign("{\"version\":1}", new[] { "fedcba9876543210", "0123456789abcdef" }, id => id[0] == '0' ? "cG5n" : null);
+        Assert.Equal(new[]
+        {
+            ("design.missing", "{\"leagueId\":\"L1\",\"ids\":[\"fedcba9876543210\",\"0123456789abcdef\"]}"),
+            ("design.addPicture", "{\"leagueId\":\"L1\",\"png\":\"cG5n\"}"),
+            ("design.save", "{\"leagueId\":\"L1\",\"json\":\"{\\\"version\\\":1}\"}"),
+        }, _site.Asked);
+
+        // Without one of them nothing is saved, and a team that goes back to what it started with has none to send.
+        _site.Asked.Clear();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => league.SaveDesign("{}", new[] { "0123456789abcdef" }, _ => null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => league.SaveDesign("{}", new[] { "0123456789abcdef" }, _ => new string('A', 5_000_000)));
+        await league.SaveDesign(null, Array.Empty<string>(), _ => null);
+        Assert.Equal(new[] { "design.missing", "design.missing", "design.save" }, _site.Asked.Select(a => a.What));
+        Assert.EndsWith("\"json\":null}", _site.Asked[^1].Input);
+
+        _site.Answers["design.picture"] = "{\"png\":\"cG5n\"}";
+        Assert.Equal("cG5n", await league.Picture("0123456789abcdef"));
+        _site.Answers["design.picture"] = "{\"png\":null}";
+        Assert.Null(await league.Picture("0123456789abcdef"));
+        await league.Close();
+    }
+
     /// <summary>Stage S15: the two managers whose teams meet can play it online, and both have to agree to the result.</summary>
     [Fact]
     public async Task AGameAgainstAnotherManagerIsOfferedPlayedAndAnswered()

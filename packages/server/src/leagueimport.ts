@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib';
 import { designErrors, type League } from '@hockey-gm/sim-core';
 import { DESIGN_PARTS } from '@hockey-gm/sim-core/src/design-library';
 import type { Db } from './db';
+import { picturesIn } from './pictures';
 import { packState } from './state';
 
 export const IMPORT_MAX_BYTES = 64 * 1024 * 1024;
@@ -82,6 +83,14 @@ export async function importLeague(
       [id, name, userId, opts.inviteCode(), seed, JSON.stringify(advance), summary, z, archive],
     );
     await q.query('insert into league_members (league_id, user_id) values ($1, $2)', [id, userId]);
+    // Its designs' pictures aren't in the file, but may be in a league of theirs it's a copy of.
+    const pictures = Object.values(L.designs ?? {}).flatMap(picturesIn);
+    if (pictures.length)
+      await q.query(
+        `insert into design_pictures (league_id, id, png)
+         select distinct on (p.id) $1::text, p.id, p.png from design_pictures p join league_members m on m.league_id = p.league_id where m.user_id = $2 and p.id = any($3)`,
+        [id, userId, pictures],
+      );
   });
   return { id, name, teams: Object.keys(L.teams).length, hadManagers };
 }

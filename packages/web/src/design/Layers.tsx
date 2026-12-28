@@ -1,6 +1,6 @@
 /** The logo editor: a stack of shapes, marks and letters to move, stretch, turn, colour and put in order. */
 import type { DesignLayer } from '@hockey-gm/sim-core/src/contract';
-import { Artist } from '@hockey-gm/sim-core/src/design';
+import { Artist, PICTURE } from '@hockey-gm/sim-core/src/design';
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Button, cx } from '../components/ui';
 import { Choice, ColourRow, Fill, Opacity, Outline, Row, Section, Slide } from './controls';
@@ -21,7 +21,7 @@ export interface Board {
 }
 
 const nameOf = (l: DesignLayer) =>
-  l.shape === 'text' ? `“${l.text ?? ''}”` : l.shape.startsWith('mark.') ? (PARTS.marks[l.shape.slice(5)]?.name ?? 'Team mark') : (PARTS.shapes[l.shape]?.name ?? l.shape);
+  l.shape === 'text' ? `“${l.text ?? ''}”` : PICTURE.test(l.shape) ? l.text || 'Picture' : l.shape.startsWith('mark.') ? (PARTS.marks[l.shape.slice(5)]?.name ?? 'Team mark') : (PARTS.shapes[l.shape]?.name ?? l.shape);
 
 interface Drag {
   how: 'move' | 'size' | 'turn';
@@ -259,7 +259,7 @@ export function Layers({ layers, board, palette, max, onChange, on }: Props) {
               <Slide label="Bend" value={l.bend ?? 0} min={-300} max={300} step={5} unit="°" onChange={(bend) => set({ bend })} />
             </>
           )}
-          {l.shape.startsWith('mark.') ? (
+          {PICTURE.test(l.shape) ? null : l.shape.startsWith('mark.') ? (
             <>
               <ColourRow label="First colour" value={l.fill.a} palette={palette} onChange={(a) => set({ fill: { ...l.fill, a } }, 'first')} />
               <ColourRow label="Second colour" value={l.fill.b ?? '1'} palette={palette} onChange={(b) => set({ fill: { ...l.fill, b } }, 'second')} />
@@ -267,7 +267,7 @@ export function Layers({ layers, board, palette, max, onChange, on }: Props) {
           ) : (
             <Fill label="Colour" clear value={l.fill} palette={palette} onChange={(fill) => set({ fill })} />
           )}
-          <Outline value={l.line} palette={palette} max={8} onChange={(line) => set({ line })} />
+          {!PICTURE.test(l.shape) && <Outline value={l.line} palette={palette} max={8} onChange={(line) => set({ line })} />}
           <Opacity label="Layer opacity" value={l.opacity} onChange={(opacity) => set({ opacity })} />
           <Slide label="Width" value={l.w} min={0.5} max={Math.max(140 * unit, l.w)} step={0.1} onChange={(w) => set({ w })} />
           <Slide label="Height" value={l.h} min={0.5} max={Math.max(140 * unit, l.h)} step={0.1} onChange={(h) => set({ h })} />

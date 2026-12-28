@@ -1085,6 +1085,10 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
   code and library load when first needed. `buildMatchSetup` puts the design in the setup.
 - **Fair play** (`KitCheck`): the visitors change if the two teams look alike, down to plain white or black; a number that
   can't be read is painted in one that can; a broken or oversized design is refused and the club's default worn.
+- **In a friends' league** the game's editor opens on your own team (`LeagueView.Kept`), starts from what the league has, and sends what you make
+  (`ServerLeague.SaveDesign`). Until the website has it, it's held in `designs/unsent`. Pictures go first (`design.addPicture`): the league keeps
+  them in `design_pictures` (`server/src/pictures.ts`), checks each against its id, and drops what no design shows. The game fetches the ones it
+  hasn't got before it draws anything (`Pictures.Fetch`); a page gets them from `/api/pictures/<id>.png`. At most 12 a design and 3 MB each.
 - **Checks:** `DesignTests` (both renderers, any two teams told apart, numbers, the editor's logic) and
   `design.test.ts`; `server/test/phase47.test.ts` (saving, who may, what's refused, imports); `InterfaceTests` opens every page of the editor and wears what it made; the build's self-check makes
   a logo and a jersey with the pretend mouse.

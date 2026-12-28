@@ -75,6 +75,7 @@ namespace HockeyGM.Game
             var tools = foot.Box("studio-tools");
             _undo = tools.Press("Undo", () => Restore(_history.Undo()), "small-button");
             _redo = tools.Press("Redo", () => Restore(_history.Redo()), "small-button");
+            tools.Press("My designs", Mine, "small-button").Show(Others().Count > 0);
             tools.Press("Copy code", CopyCode, "small-button");
             tools.Press("Paste code", PasteCode, "small-button");
             tools.Press("Start over", StartOver, "small-button");
@@ -235,6 +236,39 @@ namespace HockeyGM.Game
             _said = "Back to what the team started with. Undo brings yours back.";
         }
 
+        /// <summary>The teams designed on this computer whose design could be used here.</summary>
+        private List<string> Others() => Designs.Mine().Where(a => (_teams.Shared || a != Team.Abbr) && Designs.Saved(a) != null).ToList();
+
+        /// <summary>The designs made on this computer, to put this team in one of them.</summary>
+        private void Mine()
+        {
+            var open = _mixer.childCount > 0 && _opener == "My designs";
+            CloseMixer();
+            if (open) return;
+            _opener = "My designs";
+            _mixer.Show(true);
+            _mixer.AddToClassList("schemes");
+            _mixer.AddToClassList("mine");
+            _mixer.Text("DESIGNS MADE ON THIS COMPUTER", "section first");
+            var list = _mixer.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "mine-list");
+            list.contentContainer.AddToClassList("scheme-list");
+            foreach (var abbr in Others())
+            {
+                var d = Designs.Saved(abbr)!;
+                var name = HockeyGM.Season.Names.Franchises.FirstOrDefault(f => f.Abbr == abbr) is { } f ? $"{f.City} {f.Name}" : abbr;
+                var b = list.contentContainer.Press("", () =>
+                {
+                    Replace(Designs.Copy(d));
+                    Say($"In your {name} design. Undo brings the last one back.");
+                    if (Device.Pad) Land();
+                }, "scheme mine");
+                b.name = "mine " + abbr;
+                b.Box("mine-logo").style.backgroundImage = Background.FromTexture2D(Designs.Logo(d));
+                b.Text(name, "scheme-name");
+            }
+            if (Device.Pad) list.Q<Button>()?.Focus();
+        }
+
         private void CopyCode()
         {
             var (design, pictures) = DesignCode.WithoutPictures(_design);
@@ -273,15 +307,14 @@ namespace HockeyGM.Game
         public void Keep()
         {
             KeepLooks();
-            if (!_history.Changed) return;
+            if (!_history.Changed && !_teams.Unsent) return;
             var errors = KitCheck.Errors(_design, Designs.Parts);
             if (errors.Count > 0)
             {
                 Debug.LogWarning($"{Team.Abbr}'s design wasn't saved: {errors[0]}");
                 return;
             }
-            Designs.Save(Team.Abbr, _reset ? null : _design);
-            _teams.Dress(_team);
+            _teams.Keep(_team, _reset ? null : _design);
         }
 
         public void Close()

@@ -220,6 +220,8 @@ namespace HockeyGM.Game
             card.Press(again ? "Start over" : "Play it", () => Busy("Getting the game...", async () =>
             {
                 var setup = await Account.Open(row, level, length);
+                await Pictures.Fetch(new[] { setup.Home.Design, setup.Away.Design }.OfType<HockeyGM.Match.Contract.TeamDesign>(),
+                    async id => (string?)(await Account.Question("design.picture", new Newtonsoft.Json.Linq.JObject { ["leagueId"] = row.LeagueId, ["id"] = id }, false))["png"]);
                 if (_panel.parent == null) return; // he left this screen while it loaded: the game is there when he comes back
                 _app.StartLeague(setup, new LeagueGame { LeagueId = row.LeagueId, LeagueName = row.Name, GameId = row.GameId });
                 _playing();

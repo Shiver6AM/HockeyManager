@@ -228,6 +228,7 @@ namespace HockeyGM.Game
         {
             _mixer.Clear();
             _mixer.RemoveFromClassList("schemes");
+            _mixer.RemoveFromClassList("mine");
             _mixer.Show(false);
         }
 

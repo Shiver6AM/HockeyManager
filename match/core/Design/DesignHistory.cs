@@ -86,6 +86,25 @@ namespace HockeyGM.Match.Design
             return (o, n);
         }
 
+        /// <summary>The pictures a design shows, once each: their ids, as Picture.Names has them.</summary>
+        public static List<string> PicturesIn(TeamDesign d)
+        {
+            var ids = new List<string>();
+            void In(List<DesignLayer>? layers)
+            {
+                foreach (var l in layers ?? new List<DesignLayer>())
+                    if (Picture.Names(l.Shape) && l.Shape.Substring(Picture.Prefix.Length) is var id && !ids.Contains(id)) ids.Add(id);
+            }
+            In(d.Logo);
+            In(d.Alt);
+            foreach (var u in new[] { d.Home, d.Away, d.Third })
+            {
+                In(u.Jersey.Art);
+                In(u.Goalie.Mask.Layers);
+            }
+            return ids;
+        }
+
         /// <summary>The JSON in a code, or the text itself when it's JSON already. Never more than a design may be.</summary>
         public static string Json(string text)
         {

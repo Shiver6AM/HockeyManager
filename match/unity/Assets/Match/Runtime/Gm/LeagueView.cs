@@ -58,8 +58,44 @@ namespace HockeyGM.Game.Gm
         internal readonly Action<VisualElement, int> GameSettings;
         /// <summary>Copy this league's save, or delete it. Whoever opened it does that.</summary>
         internal Action? CopySave, DeleteSave;
-        /// <summary>Open the team editor on this team, with two of its men to wear it. Not in a friends' league: its managers design on the website.</summary>
+        /// <summary>Open the team editor on this team, with two of its men to wear it. In a friends' league that's the player's own team.</summary>
         internal Action<TeamInfo, PlayerInfo, PlayerInfo>? DesignTeam;
+
+        /// <summary>For the team editor in a friends' league: what the player's team wears there, and how a new design gets to the others.</summary>
+        internal (HockeyGM.Match.Contract.TeamDesign? Worn, bool Unsent, Action<HockeyGM.Match.Contract.TeamDesign?> Keep) Kept(TeamInfo team)
+        {
+            var unsent = Designs.Held(League.Id, out var d);
+            return (unsent ? d : Designs.Made(team.Abbr), unsent, Send);
+        }
+
+        private void Send(HockeyGM.Match.Contract.TeamDesign? design)
+        {
+            if (League is not ServerLeague site) return;
+            async Task Sending()
+            {
+                try
+                {
+                    await site.SaveDesign(design == null ? null : HockeyGM.Match.Contract.ContractJson.Write(design), design == null ? new List<string>() : DesignCode.PicturesIn(design), Pictures.Packed);
+                }
+                catch (InvalidOperationException e)
+                {
+                    throw new InvalidOperationException($"{e.Message.TrimEnd('.')}. Your design isn't lost: press Design again, then Done.", e);
+                }
+                Designs.Sent(site.Id);
+            }
+            Designs.Hold(site.Id, design);
+            Say("Sending your design to the league...");
+            Do(Sending(), () => Say("Everyone in the league sees your design now."));
+        }
+
+        /// <summary>What the league's teams wear, with the pictures in it that aren't on this computer yet.</summary>
+        private async Task<Dictionary<string, string>> Wardrobe()
+        {
+            var made = await League.Designs();
+            if (League is ServerLeague site) await Pictures.Fetch(made.Values.Select(json => Designs.Read(json, out _)).OfType<HockeyGM.Match.Contract.TeamDesign>(), site.Picture);
+            return made;
+        }
+
         /// <summary>Start the match for the team's own game, from its MatchSetup. Whoever opened the league does that. Null where there's no ice.</summary>
         internal Action<string>? PlayGame;
         /// <summary>Watch the AI play a game, from its MatchSetup, and whether it was taken up from its simcast.</summary>
@@ -428,9 +464,12 @@ namespace HockeyGM.Game.Gm
                 Overview = o.Result;
                 if (Overview.Designs != _designs)
                 {
-                    _designs = Overview.Designs;
-                    var made = League.Designs();
-                    Do(made, () => Designs.In(made.Result, League is LocalLeague));
+                    var now = _designs = Overview.Designs;
+                    var made = Wardrobe();
+                    Do(made, () =>
+                    {
+                        if (now == _designs) Designs.In(made.Result, League is LocalLeague); // (or there are newer ones on their way)
+                    });
                 }
                 // One that came while another page was open would run out unseen.
                 if (!opened && Page is not (HomeScreen or TradesScreen) && Overview.TradeOffers.Find(x => !_offers.Contains(x.Id)) is { } offer)

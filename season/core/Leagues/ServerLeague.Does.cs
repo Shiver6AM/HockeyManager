@@ -150,6 +150,34 @@ namespace HockeyGM.Season
         public Task CoachPicksSystems() => Systems(CoachesSystems);
         public Task SetLook(string playerId, string? look) => Do("data.setLook", i => i.Add("playerId", playerId).Add("look", string.IsNullOrEmpty(look) ? null : look));
 
+        /// <summary>
+        /// What the player's own team wears from now on, for everybody in the league: a design as match.schema.json has it, or null for what the
+        /// team started with. The pictures it shows that the league hasn't got are sent first.
+        /// </summary>
+        /// <param name="pictures">The ids of all of them.</param>
+        /// <param name="png">A picture's file in base64. Null if it isn't on this computer.</param>
+        public async Task SaveDesign(string? design, IReadOnlyList<string> pictures, Func<string, string?> png)
+        {
+            if (_progress?.Running == true) throw No(Busy);
+            if (pictures.Count > 0)
+            {
+                var missing = Dict(await Ask("design.missing", i => i.Add("ids", pictures), false).ConfigureAwait(false));
+                foreach (var id in (missing.TryGetValue("ids", out var ids) ? ids as List<object?> : null) ?? new List<object?>())
+                {
+                    var file = png((string)id!) ?? throw No("One of its pictures isn't on this computer.");
+                    if (file.Length > MostPicture) throw No("One of its pictures has too much detail for the website, which takes 3 MB. Bring in a smaller one.");
+                    await Ask("design.addPicture", i => i.Add("png", file), true).ConfigureAwait(false);
+                }
+            }
+            await Do("design.save", i => i.Add("json", design)).ConfigureAwait(false);
+        }
+
+        /// <summary>The largest picture the website takes (PICTURE_LIMITS there), in base64.</summary>
+        private const int MostPicture = 4 * 1024 * 1024;
+
+        /// <summary>A picture that a design of the league's shows: its file in base64, or null if the league hasn't got it.</summary>
+        public async Task<string?> Picture(string id) => S(Dict(await Ask("design.picture", i => i.Add("id", id), false).ConfigureAwait(false)), "png");
+
         // ---- Staff and scouts ----
 
         public async Task<double> HireStaff(string id)

@@ -201,6 +201,8 @@ export interface DrawItem {
   /** Open lines end square instead of round. */
   butt?: boolean;
   opacity: number;
+  /** A picture instead of paint: which, and where its 100 x 100 box goes. `around`: only its outline, in this colour and this much bigger. */
+  image?: { id: string; to: Affine; around?: { color: string; width: number } };
 }
 export interface Drawing {
   w: number;
@@ -216,7 +218,8 @@ function mapItem(i: DrawItem, m: Affine): DrawItem {
     const [x1, y1] = at(fill.x1, fill.y1);
     fill = { ...fill, x0, y0, x1, y1, r: fill.r * sizeOf(m) };
   }
-  return { ...i, path: mapped(i.path, m), fill, width: i.width * sizeOf(m) };
+  const image = i.image && { ...i.image, to: chain(m, i.image.to), ...(i.image.around && { around: { ...i.image.around, width: i.image.around.width * sizeOf(m) } }) };
+  return { ...i, path: mapped(i.path, m), fill, width: i.width * sizeOf(m), ...(image && { image }) };
 }
 
 /** One line of text, the same as the C# DrawItem.ToString. */
@@ -321,6 +324,8 @@ export class Artist {
         opacity: part.o ?? 1,
       }));
       if (l.line) items.unshift(...this.around(items, l.line));
+    } else if (PICTURE.test(l.shape)) {
+      items.push({ path: mapped(outline('M0 0L100 0L100 100L0 100Z'), m), fill: null, line: null, width: 0, opacity: 1, image: { id: PICTURE.exec(l.shape)![1], to: m } });
     } else {
       const shape = this.parts.shapes[l.shape];
       const path = l.shape === 'text' ? this.words(l.text ?? '', l.font ?? 'oswald', l.bend ?? 0).path : shape ? bendAll([outline(shape.d)], shape.ratio, l.bend ?? 0)[0] : null;
@@ -335,7 +340,9 @@ export class Artist {
   /** The same outlines in one colour and a little bigger, to go behind them. */
   around(items: DrawItem[], line: DesignLine): DrawItem[] {
     const c = this.colour(line.color);
-    return items.filter((i) => i.opacity >= 1 && line.width > 0).map((i) => ({ path: i.path, fill: i.fill && plain(c), line: c, width: i.width + 2 * line.width, butt: i.butt, opacity: 1 }));
+    return items
+      .filter((i) => i.opacity >= 1 && line.width > 0)
+      .map((i) => ({ path: i.path, fill: i.fill && plain(c), line: c, width: i.width + 2 * line.width, butt: i.butt, opacity: 1, ...(i.image && { image: { ...i.image, around: { color: c, width: line.width } } }) }));
   }
 
   /** A whole logo, on its 100 x 100 sheet. */
@@ -584,6 +591,9 @@ export function defaultDesign(parts: DesignParts, team: { abbr: string; colors: 
 
 // ---------------------------------------------------------------- limits
 
+/** A layer that shows a picture somebody brought in, by its id (the twin of Picture.Names). The league keeps the pictures: server/src/pictures.ts. */
+export const PICTURE = /^image\.([0-9a-f]{16})$/;
+
 export const DESIGN_LIMITS = { logo: 40, art: 24, mask: 16, stripes: 16, letters: 16, bytes: 32 * 1024 } as const;
 
 /**
@@ -656,7 +666,7 @@ export function designErrors(d: TeamDesign, parts: DesignParts): string[] {
     if (!list) return;
     check(list.length <= max, `${list.length} layers, at most ${max}`);
     for (const l of list.slice(0, max)) {
-      check(l.shape === 'text' ? (l.text ?? '').length <= DESIGN_LIMITS.letters && has(parts.fonts, l.font ?? 'oswald') : l.shape.startsWith('mark.') ? has(parts.marks, l.shape.slice(5)) : has(parts.shapes, l.shape), `the shape ${l.shape}`);
+      check(l.shape === 'text' ? (l.text ?? '').length <= DESIGN_LIMITS.letters && has(parts.fonts, l.font ?? 'oswald') : PICTURE.test(l.shape) ? (l.text ?? '').length <= DESIGN_LIMITS.letters : l.shape.startsWith('mark.') ? has(parts.marks, l.shape.slice(5)) : has(parts.shapes, l.shape), `the shape ${l.shape}`);
       const ok = within(l.x, -200, 300) && within(l.y, -200, 300) && within(l.w, 0.5, 400) && within(l.h, 0.5, 400) && within(l.r, -360, 360) && within(l.bend, -300, 300) && within(l.opacity, 0, 1) && within(l.group, 1, 40);
       check(ok, 'a layer out of range');
       check(l.on === undefined || ['front', 'back', 'sleeves'].includes(l.on), 'where a layer is');
@@ -728,12 +738,23 @@ export function designErrors(d: TeamDesign, parts: DesignParts): string[] {
 
 /**
  * A drawing as the inside of an <svg viewBox="0 0 w h">. Nothing a person typed gets in: letters are outlines by
- * now, and a colour that isn't #rrggbb comes out gray. `id` keeps gradients apart on a page.
+ * now, a colour that isn't #rrggbb comes out gray, and a picture is only ever one the site keeps. `id` keeps gradients apart on a page.
  */
 export function drawingSvg(d: Drawing, id: string): string {
   const safe = (c: string) => (/^#[0-9a-f]{6}$/.test(c) ? c : '#808080');
   const defs: string[] = [];
   const body = d.items.map((i, k) => {
+    if (i.image) {
+      const { id: picture, to, around } = i.image;
+      if (!PICTURE.test(`image.${picture}`)) return '';
+      const shown = `<image href="/api/pictures/${picture}.png" width="100" height="100" preserveAspectRatio="none" transform="matrix(${to.map((v) => Number(v.toFixed(5))).join(' ')})"${i.opacity < 1 ? ` opacity="${num(i.opacity)}"` : ''}/>`;
+      if (!around) return shown;
+      // Its own outline, grown and filled with one colour.
+      defs.push(
+        `<filter id="${id}-${k}" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="${num(around.width)}" result="big"/><feFlood flood-color="${safe(around.color)}"/><feComposite in2="big" operator="in"/></filter>`,
+      );
+      return `<g filter="url(#${id}-${k})">${shown}</g>`;
+    }
     let fill = 'none';
     let extra = '';
     if (i.fill?.kind === 'solid') {
