@@ -164,10 +164,37 @@ namespace HockeyGM.Match.View
             return _running > RunsAfter;
         }
 
+        /// <summary>
+        /// A fight (<see cref="FightState"/>): the button that calls for the puck says yes. Then the left stick pulls and pushes, back skating's
+        /// button (or a check) takes hold of him, shielding's tucks the chin, and the right stick punches: up for one over the top, down for one from
+        /// underneath. Shoot and saucer throw the same two.
+        /// </summary>
+        private SkaterIntent Fight(Sim.Match m, PadState pad)
+        {
+            var buttons = IntentButtons.Direct | IntentButtons.Person;
+            if (pad.CallForPuck) buttons |= IntentButtons.CallForPuck;
+            var action = ActionKind.None;
+            if (m.Fight.Dropped)
+            {
+                if (pad.Check || pad.Backskate) buttons |= IntentButtons.Check;
+                if (pad.Protect || pad.Block) buttons |= IntentButtons.Protect;
+                bool Pushed(PadState s) => s.StickMode && s.Stick.Length > DrawPush;
+                var up = pad.Up.Length > 0.1 ? pad.Up : new Vec2(1, 0);
+                if (Pushed(pad) && !Pushed(_prev)) action = Vec2.Dot(pad.Stick, up) >= -0.25 * pad.Stick.Length ? ActionKind.Overhand : ActionKind.Uppercut;
+                else if (Pressed(pad.Shoot, _prev.Shoot)) action = ActionKind.Overhand;
+                else if (Pressed(pad.Saucer, _prev.Saucer) || Pressed(pad.Pass, _prev.Pass) || Pressed(pad.Poke, _prev.Poke)) action = ActionKind.Uppercut;
+            }
+            _prev = pad;
+            var move = pad.Move.ClampLength(1);
+            var intent = SkaterIntent.Skate(move, move.Length, buttons);
+            return action == ActionKind.None ? intent : intent.WithAction(action, Vec2.Zero);
+        }
+
         public SkaterIntent Produce(Sim.Match m, int player, PadState pad)
         {
             var me = m.Players[player];
             if (me.IsGoalie) return Keeper(m, me, pad);
+            if (m.Fight.Has(player)) return Fight(m, pad);
             var hasPuck = m.Puck.Carrier == player;
             var buttons = IntentButtons.Direct | IntentButtons.Person;
             if (pad.Backskate) buttons |= IntentButtons.Backskate;
@@ -187,7 +214,8 @@ namespace HockeyGM.Match.View
                 _prev = pad;
                 (_shootHeld, _passHeld, _swing, _out) = (0, 0, 0, false);
                 _picker.Step(m, me, pad, false);
-                return SkaterIntent.Skate(move, move.Length, go ? IntentButtons.Draw : IntentButtons.None);
+                // (Before it's dropped he can ask the other man for a fight.)
+                return SkaterIntent.Skate(move, move.Length, go ? IntentButtons.Draw : pad.CallForPuck ? IntentButtons.CallForPuck | IntentButtons.Person : IntentButtons.None);
             }
             var action = ActionKind.None;
             var aim = Vec2.Zero;

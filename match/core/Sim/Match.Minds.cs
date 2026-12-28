@@ -163,7 +163,7 @@ namespace HockeyGM.Match.Sim
                 var me = _players[i];
                 if (me.Side != target.Side || me == target) continue;
                 if (down && me.Can(Skill.EyeForAnEye) && me.Feats.Foe == 0) (me.Feats.Foe, me.Feats.Angry) = (hitter.Index + 1, AngryFor);
-                if (me.Can(Skill.NobodyTouchesHim) && Chosen(me, Skill.NobodyTouchesHim) == target && me.OnIce) (_fightAfter, me.Feats.Tester) = (me.Index, hitter.Index + 1);
+                if (me.Can(Skill.NobodyTouchesHim) && Chosen(me, Skill.NobodyTouchesHim) == target && me.OnIce) (Fight.Answers, Fight.GrudgeBy, Fight.GrudgeOver, Fight.Grudge, Fight.GrudgeTick) = (me.Index, hitter.Index, target.Index, FightCause.Star, Tick);
             }
         }
 

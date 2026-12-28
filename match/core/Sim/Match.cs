@@ -164,7 +164,9 @@ namespace HockeyGM.Match.Sim
             switch (Phase)
             {
                 case MatchPhase.Faceoff:
-                    FaceoffTick();
+                    FightTick();
+                    if (Fight.On) HoldFaceoffPositions(); // he's asking, and the linesman waits
+                    else FaceoffTick();
                     break;
                 case MatchPhase.Play:
                     foreach (var e in input.Events)
@@ -177,6 +179,9 @@ namespace HockeyGM.Match.Sim
                 case MatchPhase.Stoppage:
                     StoppageTick();
                     Baits();
+                    FightTick();
+                    StandBack();
+                    if (Fight.On) break;
                     if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
                     // Sudden death: it's over once they've had their moment.
                     if (IsOvertime && Home.Score != Away.Score) Finish();

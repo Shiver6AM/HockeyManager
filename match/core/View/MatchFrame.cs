@@ -83,7 +83,13 @@ namespace HockeyGM.Match.View
         public int DrawTicks, DropTick;
         /// <summary>When each went for it (ticks since they lined up), or -1.</summary>
         public int HomeSwung = -1, AwaySwung = -1;
+        /// <summary>The fight there is (<see cref="FightState"/>): how far it has got, who's in it and what each is doing, and who won it.</summary>
+        public FightStage Fight;
+        public int FightTicks, FightWinner = -1;
+        public Fighter FightA, FightB;
         public PlayerFrame[] Players = Array.Empty<PlayerFrame>();
+
+        public bool Fights(int player) => Fight >= FightStage.Squaring && (FightA.Man == player || FightB.Man == player);
 
         public void Capture(Sim.Match m)
         {
@@ -104,6 +110,7 @@ namespace HockeyGM.Match.View
             Spot = m.FaceoffSpot;
             (HomeTaker, AwayTaker) = facing ? (m.DrawMan(Side.Home).Index, m.DrawMan(Side.Away).Index) : (-1, -1);
             (DrawTicks, DropTick, HomeSwung, AwaySwung) = (m.Draw.Ticks, m.Draw.DropTick, m.Draw.Home.SwungAt, m.Draw.Away.SwungAt);
+            (Fight, FightTicks, FightWinner, FightA, FightB) = (m.Fight.Stage, m.Fight.Ticks, m.Fight.Winner, m.Fight.A, m.Fight.B);
             if (Players.Length != m.Players.Count) Players = new PlayerFrame[m.Players.Count];
             for (var i = 0; i < Players.Length; i++)
             {

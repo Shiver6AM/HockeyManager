@@ -26,6 +26,8 @@ namespace HockeyGM.Match.Sim
         Fighting,
         Diving,
         Unsportsmanlike,
+        Instigating,
+        Misconduct,
     }
 
     /// <summary>
@@ -38,7 +40,7 @@ namespace HockeyGM.Match.Sim
         public static readonly string[] InfractionNames =
         {
             "Tripping", "Hooking", "Slashing", "Holding", "Interference", "Roughing", "High-sticking",
-            "Cross-checking", "Delay of game", "Holding the stick", "Boarding", "Charging", "Fighting", "Embellishment", "Unsportsmanlike conduct",
+            "Cross-checking", "Delay of game", "Holding the stick", "Boarding", "Charging", "Fighting", "Embellishment", "Unsportsmanlike conduct", "Instigating", "Misconduct",
         };
 
         /// <summary>The outer edge of a blue line, seen from the attacking side.</summary>
@@ -76,7 +78,6 @@ namespace HockeyGM.Match.Sim
         private double _icingY;
         private int _pendingSide = -1;
         private int _cleanRelease = -1;
-        private int _fightAfter = -1;
         private int _stillTicks, _deadTicks;
 
         private void WriteRules(BinaryWriter w)
@@ -96,7 +97,7 @@ namespace HockeyGM.Match.Sim
             w.Write(_icingY);
             w.Write(_pendingSide);
             w.Write(_cleanRelease);
-            w.Write(_fightAfter);
+            Fight.Write(w);
             w.Write(_stillTicks);
             w.Write(_deadTicks);
         }
@@ -122,7 +123,7 @@ namespace HockeyGM.Match.Sim
             _icingY = r.ReadDouble();
             _pendingSide = r.ReadInt32();
             _cleanRelease = r.ReadInt32();
-            _fightAfter = r.ReadInt32();
+            Fight.Read(r);
             _stillTicks = r.ReadInt32();
             _deadTicks = r.ReadInt32();
         }
@@ -164,7 +165,7 @@ namespace HockeyGM.Match.Sim
                 AssessPending(waiveMinor: false);
                 if (reason != StoppageReason.InNet) _faceoffSpot = EndDot(offender, Puck.Position.Y);
             }
-            if (_fightAfter >= 0) Fight();
+            MayAsk();
         }
 
         // ------------------------------------------------------------------ each tick of play
@@ -480,7 +481,7 @@ namespace HockeyGM.Match.Sim
         /// <summary>
         /// A body check landed. Interference: he hadn't had the puck for a while, and it wasn't near. Boarding: from behind, into the
         /// boards. Charging: a run at him, by the hitter's own speed (a man standing still can't charge). Cross-checking: in the back.
-        /// Roughing: he was already going down. And sometimes a fight after.
+        /// Roughing: he was already going down. And somebody may want it answered (Match.Fight.cs).
         /// </summary>
         private void HitFoul(PlayerState hitter, PlayerState target, double own, bool falling, bool down)
         {
@@ -492,7 +493,7 @@ namespace HockeyGM.Match.Sim
             else if (own > RunAt && _rng.Chance(Math.Min(0.8, 0.45 * (own - RunAt)) * k)) CallFoul(hitter, Infraction.Charging);
             else if (falling && _rng.Chance(0.25 * k)) CallFoul(hitter, Infraction.Roughing);
             else if (fromBehind && own > 2.5 && _rng.Chance((carrying ? 0.12 : 0.25) * k)) CallFoul(hitter, Infraction.CrossChecking);
-            if (down && _fightAfter < 0 && _rng.Chance(0.03 * Setup.Rules.Sliders.Fights)) _fightAfter = hitter.Index;
+            if (down) Remember(hitter, target, fromBehind);
         }
 
         /// <summary>
@@ -564,27 +565,13 @@ namespace HockeyGM.Match.Sim
             "Cross-checking" => "hit him in the back",
             "Boarding" => "from behind, into the boards",
             "Charging" => "took a run at him",
+            "Instigating" => "went after a man who wanted no part of it",
+            "Misconduct" => "ten minutes to think about it",
             "Holding the stick" => "lifted his stick away from the puck",
             "Delay of game" => "over the glass from his own end",
             _ => "",
         };
 
-        /// <summary>Two players drop the gloves at the next whistle after a big hit: five minutes each, no power play.</summary>
-        private void Fight()
-        {
-            var a = _players[_fightAfter];
-            _fightAfter = -1;
-            PlayerState? b = null;
-            foreach (var q in _players)
-                if (q.OnIce && !q.IsGoalie && q.Side != a.Side && (b == null || Vec2.Distance(q.Position, a.Position) < Vec2.Distance(b.Position, a.Position)))
-                    b = q;
-            if (a.Feats.Tester > 0 && _players[a.Feats.Tester - 1].OnIce) b = _players[a.Feats.Tester - 1];
-            a.Feats.Tester = 0;
-            if (b == null || !a.OnIce) return;
-            Emit("fight", a.Side, a.Id, b.Id, text: "Fighting, 5 minutes each");
-            Assess(a, Infraction.Fighting, 5, counts: false);
-            Assess(b, Infraction.Fighting, 5, counts: false);
-        }
 
         /// <summary>A puck nobody can dig out (pinned in a scrum, or dead with nobody near) is whistled down.</summary>
         private void Scrum()

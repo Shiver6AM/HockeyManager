@@ -146,6 +146,12 @@ namespace HockeyGM.Match.AI
         public void Produce(Sim.Match m, TickInput into)
         {
             _tick = m.Tick + 1; // a call made before the next Produce
+            if (m.Fight.On)
+            {
+                Brawl(m, into);
+                _idle = false; // (so that everybody's told to stop when it's over)
+                return;
+            }
             if (m.Celebrating)
             {
                 _idle = false;
@@ -346,6 +352,26 @@ namespace HockeyGM.Match.AI
                     if (to.Length > 2) move = to / to.Length * 0.3;
                 }
                 var intent = SkaterIntent.Skate(move, move.Length, IntentButtons.None);
+                if (!p.Intent.Equals(intent)) into.SetIntent(p.Index, intent);
+            }
+        }
+
+        private readonly Brawler[] _brawlers = { new Brawler(), new Brawler() };
+
+        /// <summary>Two men are having it out, or one's asking: he goes over, they go at it, and everybody else stands and watches.</summary>
+        private void Brawl(Sim.Match m, TickInput into)
+        {
+            var g = m.Fight;
+            foreach (var p in m.Players)
+            {
+                if (!Plays(p) || IsHuman(p)) continue;
+                var intent = SkaterIntent.Idle;
+                if (g.Has(p.Index) && g.Dropped) intent = _brawlers[(int)p.Side].Play(m, p, _rng);
+                else if (g.A.Man == p.Index && !g.Jumped && m.Phase == MatchPhase.Stoppage)
+                {
+                    var to = m.Players[g.B.Man].Position - p.Position;
+                    if (to.Length > 2.2) intent = SkaterIntent.Skate(to, Math.Min(0.8, 0.2 * to.Length));
+                }
                 if (!p.Intent.Equals(intent)) into.SetIntent(p.Index, intent);
             }
         }

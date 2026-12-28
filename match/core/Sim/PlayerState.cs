@@ -88,6 +88,10 @@ namespace HockeyGM.Match.Sim
         public int SweepWait;
         /// <summary>His hand is up at a puck in the air for this many more ticks, and he can't try for another for this many.</summary>
         public int GloveTicks, GloveWait;
+        /// <summary>Fights he has been in, the men he has said no to or who have said it to him (by index), and how long he has been holding the button that asks (-1: since before the whistle).</summary>
+        public int Fights;
+        public ulong SaidNo;
+        public int CallTicks;
         /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
         public Vec2 Track;
         /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
@@ -172,6 +176,9 @@ namespace HockeyGM.Match.Sim
             w.Write(SweepWait);
             w.Write(GloveTicks);
             w.Write(GloveWait);
+            w.Write(Fights);
+            w.Write(SaidNo);
+            w.Write(CallTicks);
             w.Write(Track.X);
             w.Write(Track.Y);
             w.Write(GoalieOut);
@@ -239,6 +246,9 @@ namespace HockeyGM.Match.Sim
             SweepWait = r.ReadInt32();
             GloveTicks = r.ReadInt32();
             GloveWait = r.ReadInt32();
+            Fights = r.ReadInt32();
+            SaidNo = r.ReadUInt64();
+            CallTicks = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             GoalieOut = r.ReadBoolean();
             if (IsGoalie) Keeper = GoalieBody.Read(r);

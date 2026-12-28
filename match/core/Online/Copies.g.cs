@@ -3,6 +3,21 @@ using HockeyGM.Match.Online;
 
 namespace HockeyGM.Match.AI
 {
+    public sealed partial class Brawler
+    {
+        internal void CopyFrom(Brawler o)
+        {
+            _punchAt = o._punchAt;
+            _planUntil = o._planUntil;
+            _restUntil = o._restUntil;
+            _tuckUntil = o._tuckUntil;
+            _leanUntil = o._leanUntil;
+            _push = o._push;
+            _turn = o._turn;
+            _saw = o._saw;
+        }
+    }
+
     public sealed partial class InfluenceMap
     {
         internal void CopyFrom(InfluenceMap o)
@@ -67,6 +82,7 @@ namespace HockeyGM.Match.AI
             _inAloneAt = o._inAloneAt;
             _aloneSince = o._aloneSince;
             Copy.Array(o._draw, _draw);
+            for (var i = 0; i < _brawlers.Length; i++) _brawlers[i].CopyFrom(o._brawlers[i]);
         }
     }
 
@@ -133,6 +149,31 @@ namespace HockeyGM.Match.Sim
         }
     }
 
+    public sealed partial class FightState
+    {
+        internal void CopyFrom(FightState o)
+        {
+            Stage = o.Stage;
+            Cause = o.Cause;
+            Over = o.Over;
+            Ticks = o.Ticks;
+            A = o.A;
+            B = o.B;
+            Jumped = o.Jumped;
+            AtTheDraw = o.AtTheDraw;
+            Winner = o.Winner;
+            End = o.End;
+            GrudgeBy = o.GrudgeBy;
+            GrudgeOver = o.GrudgeOver;
+            Grudge = o.Grudge;
+            GrudgeTick = o.GrudgeTick;
+            Answers = o.Answers;
+            Refused = o.Refused;
+            RefusedBy = o.RefusedBy;
+            RefusedTick = o.RefusedTick;
+        }
+    }
+
     public sealed partial class Match
     {
         internal void CopyFrom(Match o)
@@ -164,6 +205,7 @@ namespace HockeyGM.Match.Sim
             _rng.CopyFrom(o._rng);
             _phaseTicks = o._phaseTicks;
             Draw.CopyFrom(o.Draw);
+            Fight.CopyFrom(o.Fight);
             KnockDowns = o.KnockDowns;
             Copy.List(o._goaliePath, _goaliePath);
             Copy.Told(o._injuries, _injuries);
@@ -193,7 +235,6 @@ namespace HockeyGM.Match.Sim
             _icingY = o._icingY;
             _pendingSide = o._pendingSide;
             _cleanRelease = o._cleanRelease;
-            _fightAfter = o._fightAfter;
             _stillTicks = o._stillTicks;
             _deadTicks = o._deadTicks;
             Copy.Array(o._gear, _gear);
@@ -270,6 +311,9 @@ namespace HockeyGM.Match.Sim
             SweepWait = o.SweepWait;
             GloveTicks = o.GloveTicks;
             GloveWait = o.GloveWait;
+            Fights = o.Fights;
+            SaidNo = o.SaidNo;
+            CallTicks = o.CallTicks;
             Track = o.Track;
             GoalieOut = o.GoalieOut;
             Keeper = o.Keeper;

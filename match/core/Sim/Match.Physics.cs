@@ -483,6 +483,7 @@ namespace HockeyGM.Match.Sim
                     var b = _players[j];
                     if (!b.OnIce) continue;
                     if (Vec2.Distance(a.Position, b.Position) >= a.Radius + b.Radius) continue;
+                    if (Fight.Dropped && (Fight.Has(i) || Fight.Has(j))) continue;
                     if (a.DownTicks > 0 != b.DownTicks > 0 && (a.DownTicks > 0 ? Trip(b, a) : Trip(a, b))) continue;
                     if (_skilled.Length > 0 && a.Side != b.Side && (Rolls(a, b) || Rolls(b, a))) continue;
                     // What each can stand up to is what he had when they met, not after.
@@ -510,6 +511,7 @@ namespace HockeyGM.Match.Sim
                     if (hitB) b.ActionLanded = true;
                     if (!opponents || a.IsGoalie || b.IsGoalie)
                     {
+                        if (opponents && met.Closing > RunsGoalie) Remember(a.IsGoalie ? b : a, a.IsGoalie ? a : b, false);
                         Brush(a, b, met, holdA, holdB, opponents);
                         continue;
                     }
@@ -686,7 +688,7 @@ namespace HockeyGM.Match.Sim
         {
             foreach (var p in _players)
             {
-                if (!p.OnIce || p.IsGoalie) continue;
+                if (!p.OnIce || p.IsGoalie || Fight.Dropped && Fight.Has(p.Index)) continue; // (Match.Fight.cs)
                 p.Action = ActionKind.None;
                 Skating.Step(p, 1.0, CoreInfo.Dt);
             }

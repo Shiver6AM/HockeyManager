@@ -75,6 +75,7 @@ sealed class Fouls
         t.Add("pins broken", m.PinsBroken);
         t.Add("pin whistles", m.PinWhistles);
         t.Add("goals", m.GoalEvents.Count);
+        foreach (var x in m.InjuryEvents) t.Add(person ? m.Players[m.IndexOf(x.PlayerId)].Side == Side.Home ? "hurt his" : "hurt theirs" : "hurt");
         return t;
     }
 
@@ -90,6 +91,6 @@ sealed class Fouls
         foreach (var what in new[] { "poke", "lift" })
             Console.WriteLine($"  {what}s      " + string.Join("; ", new[] { "front", "side", "behind" }.Select(w => $"from {w} {Of($"{what} {w}") / n:0.0} a game, puck off him {Of($"{what} {w} won") / Math.Max(1, Of($"{what} {w}")):P0}")));
         Console.WriteLine($"  sent       " + string.Join(", ", t._sum.Where(x => x.Key.StartsWith("sent ")).Select(x => $"{x.Key.Substring(5)} {x.Value / n:0.0}")) + $" a game; pins {Of("pins") / n:0.0} a game, he got out of {Of("pins broken") / Math.Max(1, Of("pins")):P0}, whistled {Of("pin whistles") / Math.Max(1, Of("pins")):P0}");
-        Console.WriteLine($"  behind him somebody within 1.6 m {Of("carry draped") / Math.Max(1, Of("carry")):P0} of the time; hits {Of("hits") / n:0.0}, goals {Of("goals") / n:0.00} a game");
+        Console.WriteLine($"  behind him somebody within 1.6 m {Of("carry draped") / Math.Max(1, Of("carry")):P0} of the time; hits {Of("hits") / n:0.0}, goals {Of("goals") / n:0.00} a game; hurt {string.Join(", ", t._sum.Where(x => x.Key.StartsWith("hurt")).Select(x => $"{x.Key} {x.Value / n:0.00}"))}");
     }
 }

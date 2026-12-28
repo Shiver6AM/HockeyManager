@@ -682,6 +682,7 @@ export interface PlayEvent {
     | 'penalty'
     | 'penalty-over'
     | 'fight'
+    | 'fight-over'
     | 'hit'
     | 'injury'
     | 'goalie-pulled'

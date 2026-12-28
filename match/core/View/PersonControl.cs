@@ -74,6 +74,7 @@ namespace HockeyGM.Match.View
             var pick = Absent ? -1
                 : Man != null ? Himself(m, switchNow)
                 : Keeps is LineSlot slot ? InPosition(m, slot)
+                : Fighter(m) is var f && f >= 0 ? f
                 : _people != null && _people.Shares(this) ? (_away ? _passTo : _people.Pick(m, this, switchNow))
                 : m.Phase == MatchPhase.Faceoff ? m.DrawMan(_side).Index : _away ? _passTo : PlayerSwitch.Pick(m, _side, Controlled, switchNow);
             if (pick == Controlled) return false;
@@ -95,6 +96,14 @@ namespace HockeyGM.Match.View
             if (m.Phase != MatchPhase.Play) (ComingOff, _asks) = (false, false);
             else if (switchNow && !ComingOff) (ComingOff, _asks) = (true, true);
             return ComingOff && p.Changing && m.Puck.Carrier != i ? -1 : i;
+        }
+
+        /// <summary>His side's man in a fight, or in on one: whoever switches has him.</summary>
+        private int Fighter(Sim.Match m)
+        {
+            if (!m.Fight.On) return -1;
+            var i = m.Players[m.Fight.A.Man].Side == _side ? m.Fight.A.Man : m.Fight.B.Man;
+            return m.Players[i].OnIce && (_people == null || _people.Free(this, m.Players[i])) ? i : -1;
         }
 
         private int Off()

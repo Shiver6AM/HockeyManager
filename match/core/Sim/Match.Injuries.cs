@@ -87,7 +87,7 @@ namespace HockeyGM.Match.Sim
         {
             var t = Team(p.Side);
             var s = Setup.Rules.Sliders;
-            if (Phase != MatchPhase.Play || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
+            if (Phase != MatchPhase.Play && !Fight.On || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
             var rng = new Rng(Rng.DeriveSeed(Setup.Seed, $"hurt {Tick} {p.Index}"));
             if (!rng.Chance(chance * s.InjuryRate * (0.4 + 2 * p.Setup.Hidden.InjuryProneness))) return false;
             if (p.IsGoalie ? Backup(t) < 0 : t.Players.Count(i => !_players[i].IsGoalie && !t.IsHurt(i)) <= FewestHealthy) return false;

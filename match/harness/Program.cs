@@ -191,6 +191,19 @@ switch (args[0])
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
+    case "brawls":
+    {
+        // Fights: how many, over what, how they go and who wins. --often sets the league's slider.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var often = double.Parse(Opt(args, "--often") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Brawls[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Brawls.Play(setups[k % setups.Count], (uint)k, often));
+        Brawls.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
     case "draws":
     {
         // Who wins faceoffs, and what a team does with the ones it wins in its own end.
