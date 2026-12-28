@@ -342,14 +342,11 @@ namespace HockeyGM.Game
             Prefs.ReadOnly = checking;
             OnlineRoom.Remembered = checking ? null : Path.Combine(Site.Lasting, "relay.txt");
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
+            if (!checking && Updater.Tidy() is { Length: > 0 } words) Status = words; // (before the menu that says so)
             var ui = GameUi.Attach(this, new LeagueAccount(Path.Combine(checking ? dir : Site.Lasting, "league"), Site.Here?.Origin),
                 Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "leagues")) : null, Site.Here == null ? new SaveFolder(Path.Combine(checking ? dir : Site.Lasting, "careers")) : null);
             if (checking) gameObject.AddComponent<SmokeCheck>().Run(this, ui, dir);
-            else
-            {
-                if (Updater.Tidy() is { Length: > 0 } words) Status = words;
-                UpdateCheck.Begin(gameObject);
-            }
+            else UpdateCheck.Begin(gameObject);
         }
 
         // ------------------------------------------------------------------ files
