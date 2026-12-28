@@ -232,7 +232,7 @@
 }
 .logo { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 92px; color: #f5f8fc; letter-spacing: 2px; margin-bottom: -14px; }
 .logo-sub { font-size: 26px; color: #8a9bb4; margin-bottom: 44px; }
-.menu-status { font-size: 18px; color: #fbbf24; white-space: normal; margin-top: 28px; width: 400px; }
+.menu-status { position: absolute; left: 668px; top: 120px; max-width: 760px; padding: 12px 20px; font-size: 22px; color: #f5f8fc; background-color: rgba(11, 18, 32, 0.93); border-radius: 6px; white-space: normal; }
 
 .menu-button, .menu-update, .button, .segment, .arrow, .list-button {
     -unity-font-definition: url("Oswald-Medium.ttf");
