@@ -95,6 +95,98 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void TheCrowdNeverGoesRound()
+        {
+            var lengths = new[] { 41.3, 47.9, 53.7, 59.1 };
+            var mix = new CrowdMix(lengths, 7);
+            const double dt = 1 / 60.0;
+            var entered = new int[4];
+            var at = new double[4];
+            var last = mix.Beds.Select(b => b.Level).ToArray();
+            // Where each bed is in itself, twice a second: the same two at the same two places would be the same crowd again.
+            var moments = new HashSet<string>();
+            int again = 0, together = 0;
+            for (var tick = 0; tick < 20 * 60 * 60; tick++)
+            {
+                mix.Tick(dt);
+                Assert.Equal(1, mix.Beds.Sum(b => b.Level * b.Level), 6);
+                for (var i = 0; i < 4; i++)
+                {
+                    var b = mix.Beds[i];
+                    if (entered[i] != b.Entrances)
+                    {
+                        if (tick > 0) Assert.True(last[i] < 1e-9, "one that could be heard was moved");
+                        Assert.InRange(b.From, 0, lengths[i]);
+                        (entered[i], at[i]) = (b.Entrances, b.From);
+                    }
+                    at[i] = (at[i] + dt * b.Speed) % lengths[i];
+                    if (tick > 0) Assert.True(Math.Abs(b.Level - last[i]) < 0.03, $"a bed jumps by {Math.Abs(b.Level - last[i])}");
+                    last[i] = b.Level;
+                }
+                if (tick % 30 > 0) continue;
+                var up = Enumerable.Range(0, 4).Where(i => mix.Beds[i].Level > 0.3).ToList();
+                if (up.Count < 2) continue;
+                together++;
+                if (!moments.Add(string.Join("|", up.Select(i => $"{i}:{(int)(at[i] * 10)}")))) again++;
+            }
+            Assert.True(together > 2000 && again < together / 200, $"{again} of {together} moments came again in twenty minutes");
+            Assert.All(mix.Beds, b => Assert.True(b.Entrances > 10));
+            Assert.NotEqual(new CrowdMix(lengths, 8).Beds.Select(b => b.From), new CrowdMix(lengths, 9).Beds.Select(b => b.From));
+        }
+
+        [Fact]
+        public void OneBedOfCrowdIsStillACrowd()
+        {
+            var mix = new CrowdMix(new[] { 8.0 }, 3);
+            for (var i = 0; i < 4000; i++) mix.Tick(0.02);
+            Assert.Equal((1.0, 0.0, 1), (Math.Round(mix.Beds[0].Level, 6), mix.Beds[0].Side, mix.Beds[0].Entrances));
+        }
+
+        [Fact]
+        public void TakesSuitTheForceAndDontRepeat()
+        {
+            var rng = new Random(5);
+            var names = new[] { "Pad Hard 1", "Pad Hard 2", "Pad Hard 3", "Pad Hard 4", "Pad Soft 1", "Pad Soft 2", "Pad Soft 3" };
+            var takes = new Takes(Sfx.Pad, names);
+            var last = -1;
+            var used = new HashSet<int>();
+            for (var i = 0; i < 2000; i++)
+            {
+                var level = rng.NextDouble();
+                var take = takes.Next(level, rng.NextDouble);
+                Assert.NotEqual(last, take);
+                if (level > 0.85) Assert.StartsWith("Pad Hard", names[take]);
+                if (level < 0.6) Assert.StartsWith("Pad Soft", names[take]);
+                last = take;
+                used.Add(take);
+            }
+            Assert.Equal(names.Length, used.Count);
+            // Where there are light ones the plain ones are heavy; where there aren't they do for everything.
+            Assert.True(new Takes(Sfx.Boards, new[] { "Boards 1", "Boards Soft 1" }).Heavy(0));
+            Assert.Null(new Takes(Sfx.Pass, new[] { "Pass 1", "Pass 2" }).Heavy(0));
+            Assert.Equal(0, new Takes(Sfx.Horn, new[] { "Horn 1" }).Next(0, rng.NextDouble));
+        }
+
+        [Fact]
+        public void EveryImpactHasTakesEnoughAndTheyAllFit()
+        {
+            var folder = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (folder != null && !System.IO.Directory.Exists(System.IO.Path.Combine(folder.FullName, "unity", "Assets"))) folder = folder.Parent;
+            var files = new System.IO.DirectoryInfo(System.IO.Path.Combine(folder!.FullName, "unity", "Assets", "Match", "Resources", "Sounds")).GetFiles("*.ogg");
+            var takes = new Dictionary<Sfx, int>();
+            foreach (var f in files)
+            {
+                Assert.True(Takes.TryName(System.IO.Path.GetFileNameWithoutExtension(f.Name), out var s), f.Name);
+                Assert.True(System.IO.File.Exists(f.FullName + ".meta"), $"{f.Name} has no .meta");
+                takes[s] = takes.GetValueOrDefault(s) + 1;
+            }
+            foreach (var s in new[] { Sfx.Pad, Sfx.Glove, Sfx.Block, Sfx.Net, Sfx.Clash, Sfx.Lift, Sfx.Boards, Sfx.Glass, Sfx.Post, Sfx.Crossbar, Sfx.Hit, Sfx.Crash, Sfx.Bump, Sfx.Ooh, Sfx.Cheer })
+                Assert.True(takes.GetValueOrDefault(s) >= 3, $"{s} has {takes.GetValueOrDefault(s)} takes");
+            Assert.True(takes[Sfx.Murmur] >= 4);
+            Assert.True(files.Sum(f => f.Length) < 6_000_000, $"{files.Sum(f => f.Length)} bytes of sound");
+        }
+
+        [Fact]
         public void AJumpInAReplayIsSilent()
         {
             var m = new Sim.Match(Fixtures.Setup("game-243"));
