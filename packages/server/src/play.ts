@@ -524,7 +524,7 @@ export const matchResultSchema = z
             period,
             clock: secs,
             type: z.enum([
-              'period-start', 'period-end', 'faceoff', 'shot', 'miss', 'block', 'goal', 'penalty', 'penalty-over', 'fight', 'hit',
+              'period-start', 'period-end', 'faceoff', 'shot', 'miss', 'block', 'goal', 'penalty', 'penalty-over', 'fight', 'fight-over', 'hit',
               'injury', 'goalie-pulled', 'goalie-back', 'goalie-change', 'shootout', 'final',
             ]),
             side: side.nullable(),

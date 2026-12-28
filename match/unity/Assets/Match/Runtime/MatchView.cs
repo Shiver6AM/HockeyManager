@@ -191,6 +191,12 @@ namespace HockeyGM.Game
             if (b.Tick > a.Tick) _puckGoes = (Coords.ToUnity(b.Puck) - Coords.ToUnity(a.Puck)) * ((float)CoreInfo.TickRate / (b.Tick - a.Tick));
             if (b.Fight < FightStage.Squaring && Down.Count > 0) Down.Clear();
             Down.Step(dt);
+            if (camera != null && b.Fight >= FightStage.Squaring)
+            {
+                var way = camera.transform.forward;
+                way.y = 0;
+                if (way.sqrMagnitude > 0.01f) Linesman.Away = Partner.Away = way.normalized;
+            }
             for (var i = 0; i < _figures.Length && i < b.Players.Length; i++)
             {
                 var f = _figures[i];

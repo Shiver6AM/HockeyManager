@@ -747,7 +747,7 @@ namespace HockeyGM.Game
             if (_view != null && Match != null)
             {
                 var show = Replaying || Opening;
-                _view.Named = Current == Mode.Menu || show ? Names.Off : Prefs.Names;
+                _view.Named = Current == Mode.Menu || show || _curr.Fight >= FightStage.Squaring ? Names.Off : Prefs.Names;
                 _view.You = You;
                 if (Replaying)
                 {
@@ -768,7 +768,12 @@ namespace HockeyGM.Game
                     if (Controlled >= 0 && Current == Mode.Live) focus = Vector3.Lerp(focus, _view.Player(Controlled).position, Career != null ? 0.5f : GameCamera.ControlledPull); // (a career is about him)
                     var fought = _curr.Fight >= FightStage.Squaring;
                     _broadcast.Near = fought ? 1 : 0;
-                    if (fought) focus = (_view.Player(_curr.FightA.Man).position + _view.Player(_curr.FightB.Man).position) / 2;
+                    if (fought)
+                    {
+                        var (one, other) = (_view.Player(_curr.FightA.Man).position, _view.Player(_curr.FightB.Man).position);
+                        focus = (one + other) / 2;
+                        if (_curr.Fight < FightStage.Over) _broadcast.Line = other - one;
+                    }
                     _broadcast.Track(focus, GameCamera.Spread(focus, skaters), Time.deltaTime, Attack);
                 }
                 _rink?.Nets(_replay.Frame ?? _curr, Time.deltaTime);

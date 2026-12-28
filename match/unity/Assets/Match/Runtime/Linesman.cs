@@ -22,6 +22,8 @@ namespace HockeyGM.Game
 
         /// <summary>The other one: he's only there for a fight, and comes in from the other side.</summary>
         public bool Partner;
+        /// <summary>Along the ice, away from whoever is watching: they keep to the far side of a fight, so it can be seen.</summary>
+        public Vector3 Away = Vector3.forward;
 
         public Linesman(Transform parent, Font? font, int face = 41)
         {
@@ -69,10 +71,10 @@ namespace HockeyGM.Game
             var line = (b - a).normalized;
             if (line.sqrMagnitude < 0.1f) line = Vector3.right;
             // Both on the far side of it from the cameras, one to each hand.
-            var out_ = new Vector3(Partner ? -0.82f : 0.82f, 0, 0.57f);
+            var out_ = Vector3.Cross(Vector3.up, Away) * (Partner ? -0.82f : 0.82f) + Away * 0.57f;
             var over = f.Fight == FightStage.Over;
             var mine = Partner ? b : a;
-            var to = over ? mine + ((middle - mine).normalized * 0.35f + Vector3.forward * 0.62f) : middle + out_ * 3.1f;
+            var to = over ? mine + ((middle - mine).normalized * 0.35f + Away * 0.62f) : middle + out_ * 3.1f;
             if (!_placed || Partner && f.Fight == FightStage.Squaring && f.FightTicks < 3)
             {
                 _at = middle + out_ * 6;

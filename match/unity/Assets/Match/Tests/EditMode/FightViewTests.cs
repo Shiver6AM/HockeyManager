@@ -134,5 +134,35 @@ namespace HockeyGM.Game.Tests
             hud.Update(m, -1, false);
             Assert.That(hud.Up, Is.False);
         }
+
+        [Test]
+        public void TheCameraComesRoundToSeeItSideOn([Values(GameView.Overhead, GameView.Broadcast)] GameView view, [Values(0f, 60f, 90f, 150f)] float line, [Values(-11f, 0f, 11f)] float z)
+        {
+            var holder = new GameObject("fight camera", typeof(Camera));
+            try
+            {
+                var game = holder.AddComponent<GameCamera>();
+                game.View = view;
+                var middle = new Vector3(8, 0, z);
+                game.Snap(middle);
+                game.Track(middle, 10, 1 / 60f);
+                var (before, looked) = (holder.transform.position, holder.transform.rotation);
+                (game.Near, game.Line) = (1, Quaternion.Euler(0, line, 0) * Vector3.forward);
+                for (var i = 0; i < 300; i++) game.Track(middle, 10, 1 / 60f);
+                var way = holder.transform.forward;
+                way.y = 0;
+                Assert.Less(Mathf.Abs(Vector3.Dot(way.normalized, game.Line)), 0.1f, "side on");
+                Assert.Less(Mathf.Abs(holder.transform.position.z), 13, "in the rink, not in the seats");
+                Assert.That(Vector3.Distance(holder.transform.position, middle), Is.InRange(7f, 10f));
+                game.Near = 0;
+                for (var i = 0; i < 600; i++) game.Track(middle, 10, 1 / 60f);
+                Assert.Less(Vector3.Distance(holder.transform.position, before), 0.3f, "and back to where it was");
+                Assert.Less(Quaternion.Angle(holder.transform.rotation, looked), 1);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(holder);
+            }
+        }
     }
 }
