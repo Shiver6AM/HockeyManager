@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Button, ErrorBox } from '../components/ui';
+import { Button, ErrorBox, Spinner } from '../components/ui';
 import { useTRPC } from '../trpc';
 
 export function LoginPage() {
@@ -15,15 +15,19 @@ export function LoginPage() {
   const login = useMutation(trpc.auth.login.mutationOptions({ onSuccess }));
   const register = useMutation(trpc.auth.register.mutationOptions({ onSuccess }));
   const reset = useMutation(trpc.auth.reset.mutationOptions({ onSuccess }));
+  // (Until the site has said, and if it can't: they are.)
+  const passwords = useQuery(trpc.auth.passwords.queryOptions());
+  const asks = passwords.data?.required ?? true;
   const busy = login.isPending || register.isPending || reset.isPending;
   const current = { login, register, reset }[mode];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'login') login.mutate({ username, password });
+    if (mode === 'login') login.mutate({ username, password: asks ? password : undefined });
     else if (mode === 'reset') reset.mutate({ code, password });
-    else register.mutate({ username, password, displayName: displayName || username });
+    else register.mutate({ username, password: asks ? password : undefined, displayName: displayName || username });
   };
+  if (passwords.isLoading) return <Spinner />;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_#1c2a44_0%,_#070b14_60%)] p-4">
@@ -59,19 +63,23 @@ export function LoginPage() {
             <Field label="Username" value={username} onChange={setUsername} autoComplete="username" />
           )}
           {mode === 'register' && <Field label="Display name" value={displayName} onChange={setDisplayName} placeholder="How other managers see you" />}
-          <Field
-            label={mode === 'reset' ? 'New password' : 'Password'}
-            type="password"
-            value={password}
-            onChange={setPassword}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            placeholder={mode === 'login' ? undefined : 'At least 8 characters'}
-          />
+          {asks ? (
+            <Field
+              label={mode === 'reset' ? 'New password' : 'Password'}
+              type="password"
+              value={password}
+              onChange={setPassword}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              placeholder={mode === 'login' ? undefined : 'At least 8 characters'}
+            />
+          ) : (
+            <p className="text-xs text-ice-400">This site doesn't ask for passwords, so anyone who knows your username can log in as you.</p>
+          )}
           <ErrorBox error={current.error} />
-          <Button type="submit" className="w-full py-2" disabled={busy || !password || !(mode === 'reset' ? code : username)}>
+          <Button type="submit" className="w-full py-2" disabled={busy || (asks && !password) || !(mode === 'reset' ? code : username)}>
             {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : mode === 'reset' ? 'Set password and log in' : 'Create account'}
           </Button>
-          {mode === 'login' && (
+          {mode === 'login' && asks && (
             <button type="button" className="w-full text-center text-sm text-ice-400 hover:text-white hover:underline" onClick={() => setMode('reset')}>
               Forgot your password?
             </button>

@@ -16,6 +16,15 @@ export interface User {
   displayName: string;
 }
 
+/**
+ * Whether logging in takes a password. The site's owner can turn that off (REQUIRE_PASSWORDS=off, see DEPLOY.md): then
+ * a username is enough, for anyone who has it. Anything but a plain "off" leaves passwords on.
+ */
+export const passwordsRequired = () => !/^(off|false|no|0)$/i.test(process.env.REQUIRE_PASSWORDS?.trim() ?? '');
+
+/** In place of a hash, for an account made while passwords were off: no password matches it. */
+export const NO_PASSWORD = 'none';
+
 export const newId = (prefix: string) => `${prefix}_${randomBytes(9).toString('base64url')}`;
 
 export async function hashPassword(password: string): Promise<string> {
@@ -25,6 +34,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (stored === NO_PASSWORD) return false;
   const [, saltB64, keyB64] = stored.split('$');
   const expected = Buffer.from(keyB64, 'base64');
   const key = await scrypt(password, Buffer.from(saltB64, 'base64'), expected.length);
@@ -43,11 +53,13 @@ export const hashCode = (code: string) =>
     .update(code.toUpperCase().replace(/[^A-Z0-9]/g, ''))
     .digest('hex');
 
-export async function createSession(db: Queryable, userId: string): Promise<string> {
+/** `noPassword`: got without one, so it lasts only while passwords are off. */
+export async function createSession(db: Queryable, userId: string, noPassword = !passwordsRequired()): Promise<string> {
   const token = randomBytes(32).toString('base64url');
-  await db.query(`insert into sessions (token, user_id, expires_at) values ($1, $2, now() + interval '${SESSION_DAYS} days')`, [
+  await db.query(`insert into sessions (token, user_id, expires_at, no_password) values ($1, $2, now() + interval '${SESSION_DAYS} days', $3)`, [
     token,
     userId,
+    noPassword,
   ]);
   return token;
 }
@@ -56,8 +68,8 @@ export async function userFromToken(db: Queryable, token: string | undefined): P
   if (!token) return null;
   const rows = await db.query<{ id: string; username: string; display_name: string }>(
     `select u.id, u.username, u.display_name from sessions s join users u on u.id = s.user_id
-     where s.token = $1 and s.expires_at > now()`,
-    [token],
+     where s.token = $1 and s.expires_at > now() and not (s.no_password and $2)`,
+    [token, passwordsRequired()],
   );
   const r = rows[0];
   return r ? { id: r.id, username: r.username, displayName: r.display_name } : null;
@@ -75,10 +87,10 @@ async function setPassword(q: Queryable, userId: string, hash: string, keep: str
   await q.query('delete from reset_codes where user_id = $1', [userId]);
 }
 
-/** False: the current password isn't right. */
+/** False: the current password isn't right. (An account that has none yet needs none to set one.) */
 export async function changePassword(db: Db, userId: string, current: string, next: string, keep: string | null): Promise<boolean> {
   const [u] = await db.query<{ password_hash: string }>('select password_hash from users where id = $1', [userId]);
-  if (!u || !(await verifyPassword(current, u.password_hash))) return false;
+  if (!u || (u.password_hash !== NO_PASSWORD && !(await verifyPassword(current, u.password_hash)))) return false;
   const hash = await hashPassword(next);
   await db.tx((q) => setPassword(q, userId, hash, keep));
   return true;

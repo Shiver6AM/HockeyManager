@@ -202,4 +202,11 @@ create table reset_codes (
 alter table reset_codes enable row level security;
 `,
   ],
+  [
+    // Sessions got while the site asked for no passwords (REQUIRE_PASSWORDS=off): they end when it asks again.
+    '011_sessions_without_passwords',
+    `
+alter table sessions add column no_password boolean not null default false;
+`,
+  ],
 ];

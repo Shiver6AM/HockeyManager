@@ -1,5 +1,5 @@
-/** Phase 57: changing a password, and a commissioner's one-time code for someone who has forgotten his. */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+/** Phase 57: changing a password, a commissioner's one-time code for someone who has forgotten his, and a site that asks for none. */
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Scheduler } from '../src/advance';
 import { appRouter } from '../src/app';
 import { userFromToken } from '../src/auth';
@@ -34,6 +34,8 @@ describe('phase 57: passwords', () => {
     scheduler.stop();
     await db.close();
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   it('changes a password, and signs out everywhere else', async () => {
     const p = await person('change57');
@@ -101,5 +103,41 @@ describe('phase 57: passwords', () => {
     await expect(ask(boss, friend.id)).resolves.toBeTruthy();
     await league('theirs57', other, friend);
     await expect(ask(boss, friend.id)).rejects.toThrow('someone else runs');
+  });
+
+  it('asks for passwords unless the owner has plainly turned them off', async () => {
+    await person('strict57');
+    for (const v of ['', 'on', 'true', 'offf']) {
+      vi.stubEnv('REQUIRE_PASSWORDS', v);
+      const nobody = await caller();
+      expect(await nobody.auth.passwords()).toEqual({ required: true, mine: false });
+      await expect(nobody.auth.login({ username: 'strict57' })).rejects.toThrow('Wrong');
+      await expect(nobody.auth.register({ username: 'none57', displayName: 'None' })).rejects.toThrow('Choose a password');
+    }
+  });
+
+  it('lets people in by username while passwords are off, and out again when they are back', async () => {
+    const old = await person('old57');
+    vi.stubEnv('REQUIRE_PASSWORDS', 'off');
+    const nobody = await caller();
+    const oldIn = await nobody.auth.login({ username: 'OLD57' });
+    expect(oldIn.id).toBe(old.id);
+    await expect(nobody.auth.login({ username: 'ghost57' })).rejects.toThrow('Nobody');
+    const [quiet, careful] = [await nobody.auth.register({ username: 'quiet57', displayName: 'Quiet' }), await nobody.auth.register({ username: 'careful57', displayName: 'Careful' })];
+    const oldApi = await caller(oldIn.token);
+    const app = await nobody.play.link({ code: (await oldApi.play.code()).code });
+    expect(await oldApi.auth.passwords()).toEqual({ required: false, mine: true });
+    // Someone who has a password still has to know it to change it; someone with none just sets one.
+    await expect(oldApi.auth.changePassword({ current: '', password: 'taken-password' })).rejects.toThrow("isn't right");
+    const carefulApi = await caller(careful.token);
+    expect(await carefulApi.auth.passwords()).toEqual({ required: false, mine: false });
+    await carefulApi.auth.changePassword({ current: '', password: 'careful-password' });
+
+    vi.stubEnv('REQUIRE_PASSWORDS', undefined);
+    for (const t of [oldIn.token, app.token, quiet.token, careful.token]) expect(await userFromToken(db, t)).toBeNull();
+    expect(await userFromToken(db, old.token)).toMatchObject({ id: old.id }); // (he logged in with his password)
+    expect((await login('old57', 'first-password')).id).toBe(old.id);
+    expect((await login('careful57', 'careful-password')).id).toBe(careful.id);
+    for (const p of ['', 'none']) await expect(login('quiet57', p)).rejects.toThrow('Wrong');
   });
 });

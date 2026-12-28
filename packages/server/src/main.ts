@@ -8,6 +8,7 @@
  *   PG_POOL_MAX   Postgres connections (default 5)
  *   DATABASE_CA_CERT  optional PEM to verify the database's TLS certificate
  *   WEB_DIST      built web app to serve (default ../web/dist, if built)
+ *   REQUIRE_PASSWORDS  "off": a username is enough to log in (see DEPLOY.md)
  *   KEEPALIVE_HOURS  how often to check in with Postgres so a free Supabase
  *                 project doesn't pause (default 6; 0 = off)
  */
