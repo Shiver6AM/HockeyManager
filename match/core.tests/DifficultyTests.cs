@@ -280,7 +280,8 @@ namespace HockeyGM.Match.Tests
             for (var d = 2; d < margin.Length; d++)
             {
                 Assert.True(margin[1] > margin[d] + 0.7, $"{Difficulty.All[d].Name} is clearly harder than pro: {margin[d]:0.00} against {margin[1]:0.00}");
-                Assert.InRange(margin[d], -2.5, 1.6);
+                // (All-star is 0.9 over 300 games since nets stay on and there are fights; 60 games can be 1.1 either side of that.)
+                Assert.InRange(margin[d], -2.5, 2.0);
             }
         }
     }
