@@ -152,8 +152,9 @@ export function slotBonusOf(roles: Record<Role, number>, slot: Slot, situation: 
 /**
  * Arrange a unit's players across its spots so each plays to his strengths
  * (the sum of slot edges is highest). Tries every arrangement (units are 3–6).
+ * `prefer` adds to a player's edge in a slot, as in `fillSlots`: what keeps him in his position.
  */
-export function arrangeUnit(players: Player[], slots: Slot[], basis: Role[]): Player[] {
+export function arrangeUnit(players: Player[], slots: Slot[], basis: Role[], prefer?: (slot: Slot, p: Player) => number): Player[] {
   const n = players.length;
   // Score of each player in each spot, computed once.
   const score = players.map((p) => {
@@ -161,7 +162,7 @@ export function arrangeUnit(players: Player[], slots: Slot[], basis: Role[]): Pl
     let m = 0;
     for (const r of basis) m += roles[r];
     m /= basis.length;
-    return slots.map((sl) => (sl ? roles[sl.role] - m + 0.01 * roles[sl.role] : 0));
+    return slots.map((sl) => (sl ? roles[sl.role] - m + 0.01 * roles[sl.role] + (prefer ? prefer(sl, p) : 0) : 0));
   });
   const idx = players.map((_, i) => i);
   let best = [...idx];
