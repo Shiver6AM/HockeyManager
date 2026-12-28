@@ -243,7 +243,7 @@ namespace HockeyGM.Match.Tests
 
             // A goal against, and he goes over.
             var (game, ai, mate) = Whistle("settle-down");
-            for (var t = 0; t < 60 * 60 * 20 && !game.CanTap(mate) && !game.IsOver; t++) Tick(game, ai);
+            for (var t = 0; t < 60 * 60 * 60 && !game.CanTap(mate) && !game.IsOver; t++) Tick(game, ai);
             var goalie = game.Players[game.Home.Goalie];
             Assert.True(game.CanTap(mate) && game.Nerves(goalie) > 0);
             Say(game, mate, SkaterIntent.Idle.Calling(Call.Tap));

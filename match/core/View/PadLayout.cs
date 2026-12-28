@@ -45,6 +45,8 @@ namespace HockeyGM.Match.View
         Hustle = 2048,
         /// <summary>Hook the puck with the toe of the blade, to drag it in.</summary>
         Toe = 4096,
+        /// <summary>Flip it up over everybody: out of his end, or into theirs.</summary>
+        Flip = 8192,
     }
 
     public enum PadScheme
@@ -72,7 +74,7 @@ namespace HockeyGM.Match.View
                 (PadKeys.LB, PadActs.Protect, PadActs.Lift),
                 (PadKeys.A, PadActs.Shoot, PadActs.Shoot),
                 (PadKeys.X, PadActs.Check, PadActs.Check),
-                (PadKeys.B, PadActs.None, PadActs.Block),
+                (PadKeys.B, PadActs.Flip, PadActs.Block),
                 (PadKeys.Y, PadActs.Call, PadActs.Call),
                 (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
                 (PadKeys.RightStick, PadActs.Toe, PadActs.None),
@@ -89,7 +91,7 @@ namespace HockeyGM.Match.View
                 (PadKeys.LT, PadActs.Backskate, PadActs.Backskate),
                 (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
                 (PadKeys.RightStick, PadActs.Protect, PadActs.Protect),
-                (PadKeys.Down, PadActs.Block, PadActs.Block),
+                (PadKeys.Down, PadActs.Flip, PadActs.Block),
             },
         };
 

@@ -321,6 +321,8 @@ namespace HockeyGM.Game
                 hint = to >= 0 ? $"Pass to {m.Players[to].Setup.LastName}" : "Pass into space";
                 if (me.IsGoalie) hint += Device.Pad ? $"   {Device.Name(PadLayout.KeyFor(Prefs.Scheme, PadActs.Protect, true))}: cover it" : "   Z: cover it";
             }
+            if (me.PinnedBy >= 0) hint = "Pinned: push away from the boards";
+            else if (m.Holds(me) is { } held) hint = $"Pinning {held.Setup.LastName}: keep it down";
             var called = false;
             if (app.Career != null && !m.InShootout && !mine)
             {
@@ -444,7 +446,7 @@ namespace HockeyGM.Game
         private void Penalty(CoreMatch m, PenaltyEvent p)
         {
             var team = p.TeamId == m.Setup.Home.Id ? m.Setup.Home : m.Setup.Away;
-            Raise(team, $"{team.City} penalty", Name(m, p.PlayerId), $"{p.Minutes} minutes, {p.Infraction.ToLowerInvariant()}", 3.2f);
+            Raise(team, $"{team.City} penalty", Name(m, p.PlayerId), $"{p.Minutes} minutes, {p.Infraction.ToLowerInvariant()}{(CoreMatch.WhatFor(p.Infraction) is { Length: > 0 } why ? ": " + why : "")}", 4f);
         }
 
         private void Injury(CoreMatch m, InjuryEvent e)

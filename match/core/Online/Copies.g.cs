@@ -178,6 +178,10 @@ namespace HockeyGM.Match.Sim
             LastPuckContact = o.LastPuckContact;
             Copy.Array(o._obstacles, ref _obstacles);
             _obstacleCount = o._obstacleCount;
+            Lifts = o.Lifts;
+            Pins = o.Pins;
+            PinsBroken = o.PinsBroken;
+            PinWhistles = o.PinWhistles;
             Copy.Told(o._penaltyEvents, _penaltyEvents);
             Copy.Each(o._pending, _pending, (a, b) => b.CopyFrom(a));
             _faceoffSpot = o._faceoffSpot;
@@ -255,6 +259,12 @@ namespace HockeyGM.Match.Sim
             LegWait = o.LegWait;
             WallHit = o.WallHit;
             LiftedTicks = o.LiftedTicks;
+            HadIt = o.HadIt;
+            PinnedBy = o.PinnedBy;
+            PinTicks = o.PinTicks;
+            PinLost = o.PinLost;
+            PinFree = o.PinFree;
+            PinWait = o.PinWait;
             HandOff = o.HandOff;
             GripWait = o.GripWait;
             SweepWait = o.SweepWait;
@@ -304,6 +314,7 @@ namespace HockeyGM.Match.Sim
             CarryTicks = o.CarryTicks;
             WobblePhase = o.WobblePhase;
             LooseTicks = o.LooseTicks;
+            Flipped = o.Flipped;
         }
     }
 

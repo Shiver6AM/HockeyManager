@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Sound
         private Vec2[] _velocity = Array.Empty<Vec2>();
         private int[] _quiet = Array.Empty<int>();
         private int[] _stride = Array.Empty<int>();
-        private int _bounceQuiet, _nets;
+        private int _bounceQuiet, _nets, _lifts;
 
         /// <summary>How much noise there is in the seats, 0 to 1.</summary>
         public double Buzz { get; private set; } = 0.2;
@@ -46,7 +46,7 @@ namespace HockeyGM.Match.Sound
         {
             if (m != _match) (Buzz, Cheer, _hush, SinceHomeGoal) = (0.2, 0, 0, int.MaxValue / 2);
             _match = m;
-            _nets = m.NetsOff;
+            (_nets, _lifts) = (m.NetsOff, m.Lifts);
             if (_velocity.Length != m.Players.Count) (_velocity, _quiet, _stride) = (new Vec2[m.Players.Count], new int[m.Players.Count], new int[m.Players.Count]);
             Remember(m);
         }
@@ -210,6 +210,11 @@ namespace HockeyGM.Match.Sound
             if (wall > 0) into.Add(new Cue(wall > 4.5 ? Sfx.Crash : Sfx.Bump, wallAt, wall > 4.5 ? 0.2 + wall / 16 : 0.15 + wall / 12));
             if (brush > 0) into.Add(new Cue(Sfx.Bump, brushAt, 0.08 + brush / 7));
             if (m.ClashForce > 0.12) into.Add(new Cue(Sfx.Clash, m.ClashPlace, 0.12 + 0.55 * m.ClashForce));
+            // A lift: at the stick that went up.
+            if (m.Lifts > _lifts)
+                foreach (var p in m.Players)
+                    if (p.OnIce && p.LiftedTicks >= Sim.Match.LiftedTicks - 1) into.Add(new Cue(Sfx.Lift, p.Blade, 0.75));
+            _lifts = m.Lifts;
             if (m.NetsOff > _nets) into.Add(new Cue(Sfx.Post, at, 0.35));
             _nets = m.NetsOff;
 

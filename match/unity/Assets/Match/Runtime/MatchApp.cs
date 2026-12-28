@@ -818,6 +818,7 @@ namespace HockeyGM.Game
                     case Sfx.Hit or Sfx.Crash when near: Rumble.Kick(0.35f + 0.65f * hard, 0.5f * hard, 0.12f + 0.25f * hard); break;
                     case Sfx.Bump when near && (me.Knock.Ticks < 3 || me.WallHit > 0): Rumble.Kick(0.15f + 0.6f * hard, 0.1f + 0.3f * hard, 0.07f + 0.1f * hard); break;
                     case Sfx.Clash when near && me.Jarred > 0.05: Rumble.Kick(0, 0.15f + 0.5f * hard, 0.06f); break;
+                    case Sfx.Lift when near || Vec2.Distance(c.At, me.Blade) < 0.7: Rumble.Kick(0.1f, 0.55f, 0.1f); break;
                     case Sfx.Block when near: Rumble.Kick(0.4f, 0.3f, 0.14f); break;
                     case Sfx.SlapShot when near: Rumble.Kick(0.25f, 0.6f, 0.12f); break;
                     case Sfx.WristShot when near: Rumble.Kick(0, 0.4f, 0.08f); break;

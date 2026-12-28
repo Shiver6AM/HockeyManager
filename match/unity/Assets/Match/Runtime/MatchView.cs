@@ -245,6 +245,7 @@ namespace HockeyGM.Game
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);
             input.Toward = Coords.ToUnity(p.Aim);
+            (input.Lifted, input.Pinned, input.Pinning) = (p.Lifted, p.Pinned, p.Pinning);
             input.Stumbling = p.StumbleTicks > 8;
             input.WallOff = 9;
             if (!_staged)

@@ -37,6 +37,8 @@ namespace HockeyGM.Match.Sim
         Spin = 18,
         /// <summary>A shot with one hand on the stick, the other arm holding a man off.</summary>
         OneHand = 19,
+        /// <summary>Flipped up over everybody to come down flat ahead of them, and stay there: soft hands' way of getting it deep, or out.</summary>
+        FlipDump = 20,
     }
 
     public enum ActionPhase : byte
@@ -125,6 +127,7 @@ namespace HockeyGM.Match.Sim
             new ActionSpec(ActionKind.ReverseHit, 3, 24, 14),
             new ActionSpec(ActionKind.Spin, 0, 28, 6),
             new ActionSpec(ActionKind.OneHand, 9, 2, 12, needsPuck: true, minSpeed: 46 * Mph, maxSpeed: 63 * Mph, maxLift: 0.42, spread: 0.16, shot: true),
+            new ActionSpec(ActionKind.FlipDump, 10, 2, 14, needsPuck: true, minSpeed: 8, maxSpeed: 20, maxLift: 1.15, minLift: 0.60, spread: 0.09),
         };
 
         public static ActionSpec Of(ActionKind kind) => (int)kind < Table.Length ? Table[(int)kind] : Table[0];

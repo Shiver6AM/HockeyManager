@@ -40,7 +40,7 @@ namespace HockeyGM.Match.Sim
             p.Knock = new Knock { Kind = KnockKind.Bump, Push = way * jolt, Spin = Math.Max(-6, Math.Min(6, across * 0.4)), Force = Math.Min(0.6, force) };
             if (!jostle || Puck.Carrier != p.Index || SafeHands(p) || Phase != MatchPhase.Play) return;
             var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
-            if (_rng.Chance(0.35 * force * (1.3 - 0.6 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1))) KnockLoose(p.Velocity + way * 0.8, by);
+            if (_rng.Chance(0.35 * force * (1.3 - 0.6 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1) * (Behind(_players[by], p) ? FromBehind : 1))) KnockLoose(p.Velocity + way * 0.8, by);
         }
 
         /// <summary>Two men touched and neither threw a check: each feels the change in his speed.</summary>

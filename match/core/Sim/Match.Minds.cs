@@ -175,7 +175,10 @@ namespace HockeyGM.Match.Sim
             return true;
         }
 
-        private bool Late(PlayerState target) => Puck.Carrier != target.Index && Vec2.Distance(Puck.Position.XY, target.Position) > 3;
+        /// <summary>A man can be finished off for this long after the puck has left him (ticks): the hit was on its way.</summary>
+        public const int FinishWithin = 48;
+
+        private bool Late(PlayerState target) => Puck.Carrier != target.Index && Tick - target.HadIt > FinishWithin && Vec2.Distance(Puck.Position.XY, target.Position) > 3;
 
         /// <summary>Nobody moves him from there: whoever leans on him moves instead.</summary>
         private static void Stands(PlayerState p, Vec2 at, Vec2 velocity, PlayerState other)

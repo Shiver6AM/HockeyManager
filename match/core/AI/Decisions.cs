@@ -114,7 +114,7 @@ namespace HockeyGM.Match.AI
 
         /// <summary>With this much pressure (0 to 1) he may fire it all the way down instead, and that's worth less still: often an icing.</summary>
         public const double FirePressure = 0.8;
-        public const double FireWorth = -0.0172;
+        public const double FireWorth = -0.0172, FlipWorth = -0.0150;
 
         /// <summary>How much he's in the slot: 1 in it, fading to 0 outside.</summary>
         public static double InSlot(double dist, double angle) =>
@@ -373,6 +373,44 @@ namespace HockeyGM.Match.AI
             return odds;
         }
 
+        /// <summary>A flip's launch angle (radians): high enough to go over everybody, with time to get under it.</summary>
+        public const double FlipAngle = 0.85;
+        /// <summary>However short it is, it goes this high (metres): over the men in front of him.</summary>
+        public const double FlipOver = 2.6;
+
+        /// <summary>How to flip it so it comes down there, or as near as he can get it.</summary>
+        public static (Vec2 Aim, double Loft) Flip(PlayerState p, Vec2 to)
+        {
+            var spec = ActionSpec.Of(ActionKind.FlipDump);
+            var way = to - p.Blade;
+            var far = Math.Max(1, way.Length);
+            var angle = Math.Max(FlipAngle, Math.Min(spec.MaxLift, DetMath.Atan2(4 * FlipOver, far)));
+            var speed = Math.Sqrt(far * PuckPhysics.Gravity / DetMath.Sin(2 * angle));
+            var (least, most) = (spec.PassSpeed(p.Ratings, 0), spec.PassSpeed(p.Ratings, 1));
+            return (way.Normalized() * Math.Max(0.05, Math.Min(1, (speed - least) / (most - least))), (angle - spec.MinLift) / (spec.MaxLift - spec.MinLift));
+        }
+
+        /// <summary>
+        /// Where a flip the way he's pointing should come down. From his own half that's just past centre: out, a change for his side, and not
+        /// so far that it slides for icing. Past centre it's inside their blue line, with room to die in the corner.
+        /// </summary>
+        public static Vec2 FlipSpot(Sim.Match m, PlayerState p, Vec2 way)
+        {
+            var f = new AttackFrame(m.AttackSign(p.Side));
+            var u = f.U(p.Blade);
+            var deep = u < 0 ? 3.0 : RinkGeometry.BlueLineX + 5;
+            var ahead = Vec2.Dot(way.Normalized(), f.At(1, 0));
+            var far = ahead > 0.25 ? Math.Max(7, (deep - u) / ahead) : 12;
+            // In play with room to spare, however he aimed it.
+            // Pointed at the boards, it goes up along them.
+            for (; ; far -= 0.5)
+            {
+                var to = p.Blade + way.Normalized() * far;
+                to = new Vec2(to.X, Math.Max(3 - RinkGeometry.HalfWidth, Math.Min(RinkGeometry.HalfWidth - 3, to.Y)));
+                if (far <= 4 || RinkGeometry.Contains(to, 2.5)) return to;
+            }
+        }
+
         /// <summary>The loft (0..1 of the action's range) that lands a shot at height <paramref name="z"/> after <paramref name="dist"/> metres.</summary>
         public static double LoftFor(ActionSpec spec, double speed, double dist, double z)
         {
@@ -576,7 +614,10 @@ namespace HockeyGM.Match.AI
                     if (r1 <= race + 0.1) continue;
                     (corner, race) = (c, r1);
                 }
-                scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (corner - p.Blade).Normalized() * DumpPower, Loft = 0.3, To = -1, Value = (powerPlay ? -0.03 : 0.010) + 0.004 * pressure + ChaseWorth * race, Label = "dump" });
+                // With a step on the man in front there's time to flip it over him; with him right there it goes hard, round him.
+                var flips = pressure < 0.5;
+                var (aim, loft) = flips ? Flip(p, FlipSpot(m, p, corner - p.Blade)) : ((corner - p.Blade).Normalized() * DumpPower, 0.3);
+                scratch.Add(new PuckOption { Action = flips ? ActionKind.FlipDump : ActionKind.Dump, Aim = aim, Loft = loft, To = -1, Value = (powerPlay ? -0.03 : 0.010) + 0.004 * pressure + ChaseWorth * race, Label = "dump" });
             }
             // Killing a penalty: icing is allowed, so fire it down the ice.
             if (shortHanded && u < RinkGeometry.BlueLineX && pressure > (u < 0 ? 0.55 : 0.15))
@@ -597,6 +638,12 @@ namespace HockeyGM.Match.AI
                 {
                     var deep = f.At(RinkGeometry.GoalLineX + 2, (p.Position.Y >= 0 ? -1 : 1) * 9);
                     scratch.Add(new PuckOption { Action = ActionKind.Dump, Aim = (deep - p.Blade).Normalized() * 0.7, Loft = 0.35, To = -1, Value = FireWorth, Label = "fire out" });
+                }
+                else if (!shortHanded || u < 0)
+                {
+                    // With half a step, up over all of them and down past centre: out, and nobody has to chase it for icing.
+                    var (aim, loft) = Flip(p, FlipSpot(m, p, f.At(3, p.Position.Y * 0.8) - p.Blade));
+                    scratch.Add(new PuckOption { Action = ActionKind.FlipDump, Aim = aim, Loft = loft, To = -1, Value = FlipWorth + (shortHanded ? 0.012 : 0), Label = "flip out" });
                 }
             }
 

@@ -228,6 +228,8 @@ namespace HockeyGM.Match.Sim
             }
             Collide();
             if (Phase != MatchPhase.Play) return; // a penalty on a hit
+            PinTick();
+            if (Phase != MatchPhase.Play) return; // pinned on it too long
             Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
             foreach (var p in _players)
             {

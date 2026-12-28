@@ -537,6 +537,8 @@ namespace HockeyGM.Match.AI
             if (sharp != SharpMen.Nobody && carrier != null && carrier.Side != p.Side && (sharp == SharpMen.Defending || Roles.Chases(role))
                 && (buttons & IntentButtons.Backskate) == 0) buttons |= IntentButtons.Direct;
             var intent = still ? SkaterIntent.Idle : SkaterIntent.Skate(v, effort, buttons);
+            // He has a man on the boards: he keeps him there.
+            if (m.Holds(p) != null) return intent.With(IntentButtons.Check);
             if (p.Action != ActionKind.None || p.DownTicks > 0) return intent; // committed: an action finishes
             if (role == Role.Carrier && m.Puck.Carrier == p.Index) return PuckDecisions ? Carry(m, p, brain, intent, v, top) : intent;
             if (carrier != null && carrier.Side != p.Side) return DefensivePlays ? Defend(m, p, role, carrier, f, intent) : intent;
@@ -748,9 +750,18 @@ namespace HockeyGM.Match.AI
             return intent.WithAction(pick.Action, pick.Aim, pick.Loft);
         }
 
+        /// <summary>How often a man who could pin the carrier does (each time he thinks about it), and how often one behind him still tries to reach round him, next to one in front.</summary>
+        private const double PinShare = 0.5, ReachRound = 0.4;
+
         /// <summary>A defender near the carrier: poke, lift or hit; anyone in the lane of a shot being wound up drops to block it.</summary>
         private SkaterIntent Defend(Sim.Match m, PlayerState p, Role role, PlayerState carrier, AttackFrame f, SkaterIntent intent)
         {
+            // On the boards with the man going nowhere, that's better than a stick.
+            if (m.Tick >= _cooldown[p.Index] && m.CanPin(p, carrier) && _rng.Chance(PinShare * (0.4 + 0.6 * ActionSpec.Scale(p.Ratings?.Checking ?? 50))))
+            {
+                _decision[p.Index] = "pin";
+                return intent.With(IntentButtons.Check);
+            }
             if (m.Tick < _cooldown[p.Index]) return intent;
             var level = m.Level(p.Side);
             var r = p.Ratings;
@@ -775,6 +786,7 @@ namespace HockeyGM.Match.AI
                 }
             }
             if (dBody > 3.2) return intent;
+            var behind = Sim.Match.Behind(p, carrier);
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
             // The more speed he has on him, the likelier he is to finish it.
@@ -783,7 +795,7 @@ namespace HockeyGM.Match.AI
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());
             }
-            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.0 && _rng.Chance(0.45 + 0.35 * defIq))
+            if (Vec2.Distance(p.Blade, m.Puck.Position.XY) < 1.0 && _rng.Chance((0.45 + 0.35 * defIq) * (behind ? ReachRound : 1)))
             {
                 _decision[p.Index] = "poke check";
                 return intent.WithAction(ActionKind.PokeCheck, (m.Puck.Position.XY - p.Position).Normalized());

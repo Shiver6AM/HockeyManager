@@ -87,7 +87,7 @@ namespace HockeyGM.Match.Sim
             if (req != p.LastRequest && p.StumbleTicks == 0)
             {
                 p.LastRequest = req;
-                if (req != ActionKind.None && p.Action == ActionKind.None && p.DownTicks == 0) StartAction(p, req);
+                if (req != ActionKind.None && p.Action == ActionKind.None && p.DownTicks == 0 && !Smothered(p, req)) StartAction(p, req);
             }
             if (p.Action == ActionKind.None) return;
             // A person aims until the puck leaves the stick.
@@ -242,8 +242,12 @@ namespace HockeyGM.Match.Sim
             if (assisted) err *= Helped(Help(spec.Kind, Vec2.Distance(NetAttackedBy(p.Side).GoalCentre, p.Blade)));
             if (p.Has != null) err *= Truer(p, spec);
             if (_skilled.Length > 0 && spec.IsPass) err *= PassNerves(p);
+            if (p.PinnedBy >= 0) (speed, err) = (speed * 0.6, err * 1.6); // off the toe of his stick, with a man on his back
             var yaw = dir.Angle + err * (_rng.Next() + _rng.Next() - 1);
-            var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft + err * 0.5 * (_rng.Next() + _rng.Next() - 1);
+            var lift = spec.MinLift + (spec.MaxLift - spec.MinLift) * p.ActionLoft;
+            // Sending it down the ice, he keeps it under the glass: how high it can go depends on how far off the boards are that way.
+            if (!spec.IsPass && spec.Kind != ActionKind.FlipDump && !InAttackingZone(p)) lift = UnderTheGlass(p.Blade, dir, speed, lift);
+            lift += err * 0.5 * (_rng.Next() + _rng.Next() - 1);
             lift = Math.Max(0, lift);
             var flat = Vec2.FromAngle(yaw) * (speed * DetMath.Cos(lift));
             Puck.Carrier = -1;
@@ -254,6 +258,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleasedBy = p.Index;
             Puck.ReleaseTicks = ReleaseGraceTicks;
             Puck.LooseTicks = 0; // from now the others have to read it
+            Puck.Flipped = spec.Kind == ActionKind.FlipDump;
             Touched(p);
             if (spec.IsShot) Controls(p);
             Released(p);
@@ -262,6 +267,24 @@ namespace HockeyGM.Match.Sim
             if (spec.Kind == ActionKind.SlapPass) Sold(p);
             _marks = marks;
             if (spec.IsShot) StartShot(p);
+        }
+
+        /// <summary>How far below the top of the glass he means to keep a puck he sends the length of the ice (metres).</summary>
+        public const double GlassRoom = 0.9;
+
+        /// <summary>The launch angle he wants, or the highest that still meets the boards well under the top of the glass.</summary>
+        internal static double UnderTheGlass(Vec2 from, Vec2 dir, double speed, double lift)
+        {
+            var far = 0.0;
+            var at = from;
+            while (far < 70 && RinkGeometry.Contains(at)) at = from + dir * (far += 0.5);
+            var top = PuckPhysics.GlassTop(RinkGeometry.ClampInside(at, 0)) - GlassRoom;
+            for (; lift > 0.02; lift -= 0.02)
+            {
+                var t = far / (speed * DetMath.Cos(lift));
+                if (speed * DetMath.Sin(lift) * t - 0.5 * PuckPhysics.Gravity * t * t <= top) break;
+            }
+            return Math.Max(0, lift);
         }
 
         /// <summary>
@@ -319,6 +342,22 @@ namespace HockeyGM.Match.Sim
         /// <summary>How often a stick that gets to the carrier's puck knocks it off him.</summary>
         private double PokeChance(PlayerState p, PlayerState c)
         {
+            if (c.PinnedBy >= 0 && c.PinnedBy != p.Index && !c.Can(Skill.ThePuckIsYours)) return PokePinned; // it's sitting there in his feet
+            return PokeOpen(p, c) * (Behind(p, c) ? FromBehind : 1);
+        }
+
+        /// <summary>A second man digging for the puck under a pinned one gets it this often; and from behind a man who's on his way, a stick gets round him this much less than it would from in front.</summary>
+        public const double PokePinned = 0.6, FromBehind = 0.35;
+
+        /// <summary>Is he behind the man with the puck: chasing him, or at his back if he's standing?</summary>
+        public static bool Behind(PlayerState p, PlayerState c)
+        {
+            var way = c.Velocity.Length > 2 ? c.Velocity.Normalized() : Vec2.FromAngle(c.Facing);
+            return Vec2.Dot((p.Position - c.Position).Normalized(), way) < -0.35;
+        }
+
+        private double PokeOpen(PlayerState p, PlayerState c)
+        {
             var chance = PokeBase + 0.4 * (ActionSpec.Scale(p.Ratings?.Checking ?? 50) - ActionSpec.Scale(c.Ratings?.Handling ?? 50));
             chance = Math.Max(0.1, Math.Min(0.8, chance));
             if (c.Can(Skill.ThePuckIsYours)) return 0;
@@ -332,6 +371,8 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>Even checking against even hands, a poke that reaches the puck gets it this often.</summary>
         public const double PokeBase = 0.35;
+        /// <summary>A lift from behind is the honest way to get one back, so it keeps more of its chance than a poke does.</summary>
+        public const double LiftFromBehind = 0.65;
         /// <summary>A stick held out has to come across the puck at least this fast (m/s, his hands only) to sweep it away.</summary>
         public const double SweepSpeed = 3.5;
         public const int SweepTicks = 30;
@@ -409,13 +450,14 @@ namespace HockeyGM.Match.Sim
                     if (target == null) return;
                     p.ActionLanded = true;
                     target.LiftedTicks = LiftedTicks;
-                    LiftFoul(p);
+                    Lifts++;
+                    LiftFoul(p, target);
                     GoesDown(target, p);
                     if (Puck.Carrier == target.Index && !target.Can(Skill.ThePuckIsYours))
                     {
                         var chance = 0.5 + 0.4 * (ActionSpec.Scale(r?.Checking ?? 50) - ActionSpec.Scale(target.Ratings?.Handling ?? 50));
                         chance = Math.Max(0.15, Math.Min(0.85, chance)) * KnowsHim(p, target);
-                        if (_rng.Chance(chance + (0.9 - chance) * Overheld)) KnockLoose(target.Velocity * 0.6, p.Index);
+                        if (_rng.Chance((chance + (0.9 - chance) * Overheld) * (Behind(p, target) ? LiftFromBehind : 1))) KnockLoose(target.Velocity * 0.6, p.Index);
                     }
                     return;
                 }
@@ -450,6 +492,7 @@ namespace HockeyGM.Match.Sim
                     var opponents = a.Side != b.Side;
                     var (hitA, hitB) = (opponents && BodyContact.Hitting(a), opponents && BodyContact.Hitting(b));
                     var (wereA, wereB, wentA, wentB) = (a.Position, b.Position, a.Velocity, b.Velocity);
+                    var (offA, offB) = (a.StumbleTicks > 0, b.StumbleTicks > 0);
                     if (!BodyContact.Resolve(a, b, opponents, out var met)) continue;
                     if (_skilled.Length > 0)
                     {
@@ -473,8 +516,8 @@ namespace HockeyGM.Match.Sim
                     var downB = TakeKnock(b, a, met.N, met, holdB, sawB, hitA);
                     var downA = TakeKnock(a, b, -met.N, met, holdA, sawA, hitB);
                     if (!hitA && !hitB && !downA && !downB && a.StumbleTicks == 0 && b.StumbleTicks == 0) Brush(a, b, met, holdA, holdB, true);
-                    if (hitA) LandHit(a, b, met.Closing, downB);
-                    if (hitB) LandHit(b, a, met.Closing, downA);
+                    if (hitA) LandHit(a, b, met.Closing, downB, Vec2.Dot(wentA, n), offB);
+                    if (hitB) LandHit(b, a, met.Closing, downA, Vec2.Dot(wentB, -n), offA);
                 }
             }
             foreach (var p in _players)
@@ -527,21 +570,27 @@ namespace HockeyGM.Match.Sim
             // The harder he's rocked, the likelier it comes off his stick; good hands keep more of them.
             var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
             if (Puck.Carrier == p.Index && !(SafeHands(p) && !down) && (down || check && p.Can(Skill.ThePuckIsYours) || _rng.Chance((0.12 + 0.60 * (knock.Force - 0.25)) * (1.3 - 0.6 * hands)))) KnockLoose(p.Velocity, by.Index);
-            if (ranOver && !check) LandHit(by, p, met.Closing, down);
+            if (ranOver && !check) LandHit(by, p, met.Closing, down, met.Closing, false);
             return down;
         }
 
-        private void LandHit(PlayerState hitter, PlayerState target, double closing, bool down, bool foul = true)
+        private void LandHit(PlayerState hitter, PlayerState target, double closing, bool down, double own = 0, bool falling = false, bool foul = true)
         {
             hitter.Hits++;
             if (hitter.Can(Skill.PaidInBlood)) hitter.Energy = Math.Min(100, hitter.Energy + BloodGives);
             Lifted(hitter);
             Emit("hit", hitter.Side, hitter.Id, target.Id, at: target.Position);
             Landed(hitter, target, closing, down);
-            if (foul) HitFoul(hitter, target, closing, down);
+            if (foul) HitFoul(hitter, target, own, falling, down);
         }
 
         // ------------------------------------------------------------------ the puck
+
+        /// <summary>A flipped puck comes down tumbling, and keeps this much of its way along the ice.</summary>
+        public const double FlipKeeps = 0.45;
+
+        /// <summary>Stick lifts that got a stick (for tests, and to be heard).</summary>
+        public int Lifts { get; private set; }
 
         /// <summary>Move the puck one tick. False if it went out of play or into a net, which stops play.</summary>
         private bool MovePuck()
@@ -552,6 +601,8 @@ namespace HockeyGM.Match.Sim
             KnockDown();
             if (Puck.Carrier >= 0)
             {
+                Puck.Flipped = false;
+                _players[Puck.Carrier].HadIt = Tick;
                 Carry(_players[Puck.Carrier]);
                 if (Puck.Carrier >= 0 && Puck.CarryTicks == ControlTicks) Controls(_players[Puck.Carrier]);
                 if (Puck.Carrier >= 0) return true;
@@ -578,6 +629,11 @@ namespace HockeyGM.Match.Sim
             Puck.Position = pos;
             Puck.Velocity = vel;
             Puck.InNet = inNet;
+            if (Puck.Flipped && (LastPuckContact & (PuckContact.Ice | PuckContact.Body | PuckContact.Gear)) != 0)
+            {
+                Puck.Flipped = false;
+                Puck.Velocity = new Vec3(Puck.Velocity.XY * FlipKeeps, Puck.Velocity.Z);
+            }
             Banked();
             if (hit >= 0)
             {
@@ -917,6 +973,7 @@ namespace HockeyGM.Match.Sim
             Puck.ReleaseTicks = 0;
             Puck.CarryTicks = 0;
             Puck.LooseTicks = 0;
+            Puck.Flipped = false;
         }
 
         private static void ResetBody(PlayerState p)
@@ -928,6 +985,7 @@ namespace HockeyGM.Match.Sim
             (p.Rocked, p.WallHit, p.Jarred, p.StickWait, p.LegWait) = (0, 0, 0, 0, 0);
             p.Knock = default;
             p.LiftedTicks = 0;
+            (p.PinnedBy, p.PinTicks, p.PinLost, p.PinFree, p.PinWait) = (-1, 0, 0, 0, 0);
             p.GloveTicks = 0;
             p.GloveWait = 0;
             p.Keeper.Reset();

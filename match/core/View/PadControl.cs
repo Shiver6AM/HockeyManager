@@ -40,6 +40,7 @@ namespace HockeyGM.Match.View
         /// <summary>Pressed: a poke. Kept down: the stick stays out in one hand, at the cursor (or the stick).</summary>
         public bool Poke;
         public bool Lift;
+        /// <summary>Down in front of a shot; with the puck, flip it out or in.</summary>
         public bool Block;
         public bool Backskate;
         /// <summary>Skate all out.</summary>
@@ -64,6 +65,8 @@ namespace HockeyGM.Match.View
     /// <item>Poke (or pass, without the puck): a press jabs where you aim. Kept down, he holds his stick out in one hand and it follows
     /// the aim: longer, in the way, and a quick sweep across the puck knocks it loose. Flick the skill stick, or press the
     /// other of the two buttons, to jab again from there. Letting go never passes a puck he won that way. One hand can't catch a hard pass or shoot.</item>
+    /// <item>Check: throws a hit. Kept down, with a man against the boards who has the puck, he pins him there.</item>
+    /// <item>Block: goes down in front of a shot. With the puck it's a flip: up over everybody, to come down ahead of them.</item>
     /// <item>Pass: to the teammate nearest where you aim (or into the space there); hold for a saucer.</item>
     /// <item>The goalie, while he has the puck: skate, pass and saucer are the same, shoot fires it out the way you're pushing (up the
     /// boards if you aren't), and any of protect, check, poke or block covers it for the whistle.</item>
@@ -172,6 +175,7 @@ namespace HockeyGM.Match.View
             if (pad.Protect && hasPuck) buttons |= IntentButtons.Protect;
             if (pad.CallForPuck && !hasPuck) buttons |= IntentButtons.CallForPuck;
             if (pad.Shoot && hasPuck) buttons |= IntentButtons.Shoot;
+            if (pad.Check && !hasPuck) buttons |= IntentButtons.Check;
             var move = pad.Move.ClampLength(1);
             if (m.Phase == MatchPhase.Faceoff)
             {
@@ -266,6 +270,12 @@ namespace HockeyGM.Match.View
                 else if (Pressed(pad.Check, _prev.Check)) (action, aim) = (ActionKind.BodyCheck, Toward(me, pad.AimAt, pad.Move));
                 else if (Pressed(pad.Poke, _prev.Poke)) (action, aim) = (ActionKind.PokeCheck, Toward(me, pad.AimAt, pad.Move));
                 else if (Pressed(pad.Lift, _prev.Lift)) (action, aim) = (ActionKind.StickLift, Toward(me, pad.AimAt, pad.Move));
+                else if (Pressed(pad.Block, _prev.Block) && hasPuck)
+                {
+                    // Flipped over everybody, the way he's pointing, or up the ice.
+                    var way = pad.AimAt is Vec2 at ? at - me.Position : pad.Move.Length > 0.3 ? pad.Move : new Vec2(m.AttackSign(me.Side), 0);
+                    (action, (aim, loft)) = (ActionKind.FlipDump, AI.Decisions.Flip(me, AI.Decisions.FlipSpot(m, me, way)));
+                }
                 else if (Pressed(pad.Block, _prev.Block)) (action, aim) = (ActionKind.ShotBlock, Toward(me, pad.AimAt, pad.Move));
             }
             if (!pad.Pass) (_passHeld, _out) = (0, false);

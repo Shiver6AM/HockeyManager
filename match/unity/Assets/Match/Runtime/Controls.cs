@@ -30,7 +30,7 @@ namespace HockeyGM.Game
         public bool Puck, Receiving;
 
         /// <summary>Presses that count even if they came and went between two ticks.</summary>
-        private const PadActs Presses = PadActs.Shoot | PadActs.Pass | PadActs.Saucer | PadActs.Check | PadActs.Poke | PadActs.Lift | PadActs.Block | PadActs.Toe;
+        private const PadActs Presses = PadActs.Shoot | PadActs.Pass | PadActs.Saucer | PadActs.Check | PadActs.Poke | PadActs.Lift | PadActs.Block | PadActs.Flip | PadActs.Toe;
 
         private RawPad _now;
         private PadActs _latched, _spent;
@@ -96,7 +96,7 @@ namespace HockeyGM.Game
                 Check = On(PadActs.Check),
                 Poke = On(PadActs.Poke),
                 Lift = On(PadActs.Lift),
-                Block = On(PadActs.Block),
+                Block = On(PadActs.Block) || On(PadActs.Flip),
                 Toe = On(PadActs.Toe),
             };
             _latched = PadActs.None;

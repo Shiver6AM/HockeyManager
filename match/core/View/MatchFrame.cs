@@ -44,6 +44,10 @@ namespace HockeyGM.Match.View
         public bool Struck;
         /// <summary>He's shielding the puck.</summary>
         public bool Protecting;
+        /// <summary>His stick has been lifted off the ice: 1 as it goes, down to 0 as he gets it back.</summary>
+        public float Lifted;
+        /// <summary>He's pinned on the boards, or he's the one doing it.</summary>
+        public bool Pinned, Pinning;
         /// <summary>Goalies: stance, hands and edges.</summary>
         public GoalieBody Keeper;
     }
@@ -122,6 +126,7 @@ namespace HockeyGM.Match.View
                     Drawback = p.Drawback,
                     Struck = p.Action != ActionKind.None && p.ActionLanded,
                     Move = p.Intent.Move,
+                    Lifted = p.LiftedTicks / (float)Sim.Match.LiftedTicks, Pinned = p.PinnedBy >= 0, Pinning = p.Intent.Has(IntentButtons.Check) && m.Holds(p) != null,
                     HandOff = p.HandOff / (float)Grip.HandTicks,
                     Glove = p.GloveTicks > 0,
                     Protecting = m.Puck.Carrier == i && p.Intent.Has(IntentButtons.Protect),

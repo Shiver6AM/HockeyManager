@@ -34,6 +34,10 @@ namespace HockeyGM.Game
         public Vector3 Toward;
         /// <summary>He's getting his feet back under him.</summary>
         public bool Stumbling;
+        /// <summary>His stick has been knocked up off the ice: 1 as it goes, 0 when he has it back.</summary>
+        public float Lifted;
+        /// <summary>Held on the boards, or leaning on the man who is.</summary>
+        public bool Pinned, Pinning;
         /// <summary>Out from the nearest boards, and how far off they are.</summary>
         public Vector3 Wall;
         public float WallOff;
@@ -512,7 +516,7 @@ namespace HockeyGM.Game
             var tip = _sway.magnitude * (1 - _fall);
             if (tip > 0.002f) lean = Quaternion.AngleAxis(Mathf.Min(36, tip * 230), Vector3.Cross(Vector3.up, _sway / _sway.magnitude)) * lean;
 
-            _upper = Upper.Mix(_upper, Playing(i), i.Action == ActionKind.None ? 1 - Mathf.Exp((i.Joy > 0 ? -7 : -14) * dt) : 1 - Mathf.Exp(-45 * dt));
+            _upper = Upper.Mix(_upper, Playing(i), i.Action == ActionKind.None ? 1 - Mathf.Exp((i.Joy > 0 ? -7 : i.Lifted > 0 ? -20 : -14) * dt) : 1 - Mathf.Exp(-45 * dt));
             if (_goalie) GoalieBody(i, dt, speed);
             else
             {
@@ -1736,6 +1740,8 @@ namespace HockeyGM.Game
                 return q < 0.35f ? Upper.Mix(hit, through, Mathf.SmoothStep(0, 1, q / 0.35f)) : Upper.Mix(through, ready, Mathf.SmoothStep(0, 1, (q - 0.35f) / 0.65f));
             }
 
+            // Somebody has got under his stick: it jumps, his hands with it, and he has to bring it down again.
+            if (i.Lifted > 0 && !i.Down) return Upper.Mix(ready, U(-8, -5, 0, -0.03f, 0, 0.10f, 0.62f, -0.12f), Mathf.SmoothStep(0, 1, Mathf.Min(1, i.Lifted * 1.6f)));
             switch (i.Action)
             {
                 case ActionKind.ForehandPass:
@@ -1743,6 +1749,7 @@ namespace HockeyGM.Game
                     // Off his back foot, weight coming through it, and the blade finishes low, pointing where it went.
                     return Run(U(32, 6, 0.05f, 0, 0.10f), U(2, 9, 0.05f, 0.05f, 0.10f), U(-34, 9, 0.03f, 0.11f, 0.06f, -0.22f, 0.10f, 0.62f));
                 case ActionKind.SaucerPass:
+                case ActionKind.FlipDump:
                 case ActionKind.Chip:
                     return Run(U(30, 6, 0.06f, 0, 0.10f), U(2, 8, 0.05f, 0.05f, 0.10f), U(-28, 4, 0.01f, 0.09f, 0.06f, -0.16f, 0.34f, 0.50f));
                 case ActionKind.BackhandPass:
@@ -1751,7 +1758,7 @@ namespace HockeyGM.Game
                     // The stick arm shoots straight out in one hand, the trunk turned and bent after it.
                     return Run(U(4, 10, 0.05f, 0, 0), U(-30, 22, 0.09f, 0.10f, 0), U(-10, 9, 0.03f, 0.03f, 0));
                 case ActionKind.StickLift:
-                    return Run(U(6, 8, 0.05f, 0.02f, 0.1f), U(-6, 4, 0.02f, 0.06f, 0.1f, 0, 0.32f, 0.1f), U(0, 2, 0, 0.03f, 0.05f, 0, 0.12f, 0));
+                    return Run(U(6, 8, 0.05f, 0.02f, 0.1f), U(-6, 4, 0.02f, 0.06f, 0.1f, 0, 0.44f, 0.1f), U(0, 2, 0, 0.03f, 0.05f, 0, 0.12f, 0));
                 case ActionKind.BodyCheck: // low, then up and through with the shoulder, stick down across him
                     return Run(U(30, 22, 0.17f, 0, 0.1f, 0.05f, 0.06f, 0), U(62, 16, 0.05f, 0.34f, 0.12f, 0.22f, 0.18f, -0.10f), U(40, 8, 0.01f, 0.22f, 0.1f, 0.10f, 0.08f, 0));
                 case ActionKind.ReverseHit:
@@ -1770,6 +1777,10 @@ namespace HockeyGM.Game
                     return Run(U(26, 12, 0.08f, 0, 0), U(-8, 14, 0.07f, 0.06f, 0), U(-34, 9, 0.03f, 0.10f, 0, -0.24f, 0.26f, 0.55f));
                 case ActionKind.ShotBlock: // down on a knee in the lane, stick along the ice
                     return Run(Down(U(0, 4, 0.28f, 0.04f, 0), 0.9f), Down(U(0, 0, 0.35f, 0.04f, 0), 1), Down(U(0, 8, 0.15f, 0.02f, 0), 0.3f));
+                case ActionKind.None when i.Pinning: // his chest and his near shoulder on him, legs back, driving
+                    return U(24, 16, 0.03f, 0.10f, 0.05f, 0.05f, 0.10f, -0.06f);
+                case ActionKind.None when i.Pinned: // over the puck, his weight in his skates
+                    return U(-10, 12, 0.02f, -0.02f, 0.03f, -0.05f, 0, -0.10f);
                 case ActionKind.None when i.Joy > 0:
                     // Down on a knee, sliding on it, if that's how he does it and he's going fast enough; or tall, his chest out.
                     if (i.Cheer == Cheer.Knee && _since is > 0.25f and < 2.1f && i.Velocity.magnitude > 1.6f) return Down(U(0, -10, 0.34f, 0.04f, 0), 1);

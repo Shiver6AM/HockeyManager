@@ -471,23 +471,38 @@ namespace HockeyGM.Match.Sim
 
         // ------------------------------------------------------------------ fouls from play
 
-        /// <summary>A body check landed: interference, boarding, charging or roughing, and sometimes a fight after.</summary>
-        private void HitFoul(PlayerState hitter, PlayerState target, double closing, bool down)
+        // Every call is for something he did that can be seen, and only then is there any luck in it: whether the referee
+        // called it, by the offender's discipline and the penalties slider. What each is for is in <see cref="WhatFor"/>.
+
+        /// <summary>Going this fast into him himself (m/s), it's a run at him: over a couple of strides more it's always one.</summary>
+        public const double RunAt = 7.4;
+
+        /// <summary>
+        /// A body check landed. Interference: he hadn't had the puck for a while, and it wasn't near. Boarding: from behind, into the
+        /// boards. Charging: a run at him, by the hitter's own speed (a man standing still can't charge). Cross-checking: in the back.
+        /// Roughing: he was already going down. And sometimes a fight after.
+        /// </summary>
+        private void HitFoul(PlayerState hitter, PlayerState target, double own, bool falling, bool down)
         {
             var k = FoulRate(hitter) * Seen(target);
-            var noPuck = Late(target);
-            var fromBehind = Vec2.Dot((target.Position - hitter.Position).Normalized(), Vec2.FromAngle(target.Facing)) > 0.6;
-            if (noPuck && (hitter.Feats.Flying || _rng.Chance(0.3 * k))) CallFoul(hitter, Infraction.Interference);
-            else if (fromBehind && RinkGeometry.BoardDistance(target.Position) > -1.2 && _rng.Chance(0.3 * k)) CallFoul(hitter, Infraction.Boarding);
-            else if (closing > 6.0 && _rng.Chance(0.12 * k)) CallFoul(hitter, Infraction.Charging);
-            else if (_rng.Chance(0.03 * k)) CallFoul(hitter, _rng.Chance(0.5) ? Infraction.Roughing : Infraction.CrossChecking);
+            var fromBehind = Vec2.Dot((target.Position - hitter.Position).Normalized(), Vec2.FromAngle(target.Facing)) > 0.75;
+            var carrying = Tick - target.HadIt <= FinishWithin;
+            if (Late(target) && (hitter.Feats.Flying || _rng.Chance(0.4 * k))) CallFoul(hitter, Infraction.Interference);
+            else if (fromBehind && RinkGeometry.BoardDistance(target.Position) > -1.2 && own > 2.5 && _rng.Chance(0.35 * k)) CallFoul(hitter, Infraction.Boarding);
+            else if (own > RunAt && _rng.Chance(Math.Min(0.8, 0.45 * (own - RunAt)) * k)) CallFoul(hitter, Infraction.Charging);
+            else if (falling && _rng.Chance(0.25 * k)) CallFoul(hitter, Infraction.Roughing);
+            else if (fromBehind && own > 2.5 && _rng.Chance((carrying ? 0.12 : 0.25) * k)) CallFoul(hitter, Infraction.CrossChecking);
             if (down && _fightAfter < 0 && _rng.Chance(0.03 * Setup.Rules.Sliders.Fights)) _fightAfter = hitter.Index;
         }
 
-        /// <summary>A poke check that missed the puck and caught the carrier: tripping or slashing.</summary>
+        /// <summary>
+        /// A poke that missed the puck and caught the man. From behind there's no way to the puck but through him, so it's far likelier to be
+        /// a penalty: his feet are taken from him, or the stick hooks him and he's slowed. From in front it's a slash if it's anything.
+        /// </summary>
         private void StickFoul(PlayerState p, PlayerState carrier)
         {
-            var k = FoulRate(p) * StickFoulScale * Seen(carrier);
+            var behind = Behind(p, carrier);
+            var k = FoulRate(p) * StickFoulScale * Seen(carrier) * (behind ? 1.7 : 0.7);
             if (_rng.Chance(0.25 * k))
             {
                 carrier.DownTicks = KnockdownTicks / 2;
@@ -498,18 +513,25 @@ namespace HockeyGM.Match.Sim
                 KnockLoose(carrier.Velocity * 0.5, p.Index);
                 CallFoul(p, Infraction.Tripping);
             }
-            else if (_rng.Chance(0.12 * k)) CallFoul(p, _rng.Chance(0.6) ? Infraction.Slashing : Infraction.HighSticking);
+            else if (behind && _rng.Chance(0.25 * k))
+            {
+                carrier.Velocity *= 0.75;
+                CallFoul(p, Infraction.Hooking);
+            }
+            else if (!behind && _rng.Chance(0.12 * k)) CallFoul(p, _rng.Chance(0.6) ? Infraction.Slashing : Infraction.HighSticking);
             else GoesDown(carrier, p);
         }
 
-        /// <summary>A stick lift that got the stick but not cleanly.</summary>
-        private void LiftFoul(PlayerState p)
+        /// <summary>Lifting the stick of a man who hasn't the puck, or just had it, and isn't near it: holding the stick. Of one who has, it's a good play.</summary>
+        private void LiftFoul(PlayerState p, PlayerState target)
         {
-            var k = FoulRate(p);
-            if (_rng.Chance(0.05 * k)) CallFoul(p, _rng.Chance(0.5) ? Infraction.Slashing : Infraction.HoldingTheStick);
+            if (Late(target) && _rng.Chance(0.35 * FoulRate(p))) CallFoul(p, Infraction.HoldingTheStick);
         }
 
-        /// <summary>A defender beaten and hanging on behind the carrier: hooking or holding.</summary>
+        /// <summary>
+        /// A defender beaten and hanging on behind the carrier: hooking or holding. The computer's men do it to slow him down; a person's
+        /// man only skates behind him, unless the person does something with his stick (<see cref="StickFoul"/>).
+        /// </summary>
         private void HookingAndHolding()
         {
             if (Puck.Carrier < 0) return;
@@ -519,7 +541,7 @@ namespace HockeyGM.Match.Sim
             var dir = c.Velocity / speed;
             foreach (var q in _players)
             {
-                if (!q.OnIce || q.IsGoalie || q.Side == c.Side || q.DownTicks > 0) continue;
+                if (!q.OnIce || q.IsGoalie || q.Side == c.Side || q.DownTicks > 0 || q.Intent.Has(IntentButtons.Person)) continue;
                 var rel = q.Position - c.Position;
                 if (rel.Length > 1.2 || Vec2.Dot(rel, dir) > -0.2) continue;
                 if (!_rng.Chance(0.06 * FoulRate(q) * Seen(c) * CoreInfo.Dt)) continue;
@@ -528,6 +550,24 @@ namespace HockeyGM.Match.Sim
                 return;
             }
         }
+
+        /// <summary>What a call is for, in a few words, for the banner.</summary>
+        public static string WhatFor(string infraction) => infraction switch
+        {
+            "Tripping" => "took his feet out from under him",
+            "Hooking" => "hooked him from behind",
+            "Holding" => "held on to him from behind",
+            "Slashing" => "missed the puck and got the man",
+            "High-sticking" => "missed the puck and caught him high",
+            "Interference" => "hit a man who didn't have the puck",
+            "Roughing" => "hit him again on his way down",
+            "Cross-checking" => "hit him in the back",
+            "Boarding" => "from behind, into the boards",
+            "Charging" => "took a run at him",
+            "Holding the stick" => "lifted his stick away from the puck",
+            "Delay of game" => "over the glass from his own end",
+            _ => "",
+        };
 
         /// <summary>Two players drop the gloves at the next whistle after a big hit: five minutes each, no power play.</summary>
         private void Fight()

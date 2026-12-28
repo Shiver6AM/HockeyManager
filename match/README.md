@@ -1295,3 +1295,16 @@ The trial with made-up lag, a scripted person on each side:
   It writes the frames itself and the match's own `MatchView` draws them.
 - **`MatchApp.Film.cs`** runs both in `Mode.Film`, turns the building's lights down (`Lens.Lit`) and sends everybody home (`Open`) when the scene wants that, and puts it all back in `Stop`.
 - The two pictures of one stall are `stall` and `empty` in `match/art/build_room.py`.
+
+### Penalties with a reason, sticks from behind, the flip and pinning (core 0.44.0)
+
+- **Every call has a cause** (`Match.Rules.cs`, `HitFoul`): interference only on a man who has been without the puck for 0.8 s, charging by the hitter's own speed
+  (never standing still), boarding and cross-checking from behind, roughing on a man already going down. A person's man is never called for only skating
+  behind somebody. `Match.WhatFor` is the few words on the penalty banner.
+- **A stick from behind** gets the puck about a third as often as from in front, a lift two thirds, and is called more. The AI pokes less from there.
+- **The flip dump** (`ActionKind.FlipDump`, the block button with the puck): up over everybody, down past centre from your own half and in behind them from
+  theirs. `Decisions.FlipSpot` picks the spot. Pucks sent up the ice from outside their zone stay under the glass (`UnderTheGlass`).
+- **Pinning** (`Match.Pins.cs`): the check button held against a man with the puck on the boards. Strength and wind decide how long (1 to 3 s); he pushes off the boards
+  to get out, a second man digs the puck out, and after 3.5 s it's whistled. *Win the Wall* lets him kick it free.
+- **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
+- `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.
