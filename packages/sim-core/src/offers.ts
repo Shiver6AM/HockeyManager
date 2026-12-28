@@ -23,6 +23,7 @@ import {
   aiContext,
   aiStillWants,
   assetValue,
+  aiMargin,
   evaluateForAi,
   packageIn,
   parsePickKey,
@@ -156,7 +157,7 @@ export function aiOfferDay(league: League): TradeProposal[] {
       let chance = offseason ? AI_OFFER.offseasonPerDay : AI_OFFER.perDay;
       if (!offseason && tradeDeadline(league) - league.day <= 7) chance *= AI_OFFER.deadlineBoost;
       if (block.players.length || block.needs.length) chance *= AI_OFFER.activeBoost;
-      if (!rng.chance(Math.min(1, chance * slider(league, 'trades')))) continue;
+      if (!rng.chance(Math.min(1, chance * slider(league, 'trades') * slider(league, 'tradeCalls')))) continue;
       const t = makeOffer(league, H, clock, rng);
       if (t) made.push(t);
     }
@@ -267,7 +268,7 @@ function buyFromManager(league: League, A: Team, H: Team, askedAbout: Set<Player
 
   for (const target of targets) {
     const need = Math.max(8, toManager(league, H, target.a)) * fair;
-    const budget = (target.worth - TRADE.aiFlatMargin) / TRADE.aiMargin; // the most it can give and still say yes
+    const budget = (target.worth - TRADE.aiFlatMargin) / aiMargin(league, H.id); // the most it can give and still say yes
     let best: { xs: typeof scored; cost: number } | null = null;
     const consider = (xs: typeof scored) => {
       const cost = xs.reduce((s, x) => s + x.cost, 0);

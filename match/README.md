@@ -680,7 +680,7 @@ Before this only a body check did anything to anybody. Measured over whole games
   a net where it was shoved to, and the camera gives a few centimetres when it's your man.
 - **Hands** only move fast when there's a puck or a play near them. Before, the blade could cross a man's body in a frame or two with the puck at
   the other end.
-- `match-harness hits` counts bumps, men into the boards, trips and nets off (about one in three games).
+- `match-harness hits` counts bumps, men into the boards, trips and nets off (next to none between computer teams, about one in two games with a person driving the net; `rules.sliders.nets` makes it easier or stops it).
 
 **Calibration**, 1,200 games. It had drifted over the 15.x stages (the first column is 0.25.0), so it was set again:
 
@@ -1219,7 +1219,7 @@ The trial with made-up lag, a scripted person on each side:
   Since 0.38.0 the last stride also closes on him however he's skating, and if you meet before the windup is done the hit goes off early instead of leaving you standing in it
   (`BodyContact.Hitting`): pressed with the man 1.2 to 1.6 m away it used to land one time in six and put the hitter off balance four times in ten. Now it lands over nine times in ten and seldom costs him his feet.
   Your man also sees anybody coming who isn't right behind him. All of it goes with `IntentButtons.Person`, which the computer never gets.
-- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
+- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays", times whatever the league has set (`SIM_SLIDERS`: only what's changed is sent, with `nets`, `blocking`, `powerPlay`, `faceoffs` and `fatigue`); a friends' league has only its own.
 - **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).
 
 ### Ready for a friend's computer (S10, core 0.35.0)
@@ -1271,7 +1271,8 @@ The trial with made-up lag, a scripted person on each side:
 
 - **Injuries** (`Match.Injuries.cs`): a man put down hard, or in the way of a hard shot, may be hurt. The chance grows with the hit, his proneness and the league's
   injury slider. He goes off as soon as he's up, his place in the lines is filled, and he doesn't come back. What he has and for how long is drawn as the stat sim
-  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
+  draws it. What a side can risk in one game is limited (`MostRisk`) and let out as it goes by (`StillAtRisk`), since a person's men are put down twice as often as
+  the computer's and used to be hurt two to three times as often: about 0.25 a team a game now, whoever plays, against the sim's 0.33. `match-harness hurt` measures it by cause. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
 - **`MatchSetup.start`** (`Match.Start.cs`) starts a game partway: period, clock, score, everybody's numbers so far, who is in the box and for how long, and who is
   hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
 - **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as

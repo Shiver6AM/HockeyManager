@@ -30,11 +30,14 @@ namespace HockeyGM.Season
         {
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"draft-class:{Js.Text(season)}"));
             var cls = new List<Player>();
+            // More or fewer of the good ones; the long shots stay as they are.
+            var depth = Sliders.Get(league, "draftDepth");
+            var weights = TierWeights.Select((w, i) => i < 2 ? w * depth : w).ToArray();
             for (var i = 0; i < size; i++)
             {
                 var pos = Positions[rng.Weighted(PositionWeights)];
                 double a = rng.Chance(0.2) ? 19 : 18;
-                var (mean, sd) = Tiers[rng.Weighted(TierWeights)];
+                var (mean, sd) = Tiers[rng.Weighted(weights)];
                 var potential = Js.Clamp(rng.Normal(mean, sd), 45, 97);
                 var archetype = Generator.ArchetypeFor(rng, pos, potential);
                 // Some styles top out: a grinder can become a great grinder, not a franchise player.
@@ -95,8 +98,8 @@ namespace HockeyGM.Season
         {
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"scout:{teamId}:{p.Id}"));
             // Draft-eligible players: the error shrinks as the team's scouts get to know his region.
-            if (Scouting.IsDraftClass(p)) return Js.Round(ApparentPotential(league, p) + rng.Normal(0, 1) * Scouting.DraftError(league, teamId, p));
-            return Js.Round(ApparentPotential(league, p) + rng.Normal(0, Staff.ScoutingError(league, teamId, Ratings.Age(p, league.Season) <= 21)));
+            if (Scouting.IsDraftClass(p)) return Js.Round(ApparentPotential(league, p) + rng.Normal(0, 1) * Scouting.DraftError(league, teamId, p) * Sliders.Get(league, "scoutErrors"));
+            return Js.Round(ApparentPotential(league, p) + rng.Normal(0, Staff.ScoutingError(league, teamId, Ratings.Age(p, league.Season) <= 21)) * Sliders.Get(league, "scoutErrors"));
         }
 
         /// <summary>A projection as the role he'd fill at his position.</summary>

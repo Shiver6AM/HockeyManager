@@ -149,7 +149,7 @@ async function main(): Promise<void> {
     console.log(`${same} of ${wanted.size} documents came back unchanged`);
 
     if (!files.length) {
-      const seasons = [startingLeague(77), startingLeague(78, { injuryRate: 2.5, injuryLength: 0.75, scoring: 1.2, penalties: 1.6, fights: 3, homeIce: 0.4, randomness: 1.5 })].map((L, i) => ({ L, path: join(dir, `season-${i + 1}.json`) }));
+      const seasons = [startingLeague(77), startingLeague(78, { injuryRate: 2.5, injuryLength: 0.75, scoring: 1.2, penalties: 1.6, fights: 3, homeIce: 0.4, randomness: 1.5, pace: 0.9, hitting: 0.5, blocking: 1.4, powerPlay: 0.7, faceoffs: 0, fatigue: 0.5, chemistry: 0 })].map((L, i) => ({ L, path: join(dir, `season-${i + 1}.json`) }));
       for (const { L, path } of seasons) writeFileSync(path, JSON.stringify(canonical(L)));
       harness('games', ...seasons.map((s) => s.path));
       for (const { L, path } of seasons) {

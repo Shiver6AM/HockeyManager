@@ -17,10 +17,10 @@ namespace HockeyGM.Match.Tests
         private readonly ITestOutputHelper _out;
         public BumpTests(ITestOutputHelper output) => _out = output;
 
-        private static Sim.Match Ready(uint seed = 1)
+        internal static Sim.Match Ready(uint seed = 1, double? nets = null)
         {
             var s = Fixtures.Setup(Fixtures.Regular);
-            s.Seed = seed;
+            (s.Seed, s.Rules.Sliders.Nets) = (seed, nets);
             var m = new Sim.Match(s, new MatchOptions { NoShiftChanges = true });
             var ai = new TeamAI(m);
             for (var t = 0; t < 2000 && m.Phase != MatchPhase.Play; t++)
@@ -129,7 +129,7 @@ namespace HockeyGM.Match.Tests
             var p = Skaters(m, Side.Home).OrderByDescending(x => x.Mass).First();
             var end = m.AttackSign(Side.Home);
             var net = RinkGeometry.Net(end);
-            Put(p, net.GoalCentre + net.Facing * 0.9 + new Vec2(0, 0.7), -net.Facing * 8.5);
+            Put(p, net.GoalCentre + net.Facing * 0.9 + new Vec2(0, 0.7), -net.Facing * 10.5);
             for (var t = 0; t < 12 && m.NetsOff == 0; t++) m.Step(new TickInput());
             Assert.Equal(1, m.NetsOff);
             var knocked = m.NetKnocked[end > 0 ? 1 : 0];

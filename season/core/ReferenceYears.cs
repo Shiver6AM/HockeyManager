@@ -321,7 +321,7 @@ namespace HockeyGM.Season
             if (Has("sliders"))
             {
                 var sim = L.Settings.Sim = new JsMap<double>();
-                (sim["injuryRate"], sim["scoring"], sim["trades"], sim["retirement"], sim["development"], sim["penalties"]) = (1.7, 0.9, 2.5, 1.5, 1.3, 1.2);
+                foreach (var (key, value) in new[] { ("injuryRate", 1.7), ("scoring", 0.9), ("trades", 2.5), ("retirement", 1.5), ("development", 1.3), ("penalties", 1.2), ("pace", 1.1), ("hitting", 1.4), ("blocking", 0.8), ("powerPlay", 1.2), ("faceoffs", 2.0), ("fatigue", 1.3), ("chemistry", 1.5), ("surprises", 2.2), ("draftDepth", 1.9), ("scoutErrors", 0.6), ("tradeCalls", 1.5), ("tradePrice", 1.15), ("asking", 1.1), ("capGrowth", 2.4), ("waiverClaims", 1.6) }) sim[key] = value;
             }
             if (Has("review")) L.Settings.TradeReview = "commissioner";
             yield return ("new", LeagueFile.ToJson(L));

@@ -10,6 +10,7 @@
 //   habits <dir of *.setup.json> [--games N] [--person]  what a person watching sees (default 96 games)
 //   dumps <dir of *.setup.json> [--games N]   pucks dumped in: who gets there, and what the goalies do about it (default 96 games)
 //   fouls  <dir of *.setup.json> [--games N] [--person]  penalties called by kind, pucks over the glass, and pokes and lifts by where they come from
+//   hurt   <dir of *.setup.json> [--games N] [--person] [--minutes M] [--sliders nets=0,hitting=2]  who gets hurt and from what, and how often a net comes off
 //   draws  <dir of *.setup.json> [--games N] [--person]  who wins faceoffs, and what happens after one is won in his own end
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
 //   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X]  a scripted person at each difficulty, against the same games without one
@@ -188,6 +189,18 @@ switch (args[0])
         var rs = new Fouls[n];
         System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Fouls.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
         Fouls.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "hurt":
+    {
+        // Who gets hurt and from what, and how often a net comes off.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Hurt[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Hurt.Play(setups[k % setups.Count], (uint)k, args.Contains("--person"), int.Parse(Opt(args, "--minutes") ?? "20"), Opt(args, "--sliders")));
+        Hurt.Print(rs, args.Contains("--person"));
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }

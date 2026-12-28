@@ -37,7 +37,7 @@ namespace HockeyGM.Season
             var season = forSeason ?? league.Season;
             var rng = new Rng(Rng.DeriveSeed(league.Seed, $"ask:{Js.Text(season)}:{p.Id}"));
             var a = Ratings.Age(p, season) + 1; // next season's age
-            var salary = MarketValue(p, season, league.Settings.SalaryCap) * (0.88 + 0.3 * p.Hidden.Personality.Greed) * rng.Normal(1, 0.05);
+            var salary = MarketValue(p, season, league.Settings.SalaryCap) * (0.88 + 0.3 * p.Hidden.Personality.Greed) * rng.Normal(1, 0.05) * Sliders.Get(league, "asking");
             // Restricted free agents have less leverage.
             if (p.Contract?.ExpiresAs == "RFA") salary *= 0.85;
             var years = a <= 22 ? rng.Int(2, 3) : a <= 26 ? rng.Int(2, 5) : a <= 30 ? rng.Int(3, Ratings.Overall(p) >= 80 ? 7 : 5) : a <= 33 ? rng.Int(1, 3) : 1;
@@ -112,6 +112,9 @@ namespace HockeyGM.Season
             var salary = prev <= lowMax ? prev * 1.1 : prev <= midMax ? Math.Min(prev * 1.05, midMax) : prev;
             return new ContractOffer { Salary = Math.Max(MinSalary, Round25K(salary)), Years = 1 };
         }
+
+        /// <summary>What the cap is multiplied by each summer: 2.5% more, times the league's slider.</summary>
+        public static double CapGrowth(League league) => 1 + 0.025 * Sliders.Get(league, "capGrowth");
 
         public static string ExpiresAs(double ageNextSeason, double yearsInLeague) => ageNextSeason >= 27 || yearsInLeague >= 7 ? "UFA" : "RFA";
     }
