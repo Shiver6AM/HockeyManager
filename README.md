@@ -150,7 +150,9 @@ Rochester's starred A, Omaha's lanced O), wordmark-led logos (Hamilton's arched 
 Providence's script), and badges where the name calls for one (Spokane, Austin). Each has
 a simpler secondary mark for small sizes, and a light outer contour so dark marks read on
 dark backgrounds. See them all at */logos* (linked from the Teams page). Managers can also
-design their own logo and uniforms: *My Team → Jerseys → Design your team*.
+design their own logo and uniforms: *My Team → Jerseys → Design your team*,
+or in the Windows game with **Design** on the team's page, where *My designs* puts the team in one made earlier on that
+computer. Pictures brought in to a design there go to the league with it, and everyone in it sees them.
 
 **Ratings over time.** On your roster, prospects and contracts, each overall is tinted
 green or red with the change since the end of last season (▲3, ▼1).

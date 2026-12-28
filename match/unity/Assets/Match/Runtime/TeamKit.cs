@@ -105,6 +105,44 @@ namespace HockeyGM.Game
             return null;
         }
 
+        /// <summary>The teams that have a design made on this computer.</summary>
+        public static List<string> Mine()
+        {
+            var all = new List<string>();
+            if (Folder != null && Directory.Exists(Folder))
+                foreach (var path in Directory.GetFiles(Folder, "*.json")) all.Add(Path.GetFileNameWithoutExtension(path));
+            all.Sort(StringComparer.Ordinal);
+            return all;
+        }
+
+        private static string? Unsent(string league) => Folder == null ? null : Path.Combine(Folder, "unsent", string.Concat(league.Split(Path.GetInvalidFileNameChars())) + ".json");
+
+        /// <summary>Hold on to a design for a friends' league until the website has it (null for what the team started with).</summary>
+        public static void Hold(string league, TeamDesign? d)
+        {
+            if (Unsent(league) is not { } path) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, d == null ? "" : ContractJson.Write(d));
+            Site.Save();
+        }
+
+        /// <summary>The website has it.</summary>
+        public static void Sent(string league)
+        {
+            if (Unsent(league) is not { } path || !File.Exists(path)) return;
+            File.Delete(path);
+            Site.Save();
+        }
+
+        /// <summary>Whether there's one that never got there, and which.</summary>
+        public static bool Held(string league, out TeamDesign? d)
+        {
+            d = null;
+            if (Unsent(league) is not { } path || !File.Exists(path)) return false;
+            var text = File.ReadAllText(path);
+            return text == "" || (d = Read(text, out _)) != null;
+        }
+
         public static void Save(string abbr, TeamDesign? d)
         {
             var path = PathOf(abbr);

@@ -482,6 +482,10 @@
 .scheme-chips { flex-direction: row; margin-right: 12px; }
 .scheme-chip { width: 22px; height: 26px; }
 .scheme-name { font-size: 18px; }
+.mixer.mine { left: auto; right: 160px; }
+.mine-list { max-height: 460px; }
+.scheme.mine { height: 72px; }
+.mine-logo { width: 56px; height: 56px; margin-right: 12px; flex-shrink: 0; }
 
 /* ---------------------------------------------------------------- with a gamepad: no pointer, so where you are has to be plain */
 

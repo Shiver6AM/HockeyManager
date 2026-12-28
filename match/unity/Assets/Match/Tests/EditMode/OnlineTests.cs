@@ -195,6 +195,93 @@ namespace HockeyGM.Game.Tests
             lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
         }
 
+        /// <summary>A friends' league is worn as its managers designed it, pictures and all, and the player's own team is designed from its page.</summary>
+        [UnityTest]
+        public IEnumerator AFriendsLeagueKeepsTheDesignsMadeHere()
+        {
+            var (folder, dir) = (Designs.Folder, Path.Combine(Path.GetTempPath(), $"hockeygm-designs-{Guid.NewGuid():N}"));
+            Designs.Folder = dir;
+            try
+            {
+                // A picture that's only in the league, and one that's only here.
+                (string Id, string Packed) Painted(byte red)
+                {
+                    var r = new HockeyGM.Match.Design.Raster(40, 30);
+                    for (var i = 0; i < r.Pixels.Length; i += 4) (r.Pixels[i], r.Pixels[i + 3]) = (red, 255);
+                    Directory.CreateDirectory(dir);
+                    var file = Path.Combine(dir, "badge.png");
+                    File.WriteAllBytes(file, Pictures.Encode(r));
+                    var id = Pictures.Import(file).Id;
+                    return (id, Pictures.Packed(id));
+                }
+                HockeyGM.Match.Contract.TeamDesign With(string id, string colour)
+                {
+                    var d = Designs.Parts.Default("REG", new[] { colour, "#ffffff" });
+                    d.Logo.Add(new HockeyGM.Match.Contract.DesignLayer { Shape = "image." + id, X = 50, Y = 50, W = 40, H = 30, Fill = new HockeyGM.Match.Contract.DesignFill { Kind = "solid", A = "0" } });
+                    return d;
+                }
+                var (theirs, mine) = (Painted(200), Painted(90));
+                Designs.Save("REG", With(mine.Id, "#a01020"));
+                File.Delete(Path.Combine(dir, "pictures", theirs.Id + ".png"));
+                ((System.Collections.IDictionary)typeof(Pictures).GetField("Known", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)).Clear();
+
+                var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+                league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+                var json = HockeyGM.Season.LeagueFile.ToJson(league);
+                json = json.Substring(0, json.Length - 1) + $",\"designs\":{{\"ATL\":{HockeyGM.Match.Contract.ContractJson.Write(With(theirs.Id, "#104080"))}}},\"designsRev\":1}}";
+                _site.Data("play.mine", "{\"leagues\":[]}");
+                _site.Data("leagues.mine", "[]");
+                _site.Data("leagues.join", "{\"id\":\"F2\"}");
+                _site.Data("design.picture", $"{{\"png\":\"{theirs.Packed}\"}}");
+                _site.Data("design.missing", $"{{\"ids\":[\"{mine.Id}\"]}}");
+                _site.Data("design.addPicture", "{}");
+                _site.Answers["/api/leagues/F2/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{Newtonsoft.Json.JsonConvert.SerializeObject(json)}}},\"about\":{{\"version\":1,\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,\"ready\":false,"
+                    + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true}],\"playing\":[],\"next\":null,\"job\":null}}");
+                Press(Find("Friends' leagues"));
+                _ui.Root.Q<TextField>("website").value = _site.Url;
+                _ui.Root.Q<TextField>("code").value = "abcd-2345";
+                Press(Find("Sign in"));
+                yield return Until(() => Find("Join with a code") != null, "signing in");
+                Press(Find("Join with a code"));
+                _ui.Root.Q<TextField>("invite").value = "ABC";
+                Press(Find("Join"));
+                yield return Until(() => Designs.Made("ATL") != null, "what the league wears");
+                Assert.That(Pictures.Packed(theirs.Id), Is.EqualTo(theirs.Packed));
+                Assert.That((Designs.Made("ATL").Palette[0], Designs.Made("REG")), Is.EqualTo(("#104080", (HockeyGM.Match.Contract.TeamDesign)null)), "nothing made here goes over it");
+                Assert.That(Pictures.Keep(theirs.Id, mine.Packed), Is.False, "another picture under its name");
+
+                // His own team, in a design he has already made. The website refuses it at first, and it's not lost.
+                Press(Find("My team"));
+                yield return Until(() => Find("uniforms") != null, "the team's page");
+                Press(Find("uniforms"));
+                Press(Find("My designs"));
+                Press(Find("mine REG"));
+                Assert.That(_ui.Screens.Studio.Design.Palette[0], Is.EqualTo("#a01020"));
+                _site.No("design.save", 400, "Not now");
+                _ui.Screens.Back();
+                yield return Until(() => Words("say").Contains("Not now. Your design isn't lost"), "the refusal");
+                Assert.That(Designs.Held("F2", out _));
+                _site.Data("design.save", "{\"ok\":true}");
+                yield return Until(() => Find("uniforms") != null, "the team's page again");
+                Press(Find("uniforms"));
+                Assert.That(_ui.Screens.Studio.Design.Palette[0], Is.EqualTo("#a01020"));
+                _ui.Screens.Back();
+                yield return Until(() => !Designs.Held("F2", out _), "the league to have it");
+                lock (_site.Asked)
+                {
+                    StringAssert.Contains(mine.Packed, _site.Asked.Last(a => a.What == "design.addPicture").Body);
+                    StringAssert.Contains("image." + mine.Id, _site.Asked.Last(a => a.What == "design.save").Body);
+                }
+                Assert.That(Designs.Saved("HAL"), Is.Null, "it's the league's, not this computer's");
+            }
+            finally
+            {
+                Designs.In(null, true);
+                Designs.Folder = folder;
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
         /// <summary>
         /// Stage S15: the league on this computer has its game played with a friend on the same team. Leaving before the end changes nothing, and
         /// what comes of it is the league's.

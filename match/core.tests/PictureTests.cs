@@ -270,6 +270,8 @@ namespace HockeyGM.Match.Tests
             // A code for a friend goes without them.
             var (plain, n) = DesignCode.WithoutPictures(d);
             Assert.Equal(4, n);
+            Assert.Single(DesignCode.PicturesIn(d)); // (the same one in four places)
+            Assert.Empty(DesignCode.PicturesIn(plain));
             Assert.Empty(plain.Logo);
             Assert.Empty(plain.Alt!);
             Assert.Empty(plain.Home.Jersey.Art!);

@@ -124,8 +124,8 @@ namespace HockeyGM.Game.Gm
             }, "solid").name = "running out";
             if (View is Men or Year or Rated && Team.Mine) bar.Press($"Roster moves ({Team.Active} of {Team.ActiveMax})", () => RosterMoves.Open(Frame, Team), "solid").name = "roster moves";
             var men = Team.Players.OrderByDescending(p => p.Overall).ToList();
-            if (Frame.DesignTeam is { } design && men.Find(p => p.Pos != "G") is { } skater && men.Find(p => p.Pos == "G") is { } goalie)
-                bar.Press("Logo and uniforms", () => design(Team.Team, skater, goalie), "solid").name = "uniforms";
+            if (Frame.DesignTeam is { } design && (Team.Mine || Frame.Overview!.Friends == null) && men.Find(p => p.Pos != "G") is { } skater && men.Find(p => p.Pos == "G") is { } goalie)
+                bar.Press("Design", () => design(Team.Team, skater, goalie), "solid").name = "uniforms";
             if (!Team.Mine && Frame.Overview!.MyTeam != null) bar.Press("Their staff", Opt, "solid").name = "their staff";
             if (!Team.Mine && Frame.Overview!.MyTeam == null && Team.Team.Controller != "human") bar.Press("Manage this team", () => Frame.Do(Frame.League.ClaimTeam(Id), () => Frame.Tab("Home")), "solid first");
             _sort = null;

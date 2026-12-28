@@ -111,4 +111,4 @@ Different on purpose:
 Different on purpose: three views, from the checklist, where the web has one long page; his portrait, on this page only; last games, trade value, wants to stay
 and what a skills coach could add stay, from the checklist. `PlayerPeek.tsx` belongs to the lines editor.
 
-New on the team page: "Logo and uniforms" opens the team editor on that team, in a league on this computer. What's made there is what it wears in its games. In a friends' league designs are the league's own, changed on the website.
+New on the team page: "Design" opens the team editor on that team, in a league on this computer. What's made there is what it wears in its games. In a friends' league it's there on your own team, and what's made goes to the league for everybody.

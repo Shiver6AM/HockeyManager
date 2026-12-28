@@ -209,4 +209,20 @@ alter table reset_codes enable row level security;
 alter table sessions add column no_password boolean not null default false;
 `,
   ],
+  [
+    // Pictures brought in to a league's team designs (pictures.ts), named after what's in them.
+    '012_design_pictures',
+    `
+create table design_pictures (
+  league_id text not null references leagues(id) on delete cascade,
+  id text not null,
+  png bytea not null,
+  created_at timestamptz not null default now(),
+  primary key (league_id, id)
+);
+
+create index design_pictures_by_id on design_pictures (id);
+alter table design_pictures enable row level security;
+`,
+  ],
 ];

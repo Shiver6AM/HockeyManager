@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
+using HockeyGM.Match.Contract;
 using HockeyGM.Match.Design;
 using UnityEngine;
 
@@ -87,6 +89,61 @@ namespace HockeyGM.Game
             }
             Known[id] = new Picture(r);
             return (id, note);
+        }
+
+        /// <summary>A picture's file in base64, to send to a league; null if it isn't here.</summary>
+        public static string? Packed(string id)
+        {
+            var path = Folder == null ? null : Path.Combine(Folder, id + ".png");
+            try
+            {
+                return path != null && File.Exists(path) ? Convert.ToBase64String(File.ReadAllBytes(path)) : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Keep a picture that a league sent. False if it isn't the one it says it is.</summary>
+        public static bool Keep(string id, string packed)
+        {
+            try
+            {
+                var file = Convert.FromBase64String(packed);
+                var r = Decode(file);
+                if (Id(r) != id) return false;
+                if (Folder != null)
+                {
+                    Directory.CreateDirectory(Folder);
+                    File.WriteAllBytes(Path.Combine(Folder, id + ".png"), file);
+                }
+                Known[id] = new Picture(r);
+                return true;
+            }
+            catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"Can't keep the picture {id}: {e.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Get the pictures these designs show that aren't on this computer yet, from the league they're in. Do it before the designs are drawn:
+        /// what's drawn is kept. One that can't be had is left out, as it is in any design.
+        /// </summary>
+        public static async Task Fetch(IEnumerable<TeamDesign> designs, Func<string, Task<string?>> ask)
+        {
+            foreach (var id in designs.SelectMany(DesignCode.PicturesIn).Distinct().Where(id => Get(id) == null).ToList())
+                try
+                {
+                    // (Back on this thread, which is where a picture has to be opened.)
+                    if (await ask(id) is { } packed) Keep(id, packed);
+                }
+                catch (Exception e) when (e is InvalidOperationException || e is LeagueException)
+                {
+                    Debug.Log($"The picture {id} can't be had: {e.Message}");
+                }
         }
 
         private static string Id(Raster r)

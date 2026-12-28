@@ -54,12 +54,15 @@ namespace HockeyGM.Game
         }
 
         /// <summary>A league's team by itself, for the team editor: it needn't be one that comes with the game, and two of its men model what it wears.</summary>
-        public Teams JustThis(HockeyGM.Season.TeamInfo team, (string Name, string Id) skater, (string Name, string Id) goalie)
+        /// <param name="kept">For a league that keeps its teams' designs itself: what this one wears there, whether that's still to be sent, and what to do with a new one.</param>
+        public Teams JustThis(HockeyGM.Season.TeamInfo team, (string Name, string Id) skater, (string Name, string Id) goalie, (TeamDesign? Worn, bool Unsent, Action<TeamDesign?> Keep)? kept = null)
         {
+            // (There a design changes the team's colours, and it's to go back to the ones it had.)
+            var colours = kept != null && HockeyGM.Season.Names.Franchises.FirstOrDefault(f => f.Abbr == team.Abbr) is { } first ? (first.Color1, first.Color2) : team.Colors;
             TeamSetup Make()
             {
                 var t = Fresh(0);
-                (t.Id, t.Abbr, t.City, t.Name, t.Colors, t.Design) = (team.Id, team.Abbr, team.City, team.Name, new List<string> { team.Colors.Item1, team.Colors.Item2 }, null);
+                (t.Id, t.Abbr, t.City, t.Name, t.Colors, t.Design) = (team.Id, team.Abbr, team.City, team.Name, new List<string> { colours.Item1, colours.Item2 }, null);
                 var men = new[] { (t.Players.Where(o => !o.IsGoalie).OrderByDescending(o => o.Overall).First(), skater), (t.Players.First(o => o.IsGoalie), goalie) };
                 // (With no number of their own they get the one they wear on the ice, which comes from who they are.)
                 foreach (var (man, (name, id)) in men) (man.LastName, man.Id, man.Number) = (name, id, null);
@@ -67,8 +70,28 @@ namespace HockeyGM.Game
             }
             var just = new Teams { _made = Make };
             just.All.Add(Make());
-            Designs.Wear(just.All[0]);
+            if (kept is { } k) (just._keep, just.Unsent, just.All[0].Design) = (k.Keep, k.Unsent, k.Worn);
+            else Designs.Wear(just.All[0]);
             return just;
+        }
+
+        private Action<TeamDesign?>? _keep;
+        /// <summary>Its design never got to its league: it's to be sent again even if nothing is changed.</summary>
+        public bool Unsent { get; private set; }
+        /// <summary>Its league keeps its design, for everyone in it.</summary>
+        public bool Shared => _keep != null;
+
+        /// <summary>Keep a team's design, or null for what it started with.</summary>
+        public void Keep(int i, TeamDesign? d)
+        {
+            if (_keep == null)
+            {
+                Designs.Save(All[i].Abbr, d);
+                Dress(i);
+                return;
+            }
+            _keep(d);
+            All[i].Design = d;
         }
 
         private Func<TeamSetup>? _made;
