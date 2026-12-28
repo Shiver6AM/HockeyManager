@@ -21,7 +21,6 @@ namespace HockeyGM.Season
     public static class Offseason
     {
         public const double ResignDays = 7;
-        private const double CapGrowth = 1.025;
 
         public static string StageLabel(string stage) => stage switch
         {
@@ -592,8 +591,9 @@ namespace HockeyGM.Season
             foreach (var t in league.Teams.Values())
                 if (t.DeadCap != null) t.DeadCap = t.DeadCap.Where(d => d.UntilSeason >= league.Season).ToList();
             league.Negotiations = new JsMap<NegotiationState>();
-            league.Settings.SalaryCap = Js.Round(league.Settings.SalaryCap * CapGrowth / 100_000) * 100_000;
-            league.Settings.SalaryFloor = Js.Round(league.Settings.SalaryFloor * CapGrowth / 100_000) * 100_000;
+            var grown = Contracts.CapGrowth(league);
+            league.Settings.SalaryCap = Js.Round(league.Settings.SalaryCap * grown / 100_000) * 100_000;
+            league.Settings.SalaryFloor = Js.Round(league.Settings.SalaryFloor * grown / 100_000) * 100_000;
             if (league.Transactions.Count > 1500) league.Transactions = league.Transactions.GetRange(league.Transactions.Count - 1500, 1500);
 
             // A summer heals most injuries.

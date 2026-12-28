@@ -524,14 +524,14 @@ function SimSliders() {
   return (
     <Card title="Simulation sliders (advanced)" action={changed ? <span className="text-xs text-warn">{changed} changed from default</span> : undefined}>
       <p className="-mt-1 mb-3 text-xs text-ice-400">
-        Multipliers on key parts of the simulation. 1.0× is the default, tuned to play like the NHL. Changes apply from the next day simmed (retirements
-        each summer).{!edit && ' Only the commissioner can change these.'}
+        Multipliers on key parts of the simulation. 1.0× is the default, tuned to play like the NHL. Changes apply from the next day simmed, and the summer’s
+        from the next summer. Played games are the ones on the ice, played or watched in 3D.{!edit && ' Only the commissioner can change these.'}
       </p>
       <div className="space-y-4">
         {groups.map((g) => (
           <div key={g}>
             <h4 className="mb-1.5 text-[11px] font-semibold tracking-wider text-ice-500 uppercase">{g}</h4>
-            <div className="space-y-2.5">
+            <div className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
               {q.data.sliders
                 .filter((s) => s.group === g)
                 .map((s) => {

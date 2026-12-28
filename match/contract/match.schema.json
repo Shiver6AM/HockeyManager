@@ -119,6 +119,13 @@
         "away": {
           "$ref": "#/$defs/TeamSetup"
         },
+        "badBlood": {
+          "description": "Men with something to settle from another night. Left out when nobody has.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BadBlood"
+          }
+        },
         "start": {
           "$ref": "#/$defs/GameStart",
           "description": "Take the game up from here. Without it, it starts with the opening faceoff."
@@ -136,6 +143,52 @@
         "home",
         "away"
       ]
+    },
+    "SeasonLine": {
+      "description": "A player's season so far, to be shown before a game: a skater's goals and assists, or what a goalie has done.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gp", "g", "a", "w", "l", "otl", "so", "sa", "ga", "toi"],
+      "properties": {
+        "gp": { "type": "number" },
+        "g": { "type": "number" },
+        "a": { "type": "number" },
+        "w": { "type": "number" },
+        "l": { "type": "number" },
+        "otl": { "type": "number" },
+        "so": { "type": "number", "description": "Shutouts." },
+        "sa": { "type": "number", "description": "Shots he has faced, and the goals on them." },
+        "ga": { "type": "number" },
+        "toi": { "type": "number", "description": "Seconds in goal." }
+      }
+    },
+    "TeamRecord": {
+      "description": "Won, lost, and lost in overtime or a shootout.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["w", "l", "otl"],
+      "properties": {
+        "w": { "type": "number" },
+        "l": { "type": "number" },
+        "otl": { "type": "number" }
+      }
+    },
+    "BadBlood": {
+      "description": "One man has it in for another: at the first whistle with both of them on the ice, he goes over and asks him to fight.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "on"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        }
+      }
     },
     "Person": {
       "type": "object",
@@ -362,37 +415,37 @@
               "type": "number",
               "minimum": 0,
               "maximum": 2,
-              "description": "How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The league's setting times the player's own."
             },
             "hitting": {
               "type": "number",
               "minimum": 0,
               "maximum": 2,
-              "description": "How hard body checks land. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How hard body checks land. Left out, 1. The league's setting times the player's own."
             },
             "skating": {
               "type": "number",
               "minimum": 0.5,
               "maximum": 2,
-              "description": "How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How fast everybody skates. Left out, 1. The league's setting times the player's own."
             },
             "shotPower": {
               "type": "number",
               "minimum": 0.5,
               "maximum": 2,
-              "description": "How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How hard shots leave the stick. Left out, 1. The league's setting times the player's own."
             },
             "bounce": {
               "type": "number",
               "minimum": 0,
               "maximum": 2,
-              "description": "How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How lively the boards and glass are. Left out, 1. The league's setting times the player's own."
             },
             "glide": {
               "type": "number",
               "minimum": 0.25,
               "maximum": 2,
-              "description": "How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it."
+              "description": "How far a loose puck slides: 2 is half the friction. Left out, 1. The league's setting times the player's own."
             },
             "opponents": {
               "type": "number",
@@ -417,6 +470,36 @@
               "minimum": 0,
               "maximum": 2,
               "description": "How much a person's shots and hits are steered at what he aims at: 0 is not at all. Left out, 1. The player's own setting; leagues don't send it."
+            },
+            "nets": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3,
+              "description": "How easily a net comes off its pegs: 0 is never. Left out, 1. The league's setting times the player's own."
+            },
+            "blocking": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How much of a shot's way a man in front of it takes up. Left out, 1."
+            },
+            "powerPlay": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How well a team scores with more men on the ice. Left out, 1."
+            },
+            "faceoffs": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3,
+              "description": "How much faceoff ratings decide a draw: 0 is not at all. Left out, 1."
+            },
+            "fatigue": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How fast players tire: 0 is never. Left out, 1."
             }
           }
         }
@@ -438,6 +521,10 @@
         "players"
       ],
       "properties": {
+        "record": {
+          "$ref": "#/$defs/TeamRecord",
+          "description": "Its season so far. Left out when it isn't in one."
+        },
         "id": {
           "type": "string"
         },
@@ -659,6 +746,10 @@
         "hidden"
       ],
       "properties": {
+        "season": {
+          "$ref": "#/$defs/SeasonLine",
+          "description": "What he has done this season. Left out before his first game, and by whoever doesn't keep it."
+        },
         "id": {
           "type": "string"
         },
@@ -1361,6 +1452,7 @@
             "penalty",
             "penalty-over",
             "fight",
+            "fight-over",
             "hit",
             "injury",
             "goalie-pulled",

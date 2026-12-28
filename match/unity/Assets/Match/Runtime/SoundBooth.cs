@@ -11,7 +11,8 @@ namespace HockeyGM.Game
     /// <summary>
     /// Plays what the core heard (<see cref="Cues"/>): recordings (Resources/Sounds, a few takes of each so that no two slap
     /// shots in a row are the same) and, for what has none, sounds made on other threads as the app starts; until one is
-    /// ready it's simply not heard. How loud each kind is comes from the settings.
+    /// ready it's simply not heard. The crowd is several long beds that come and go (<see cref="CrowdMix"/>), so it's never
+    /// heard to go round. How loud each kind is comes from the settings.
     /// </summary>
     [ExecuteAlways] // so that what it made is freed in the editor's tests too
     public sealed class SoundBooth : MonoBehaviour
@@ -22,10 +23,11 @@ namespace HockeyGM.Game
 
         private readonly Dictionary<Sfx, AudioClip> _clips = new Dictionary<Sfx, AudioClip>();
         private readonly Dictionary<Sfx, AudioClip[]> _takes = new Dictionary<Sfx, AudioClip[]>();
-        private readonly Dictionary<Sfx, int> _last = new Dictionary<Sfx, int>();
+        private readonly Dictionary<Sfx, Takes> _choice = new Dictionary<Sfx, Takes>();
         private readonly List<(Sfx Sound, Task<float[]> Made)> _making = new List<(Sfx, Task<float[]>)>();
         private AudioSource[] _voices = Array.Empty<AudioSource>();
-        private AudioSource _murmur = null!, _cheer = null!, _music = null!;
+        private Beds? _murmur, _cheer;
+        private AudioSource _music = null!;
         private float _songIn = -1, _musicLevel, _level = 1;
         private bool _fading;
 
@@ -47,22 +49,67 @@ namespace HockeyGM.Game
             return b;
         }
 
+        /// <summary>A crowd: its beds, each on a player of its own.</summary>
+        private sealed class Beds
+        {
+            private readonly AudioSource[] _players;
+            private readonly CrowdMix _mix;
+            private readonly int[] _entered;
+            /// <summary>How loud all of it is.</summary>
+            public float Volume;
+
+            public Beds(AudioClip[] clips, Func<AudioSource> player)
+            {
+                _players = clips.Select(c =>
+                {
+                    var s = player();
+                    s.clip = c;
+                    return s;
+                }).ToArray();
+                _entered = new int[clips.Length];
+                _mix = new CrowdMix(clips.Select(c => (double)c.length).ToArray(), (uint)UnityEngine.Random.Range(1, int.MaxValue));
+            }
+
+            public void Tick(float dt)
+            {
+                _mix.Tick(dt);
+                for (var i = 0; i < _players.Length; i++)
+                {
+                    var (bed, player) = (_mix.Beds[i], _players[i]);
+                    player.volume = Volume * (float)bed.Level;
+                    if (_entered[i] != bed.Entrances)
+                    {
+                        if (player.clip.loadState == AudioDataLoadState.Loading) continue; // it starts when it's there
+                        _entered[i] = bed.Entrances;
+                        player.panStereo = (float)bed.Side;
+                        player.pitch = (float)bed.Speed;
+                        player.time = Mathf.Clamp((float)bed.From, 0, Mathf.Max(0, player.clip.length - 0.1f));
+                        player.Play();
+                    }
+                    else if (bed.Level <= 0 && player.isPlaying) player.Stop();
+                }
+            }
+        }
+
+        private AudioSource Source(bool loop)
+        {
+            var s = gameObject.AddComponent<AudioSource>();
+            (s.playOnAwake, s.loop, s.spatialBlend, s.volume) = (false, loop, 0, loop ? 0 : 1);
+            return s;
+        }
+
         private void Open()
         {
-            AudioSource Source(bool loop)
-            {
-                var s = gameObject.AddComponent<AudioSource>();
-                (s.playOnAwake, s.loop, s.spatialBlend, s.volume) = (false, loop, 0, loop ? 0 : 1);
-                return s;
-            }
             _voices = Enumerable.Range(0, Voices).Select(_ => Source(false)).ToArray();
-            _murmur = Source(true);
-            _cheer = Source(true);
             _music = Source(false);
             foreach (var takes in Resources.LoadAll<AudioClip>("Sounds").GroupBy(c => c.name.Split(' ')[0]))
-                if (Enum.TryParse(takes.Key, out Sfx of)) _takes[of] = takes.OrderBy(c => c.name).ToArray();
-            if (_takes.TryGetValue(Sfx.Murmur, out var murmur)) Round(_murmur, murmur[0]);
-            if (_takes.TryGetValue(Sfx.Cheer, out var cheer)) Round(_cheer, cheer[0]);
+            {
+                if (!Takes.TryName(takes.Key, out var of)) continue;
+                _takes[of] = takes.OrderBy(c => c.name, StringComparer.Ordinal).ToArray();
+                _choice[of] = new Takes(of, _takes[of].Select(c => c.name).ToArray());
+            }
+            if (_takes.TryGetValue(Sfx.Murmur, out var murmur)) _murmur = new Beds(murmur, () => Source(true));
+            if (_takes.TryGetValue(Sfx.Cheer, out var cheer)) _cheer = new Beds(cheer, () => Source(true));
             foreach (var s in SoundBank.All)
             {
                 var sound = s;
@@ -88,8 +135,8 @@ namespace HockeyGM.Game
                 clip.SetData(made.Result, 0);
                 _clips[sound] = clip;
                 most--;
-                if (sound == Sfx.Murmur) Round(_murmur, clip);
-                if (sound == Sfx.Cheer) Round(_cheer, clip);
+                if (sound == Sfx.Murmur) _murmur = new Beds(new[] { clip }, () => Source(true));
+                if (sound == Sfx.Cheer) _cheer = new Beds(new[] { clip }, () => Source(true));
             }
         }
 
@@ -99,13 +146,6 @@ namespace HockeyGM.Game
             Work.Finish();
             Task.WaitAll(_making.Select(m => (Task)m.Made).ToArray());
             Collect(int.MaxValue);
-        }
-
-        private static void Round(AudioSource s, AudioClip clip)
-        {
-            s.clip = clip;
-            s.volume = 0;
-            s.Play();
         }
 
         /// <summary>Play what a tick had to offer. <paramref name="ears"/> says which way is left.</summary>
@@ -129,13 +169,11 @@ namespace HockeyGM.Game
             }
         }
 
-        /// <summary>A take of it: any but the one heard last.</summary>
-        private bool Take(Sfx sound, out AudioClip clip)
+        /// <summary>A take of it that suits how hard it was, and not one just heard.</summary>
+        private bool Take(Sfx sound, float hard, out AudioClip clip)
         {
             if (!_takes.TryGetValue(sound, out var takes)) return _clips.TryGetValue(sound, out clip);
-            var i = UnityEngine.Random.Range(0, takes.Length);
-            if (takes.Length > 1 && _last.TryGetValue(sound, out var last) && i == last) i = (i + UnityEngine.Random.Range(1, takes.Length)) % takes.Length;
-            clip = takes[_last[sound] = i];
+            clip = takes[_choice[sound].Next(hard, () => UnityEngine.Random.value)];
             return true;
         }
 
@@ -143,14 +181,16 @@ namespace HockeyGM.Game
         /// <param name="spare">Not worth stopping another sound for.</param>
         public void Say(Sfx sound, float level, float side = 0, float vary = 0, bool spare = false)
         {
+            var hard = level;
             level *= Prefs.Volume(SoundBank.Group(sound)) * Master;
-            if (level <= 0.004f || !Take(sound, out var clip)) return;
+            if (level <= 0.004f) return;
             var voice = _voices.FirstOrDefault(v => !v.isPlaying);
             if (voice == null)
             {
                 if (spare) return;
                 voice = _voices.OrderBy(v => v.clip == null ? 0 : v.clip.length - v.time).First();
             }
+            if (!Take(sound, hard, out var clip)) return;
             voice.clip = clip;
             voice.volume = level;
             voice.panStereo = side;
@@ -191,8 +231,16 @@ namespace HockeyGM.Game
             var crowd = Prefs.Volume(SoundGroup.Crowd) * Master;
             var k = 1 - Mathf.Exp(-5 * dt);
             var shout = crowd * (float)Math.Pow(cheer, 1.4) * 0.8f;
-            _murmur.volume = Mathf.Lerp(_murmur.volume, crowd * Mathf.Lerp(0.12f, 0.85f, (float)buzz), k);
-            _cheer.volume = Mathf.Lerp(_cheer.volume, shout, shout > _cheer.volume ? 1 - Mathf.Exp(-9 * dt) : k);
+            if (_murmur != null)
+            {
+                _murmur.Volume = Mathf.Lerp(_murmur.Volume, crowd * Mathf.Lerp(0.12f, 0.85f, (float)buzz), k);
+                _murmur.Tick(dt);
+            }
+            if (_cheer != null)
+            {
+                _cheer.Volume = Mathf.Lerp(_cheer.Volume, shout, shout > _cheer.Volume ? 1 - Mathf.Exp(-9 * dt) : k);
+                _cheer.Tick(dt);
+            }
             if (_songIn > 0 && (_songIn -= dt) <= 0) Music(Sfx.GoalSong);
             if (_fading) _level = Mathf.Max(0, _level - dt / 1.6f);
             _music.volume = _musicLevel * _level * Prefs.Volume(SoundGroup.Music) * Master;

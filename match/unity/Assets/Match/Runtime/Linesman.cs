@@ -20,7 +20,12 @@ namespace HockeyGM.Game
         private Vector3 _at, _going;
         private bool _placed;
 
-        public Linesman(Transform parent, Font? font)
+        /// <summary>The other one: he's only there for a fight, and comes in from the other side.</summary>
+        public bool Partner;
+        /// <summary>Along the ice, away from whoever is watching: they keep to the far side of a fight, so it can be seen.</summary>
+        public Vector3 Away = Vector3.forward;
+
+        public Linesman(Transform parent, Font? font, int face = 41)
         {
             Figure = new SkaterFigure("Linesman", false, 1, 1.85f, 0.4f, parent, font, faced: false);
             Figure.Model.Detail = People.Detail.Streamed;
@@ -30,7 +35,7 @@ namespace HockeyGM.Game
             var black = new Color(0.03f, 0.03f, 0.035f);
             foreach (var piece in new[] { "Socks", "Pants", "Helmet", "Gloves", "Cuffs", "Rolls", "Skates" }) m.Paint(piece, black);
             m.Paint("Holders", Color.white);
-            m.Face(Match.Design.Look.Of("Linesman", 41));
+            m.Face(Match.Design.Look.Of("Linesman", face));
             if (m.Piece("Jersey") is not Material jersey) return;
             jersey.SetTexture("_BaseMap", Stripes(black));
             jersey.SetTextureScale("_BaseMap", Vector2.one);
@@ -55,9 +60,48 @@ namespace HockeyGM.Game
         /// <summary>Which side of the ice he works from: the boards nearer the dot.</summary>
         private static float Boards(MatchFrame f) => f.Spot.Y < -1 ? -1 : 1;
 
+        /// <summary>
+        /// A fight: one either side of it, a few steps off, letting them go. When somebody's down or it has gone on long enough they're in: each
+        /// takes his man, a hand out to his chest.
+        /// </summary>
+        private void Watch(MatchFrame f, float dt)
+        {
+            var (a, b) = (Coords.ToUnity(f.Players[f.FightA.Man].Position), Coords.ToUnity(f.Players[f.FightB.Man].Position));
+            var middle = (a + b) / 2;
+            var line = (b - a).normalized;
+            if (line.sqrMagnitude < 0.1f) line = Vector3.right;
+            // Both on the far side of it from the cameras, one to each hand.
+            var out_ = Vector3.Cross(Vector3.up, Away) * (Partner ? -0.82f : 0.82f) + Away * 0.57f;
+            var over = f.Fight == FightStage.Over;
+            var mine = Partner ? b : a;
+            var to = over ? mine + ((middle - mine).normalized * 0.35f + Away * 0.62f) : middle + out_ * 3.1f;
+            if (!_placed || Partner && f.Fight == FightStage.Squaring && f.FightTicks < 3)
+            {
+                _at = middle + out_ * 6;
+                (_going, _placed) = (Vector3.zero, true);
+            }
+            var push = Vector3.zero;
+            if (dt > 0)
+            {
+                var change = Vector3.ClampMagnitude(Vector3.ClampMagnitude((to - _at) * 2.6f, over ? 3.4f : 3) - _going, Hard * 1.6f * dt);
+                push = change / dt;
+                _going += change;
+                _at += _going * dt;
+            }
+            var look = (over ? mine : middle) - _at;
+            var facing = Mathf.Atan2(look.z, look.x);
+            Figure.Draw(_at, facing, new MotionInput
+            {
+                Velocity = _going, Push = push, Driving = _going.magnitude > 1 && push.magnitude > 1, Dt = dt, Official = true, WallOff = 5,
+                Blade = _at + Coords.Direction(facing) * 0.85f, Watch = (over ? mine : middle) + Vector3.up * 1.6f,
+                Offer = over && look.magnitude < 1.3f && !f.Players[Partner ? f.FightB.Man : f.FightA.Man].Down ? look.normalized * Mathf.Max(0.3f, look.magnitude - 0.2f) + Vector3.up * 1.3f : null,
+            });
+        }
+
         public void Follow(MatchFrame f, float dt)
         {
-            var shown = f.Phase != MatchPhase.Shootout;
+            var brawl = f.Fight >= FightStage.Squaring;
+            var shown = f.Phase != MatchPhase.Shootout && (!Partner || brawl);
             Figure.Show(shown);
             if (!shown)
             {
@@ -76,7 +120,7 @@ namespace HockeyGM.Game
                 _going = Vector3.zero;
                 _placed = true;
             }
-            else if (dt > 0)
+            else if (dt > 0 && !brawl)
             {
                 var line = Mathf.Clamp((float)f.Puck.X, -1, 1) * (float)RinkGeometry.BlueLineX;
                 var to = new Vector3(line, 0, side * ((float)RinkGeometry.HalfWidth - 0.5f)) - _at;
@@ -93,6 +137,11 @@ namespace HockeyGM.Game
                 _going += change;
                 _at += _going * dt;
                 _at.z = Mathf.Clamp(_at.z, -(float)RinkGeometry.HalfWidth + 0.45f, (float)RinkGeometry.HalfWidth - 0.45f);
+            }
+            if (brawl)
+            {
+                Watch(f, dt);
+                return;
             }
             var watch = (lining ? dot : Coords.ToUnity(f.Puck)) - _at;
             watch.y = 0;

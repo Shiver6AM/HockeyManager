@@ -120,11 +120,18 @@ namespace HockeyGM.Game.Tests
 
         private IEnumerator Until(Func<bool> done, string what)
         {
-            var end = DateTime.UtcNow.AddSeconds(40);
-            while (!done())
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (var gone = 0.0; !done();)
             {
-                Assert.That(DateTime.UtcNow, Is.LessThan(end), "waited too long for " + what);
-                for (var i = 0; i < 4 && !done(); i++) Frame();
+                Assert.That(clock.Elapsed.TotalSeconds, Is.LessThan(40), "waited too long for " + what);
+                for (var i = 0; i < 4 && !done(); i++)
+                {
+                    // (Getting into a room goes by the real clock. The relay forgets whoever says nothing for ten seconds, so until he's in, its time
+                    // mustn't run ahead of that: an editor with nothing else to do goes round hundreds of times a second.)
+                    if (_app.Online == null && gone > clock.Elapsed.TotalSeconds) break;
+                    Frame();
+                    gone += CoreInfo.Dt;
+                }
                 yield return null;
             }
         }

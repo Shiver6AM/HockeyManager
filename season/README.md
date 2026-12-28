@@ -263,5 +263,9 @@ farm, waivers, cap room). Each file names its TypeScript twin.
   the longer the routine, the more that costs. It ends the run of *Creature of Habit* as well.
 - `core.tests/WantsTests.cs`. **Unity**: `Runtime/Career/CareerTape.cs`.
 
+**Pro career, his fights** (`core/Careers/Scraps.cs`, scenes in `SceneBook.Scraps.cs`): who he fought, how it went and whether it's settled. The room, the
+coach and the equipment man have a word the next day, his hands and head wear, and when the two teams meet again the other man may come over. The coach likes
+one when they're behind, minds one with a lead in the third, and minds an instigator most. `core.tests/ScrapTests.cs`.
+
 **Working in an open editor.** The project has Unity's Pipeline package, so the `unity` command can recompile, run the tests, press
 play, take pictures and build in the editor that's open (`unity command`). It isn't in the finished game.

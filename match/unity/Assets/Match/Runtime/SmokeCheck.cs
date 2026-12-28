@@ -555,8 +555,20 @@ namespace HockeyGM.Game
             Expect(_ui.Screens.Open == Screens.Page.Matchup, "the matchup");
             yield return Picture("menu-matchup");
             _app.Hands = Hands;
+            _app.EveningOf = 0;
             yield return Click("Drop the puck");
             Expect(_ui.Screens.Open == Screens.Page.None && _app.Current == MatchApp.Mode.Live, "a live game");
+            Expect(_app.Evening is { Parts: > 5 }, "the whole of the pre-game show");
+            // (A look at each part of it, then on to the next.)
+            while (_app.Evening is { Over: false } show && show.Now != PreGame.Part.Faceoff)
+            {
+                var part = show.Now;
+                yield return new WaitForSeconds(1.6f);
+                yield return Picture($"evening-{(int)part}-{part}");
+                if (_app.Evening == show && show.Now == part) show.Next();
+            }
+            _app.EveningOf = null;
+            yield return null;
             Expect(_app.Opening && _ui.Hud.ShowsCard, "the game to open with its card");
             yield return new WaitForSeconds(1);
             yield return Picture("opening-0");

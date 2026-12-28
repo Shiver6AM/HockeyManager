@@ -392,6 +392,14 @@ export function aiContext(league: League, aiId: TeamId): AiContext {
   return { needs: b.needs, onBlock: new Set([...b.players, ...b.picks]) };
 }
 
+/** How much more than it gives an AI team wants back: from a manager, times the league's slider. */
+export function aiMargin(league: League, otherId: TeamId | null | undefined): number {
+  return TRADE.aiMargin * (otherId && league.teams[otherId]?.controller.kind === 'human' ? slider(league, 'tradePrice') : 1);
+}
+
+/** Whose asset it is now. */
+const holder = (league: League, a: TradeAsset) => (a.kind === 'pick' ? pickOwner(league, a.key) : (league.players[a.id]?.teamId ?? league.players[a.id]?.prospectOf));
+
 /** How the AI team `aiId` feels about receiving `incoming` for `outgoing`. */
 export function evaluateForAi(league: League, aiId: TeamId, incoming: TradeAsset[], outgoing: TradeAsset[], ctx = aiContext(league, aiId)): TradeVerdict {
   const team = league.teams[aiId];
@@ -407,7 +415,7 @@ export function evaluateForAi(league: League, aiId: TeamId, incoming: TradeAsset
     if (have - lose + gain < MIN_GROUP[g]) return { accept: false, ratio: vin / Math.max(1, vout), reason: `We'd be short at ${g === 'F' ? 'forward' : g === 'D' ? 'defense' : 'goalie'}.` };
   }
   const ratio = vin / Math.max(1, vout);
-  const accept = vin >= vout * TRADE.aiMargin + TRADE.aiFlatMargin;
+  const accept = vin >= vout * aiMargin(league, incoming.length ? holder(league, incoming[0]) : null) + TRADE.aiFlatMargin;
   const reason = accept
     ? 'Deal.'
     : ratio >= 0.85
@@ -460,7 +468,7 @@ function aiAskInner(league: League, aiId: TeamId, otherId: TeamId, incoming: Tra
   // (cap, contract limits, roster holes).
   const have = incoming.map(worth);
   const giving = outgoing.reduce((s, a) => s + Math.max(0, assetValue(league, team, a)) * (ctx.onBlock.has(a.kind === 'pick' ? a.key : a.id) ? BLOCK_DISCOUNT : 1), 0);
-  const bar = giving * TRADE.aiMargin + TRADE.aiFlatMargin;
+  const bar = giving * aiMargin(league, otherId) + TRADE.aiFlatMargin;
   const clears = (xs: typeof scored) => packageIn([...have, ...xs.map((x) => x.adj)]) >= bar;
   // Nothing the other team owns gets there: don't bother searching.
   const bestThree = [...scored].sort((x, y) => y.adj - x.adj).slice(0, 3);

@@ -14,12 +14,18 @@ namespace HockeyGM.Match.Sim
     /// </summary>
     public sealed partial class Match
     {
-        /// <summary>The chance that somebody of average proneness who is put down just hard enough is hurt; it grows with the square of the hit.</summary>
-        private const double FallHurts = 0.017;
+        /// <summary>The chance that somebody of average proneness who is put down just hard enough is hurt; it grows with the square of the hit, up to here.</summary>
+        private const double FallHurts = 0.017, HardestFall = 1.5;
         /// <summary>The same for blocking a shot, from the speed that hurts (m/s) up, for each m/s over it.</summary>
         private const double BlockHurts = 0.0021, HardShot = 24;
         /// <summary>The same for a goalie, for each shot on him.</summary>
         private const double SaveHurts = 0.00045;
+        /// <summary>
+        /// The most risk a side's skaters run in one game, however often they're put down: near what the stat sim has a side lose in one
+        /// (`GameSim`'s SkaterInjuries). A person's man is put down twice as often as anybody else's, and without it he'd lose three times the men.
+        /// It's let out as the game goes by, with this share of it there from the start.
+        /// </summary>
+        private const double MostRisk = 0.25, RiskAtOnce = 0.3;
         /// <summary>A side keeps this many healthy skaters, whatever happens.</summary>
         public const int FewestHealthy = 14;
         /// <summary>How much longer he stays down.</summary>
@@ -39,14 +45,27 @@ namespace HockeyGM.Match.Sim
         private readonly List<InjuryEvent> _injuries = new List<InjuryEvent>();
         public IReadOnlyList<InjuryEvent> InjuryEvents => _injuries;
 
-        private void HurtByFall(PlayerState p, in Knock knock)
+        /// <summary>What men get hurt by: put down, a blocked shot, a save.</summary>
+        private const int ByFall = 0, ByShot = 1, BySave = 2;
+        /// <summary>The chances taken so far, added up, for a man of average proneness: home's by each cause, then away's.</summary>
+        public double[] HurtRisk { get; } = new double[6];
+
+        /// <summary>What's left to risk, 0 to 1: the more of it a side has run already for this stage of the game, the less the next knock does.</summary>
+        private double StillAtRisk(Side side)
         {
-            if (MayBeHurt(p, FallHurts * knock.Force * knock.Force)) p.DownTicks += HurtDownTicks;
+            var whole = (double)Setup.Rules.Periods * Setup.Rules.PeriodSeconds * CoreInfo.TickRate;
+            var allowed = MostRisk * (RiskAtOnce + (1 - RiskAtOnce) * Math.Min(1, (ElapsedBeforePeriod + PeriodTicks) / whole));
+            return Math.Max(0, Math.Min(1, (allowed - HurtRisk[3 * (int)side + ByFall] - HurtRisk[3 * (int)side + ByShot]) / (MostRisk * RiskAtOnce)));
         }
 
-        private void HurtByShot(PlayerState p, double speed) => MayBeHurt(p, BlockHurts * Math.Max(0, speed - HardShot));
+        private void HurtByFall(PlayerState p, in Knock knock)
+        {
+            if (MayBeHurt(p, ByFall, FallHurts * Math.Min(HardestFall, knock.Force) * Math.Min(HardestFall, knock.Force))) p.DownTicks += HurtDownTicks;
+        }
 
-        private void HurtBySave(PlayerState g) => MayBeHurt(g, SaveHurts);
+        private void HurtByShot(PlayerState p, double speed) => MayBeHurt(p, ByShot, BlockHurts * Math.Max(0, speed - HardShot));
+
+        private void HurtBySave(PlayerState g) => MayBeHurt(g, BySave, SaveHurts);
 
         /// <summary>The other goalie, if he's fit, or -1.</summary>
         private int Backup(TeamState t)
@@ -83,11 +102,13 @@ namespace HockeyGM.Match.Sim
         /// <summary>
         /// Is he hurt? It has random numbers of its own, from the moment and the man, so a game in which nobody is goes as it always did.
         /// </summary>
-        private bool MayBeHurt(PlayerState p, double chance)
+        private bool MayBeHurt(PlayerState p, int by, double chance)
         {
             var t = Team(p.Side);
             var s = Setup.Rules.Sliders;
-            if (Phase != MatchPhase.Play || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
+            if (Phase != MatchPhase.Play && !Fight.On || InShootout || Options.EmptyNets || t.IsHurt(p.Index)) return false;
+            if (!p.IsGoalie) chance *= StillAtRisk(p.Side);
+            HurtRisk[3 * (int)p.Side + by] += chance;
             var rng = new Rng(Rng.DeriveSeed(Setup.Seed, $"hurt {Tick} {p.Index}"));
             if (!rng.Chance(chance * s.InjuryRate * (0.4 + 2 * p.Setup.Hidden.InjuryProneness))) return false;
             if (p.IsGoalie ? Backup(t) < 0 : t.Players.Count(i => !_players[i].IsGoalie && !t.IsHurt(i)) <= FewestHealthy) return false;

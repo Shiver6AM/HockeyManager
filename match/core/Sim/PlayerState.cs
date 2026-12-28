@@ -75,12 +75,23 @@ namespace HockeyGM.Match.Sim
         public double WallHit;
         /// <summary>Stick lifted: can't touch the puck until this runs out.</summary>
         public int LiftedTicks;
+        /// <summary>The tick he last had the puck on his stick: a man who has only just let it go can still be hit.</summary>
+        public int HadIt = -100000;
+        /// <summary>Who has him pinned on the boards, or -1; for how long, how long the puck has been gone from him, and how near he is to free (1).</summary>
+        public int PinnedBy = -1, PinTicks, PinLost;
+        public double PinFree;
+        /// <summary>Ticks before he can be pinned, or pin anybody, again.</summary>
+        public int PinWait;
         /// <summary>How far his second hand is off the stick, 0 (both on it) to <see cref="Grip.HandTicks"/>, and how long he has wanted it off.</summary>
         public int HandOff, GripWait;
         /// <summary>Ticks before he can sweep at the carrier's puck again.</summary>
         public int SweepWait;
         /// <summary>His hand is up at a puck in the air for this many more ticks, and he can't try for another for this many.</summary>
         public int GloveTicks, GloveWait;
+        /// <summary>Fights he has been in, the men he has said no to or who have said it to him (by index), and how long he has been holding the button that asks (-1: since before the whistle).</summary>
+        public int Fights;
+        public ulong SaidNo;
+        public int CallTicks;
         /// <summary>Goalies: where he believes the puck is (it lags the puck by his reaction time).</summary>
         public Vec2 Track;
         /// <summary>Goalies: out of the crease to play a puck behind the net (stage 10).</summary>
@@ -154,11 +165,20 @@ namespace HockeyGM.Match.Sim
             w.Write(StickWait);
             w.Write(LegWait);
             w.Write(LiftedTicks);
+            w.Write(HadIt);
+            w.Write(PinnedBy);
+            w.Write(PinTicks);
+            w.Write(PinLost);
+            w.Write(PinFree);
+            w.Write(PinWait);
             w.Write(HandOff);
             w.Write(GripWait);
             w.Write(SweepWait);
             w.Write(GloveTicks);
             w.Write(GloveWait);
+            w.Write(Fights);
+            w.Write(SaidNo);
+            w.Write(CallTicks);
             w.Write(Track.X);
             w.Write(Track.Y);
             w.Write(GoalieOut);
@@ -215,11 +235,20 @@ namespace HockeyGM.Match.Sim
             StickWait = r.ReadInt32();
             LegWait = r.ReadInt32();
             LiftedTicks = r.ReadInt32();
+            HadIt = r.ReadInt32();
+            PinnedBy = r.ReadInt32();
+            PinTicks = r.ReadInt32();
+            PinLost = r.ReadInt32();
+            PinFree = r.ReadDouble();
+            PinWait = r.ReadInt32();
             HandOff = r.ReadInt32();
             GripWait = r.ReadInt32();
             SweepWait = r.ReadInt32();
             GloveTicks = r.ReadInt32();
             GloveWait = r.ReadInt32();
+            Fights = r.ReadInt32();
+            SaidNo = r.ReadUInt64();
+            CallTicks = r.ReadInt32();
             Track = new Vec2(r.ReadDouble(), r.ReadDouble());
             GoalieOut = r.ReadBoolean();
             if (IsGoalie) Keeper = GoalieBody.Read(r);
@@ -268,6 +297,8 @@ namespace HockeyGM.Match.Sim
         public double WobblePhase;
         /// <summary>Ticks since anyone had it: the other team's sticks take a moment to react to a pass.</summary>
         public int LooseTicks;
+        /// <summary>Flipped, and not down yet: it lands tumbling, on its edge, and most of its way dies there.</summary>
+        public bool Flipped;
 
         public void Write(BinaryWriter w)
         {
@@ -285,6 +316,7 @@ namespace HockeyGM.Match.Sim
             w.Write(CarryTicks);
             w.Write(WobblePhase);
             w.Write(LooseTicks);
+            w.Write(Flipped);
         }
 
         public void Read(BinaryReader r)
@@ -299,6 +331,7 @@ namespace HockeyGM.Match.Sim
             CarryTicks = r.ReadInt32();
             WobblePhase = r.ReadDouble();
             LooseTicks = r.ReadInt32();
+            Flipped = r.ReadBoolean();
         }
     }
 }

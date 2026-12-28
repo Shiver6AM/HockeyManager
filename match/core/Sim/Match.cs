@@ -164,7 +164,9 @@ namespace HockeyGM.Match.Sim
             switch (Phase)
             {
                 case MatchPhase.Faceoff:
-                    FaceoffTick();
+                    FightTick();
+                    if (Fight.On) HoldFaceoffPositions(); // he's asking, and the linesman waits
+                    else FaceoffTick();
                     break;
                 case MatchPhase.Play:
                     foreach (var e in input.Events)
@@ -177,6 +179,9 @@ namespace HockeyGM.Match.Sim
                 case MatchPhase.Stoppage:
                     StoppageTick();
                     Baits();
+                    FightTick();
+                    StandBack();
+                    if (Fight.On) break;
                     if (++_phaseTicks < (Celebrating ? GoalTicks : StoppageTicks)) break;
                     // Sudden death: it's over once they've had their moment.
                     if (IsOvertime && Home.Score != Away.Score) Finish();
@@ -212,7 +217,7 @@ namespace HockeyGM.Match.Sim
                     HoldAtTheLine(p);
                     p.IceTicks++;
                     if (Rests(p) is double rest) p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * rest);
-                    else if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift);
+                    else if (!InTheDraught(p)) p.Energy = Math.Max(0, p.Energy - CoreInfo.Dt * (1.3 - (p.Ratings?.Endurance ?? 60) / 200.0) * (Hustling(p) ? HustleDrain : EasyDrain) * p.Thrift * Tiring);
                 }
                 else p.Energy = Math.Min(100, p.Energy + CoreInfo.Dt * (Rests(p) ?? (p.Feats.Quick ? 2.0 : 1.0)) * BenchWind(p));
             }
@@ -228,6 +233,8 @@ namespace HockeyGM.Match.Sim
             }
             Collide();
             if (Phase != MatchPhase.Play) return; // a penalty on a hit
+            PinTick();
+            if (Phase != MatchPhase.Play) return; // pinned on it too long
             Vec2? loose = Puck.Carrier < 0 && !Puck.InNet && Puck.Position.Z < StickHeight ? Puck.Position.XY : (Vec2?)null;
             foreach (var p in _players)
             {

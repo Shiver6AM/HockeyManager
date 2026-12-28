@@ -197,7 +197,7 @@ namespace HockeyGM.Game.Tests
             {
                 Assert.That(System.Enum.TryParse<Sfx>(c.name.Split(' ')[0], out _), c.name);
                 Assert.That(c.channels, Is.EqualTo(1));
-                Assert.That(c.length, Is.InRange(0.12f, 20));
+                Assert.That(c.length, Is.InRange(0.12f, c.name.StartsWith("Murmur") || c.name.StartsWith("Cheer") ? 70 : 20));
             }
             Assert.That(Resources.Load<TextAsset>("Sounds/Credits").text, Does.Contain("freesound.org").And.Contain("public domain"));
         }

@@ -158,6 +158,35 @@ namespace HockeyGM.Game.Tests
             Assert.That(view.Aim.On, Is.False);
         }
 
+        /// <summary>Tight on the boards at the camera's end the puck is marked through them; out from them, and at the far end, it isn't.</summary>
+        [Test]
+        public void ThePuckIsMarkedBehindTheNearBoards()
+        {
+            var m = new CoreMatch(Setup());
+            _root = new GameObject("view");
+            var view = MatchView.Build(m, _root.transform);
+            var camera = new GameObject("camera").AddComponent<Camera>();
+            camera.transform.SetParent(_root.transform);
+            var g = camera.gameObject.AddComponent<GameCamera>();
+            float At(double x, double y, GameView from, int attack)
+            {
+                var f = new MatchFrame();
+                f.Capture(m);
+                f.Puck = new Vec3(x, y, 0.02);
+                g.View = from;
+                g.Snap(Coords.ToUnity(f.Puck), attack);
+                view.Apply(f, f, 1, camera: camera);
+                return view.Behind.Shown;
+            }
+            var end = RinkGeometry.HalfLength - 0.2;
+            Assert.That(At(-end, 4, GameView.Overhead, 1), Is.EqualTo(1));
+            Assert.That(At(end, 4, GameView.Overhead, 1), Is.EqualTo(0));
+            Assert.That(At(end, 4, GameView.Overhead, -1), Is.EqualTo(1));
+            Assert.That(At(-end + 3, 4, GameView.Overhead, 1), Is.EqualTo(0));
+            Assert.That(At(0, -RinkGeometry.HalfWidth + 0.2, GameView.Broadcast, 1), Is.EqualTo(1));
+            Assert.That(At(-end, 4, GameView.TopDown, 1), Is.EqualTo(0));
+        }
+
         /// <summary>Edges read: a skater told to turn back turns his skates across, leans back against the stop, and throws snow.</summary>
         [Test]
         public void AHardStopShowsInTheSkaterYouSee()

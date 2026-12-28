@@ -84,6 +84,9 @@ namespace HockeyGM.Game
             (_b.Period, _b.ClockLeft) = (3, 0);
         }
 
+        /// <summary>From here on: somebody who shows only a part of it.</summary>
+        public void To(float age) => Age = age;
+
         public void Dispose()
         {
             if (Kind is "talk" or "office") Hats();

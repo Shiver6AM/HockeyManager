@@ -151,7 +151,7 @@ namespace HockeyGM.Season
         private readonly League _league;
         private readonly Rng _rng;
         private readonly bool _playoff;
-        private readonly double _injuryLength, _scoring, _homeIce, _penalties, _fights, _injuries, _random;
+        private readonly double _injuryLength, _scoring, _homeIce, _penalties, _fights, _injuries, _random, _pace, _hits, _blocks, _powerPlay, _faceoffs, _fatigue, _chemistry;
         private readonly Dictionary<string, Skater> _players = new Dictionary<string, Skater>();
         private readonly List<Skater> _everyone = new List<Skater>();
         private readonly JsMap<SkaterGameLine> _skaters = new JsMap<SkaterGameLine>();
@@ -188,6 +188,13 @@ namespace HockeyGM.Season
             _penalties = Sliders.Get(league, "penalties");
             _fights = Sliders.Get(league, "fights");
             _random = Sliders.Get(league, "randomness");
+            _pace = Sliders.Get(league, "pace");
+            _hits = Sliders.Get(league, "hitting");
+            _blocks = Sliders.Get(league, "blocking");
+            _powerPlay = Sliders.Get(league, "powerPlay");
+            _faceoffs = Sliders.Get(league, "faceoffs");
+            _fatigue = Sliders.Get(league, "fatigue");
+            _chemistry = Sliders.Get(league, "chemistry");
             var ice = Sliders.Get(league, "homeIce");
             _homeIce = ice == 1 ? HomeIce : 1 + (HomeIce - 1) * ice;
 
@@ -236,7 +243,7 @@ namespace HockeyGM.Season
                     Endurance = s.Endurance,
                     Prone = p.Hidden.InjuryProneness * (1 - 0.15 * T("ironMan")),
                     Energy = energy,
-                    DrainMult = drain * (1 - 0.06 * T("ironMan")),
+                    DrainMult = drain * (1 - 0.06 * T("ironMan")) * _fatigue,
                     Roles = Systems.RoleSkills(p),
                     Line = line,
                     Traits = p.Traits == null ? null : new Boosts(p),
@@ -500,7 +507,7 @@ namespace HockeyGM.Season
             if (!line.All(chosen.Contains)) return;
             // Line chemistry doesn't change during a game.
             var key = string.Join("|", line);
-            if (!s.Chemistry.TryGetValue(key, out var c)) s.Chemistry[key] = c = Chemistry.Of(s.Team, line.Select(id => _league.Players[id]).ToList(), defense).Total;
+            if (!s.Chemistry.TryGetValue(key, out var c)) s.Chemistry[key] = c = Chemistry.Of(s.Team, line.Select(id => _league.Players[id]).ToList(), defense).Total * _chemistry;
             foreach (var id in line)
             {
                 var i = chosen.IndexOf(id);
@@ -657,6 +664,7 @@ namespace HockeyGM.Season
             var o = s.Other;
             var r = AttemptsPer60(SkaterCount(s), SkaterCount(o)) / 3600 * JsMath.Exp(DriveEffect * (s.Off - o.Def) / 10) * s.Sys.Att * o.Sys.OppAtt;
             if (s == _home) r *= _homeIce;
+            r *= _pace;
             if (_period >= 2 && _period <= 3) r *= 1 - ScoreEffect * Js.Clamp(s.Line.Goals - o.Line.Goals, -2, 2);
             if (!o.GoalieIn) r *= 0.55; // the leading team is protecting, not attacking, the empty net
             return r;
@@ -682,7 +690,7 @@ namespace HockeyGM.Season
         private void Faceoff()
         {
             Skater h = BestAtFaceoffs(_home), a = BestAtFaceoffs(_away);
-            var homeWins = _rng.Chance(Js.Clamp(0.5 + (h.Fo - a.Fo) * 0.005, 0.3, 0.7));
+            var homeWins = _rng.Chance(Js.Clamp(0.5 + (h.Fo - a.Fo) * 0.005 * _faceoffs, 0.3, 0.7));
             (homeWins ? h : a).Line.Fow++;
             (homeWins ? a : h).Line.Fol++;
             (homeWins ? _home : _away).Line.Fow++;
@@ -747,7 +755,7 @@ namespace HockeyGM.Season
 
             if (!rebound && !emptyNet)
             {
-                var pBlock = Js.Clamp(BlockBase * JsMath.Exp(0.2 * (o.Block - 70) / 10) * (sit == Sit.PP ? 0.9 : 1) * (t?.Miss ?? 1), 0.1, 0.4);
+                var pBlock = Js.Clamp(BlockBase * JsMath.Exp(0.2 * (o.Block - 70) / 10) * (sit == Sit.PP ? 0.9 : 1) * (t?.Miss ?? 1), 0.1, 0.4) * _blocks;
                 if (_rng.Chance(pBlock))
                 {
                     var blocker = PickWeighted(o.OnIce, p => (p.IsD ? 1.8 : 1) * JsMath.Exp((p.Block - 70) / 15));
@@ -801,6 +809,7 @@ namespace HockeyGM.Season
             if (rebound) pGoal *= ReboundBoost * (1 + 0.06 * (t?.Reb ?? 0));
             pGoal *= s.Sys.Shq * o.Sys.OppShq;
             pGoal *= _scoring;
+            if (sit == Sit.PP) pGoal *= _powerPlay;
             pGoal = Js.Clamp(pGoal, 0.01, 0.6);
             if (_rng.Chance(pGoal))
             {
@@ -982,7 +991,8 @@ namespace HockeyGM.Season
             var penalty = PenaltiesPer60 * _penalties / 3600 * (_overtime ? 0.5 : 1);
             var injury = SkaterInjuries * _injuries / 3600;
             var goalieInjury = GoalieInjuries * _injuries / 3600;
-            const double hit = HitsPer60 / 3600, stop = RandomStoppagesPer60 / 3600;
+            var hit = HitsPer60 * _hits / 3600;
+            const double stop = RandomStoppagesPer60 / 3600;
             var fight = _overtime ? 0 : FightsPerGame * _fights / 3600;
             var others = penalty + penalty + 2 * hit + stop + fight + 2 * injury + 2 * goalieInjury;
             while (_clock < length)

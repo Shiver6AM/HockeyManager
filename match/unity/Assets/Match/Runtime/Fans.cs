@@ -134,6 +134,9 @@ namespace HockeyGM.Game
         // How many of each figure there are, out of 1.
         private static readonly float[] Odds = { 0.12f, 0.10f, 0.07f, 0.05f, 0.08f, 0.08f, 0.06f, 0.05f, 0.06f, 0.05f, 0.07f, 0.04f, 0.05f, 0.05f, 0.05f, 0.02f };
 
+        /// <summary>Where everybody's head is, more or less.</summary>
+        public Vector3[] Heads => _at;
+
         /// <summary>Somebody sits down here, facing <paramref name="ahead"/>.</summary>
         public void Seat(Vector3 at, Vector3 ahead, System.Random rng)
         {

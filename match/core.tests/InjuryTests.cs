@@ -40,7 +40,7 @@ namespace HockeyGM.Match.Tests
                 foreach (var e in m.InjuryEvents)
                 {
                     var p = m.Players[m.IndexOf(e.PlayerId)];
-                    if (m.Phase == MatchPhase.Play && p.OnIce && p.DownTicks == 0) longest = Math.Max(longest, ++on[p.Index]);
+                    if (m.Phase == MatchPhase.Play && p.OnIce && p.DownTicks == 0 && !p.IsGoalie) longest = Math.Max(longest, ++on[p.Index]);
                 }
                 if (kept != null || m.InjuryEvents.Count < 2) return;
                 using var to = new MemoryStream();
@@ -48,7 +48,7 @@ namespace HockeyGM.Match.Tests
                 kept = to.ToArray();
             });
             Assert.InRange(m.InjuryEvents.Count, 3, 12);
-            Assert.InRange(longest, 1, 15 * CoreInfo.TickRate); // (time to skate to the bench)
+            Assert.InRange(longest, 1, 15 * CoreInfo.TickRate); // (time to skate to the bench; a goalie plays to the whistle)
             foreach (var t in new[] { m.Home, m.Away })
             {
                 Assert.True(t.Players.Count(i => !m.Players[i].IsGoalie && !t.IsHurt(i)) >= Sim.Match.FewestHealthy);

@@ -591,8 +591,8 @@
 .gm .spot { margin: 3px; border-width: 2px; border-color: #2C3239; border-radius: 6px; background-color: #23282E; padding: 1px 8px 3px 8px; flex-direction: column; align-items: stretch; justify-content: center; }
 .gm .spot.wide, .gm .spot.short { flex-grow: 1; flex-basis: 0; flex-shrink: 1; min-width: 0; }
 .gm .spot.wide, .gm .spot.bench { height: 60px; }
-.gm .spot.bench { width: 252px; }
-.gm .spot.short { height: 80px; padding: 0 6px 2px 6px; }
+.gm .spot.bench { width: 272px; }
+.gm .spot.short { height: 104px; padding: 0 6px 2px 6px; }
 .gm .spot.can { border-color: #5A636F; }
 .gm .spot.hurt { border-color: #F59078; }
 .gm .spot:hover, .gm .spot.drop-here { background-color: #3A424D; }
@@ -604,6 +604,8 @@
 .gm .spot-text { font-size: 20px; color: #CDD3DA; margin-left: 6px; flex-shrink: 0; white-space: nowrap; }
 .gm .spot-text.warn, .gm .spot-bit.warn { color: #F59078; }
 .gm .spot-bit { font-size: 20px; color: #CDD3DA; margin-right: 8px; flex-shrink: 0; white-space: nowrap; }
+.gm .spot-style { font-size: 20px; color: #A2AAB5; margin-left: 7px; flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -unity-text-align: middle-left; }
+.gm .spot.short .spot-style { font-size: 19px; margin-left: 0; }
 .gm .spot .tag { margin-right: 7px; }
 .gm .spot .moved { width: auto; margin: 0 7px 0 -2px; }
 .gm .spot.short .tag, .gm .spot.short .pot { min-width: 30px; height: 22px; font-size: 19px; padding: 0 3px; }

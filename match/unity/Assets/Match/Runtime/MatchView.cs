@@ -54,6 +54,8 @@ namespace HockeyGM.Game
         private DrawRing _ring = null!;
         /// <summary>Where your shot is aimed, on the net.</summary>
         public AimMark Aim { get; private set; } = null!;
+        /// <summary>The puck, seen through the near boards.</summary>
+        public PuckMark Behind { get; private set; } = null!;
         public IceMarks Marks { get; private set; } = null!;
         public Vector3 PuckAt => _puckAt;
         /// <summary>The man who drops the puck.</summary>
@@ -118,8 +120,12 @@ namespace HockeyGM.Game
             _disc.localScale = new Vector3((float)(2 * PuckState.Radius), (float)(PuckState.Thickness / 2), (float)(2 * PuckState.Radius));
             _disc.localPosition = Vector3.up * (_disc.localScale.y + 0.02f);
             Linesman = new Linesman(transform, font);
+            Partner = new Linesman(transform, font, 57) { Partner = true };
+            Partner.Figure.Show(false);
+            Down = new Dropped(transform);
             _ring = new DrawRing(transform);
             Aim = new AimMark(transform);
+            Behind = new PuckMark(transform);
             Marks = new IceMarks(transform);
 
             _snow = new GameObject("Snow").AddComponent<ParticleSystem>();
@@ -158,13 +164,22 @@ namespace HockeyGM.Game
         private bool _staged;
 
         /// <summary>For a scene that's nobody's game: no puck, no linesman and no boards beside anyone.</summary>
-        public void Stage()
+        public void Stage(bool on = true)
         {
-            _staged = true;
-            _puck.gameObject.SetActive(false);
-            _shadow.gameObject.SetActive(false);
+            _staged = on;
+            _puck.gameObject.SetActive(!on);
+            _shadow.gameObject.SetActive(!on);
+            if (!on) return;
             Linesman.Figure.Show(false);
+            Partner.Figure.Show(false);
         }
+
+        /// <summary>The other linesman, who's only there to break up a fight, and what the two men in it threw down.</summary>
+        public Linesman Partner { get; private set; } = null!;
+        public Dropped Down { get; private set; } = null!;
+
+        /// <summary>Gloves are off this many ticks after they've both said yes.</summary>
+        private const int ThrownDown = 14;
 
         /// <summary>Draw <paramref name="t"/> of the way from frame a to frame b (0..1).</summary>
         /// <param name="controlled">The skater you control (ringed in yellow), or -1.</param>
@@ -175,9 +190,18 @@ namespace HockeyGM.Game
         {
             _puckAt = Coords.ToUnity(MatchFrame.LerpPuck(a, b, t));
             if (b.Tick > a.Tick) _puckGoes = (Coords.ToUnity(b.Puck) - Coords.ToUnity(a.Puck)) * ((float)CoreInfo.TickRate / (b.Tick - a.Tick));
+            if (b.Fight < FightStage.Squaring && Down.Count > 0) Down.Clear();
+            Down.Step(dt);
+            if (camera != null && b.Fight >= FightStage.Squaring)
+            {
+                var way = camera.transform.forward;
+                way.y = 0;
+                if (way.sqrMagnitude > 0.01f) Linesman.Away = Partner.Away = way.normalized;
+            }
             for (var i = 0; i < _figures.Length && i < b.Players.Length; i++)
             {
                 var f = _figures[i];
+                if (b.Fights(i) && Bare(b)) Down.From(i, f); // (from his hands as they were)
                 var pa = a.Players.Length > i ? a.Players[i] : b.Players[i];
                 var pb = b.Players[i];
                 var here = pb.OnIce && (Only < 0 || Only == i);
@@ -203,13 +227,22 @@ namespace HockeyGM.Game
             }
 
             if (_staged) return;
-            if (Only < 0) Linesman.Follow(b, dt);
-            else Linesman.Figure.Show(false);
+            if (Only < 0)
+            {
+                Linesman.Follow(b, dt);
+                Partner.Follow(b, dt);
+            }
+            else
+            {
+                Linesman.Figure.Show(false);
+                Partner.Figure.Show(false);
+            }
             _ring.Show(b, t, controlled);
             Aim.Show(aim, dt, camera);
 
             var puck = _puckAt;
             _puck.position = puck;
+            Behind.Show(puck, dt, camera);
             var shadow = _disc.localScale.x * ShadowPucks;
             if (camera != null)
             {
@@ -237,6 +270,7 @@ namespace HockeyGM.Game
                 Hustle = p.Hustle, Carrying = b.Carrier == i, Reaching = p.Reaching, Cocked = p.Cocked, Toe = p.Toe, Struck = p.Struck, Watch = Coords.ToUnity(b.Puck),
             };
             if (b.Scorer >= 0 && !p.Down) Enjoy(b, i, pos, ref input);
+            if (b.Fights(i)) Brawl(b, i, t, ref input);
             if (_goalies[i] < 0 && p.HandOff > 0 && b.Carrier == i) input.Fend = Holding(b, i, pos);
             if (p.Glove && b.Puck.Z > 0.35) input.Catch = Coords.ToUnity(b.Puck) - pos;
             input.Taking = i == b.HomeTaker || i == b.AwayTaker;
@@ -245,6 +279,7 @@ namespace HockeyGM.Game
             input.Knock = p.Knock;
             input.KnockPush = Coords.ToUnity(p.Knock.Push);
             input.Toward = Coords.ToUnity(p.Aim);
+            (input.Lifted, input.Pinned, input.Pinning) = (p.Lifted, p.Pinned, p.Pinning);
             input.Stumbling = p.StumbleTicks > 8;
             input.WallOff = 9;
             if (!_staged)
@@ -257,6 +292,29 @@ namespace HockeyGM.Game
             input.Watch = Coords.ToUnity(b.Puck);
             if (b.ShotOnNet && b.ShotSide != _sides[i]) input.Coming = Meets(pos, (float)p.Facing);
             return input;
+        }
+
+        private static bool Bare(MatchFrame b) => b.Fight > FightStage.Squaring || b.FightTicks >= ThrownDown;
+
+        /// <summary>He's in a fight: what he's doing with his hands, and where on the other man.</summary>
+        private void Brawl(MatchFrame b, int i, float t, ref MotionInput input)
+        {
+            var (f, h) = b.FightA.Man == i ? (b.FightA, b.FightB) : (b.FightB, b.FightA);
+            var him = _figures[h.Man].Model;
+            input.Watch = him.Where(Bone.Head);
+            if (!Bare(b)) return;
+            // His sweater, in front of each shoulder: my left hand is across from his right.
+            var lefty = i % 6 == 1;
+            var out_ = _figures[h.Man].Root.forward;
+            Vector3 Front(Bone shoulder) => Vector3.Lerp(him.Where(shoulder), him.Where(Bone.Chest), 0.22f) + out_ * 0.13f + Vector3.up * 0.02f;
+            var (across, far) = lefty ? (Bone.UpperArmL, Bone.UpperArmR) : (Bone.UpperArmR, Bone.UpperArmL);
+            var punching = f.Punch != ActionKind.None;
+            input.Fists = new Fists
+            {
+                On = true, Over = b.Fight == FightStage.Over, Lefty = lefty, Sweater = Front(across), Far = Front(far), Face = him.Where(Bone.Head) + Vector3.up * 0.07f,
+                Hold = (float)f.Grip, Tuck = (float)f.Tuck, Punch = f.Punch, At = punching ? (float)f.At : 0, Rocked = Mathf.Clamp01(f.Rocked / 12f), Push = (float)f.Push,
+                Balance = Mathf.Clamp01((float)f.Balance),
+            };
         }
 
         /// <summary>How fast the puck is going.</summary>

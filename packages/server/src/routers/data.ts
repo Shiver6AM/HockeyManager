@@ -4,6 +4,7 @@ import {
   unpackParts,
   slider,
   askingContract,
+  capGrowth,
   isTwoWay,
   minorSalaryOf,
   waiverExemption,
@@ -628,7 +629,7 @@ export const dataRouter = router({
       .sort((a, b) => Number(a.farm) - Number(b.farm) || b.capHit - a.capHit);
     const offeredPer = offeredBySeason(offers, seasons.length);
     const cap = seasons.map((season, i) => {
-      const projectedCap = Math.round((L.settings.salaryCap * Math.pow(1.025, i + (L.phase === 'offseason' ? 0 : 0))) / 100_000) * 100_000;
+      const projectedCap = Math.round((L.settings.salaryCap * Math.pow(capGrowth(L), i + (L.phase === 'offseason' ? 0 : 0))) / 100_000) * 100_000;
       const committed = players.reduce((sum, p) => {
         const g = p.grid[i];
         if (!g.salary || g.kind === 'offer') return sum;

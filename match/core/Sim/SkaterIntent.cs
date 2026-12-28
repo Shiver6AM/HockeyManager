@@ -12,6 +12,7 @@ namespace HockeyGM.Match.Sim
         Pass = 1 << 1,
         /// <summary>He wants to come off: somebody goes on for him as soon as he's at the bench (only a man with skills, a pro career's, is asked).</summary>
         ComeOff = 1 << 2,
+        /// <summary>Keeping the check on: a man he has against the boards with the puck is pinned there (<see cref="Match.CanPin"/>).</summary>
         Check = 1 << 3,
         PokeCheck = 1 << 4,
         Protect = 1 << 5,

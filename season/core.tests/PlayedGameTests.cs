@@ -60,6 +60,18 @@ public sealed class PlayedGameTests : IDisposable
         return w.ToString();
     });
 
+    /// <summary>The league's sliders go to the ice with its games: injuries there on their own, and how the match plays, but only what was changed.</summary>
+    [Fact]
+    public async Task ALeaguesSlidersGoToItsGames()
+    {
+        using var league = await GameDay();
+        Assert.Contains("\"randomness\":1}", await league.PlayOwnGame("pro", 5));
+        await league.UpdateSimSettings(new Dictionary<string, double> { ["injuryRate"] = 2, ["matchInjuries"] = 0.5, ["nets"] = 0, ["pace"] = 1.1, ["hitting"] = 1.4 });
+        var setup = await league.PlayOwnGame("pro", 5);
+        Assert.Contains("\"sliders\":{\"injuryRate\":1,", setup);
+        Assert.Contains("\"randomness\":1,\"hitting\":1.4,\"skating\":1.1,\"nets\":0}", setup);
+    }
+
     [Fact]
     public async Task AGameLeftHalfWayIsStillThere()
     {
@@ -69,6 +81,39 @@ public sealed class PlayedGameTests : IDisposable
         Assert.Equal(setup, await league.PlayOwnGame("pro", 5));
         Assert.Equal(before, await league.Read(LeagueFile.ToJson));
         Assert.Contains("\"periodSeconds\":300", setup);
+    }
+
+    /// <summary>For the show before it: each team's record, and what everybody has done this season, as the league has it.</summary>
+    [Fact]
+    public async Task TheMatchIsToldTheSeasonSoFar()
+    {
+        using var league = await GameDay();
+        await league.Advance(AdvanceTarget.For(12));
+        await league.Read(l =>
+        {
+            var g = l.Schedule.First(x => x.Result == null);
+            using var doc = System.Text.Json.JsonDocument.Parse(PlayedGames.Setup(l, g.Id, "pro", null, null));
+            var home = doc.RootElement.GetProperty("home");
+            var row = Standings.Of(l).First(x => x.TeamId == g.Home);
+            Assert.True(row.Gp > 3);
+            var record = home.GetProperty("record");
+            Assert.Equal((row.W, row.L, row.Otl), (record.GetProperty("w").GetDouble(), record.GetProperty("l").GetDouble(), record.GetProperty("otl").GetDouble()));
+            var goalies = 0;
+            foreach (var p in home.GetProperty("players").EnumerateArray())
+            {
+                var id = p.GetProperty("id").GetString()!;
+                var has = p.TryGetProperty("season", out var s);
+                if (l.GoalieStats.TryGet(id, out var n) && n.Gp > 0)
+                {
+                    goalies++;
+                    Assert.Equal((n.Gp, n.W, n.Sa, n.Ga, n.Toi), (s.GetProperty("gp").GetDouble(), s.GetProperty("w").GetDouble(), s.GetProperty("sa").GetDouble(), s.GetProperty("ga").GetDouble(), s.GetProperty("toi").GetDouble()));
+                }
+                else if (l.SkaterStats.TryGet(id, out var k) && k.Gp > 0) Assert.Equal((k.Gp, k.G, k.A), (s.GetProperty("gp").GetDouble(), s.GetProperty("g").GetDouble(), s.GetProperty("a").GetDouble()));
+                else Assert.False(has);
+            }
+            Assert.True(goalies > 0);
+            return 0;
+        });
     }
 
     [Fact]

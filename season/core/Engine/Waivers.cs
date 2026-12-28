@@ -78,6 +78,8 @@ namespace HockeyGM.Season
         /// <summary>Would an AI team claim him? Only for a clear upgrade it can afford.</summary>
         private static bool AiWants(League league, Team team, Player p)
         {
+            var keen = Sliders.Get(league, "waiverClaims");
+            if (keen == 0) return false;
             if (team.Controller.Kind != "ai" || team.Roster.Count >= Farm.ContractMax - 1) return false;
             if ((p.Contract?.Salary ?? 0) > Contracts.CapRoom(league, team) - 500_000) return false;
             var g = Ratings.Group(p);
@@ -86,7 +88,7 @@ namespace HockeyGM.Season
             var strategy = team.Controller.Strategy;
             // Rebuilding teams want youth, not expensive veterans.
             if (strategy == "rebuild" && Ratings.Age(p, league.Season) >= 30) return false;
-            return Ratings.Overall(p) >= weakestDressed + (strategy == "contend" ? 1 : 3);
+            return Ratings.Overall(p) >= weakestDressed + (strategy == "contend" ? 1 : 3) - 3 * (keen - 1);
         }
 
         /// <summary>Settle waivers from before today, or <paramref name="all"/> of them (the end of the regular season).</summary>

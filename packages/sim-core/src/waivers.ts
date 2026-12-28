@@ -16,6 +16,7 @@ import { capRoom } from './contracts';
 import { ACTIVE_MAX, CONTRACT_MAX, nhlRoster, sendDown } from './farm';
 import { age, overall } from './ratings';
 import { standings } from './league';
+import { slider } from './sliders';
 import type { League, Player, PlayerId, Team, TeamId } from './types';
 
 export interface WaiverEntry {
@@ -106,6 +107,8 @@ export function withdrawClaim(league: League, team: Team, playerId: PlayerId) {
 
 /** Would an AI team put in a claim? Only for a clear upgrade it can afford. */
 function aiWantsClaim(league: League, team: Team, p: Player): boolean {
+  const keen = slider(league, 'waiverClaims');
+  if (keen === 0) return false;
   if (team.controller.kind !== 'ai' || team.roster.length >= CONTRACT_MAX - 1) return false;
   if ((p.contract?.salary ?? 0) > capRoom(league, team) - 500_000) return false;
   const g = group(p);
@@ -115,7 +118,7 @@ function aiWantsClaim(league: League, team: Team, p: Player): boolean {
     .sort((a, b) => b - a);
   const weakestDressed = mine[DRESS[g] - 1] ?? 0;
   const strategy = team.controller.strategy;
-  const want = overall(p) >= weakestDressed + (strategy === 'contend' ? 1 : 3);
+  const want = overall(p) >= weakestDressed + (strategy === 'contend' ? 1 : 3) - 3 * (keen - 1);
   // Rebuilding teams want youth, not expensive veterans.
   if (strategy === 'rebuild' && age(p, league.season) >= 30) return false;
   return want;

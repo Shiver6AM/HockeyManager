@@ -113,6 +113,28 @@
 .toast.up { opacity: 1; }
 .toast-text { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 30px; color: #0a1a3a; }
 
+/* ---------------------------------------------------------------- a fight */
+
+.fight {
+    position: absolute; left: 50%; bottom: 28px; width: 760px; margin-left: -380px; padding: 12px 20px 14px 20px;
+    background-color: rgba(6, 14, 32, 0.92); align-items: center; opacity: 0; transition-property: opacity; transition-duration: 0.12s;
+}
+.fight.up { opacity: 1; }
+.fight-men { flex-direction: row; width: 720px; justify-content: space-between; }
+.fight-man { width: 346px; border-top-width: 4px; padding: 6px 0 0 0; }
+.fight-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 28px; color: #cbd6e8; margin: 0; padding: 0; }
+.fight-name.you { color: #ffffff; }
+.fight-row { flex-direction: row; align-items: center; height: 26px; }
+.fight-what { font-size: 20px; color: #cbd6e8; width: 84px; margin: 0; padding: 0; }
+.fight-bar { height: 12px; flex-grow: 1; background-color: rgba(183, 196, 218, 0.18); }
+.fight-fill { height: 100%; background-color: #7be3a0; }
+.fight-fill.low { background-color: #ffc24d; }
+.fight-fill.bad { background-color: #ff6b5e; }
+.fight-doing { font-size: 20px; color: #ffc24d; height: 26px; margin: 0; padding: 0; }
+.fight-keys { flex-direction: row; align-items: center; margin-top: 8px; }
+.fight-time { width: 420px; height: 6px; margin-top: 10px; background-color: rgba(183, 196, 218, 0.18); }
+.fight-time .fight-fill { background-color: #f3f7fc; }
+
 /* ---------------------------------------------------------------- your faceoff */
 
 .draw {
@@ -163,6 +185,41 @@
 .card-name { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 62px; color: #f3f7fc; margin: -12px 0 -6px 0; }
 .card-at { font-size: 34px; color: #b7c4da; width: 40px; -unity-text-align: middle-center; }
 .card-goalie { font-size: 26px; color: #cbd6e8; }
+
+/* ---------------------------------------------------------------- the evening before the puck drops */
+
+.pre-shade, .pre { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.pre-kicker, .pre-main, .pre-sub, .pre-number, .pre-line-team, .pre-row-number, .pre-row-name, .pre-row-pos, .pre-row-line, .pre-tile-value, .pre-tile-name, .pre-note { margin: 0; padding: 0; color: #f3f7fc; }
+.pre-title { position: absolute; left: 96px; bottom: 108px; flex-direction: row; align-items: center; padding: 14px 44px 14px 22px; background-color: rgba(6, 14, 32, 0.86); border-left-width: 8px; opacity: 0; translate: -60px 0; transition-property: opacity, translate; transition-duration: 0.4s; }
+.pre-name { position: absolute; left: 96px; bottom: 120px; flex-direction: row; align-items: stretch; background-color: rgba(6, 14, 32, 0.90); opacity: 0; translate: -60px 0; transition-property: opacity, translate; transition-duration: 0.18s; }
+.pre-line { position: absolute; right: 88px; top: 50%; margin-top: -270px; width: 620px; padding: 18px 26px 20px 26px; background-color: rgba(6, 14, 32, 0.96); border-left-width: 8px; opacity: 0; translate: 60px 0; transition-property: opacity, translate; transition-duration: 0.35s; }
+.pre-goalie { position: absolute; right: 88px; bottom: 120px; width: 860px; background-color: rgba(6, 14, 32, 0.90); padding: 20px 28px; opacity: 0; translate: 60px 0; transition-property: opacity, translate; transition-duration: 0.35s; }
+.pre-title.up, .pre-name.up, .pre-line.up, .pre-goalie.up { opacity: 1; translate: 0 0; }
+.pre-crest { width: 128px; height: 128px; margin-right: 24px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.pre-kicker { font-size: 28px; color: #cbd6e8; }
+.pre-main { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 66px; margin: -10px 0 -6px 0; }
+.pre-main.small { font-size: 54px; }
+.pre-sub { font-size: 28px; color: #cbd6e8; }
+.pre-strip { width: 118px; align-items: center; justify-content: center; }
+.pre-number { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 80px; -unity-text-align: middle-center; }
+.pre-who { padding: 14px 44px 14px 26px; }
+.pre-line-head { flex-direction: row; align-items: center; margin-bottom: 10px; }
+.pre-line-crest { width: 72px; height: 72px; margin-right: 18px; -unity-background-scale-mode: scale-to-fit; }
+.pre-line-team { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 42px; }
+.pre-row { flex-direction: row; align-items: center; height: 58px; padding: 0 12px; border-radius: 4px; }
+.pre-row.on { background-color: rgba(255, 255, 255, 0.14); }
+.pre-row-number { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 34px; width: 58px; color: #cbd6e8; }
+.pre-row-name { font-size: 32px; flex-grow: 1; }
+.pre-row-pos { font-size: 26px; width: 54px; color: #b7c4da; }
+.pre-row-line { font-size: 28px; width: 136px; -unity-text-align: middle-right; }
+.pre-goalie-head { flex-direction: row; align-items: center; padding-bottom: 14px; border-bottom-width: 5px; }
+.pre-goalie-crest { width: 120px; height: 120px; margin-right: 24px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.pre-tiles { flex-direction: row; margin-top: 16px; }
+.pre-tile { flex-grow: 1; flex-basis: 0; }
+.pre-tile-value { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 68px; margin: -6px 0 -8px 0; }
+.pre-tile-name { font-size: 26px; color: #cbd6e8; }
+.pre-note { font-size: 26px; color: #cbd6e8; margin-top: 12px; }
+.pre-keys { position: absolute; right: 32px; top: 28px; flex-direction: row; align-items: center; padding: 8px 4px 8px 16px; border-radius: 6px; background-color: rgba(6, 14, 32, 0.82); }
 
 /* ---------------------------------------------------------------- screens */
 

@@ -65,6 +65,33 @@ namespace HockeyGM.Game
             _ => (90, 90),
         };
 
+        /// <summary>0 to 1: in close on what it's following (a fight), and how far in it has got.</summary>
+        public float Near;
+        private float _near;
+        /// <summary>In close, the line between the two men it's looking at: it comes round to see them side on.</summary>
+        public Vector3 Line;
+        /// <summary>How far round it has come, and which side of them it's on.</summary>
+        private float _round, _turning;
+        private int _sideOf;
+        private const float CloseTilt = 19, CloseAway = 8.6f;
+
+        /// <summary>Which way a view looks along the ice, before it goes round anybody.</summary>
+        private float Yaw => View == GameView.Broadcast ? 0 : _attack > 0 ? 90 : -90;
+
+        /// <summary>Come round to the side of them that's in the rink and nearer to where it's looking from, and stay on that side.</summary>
+        private void GoRound(Vector3 middle, float dt)
+        {
+            if (Near <= 0 || Line.sqrMagnitude < 0.01f)
+            {
+                if (_near <= 0) (_round, _turning, _sideOf) = (0, 0, 0);
+                return;
+            }
+            var across = Vector3.Cross(Vector3.up, Line.normalized);
+            float Off(Vector3 way) => Mathf.DeltaAngle(Yaw, Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg);
+            bool Inside(Vector3 way) => Mathf.Abs(middle.z - way.z * CloseAway) < 12 && Mathf.Abs(middle.x - way.x * CloseAway) < 28;
+            if (_sideOf == 0) _sideOf = Inside(across) == Inside(-across) ? Mathf.Abs(Off(across)) <= Mathf.Abs(Off(-across)) ? 1 : -1 : Inside(across) ? 1 : -1;
+            _round = Mathf.SmoothDampAngle(_round, Off(across * _sideOf), ref _turning, 0.55f, 160, Mathf.Max(dt, 1e-4f));
+        }
         private float _x;
         private float _fov = 45f;
         private Vector3 _look;
@@ -105,7 +132,10 @@ namespace HockeyGM.Game
             Settle(dt);
             var k = 1 - Mathf.Exp(-(View == GameView.Broadcast ? Follow : Follow * 1.8f) * dt);
             _x = Mathf.Lerp(_x, Mathf.Clamp(puck.x * 0.85f, -24f, 24f), k);
-            _look = Vector3.Lerp(_look, Focus(puck), k);
+            _near = Mathf.MoveTowards(_near, Near, dt / 1.1f);
+            GoRound(puck, dt);
+            var close = Mathf.SmoothStep(0, 1, _near);
+            _look = Vector3.Lerp(_look, Vector3.Lerp(Focus(puck), new Vector3(puck.x, 0.75f, puck.z), close), k);
             _fov = Mathf.Lerp(_fov, Mathf.Clamp(MinFov + spread * 1.1f, MinFov, MaxFov), k * 0.5f);
             Place(GetComponent<Camera>());
         }
@@ -129,12 +159,23 @@ namespace HockeyGM.Game
                 transform.position = new Vector3(_x, BroadcastAway * Mathf.Sin(up), -BroadcastAway * Mathf.Cos(up));
                 transform.LookAt(new Vector3((_x + _look.x) / 2, 0, _look.z) + _jolt * 0.6f);
                 if (cam != null) cam.fieldOfView = _fov;
+                if (_near > 0) Close(cam, Mathf.SmoothStep(0, 1, _near));
                 return;
             }
-            var turn = Quaternion.Euler(Tilt(View), _attack > 0 ? 90 : -90, 0);
-            var away = OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad);
+            var into = Mathf.SmoothStep(0, 1, _near);
+            var turn = Quaternion.Euler(Mathf.Lerp(Tilt(View), CloseTilt, into), Yaw + _round * into, 0);
+            var away = Mathf.Lerp(OverheadLength * Zoom / 2 / Mathf.Tan(OverheadFov / 2 * Mathf.Deg2Rad), CloseAway, into);
             transform.SetPositionAndRotation(_look + _jolt - turn * Vector3.forward * away, turn);
             if (cam != null) cam.fieldOfView = OverheadFov;
+        }
+
+        /// <summary>From the stands down to the ice, this much of the way.</summary>
+        private void Close(Camera? cam, float into)
+        {
+            var turn = Quaternion.Euler(CloseTilt, _round, 0);
+            var (at, way) = (_look + _jolt - turn * Vector3.forward * CloseAway, transform.rotation);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, at, into), Quaternion.Slerp(way, turn, into));
+            if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, OverheadFov, into);
         }
 
         /// <summary>How far play reaches from the puck: the farthest of the nearer skaters.</summary>

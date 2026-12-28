@@ -379,7 +379,10 @@ namespace HockeyGM.Game.Gm
             line.Text(age ? p.Positions : p.Pos, "spot-bit" + (off ? " warn" : ""));
             if (age) line.Text(Words.N(p.Age), "spot-bit");
             if (p.Grade != "") line.Pot(p.Grade);
+            // What kind of player he is: beside the rest where there's room, or else under it.
+            if (!card.ClassListContains("short")) line.Text(Words.Style(p), "spot-style");
             if (m.Placed != null || m.PlacedAt != null) line.Text("Placed", "spot-told");
+            if (card.ClassListContains("short")) card.Box("spot-line").Text(Words.Style(p), "spot-style");
         }
 
         /// <summary>A man on a line, in goal or sitting out.</summary>

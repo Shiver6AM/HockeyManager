@@ -113,8 +113,12 @@ start point.
 *League → Simulation sliders* has multipliers on key parts of the sim, 1.0× being the
 calibrated default: injury frequency and length, scoring, penalties, fighting, home-ice
 advantage, night-to-night randomness, young-player development, veteran decline, the
-skills-coaching effect, retirements and AI trade activity. All at 1.0× gives exactly the
-default simulation.
+skills-coaching effect, retirements and AI trade activity; and pace, hitting, shot blocking,
+power plays, faceoffs, fatigue, line chemistry, breakouts and busts, draft-class strength,
+scouting errors, trade calls and difficulty, contract demands, salary-cap growth and waiver
+claims. A group of their own is about games played on the ice: injuries there, nets coming
+off, stick contact, shot speed, boards and how the puck slides; a player's own settings in
+the Windows game multiply on top. All at 1.0× gives exactly the default simulation.
 
 ### Advancing the league
 

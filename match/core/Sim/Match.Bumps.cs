@@ -16,8 +16,8 @@ namespace HockeyGM.Match.Sim
         public const double BoardsAt = 2.0;
         /// <summary>How fast a man has to be going to go over somebody lying in his way, m/s.</summary>
         public const double TripAt = 3.5;
-        /// <summary>How fast a body has to go into a goal frame to lift it off its pegs, m/s.</summary>
-        public const double PegsHold = 5.0;
+        /// <summary>How fast a body has to go into a goal frame to lift it off its pegs, m/s, for a man of 100 kg.</summary>
+        public const double PegsHold = 8.0;
         /// <summary>The referee sees the net off, and the whistle goes: until then a goal still counts.</summary>
         private const int NetWhistle = 24;
 
@@ -40,7 +40,7 @@ namespace HockeyGM.Match.Sim
             p.Knock = new Knock { Kind = KnockKind.Bump, Push = way * jolt, Spin = Math.Max(-6, Math.Min(6, across * 0.4)), Force = Math.Min(0.6, force) };
             if (!jostle || Puck.Carrier != p.Index || SafeHands(p) || Phase != MatchPhase.Play) return;
             var hands = ActionSpec.Scale(p.Ratings?.Handling ?? 50);
-            if (_rng.Chance(0.35 * force * (1.3 - 0.6 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1))) KnockLoose(p.Velocity + way * 0.8, by);
+            if (_rng.Chance(0.35 * force * (1.3 - 0.6 * hands) * (p.Intent.Has(IntentButtons.Protect) ? 0.5 : 1) * (Behind(_players[by], p) ? FromBehind : 1))) KnockLoose(p.Velocity + way * 0.8, by);
         }
 
         /// <summary>Two men touched and neither threw a check: each feels the change in his speed.</summary>
@@ -111,7 +111,7 @@ namespace HockeyGM.Match.Sim
             if (Phase != MatchPhase.Play) return;
             var hold = BodyContact.Hold(p, way, Puck.Carrier == p.Index);
             if (p.DownTicks == 0 && speed > BoardsAt * 0.75) Bumped(p, p.Index, -way, speed * 0.6, 0, hold, true);
-            if (_netOffTicks > 0 || speed * p.Mass < PegsHold * 100) return;
+            if (_netOffTicks > 0 || speed * p.Mass * NetsLoose < PegsHold * 100) return;
             NetKnocked[end] = way * Math.Min(1.3, 0.16 * speed * p.Mass / 100);
             _netByAttack = AttackSign(p.Side) == (end == 1 ? 1 : -1);
             _netOffTicks = 1;

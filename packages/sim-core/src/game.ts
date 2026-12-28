@@ -315,6 +315,13 @@ export function simulateGame(
     penalties: slider(league, 'penalties'),
     fights: slider(league, 'fights'),
     random: slider(league, 'randomness'),
+    pace: slider(league, 'pace'),
+    hits: slider(league, 'hitting'),
+    blocks: slider(league, 'blocking'),
+    pp: slider(league, 'powerPlay'),
+    faceoffs: slider(league, 'faceoffs'),
+    fatigue: slider(league, 'fatigue'),
+    chemistry: slider(league, 'chemistry'),
   };
   const homeIce = slider(league, 'homeIce') === 1 ? T.homeIce : 1 + (T.homeIce - 1) * slider(league, 'homeIce');
   const skaters: Record<PlayerId, SkaterGameLine> = {};
@@ -354,7 +361,7 @@ export function simulateGame(
         energy: startEnergy,
         lastT: 0,
         on: false,
-        drainMult: drainMult * (1 - 0.06 * tr('ironMan')),
+        drainMult: drainMult * (1 - 0.06 * tr('ironMan')) * K.fatigue,
         roles: roleSkills(p),
         oB: 0,
         dB: 0,
@@ -409,7 +416,7 @@ export function simulateGame(
     const k = s.key + ids.join('|');
     let v = chemCache.get(k);
     if (v === undefined) {
-      v = unitChemistry(s.team, ids.map((id) => league.players[id]), defense).total;
+      v = unitChemistry(s.team, ids.map((id) => league.players[id]), defense).total * K.chemistry;
       chemCache.set(k, v);
     }
     return v;
@@ -736,7 +743,7 @@ export function simulateGame(
   const faceoff = () => {
     const hc = home.onIce.reduce((a, b) => (b.fo > a.fo ? b : a));
     const ac = away.onIce.reduce((a, b) => (b.fo > a.fo ? b : a));
-    const pHome = clamp(0.5 + (hc.fo - ac.fo) * 0.005, 0.3, 0.7);
+    const pHome = clamp(0.5 + (hc.fo - ac.fo) * 0.005 * K.faceoffs, 0.3, 0.7);
     if (rng.chance(pHome)) {
       skaters[hc.id].fow++;
       skaters[ac.id].fol++;
@@ -755,6 +762,7 @@ export function simulateGame(
     const base = T.attemptsPer60[key] ?? T.attemptsPer60['5v5'];
     let r = (base / 3600) * detExp((T.driveEffect * (s.off - o.def)) / 10) * s.sys.att * o.sys.oppAtt;
     if (s === home) r *= homeIce;
+    r *= K.pace;
     if (period >= 2 && period <= 3) {
       const diff = s.line.goals - o.line.goals;
       const d = clamp(diff, -2, 2);
@@ -828,7 +836,7 @@ export function simulateGame(
 
     // Blocked?
     if (!rebound && !emptyNet) {
-      const pBlock = clamp(T.blockBase * detExp((0.2 * (o.block - 70)) / 10) * (sit === 'PP' ? 0.9 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.4);
+      const pBlock = clamp(T.blockBase * detExp((0.2 * (o.block - 70)) / 10) * (sit === 'PP' ? 0.9 : 1) * (shooter.tb?.miss ?? 1), 0.1, 0.4) * K.blocks;
       if (rng.chance(pBlock)) {
         const blocker = weightedPick(rng, o.onIce, (p) => (p.pos === 'D' ? 1.8 : 1) * detExp((p.block - 70) / 15));
         skaters[blocker.id].blk++;
@@ -875,6 +883,7 @@ export function simulateGame(
     if (rebound) pGoal *= T.reboundBoost * (1 + 0.06 * (tb?.reb ?? 0));
     pGoal *= s.sys.shq * o.sys.oppShq;
     pGoal *= K.scoring;
+    if (sit === 'PP') pGoal *= K.pp;
     pGoal = clamp(pGoal, 0.01, 0.6);
     if (rng.chance(pGoal)) {
       creditGoal(s, shooter, rebound);
@@ -1031,7 +1040,7 @@ export function simulateGame(
     const injR = (T.injuries.skatersPerTeamGame * K.injuries) / 3600;
     const gInjR = (T.injuries.goaliesPerTeamGame * K.injuries) / 3600;
     const aP = hP;
-    const hitR = T.hitsPer60 / 3600;
+    const hitR = (T.hitsPer60 * K.hits) / 3600;
     const stopR = T.randomStoppagesPer60 / 3600;
     const fightR = overtime ? 0 : (T.fightsPerGame * K.fights) / 3600;
     const otherR = hP + aP + 2 * hitR + stopR + fightR + 2 * injR + 2 * gInjR;

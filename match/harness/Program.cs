@@ -9,9 +9,11 @@
 //   slot   <dir of *.setup.json> [--games N]           what men with the puck in the slot do with it (default 48 games)
 //   habits <dir of *.setup.json> [--games N] [--person]  what a person watching sees (default 96 games)
 //   dumps <dir of *.setup.json> [--games N]   pucks dumped in: who gets there, and what the goalies do about it (default 96 games)
+//   fouls  <dir of *.setup.json> [--games N] [--person]  penalties called by kind, pucks over the glass, and pokes and lifts by where they come from
+//   hurt   <dir of *.setup.json> [--games N] [--person] [--minutes M] [--sliders nets=0,hitting=2]  who gets hurt and from what, and how often a net comes off
 //   draws  <dir of *.setup.json> [--games N] [--person]  who wins faceoffs, and what happens after one is won in his own end
 //   tactics <dir of *.setup.json> [--games N]      each tactic against the default on equal rosters: none should run away with it
-//   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X]  a scripted person at each difficulty, against the same games without one
+//   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X] [--nets X]  a scripted person at each difficulty, against the same games without one
 //   copies <core/Online/Copies.g.cs>                 write how a game is copied (after adding a field to anything a match keeps)
 //   friend [code] [--name N] [--relay-only] [--seconds N]  somebody to play online with, over the real Unity Relay: joins a room by its code, or hosts
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
@@ -175,6 +177,43 @@ switch (args[0])
         var rs = new Dumps[n];
         System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Dumps.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
         Dumps.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "fouls":
+    {
+        // What gets called, and what sticks win from in front, beside and behind.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Fouls[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Fouls.Play(setups[k % setups.Count], (uint)k, args.Contains("--person")));
+        Fouls.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "brawls":
+    {
+        // Fights: how many, over what, how they go and who wins. --often sets the league's slider.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var often = double.Parse(Opt(args, "--often") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Brawls[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Brawls.Play(setups[k % setups.Count], (uint)k, often));
+        Brawls.Print(rs);
+        Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
+        return 0;
+    }
+    case "hurt":
+    {
+        // Who gets hurt and from what, and how often a net comes off.
+        var n = int.Parse(Opt(args, "--games") ?? "96");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        var rs = new Hurt[n];
+        System.Threading.Tasks.Parallel.For(0, n, k => rs[k] = Hurt.Play(setups[k % setups.Count], (uint)k, args.Contains("--person"), int.Parse(Opt(args, "--minutes") ?? "20"), Opt(args, "--sliders")));
+        Hurt.Print(rs, args.Contains("--person"));
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
@@ -364,7 +403,7 @@ switch (args[0])
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
         double? Dial(string name) => Opt(args, name) is string v ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : (double?)null;
-        void Tip(Sliders on) => (on.Opponents, on.OpponentGoalie, on.Teammates, on.AimHelp) = (Dial("--opponents"), Dial("--goalie"), Dial("--teammates"), Dial("--aim"));
+        void Tip(Sliders on) => (on.Opponents, on.OpponentGoalie, on.Teammates, on.AimHelp, on.Nets) = (Dial("--opponents"), Dial("--goalie"), Dial("--teammates"), Dial("--aim"), Dial("--nets"));
         Console.WriteLine($"{"level",-10} {"goals for",9} {"against",8} {"shots for",9} {"against",8} {"wins",6} {"sh% for",8} {"against",8} {"open/look",10} {"nobody",7}   theirs");
         foreach (var level in Opt(args, "--level") is string only ? new[] { only } : new[] { "(no person)" }.Concat(Difficulty.All.Select(d => d.Name)).ToArray())
         {

@@ -1114,6 +1114,7 @@ namespace HockeyGM.Game
                 Quality.Apply();
             });
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
+            p.Pick("Pre-game show", PreGame.Lengths, Prefs.Evening, i => Prefs.Evening = i);
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
             if (!Application.isEditor)
                 p.Pick("Window", new[] { "Full screen", "Window" }, Screen.fullScreen ? 0 : 1, i =>
@@ -1212,6 +1213,18 @@ namespace HockeyGM.Game
         public static readonly string[] SchemeNames = { "Skill stick", "Buttons" };
 
         /// <summary>What there is to do, how on a mouse and keyboard, and on a gamepad: in words, or whichever button it is in the layout chosen.</summary>
+        /// <summary>A fight has the same buttons whatever the layout.</summary>
+        private static readonly (string What, string Mouse, PadKeys Key, string Pad)[] FightKeys =
+        {
+            ("At a whistle: ask the nearest man to fight", "Hold Q", PadKeys.Y, "Hold it"),
+            ("Asked to fight: drop the gloves (do nothing and he skates away)", "Q", PadKeys.Y, ""),
+            ("Fighting: pull him about and push him back", "W A S D", PadKeys.None, "Left stick"),
+            ("...take hold of him", "Hold Space", PadKeys.LT, "Hold it"),
+            ("...chin down, tie him up", "Hold Z", PadKeys.RT, "Hold it"),
+            ("...punch over the top (a tucked chin stops it)", "Right button", PadKeys.A, "or right stick up"),
+            ("...punch from underneath (gets round a tucked chin)", "Left button", PadKeys.B, "or right stick down"),
+        };
+
         private static readonly (string What, string Mouse, string Pad, PadActs Act)[] Keys =
         {
             ("Skate and aim", "W A S D, and the cursor aims", "Left stick", PadActs.None),
@@ -1228,9 +1241,11 @@ namespace HockeyGM.Game
             ("One-timer", "Right button as the pass comes", "Right stick up as the pass comes", PadActs.None),
             ("Pass (hold: saucer)", "Left button", "", PadActs.Pass),
             ("Saucer pass", "R", "", PadActs.Saucer),
+            ("Flip it over everybody: out, or in", "B", "", PadActs.Flip),
             ("Protect the puck", "Z", "", PadActs.Protect),
             ("Switch player", "E or Tab", "", PadActs.Switch),
             ("Body check", "Space", "", PadActs.Check),
+            ("Pin him on the boards", "Keep Space down, up against him", "Keep the check button down", PadActs.None),
             ("Poke check", "Left button or F", "", PadActs.Poke),
             ("Stick out in one hand", "Hold either, aim with the mouse", "Hold it, right stick moves it", PadActs.Poke),
             ("Stick lift", "C", "", PadActs.Lift),
@@ -1292,6 +1307,15 @@ namespace HockeyGM.Game
                     var row = table.Box("row");
                     row.Text(what, "cell wide");
                     PadCell(row, words, act);
+                    row.Text(mouse, "cell key");
+                }
+                foreach (var (what, mouse, key, words) in FightKeys)
+                {
+                    var row = table.Box("row");
+                    row.Text(what, "cell wide");
+                    var pad = row.Box("cell-pad");
+                    if (key != PadKeys.None) pad.Cap(key);
+                    if (words != "") pad.Text(words, "cell-words");
                     row.Text(mouse, "cell key");
                 }
                 list.scrollOffset = at;

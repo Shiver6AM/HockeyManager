@@ -24,9 +24,19 @@ namespace HockeyGM.Match.Contract
         public List<Person>? People { get; set; }
         public TeamSetup Home { get; set; } = new TeamSetup();
         public TeamSetup Away { get; set; } = new TeamSetup();
+        /// <summary>Men with something to settle from another night; null for nobody.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<BadBlood>? BadBlood { get; set; }
         /// <summary>Take the game up from here; null for the opening faceoff.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public GameStart? Start { get; set; }
+    }
+
+    /// <summary>One man has it in for another: at the first whistle with both of them out there, he goes over and asks.</summary>
+    public sealed class BadBlood
+    {
+        public string By { get; set; } = "";
+        public string On { get; set; } = "";
     }
 
     /// <summary>Where a game that is under way already is taken up: a simmed game somebody wants to see the rest of.</summary>
@@ -121,10 +131,10 @@ namespace HockeyGM.Match.Contract
         public double Fights { get; set; } = 1;
         public double HomeIce { get; set; } = 1;
         public double Randomness { get; set; } = 1;
-        /// <summary>How much sticks, arms and legs that meet do to each other, 0 (they pass through) to 2; null is 1. The player's own setting: leagues don't send it.</summary>
+        /// <summary>How much sticks, arms and legs that meet do to each other, 0 (they pass through) to 2; null is 1.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Contact { get; set; }
-        /// <summary>The rest of the player's own physics, each 1 when it's left out: how hard body checks land (0 to 2),</summary>
+        /// <summary>The rest of the physics, the league's times the player's own, each 1 when it's left out: how hard body checks land (0 to 2),</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Hitting { get; set; }
         /// <summary>how fast everybody skates (0.5 to 2),</summary>
@@ -139,6 +149,21 @@ namespace HockeyGM.Match.Contract
         /// <summary>and how far a loose puck slides (0.25 to 2: at 2 the ice has half the friction).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Glide { get; set; }
+        /// <summary>How easily a net comes off its pegs (0, never, to 3),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Nets { get; set; }
+        /// <summary>how much of a shot's way a man in front of it takes up (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Blocking { get; set; }
+        /// <summary>how well a team scores with more men on the ice (0 to 2),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? PowerPlay { get; set; }
+        /// <summary>how much faceoff ratings decide a draw (0, not at all, to 3),</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Faceoffs { get; set; }
+        /// <summary>and how fast players tire (0, never, to 2).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Fatigue { get; set; }
         /// <summary>The player's own difficulty, on top of the level: how soon the computer's team against him reacts and thinks (0.5 to 2),</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Opponents { get; set; }
@@ -164,11 +189,38 @@ namespace HockeyGM.Match.Contract
         /// <summary>Its logo and uniforms, if it has made its own.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public TeamDesign? Design { get; set; }
+        /// <summary>Its season so far; null when it isn't in one.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public TeamRecord? Record { get; set; }
         public Tactics Tactics { get; set; } = new Tactics();
         public LinesSetup Lines { get; set; } = new LinesSetup();
         public string StartingGoalie { get; set; } = "";
         public bool BackToBack { get; set; }
         public List<PlayerSetup> Players { get; set; } = new List<PlayerSetup>();
+    }
+
+    /// <summary>Won, lost, and lost in overtime or a shootout.</summary>
+    public sealed class TeamRecord
+    {
+        public double W { get; set; }
+        public double L { get; set; }
+        public double Otl { get; set; }
+    }
+
+    /// <summary>A player's season so far: a skater's goals and assists, or what a goalie has done.</summary>
+    public sealed class SeasonLine
+    {
+        public double Gp { get; set; }
+        public double G { get; set; }
+        public double A { get; set; }
+        public double W { get; set; }
+        public double L { get; set; }
+        public double Otl { get; set; }
+        /// <summary>Shutouts; shots faced and the goals on them; seconds in goal.</summary>
+        public double So { get; set; }
+        public double Sa { get; set; }
+        public double Ga { get; set; }
+        public double Toi { get; set; }
     }
 
     public sealed class Tactics
@@ -239,6 +291,9 @@ namespace HockeyGM.Match.Contract
         /// <summary>A pro career's skills (Sim.SkillSet.Names), with how much of each he has. An empty list still says he's the man somebody's career is about.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, double>? Skills { get; set; }
+        /// <summary>What he has done this season, to show before a game. Null before his first, and when nobody keeps it.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SeasonLine? Season { get; set; }
         /// <summary>Badges by id, tier 1-4.</summary>
         public Dictionary<string, int> Traits { get; set; } = new Dictionary<string, int>();
         public HiddenValues Hidden { get; set; } = new HiddenValues();

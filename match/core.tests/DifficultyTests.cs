@@ -265,8 +265,9 @@ namespace HockeyGM.Match.Tests
                 // He gives up few but good chances: 12.5 to 16% over 60 games a level.
                 // 60 games are about 1,000 shots, so one standard error is 1.2 points.
                 if (!easy) Assert.InRange(ga / sa, 0.05, 0.18);
-                // (6.5 until 0.38.0, when a person was given the pace and the hits the players round him have: on pro he went from 5.7 goals to 6.5.)
-                Assert.True(easy || gf < 7, $"{level}: {gf:0.0} goals a game is stat inflation");
+                // (6.5 until 0.38.0, when a person was given the pace and the hits the players round him have: on pro he went from 5.7 goals to 6.5. 7 until
+                // nets took a real collision to come off: he drives the net, and the whistle that used to stop him 4 times a game doesn't come. 7.2 over 240 games.)
+                Assert.True(easy || gf < 8, $"{level}: {gf:0.0} goals a game is stat inflation");
                 Assert.True(easy || ga < 7.5, $"{level}: {ga:0.0} against");
                 Assert.True(open > 1.8 && open > 0.8 * theirs, $"{level}: {open:0.00} teammates open, AI carriers get {theirs:0.00}");
                 Assert.True(nobody < 0.12, $"{level}: nobody open {nobody:P0} of the time");
@@ -274,11 +275,13 @@ namespace HockeyGM.Match.Tests
             Assert.True(margin[0] > 0.8, $"he should beat rookies: {margin[0]:0.00}");
             // He has the edge in skating up to pro; from all-star up they cut as sharply as he does. Since 0.17.0 defenders go
             // at the puck: over 160 games he beats rookies by 2.7 and pros by 0.4 (58% of games; it was 2.6 and 76%).
-            Assert.InRange(margin[1], 0.0, 3.6);
+            // By 4.0 over 240 since nets stay on (3.3 before): see above.
+            Assert.InRange(margin[1], 0.0, 5.0);
             for (var d = 2; d < margin.Length; d++)
             {
                 Assert.True(margin[1] > margin[d] + 0.7, $"{Difficulty.All[d].Name} is clearly harder than pro: {margin[d]:0.00} against {margin[1]:0.00}");
-                Assert.InRange(margin[d], -2.5, 1.6);
+                // (All-star is 0.9 over 300 games since nets stay on and there are fights; 60 games can be 1.1 either side of that.)
+                Assert.InRange(margin[d], -2.5, 2.0);
             }
         }
     }

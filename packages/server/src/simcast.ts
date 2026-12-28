@@ -163,7 +163,7 @@ function describe(L: League, e: PlayEvent, playoff: boolean, cities: { home: str
     case 'penalty-over':
       return `Penalty over: ${e.side ? cities[e.side] : ''} back to ${e.box && (e.box[e.side!]?.length ?? 0) > 0 ? 'fewer men short' : 'full strength'}`;
     case 'fight':
-      return `Fight! ${n(e.player)} and ${n(e.other)} drop the gloves (5 minutes each)`;
+      return `Fight! ${n(e.player)} and ${n(e.other)} drop the gloves (5 minutes each)${e.text?.includes('; ') ? `: ${e.text.slice(e.text.indexOf('; ') + 2)}` : ''}`;
     case 'hit':
       return `${n(e.player)} lays a hit on ${n(e.other)}`;
     case 'injury':

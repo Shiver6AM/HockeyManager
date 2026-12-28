@@ -45,6 +45,8 @@ namespace HockeyGM.Match.View
         Hustle = 2048,
         /// <summary>Hook the puck with the toe of the blade, to drag it in.</summary>
         Toe = 4096,
+        /// <summary>Flip it up over everybody: out of his end, or into theirs.</summary>
+        Flip = 8192,
     }
 
     public enum PadScheme
@@ -72,7 +74,7 @@ namespace HockeyGM.Match.View
                 (PadKeys.LB, PadActs.Protect, PadActs.Lift),
                 (PadKeys.A, PadActs.Shoot, PadActs.Shoot),
                 (PadKeys.X, PadActs.Check, PadActs.Check),
-                (PadKeys.B, PadActs.None, PadActs.Block),
+                (PadKeys.B, PadActs.Flip, PadActs.Block),
                 (PadKeys.Y, PadActs.Call, PadActs.Call),
                 (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
                 (PadKeys.RightStick, PadActs.Toe, PadActs.None),
@@ -89,8 +91,21 @@ namespace HockeyGM.Match.View
                 (PadKeys.LT, PadActs.Backskate, PadActs.Backskate),
                 (PadKeys.LeftStick, PadActs.Hustle, PadActs.Hustle),
                 (PadKeys.RightStick, PadActs.Protect, PadActs.Protect),
-                (PadKeys.Down, PadActs.Block, PadActs.Block),
+                (PadKeys.Down, PadActs.Flip, PadActs.Block),
             },
+        };
+
+        /// <summary>With his gloves off, whichever layout he likes: hold on, chin down, and the two punches.</summary>
+        private static readonly (PadKeys Key, PadActs With, PadActs Without)[] Fists =
+        {
+            (PadKeys.LT, PadActs.Check, PadActs.Check),
+            (PadKeys.LB, PadActs.Check, PadActs.Check),
+            (PadKeys.RT, PadActs.Protect, PadActs.Protect),
+            (PadKeys.RB, PadActs.Protect, PadActs.Protect),
+            (PadKeys.A, PadActs.Shoot, PadActs.Shoot),
+            (PadKeys.X, PadActs.Shoot, PadActs.Shoot),
+            (PadKeys.B, PadActs.Saucer, PadActs.Saucer),
+            (PadKeys.Y, PadActs.Call, PadActs.Call),
         };
 
         public PadScheme Scheme = PadScheme.SkillStick;
@@ -112,15 +127,15 @@ namespace HockeyGM.Match.View
 
         /// <summary>
         /// What's being asked for now. <paramref name="pressed"/> is what was pressed since the last look, of those.
-        /// <paramref name="puck"/>: he has the puck, or is about to draw for it.
+        /// <paramref name="puck"/>: he has the puck, or is about to draw for it. <paramref name="fight"/>: his gloves are off.
         /// </summary>
-        public PadActs Read(PadKeys keys, bool puck, out PadActs pressed)
+        public PadActs Read(PadKeys keys, bool puck, out PadActs pressed, bool fight = false)
         {
             _spent &= keys;
             keys &= ~_spent;
             var now = PadActs.None;
             pressed = PadActs.None;
-            foreach (var (key, with, without) in Schemes[(int)Scheme])
+            foreach (var (key, with, without) in fight ? Fists : Schemes[(int)Scheme])
             {
                 if ((keys & key) == 0)
                 {

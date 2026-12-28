@@ -146,13 +146,13 @@ namespace HockeyGM.Season
             }
             delta += perf;
             delta += rng.Normal(0, Noise);
-            if (effAge <= 24 && rng.Chance(BreakoutChance))
+            if (effAge <= 24 && rng.Chance(BreakoutChance * Sliders.Get(league, "surprises")))
             {
                 delta += rng.Int(3, 6);
                 p.Hidden.Potential += rng.Int(2, 5);
                 if (Ratings.ArchetypeCeiling(p.Archetype) is double cap) p.Hidden.Potential = Math.Min(p.Hidden.Potential, Math.Max(before, cap + 3));
             }
-            else if (effAge <= 24 && rng.Chance(BustChance))
+            else if (effAge <= 24 && rng.Chance(BustChance * Sliders.Get(league, "surprises")))
             {
                 delta -= rng.Int(2, 5);
                 p.Hidden.Potential -= rng.Int(3, 6);

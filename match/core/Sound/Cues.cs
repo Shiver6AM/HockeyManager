@@ -32,7 +32,7 @@ namespace HockeyGM.Match.Sound
         private Vec2[] _velocity = Array.Empty<Vec2>();
         private int[] _quiet = Array.Empty<int>();
         private int[] _stride = Array.Empty<int>();
-        private int _bounceQuiet, _nets;
+        private int _bounceQuiet, _nets, _lifts;
 
         /// <summary>How much noise there is in the seats, 0 to 1.</summary>
         public double Buzz { get; private set; } = 0.2;
@@ -41,12 +41,13 @@ namespace HockeyGM.Match.Sound
         /// <summary>The home side scored this many ticks ago, or a big number.</summary>
         public int SinceHomeGoal { get; private set; } = int.MaxValue / 2;
         private double _hush;
+        private int _punches;
 
         private void Begin(Sim.Match m)
         {
             if (m != _match) (Buzz, Cheer, _hush, SinceHomeGoal) = (0.2, 0, 0, int.MaxValue / 2);
             _match = m;
-            _nets = m.NetsOff;
+            (_nets, _lifts) = (m.NetsOff, m.Lifts);
             if (_velocity.Length != m.Players.Count) (_velocity, _quiet, _stride) = (new Vec2[m.Players.Count], new int[m.Players.Count], new int[m.Players.Count]);
             Remember(m);
         }
@@ -54,6 +55,7 @@ namespace HockeyGM.Match.Sound
         private void Remember(Sim.Match m)
         {
             (_tick, _events, _carrier, _phase) = (m.Tick, m.Events.Count, m.Puck.Carrier, m.Phase);
+            _punches = m.Fight.A.Landed + m.Fight.B.Landed;
             _puckVelocity = m.Puck.Velocity.XY;
             _puckSpeed = m.Puck.Velocity.Length;
             for (var i = 0; i < _velocity.Length; i++) _velocity[i] = m.Players[i].Velocity;
@@ -74,8 +76,24 @@ namespace HockeyGM.Match.Sound
             if (_phase == MatchPhase.Play && m.Phase == MatchPhase.Stoppage && m.Stoppage != StoppageReason.InNet && m.Stoppage != StoppageReason.None)
                 into.Add(new Cue(Sfx.Whistle, Vec2.Zero, 0.8));
             if (_phase == MatchPhase.Play || _phase == MatchPhase.Shootout) TheIce(m, into);
+            Fists(m, into);
             Feel(m);
             Remember(m);
+        }
+
+        /// <summary>Punches that land, and what the building makes of them.</summary>
+        private void Fists(Sim.Match m, List<Cue> into)
+        {
+            var g = m.Fight;
+            if (g.Stage != FightStage.Fighting && !(g.Stage == FightStage.Over && g.Ticks < 2)) return;
+            var at = m.Players[g.A.Man].Position;
+            Cheer = Math.Max(Cheer, 0.55);
+            if (g.A.Landed + g.B.Landed > _punches)
+            {
+                into.Add(new Cue(Sfx.Hit, at, 0.4 + 0.3 * (1 - Math.Min(g.A.Balance, g.B.Balance))));
+                Cheer = Math.Max(Cheer, 0.7);
+            }
+            if (g.Stage == FightStage.Over && g.Ticks == 0 && g.End == FightEnd.Down) into.Add(new Cue(Sfx.Hit, m.Players[g.Other(g.Winner)].Position, 0.8));
         }
 
         private void Happened(Sim.Match m, Contract.PlayEvent e, List<Cue> into)
@@ -115,6 +133,10 @@ namespace HockeyGM.Match.Sound
                     break;
                 case "fight":
                     Cheer = Math.Max(Cheer, 0.7);
+                    into.Add(new Cue(Sfx.Roar, Vec2.Zero, 0.55));
+                    break;
+                case "fight-over":
+                    Cheer = Math.Max(Cheer, home ? 0.85 : 0.5);
                     break;
                 case "penalty":
                     if (home) into.Add(new Cue(Sfx.Boo, Vec2.Zero, 0.6)); // it's never a penalty
@@ -210,6 +232,11 @@ namespace HockeyGM.Match.Sound
             if (wall > 0) into.Add(new Cue(wall > 4.5 ? Sfx.Crash : Sfx.Bump, wallAt, wall > 4.5 ? 0.2 + wall / 16 : 0.15 + wall / 12));
             if (brush > 0) into.Add(new Cue(Sfx.Bump, brushAt, 0.08 + brush / 7));
             if (m.ClashForce > 0.12) into.Add(new Cue(Sfx.Clash, m.ClashPlace, 0.12 + 0.55 * m.ClashForce));
+            // A lift: at the stick that went up.
+            if (m.Lifts > _lifts)
+                foreach (var p in m.Players)
+                    if (p.OnIce && p.LiftedTicks >= Sim.Match.LiftedTicks - 1) into.Add(new Cue(Sfx.Lift, p.Blade, 0.75));
+            _lifts = m.Lifts;
             if (m.NetsOff > _nets) into.Add(new Cue(Sfx.Post, at, 0.35));
             _nets = m.NetsOff;
 

@@ -237,7 +237,7 @@ namespace HockeyGM.Season
                 case "block": return $"{N(e.Player)}'s shot is blocked by {N(e.Other)}";
                 case "penalty": return $"Penalty: {N(e.Player)}, {e.Text}";
                 case "penalty-over": return $"Penalty over: {city} back to {((e.Side == "home" ? e.Box?.Home.Count : e.Box?.Away.Count) > 0 ? "fewer men short" : "full strength")}";
-                case "fight": return $"Fight! {N(e.Player)} and {N(e.Other)}, 5 minutes each";
+                case "fight": return $"Fight! {N(e.Player)} and {N(e.Other)}, 5 minutes each{(e.Text != null && e.Text.IndexOf("; ", StringComparison.Ordinal) is var x && x >= 0 ? $": {e.Text.Substring(x + 2)}" : "")}";
                 case "hit": return $"{N(e.Player)} lays a hit on {N(e.Other)}";
                 case "injury": return $"{N(e.Player)} is hurt and leaves the game ({e.Text?.ToLowerInvariant()})";
                 case "goalie-pulled": return $"{N(e.Player)} heads to the bench for an extra attacker";

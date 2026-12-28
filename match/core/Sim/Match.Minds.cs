@@ -147,23 +147,27 @@ namespace HockeyGM.Match.Sim
             else if (was.Can(Skill.GiveAndGo) && was.Feats.Passing) (was.Feats.Mate, was.Feats.ReturnFor) = (p.Index + 1, ReturnFor);
         }
 
+        /// <summary>Rattle: a man he has hit hard, or beaten in a fight, thinks about it for the rest of the period.</summary>
+        private void Shaken(PlayerState by, PlayerState who)
+        {
+            if (!by.Can(Skill.Rattle) || who.Index >= 64) return;
+            if (by.Feats.RattledIn != Period) by.Feats.Rattled = 0;
+            (by.Feats.RattledIn, by.Feats.Rattled) = (Period, by.Feats.Rattled | 1ul << who.Index);
+        }
+
         /// <summary>Somebody's check has landed.</summary>
         private void Landed(PlayerState hitter, PlayerState target, double closing, bool down)
         {
             if (_skilled.Length == 0) return;
             LedThem(hitter, target);
-            if (hitter.Can(Skill.Rattle) && (down || closing > 5) && target.Index < 64)
-            {
-                if (hitter.Feats.RattledIn != Period) hitter.Feats.Rattled = 0;
-                (hitter.Feats.RattledIn, hitter.Feats.Rattled) = (Period, hitter.Feats.Rattled | 1ul << target.Index);
-            }
+            if (down || closing > 5) Shaken(hitter, target);
             if (hitter.Has != null && hitter.Feats.Foe == target.Index + 1) hitter.Feats.Foe = 0; // that's him told
             foreach (var i in _skilled)
             {
                 var me = _players[i];
                 if (me.Side != target.Side || me == target) continue;
                 if (down && me.Can(Skill.EyeForAnEye) && me.Feats.Foe == 0) (me.Feats.Foe, me.Feats.Angry) = (hitter.Index + 1, AngryFor);
-                if (me.Can(Skill.NobodyTouchesHim) && Chosen(me, Skill.NobodyTouchesHim) == target && me.OnIce) (_fightAfter, me.Feats.Tester) = (me.Index, hitter.Index + 1);
+                if (me.Can(Skill.NobodyTouchesHim) && Chosen(me, Skill.NobodyTouchesHim) == target && me.OnIce) (Fight.Answers, Fight.GrudgeBy, Fight.GrudgeOver, Fight.Grudge, Fight.GrudgeTick) = (me.Index, hitter.Index, target.Index, FightCause.Star, Tick);
             }
         }
 
@@ -175,7 +179,10 @@ namespace HockeyGM.Match.Sim
             return true;
         }
 
-        private bool Late(PlayerState target) => Puck.Carrier != target.Index && Vec2.Distance(Puck.Position.XY, target.Position) > 3;
+        /// <summary>A man can be finished off for this long after the puck has left him (ticks): the hit was on its way.</summary>
+        public const int FinishWithin = 48;
+
+        private bool Late(PlayerState target) => Puck.Carrier != target.Index && Tick - target.HadIt > FinishWithin && Vec2.Distance(Puck.Position.XY, target.Position) > 3;
 
         /// <summary>Nobody moves him from there: whoever leans on him moves instead.</summary>
         private static void Stands(PlayerState p, Vec2 at, Vec2 velocity, PlayerState other)

@@ -252,7 +252,11 @@ namespace HockeyGM.Season
             w.Value(!playoff);
             w.Key("sliders");
             w.BeginObject();
-            foreach (var key in new[] { "injuryRate", "injuryLength", "scoring", "penalties", "fights", "homeIce", "randomness" }) Number(key, Sliders.Get(league, key));
+            Number("injuryRate", Sliders.Get(league, "injuryRate") * Sliders.Get(league, "matchInjuries"));
+            foreach (var key in new[] { "injuryLength", "scoring", "penalties", "fights", "homeIce", "randomness" }) Number(key, Sliders.Get(league, key));
+            // How the match itself plays: only what the commissioner has changed is sent.
+            foreach (var (from, to) in MatchSliders)
+                if (Sliders.Get(league, from) is var v && v != 1) Number(to, v);
             w.EndObject();
             w.EndObject();
             Text("difficulty", level);
@@ -269,11 +273,22 @@ namespace HockeyGM.Season
                 Text("playerId", league.Career.PlayerId);
                 w.EndObject();
                 w.EndArray();
+                if (Scraps.Tonight(league, g) is { } foe)
+                {
+                    w.Key("badBlood");
+                    w.BeginArray();
+                    w.BeginObject();
+                    Text("by", foe);
+                    Text("on", league.Career.PlayerId);
+                    w.EndObject();
+                    w.EndArray();
+                }
             }
             w.Key("home");
-            TeamSetup(w, league, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
+            var table = Standings.Of(league);
+            TeamSetup(w, league, table, league.Teams[g.Home], seed, "home", playoff, yesterday.Contains(g.Home), start?.Home.Goalie);
             w.Key("away");
-            TeamSetup(w, league, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away), start?.Away.Goalie);
+            TeamSetup(w, league, table, league.Teams[g.Away], seed, "away", playoff, yesterday.Contains(g.Away), start?.Away.Goalie);
             if (start != null)
             {
                 w.Key("start");
@@ -309,6 +324,13 @@ namespace HockeyGM.Season
             w.EndObject();
             return w.ToString();
         }
+
+        /// <summary>Sliders only sent when they're changed, and what the match calls them.</summary>
+        private static readonly (string From, string To)[] MatchSliders =
+        {
+            ("contact", "contact"), ("hitting", "hitting"), ("pace", "skating"), ("shotPower", "shotPower"), ("bounce", "bounce"), ("glide", "glide"),
+            ("nets", "nets"), ("blocking", "blocking"), ("powerPlay", "powerPlay"), ("faceoffs", "faceoffs"), ("fatigue", "fatigue"),
+        };
 
         /// <summary>
         /// One of today's games for the match to play by itself, for somebody to watch. From a point in a simcast, it takes the simmed game up
@@ -350,7 +372,7 @@ namespace HockeyGM.Season
         /// <summary>Everyone who dresses, skaters first.</summary>
         internal static List<string> Dressed(Team team) => team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Concat(team.Lines.Goalies).Distinct().ToList();
 
-        private static void TeamSetup(JsWriter w, League league, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
+        private static void TeamSetup(JsWriter w, League league, List<StandingsRow> table, Team team, double seed, string side, bool playoff, bool backToBack, string? goalie = null)
         {
             var tactics = team.Tactics ?? Systems.DefaultTactics();
             var skaters = team.Lines.Forwards.Concat(team.Lines.Defense).SelectMany(u => u).Select(id => league.Players[id]).ToList();
@@ -380,6 +402,17 @@ namespace HockeyGM.Season
             {
                 w.Key("design");
                 design.Write(w);
+            }
+            if (table.Find(x => x.TeamId == team.Id) is { Gp: > 0 } record)
+            {
+                w.Key("record");
+                w.BeginObject();
+                foreach (var (key, value) in new[] { ("w", record.W), ("l", record.L), ("otl", record.Otl) })
+                {
+                    w.Key(key);
+                    w.Value(value);
+                }
+                w.EndObject();
             }
             w.Key("tactics");
             w.BeginObject();
@@ -475,6 +508,24 @@ namespace HockeyGM.Season
                 p.Goalie.Write(w);
             }
             if (!string.IsNullOrEmpty(p.Look)) Text("look", p.Look!);
+            var played = league.SkaterStats.TryGet(p.Id, out var skated) ? skated : null;
+            var n = league.GoalieStats.TryGet(p.Id, out var kept) ? kept : null;
+            if ((played?.Gp ?? 0) + (n?.Gp ?? 0) > 0)
+            {
+                w.Key("season");
+                w.BeginObject();
+                Number("gp", p.Goalie != null ? n?.Gp ?? 0 : played?.Gp ?? 0);
+                Number("g", played?.G ?? 0);
+                Number("a", played?.A ?? 0);
+                Number("w", n?.W ?? 0);
+                Number("l", n?.L ?? 0);
+                Number("otl", n?.Otl ?? 0);
+                Number("so", n?.So ?? 0);
+                Number("sa", n?.Sa ?? 0);
+                Number("ga", n?.Ga ?? 0);
+                Number("toi", n?.Toi ?? 0);
+                w.EndObject();
+            }
             w.EndObject();
         }
 

@@ -61,7 +61,7 @@ namespace HockeyGM.Match.Sim
             by.Velocity = p.Velocity + toHim * Math.Min(3.5, 1 + 0.3 * met.Closing); // back the way he came
             (by.DownTicks, by.StumbleTicks, by.Action) = (BodyContact.Lasts(by.Knock), 0, ActionKind.None);
             if (Puck.Carrier == by.Index) KnockLoose(by.Velocity, p.Index);
-            LandHit(p, by, met.Closing, true, false);
+            LandHit(p, by, met.Closing, true, foul: false);
         }
 
         /// <summary>

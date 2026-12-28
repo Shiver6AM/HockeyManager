@@ -61,6 +61,38 @@ npm run match -- batch match/fixtures --out /tmp/b       # every setup, then: np
 A full season of stat-sim baselines (`--games 0 --results`, about 150 MB) passes
 `check-match` 15/15, so it's the reference the match core's results are held to.
 
+## The evening before a game (stage 15.29)
+
+About a minute, played by the game's own men before the puck drops; A (or space) goes on to the next part, B (or Enter) straight to the
+faceoff. *Pre-game show* in the settings: Full, Short (the lights, the walkout, the goalies) or Off (only the matchup card, as it was).
+Online games and practices have none.
+
+- **`Runtime/PreGame.cs`** is all of it, in parts: the building filling up, both teams' warm-up, the people in the seats, the lights going down, your team
+  in the tunnel (`StageFilm`'s `walk`), the home team skating out one by one, both lineups on the blue lines, the two goalies, and the lights coming up. It fills its own
+  `MatchFrame`s and never steps the match.
+- **`Runtime/LightShow.cs`** has the moving lamps and their beams, the crest thrown on the ice, the phones and the smoke (`Beam.shader`, `Phones.shader`). `ArenaView.House` is
+  how much of the building's own light is on, with `Lens.Lit`; both are put back however the show ends.
+- **`Runtime/Ui/PreGameHud.cs`** writes the names and numbers. A goalie's record, average, saves and shutouts come from `season` in his setup and a team's from
+  `record`, which leagues and careers fill in (`PlayedGames.cs`); without them he's shown by his ratings.
+- The music is `Sfx.Entrance`, made in `SoundBank.March` like everything else that's heard. `PreGameTests`.
+
+## Fights (stage 15.28, core 0.45.0)
+
+The plan is [docs/fighting-plan.md](../docs/fighting-plan.md). About one in five games has one.
+
+- **Why** (`Sim/Fights.cs`, `Match.Fight.cs`): a hard hit, one from behind, on a star or on the goalie can be held against a man. At the next
+  whistle somebody who's the sort comes over and asks. So can a person: hold *call for the puck* at a whistle or before a draw. Anybody can say no, and
+  nobody is asked twice. Going after a man who said no is 2 for instigating and a misconduct. The league's Fighting slider scales it, and 0 means never.
+  `badBlood` in a setup is something to settle from another night.
+- **The fight**: each man has his balance and his wind. Hold on to his sweater (LT), overhand (stick up, or A), uppercut (stick down, or B), chin down
+  (RT), and the left stick pulls and pushes. An overhand is stopped by a tucked chin and an uppercut isn't; leaning away makes one miss a man nobody has hold of.
+  No balance and he's down. `AI/Brawler.cs` plays the rest.
+- **What it costs**: five each, tired men, a sore hand now and then, and a small lift for the benches.
+- **The look**: `SkaterFists.cs` (guard, holds, punches that get there as the match says they land), `Dropped.cs` (gloves and sticks on the ice), `Linesman.cs`
+  (both of them stand by and step in), bare hands from `art/build_fists.py`, `Ui/FightHud.cs`, and a closer camera.
+- **Results**: how it came out is in the text of the `fight` event, since a website from before this turns down events it doesn't know.
+- `match-harness brawls` counts them; `core.tests/FightTests.cs` and `Tests/EditMode/FightViewTests.cs`.
+
 ## Unity (stage 4)
 
 `match/core` is a local package (`package.json`, `HockeyGM.Match.asmdef`) that the Unity project
@@ -680,7 +712,7 @@ Before this only a body check did anything to anybody. Measured over whole games
   a net where it was shoved to, and the camera gives a few centimetres when it's your man.
 - **Hands** only move fast when there's a puck or a play near them. Before, the blade could cross a man's body in a frame or two with the puck at
   the other end.
-- `match-harness hits` counts bumps, men into the boards, trips and nets off (about one in three games).
+- `match-harness hits` counts bumps, men into the boards, trips and nets off (next to none between computer teams, about one in two games with a person driving the net; `rules.sliders.nets` makes it easier or stops it).
 
 **Calibration**, 1,200 games. It had drifted over the 15.x stages (the first column is 0.25.0), so it was set again:
 
@@ -996,10 +1028,16 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Sound, replays and the building (stage 14)
 
-- **Recordings** (`Resources/Sounds`, 44 short takes, 1.4 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
+- **Recordings** (`Resources/Sounds`, 4.7 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
   crowd, cut by `art/build_sounds.py` from recordings given to the public domain (CC0) on freesound.org. `Credits.txt` beside them lists every
-  one. A knock starts within 4 ms of being played, and the same take is never heard twice in a row. The originals aren't in the repo.
-- **The rest is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): pads, glove, net, buzzer, blocks and the tunes. It can make all of them,
+  one. A knock starts within 4 ms of being played. The originals aren't in the repo.
+- **What's made from those cuts** (the script's second step, `made`; it needs no recordings): pads, glove, blocks, the net, stick on stick, stick
+  lifts and the buzzer, in several takes, light and heavy ("Pad Soft 1", "Pad Hard 1"). `core/Sound/Takes.cs` picks one that suits the force and
+  wasn't just heard.
+- **The crowd never goes round.** Its beds are 29 to 59 seconds long, made of overlapping scraps of the crowd recordings (`art/sounds`), half of
+  them backwards, with any voice that stood out held down. `core/Sound/CrowdMix.cs` keeps two up, one to each side, and trades them at random, each
+  time from a new place. Over five minutes the old loop matched itself completely (1.00) every 10.5 seconds; now no lag from 2 to 150 seconds gets above 0.08.
+- **The rest is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): the tunes and the menu's click. It can make all of them,
   and stands in for a recording that's missing. `npm run match -- sounds <folder>` writes them as .wav files.
 - **`Ceiling`** sits with the ears and keeps a goal's horn, roar and crowd from crackling.
 - **What to play** is worked out in the core (`core/Sound/Cues.cs`) from the match, one tick at a time: shots, saves, posts, boards, hits,
@@ -1219,7 +1257,7 @@ The trial with made-up lag, a scripted person on each side:
   Since 0.38.0 the last stride also closes on him however he's skating, and if you meet before the windup is done the hit goes off early instead of leaving you standing in it
   (`BodyContact.Hitting`): pressed with the man 1.2 to 1.6 m away it used to land one time in six and put the hitter off balance four times in ten. Now it lands over nine times in ten and seldom costs him his feet.
   Your man also sees anybody coming who isn't right behind him. All of it goes with `IntentButtons.Person`, which the computer never gets.
-- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays"; a friends' league never has them.
+- **Sliders** (`rules.sliders`: `hitting`, `skating`, `shotPower`, `bounce`, `glide`, beside `contact`), each 1 when it's left out. In Settings under "How it plays", times whatever the league has set (`SIM_SLIDERS`: only what's changed is sent, with `nets`, `blocking`, `powerPlay`, `faceoffs` and `fatigue`); a friends' league has only its own.
 - **Measured with** `npm run match -- dumps match/fixtures`, 48 games: the side that dumped it has it back within 8 seconds 50% of the time (36% before), and goalies go out 11 times a game (41 before).
 
 ### Ready for a friend's computer (S10, core 0.35.0)
@@ -1271,7 +1309,8 @@ The trial with made-up lag, a scripted person on each side:
 
 - **Injuries** (`Match.Injuries.cs`): a man put down hard, or in the way of a hard shot, may be hurt. The chance grows with the hit, his proneness and the league's
   injury slider. He goes off as soon as he's up, his place in the lines is filled, and he doesn't come back. What he has and for how long is drawn as the stat sim
-  draws it, and about as many are hurt: 0.32 a team a game is the aim. `match-harness habits` counts them. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
+  draws it. What a side can risk in one game is limited (`MostRisk`) and let out as it goes by (`StillAtRisk`), since a person's men are put down twice as often as
+  the computer's and used to be hurt two to three times as often: about 0.25 a team a game now, whoever plays, against the sim's 0.33. `match-harness hurt` measures it by cause. A side always keeps 14 healthy skaters. A goalie (one in eighty games) plays to the whistle and the backup comes in; a starter with five against him, or four on few shots, is pulled for the third period, as in the sim (core 0.38.0).
 - **`MatchSetup.start`** (`Match.Start.cs`) starts a game partway: period, clock, score, everybody's numbers so far, who is in the box and for how long, and who is
   hurt. The first faceoff is where the last play before it would put it, and the result is the whole game's.
 - **Watching** (`MatchApp.StartWatched`): the AI plays both teams at pro. 1×, 2×, 4× or 8× (LB and RB), or "To the end", which plays the rest as fast as
@@ -1295,3 +1334,16 @@ The trial with made-up lag, a scripted person on each side:
   It writes the frames itself and the match's own `MatchView` draws them.
 - **`MatchApp.Film.cs`** runs both in `Mode.Film`, turns the building's lights down (`Lens.Lit`) and sends everybody home (`Open`) when the scene wants that, and puts it all back in `Stop`.
 - The two pictures of one stall are `stall` and `empty` in `match/art/build_room.py`.
+
+### Penalties with a reason, sticks from behind, the flip and pinning (core 0.44.0)
+
+- **Every call has a cause** (`Match.Rules.cs`, `HitFoul`): interference only on a man who has been without the puck for 0.8 s, charging by the hitter's own speed
+  (never standing still), boarding and cross-checking from behind, roughing on a man already going down. A person's man is never called for only skating
+  behind somebody. `Match.WhatFor` is the few words on the penalty banner.
+- **A stick from behind** gets the puck about a third as often as from in front, a lift two thirds, and is called more. The AI pokes less from there.
+- **The flip dump** (`ActionKind.FlipDump`, the block button with the puck): up over everybody, down past centre from your own half and in behind them from
+  theirs. `Decisions.FlipSpot` picks the spot. Pucks sent up the ice from outside their zone stay under the glass (`UnderTheGlass`).
+- **Pinning** (`Match.Pins.cs`): the check button held against a man with the puck on the boards. Strength and wind decide how long (1 to 3 s); he pushes off the boards
+  to get out, a second man digs the puck out, and after 3.5 s it's whistled. *Win the Wall* lets him kick it free.
+- **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
+- `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.

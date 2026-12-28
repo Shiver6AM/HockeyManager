@@ -41,6 +41,10 @@ namespace HockeyGM.Match.Sound
         Click,
         /// <summary>Stick on stick.</summary>
         Clash,
+        /// <summary>A stick lifted: a light knock under the shaft, and the higher one of it coming off the ice.</summary>
+        Lift,
+        /// <summary>What's played while the home team comes out in the dark.</summary>
+        Entrance,
     }
 
     /// <summary>What a sound's volume setting is.</summary>
@@ -65,7 +69,7 @@ namespace HockeyGM.Match.Sound
         public static SoundGroup Group(Sfx s) => s switch
         {
             Sfx.Murmur or Sfx.Cheer or Sfx.Ooh or Sfx.Groan or Sfx.Roar or Sfx.Boo => SoundGroup.Crowd,
-            Sfx.GoalSong or Sfx.OrganUp or Sfx.OrganWalk => SoundGroup.Music,
+            Sfx.GoalSong or Sfx.OrganUp or Sfx.OrganWalk or Sfx.Entrance => SoundGroup.Music,
             _ => SoundGroup.Rink,
         };
 
@@ -79,6 +83,12 @@ namespace HockeyGM.Match.Sound
                 case Sfx.WristShot: return Shot(0.55, 1.35).Echo(0.22).Finish(0.6);
                 case Sfx.Pass: return Tap(900, 0.35, 0.05).Echo(0.14).Finish(0.4);
                 case Sfx.Clash: return Tap(1150, 0.6, 0.03).Echo(0.12).Finish(0.45);
+                case Sfx.Lift:
+                {
+                    var lift = Tap(980, 0.55, 0.03);
+                    lift.Mix(Tap(1720, 0.7, 0.05), 0.055);
+                    return lift.Echo(0.12).Finish(0.6);
+                }
                 case Sfx.Receive: return Tap(620, 0.5, 0.035).Echo(0.12).Finish(0.35);
                 case Sfx.Pad: return Thud(150, 0.12, 900, 0.07).Echo(0.2).Finish(0.75);
                 case Sfx.Glove: return Thud(210, 0.05, 1900, 0.045).Echo(0.2).Finish(0.65);
@@ -109,6 +119,7 @@ namespace HockeyGM.Match.Sound
                 case Sfx.Roar: return Crowd(3.2, 90, 170, 380, Aw, (t, u) => 1 + 0.12 * Math.Sin(Math.PI * u), 0.2, 1).Echo(0.3).Finish(0.85);
                 case Sfx.Boo: return Crowd(2.6, 60, 110, 220, Oo, (t, u) => 1 - 0.12 * u, 0.2, 1).Echo(0.3).Finish(0.55);
                 case Sfx.GoalSong: return Song().Echo(0.16).Finish(0.85);
+                case Sfx.Entrance: return March().Echo(0.24, 1.6).Finish(0.85);
                 case Sfx.OrganUp: return Organ(OrganUpNotes, 0.15).Echo(0.32).Finish(0.6);
                 case Sfx.OrganWalk: return Organ(OrganWalkNotes, 0.21).Echo(0.32).Finish(0.6);
                 default: return Tap(1500, 0.1, 0.02).Finish(0.3);
@@ -473,6 +484,39 @@ namespace HockeyGM.Match.Sound
             for (var bar = 1; bar < bars; bar += 2)
                 s.Mix(Crowd(0.24, 34, 190, 330, Ah, (t, u) => 1.1 - 0.15 * u, 0.02, 0.1).Finish(1), (bar * 4 + 3) * beat, 0.8);
             return s.Drive(0.55);
+        }
+
+        /// <summary>Fourteen bars in the dark: a drum and one low note, then more of both every other bar, and chords over it at the end.</summary>
+        private static Synth March()
+        {
+            const double beat = 60 / 122.0;
+            const int bars = 14;
+            var s = new Synth(bars * 4 * beat + 2.2);
+            var roots = new[] { 33, 33, 29, 31 }; // A, A, F, G
+            for (var bar = 0; bar < bars; bar++)
+            {
+                var (t0, root) = (bar * 4 * beat, roots[bar / 2 % 4]);
+                for (var b = 0; b < 4; b++)
+                {
+                    s.Ping(t0 + b * beat, 118, 1.6, 0.30, 38);
+                    s.Burst(t0 + b * beat, Filter.Band(2400), 0.22, 0.010);
+                    if (bar >= 2 && b % 2 == 1)
+                        foreach (var d in new[] { 0, 0.012, 0.026 }) s.Burst(t0 + b * beat + d, Filter.Band(1300, 0.8), 1.2, d > 0.02 ? 0.22 : 0.02);
+                    if (bar >= 4) s.Burst(t0 + (b + 0.5) * beat, Filter.High(7500), 0.32, 0.045);
+                }
+                // The low note goes on like an engine, in eighths, with the fourth of them up an octave.
+                for (var k = 0; k < 8; k++) Reed(s, t0 + k * beat / 2, beat * 0.40, Key(root + (k % 4 == 3 ? 12 : 0)), 0.85, bar < 4 ? 420 : 760, 2);
+                // Tom-toms into every other bar.
+                if (bar % 2 == 1)
+                    for (var k = 0; k < 4; k++) s.Ping(t0 + (3 + k * 0.25) * beat, 210 - k * 28, 0.9, 0.16, 90);
+                if (bar >= 6)
+                    foreach (var n in new[] { 0, 7, 12, 19 }) Reed(s, t0, beat * (bar % 2 == 0 ? 3.7 : 2.8), Key(root + 24 + n), 0.20, bar < 10 ? 1500 : 2600, 2);
+                if (bar >= 10)
+                    foreach (var (at, up) in new[] { (0.0, 24), (1.5, 27), (3.0, 22) }) Reed(s, t0 + at * beat, beat * 0.9, Key(root + 12 + up), 0.26, 3200, 2);
+            }
+            // It arrives: a wind up to the seventh bar, where the chords come in.
+            s.Mix(Crowd(2 * beat, 24, 160, 300, Ah, (t, u) => 0.8 + 0.5 * u, 0.6, 0.1).Finish(0.7), (6 * 4 - 2) * beat, 0.7);
+            return s.Drive(0.5);
         }
 
         private static void Reed(Synth s, double t, double len, double f, double level, double cutoff, int voices)

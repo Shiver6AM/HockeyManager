@@ -96,7 +96,7 @@ namespace HockeyGM.Season
         private static string[] Trade(string archetype) => archetype switch
         {
             "Sniper" => new[] { "shots", "goals" }, "Playmaker" => new[] { "set-ups", "passes-made", "assists" }, "Power Forward" => new[] { "hits", "shots" }, "Two-Way" => new[] { "back", "takeaways", "draws-won" },
-            "Speedster" => new[] { "shots", "back" }, "Grinder" => new[] { "hits", "blocks", "good-shifts" }, "Enforcer" => new[] { "hits", "good-shifts" }, "Offensive D" => new[] { "set-ups", "shots", "passes-made" },
+            "Speedster" => new[] { "shots", "back" }, "Grinder" => new[] { "hits", "blocks", "good-shifts" }, "Enforcer" => new[] { "hits", "good-shifts", "fights" }, "Offensive D" => new[] { "set-ups", "shots", "passes-made" },
             "Shutdown D" => new[] { "blocks", "back", "hits" }, _ => new[] { "passes-made", "back", "blocks" },
         };
 
@@ -113,7 +113,8 @@ namespace HockeyGM.Season
             var saw = watched != null;
             if (!saw)
             {
-                (n["hits"], n["blocks"], n["shots"], n["goals"], n["assists"], n["draws-won"], n["draws-lost"], n["penalties"]) = (line.Hits, line.Blk, line.Sog, line.G, line.A, line.Fow, line.Fol, line.Pim / 2);
+                (n["hits"], n["blocks"], n["shots"], n["goals"], n["assists"], n["draws-won"], n["draws-lost"], n["penalties"]) = (line.Hits, line.Blk, line.Sog, line.G, line.A, line.Fow, line.Fol, Math.Floor((line.Pim >= 5 && line.Pim % 2 == 1 ? line.Pim - 5 : line.Pim) / 2));
+                n["fights"] = line.Pim >= 5 && line.Pim % 2 == 1 ? 1 : 0; // (nothing else is an odd number of minutes)
                 (n["goals-for"], n["goals-against"]) = (Math.Max(0, line.Pm), Math.Max(0, -line.Pm));
                 minutes = 20;
             }
@@ -145,6 +146,7 @@ namespace HockeyGM.Season
             Pay("takeaways", 11, x => $"Took it off them {(x == 1 ? "once" : $"{Js.Text(x)} times")}");
             Pay("blocks", 13, x => S(x, "shot blocked", "shots blocked"));
             Pay("hits", 9, x => S(x, "hit", "hits"));
+            Pay("fights", 14, x => x == 1 ? "Dropped the gloves" : $"Dropped the gloves {Js.Text(x)} times");
             Pay("draws-won", 8, x => $"Won {Js.Text(x)} of {S(N("draws-won") + N("draws-lost"), "draw", "draws")}");
             Pay("shots", 8, x => S(x, "shot on net", "shots on net"));
             Pay("goals-for", 14, x => $"On the ice for {S(x, "goal", "goals")}");
@@ -173,6 +175,8 @@ namespace HockeyGM.Season
             var s = Math.Sqrt(scale);
             trust -= Math.Min(3, (N("long-shifts") + N("slow-off")) * 0.6 * s) + Math.Min(3, N("giveaways-own-end") * 0.6 * s) + N("on-him") * 1.2 + N("penalties") * 0.8;
             trust += Math.Min(2, (N("blocks") * 0.4 + N("hits") * 0.2 + N("takeaways") * 0.3 + N("set-ups") * 0.3) * s);
+            // What a fight does for a team depends on when it is. Going after a man who has said no is never worth it.
+            trust += moments.Count(m => m.Item1 == "fight-behind") * 1.2 - moments.Count(m => m.Item1 == "fight-ahead") * 1.5 - moments.Count(m => m.Item1 == "jumped") * 2;
             trust += line.G * 1.2 + line.A * 0.8 + N("goals-for") * 0.5 - N("goals-against") * 0.4;
             if (!saw) trust = trust * 0.4 - 0.1; // (a night he hardly remembers)
             trust = Math.Max(-8, Math.Min(8, trust));
@@ -214,6 +218,9 @@ namespace HockeyGM.Season
                     case "giveaway" when first: Bad(4 + n("giveaways-own-end") * 0.7, n("giveaways-own-end") > 1 ? $"You gave it away {Js.Text(n("giveaways-own-end"))} times in our end." : $"{When(m)}: you gave it away in our own end."); break;
                     case "not-back" when first: Bad(3.5, $"{When(m)}: they were over our line and you were {Js.Text(m.Value)} metres behind it."); break;
                     case "penalty" when first: Bad(4, $"{When(m)}: we didn't need that penalty."); break;
+                    case "jumped": Bad(8.2, $"{When(m)}: he told you no, and you went anyway. We killed that off without you."); break;
+                    case "fight-ahead": Bad(5.5, $"{When(m)}: we were ahead, and you gave them five minutes without you."); break;
+                    case "fight-behind": Good(4.6, $"{When(m)}: we had nothing going, and you dropped them. The bench stood up."); break;
                     case "goal" when first: Good(5, n("goals") > 1 ? $"{Js.Text(n("goals"))} goals. I'll take it." : "Good goal."); break;
                     case "assist" when first: Good(3.6, $"{When(m)}: that's a goal because you moved it."); break;
                     case "takeaway" when first: Good(3, $"{When(m)}: you took it off him in our end. That's the job."); break;

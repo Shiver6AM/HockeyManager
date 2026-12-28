@@ -133,6 +133,10 @@ namespace HockeyGM.Season
 
         /// <summary>The best man on the team they've just played.</summary>
         public bool Beat() => Last is { } g && League.Teams.TryGet(g.Opponent, out var t) && Put("foe", Farm.ActiveRoster(League, t).Where(p => p.Pos != "G").OrderByDescending(Ratings.Overall).FirstOrDefault());
+        /// <summary>The man he last fought.</summary>
+        public bool Fought() => Life.Names.TryGet("scrap", out var id) && League.Players.TryGet(id, out var p) && Put("foe", p);
+        /// <summary>The man he last fought is in the other room tonight, and it isn't settled.</summary>
+        public bool Meets() => Careers.Today(League) is { } g && Scraps.Again(League, g) is { } p && Put("foe", p);
         /// <summary>One of his five who wants this, when it has got this far. He's on the team, or else he rings.</summary>
         public bool Wants(string want, int step)
         {
