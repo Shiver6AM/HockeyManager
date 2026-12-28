@@ -211,7 +211,7 @@ export function* yearSteps(spec: string): Generator<[string, string]> {
   const has = (w: string) => words.includes(w);
   const start = (['draft', 're-sign', 'season'] as StartPoint[]).find(has);
   const L = createLeague({ seed: Number(words[0]), name: 'Reference years', start, fantasy: has('fantasy'), humans: has('managed') ? { HAL: 'user-1', QUE: 'user-2', VIC: 'user-3' } : undefined });
-  if (has('sliders')) L.settings.sim = { injuryRate: 1.7, scoring: 0.9, trades: 2.5, retirement: 1.5, development: 1.3, penalties: 1.2 };
+  if (has('sliders')) L.settings.sim = { injuryRate: 1.7, scoring: 0.9, trades: 2.5, retirement: 1.5, development: 1.3, penalties: 1.2, pace: 1.1, hitting: 1.4, blocking: 0.8, powerPlay: 1.2, faceoffs: 2, fatigue: 1.3, chemistry: 1.5, surprises: 2.2, draftDepth: 1.9, scoutErrors: 0.6, tradeCalls: 1.5, tradePrice: 1.15, asking: 1.1, capGrowth: 2.4, waiverClaims: 1.6 };
   if (has('review')) L.settings.tradeReview = 'commissioner';
   const whole = () => JSON.stringify(canonical(L));
   yield ['new', whole()];

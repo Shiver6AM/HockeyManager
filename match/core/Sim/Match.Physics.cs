@@ -33,14 +33,18 @@ namespace HockeyGM.Match.Sim
         /// <summary>How much of his speed a man rocked by a bump goes without, at most.</summary>
         public const double RockedSpeed = 0.35;
 
-        // The player's own physics (Settings, Physics), 1 each unless he has changed them.
-        private static double Within(double? v, double least) => Math.Max(least, Math.Min(2, v ?? 1));
+        // The league's sliders and the player's own physics (Settings, Physics) on top, 1 each unless they've been changed.
+        private static double Within(double? v, double least, double most = 2) => Math.Max(least, Math.Min(most, v ?? 1));
         /// <summary>How hard body checks land, 0 to 2.</summary>
         public double Hitting => Within(Setup.Rules.Sliders.Hitting, 0);
         /// <summary>How fast everybody skates, 0.5 to 2.</summary>
         public double SkatingPace => Within(Setup.Rules.Sliders.Skating, 0.5);
         /// <summary>How hard shots leave the stick, 0.5 to 2.</summary>
         public double ShotPower => Within(Setup.Rules.Sliders.ShotPower, 0.5);
+        /// <summary>How easily nets come off, 0 (never) to 3.</summary>
+        public double NetsLoose => Within(Setup.Rules.Sliders.Nets, 0, 3);
+        /// <summary>How fast everybody tires, 0 to 2.</summary>
+        public double Tiring => Within(Setup.Rules.Sliders.Fatigue, 0);
         /// <summary>How the puck comes off the boards and slides.</summary>
         public PuckFeel Feel => new PuckFeel(Within(Setup.Rules.Sliders.Bounce, 0), Within(Setup.Rules.Sliders.Glide, 0.25));
 
@@ -620,7 +624,7 @@ namespace HockeyGM.Match.Sim
                 if (p.Action == ActionKind.ShotBlock && p.ActionPhase == ActionPhase.Release) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.7, p.Velocity, 0.05));
                 else if (p.DownTicks > 0) AddObstacle(new PuckObstacle(p.Index, p.Position, 0.6, 0.4, p.Velocity, 0.10));
                 else if (Shot.Active && Shot.Side != p.Side && (_marks & ShotMarks.Dragged) != 0) continue; // round him
-                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (!Shot.Active ? 1 : Shot.Side != p.Side ? ShotBodyWidth * (Shot.Shooter >= 0 && _players[Shot.Shooter].Can(Skill.AroundTheBlock) ? 1.5 : 1) : OwnShotWidth), p.BodyHeight, p.Velocity, 0.14));
+                else AddObstacle(new PuckObstacle(p.Index, p.Position, p.Radius * (!Shot.Active ? 1 : Shot.Side != p.Side ? ShotBodyWidth * Within(Setup.Rules.Sliders.Blocking, 0) * (Shot.Shooter >= 0 && _players[Shot.Shooter].Can(Skill.AroundTheBlock) ? 1.5 : 1) : OwnShotWidth), p.BodyHeight, p.Velocity, 0.14));
             }
             var pos = Puck.Position;
             var vel = Puck.Velocity;

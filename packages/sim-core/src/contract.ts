@@ -93,27 +93,27 @@ export interface Rules {
     homeIce: number;
     randomness: number;
     /**
-     * How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The player's own setting; leagues don't send it.
+     * How much sticks, arms and legs that meet do to each other: 0 lets them pass through. Left out, 1. The league's setting times the player's own.
      */
     contact?: number;
     /**
-     * How hard body checks land. Left out, 1. The player's own setting; leagues don't send it.
+     * How hard body checks land. Left out, 1. The league's setting times the player's own.
      */
     hitting?: number;
     /**
-     * How fast everybody skates. Left out, 1. The player's own setting; leagues don't send it.
+     * How fast everybody skates. Left out, 1. The league's setting times the player's own.
      */
     skating?: number;
     /**
-     * How hard shots leave the stick. Left out, 1. The player's own setting; leagues don't send it.
+     * How hard shots leave the stick. Left out, 1. The league's setting times the player's own.
      */
     shotPower?: number;
     /**
-     * How lively the boards and glass are. Left out, 1. The player's own setting; leagues don't send it.
+     * How lively the boards and glass are. Left out, 1. The league's setting times the player's own.
      */
     bounce?: number;
     /**
-     * How far a loose puck slides: 2 is half the friction. Left out, 1. The player's own setting; leagues don't send it.
+     * How far a loose puck slides: 2 is half the friction. Left out, 1. The league's setting times the player's own.
      */
     glide?: number;
     /**
@@ -132,6 +132,26 @@ export interface Rules {
      * How much a person's shots and hits are steered at what he aims at: 0 is not at all. Left out, 1. The player's own setting; leagues don't send it.
      */
     aimHelp?: number;
+    /**
+     * How easily a net comes off its pegs: 0 is never. Left out, 1. The league's setting times the player's own.
+     */
+    nets?: number;
+    /**
+     * How much of a shot's way a man in front of it takes up. Left out, 1.
+     */
+    blocking?: number;
+    /**
+     * How well a team scores with more men on the ice. Left out, 1.
+     */
+    powerPlay?: number;
+    /**
+     * How much faceoff ratings decide a draw: 0 is not at all. Left out, 1.
+     */
+    faceoffs?: number;
+    /**
+     * How fast players tire: 0 is never. Left out, 1.
+     */
+    fatigue?: number;
   };
 }
 export interface Person {

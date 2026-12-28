@@ -104,7 +104,7 @@ namespace HockeyGM.Season
             var offers = mine ? Offers(league, team) : new List<(double From, ContractOffer Offer)>();
             for (var i = 0; i < page.Seasons.Count; i++)
             {
-                var year = new CapYear { Season = page.Seasons[i], Cap = Js.Round(league.Settings.SalaryCap * Math.Pow(1.025, i) / 100_000) * 100_000, Dead = Contracts.DeadCap(league, team, page.Seasons[i]) };
+                var year = new CapYear { Season = page.Seasons[i], Cap = Js.Round(league.Settings.SalaryCap * Math.Pow(Contracts.CapGrowth(league), i) / 100_000) * 100_000, Dead = Contracts.DeadCap(league, team, page.Seasons[i]) };
                 foreach (var r in page.Players)
                     if (r.Years[i] is ({ } salary, DealYear.Contract or DealYear.Extension))
                     {

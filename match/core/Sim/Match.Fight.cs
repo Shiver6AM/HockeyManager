@@ -465,7 +465,7 @@ namespace HockeyGM.Match.Sim
                 lost.DownTicks = BreakTicks + CoreInfo.TickRate;
                 lost.Knock = new Knock { Kind = KnockKind.Fall, Push = way * 1.6, Force = 1.0 };
                 lost.Velocity = way * 0.8;
-                MayBeHurt(lost, 0.02);
+                MayBeHurt(lost, ByFall, 0.02);
             }
             g.Go(FightStage.Over);
             var how = end == FightEnd.Down ? "puts him down" : end == FightEnd.Linesmen ? "the linesmen step in" : "neither has anything left";

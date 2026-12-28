@@ -435,7 +435,7 @@ namespace HockeyGM.Game.Gm
             }
             var columns = new List<Column<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)>>
             {
-                new Column<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)> { Title = "Cap outlook", Heading = "Cap outlook", Help = "The cap is expected to grow by about 2.5% a year", Width = before, Left = true, Text = r => r.Name, Class = _ => "strong" },
+                new Column<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)> { Title = "Cap outlook", Heading = "Cap outlook", Help = "The cap is expected to grow by about 2.5% a year, unless the league's settings say otherwise", Width = before, Left = true, Text = r => r.Name, Class = _ => "strong" },
             };
             foreach (var y in page.Cap) columns.Add(new Column<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)> { Title = Words.Season(y.Season), Width = 80, Text = r => r.Of(y), Class = r => r.Style(y) });
             if (after > 0) columns.Add(new Column<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)> { Width = after });

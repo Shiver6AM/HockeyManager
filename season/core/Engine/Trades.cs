@@ -24,6 +24,18 @@ namespace HockeyGM.Season
     {
         /// <summary>An AI team wants to come out ahead by this much.</summary>
         internal const double AiMargin = 1.05, AiFlatMargin = 10;
+
+        /// <summary>How much more than it gives an AI team wants back: from a manager, times the league's slider.</summary>
+        internal static double Margin(League league, string? otherId) =>
+            AiMargin * (!string.IsNullOrEmpty(otherId) && league.Teams.TryGet(otherId, out var other) && other.Controller.Kind == "human" ? Sliders.Get(league, "tradePrice") : 1);
+
+        /// <summary>Whose asset it is now.</summary>
+        private static string? Holder(League league, TradeAsset a)
+        {
+            if (a.Kind == "pick") return PickOwner(league, a.Key!);
+            return !league.Players.TryGet(a.Id!, out var p) ? null : !string.IsNullOrEmpty(p.TeamId) ? p.TeamId : p.ProspectOf;
+        }
+
         private static readonly double[] Consolidation = { 1, 0.7, 0.5, 0.35, 0.25, 0.2 };
         private const double FutureDiscount = 0.85;
         private const int PickSeasonsAhead = 4;
@@ -427,7 +439,7 @@ namespace HockeyGM.Season
                 var have = team.Roster.Count(id => Ratings.Group(league.Players[id]) == g);
                 if (have - lose + gain < min) return new TradeVerdict(false, ratio, $"We'd be short at {name}.");
             }
-            var accept = received >= given * AiMargin + AiFlatMargin;
+            var accept = received >= given * Margin(league, incoming.Count > 0 ? Holder(league, incoming[0]) : null) + AiFlatMargin;
             return new TradeVerdict(accept, ratio, accept ? "Deal." : ratio >= 0.85 ? "Close, but we'd need a little more." : ratio >= 0.6 ? "We'd need quite a bit more." : "Not interested.");
         }
 
@@ -474,7 +486,7 @@ namespace HockeyGM.Season
             // clear it get the full check of the cap, contract limits and roster.
             var have = new double[incoming.Count];
             for (var i = 0; i < have.Length; i++) have[i] = Coming(league, team, incoming[i], ctx);
-            var bar = Going(league, team, outgoing, ctx) * AiMargin + AiFlatMargin;
+            var bar = Going(league, team, outgoing, ctx) * Margin(league, otherId) + AiFlatMargin;
             bool Clears(params Candidate[] xs)
             {
                 var all = new double[have.Length + xs.Length];

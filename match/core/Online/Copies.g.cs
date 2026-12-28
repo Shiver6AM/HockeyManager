@@ -210,6 +210,7 @@ namespace HockeyGM.Match.Sim
             KnockDowns = o.KnockDowns;
             Copy.List(o._goaliePath, _goaliePath);
             Copy.Told(o._injuries, _injuries);
+            Copy.Array(o.HurtRisk, HurtRisk);
             Clashes = o.Clashes;
             Caught = o.Caught;
             Tangles = o.Tangles;

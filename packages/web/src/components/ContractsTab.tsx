@@ -49,7 +49,7 @@ export function ContractsTab({ leagueId, teamId }: { leagueId: string; teamId: s
             <thead>
               <tr>
                 <th>Season</th>
-                <th className="num" title="Projected: the cap grows about 2.5% a year">Cap</th>
+                <th className="num" title="Projected: the cap grows about 2.5% a year, or as the commissioner has set">Cap</th>
                 <th className="num">Committed</th>
                 <th className="num">Dead cap</th>
                 <th className="num">Space</th>

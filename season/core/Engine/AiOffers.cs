@@ -105,7 +105,7 @@ namespace HockeyGM.Season
                 var chance = offseason ? OffseasonPerDay : PerDay;
                 if (!offseason && Trades.Deadline(league) - league.Day <= 7) chance *= DeadlineBoost;
                 if (block.Players.Count > 0 || block.Needs.Count > 0) chance *= ActiveBoost;
-                if (rng.Chance(Math.Min(1, chance * Sliders.Get(league, "trades")))) Call(league, manager, clock, rng);
+                if (rng.Chance(Math.Min(1, chance * Sliders.Get(league, "trades") * Sliders.Get(league, "tradeCalls")))) Call(league, manager, clock, rng);
             }
         }
 
@@ -221,7 +221,7 @@ namespace HockeyGM.Season
             foreach (var target in targets.Take(4))
             {
                 var need = Math.Max(8, ToManager(target.Asset)) * fair;
-                var budget = (target.Worth - Trades.AiFlatMargin) / Trades.AiMargin; // the most it can give and still say yes
+                var budget = (target.Worth - Trades.AiFlatMargin) / Trades.Margin(league, manager.Id); // the most it can give and still say yes
                 var get = new List<TradeAsset> { target.Asset };
                 List<TradeAsset>? best = null;
                 double least = 0;

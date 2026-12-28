@@ -147,6 +147,7 @@ namespace HockeyGM.Game
             public float Least, Most = 2;
             /// <summary>It's about how hard the game is, not its physics.</summary>
             public bool Level;
+            public Func<HockeyGM.Match.Contract.Sliders, double?> Of = null!;
             public Action<HockeyGM.Match.Contract.Sliders, double?> Into = null!;
             internal float Value = 1;
         }
@@ -157,15 +158,16 @@ namespace HockeyGM.Game
         /// </summary>
         public readonly Tuning[] Tunings =
         {
-            new Tuning { Key = "tune.opponents", Name = "Other team", Least = 0.5f, Help = "How fast they react and think, on top of the difficulty.", Level = true, Into = (s, v) => s.Opponents = v },
-            new Tuning { Key = "tune.goalie", Name = "Their goalie", Least = 0.5f, Help = "How well he reads the play.", Level = true, Into = (s, v) => s.OpponentGoalie = v },
-            new Tuning { Key = "tune.teammates", Name = "Your teammates", Least = 0.5f, Help = "How fast they react and think, your goalie too.", Level = true, Into = (s, v) => s.Teammates = v },
-            new Tuning { Key = "tune.aim", Name = "Aim help", Help = "How much your shots and hits are steered for you.", Level = true, Into = (s, v) => s.AimHelp = v },
-            new Tuning { Key = "tune.hits", Name = "Hitting power", Help = "How hard body checks land. More men go down.", Into = (s, v) => s.Hitting = v },
-            new Tuning { Key = "tune.skating", Name = "Skating speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.Skating = v },
-            new Tuning { Key = "tune.shots", Name = "Shot speed", Least = 0.5f, Most = 1.5f, Into = (s, v) => s.ShotPower = v },
-            new Tuning { Key = "tune.boards", Name = "Lively boards", Help = "How hard the puck comes off them.", Into = (s, v) => s.Bounce = v },
-            new Tuning { Key = "tune.glide", Name = "Puck slide", Least = 0.3f, Help = "How far a loose puck slides on the ice.", Into = (s, v) => s.Glide = v },
+            new Tuning { Key = "tune.opponents", Name = "Other team", Least = 0.5f, Help = "How fast they react and think, on top of the difficulty.", Level = true, Of = s => s.Opponents, Into = (s, v) => s.Opponents = v },
+            new Tuning { Key = "tune.goalie", Name = "Their goalie", Least = 0.5f, Help = "How well he reads the play.", Level = true, Of = s => s.OpponentGoalie, Into = (s, v) => s.OpponentGoalie = v },
+            new Tuning { Key = "tune.teammates", Name = "Your teammates", Least = 0.5f, Help = "How fast they react and think, your goalie too.", Level = true, Of = s => s.Teammates, Into = (s, v) => s.Teammates = v },
+            new Tuning { Key = "tune.aim", Name = "Aim help", Help = "How much your shots and hits are steered for you.", Level = true, Of = s => s.AimHelp, Into = (s, v) => s.AimHelp = v },
+            new Tuning { Key = "tune.hits", Name = "Hitting power", Help = "How hard body checks land. More men go down.", Of = s => s.Hitting, Into = (s, v) => s.Hitting = v },
+            new Tuning { Key = "tune.skating", Name = "Skating speed", Least = 0.5f, Most = 1.5f, Of = s => s.Skating, Into = (s, v) => s.Skating = v },
+            new Tuning { Key = "tune.shots", Name = "Shot speed", Least = 0.5f, Most = 1.5f, Of = s => s.ShotPower, Into = (s, v) => s.ShotPower = v },
+            new Tuning { Key = "tune.boards", Name = "Lively boards", Help = "How hard the puck comes off them.", Of = s => s.Bounce, Into = (s, v) => s.Bounce = v },
+            new Tuning { Key = "tune.glide", Name = "Puck slide", Least = 0.3f, Help = "How far a loose puck slides on the ice.", Of = s => s.Glide, Into = (s, v) => s.Glide = v },
+            new Tuning { Key = "tune.nets", Name = "Nets coming off", Most = 3, Help = "How easily a player knocks a net off its pegs. Off, never.", Of = s => s.Nets, Into = (s, v) => s.Nets = v },
         };
 
         public float Tuned(Tuning t) => t.Value;
@@ -178,11 +180,12 @@ namespace HockeyGM.Game
             Prefs.Keep();
         }
 
-        /// <summary>Put your physics into a game's setup. What's normal is left out.</summary>
+        /// <summary>Put your physics into a game's setup, once, on top of what its league has set. What's normal is left out.</summary>
         public void TuneUp(HockeyGM.Match.Contract.Sliders into)
         {
-            into.Contact = Math.Round(Contact, 2);
-            foreach (var t in Tunings) t.Into(into, Mathf.Approximately(t.Value, 1) ? (double?)null : Math.Round(t.Value, 2));
+            into.Contact = Math.Min(2, Math.Round((into.Contact ?? 1) * Contact, 2));
+            foreach (var t in Tunings)
+                if (!Mathf.Approximately(t.Value, 1)) t.Into(into, Math.Min(t.Most > 2 ? t.Most : 2, Math.Round((t.Of(into) ?? 1) * t.Value, 2)));
         }
 
         private static readonly string[] TiltKeys = { "tilt.overhead", "", "tilt.broadcast" };

@@ -252,7 +252,11 @@ namespace HockeyGM.Season
             w.Value(!playoff);
             w.Key("sliders");
             w.BeginObject();
-            foreach (var key in new[] { "injuryRate", "injuryLength", "scoring", "penalties", "fights", "homeIce", "randomness" }) Number(key, Sliders.Get(league, key));
+            Number("injuryRate", Sliders.Get(league, "injuryRate") * Sliders.Get(league, "matchInjuries"));
+            foreach (var key in new[] { "injuryLength", "scoring", "penalties", "fights", "homeIce", "randomness" }) Number(key, Sliders.Get(league, key));
+            // How the match itself plays: only what the commissioner has changed is sent.
+            foreach (var (from, to) in MatchSliders)
+                if (Sliders.Get(league, from) is var v && v != 1) Number(to, v);
             w.EndObject();
             w.EndObject();
             Text("difficulty", level);
@@ -320,6 +324,13 @@ namespace HockeyGM.Season
             w.EndObject();
             return w.ToString();
         }
+
+        /// <summary>Sliders only sent when they're changed, and what the match calls them.</summary>
+        private static readonly (string From, string To)[] MatchSliders =
+        {
+            ("contact", "contact"), ("hitting", "hitting"), ("pace", "skating"), ("shotPower", "shotPower"), ("bounce", "bounce"), ("glide", "glide"),
+            ("nets", "nets"), ("blocking", "blocking"), ("powerPlay", "powerPlay"), ("faceoffs", "faceoffs"), ("fatigue", "fatigue"),
+        };
 
         /// <summary>
         /// One of today's games for the match to play by itself, for somebody to watch. From a point in a simcast, it takes the simmed game up

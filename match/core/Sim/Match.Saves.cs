@@ -302,6 +302,7 @@ namespace HockeyGM.Match.Sim
             var off = (MisreadMost - MisreadLess * reads) * blur * (1 + ScreenFools * screens + MovingFools * moving) * Setup.Rules.Sliders.Scoring;
             off *= 0.85 + 0.3 * ActionSpec.Scale(p.Ratings?.Shooting ?? 50); // a good release hides where it's going
             off *= 1 + (p.Side == Side.Home ? 1 : -1) * HomeRead * Setup.Rules.Sliders.HomeIce;
+            if (!InShootout && SkatersFor(p.Side) > SkatersFor(g.Side)) off *= Within(Setup.Rules.Sliders.PowerPlay, 0);
             // Alone in a shootout the shooter has his move and picks his moment.
             // A big windup gives it away, if he can see it.
             if (screens == 0 && blur <= 1) react *= p.Action == ActionKind.SlapShot ? 0.6 : p.Action == ActionKind.OneTimer ? 0.9 : 0.8;

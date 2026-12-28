@@ -348,6 +348,11 @@ namespace HockeyGM.Game.Tests
                     _app.StartLeague(HockeyGM.Match.Contract.ContractJson.ReadSetup(Fixtures.Setup("game-243")), new LeagueGame { Solo = solo });
                     Assert.That(_app.Match.Hitting, Is.EqualTo(solo ? 1.6 : 1).Within(1e-6));
                 }
+                var league = HockeyGM.Match.Contract.ContractJson.ReadSetup(Fixtures.Setup("game-243"));
+                (league.Rules.Sliders.Hitting, league.Rules.Sliders.Nets) = (0.5, 0);
+                _app.StartLeague(league, new LeagueGame { Solo = true });
+                Assert.That(_app.Match.Hitting, Is.EqualTo(0.8).Within(1e-6), "on top of the league's");
+                Assert.That(_app.Match.NetsLoose, Is.EqualTo(0), "which stays where you've changed nothing");
                 _app.Tune(hits, 9);
                 Assert.That(_app.Tuned(hits), Is.EqualTo(2));
             }

@@ -84,6 +84,7 @@ namespace HockeyGM.Match.Sim
         {
             w.Write(_penaltyEvents.Count);
             w.Write(_injuries.Count);
+            foreach (var x in HurtRisk) w.Write(x);
             w.Write(_pending.Count);
             foreach (var p in _pending) p.Write(w);
             w.Write(_faceoffSpot.X);
@@ -110,6 +111,7 @@ namespace HockeyGM.Match.Sim
             var hurt = r.ReadInt32();
             if (hurt > _injuries.Count) throw new InvalidOperationException("A snapshot can only be restored onto a match that has reached it");
             _injuries.RemoveRange(hurt, _injuries.Count - hurt);
+            for (var i = 0; i < HurtRisk.Length; i++) HurtRisk[i] = r.ReadDouble();
             _pending.Clear();
             var n = r.ReadInt32();
             for (var i = 0; i < n; i++) _pending.Add(Penalty.Read(r));

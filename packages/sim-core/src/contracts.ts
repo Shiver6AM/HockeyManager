@@ -6,6 +6,7 @@ import { pow as detPow } from './detmath';
 import { capHit } from './farm';
 import { clamp, deriveSeed, Rng } from './rng';
 import { age, overall } from './ratings';
+import { slider } from './sliders';
 import type { ContractOffer, League, Player, Team } from './types';
 
 export const LEAGUE_MIN_SALARY = 775_000;
@@ -13,6 +14,11 @@ export const ELC_SALARY = 950_000;
 export const MAX_SALARY = 16_000_000;
 /** The cap the salary scale was tuned for; salaries scale with the real cap as it grows. */
 export const BASE_CAP = 104_000_000;
+
+/** What the cap is multiplied by each summer: 2.5% more, times the league's slider. */
+export function capGrowth(league: League): number {
+  return 1 + 0.025 * slider(league, 'capGrowth');
+}
 
 /** Salary for a given (effective) overall on the league's pay scale. */
 export function salaryScale(eff: number, cap = BASE_CAP): number {
@@ -40,7 +46,7 @@ const round25k = (x: number) => Math.round(x / 25_000) * 25_000;
 export function askingContract(league: League, p: Player, season = league.season): ContractOffer {
   const rng = new Rng(deriveSeed(league.seed, `ask:${season}:${p.id}`));
   const a = age(p, season) + 1; // next season's age
-  let salary = marketValue(p, season, league.settings.salaryCap) * (0.88 + 0.3 * p.hidden.personality.greed) * rng.normal(1, 0.05);
+  let salary = marketValue(p, season, league.settings.salaryCap) * (0.88 + 0.3 * p.hidden.personality.greed) * rng.normal(1, 0.05) * slider(league, 'asking');
   // Restricted free agents have less leverage.
   if (p.contract?.expiresAs === 'RFA') salary *= 0.85;
   const years =

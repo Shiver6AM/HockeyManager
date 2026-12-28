@@ -8,6 +8,7 @@ import { addNews } from './news';
 import { archetypeForCeiling, generatePlayer } from './generate';
 import { scoutingError } from './staff';
 import { clamp, deriveSeed, Rng } from './rng';
+import { slider } from './sliders';
 import { age, ARCHETYPE_CEILING, overall } from './ratings';
 import type { DraftPick, DraftState, League, Player, Position, StandingsRow, TeamId } from './types';
 
@@ -32,11 +33,14 @@ export function generateDraftClass(league: League, season: number, size = 32 * D
   const out: Player[] = [];
   const positions: Position[] = ['C', 'LW', 'RW', 'D', 'G'];
   const posWeights = [22, 19, 19, 31, 9];
+  // More or fewer of the good ones; the long shots stay as they are.
+  const depth = slider(league, 'draftDepth');
+  const tierWeights = DRAFT_TUNING.tierWeights.map((w, i) => (i < 2 ? w * depth : w));
   for (let i = 0; i < size; i++) {
     const pos = positions[rng.weighted(posWeights)];
     const a = rng.chance(0.2) ? 19 : 18;
     // Ceiling tiers: a handful of future stars, some solid regulars, many long shots.
-    const tier = rng.weighted(DRAFT_TUNING.tierWeights);
+    const tier = rng.weighted(tierWeights);
     const [mu, sd] = DRAFT_TUNING.tiers[tier];
     let potential = clamp(rng.normal(mu, sd), 45, 97);
     const archetype = archetypeForCeiling(rng, pos, potential);
@@ -93,9 +97,9 @@ export function scoutedPotential(league: League, teamId: TeamId, p: Player): num
   const young = age(p, league.season) <= 21;
   const rng = new Rng(deriveSeed(league.seed, `scout:${teamId}:${p.id}`));
   // Draft-eligible players: the error shrinks as the team's scouts get to know his region.
-  if (isDraftClass(league, p)) return Math.round(apparentPotential(league, p) + rng.normal(0, 1) * draftScoutSd(league, teamId, p));
+  if (isDraftClass(league, p)) return Math.round(apparentPotential(league, p) + rng.normal(0, 1) * draftScoutSd(league, teamId, p) * slider(league, 'scoutErrors'));
   // Better head scouts make smaller (but still repeatable) errors.
-  return Math.round(apparentPotential(league, p) + rng.normal(0, scoutingError(league, teamId, young)));
+  return Math.round(apparentPotential(league, p) + rng.normal(0, scoutingError(league, teamId, young)) * slider(league, 'scoutErrors'));
 }
 
 /** Scouts' projection, in terms of the role he'd fill at his position. */

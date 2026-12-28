@@ -93,8 +93,20 @@ export function findGame(league: League, gameId: number): ScheduledGame | null {
   return null;
 }
 
+/** Sliders only sent when they're changed, and what the match calls them. */
+const MATCH_SLIDERS = [
+  ['contact', 'contact'], ['hitting', 'hitting'], ['pace', 'skating'], ['shotPower', 'shotPower'], ['bounce', 'bounce'], ['glide', 'glide'],
+  ['nets', 'nets'], ['blocking', 'blocking'], ['powerPlay', 'powerPlay'], ['faceoffs', 'faceoffs'], ['fatigue', 'fatigue'],
+] as const;
+
 /** The rules a game is played under, from its type and the commissioner's sliders. */
 export function matchRules(league: League, playoff: boolean): Rules {
+  // How the match itself plays: only what the commissioner has changed is sent.
+  const played: Partial<Rules['sliders']> = {};
+  for (const [from, to] of MATCH_SLIDERS) {
+    const v = slider(league, from);
+    if (v !== 1) played[to] = v;
+  }
   return {
     periods: 3,
     periodSeconds: 1200,
@@ -102,13 +114,14 @@ export function matchRules(league: League, playoff: boolean): Rules {
     overtime: playoff ? { skaters: 5, periodSeconds: 1200, maxPeriods: null } : { skaters: 3, periodSeconds: 300, maxPeriods: 1 },
     shootout: !playoff,
     sliders: {
-      injuryRate: slider(league, 'injuryRate'),
+      injuryRate: slider(league, 'injuryRate') * slider(league, 'matchInjuries'),
       injuryLength: slider(league, 'injuryLength'),
       scoring: slider(league, 'scoring'),
       penalties: slider(league, 'penalties'),
       fights: slider(league, 'fights'),
       homeIce: slider(league, 'homeIce'),
       randomness: slider(league, 'randomness'),
+      ...played,
     },
   };
 }

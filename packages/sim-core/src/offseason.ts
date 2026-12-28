@@ -22,6 +22,7 @@ import { assignToFarm, needsWaivers } from './waivers';
 import { proSeasons } from './prospects';
 import {
   askingContract,
+  capGrowth,
   buyoutTerms,
   payroll,
   capRoom,
@@ -65,7 +66,6 @@ export const STAGE_LABELS: Record<OffseasonStage, string> = {
   'free-agency': 'Free agency',
   'training-camp': 'Training camp',
 };
-const CAP_GROWTH = 1.025;
 
 const isF = (p: Player) => p.pos === 'C' || p.pos === 'LW' || p.pos === 'RW';
 const group = (p: Player) => (p.pos === 'G' ? 'G' : p.pos === 'D' ? 'D' : 'F');
@@ -1093,8 +1093,9 @@ function startNewSeason(league: League) {
   league.offseason = null;
   for (const t of Object.values(league.teams)) if (t.deadCap) t.deadCap = t.deadCap.filter((d) => d.untilSeason >= league.season);
   league.negotiations = {};
-  league.settings.salaryCap = Math.round((league.settings.salaryCap * CAP_GROWTH) / 100_000) * 100_000;
-  league.settings.salaryFloor = Math.round((league.settings.salaryFloor * CAP_GROWTH) / 100_000) * 100_000;
+  const grown = capGrowth(league);
+  league.settings.salaryCap = Math.round((league.settings.salaryCap * grown) / 100_000) * 100_000;
+  league.settings.salaryFloor = Math.round((league.settings.salaryFloor * grown) / 100_000) * 100_000;
   if (league.transactions.length > 1500) league.transactions = league.transactions.slice(-1500);
 
   // A summer heals most injuries.

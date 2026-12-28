@@ -60,6 +60,18 @@ public sealed class PlayedGameTests : IDisposable
         return w.ToString();
     });
 
+    /// <summary>The league's sliders go to the ice with its games: injuries there on their own, and how the match plays, but only what was changed.</summary>
+    [Fact]
+    public async Task ALeaguesSlidersGoToItsGames()
+    {
+        using var league = await GameDay();
+        Assert.Contains("\"randomness\":1}", await league.PlayOwnGame("pro", 5));
+        await league.UpdateSimSettings(new Dictionary<string, double> { ["injuryRate"] = 2, ["matchInjuries"] = 0.5, ["nets"] = 0, ["pace"] = 1.1, ["hitting"] = 1.4 });
+        var setup = await league.PlayOwnGame("pro", 5);
+        Assert.Contains("\"sliders\":{\"injuryRate\":1,", setup);
+        Assert.Contains("\"randomness\":1,\"hitting\":1.4,\"skating\":1.1,\"nets\":0}", setup);
+    }
+
     [Fact]
     public async Task AGameLeftHalfWayIsStillThere()
     {

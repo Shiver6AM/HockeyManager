@@ -163,12 +163,12 @@ export function developPlayer(league: League, p: Player, u: Usage): [number, num
   }
   delta += perf;
   delta += rng.normal(0, T.noise);
-  if (effAge <= 24 && rng.chance(T.breakoutChance)) {
+  if (effAge <= 24 && rng.chance(T.breakoutChance * slider(league, 'surprises'))) {
     delta += rng.int(3, 6);
     p.hidden.potential += rng.int(2, 5);
     const cap = ARCHETYPE_CEILING[p.archetype];
     if (cap !== undefined) p.hidden.potential = Math.min(p.hidden.potential, Math.max(before, cap + 3));
-  } else if (effAge <= 24 && rng.chance(T.bustChance)) {
+  } else if (effAge <= 24 && rng.chance(T.bustChance * slider(league, 'surprises'))) {
     delta -= rng.int(2, 5);
     p.hidden.potential -= rng.int(3, 6);
   }
