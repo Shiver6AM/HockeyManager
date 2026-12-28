@@ -13,7 +13,7 @@
  *
  * The app signs in with a one-time code shown on the website.
  */
-import { createHash, randomInt } from 'node:crypto';
+import { hashCode, newCode } from './auth';
 import {
   bookPlayedGame,
   buildMatchSetup,
@@ -58,23 +58,19 @@ export const UPDATE_MESSAGE = `Your copy of the game is too old for league games
 // ---------------------------------------------------------------- signing the app in
 
 const CODE_MINUTES = 10;
-/** No letters or digits that look alike. Eight of them: about 850 billion codes, each good for ten minutes and one use. */
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const hashOf = (code: string) => createHash('sha256').update(code).digest('hex');
-const tidy = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export async function createLinkCode(db: Queryable, userId: string): Promise<{ code: string; minutes: number }> {
-  const code = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+  const code = newCode(8); // (about 850 billion of them, each good for ten minutes and one use)
   // (One at a time per person, and the old ones go.)
   await db.query('delete from link_codes where user_id = $1 or expires_at < now()', [userId]);
-  await db.query(`insert into link_codes (code_hash, user_id, expires_at) values ($1, $2, now() + interval '${CODE_MINUTES} minutes')`, [hashOf(code), userId]);
-  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, minutes: CODE_MINUTES };
+  await db.query(`insert into link_codes (code_hash, user_id, expires_at) values ($1, $2, now() + interval '${CODE_MINUTES} minutes')`, [hashCode(code), userId]);
+  return { code, minutes: CODE_MINUTES };
 }
 
 /** Whose code this is; it works once. */
 export async function redeemLinkCode(db: Queryable, code: string): Promise<string | null> {
   const rows = await db.query<{ user_id: string; live: boolean }>('delete from link_codes where code_hash = $1 returning user_id, expires_at > now() as live', [
-    hashOf(tidy(code)),
+    hashCode(code),
   ]);
   return rows[0]?.live ? rows[0].user_id : null;
 }

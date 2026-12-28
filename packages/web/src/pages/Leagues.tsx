@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ChangePassword } from '../components/ChangePassword';
 import { SignIn } from '../components/SignIn';
 import { Badge, Button, Card, Empty, ErrorBox, Spinner, TeamChip } from '../components/ui';
 import { dayLabel, PHASE_LABEL } from '../format';
@@ -19,9 +20,10 @@ export function LeaguesPage() {
   const [fantasy, setFantasy] = useState(false);
   const create = useMutation(trpc.leagues.create.mutationOptions({ onSuccess: (r) => nav(`/league/${r.id}/teams`) }));
   const join = useMutation(trpc.leagues.join.mutationOptions({ onSuccess: (r) => nav(`/league/${r.id}/teams`) }));
-  const logout = useMutation(trpc.auth.logout.mutationOptions({ onSuccess: () => qc.clear() }));
+  const logout = useMutation(trpc.auth.logout.mutationOptions({ onSuccess: () => qc.resetQueries() }));
   // Arriving from a league that was just deleted.
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const [changing, setChanging] = useState(false);
   const [noticeShown, setNoticeShown] = useState(true);
 
   return (
@@ -31,10 +33,17 @@ export function LeaguesPage() {
           <h1 className="font-display text-2xl font-semibold tracking-wide text-white uppercase">Your leagues</h1>
           <p className="text-sm text-ice-400">Signed in as {me.data?.displayName}</p>
         </div>
-        <Button variant="ghost" onClick={() => logout.mutate()}>
-          Log out
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setChanging(true)}>
+            Change password
+          </Button>
+          <Button variant="ghost" onClick={() => logout.mutate()}>
+            Log out
+          </Button>
+        </div>
       </header>
+
+      {changing && <ChangePassword username={me.data?.username ?? ''} onClose={() => setChanging(false)} />}
 
       {notice && noticeShown && (
         <div className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ice-100" role="status">

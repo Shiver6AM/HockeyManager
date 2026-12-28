@@ -129,6 +129,8 @@ Pick one of two modes on the **League** tab (commissioner only):
   "every night at 11 PM"), a number of days per tick, and optionally **advance early
   when every manager is ready**. The commissioner can still force an advance at any time.
 
+**Passwords:** change yours with *Change password* on the Leagues page. Someone who has forgotten theirs asks the commissioner, who presses *Reset password* beside their name on the League page and sends them the code: it works once, for 24 hours, under *Forgot your password?* on the login page. A new password signs them out everywhere else, the Windows game included. A code opens the whole account, so a commissioner can't make one for somebody who also plays with others in a league another person runs.
+
 **Deleting a league:** the commissioner (not co-commissioners) can delete the league from the League page by typing its name. It goes for every member, with its box scores, advance log and notifications, and can't be undone; download the league data first for a copy. It is refused while the league is simming. Anyone with the league open is sent back to their list of leagues.
 
 Your **Ready** toggle (with the count of ready managers) and, if you can advance, the

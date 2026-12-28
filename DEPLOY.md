@@ -46,7 +46,7 @@ Any other Node host uses the same settings:
 | Start command | `npm start` |
 | Health check | `/health` |
 | Environment | `NODE_ENV=production`, `DATABASE_URL=<session pooler URI>` |
-| Optional | `PG_POOL_MAX` (default 5), `DATABASE_CA_CERT`, `PORT` (hosts set it) |
+| Optional | `PG_POOL_MAX` (default 5), `DATABASE_CA_CERT`, `PORT` (hosts set it), `REQUIRE_PASSWORDS` (`off`: see below) |
 
 ## 3. Things to know
 
@@ -69,6 +69,20 @@ Any other Node host uses the same settings:
 - **Security.** Every table has row-level security enabled with no policies, so
   Supabase's public REST API (the anon key) can't read anything. Only the game server,
   which connects as the database owner, can. Passwords are hashed with scrypt.
+- **No passwords.** With `REQUIRE_PASSWORDS=off` in the service's environment (Render →
+  the service → Environment), a username is enough to log in or make an account. The site
+  is on the public internet, so anyone who knows or guesses a username can then do what
+  that person can: a commissioner's can delete their leagues. Take it out to ask for
+  passwords again: everyone who got in without one is logged out, old passwords work as
+  before, and accounts made meanwhile set one under *Your leagues → Change password*
+  beforehand, or with a reset code afterwards.
+- **A forgotten password** is reset with a code from the league's commissioner (see README).
+  When that can't be done (it's the commissioner's own, say), set a temporary one in the
+  database: this prints a password, and the two lines to run in Supabase's SQL Editor.
+
+  ```powershell
+  node -e 'const c=require(`crypto`),u=`THEIR_USERNAME`,p=c.randomBytes(9).toString(`base64url`),s=c.randomBytes(16),h=[`scrypt`,s.toString(`base64`),c.scryptSync(p,s,64).toString(`base64`)].join(`$`);console.log(`Temporary password: `+p+`\n\nupdate users set password_hash = \x27`+h+`\x27 where lower(username) = lower(\x27`+u+`\x27) returning username;\ndelete from sessions where user_id = (select id from users where lower(username) = lower(\x27`+u+`\x27));`)'
+  ```
 - **The Supabase ↔ GitHub integration** only acts on a `supabase/` folder in the repo,
   which this project doesn't use (the server migrates itself). You can leave it
   connected; it has nothing to do.
