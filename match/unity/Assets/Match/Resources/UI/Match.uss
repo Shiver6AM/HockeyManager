@@ -232,7 +232,7 @@
 }
 .logo { -unity-font-definition: url("Oswald-Bold.ttf"); font-size: 92px; color: #f5f8fc; letter-spacing: 2px; margin-bottom: -14px; }
 .logo-sub { font-size: 26px; color: #8a9bb4; margin-bottom: 44px; }
-.menu-status { font-size: 18px; color: #fbbf24; white-space: normal; margin-top: 28px; width: 400px; }
+.menu-status { position: absolute; left: 668px; top: 120px; max-width: 760px; padding: 12px 20px; font-size: 22px; color: #f5f8fc; background-color: rgba(11, 18, 32, 0.93); border-radius: 6px; white-space: normal; }
 
 .menu-button, .menu-update, .button, .segment, .arrow, .list-button {
     -unity-font-definition: url("Oswald-Medium.ttf");
@@ -244,8 +244,13 @@
     border-left-width: 5px; border-left-color: rgba(0, 0, 0, 0); border-radius: 4px;
 }
 .menu-button:hover, .menu-button:focus { color: #f5f8fc; background-color: #1c2a44; border-left-color: #e5484d; }
-.menu-update { position: absolute; left: 96px; bottom: 12px; height: 34px; padding: 0 20px; font-size: 20px; color: #8a9bb4; -unity-text-align: middle-left; border-radius: 4px; }
-.menu-update:hover, .menu-update:focus { color: #f5f8fc; background-color: #1c2a44; }
+.menu-update { position: absolute; left: 668px; top: 44px; height: 60px; padding: 0 28px; font-size: 28px; color: #0b1220; background-color: #fbbf24; -unity-text-align: middle-center; border-radius: 6px; }
+.menu-update:hover, .menu-update:focus { background-color: #fcd34d; color: #0b1220; }
+.update-doing { font-size: 24px; color: #f5f8fc; margin-bottom: 14px; white-space: normal; }
+.update-doing.trouble { color: #fbbf24; }
+.update-fill { background-color: #fbbf24; }
+.update-notes { margin-top: 26px; max-height: 420px; }
+.update-note { font-size: 21px; color: #b4c2d6; white-space: normal; }
 
 .panel {
     width: 860px; max-height: 94%; padding: 32px 40px 32px 40px;

@@ -70,11 +70,8 @@ namespace HockeyGM.Game
         private static int? _textSize;
         public static float TextScale => TextScales[TextSize];
 
-        /// <summary>Ask GitHub now and then if there's a newer version (<see cref="UpdateCheck"/>).</summary>
+        /// <summary>Ask GitHub if there's a newer version (<see cref="UpdateCheck"/>).</summary>
         public static bool Updates { get => Get("updates", 1, 1) == 1; set => Set("updates", value ? 1 : 0); }
-        /// <summary>The day it last asked, and the release it was told of.</summary>
-        public static string UpdateDay { get => PlayerPrefs.GetString("updates.day", ""); set => Text("updates.day", value); }
-        public static string UpdateFound { get => PlayerPrefs.GetString("updates.found", ""); set => Text("updates.found", value); }
 
         /// <summary>How much is asked of the graphics card (<see cref="Quality"/>), guessed until it's been set.</summary>
         public static int Graphics

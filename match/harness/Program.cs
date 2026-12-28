@@ -16,6 +16,8 @@
 //   person <dir of *.setup.json> [--games N] [--level L] [--opponents X] [--goalie X] [--teammates X] [--aim X] [--nets X]  a scripted person at each difficulty, against the same games without one
 //   copies <core/Online/Copies.g.cs>                 write how a game is copied (after adding a field to anything a match keeps)
 //   friend [code] [--name N] [--relay-only] [--seconds N]  somebody to play online with, over the real Unity Relay: joins a room by its code, or hosts
+//   release <build folder> --out <dir>               the three files of a release on GitHub, from a Windows build
+//   between <list> <list>                            how much an update from one version to another downloads
 //   design <design.json> --parts <parts.json> --out <png> [--wear home|away|third]  a team's logo and uniform, laid flat
 //
 // Inputs: the team AI plays both teams: positioning (stage 5), puck decisions, stick and body
@@ -423,6 +425,10 @@ switch (args[0])
         setup.Rules.PeriodSeconds = 60;
         return Friend.Play(args.Length > 1 && !args[1].StartsWith("--") ? args[1] : null, Path.Combine(root, "unity", "ProjectSettings", "ProjectSettings.asset"), setup, Opt(args, "--name") ?? "Sam", !args.Contains("--relay-only"), double.Parse(Opt(args, "--seconds") ?? "3600", System.Globalization.CultureInfo.InvariantCulture));
     }
+    case "release":
+        return Shipping.Make(args[1], Opt(args, "--out")!);
+    case "between":
+        return Shipping.Between(args[1], args[2]);
     case "copies":
         File.WriteAllText(args[1], Copies.Write());
         return 0;
