@@ -69,6 +69,13 @@ Any other Node host uses the same settings:
 - **Security.** Every table has row-level security enabled with no policies, so
   Supabase's public REST API (the anon key) can't read anything. Only the game server,
   which connects as the database owner, can. Passwords are hashed with scrypt.
+- **A forgotten password** is reset with a code from the league's commissioner (see README).
+  When that can't be done (it's the commissioner's own, say), set a temporary one in the
+  database: this prints a password, and the two lines to run in Supabase's SQL Editor.
+
+  ```powershell
+  node -e 'const c=require(`crypto`),u=`THEIR_USERNAME`,p=c.randomBytes(9).toString(`base64url`),s=c.randomBytes(16),h=[`scrypt`,s.toString(`base64`),c.scryptSync(p,s,64).toString(`base64`)].join(`$`);console.log(`Temporary password: `+p+`\n\nupdate users set password_hash = \x27`+h+`\x27 where lower(username) = lower(\x27`+u+`\x27) returning username;\ndelete from sessions where user_id = (select id from users where lower(username) = lower(\x27`+u+`\x27));`)'
+  ```
 - **The Supabase ↔ GitHub integration** only acts on a `supabase/` folder in the repo,
   which this project doesn't use (the server migrates itself). You can leave it
   connected; it has nothing to do.

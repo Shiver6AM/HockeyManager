@@ -6,18 +6,22 @@ import { useTRPC } from '../trpc';
 export function LoginPage() {
   const trpc = useTRPC();
   const qc = useQueryClient();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [displayName, setDisplayName] = useState('');
   const onSuccess = () => qc.invalidateQueries();
   const login = useMutation(trpc.auth.login.mutationOptions({ onSuccess }));
   const register = useMutation(trpc.auth.register.mutationOptions({ onSuccess }));
-  const busy = login.isPending || register.isPending;
+  const reset = useMutation(trpc.auth.reset.mutationOptions({ onSuccess }));
+  const busy = login.isPending || register.isPending || reset.isPending;
+  const current = { login, register, reset }[mode];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (mode === 'login') login.mutate({ username, password });
+    else if (mode === 'reset') reset.mutate({ code, password });
     else register.mutate({ username, password, displayName: displayName || username });
   };
 
@@ -44,20 +48,34 @@ export function LoginPage() {
               </button>
             ))}
           </div>
-          <Field label="Username" value={username} onChange={setUsername} autoComplete="username" />
+          {mode === 'reset' ? (
+            <>
+              <p className="text-sm text-ice-300">
+                Ask your league's commissioner for a reset code: it's in their League settings, beside your name. Then choose a new password here.
+              </p>
+              <Field label="Reset code" value={code} onChange={setCode} autoComplete="one-time-code" placeholder="ABCD-EFGH-JKMN" />
+            </>
+          ) : (
+            <Field label="Username" value={username} onChange={setUsername} autoComplete="username" />
+          )}
           {mode === 'register' && <Field label="Display name" value={displayName} onChange={setDisplayName} placeholder="How other managers see you" />}
           <Field
-            label="Password"
+            label={mode === 'reset' ? 'New password' : 'Password'}
             type="password"
             value={password}
             onChange={setPassword}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            placeholder={mode === 'register' ? 'At least 8 characters' : undefined}
+            placeholder={mode === 'login' ? undefined : 'At least 8 characters'}
           />
-          <ErrorBox error={login.error ?? register.error} />
-          <Button type="submit" className="w-full py-2" disabled={busy || !username || !password}>
-            {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
+          <ErrorBox error={current.error} />
+          <Button type="submit" className="w-full py-2" disabled={busy || !password || !(mode === 'reset' ? code : username)}>
+            {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : mode === 'reset' ? 'Set password and log in' : 'Create account'}
           </Button>
+          {mode === 'login' && (
+            <button type="button" className="w-full text-center text-sm text-ice-400 hover:text-white hover:underline" onClick={() => setMode('reset')}>
+              Forgot your password?
+            </button>
+          )}
         </form>
       </div>
     </div>

@@ -6,7 +6,7 @@ import { TRPCError } from '@trpc/server';
 import { randomBytes, randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { deleteLeague, describeCron, mutateLeague } from '../advance';
-import { newId } from '../auth';
+import { createResetCode, mayReset, newId } from '../auth';
 import { leagueMeta, packState, readLeague } from '../state';
 import { deliver } from '../notify';
 import { authedProcedure, badRequest, commissionerProcedure, memberProcedure, router } from '../trpc';
@@ -291,6 +291,23 @@ export const leaguesRouter = router({
       },
     ]);
     return { ok: true };
+  }),
+
+  /** A one-time code for a manager who has forgotten his password. He's told, in case he hasn't. */
+  resetCode: commissionerProcedure.input(z.object({ userId: z.string() })).mutation(async ({ ctx, input }) => {
+    if (input.userId === ctx.user.id) throw badRequest('Change your own password from the “Your leagues” page');
+    const [m] = await ctx.db.query<{ username: string }>(
+      'select u.username from league_members m join users u on u.id = m.user_id where m.league_id = $1 and m.user_id = $2',
+      [input.leagueId, input.userId],
+    );
+    if (!m) throw badRequest('That person is not in this league');
+    if (!(await mayReset(ctx.db, ctx.user.id, input.userId)))
+      throw badRequest("They also play in a league someone else runs, and a code would let you into it. Whoever hosts this site can reset their password instead.");
+    const code = await createResetCode(ctx.db, input.userId);
+    await deliver(ctx.db, input.leagueId, [
+      { userId: input.userId, kind: 'commissioner', text: "The commissioner made a code to reset your password. If you didn't ask for one, ask them why.", link: '/' },
+    ]);
+    return { ...code, username: m.username };
   }),
 
   /** Commissioner sliders: current values and their ranges. */

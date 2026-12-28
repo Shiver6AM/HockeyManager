@@ -9,7 +9,7 @@ export function SignIn() {
   return (
     <Card title="Sign in to the Windows game">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-ice-300">
-        <li>Open Hockey GM on your computer and choose “Friends' leagues” or “Play online”.</li>
+        <li>Open Hockey GM on your computer and choose “Friends' leagues”.</li>
         <li>
           Type this address: <span className="font-mono text-white select-all">{window.location.origin}</span>
         </li>

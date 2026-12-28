@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, Card, cx, Empty, ErrorBox, TeamChip } from '../components/ui';
+import { Badge, Button, Card, cx, Empty, ErrorBox, Modal, TeamChip } from '../components/ui';
 import { dayLabel, timeUntil } from '../format';
 import { useTRPC, type Outputs } from '../trpc';
 import { LEVELS } from '../levels';
@@ -368,6 +368,8 @@ function Members() {
       onSuccess: () => qc.invalidateQueries(),
     }),
   );
+  const reset = useMutation(trpc.leagues.resetCode.mutationOptions());
+  const resetName = L.members.find((m) => m.userId === reset.variables?.userId)?.displayName;
   return (
     <Card title={`Members (${L.members.length})`}>
       {L.isCommissioner && (
@@ -375,7 +377,7 @@ function Members() {
       )}
       <ul className="divide-y divide-rink-700/60">
         {L.members.map((m) => (
-          <li key={m.userId} className="flex items-center gap-3 py-2 text-sm">
+          <li key={m.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
             {m.team ? <TeamChip team={m.team} size="sm" /> : <span className="h-5 w-5" />}
             <span className="flex-1 text-ice-100">
               {m.displayName} {m.userId === L.commissionerId && <Badge tone="info">Commissioner</Badge>}
@@ -412,10 +414,37 @@ function Members() {
                 Release
               </Button>
             )}
+            {L.isCommissioner && m.userId !== L.commissionerId && (
+              <Button
+                variant="ghost"
+                className="px-2 py-0.5 text-xs"
+                disabled={reset.isPending}
+                onClick={() => {
+                  if (confirm(`Make a password reset code for ${m.displayName}? They'll be told you did. Their password stays as it is until the code is used.`))
+                    reset.mutate({ leagueId: L.id, userId: m.userId });
+                }}
+              >
+                Reset password
+              </Button>
+            )}
           </li>
         ))}
       </ul>
-      <ErrorBox error={release.error ?? co.error} />
+      <ErrorBox error={release.error ?? co.error ?? reset.error} />
+      {reset.data && (
+        <Modal title={`Reset code for ${resetName}`} onClose={() => reset.reset()}>
+          <p aria-label="Reset code" className="inline-block rounded-lg border border-dashed border-rink-500 bg-rink-850 px-4 py-2 font-mono text-2xl tracking-[0.1em] text-white select-all">
+            {reset.data.code}
+          </p>
+          <p className="mt-2 text-xs text-warn">
+            Good for {reset.data.hours} hours, once. Whoever has it can get into their account, so send it only to them, privately. It isn't shown again.
+          </p>
+          <p className="mt-3 text-sm text-ice-300">
+            On the login page they choose “Forgot your password?”, type this code and pick a new password. Their username is{' '}
+            <span className="font-semibold text-white select-all">{reset.data.username}</span>.
+          </p>
+        </Modal>
+      )}
     </Card>
   );
 }

@@ -189,4 +189,17 @@ alter table played_games add column result bytea;
 alter table played_games add column result_by text;
 `,
   ],
+  [
+    // A commissioner's one-time code for a manager who has forgotten his password (hashed).
+    '010_reset_codes',
+    `
+create table reset_codes (
+  code_hash text primary key,
+  user_id text not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+alter table reset_codes enable row level security;
+`,
+  ],
 ];
