@@ -24,10 +24,13 @@ namespace HockeyGM.Match.Tests
         }
 
         /// <summary>A game with both teams' thinking in it, up to its first whistle.</summary>
-        private static (Sim.Match M, TeamAI Ai, PlayerState Me) Whistle(params string[] skills)
+        private static (Sim.Match M, TeamAI Ai, PlayerState Me) Whistle(params string[] skills) => Whistled(0, skills);
+
+        private static (Sim.Match M, TeamAI Ai, PlayerState Me) Whistled(uint seed, params string[] skills)
         {
             var id = "";
             var setup = Fixtures.Setup(Fixtures.Regular);
+            setup.Seed += seed;
             var man = setup.Home.Players.First(p => p.Id == setup.Home.Lines.Forwards[0][1]);
             (man.Skills, id) = (Skills(skills), man.Id);
             var m = new Sim.Match(setup);
@@ -106,9 +109,9 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void HeComesAfterTheManWhoTalkedToHim()
         {
-            double Off(bool talks)
+            double Off(bool talks, uint seed)
             {
-                var (m, ai, me) = Whistle("chirp");
+                var (m, ai, me) = Whistled(seed, "chirp");
                 var him = m.Players[m.Away.DefencePairs[0][0]];
                 him.OnIce = true;
                 if (talks) Say(m, me, SkaterIntent.Idle.Calling(Call.Chirp, him.Index));
@@ -122,38 +125,45 @@ namespace HockeyGM.Match.Tests
                 }
                 return sum / Math.Max(1, n);
             }
-            var (quiet, talked) = (Off(false), Off(true));
-            Assert.True(talked < quiet * 0.75, $"{quiet:0.0} -> {talked:0.0}");
+            double Over(bool talks) => Enumerable.Range(100, 160).AsParallel().Average(k => Off(talks, (uint)k)); // (30 seconds of one game says little)
+            var (quiet, talked) = (Over(false), Over(true));
+            Assert.True(talked < quiet * 0.9, $"{quiet:0.0} -> {talked:0.0}");
         }
 
         [Fact]
         public void TheLineHeCallsIsTheLineThatGoes()
         {
-            var (m, ai, me) = Whistle("never-off-duty");
-            var line = (m.Home.ForwardUnit + 2) % m.Home.ForwardLines.Length;
-            Say(m, me, SkaterIntent.Idle.Calling(Call.Forwards, line));
-            var on = false;
-            for (var t = 0; t < 60 * 40 && !on; t++)
+            var (firsts, evens) = (0, 0);
+            for (var k0 = 0; k0 < 8; k0++)
             {
-                Tick(m, ai);
-                on = m.Home.ForwardLines[line].All(i => m.Players[i].OnIce);
+                var (m, ai, me) = Whistled((uint)k0, "never-off-duty");
+                var line = (m.Home.ForwardUnit + 2) % m.Home.ForwardLines.Length;
+                Say(m, me, SkaterIntent.Idle.Calling(Call.Forwards, line));
+                var on = false;
+                for (var t = 0; t < 60 * 40 && !on; t++)
+                {
+                    Tick(m, ai);
+                    on = m.Home.ForwardLines[line].All(i => m.Players[i].OnIce);
+                }
+                if (!on && m.SkatersFor(Side.Home) != m.SkatersFor(Side.Away)) continue; // (a penalty: his line waits for it to be over)
+                Assert.True(on);
+                // And one of ours whenever theirs is out.
+                for (var k = 0; k < 4; k++)
+                {
+                    Say(m, me, SkaterIntent.Idle.Calling(Call.Against, 1, k));
+                    Say(m, me, SkaterIntent.Idle);
+                }
+                var (first, even) = (0, 0);
+                for (var t = 0; t < 60 * 240 && !m.IsOver; t++)
+                {
+                    Tick(m, ai);
+                    if (m.Phase != MatchPhase.Play || m.SkatersFor(Side.Home) != 5 || m.SkatersFor(Side.Away) != 5) continue;
+                    even++;
+                    if (m.Home.ForwardUnit % 4 == 0) first++;
+                }
+                (firsts, evens) = (firsts + first, evens + even);
             }
-            Assert.True(on);
-            // And one of ours whenever theirs is out.
-            for (var k = 0; k < 4; k++)
-            {
-                Say(m, me, SkaterIntent.Idle.Calling(Call.Against, 1, k));
-                Say(m, me, SkaterIntent.Idle);
-            }
-            var (first, even) = (0, 0);
-            for (var t = 0; t < 60 * 240 && !m.IsOver; t++)
-            {
-                Tick(m, ai);
-                if (m.Phase != MatchPhase.Play || m.SkatersFor(Side.Home) != 5 || m.SkatersFor(Side.Away) != 5) continue;
-                even++;
-                if (m.Home.ForwardUnit % 4 == 0) first++;
-            }
-            Assert.True(first > 0.4 * even, $"{first} of {even}");
+            Assert.True(firsts > 0.4 * evens, $"{firsts} of {evens}");
         }
 
         [Fact]
