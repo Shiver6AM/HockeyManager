@@ -1303,7 +1303,7 @@
 .gm .chart-note { position: absolute; opacity: 0; padding: 4px 12px; border-radius: 5px; background-color: #EDEFF2; color: #121417; font-size: 21px; white-space: nowrap; }
 .gm .chart-note.there { opacity: 1; }
 /* Somebody is waiting for an answer there */
-.gm .rail-item.calls { color: #F0DC64; }
+.gm .rail-item.asking { color: #F0DC64; }
 
 /* A game on the home page: each team's badge, letters and goals */
 .gm .team-game { flex-direction: row; align-items: center; }
