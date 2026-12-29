@@ -54,6 +54,7 @@ namespace HockeyGM.Match.Tests
                 Assert.True(m.Tick < MatchRunner.MaxTicks);
                 var input = new TickInput();
                 people.Produce(m, input);
+                var full = m.Phase == MatchPhase.Play && m.SkatersFor(Side.Home) == 5 && m.SkatersFor(Side.Away) == 5;
                 var men = Enumerable.Range(0, people.People.Count).Select(i => people.People[i].Controlled).ToArray();
                 Assert.Equal(men.Count(c => c >= 0), men.Where(c => c >= 0).Distinct().Count());
                 for (var i = 0; i < men.Length; i++)
@@ -63,12 +64,12 @@ namespace HockeyGM.Match.Tests
                     Assert.Equal(i < home ? Side.Home : Side.Away, p.Side);
                     Assert.True(!p.IsGoalie || m.Puck.Carrier == p.Index); // his goalie only while he has the puck
                     if (keep) Assert.Equal(Slots[i < home ? i : i - home], m.Team(p.Side).SlotOf(p).ToString());
-                    if (m.Phase == MatchPhase.Play) had[i]++;
+                    if (full) had[i]++;
                 }
-                if (m.Phase == MatchPhase.Play) play++;
+                if (full) play++;
                 m.Step(input);
             }
-            // Everyone has somebody to play nearly all the time (less at five a side: penalties, three on three and changes, which take up to half of a game this short).
+            // Everyone has somebody to play nearly all the time at full strength (less at five a side: changes). Penalties can take half of a game this short.
             foreach (var h in had) Assert.True(h > play * 0.45, $"{h} of {play} ticks");
         }
 

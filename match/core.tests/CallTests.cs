@@ -133,16 +133,18 @@ namespace HockeyGM.Match.Tests
         [Fact]
         public void TheLineHeCallsIsTheLineThatGoes()
         {
-            var (firsts, evens) = (0, 0);
+            var (firsts, evens, late) = (0, 0, 0);
             for (var k0 = 0; k0 < 8; k0++)
             {
                 var (m, ai, me) = Whistled((uint)k0, "never-off-duty");
                 var line = (m.Home.ForwardUnit + 2) % m.Home.ForwardLines.Length;
                 Say(m, me, SkaterIntent.Idle.Calling(Call.Forwards, line));
                 var on = false;
-                for (var t = 0; t < 60 * 40 && !on; t++)
+                // (After an icing, or stuck in their own end, they wait for a chance to change.)
+                for (var t = 0; t < 60 * 240 && !on; t++)
                 {
                     Tick(m, ai);
+                    if (t == 60 * 40) late++;
                     on = m.Home.ForwardLines[line].All(i => m.Players[i].OnIce);
                 }
                 if (!on && m.SkatersFor(Side.Home) != m.SkatersFor(Side.Away)) continue; // (a penalty: his line waits for it to be over)
@@ -163,6 +165,7 @@ namespace HockeyGM.Match.Tests
                 }
                 (firsts, evens) = (firsts + first, evens + even);
             }
+            Assert.True(late <= 2, $"{late} of 8 had to wait");
             Assert.True(firsts > 0.4 * evens, $"{firsts} of {evens}");
         }
 

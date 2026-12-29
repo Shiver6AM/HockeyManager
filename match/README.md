@@ -1369,3 +1369,18 @@ The trial with made-up lag, a scripted person on each side:
   to get out, a second man digs the puck out, and after 3.5 s it's whistled. *Win the Wall* lets him kick it free.
 - **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
 - `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.
+
+### Taking what's there (core 0.49.0)
+
+From the owner watching the computer play itself: men on a breakaway pulled up and passed it back, nobody looked up the ice, passes went straight into sticks, and a side
+that had lost the puck kept skating the wrong way.
+
+- **In the clear** (`Decisions.InTheClear`: nobody but the goalie nearer the net) he goes at it all out, and only passes to a man going in with him.
+- **The blue line** (`TeamAI.WaitForThem`): the carrier only eases off for a teammate who is really over it and won't be out in time. A man still onside is no reason to stop.
+- **Ice in front of him** (`Decisions.RoomAhead`, `TeamBrain.OpenIce`): he picks the open way up, and skates all out from the first stride. A defenceman at the point with room steps in.
+- **Passes**: a man standing in the lane counts (`InTheWay`; he was barely read before), going up the ice is worth something and going back costs, a man alone in the slot on a
+  power play is what they're looking for, and a missed long pass isn't priced like a certain icing any more. Covered with nothing on, he skates on rather than throwing it away.
+- **A pass back to the line** is met from behind (`ReceiveByLine`), so fewer slip out and put everybody offside.
+- **Lost it** (`TeamAI.JustLostIt`): for a second and a half nobody goes up the ice for anything but the puck: they stop hard and come back.
+- **Loose in their zone**, the first man goes flat out, whoever else is near.
+- `match-harness chances` measures all of it (`--causes` breaks it down); `core.tests/ChancesTests.cs`.

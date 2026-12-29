@@ -256,6 +256,7 @@ switch (args[0])
         var n = int.Parse(Opt(args, "--games") ?? "48");
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
+        Chances.Causes = args.Contains("--causes");
         var rs = new Chances[n];
         System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 3) }, k => rs[k] = Chances.Play(setups[k % setups.Count], (uint)k));
         Chances.Print(rs);
