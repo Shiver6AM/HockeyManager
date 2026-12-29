@@ -17,7 +17,7 @@ namespace HockeyGM.Game
         /// <summary>When his weight is furthest over the left skate.</summary>
         private const float Riding = 0.27f;
         /// <summary>How long after his hips his shoulders turn, and his arms after those.</summary>
-        private const float ShouldersLate = 0.02f, ArmsLate = 0.02f;
+        private const float ShouldersLate = 0.05f, ArmsLate = 0.08f;
 
         /// <summary>One leg's way round, as waves: the slow ones whole, the quicker ones less.</summary>
         private sealed class Cycle
@@ -100,6 +100,18 @@ namespace HockeyGM.Game
 
         /// <summary>An arm: furthest forward as the leg on its own side is furthest back, behind him as that leg comes through.</summary>
         private float Swing(float side) => Wave(Pushed + ArmsLate + (side < 0 ? 0 : 0.5f));
+
+        // ---- never quite still ----
+
+        /// <summary>Seconds he has been about, how much of him has nothing to do just now (0 to 1), and how far forward his trunk is on its own account.</summary>
+        private float _life, _rest, _trunk;
+
+        /// <summary>-1 to 1, slowly, about this many seconds to and fro: two waves that never come round together again, and no two men's alike.</summary>
+        private float Drift(float every, float from) =>
+            0.6f * Mathf.Sin(2 * Mathf.PI * _life / every + from + _from1) + 0.4f * Mathf.Sin(2 * Mathf.PI * _life / (0.618f * every) + 2.1f * from + _from2);
+
+        /// <summary>His chest as he breathes, -1 to 1.</summary>
+        private float Breath => Mathf.Sin(2 * Mathf.PI * _life / 3.1f + _from2);
 
         // ---- his own way of skating ----
 

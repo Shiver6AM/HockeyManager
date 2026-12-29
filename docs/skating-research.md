@@ -1,6 +1,6 @@
 # How players skate, and what ours get wrong
 
-Research from 2026-12-28, for the next pass over skating. Nothing in the game has been changed yet. Where this disagrees with
+Research from 2026-12-28. The game was changed to go by it in 0.48.0 (`SkaterMotion.Body`, `SkaterStride.cs`); "ours" below is from before that, at 0.46.3. Where this disagrees with
 "How the body goes with a stride" in [hockey-motion-notes.md](hockey-motion-notes.md), go by this.
 
 **In short:** the legs are roughly right and the body above them is close to frozen. A real skater's trunk is part of the stride: it

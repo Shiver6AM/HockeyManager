@@ -1369,3 +1369,10 @@ The trial with made-up lag, a scripted person on each side:
   to get out, a second man digs the puck out, and after 3.5 s it's whistled. *Win the Wall* lets him kick it free.
 - **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
 - `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.
+
+### Nobody stands like a statue (core 0.48.0)
+
+- **Standing and coasting** he shifts his weight, breathes and looks round, on slow waves that never line up (`SkaterMotion.Drift`). In the stride his trunk goes down into a push and up out of it.
+- **Passes, pokes, lifts and blocks** go through one curve for the whole body (`Swing` in `SkaterMotion.Playing`): hips, then chest, then arms, fastest at the puck.
+- **Shots and passes off to the side** turn him toward where the puck is going (`SkaterFigure.Square`, from `ViewPlayer.Aim`), as far as the puck beside him allows. Drawing only: nothing in the game's results changes.
+- `AliveTests` asks for a least amount of movement. What was measured is in `docs/motion-review.md`.

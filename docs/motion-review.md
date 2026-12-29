@@ -111,6 +111,29 @@ starts with the shoulder leaning to the puck ([notes](hockey-motion-notes.md)), 
 
 Fights, the walk-out and warm-up, celebrations, the bench, linesmen and pro-career scenes were counted but not measured in this pass. They're watched far less often than the motions above.
 
+## Done in 0.48.0
+
+All eight of the list below, measured the same way (a glide at 5 m/s unless it says otherwise). The tables above are from before it.
+
+| | Before | Now |
+|---|---|---|
+| Standing, gliding: chest turns, bends, tips | 0, 0, 0 | 8, 4, 6, over eight seconds, never repeating |
+| Cruising, all out: chest turns | 20 to 29 | 20, 29, with 13 and 37 of tip |
+| Forehand pass: hips turn, weight forward | 0, 6 cm | 32, 9 cm |
+| Saucer: hips turn, weight forward | 0, 5 cm | 28, 11 cm |
+| Backhand pass: hips turn | 34 | 59 |
+| Poke check: hips forward | stayed put | 11 cm, hips turning 20 |
+| Stick lift: chest turns | 11 | 26 |
+| Shot block, once he's down | still for nearly half of it | settles and braces the whole way |
+| Slap shot, held | front skate already out | feet 42 cm apart, 76 at the puck |
+| Shooting 45 off to his open side | chest on straight ahead | comes round about 40 |
+| Goalie's chest on a glove or blocker save | 10 or less | 12 to 18, toward the puck |
+
+A shooter turns only as far as the puck lets him: past it, the puck would end up behind him. So a shot straight across his body is still a stretch. The rest of that is the
+*thinking* half: turning to the net before he shoots.
+
+`AliveTests` asks for a least amount of movement in each of these, where the older tests only ask for a most.
+
 ## What to do, in order
 
 1. **Coasting and standing.** Shifting weight, breathing, looking round. It's on screen more than anything else.
