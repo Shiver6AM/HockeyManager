@@ -1049,15 +1049,15 @@ Everything the players wear and carry was remodelled in `art/build_models.py` fr
 
 ## Sound, replays and the building (stage 14)
 
-- **Recordings** (`Resources/Sounds`, 4.7 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
-  crowd, cut by `art/build_sounds.py` from recordings given to the public domain (CC0) on freesound.org. `Credits.txt` beside them lists every
-  one. A knock starts within 4 ms of being played. The originals aren't in the repo.
+- **Recordings** (`Resources/Sounds`, 5.2 MB): sticks, pucks, boards, glass, posts, hits, skates, the whistle, the horn and the
+  crowd, cut by `art/build_sounds.py` from recordings on freesound.org. Most were given to the public domain (CC0); eight are CC BY 4.0, which
+  asks that who made them is named wherever the game goes. `Credits.txt` beside them lists every one. A knock starts within 4 ms of being played. The originals aren't in the repo.
 - **What's made from those cuts** (the script's second step, `made`; it needs no recordings): pads, glove, blocks, the net, stick on stick, stick
   lifts and the buzzer, in several takes, light and heavy ("Pad Soft 1", "Pad Hard 1"). `core/Sound/Takes.cs` picks one that suits the force and
   wasn't just heard.
-- **The crowd never goes round.** Its beds are 29 to 59 seconds long, made of overlapping scraps of the crowd recordings (`art/sounds`), half of
+- **The crowd never goes round.** Its beds are 29 to 59 seconds long, made of overlapping scraps of the crowd recordings (`art/sounds`, most of them real games), half of
   them backwards, with any voice that stood out held down. `core/Sound/CrowdMix.cs` keeps two up, one to each side, and trades them at random, each
-  time from a new place. Over five minutes the old loop matched itself completely (1.00) every 10.5 seconds; now no lag from 2 to 150 seconds gets above 0.08.
+  time from a new place. Over five minutes the old loop matched itself completely (1.00) every 10.5 seconds; now no lag from 2 to 150 seconds gets above 0.06.
 - **The rest is made from nothing** (`core/Sound/Synth.cs`, `SoundBank.cs`): the tunes and the menu's click. It can make all of them,
   and stands in for a recording that's missing. `npm run match -- sounds <folder>` writes them as .wav files.
 - **`Ceiling`** sits with the ears and keeps a goal's horn, roar and crowd from crackling.

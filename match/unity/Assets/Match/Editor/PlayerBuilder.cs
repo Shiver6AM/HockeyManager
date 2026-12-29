@@ -86,9 +86,9 @@ namespace HockeyGM.Game.Editor
         private static void Licences(string beside)
         {
             var to = Directory.CreateDirectory(Path.Combine(beside, "Licences")).FullName;
-            foreach (var (from, pattern) in new[] { ("../art/scan", "LICENSE*"), ("../art/fonts", "LICENSE*"), ("Assets/Match/Resources/UI", "*LICENSE.txt") })
+            foreach (var (from, pattern) in new[] { ("../art/scan", "LICENSE*"), ("../art/fonts", "LICENSE*"), ("Assets/Match/Resources/UI", "*LICENSE.txt"), ("Assets/Match/Resources/Sounds", "Credits.txt") })
                 foreach (var f in Directory.GetFiles(from, pattern))
-                    File.Copy(f, Path.Combine(to, Path.GetFileNameWithoutExtension(f) + (from.EndsWith("fonts") ? "-fonts" : "") + ".txt"), true);
+                    File.Copy(f, Path.Combine(to, Path.GetFileNameWithoutExtension(f) + (from.EndsWith("fonts") ? "-fonts" : from.EndsWith("Sounds") ? "-sounds" : "") + ".txt"), true);
         }
 
         /// <summary>A build that also says how long the graphics card takes over a frame (for -smoke dir -levels). Not one to play or hand out.</summary>
