@@ -59,6 +59,20 @@ describe("phase 59: a friends' league in the app has what the website has", () =
     expect(web.box!.final).toBe(true);
   }, 60_000);
 
+  it("tells the app who's who and when the league moves on", async () => {
+    const boss = await caller(tokens[0]);
+    const about = async () => (await app.app.inject({ method: 'POST', url: `/api/leagues/${id}/mirror`, headers: { authorization: `Bearer ${tokens[0]}` }, payload: { have: [] } })).json().about;
+    const before = await about();
+    expect(before.clock).toBeNull();
+    expect(before.members.map((m: { name: string; boss: boolean; helps: boolean }) => [m.name, m.boss, m.helps])).toEqual([['boss59', true, false], ['pal59', false, false]]);
+    await boss.leagues.setCoCommissioner({ leagueId: id, userId: before.members[1].id, value: true });
+    await boss.leagues.updateAdvance({ leagueId: id, advance: { mode: 'scheduled', cron: '0 20 * * 0', timezone: 'Etc/GMT+3', daysPerTick: 7, advanceEarlyWhenAllReady: true } });
+    const after = await about();
+    expect(after.members[1].helps).toBe(true);
+    expect(after.clock).toMatchObject({ cron: '0 20 * * 0', daysPerTick: 7 });
+    await boss.leagues.updateAdvance({ leagueId: id, advance: { mode: 'commissioner' } });
+  });
+
   it('shows trades that wait for his word to the commissioner alone', async () => {
     const L = await readLeague(db, id);
     const [a, b, c] = Object.keys(L.teams);

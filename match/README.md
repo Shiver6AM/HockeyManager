@@ -1382,6 +1382,9 @@ Compared page by page with the website, the game now has these too:
   runs it, and the others join from the home page or the schedule. The website tells the app who did what, only as far as it has been shown (`simcast.state` with `app`).
 - **The commissioner.** Trades that wait for approval are at the top of Trades, to approve or veto; whether they wait, whether games between managers can be
   played, and how long the league waits for one are in the league's settings. So is how the league has moved on lately.
+- **Who's in it.** There too the commissioner lets somebody else sim, takes a manager's team from him, makes a new code to join with, and sets when the league
+  moves on by itself (`LeagueClock`: the website's usual times; others are set on the website). Making a code for a forgotten password stays on the website.
+- **Filter** on a team's page narrows its roster as in a trade (`PlayerFilters`). Goal difference by game and points by season are columns (`ChartLine.Bars`).
 - **Notices.** A chime (`Sfx.Chime`) for a new offer or notice and when it's your pick, the Trades tab lit while an offer waits, and a sign of what each
   notice is about (`NoticeSign`). What a sim did, or that it was stopped early, is said when it ends.
 - **Numbers.** Charts say what's under the mouse; games on the home page have crests and dim the loser; a bar shows how much of the cap a team has spent.

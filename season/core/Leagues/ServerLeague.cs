@@ -320,7 +320,9 @@ namespace HockeyGM.Season
             {
                 Commissioner = B(a, "commissioner"), InviteCode = S(a, "inviteCode") ?? "", Ready = B(a, "ready"), Early = B(a, "early"), NextAdvance = a["nextAdvanceAt"] as double?,
             };
-            foreach (var m in All(a, "members")) f.Members.Add(new Friend { Name = S(m, "name") ?? "", TeamId = S(m, "teamId"), Ready = B(m, "ready"), Me = B(m, "me") });
+            foreach (var m in All(a, "members")) f.Members.Add(new Friend { Name = S(m, "name") ?? "", TeamId = S(m, "teamId"), Ready = B(m, "ready"), Me = B(m, "me"), Id = S(m, "id") ?? "", Boss = B(m, "boss"), Helps = B(m, "helps") });
+            if (a.TryGetValue("clock", out var k) && k is Dictionary<string, object?> at)
+                f.Clock = new LeagueClock { Cron = S(at, "cron") ?? "", Zone = S(at, "timezone") ?? "", Days = N(at, "daysPerTick"), Early = B(at, "advanceEarlyWhenAllReady") };
             foreach (var g in All(a, "playing")) f.Playing.Add(new HeldGame { Id = N(g, "gameId"), By = S(g, "by") ?? "", Mine = B(g, "mine") });
             if (a.TryGetValue("simcast", out var x) && x is Dictionary<string, object?> live && B(live, "live"))
                 f.Live = new LiveGame { Id = N(live, "gameId"), Host = S(live, "host") ?? "", Of = $"{City(live, "away")} at {City(live, "home")}" };

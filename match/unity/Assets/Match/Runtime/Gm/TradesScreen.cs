@@ -172,6 +172,31 @@ namespace HockeyGM.Game.Gm
             if (total) line.Text($"(value {Words.N(xs.Sum(x => x.Value))})", "deal-soft");
         }
 
+        /// <summary>Trades between others that wait for the commissioner, each with his answers in the row.</summary>
+        internal static void Approvals(LeagueView frame, VisualElement sheet, List<DealRow> waiting)
+        {
+            if (frame.Overview!.Friends is not { Commissioner: true } || waiting.Count == 0) return;
+            sheet.Text($"For you to approve, as the commissioner ({waiting.Count})", "side-title in");
+            foreach (var t in waiting)
+            {
+                var line = sheet.Box("offer-row waiting").Box("offer-line");
+                var who = line.Box("offer-who");
+                who.Logo(t.From, "crest-row");
+                who.Logo(t.To, "crest-row");
+                who.Text($"{t.From.City} and {t.To.City}", "strong");
+                Things(line.Box("offer-half"), $"{t.From.City} get", t.Get);
+                Things(line.Box("offer-half"), $"{t.To.City} get", t.Give);
+                var acts = line.Box("offer-acts");
+                acts.Acts(new[]
+                {
+                    Act("Approve", () => frame.Do(frame.League.ReviewDeal(t.Id, true), () => frame.Say($"{t.From.City} and {t.To.City} have their trade.")), main: true),
+                    Act("Veto", () => frame.Sure("Veto this trade?", $"{t.From.City} and {t.To.City} agreed on it. Neither gets anything, and both are told.", "Veto it", () => frame.Do(frame.League.ReviewDeal(t.Id, false))), harsh: true),
+                });
+                var i = 0;
+                foreach (var b in acts.Children()) b.name = $"review {t.Id} {i++}";
+            }
+        }
+
         /// <summary>Those for the player to answer and his own that are waiting, each with its answers in the row.</summary>
         private void Offers(VisualElement sheet)
         {
@@ -194,28 +219,7 @@ namespace HockeyGM.Game.Gm
                 if (t.Pitch != "") b.Text($"“{t.Pitch}”", "deal-soft offer-pitch");
             }
             var p = Data.Page;
-            if (Frame.Overview!.Friends is { Commissioner: true } && p.ToApprove.Count > 0)
-            {
-                sheet.Text($"For you to approve, as the commissioner ({p.ToApprove.Count})", "side-title in");
-                foreach (var t in p.ToApprove)
-                {
-                    var line = sheet.Box("offer-row waiting").Box("offer-line");
-                    var who = line.Box("offer-who");
-                    who.Logo(t.From, "crest-row");
-                    who.Logo(t.To, "crest-row");
-                    who.Text($"{t.From.City} and {t.To.City}", "strong");
-                    Things(line.Box("offer-half"), $"{t.From.City} get", t.Get);
-                    Things(line.Box("offer-half"), $"{t.To.City} get", t.Give);
-                    var acts = line.Box("offer-acts");
-                    acts.Acts(new[]
-                    {
-                        Act("Approve", () => Frame.Do(Frame.League.ReviewDeal(t.Id, true), () => Frame.Say($"{t.From.City} and {t.To.City} have their trade.")), main: true),
-                        Act("Veto", () => Frame.Sure("Veto this trade?", $"{t.From.City} and {t.To.City} agreed on it. Neither gets anything, and both are told.", "Veto it", () => Frame.Do(Frame.League.ReviewDeal(t.Id, false))), harsh: true),
-                    });
-                    var i = 0;
-                    foreach (var b in acts.Children()) b.name = $"review {t.Id} {i++}";
-                }
-            }
+            Approvals(Frame, sheet, p.ToApprove);
             if (p.Offers.Count > 0) sheet.Text($"Offers for you ({p.Offers.Count})", "side-title in");
             foreach (var t in p.Offers) Offer(t, false);
             if (p.Sent.Count > 0) sheet.Text($"Your open proposals ({p.Sent.Count})", "side-title in");

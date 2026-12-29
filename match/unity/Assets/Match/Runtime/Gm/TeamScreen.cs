@@ -117,12 +117,17 @@ namespace HockeyGM.Game.Gm
             var sheet = page.Box("roster");
             var bar = sheet.Views(Views, Array.IndexOf(Views, View), Show);
             if (View is Men or Year) bar.Press($"Stats: {Numbers(_numbers)}", ChooseNumbers, "solid").name = "which stats";
+            if (View is Men or Year or Rated) bar.Press(_filtering ? "Everyone" : "Filter", () =>
+            {
+                (_filtering, _filters) = (!_filtering, new PlayerFilters());
+                Frame.Redraw();
+            }, "solid").name = "filter";
             if (View == Deals) bar.Press(_ending ? "Show everyone" : "Running out only", () =>
             {
                 _ending = !_ending;
                 Frame.Redraw();
             }, "solid").name = "running out";
-            if (View is Men or Year or Rated && Team.Mine) bar.Press($"Roster moves ({Team.Active} of {Team.ActiveMax})", () => RosterMoves.Open(Frame, Team), "solid").name = "roster moves";
+            if (View is Men or Year or Rated && Team.Mine) bar.Press("Roster moves", () => RosterMoves.Open(Frame, Team), "solid").name = "roster moves";
             var men = Team.Players.OrderByDescending(p => p.Overall).ToList();
             if (Frame.DesignTeam is { } design && (Team.Mine || Frame.Overview!.Friends == null) && men.Find(p => p.Pos != "G") is { } skater && men.Find(p => p.Pos == "G") is { } goalie)
                 bar.Press("Design", () => design(Team.Team, skater, goalie), "solid").name = "uniforms";
@@ -186,16 +191,21 @@ namespace HockeyGM.Game.Gm
             return men != null && men.TryGetValue(p.Id, out var did) ? did : (null, null);
         }
 
+        /// <summary>Only some of them, by the same things as in a trade: from one page to the next, until everyone is asked for.</summary>
+        private bool _filtering;
+        private PlayerFilters _filters = new PlayerFilters();
+
         private void Players(VisualElement sheet)
         {
             Sum(sheet);
+            if (_filtering) sheet.Add(_filters.Draw(Frame, Team.Players.Select(Asset), Frame.Redraw, null, null));
             var tables = new List<DataTable<PlayerInfo>>();
             var groups = new (string Title, Func<PlayerInfo, bool> Who, bool Goalies, bool Farm)[]
                 {
                     ("Forwards", p => !p.Goalie && p.Pos != "D" && !p.Farm, false, false), ("Defense", p => p.Pos == "D" && !p.Farm, false, false), ("Goalies", p => p.Goalie && !p.Farm, true, false),
                     ("Farm, skaters", p => !p.Goalie && p.Farm, false, true), ("Farm, goalies", p => p.Goalie && p.Farm, true, true),
                 }
-                .Select(g => (g.Title, g.Goalies, g.Farm, Rows: Team.Players.Where(g.Who).OrderByDescending(p => p.Overall).ThenBy(p => p.LastName, StringComparer.Ordinal).ToList())).Where(g => g.Rows.Count > 0).ToList();
+                .Select(g => (g.Title, g.Goalies, g.Farm, Rows: Team.Players.Where(g.Who).Where(p => !_filtering || _filters.Has(Asset(p))).OrderByDescending(p => p.Overall).ThenBy(p => p.LastName, StringComparer.Ordinal).ToList())).Where(g => g.Rows.Count > 0).ToList();
             void Open(PlayerInfo p) => Frame.OpenPlayer(p.Id, tables.SelectMany(t => t.Shown).Select(x => x.Id).ToList());
             var view = Array.IndexOf(Ours, View);
             foreach (var (title, goalies, farm, rows) in groups)
@@ -209,13 +219,15 @@ namespace HockeyGM.Game.Gm
             DataTable<PlayerInfo>.Joined(tables);
             if (tables.Count == 0)
             {
-                sheet.Text("Nobody here.", "dim");
+                sheet.Text(_filtering && Team.Players.Count > 0 ? "Nobody like that here." : "Nobody here.", "dim");
                 return;
             }
             tables[0].Lead();
             _sort = tables[0].SortNext;
             sheet.Text($"Men on the farm are shown with this season's games for {Team.Affiliate}, and count against the cap only above $1.15M.", "dim");
         }
+
+        private static AssetRow Asset(PlayerInfo p) => new AssetRow { Id = p.Id, Player = p };
 
         /// <summary>What can be done about a man, in his row.</summary>
         private IEnumerable<RowAct> Does(PlayerInfo p)
@@ -553,7 +565,7 @@ namespace HockeyGM.Game.Gm
                 new ChartLine { Name = "Average", At = Flat(t.LeaguePenaltyKill), Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = $"{us} {F(t.PenaltyKill[n - 1], "0")}%", At = t.PenaltyKill, Colour = White });
             var far = Math.Max(4, Math.Ceiling(t.Margin.Max(x => Math.Abs(x ?? 0)) / 2) * 2);
             Chart("Goal difference, game by game", $"{Words.Signed(Team.Record.Gf - Team.Record.Ga)} over the season.", -far, far, far / 2, Words.Signed,
-                new ChartLine { Name = "Even", At = Flat(0), Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = $"Last {Words.Signed(t.Margin[n - 1] ?? 0)}", At = t.Margin, Colour = White, Thick = 2 });
+                new ChartLine { Name = "Even", At = Flat(0), Colour = Grey, Dashed = true, Thick = 2 }, new ChartLine { Name = $"Last {Words.Signed(t.Margin[n - 1] ?? 0)}", At = t.Margin, Colour = White, Bars = true });
         }
 
         // ------------------------------------------------------------------ its games, and its lines

@@ -208,6 +208,14 @@ namespace HockeyGM.Season
         Task ClaimTeam(string teamId);
         /// <summary>Hand the team back to the AI.</summary>
         Task ReleaseTeam();
+        /// <summary>For the commissioner of a friends' league: let somebody else move it on too, or no longer.</summary>
+        Task SetHelper(string member, bool on);
+        /// <summary>His too: take a manager's team from him, which the AI then runs. He stays in the league, and can pick another.</summary>
+        Task TakeTeam(string member);
+        /// <summary>His too: a new code to join with. The old one stops working.</summary>
+        Task NewInvite();
+        /// <summary>His too: when the league moves on by itself. Null for by hand.</summary>
+        Task SetClock(LeagueClock? clock);
 
         Task<List<SliderSetting>> SimSettings();
         Task UpdateSimSettings(IReadOnlyDictionary<string, double> values);

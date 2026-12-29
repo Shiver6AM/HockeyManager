@@ -202,6 +202,60 @@ namespace HockeyGM.Game.Tests
             lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
         }
 
+        /// <summary>Whoever made a friends' league looks after who's in it, when it moves on, and what's traded.</summary>
+        [UnityTest]
+        public IEnumerator TheCommissionerLooksAfterAFriendsLeague()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            league.Teams["ATL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            league.Trades = new System.Collections.Generic.List<HockeyGM.Season.TradeProposal> { new HockeyGM.Season.TradeProposal { Id = "T9", Status = "awaiting-approval", FromTeam = "ATL", ToTeam = "QUE", Season = league.Season } };
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F4\"}"); _site.Data("sim.log", "[]");
+            foreach (var what in new[] { "leagues.setCoCommissioner", "leagues.releaseTeam", "leagues.regenerateInvite", "leagues.updateAdvance", "trades.review" }) _site.Data(what, "{\"ok\":true}");
+            _site.Answers["/api/leagues/F4/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league))}}},\"about\":{{\"version\":1,\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":true,\"canAdvance\":true,\"ready\":false,"
+                + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"id\":\"u2\",\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":false,\"me\":false,\"boss\":false,\"helps\":false},{\"id\":\"u1\",\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true,\"boss\":true,\"helps\":false}],"
+                + "\"playing\":[],\"next\":null,\"job\":null,\"clock\":null}}");
+
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = "ABC";
+            Press(Find("Join"));
+            yield return Until(() => _ui.Screens.Season is { Overview: not null } s && s.Page is HockeyGM.Game.Gm.HomeScreen { Has: true }, "the league");
+            _ui.Screens.Season.Tab("Settings");
+            yield return Until(() => Find("helper Sam") != null, "the settings");
+            Assert.That(Find("helper Pat"), Is.Null, "he made it");
+            IEnumerator Asks(string what, string of)
+            {
+                yield return Until(() =>
+                {
+                    lock (_site.Asked) return _site.Asked.Any(a => a.What == what);
+                }, what);
+                lock (_site.Asked) StringAssert.Contains(of, _site.Asked.Last(a => a.What == what).Body);
+                yield return Until(() => Find("helper Sam") != null || _ui.Screens.Season.Page is HockeyGM.Game.Gm.TradesScreen, "the page again");
+            }
+            Press(Find("helper Sam"));
+            yield return Asks("leagues.setCoCommissioner", "\"u2\"");
+            Press(Find("take Sam"));
+            Press(Find("yes"));
+            yield return Asks("leagues.releaseTeam", "\"u2\"");
+            Press(Find("new code"));
+            Press(Find("yes"));
+            yield return Asks("leagues.regenerateInvite", "F4");
+            Press(Find("when"));
+            Press(Find(HockeyGM.Season.LeagueClock.Usual[3].Words));
+            yield return Asks("leagues.updateAdvance", "0 20 * * 0");
+            _ui.Screens.Season.Tab("Trades");
+            yield return Until(() => Find("Approve") != null, "the trade that waits");
+            Press(Find("Approve"));
+            yield return Asks("trades.review", "\"approve\":true");
+        }
+
         /// <summary>A simcast somebody has started is joined from the home page: it goes as fast as they say, and ends when theirs does.</summary>
         [UnityTest]
         public IEnumerator AFriendsSimcastIsWatchedHere()

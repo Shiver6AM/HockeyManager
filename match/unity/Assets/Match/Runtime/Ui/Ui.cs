@@ -52,9 +52,9 @@ namespace HockeyGM.Game
         /// One choice out of a few, side by side. Only the one chosen can be stepped onto, so up and down go from setting to
         /// setting, and left and right change it there and then.
         /// </summary>
-        public static VisualElement Pick(this VisualElement parent, string label, IReadOnlyList<string> options, int now, Action<int> set)
+        public static VisualElement Pick(this VisualElement parent, string label, IReadOnlyList<string> options, int now, Action<int> set, string classes = "")
         {
-            var row = parent.Box("setting");
+            var row = parent.Box("setting" + (classes == "" ? "" : " " + classes));
             row.Text(label, "setting-label");
             var group = row.Box("segments");
             var buttons = new List<Button>();

@@ -114,6 +114,7 @@ namespace HockeyGM.Game.Gm
             var two = page.Box("team-pair");
             var live = Frame.Overview!.Friends?.Live;
             if (live == null || live.Id == g.Id) two.Press(live == null ? "Simcast" : "Join the simcast", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
+            else two.Press($"Watch {live.Host}'s simcast", () => Frame.Go(new WatchScreen(live.Id)), "solid tall quiet").name = "join tonight";
             var watch = Frame.Watches && own is { Simmed: false };
             if (watch) two.Press("Watch in 3D", () => Frame.WatchOnIce(g.Id), "solid tall quiet").name = "on the ice";
             (watch ? page : two).Press("Back to the room", Out, "solid tall quiet");

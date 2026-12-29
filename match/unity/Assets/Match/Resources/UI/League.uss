@@ -1319,3 +1319,8 @@
 .gm .notice-sign { position: absolute; left: 10px; top: 12px; width: 24px; height: 24px; color: #A2AAB5; }
 .gm .notice.unread .notice-sign { color: #F0DC64; }
 .gm .notice, .gm .notice.opens, .gm .roster > .notice, .gm .notice.opens:hover, .gm .notice.opens:focus { padding-left: 46px; }
+
+.gm .member-acts { flex-direction: row; flex-shrink: 0; margin: 2px 0 8px 0; }
+.gm .member-acts .solid { height: 34px; margin: 0 8px 0 0; padding: 0 12px; font-size: 20px; }
+.gm .man-side .setting.long { flex-direction: column; align-items: flex-start; height: auto; margin: 6px 0; }
+.gm .man-side .setting.long .setting-label { width: auto; }

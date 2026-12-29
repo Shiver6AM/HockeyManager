@@ -148,7 +148,17 @@ export async function mirror(db: Db, leagueId: string, user: { id: string }, hav
       early: meta.advance?.mode === 'scheduled' && !!meta.advance.advanceEarlyWhenAllReady,
       nextAdvanceAt: meta.next_advance_at ? new Date(meta.next_advance_at).getTime() : null,
       unread: Number(unread[0].n),
-      members: members.map((m) => ({ name: m.display_name, teamId: m.team_id, ready: m.ready, me: m.user_id === user.id })),
+      members: members.map((m) => ({
+        id: m.user_id,
+        name: m.display_name,
+        teamId: m.team_id,
+        ready: m.ready,
+        me: m.user_id === user.id,
+        boss: m.user_id === meta.commissioner_id,
+        helps: m.co_commissioner,
+      })),
+      /** How it moves on: by hand (null), or at set times. */
+      clock: meta.advance?.mode === 'scheduled' ? meta.advance : null,
       /** A game being simcast, which everybody can watch. */
       simcast: simcastSummary(leagueId),
       /** Who's playing one of the day's games in the app now. The league waits for them. */

@@ -11,7 +11,10 @@ public sealed class FriendsTests : IDisposable
     private readonly Website _site = new();
 
     public FriendsTests() => SynchronizationContext.SetSynchronizationContext(null);
-    public void Dispose() => Directory.Delete(_folder, true);
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
 
     private sealed class Website : IWebsite
     {
@@ -164,6 +167,36 @@ public sealed class FriendsTests : IDisposable
         Assert.True(w.Shared.Gone);
         await league.Close();
     }
+
+    /// <summary>Who's who, who may help, the code and the hours: the commissioner's from here too.</summary>
+    [Fact]
+    public async Task TheCommissionerLooksAfterWhosInItAndWhenItMovesOn()
+    {
+        _site.About = ",\"next\":null,\"clock\":{\"mode\":\"scheduled\",\"cron\":\"0 20 * * 0\",\"timezone\":\"America/Halifax\",\"daysPerTick\":7,\"advanceEarlyWhenAllReady\":true}";
+        var league = await Open();
+        var clock = (await league.Overview()).Friends!.Clock!;
+        Assert.Equal(("0 20 * * 0", "America/Halifax", 7, true), (clock.Cron, clock.Zone, clock.Days, clock.Early));
+        await league.SetHelper("u1", true);
+        await league.TakeTeam("u1");
+        await league.NewInvite();
+        await league.SetClock(clock);
+        await league.SetClock(null);
+        Assert.Equal(new[]
+        {
+            ("leagues.setCoCommissioner", "{\"leagueId\":\"L1\",\"userId\":\"u1\",\"value\":true}"), ("leagues.releaseTeam", "{\"leagueId\":\"L1\",\"userId\":\"u1\"}"), ("leagues.regenerateInvite", "{\"leagueId\":\"L1\"}"),
+            ("leagues.updateAdvance", "{\"leagueId\":\"L1\",\"advance\":{\"mode\":\"scheduled\",\"cron\":\"0 20 * * 0\",\"timezone\":\"America/Halifax\",\"daysPerTick\":7,\"advanceEarlyWhenAllReady\":true}}"),
+            ("leagues.updateAdvance", "{\"leagueId\":\"L1\",\"advance\":{\"mode\":\"commissioner\"}}"),
+        }, _site.Asked);
+        await league.Close();
+    }
+
+    [Theory]
+    [InlineData("Atlantic Standard Time", -4, "America/Halifax")]
+    [InlineData("Europe/Oslo", 1, "Europe/Oslo")]
+    [InlineData("Somewhere Standard Time", 5, "Etc/GMT-5")]
+    [InlineData("Elsewhere Standard Time", -3, "Etc/GMT+3")]
+    public void AWindowsTimeZoneIsNamedAsTheWebsiteDoes(string windows, int hours, string site) =>
+        Assert.Equal(site, LeagueClock.ZoneOf(TimeZoneInfo.CreateCustomTimeZone(windows, TimeSpan.FromHours(hours), windows, windows)));
 
     [Fact]
     public async Task TheCommissionerDecidesOnTradesAndHowItsPlayed()

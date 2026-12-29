@@ -274,6 +274,27 @@ namespace HockeyGM.Season
 
         public Task ClaimTeam(string teamId) => Do("leagues.claimTeam", i => i.Add("teamId", teamId));
         public Task ReleaseTeam() => Do("leagues.releaseTeam");
+        public Task SetHelper(string member, bool on) => Do("leagues.setCoCommissioner", i => i.Add("userId", member).Add("value", on));
+        public Task TakeTeam(string member) => Do("leagues.releaseTeam", i => i.Add("userId", member));
+        public Task NewInvite() => Do("leagues.regenerateInvite");
+        public Task SetClock(LeagueClock? clock) => Do("leagues.updateAdvance", i => i.Add("advance", w =>
+        {
+            w.BeginObject();
+            w.Key("mode");
+            w.Value(clock == null ? "commissioner" : "scheduled");
+            if (clock != null)
+            {
+                w.Key("cron");
+                w.Value(clock.Cron);
+                w.Key("timezone");
+                w.Value(clock.Zone);
+                w.Key("daysPerTick");
+                w.Value(clock.Days);
+                w.Key("advanceEarlyWhenAllReady");
+                w.Value(clock.Early);
+            }
+            w.EndObject();
+        }));
         public Task SetReady(bool ready) => Do("sim.setReady", i => i.Add("ready", ready));
         public Task SetDeadline(double? day) => Do("leagues.setDeadline", i => i.Add("day", w =>
         {

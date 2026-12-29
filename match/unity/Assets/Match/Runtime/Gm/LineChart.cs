@@ -15,6 +15,8 @@ namespace HockeyGM.Game.Gm
         public IReadOnlyList<double?> At = Array.Empty<double?>();
         public Color Colour = Color.white;
         public bool Dashed;
+        /// <summary>A column for each, up or down from nought, rather than a line.</summary>
+        public bool Bars;
         public float Thick = 4;
     }
 
@@ -22,12 +24,12 @@ namespace HockeyGM.Game.Gm
     internal sealed class LineChart : VisualElement
     {
         private const float Side = 62, End = 150, Foot = 34, Top = 12;
-        private static readonly Color Grid = new Color32(0x2C, 0x32, 0x39, 255);
+        private static readonly Color Grid = new Color32(0x2C, 0x32, 0x39, 255), Down = new Color32(0xF5, 0x90, 0x78, 255);
 
         private readonly IReadOnlyList<ChartLine> _lines;
         private readonly double _lo, _hi, _step;
         private readonly int _count;
-        private readonly bool _down;
+        private readonly bool _down, _bars;
         private readonly List<(Label Label, double Value)> _scale = new List<(Label, double)>();
         private readonly List<(Label Label, ChartLine Line, double Value)> _ends = new List<(Label, ChartLine, double)>();
         private readonly Label _first, _last, _said;
@@ -41,7 +43,7 @@ namespace HockeyGM.Game.Gm
         {
             (_lines, _lo, _hi, _step, _down) = (lines, lo, hi, step, down);
             _count = Math.Max(2, lines.Count == 0 ? 0 : lines.Max(l => l.At.Count));
-            _words = words;
+            (_words, _bars) = (words, lines.Any(l => l.Bars));
             AddToClassList("chart");
             for (var v = lo; v <= hi + step * 0.01; v += step) _scale.Add((this.Text(words(v), "chart-scale"), v));
             foreach (var l in lines)
@@ -70,11 +72,11 @@ namespace HockeyGM.Game.Gm
         private void Point(Vector2? at)
         {
             var r = Inside;
-            var on = at is { } m && m.x > r.xMin - 12 && m.x < r.xMax + 12 && m.y > r.yMin - 6 && m.y < r.yMax + 6 ? Mathf.Clamp(Mathf.RoundToInt((m.x - r.xMin) / r.width * (_count - 1)), 0, _count - 1) : -1;
+            var on = at is { } m && m.x > r.xMin - 12 && m.x < r.xMax + 12 && m.y > r.yMin - 6 && m.y < r.yMax + 6 ? Mathf.Clamp(_bars ? Mathf.FloorToInt((m.x - r.xMin) / r.width * _count) : Mathf.RoundToInt((m.x - r.xMin) / r.width * (_count - 1)), 0, _count - 1) : -1;
             if (on == _on) return;
             _on = on;
             MarkDirtyRepaint();
-            var said = on < 0 ? new List<string>() : _lines.Where(l => on < l.At.Count && l.At[on] != null).Select(l => _lines.Count == 1 ? _words(l.At[on]!.Value) : $"{l.Name} {_words(l.At[on]!.Value)}").ToList();
+            var said = on < 0 ? new List<string>() : _lines.Where(l => on < l.At.Count && l.At[on] != null && (!_bars || l.Bars)).Select(l => _lines.Count == 1 || _bars ? _words(l.At[on]!.Value) : $"{l.Name} {_words(l.At[on]!.Value)}").ToList();
             _said.EnableInClassList("there", said.Count > 0);
             if (said.Count == 0) return;
             _said.text = (Steps == null ? "" : Steps(on) + ": ") + string.Join(",  ", said);
@@ -82,7 +84,8 @@ namespace HockeyGM.Game.Gm
             (_said.style.top, _said.style.left, _said.style.right) = (r.yMin, right ? StyleKeyword.Auto : X(on) + 10, right ? contentRect.width - X(on) + 10 : StyleKeyword.Auto);
         }
 
-        private float X(int i) => Inside.xMin + Inside.width * i / (_count - 1);
+        /// <summary>(Columns are as wide as their share: the first and last keep inside.)</summary>
+        private float X(int i) => _bars ? Inside.xMin + Inside.width * (i + 0.5f) / _count : Inside.xMin + Inside.width * i / (_count - 1);
 
         private void Lay()
         {
@@ -123,7 +126,24 @@ namespace HockeyGM.Game.Gm
                 p.LineTo(new Vector2(X(_on), r.yMax));
                 p.Stroke();
             }
-            foreach (var l in _lines)
+            foreach (var l in _lines.Where(l => l.Bars))
+            {
+                var wide = Mathf.Max(2, r.width / _count * 0.7f);
+                for (var i = 0; i < l.At.Count; i++)
+                    if (l.At[i] is double v && v != 0)
+                    {
+                        var (from, to) = (Y(Math.Max(_lo, Math.Min(_hi, 0))), Y(Math.Max(_lo, Math.Min(_hi, v))));
+                        p.fillColor = v < 0 ? Down : l.Colour;
+                        p.BeginPath();
+                        p.MoveTo(new Vector2(X(i) - wide / 2, from));
+                        p.LineTo(new Vector2(X(i) - wide / 2, to));
+                        p.LineTo(new Vector2(X(i) + wide / 2, to));
+                        p.LineTo(new Vector2(X(i) + wide / 2, from));
+                        p.ClosePath();
+                        p.Fill();
+                    }
+            }
+            foreach (var l in _lines.Where(l => !l.Bars))
             {
                 (p.lineWidth, p.strokeColor, p.lineJoin, p.lineCap) = (l.Thick, l.Colour, LineJoin.Round, l.Dashed ? LineCap.Butt : LineCap.Round);
                 Vector2? was = null;

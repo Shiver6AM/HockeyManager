@@ -611,6 +611,24 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Season.Page is PickTeamScreen && Season.Overview.MyTeam == null && Find("pick QUE") != null, "the teams to choose from");
         }
 
+        /// <summary>One's own roster is narrowed down as the players of a trade are.</summary>
+        [UnityTest]
+        public IEnumerator ARosterIsFiltered()
+        {
+            yield return Opened();
+            Season.Tab("My team");
+            yield return Until(() => Season.Page is TeamScreen && Find("filter") != null, "the team");
+            string Heads() => string.Join(" ", _ui.Root.Query<TextElement>().ToList().Select(l => l.text).Where(t => t != null && (t.StartsWith("Forwards (") || t.StartsWith("Defense (") || t.StartsWith("Goalies ("))));
+            var all = Heads();
+            Assert.That(all, Does.Contain("Forwards").And.Contain("Goalies"));
+            Press(Find("filter"));
+            Press(Find("filter Position"));
+            Press(_ui.Root.Query<Button>().ToList().First(b => b.text == "G" && b.parent.ClassListContains("needs")));
+            Assert.That(Heads(), Does.Contain("Goalies").And.Not.Contain("Forwards").And.Not.Contain("Defense"));
+            Press(Find("filter"));
+            Assert.That(Heads(), Is.EqualTo(all));
+        }
+
         [UnityTest]
         public IEnumerator ALeagueIsCopiedAndDeletedFromItsSettings()
         {

@@ -237,7 +237,8 @@ namespace HockeyGM.Game.Gm
         }
 
         /// <param name="block">What only those on a trade block is called, if it can be asked for.</param>
-        public FilterBar Draw(LeagueView frame, IEnumerable<AssetRow> all, Action changed, string? block, string fits)
+        /// <param name="fits">The same for those who fill a need.</param>
+        public FilterBar Draw(LeagueView frame, IEnumerable<AssetRow> all, Action changed, string? block, string? fits)
         {
             var bar = new FilterBar(frame, changed);
             bar.One("Position", FilterBar.Positions, _pos, v => _pos = v);
@@ -248,7 +249,7 @@ namespace HockeyGM.Game.Gm
             bar.Range("Overall", _overall, 40, 95);
             bar.One("Health", FilterBar.Healths, _health, v => _health = v);
             if (block != null) bar.Toggle(block, _block, v => _block = v);
-            bar.Toggle(fits, _fits, v => _fits = v);
+            if (fits != null) bar.Toggle(fits, _fits, v => _fits = v);
             bar.Clear(Reset);
             return bar;
         }
