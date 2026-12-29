@@ -45,7 +45,7 @@ namespace HockeyGM.Game.Gm
                 yield return ($"{Data.Defense}/6", "defense", false);
                 yield return ($"{Data.Goalies}/2", "goalies", false);
                 yield return (Words.N(Data.MyPicksLeft), "picks left", false);
-                yield return (Words.Money(Data.Room), "cap room", Data.Room < 0);
+                yield return (Words.Money(Data.Room), CapWords.Label(Data.Season), Data.Room < 0);
                 yield return (Words.Money(Data.Payroll), "payroll", false);
             }
         }

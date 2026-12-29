@@ -30,7 +30,8 @@ namespace HockeyGM.Game.Gm
                 body.Clear();
                 form.Under(body, new OfferTo
                 {
-                    Terms = t, Close = () => frame.Shut(), Act = f =>
+                    Terms = t, Room = t.Room?.Dollars, Season = t.Room?.Season, Says = t.Room is { } room ? f => $"{Words.Season(room.Season)} cap room after: {Words.Money(room.Dollars - f.Salary)}." : (System.Func<OfferForm, string>?)null,
+                    Close = () => frame.Shut(), Act = f =>
                     {
                         var said = frame.League.OfferExtension(p.Id, f.Salary, f.Years, f.TwoWay);
                         frame.Do(said, () =>

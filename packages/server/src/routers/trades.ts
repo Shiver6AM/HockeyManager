@@ -6,6 +6,7 @@ import {
   setTradeBlock,
   tradeBlock,
   type NeedTag,
+  capChange,
   capRoom,
   describeAsset,
   offerDaysLeft,
@@ -114,18 +115,6 @@ function tradeView(L: League, t: TradeProposal) {
     give: t.give.map((a) => assetView(L, a)),
     get: t.get.map((a) => assetView(L, a)),
   };
-}
-
-/** Salary change for a team from a deal (positive = takes on money). */
-function capDelta(L: League, incoming: TradeAsset[], outgoing: TradeAsset[]) {
-  // (Retained salary stays with the team sending him.)
-  const s = (xs: TradeAsset[]) =>
-    xs.reduce((sum, a) => {
-      if (a.kind !== 'player' || !L.players[a.id]) return sum;
-      const p = L.players[a.id];
-      return sum + (p.contract?.salary ?? 0) - (a.retain ? retainedAmount(p, a.retain) : 0);
-    }, 0);
-  return s(incoming) - s(outgoing);
 }
 
 export const tradesRouter = router({
@@ -299,8 +288,8 @@ export const tradesRouter = router({
             meter: verdict.accept ? 1 : Math.max(0, Math.min(0.95, Math.round(verdict.ratio * 20) / 20)),
           }
         : null,
-      myCapChange: capDelta(L, input.get, input.give),
-      theirCapChange: capDelta(L, input.give, input.get),
+      myCapChange: capChange(L, input.get, input.give),
+      theirCapChange: capChange(L, input.give, input.get),
       /** Retained salary each side would carry (per season, and for how many seasons). */
       retained: [...input.give.map((a) => ({ a, side: 'me' as const })), ...input.get.map((a) => ({ a, side: 'them' as const }))]
         .filter((x) => x.a.kind === 'player' && x.a.retain && L.players[x.a.id])

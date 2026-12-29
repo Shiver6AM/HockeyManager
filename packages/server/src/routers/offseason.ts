@@ -6,8 +6,9 @@ import {
   age,
   performanceLabel,
   askingContract,
+  capFor,
+  capHitIn,
   capRoom,
-  deadCapFor,
   demoteToProspects,
   FA_DAYS,
   FA_LISTEN_DAYS,
@@ -491,15 +492,9 @@ export const offseasonRouter = router({
     // RFAs with an open case are shown in their own list (offer sheets, arbitration).
     const ids = Object.keys(os.expiring).filter((id) => L.players[id]?.teamId === my && !os.rfa?.[id]);
     const closed = !['fantasy-draft', 'draft', 're-sign'].includes(os.stage);
-    const committed = team.roster
-      .filter((id) => !os.expiring[id])
-      .reduce((s, id) => s + (L.players[id].contract?.salary ?? 0), 0) + deadCapFor(L, team);
-    const kept = ids.reduce((s, id) => {
-      const p = L.players[id];
-      if (p.extension) return s + p.extension.salary;
-      if (os.qualified?.[id]) return s + qualifyingOffer(p, L).salary;
-      return s;
-    }, 0);
+    // Next season's payroll, without and with the ones being kept.
+    const withKept = payroll(L, team);
+    const kept = ids.reduce((s, id) => s + capHitIn(L, L.players[id]), 0);
     const mine = <T extends { teamId: string }>(x: T | undefined) => (x && x.teamId === my ? x : null);
     return {
       stage: os.stage,
@@ -508,9 +503,9 @@ export const offseasonRouter = router({
       resignDay: os.stage === 're-sign' ? (os.resignDay ?? RESIGN_DAYS) : null,
       resignDays: RESIGN_DAYS,
       deferred: offersAreDeferred(L),
-      salaryCap: L.settings.salaryCap,
-      committed,
-      committedWithResigns: committed + kept,
+      salaryCap: capFor(L),
+      committed: withKept - kept,
+      committedWithResigns: withKept,
       players: ids
         .map((id) => {
           const p = L.players[id];

@@ -256,6 +256,8 @@ namespace HockeyGM.Season
         public List<(double Years, double Salary)> Estimates = new List<(double, double)>();
         /// <summary>Times he'll still listen.</summary>
         public double AttemptsLeft;
+        /// <summary>For one of our own: the season a new deal starts in, and the cap room there is for him then. Null if it isn't asked.</summary>
+        public (double Season, double Dollars)? Room;
 
         /// <summary>The twin of the site's dealTerms (deal.ts).</summary>
         internal static DealTerms Of(League league, Player p, Team team, ContractOffer general, double round = 0)

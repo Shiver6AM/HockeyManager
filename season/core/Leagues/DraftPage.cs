@@ -310,7 +310,8 @@ namespace HockeyGM.Season
         public int MyPicksLeft => Picks.Skip(Current).Count(p => p.Mine);
         public List<FantasyRow> Players = new List<FantasyRow>();
         public List<PlayerInfo> Mine = new List<PlayerInfo>();
-        public double Payroll, Cap, Room;
+        /// <summary>The cap in the season the picks are for.</summary>
+        public double Payroll, Cap, Room, Season;
         public int Forwards, Defense, Goalies;
         /// <summary>The computer picks for the player.</summary>
         public bool Auto;
@@ -319,7 +320,7 @@ namespace HockeyGM.Season
         internal static FantasyPage? Of(League league, Team? mine) => league.Fantasy == null ? null : Memo.Within(() =>
         {
             var f = league.Fantasy!;
-            var page = new FantasyPage { Started = f.Started, Done = f.Done == true, Current = (int)f.Current, Rounds = FantasyDrafts.Rounds, Then = f.Then, Cap = league.Settings.SalaryCap };
+            var page = new FantasyPage { Started = f.Started, Done = f.Done == true, Current = (int)f.Current, Rounds = FantasyDrafts.Rounds, Then = f.Then, Cap = Contracts.CapFor(league), Season = Contracts.CapSeason(league) };
             foreach (var p in f.Picks)
                 page.Picks.Add(new PickRow
                 {

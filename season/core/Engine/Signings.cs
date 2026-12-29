@@ -39,26 +39,9 @@ namespace HockeyGM.Season
             return league.Offseason != null && league.Offseason.Expiring.Has(p.Id) && (stage == "draft" || stage == "re-sign");
         }
 
-        /// <summary>Would he fit under next season's cap?</summary>
-        private static bool FitsNextSeason(League league, Team team, Player p, ContractOffer offer)
-        {
-            double sum = 0;
-            foreach (var id in team.Roster)
-            {
-                if (id == p.Id) continue;
-                var x = league.Players[id];
-                if (x.Contract == null || !(x.Contract.YearsLeft > 1) && x.Extension == null) continue;
-                if (x.Extension == null) sum += Farm.CapHit(x);
-                else
-                {
-                    var next = x.Copy();
-                    next.Contract = x.Contract.Copy();
-                    next.Contract.Salary = x.Extension.Salary;
-                    sum += Farm.CapHit(next);
-                }
-            }
-            return sum + offer.Salary <= league.Settings.SalaryCap;
-        }
+        /// <summary>Would he fit under next season's cap? (A qualifying offer he has already been made comes off again.)</summary>
+        private static bool FitsNextSeason(League league, Team team, Player p, ContractOffer offer) =>
+            offer.Salary <= Contracts.CapRoom(league, team, league.Season + 1) + Contracts.CapHitIn(league, p, league.Season + 1);
 
         private const string OverCap = "That deal would put you over next season’s cap";
 
@@ -72,7 +55,7 @@ namespace HockeyGM.Season
             // An unsigned restricted free agent's qualifying offer is already on the books.
             if (restricted)
             {
-                if (offer.Salary > Contracts.CapRoom(league, team) + p.Contract!.Salary) throw Refuse("Not enough cap room for that deal");
+                if (offer.Salary > Contracts.CapRoom(league, team) + Contracts.CapHitIn(league, p)) throw Refuse("Not enough cap room for that deal");
             }
             else if (!FitsNextSeason(league, team, p, offer)) throw Refuse(OverCap);
             var ask = league.Offseason != null && league.Offseason.Expiring.TryGet(p.Id, out var asked) ? asked : Contracts.Asking(league, p);

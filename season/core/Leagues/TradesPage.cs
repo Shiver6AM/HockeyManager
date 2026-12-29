@@ -96,6 +96,10 @@ namespace HockeyGM.Season
         public string Reason = "";
         /// <summary>How close they are: 1 is a deal.</summary>
         public double Near;
+        /// <summary>The season the cap room is for: this one's, or next season's during the summer.</summary>
+        public double Season;
+        /// <summary>Yours next season, while this one is on.</summary>
+        public (double Now, double After)? NextRoom;
         /// <summary>Now, and after it.</summary>
         public (double Now, double After) Room, TheirRoom, Forwards, Defense, Healthy;
 
@@ -107,11 +111,14 @@ namespace HockeyGM.Season
                 var v = Trades.Evaluate(league, theirs.Id, give, get);
                 (check.Yes, check.Reason, check.Near) = (v.Accept, v.Reason, v.Accept ? 1 : Math.Max(0, Math.Min(0.95, Js.Round(v.Ratio * 20) / 20)));
             }
-            // What each is paid, less what's kept by the team sending him.
-            double Pay(List<TradeAsset> xs) => xs.Sum(a => a.Kind == "player" && league.Players.TryGet(a.Id!, out var p) ? (p.Contract?.Salary ?? 0) - (a.Retain is double r ? Trades.RetainedAmount(p, r) : 0) : 0);
-            var more = Pay(get) - Pay(give);
-            check.Room = (Contracts.CapRoom(league, mine), Contracts.CapRoom(league, mine) - more);
-            check.TheirRoom = (Contracts.CapRoom(league, theirs), Contracts.CapRoom(league, theirs) + more);
+            (double, double) After(Team team, List<TradeAsset> coming, List<TradeAsset> leaving, double season)
+            {
+                var room = Contracts.CapRoom(league, team, season);
+                return (room, room - Trades.CapChange(league, coming, leaving, season));
+            }
+            check.Season = Contracts.CapSeason(league);
+            (check.Room, check.TheirRoom) = (After(mine, get, give, check.Season), After(theirs, give, get, check.Season));
+            if (league.Phase != "offseason") check.NextRoom = After(mine, get, give, league.Season + 1);
             var now = mine.Roster.Where(id => league.Players.TryGet(id, out _)).Select(id => league.Players[id]).ToList();
             var leaving = new HashSet<string>(give.Where(a => a.Kind == "player").Select(a => a.Id!));
             var after = now.Where(p => !leaving.Contains(p.Id)).Concat(get.Where(a => a.Kind == "player").Select(a => league.Players[a.Id!]).Where(p => !string.IsNullOrEmpty(p.TeamId))).ToList();
@@ -161,7 +168,9 @@ namespace HockeyGM.Season
     public sealed class TradesPage
     {
         public TeamInfo Team = null!;
-        public double Room;
+        /// <summary>Room under the cap, and in which season: this one, or next season during the summer. And next season's while this one is on.</summary>
+        public double Room, Season;
+        public double? NextRoom;
         public int Shared;
         public static double SharedMost => Trades.RetentionContracts;
         public static double KeptMost => Trades.RetentionMax;
@@ -189,7 +198,7 @@ namespace HockeyGM.Season
 
         internal static TradesPage Of(League league, Team team) => Memo.Within(() =>
         {
-            var page = new TradesPage { Team = new TeamInfo(team), Room = Contracts.CapRoom(league, team), Shared = Trades.RetainedCount(league, team), Closed = Trades.WindowClosed(league), DaysToDeadline = Trades.DaysToDeadline(league) };
+            var page = new TradesPage { Team = new TeamInfo(team), Room = Contracts.CapRoom(league, team), Season = Contracts.CapSeason(league), NextRoom = league.Phase == "offseason" ? (double?)null : Contracts.CapRoom(league, team, league.Season + 1), Shared = Trades.RetainedCount(league, team), Closed = Trades.WindowClosed(league), DaysToDeadline = Trades.DaysToDeadline(league) };
             foreach (var t in ((IEnumerable<TradeProposal>?)league.Trades ?? Array.Empty<TradeProposal>()).Reverse())
             {
                 var ours = t.FromTeam == team.Id || t.ToTeam == team.Id;
@@ -332,7 +341,7 @@ namespace HockeyGM.Season
                     var c = p.Contract;
                     if (!Age.Has(HockeyGM.Season.Ratings.Age(p, season)) || !Overall.Has(HockeyGM.Season.Ratings.Overall(p)) || !Salary.Has(c?.Salary) || !Years.Has(c?.YearsLeft)) continue;
                     if (Contract switch { "unsigned" => c != null, "ELC" => c?.Kind != "ELC", "" => false, _ => c?.ExpiresAs != Contract }) continue;
-                    if (Health == "healthy" && p.Injury != null || Health == "injured" && p.Injury == null || Affordable && (c?.Salary ?? 0) > room || OnBlock && !block.Contains(id)) continue;
+                    if (Health == "healthy" && p.Injury != null || Health == "injured" && p.Injury == null || Affordable && Contracts.CapHitIn(league, p) > room || OnBlock && !block.Contains(id)) continue;
                     var fits = TradeBlocks.FitsWhich(league, Trades.PlayerAsset(id), needs);
                     if (Fits && fits.Count == 0) continue;
                     // (A rating he hasn't got rules him out: a goalie's reflexes, a goalie's shot.)

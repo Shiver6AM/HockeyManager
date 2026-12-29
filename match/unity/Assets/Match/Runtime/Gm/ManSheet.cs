@@ -263,6 +263,8 @@ namespace HockeyGM.Game.Gm
         public string Make = "Make offer";
         /// <summary>Room under the cap, which it has to fit in. Null if that's not known here.</summary>
         public double? Room;
+        /// <summary>The season that room is in.</summary>
+        public double? Season;
         /// <summary>Why nothing can be offered now.</summary>
         public string? Blocked;
         /// <summary>What else it would mean, said again with every change.</summary>
@@ -381,7 +383,7 @@ namespace HockeyGM.Game.Gm
                 if (says != null) says.text = o.Says!(this);
                 make.text = $"{o.Make}: {Words.Money(Salary)} for {Words.Some(Years, "year")}{(o.Kinds && TwoWay ? ", two-way" : "")}";
                 var over = o.Room is double room && Salary > room;
-                var no = o.Blocked ?? (over ? $"Over your cap room of {Words.Money(o.Room!.Value)}" : o.Counts && t.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
+                var no = o.Blocked ?? (over ? $"Over your {(o.Season is double s ? Words.Season(s) + " " : "")}cap room of {Words.Money(o.Room!.Value)}" : o.Counts && t.AttemptsLeft <= 0 ? "He isn't talking to you any more" : null);
                 make.SetEnabled(no == null);
                 why.text = no ?? (o.Counts ? $"{Words.Some(t.AttemptsLeft, "offer")} left" : "");
                 why.EnableInClassList("warn", no != null);

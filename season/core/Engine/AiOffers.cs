@@ -294,7 +294,7 @@ namespace HockeyGM.Season
             {
                 // If the manager can't fit his salary, it offers to keep half of it.
                 var canRetain = c.Player.Contract != null && Trades.RetainedSeasons(league, c.Player) >= 1 && Trades.RetainedCount(league, ai) < Trades.RetentionContracts;
-                var fits = Contracts.CapRoom(league, manager) >= (c.Player.Contract?.Salary ?? 0);
+                var fits = Contracts.CapRoom(league, manager) >= Contracts.CapHitIn(league, c.Player);
                 foreach (var retain in fits || !canRetain ? new[] { 0.0 } : new[] { 0.0, Trades.RetentionMax })
                 {
                     var offered = new TradeAsset { Kind = "player", Id = c.Player.Id, Retain = retain != 0 ? retain : (double?)null };

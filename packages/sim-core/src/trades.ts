@@ -17,8 +17,8 @@
  * without enough players at a position.
  */
 import { pow as detPow } from './detmath';
-import { CONTRACT_MAX } from './farm';
-import { capRoom, capSeason, marketValue, ROSTER_MAX, SUMMER_ROSTER_MAX } from './contracts';
+import { BURY_EXEMPT, CONTRACT_MAX } from './farm';
+import { capRoom, capSeason, marketValue, ROSTER_MAX, salaryIn, SUMMER_ROSTER_MAX } from './contracts';
 import { scoutedPotential } from './draft';
 import { autoLines } from './lines';
 import { age, overall } from './ratings';
@@ -253,12 +253,18 @@ function owns(league: League, teamId: TeamId, a: TradeAsset): boolean {
   return !!p && (p.teamId === teamId || p.prospectOf === teamId);
 }
 
-/** His cap hit as he moves (less whatever the sending team retains). */
-const salaryOf = (league: League, a: TradeAsset) => {
-  if (a.kind !== 'player') return 0;
-  const p = league.players[a.id];
-  return (p?.contract?.salary ?? 0) - (a.retain && p ? retainedAmount(p, a.retain) : 0);
-};
+/** What a trade does to the cap payroll of the team getting these and sending those. On the farm only what's above the exemption counts, and what a team retains stays with it. */
+export function capChange(league: League, coming: TradeAsset[], leaving: TradeAsset[], season = capSeason(league)): number {
+  const hit = (a: TradeAsset, arriving: boolean) => {
+    const p = a.kind === 'player' ? league.players[a.id] : undefined;
+    if (!p || a.kind !== 'player') return 0;
+    const salary = salaryIn(league, p, season);
+    const kept = a.retain && salary > 0 && p.teamId && season < capSeason(league) + retainedSeasons(league, p) ? retainedAmount(p, a.retain) : 0;
+    const off = p.farm ? BURY_EXEMPT : 0;
+    return arriving ? Math.max(0, salary - kept - off) : Math.max(0, salary - off) - kept;
+  };
+  return coming.reduce((s, a) => s + hit(a, true), 0) - leaving.reduce((s, a) => s + hit(a, false), 0);
+}
 const onRoster = (league: League, a: TradeAsset) => a.kind === 'player' && !!league.players[a.id]?.teamId;
 
 /** Returns a reason the trade can't happen, or null if it's legal. */
@@ -287,20 +293,18 @@ export function validateTrade(league: League, fromId: TeamId, toId: TeamId, give
       return `${league.teams[teamId].city} can carry at most ${RETENTION.maxContracts} retained contracts.`;
     }
   }
-  const cap = league.settings.salaryCap;
   const maxRoster = CONTRACT_MAX;
   for (const [teamId, out, inn] of [
     [fromId, give, get],
     [toId, get, give],
   ] as const) {
     const team = league.teams[teamId];
-    const delta = inn.reduce((s, a) => s + salaryOf(league, a), 0) - out.reduce((s, a) => s + salaryOf(league, a), 0);
+    const delta = capChange(league, inn, out);
     if (delta > 0 && capRoom(league, team) - delta < 0) return `${team.city} would be over the salary cap by $${((delta - capRoom(league, team)) / 1e6).toFixed(2)}M.`;
     const rosterAfter = team.roster.length - out.filter((a) => onRoster(league, a)).length + inn.filter((a) => onRoster(league, a)).length;
     // Only block trades that add contracts past the limit.
     if (rosterAfter > maxRoster && rosterAfter > team.roster.length) return `${team.city} would be over the ${CONTRACT_MAX}-contract limit (${rosterAfter}).`;
   }
-  void cap;
   return null;
 }
 

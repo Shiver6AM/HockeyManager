@@ -124,7 +124,10 @@ namespace HockeyGM.Season
         public Task<DealTerms> ExtensionTerms(string playerId) => Read(league => Memo.Within(() =>
         {
             var p = Man(league, playerId);
-            return DealTerms.Of(league, p, Ours(league), Asked(league, p));
+            var (terms, next) = (DealTerms.Of(league, p, Ours(league), Asked(league, p)), league.Season + 1);
+            // (What he's down for then already comes off: his new deal takes its place.)
+            terms.Room = (next, Contracts.CapRoom(league, Ours(league), next) + Contracts.CapHitIn(league, p, next));
+            return terms;
         }));
 
         private protected const int MostWatched = 100;

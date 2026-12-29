@@ -88,7 +88,6 @@ namespace HockeyGM.Game.Gm
             get
             {
                 yield return (Words.Record(Team.Record), $"{Words.Some(Team.Record.Pts, "point")}, {Words.Place(Team.Record.Rank)} of {Frame.Overview!.Teams.Count}, {Words.Place(Team.Record.DivisionRank)} in the {Team.Team.Division}", false);
-                var room = Team.SalaryCap - Team.Payroll;
                 switch (View)
                 {
                     case Coming when Data.Prospects is { } all:
@@ -103,7 +102,7 @@ namespace HockeyGM.Game.Gm
                         yield return r.Since == Frame.Overview!.Season ? ("First", "season", false) : ($"Since {Words.Season(r.Since)}", "", false);
                         break;
                     default:
-                        yield return room >= 0 ? (Words.Money(room), "cap room", false) : (Words.Money(-room), "over the cap", true);
+                        foreach (var fact in CapWords.Facts(Team.Cap, Team.NextCap)) yield return fact;
                         yield return (Team.Rating.ToString("0.0", CultureInfo.InvariantCulture), $"lineup, {Words.Place(Team.RatingRank)}", false);
                         if (Team.Players.Count(p => p.Injury != null && !p.Farm) is var hurt && hurt > 0) yield return (Words.N(hurt), "hurt", false);
                         break;
@@ -151,10 +150,10 @@ namespace HockeyGM.Game.Gm
         /// <summary>What the website says over the roster, in a line or two.</summary>
         private void Sum(VisualElement sheet)
         {
-            var room = Team.SalaryCap - Team.Payroll;
+            var room = Team.Cap.Room;
             var words = new[]
             {
-                $"Payroll {Words.Money(Team.Payroll)} of {Words.Money(Team.SalaryCap)}, {(room >= 0 ? $"{Words.Money(room)} of room" : $"{Words.Money(-room)} over")}", $"{Team.Active} of {Team.ActiveMax} healthy (the hurt don't count)",
+                $"{Words.Season(Team.Cap.Season)} payroll {Words.Money(Team.Payroll)} of {Words.Money(Team.SalaryCap)}, {(room >= 0 ? $"{Words.Money(room)} of room" : $"{Words.Money(-room)} over")}", $"{Team.Active} of {Team.ActiveMax} healthy (the hurt don't count)",
                 $"{Team.Signed} of {Team.SignedMax} contracts", $"Farm team: {Team.Affiliate}", Team.Mine ? "You run it" : Team.Team.Controller == "human" ? $"Run by {Frame.Overview!.Friends?.Members.Find(m => m.TeamId == Id)?.Name ?? "a manager"}" : "Run by the AI",
             };
             // How much of the cap is spent: it turns as the room runs out.
@@ -163,6 +162,10 @@ namespace HockeyGM.Game.Gm
             fill.style.width = Length.Percent((float)Math.Min(100, 100 * spent));
             sheet.Text(string.Join(".  ", words) + ".", "team-line");
             if (Team.DeadNow > 0) sheet.Text($"{Words.Money(Team.DeadNow)} of the payroll goes to men who've left: {string.Join("; ", Team.Dead.Select(d => $"{d.Name}, {Words.Money(d.Amount)} through {Words.Season(d.Until)}"))}.", "team-line team-bad");
+            // Why the room isn't what it was in the winter, or won't be next summer.
+            var summer = Team.NextCap == null;
+            if (summer && Team.Cap.Ending > 0) sheet.Text($"That's next season's cap. {CapWords.Without(Team.Cap, true)}", "team-line");
+            if (Team.NextCap is { } next) sheet.Text($"{Words.Season(next.Season)}: {(next.Room >= 0 ? $"{Words.Money(next.Room)} of room" : $"{Words.Money(-next.Room)} over")}, under a cap of {Words.Money(next.Cap)}. {CapWords.Without(next, false)}", "team-line");
             var hurt = Team.Players.Where(p => p.Injury != null).OrderByDescending(p => p.Overall).ToList();
             if (hurt.Count > 0) sheet.Text($"Hurt: {string.Join("; ", hurt.Select(p => $"{p.Name}, {p.Injury!.ToLowerInvariant()}, {(p.DayToDay ? "day to day, " : "")}{Words.Some(p.DaysOut, "day")}"))}.", "team-line team-bad");
         }
@@ -379,14 +382,14 @@ namespace HockeyGM.Game.Gm
             Column<ContractRow> Of(int i) => new Column<ContractRow>
             {
                 Title = Words.Season(page.Seasons[i]), Width = 80, By = r => r.Years[i].Salary ?? 0,
-                Text = r => r.Years[i].Kind switch { DealYear.Ufa => "UFA", DealYear.Rfa => "RFA", DealYear.None => "", _ => Words.Money(r.Years[i].Salary!.Value) },
+                Text = r => r.Years[i].Kind switch { DealYear.Ufa => "UFA", DealYear.Rfa => "RFA", DealYear.None => "", DealYear.Qualifying => $"{Words.Money(r.Years[i].Salary!.Value)} QO", _ => Words.Money(r.Years[i].Salary!.Value) },
                 Class = r => r.Years[i].Kind switch { DealYear.Ufa => "ends", DealYear.Rfa => "strong", DealYear.Extension => "up", DealYear.Offer => "soft", _ => "" },
             };
             static string Kind(ContractRow r) => r.MinorSalary is double m ? $"{(r.Player.EntryLevel ? "ELC" : "2-way")} (${Words.N(m / 1000)}K)" : r.Player.Salary == null ? "–" : r.Player.EntryLevel ? "ELC" : "1-way";
             var columns = new List<Column<ContractRow>>
             {
                 Cells.Name<ContractRow>(r => r.Player, 220), Wide(Cells.Pos<ContractRow>(r => r.Player), 80), Wide(Cells.Age<ContractRow>(r => r.Player), 46), Wide(Cells.Overall<ContractRow>(r => r.Player), 84), Wide(Cells.Potential<ContractRow>(r => r.Player), 50),
-                Cells.Number<ContractRow>("Cap hit", "What he counts against the cap now. On the farm, only what's above $1.15M", r => r.CapHit, r => r.CapHit > 0 ? Words.Money(r.CapHit) : "–", 76),
+                Cells.Number<ContractRow>("Cap hit", $"What he counts against the {Words.Season(page.Seasons[0])} cap. On the farm, only what's above $1.15M", r => r.CapHit, r => r.CapHit > 0 ? Words.Money(r.CapHit) : "–", 76),
                 Wide(Cells.Years<ContractRow>(r => r.Player), 50), Cells.Written<ContractRow>("Kind", "A two-way deal pays less while he's on the farm, as it says", Kind, 112),
             };
             for (var i = 0; i < page.Seasons.Count; i++) columns.Add(Of(i));
@@ -427,7 +430,7 @@ namespace HockeyGM.Game.Gm
             }
             tables[0].Lead();
             _sort = tables[0].SortNext;
-            sheet.Text("Green is a new deal he has agreed to, grey an offer he's thinking over. In his last season he can be extended; let go with seasons left, he's bought out.", "dim");
+            sheet.Text($"Green is a new deal he has agreed to, grey an offer he's thinking over{(page.Players.Any(r => r.Years[0].Kind == DealYear.Qualifying) ? ", QO a qualifying offer" : "")}. In his last season he can be extended; let go with seasons left, he's bought out.", "dim");
         }
 
         private IEnumerable<RowAct> Signed(ContractRow r)
@@ -441,9 +444,11 @@ namespace HockeyGM.Game.Gm
         {
             var rows = new List<(string Name, Func<CapYear, string> Of, Func<CapYear, string> Style)>
             {
-                ("Cap", y => Words.Money(y.Cap), _ => ""), ("Salaries", y => y.Salaries > 0 ? Words.Money(y.Salaries) : "–", _ => ""), ("Paid to men who've left", y => y.Dead > 0 ? Words.Money(y.Dead) : "–", y => y.Dead > 0 ? "down" : ""),
+                ("Cap", y => Words.Money(y.Cap), _ => ""), ("Salaries", y => y.Salaries > 0 ? Words.Money(y.Salaries) : "–", _ => ""),
+                ("Qualifying offers", y => y.Qualifying > 0 ? Words.Money(y.Qualifying) : "–", _ => ""), ("Paid to men who've left", y => y.Dead > 0 ? Words.Money(y.Dead) : "–", y => y.Dead > 0 ? "down" : ""),
                 ("Cap room", y => Words.Money(y.Room), y => y.Room < 0 ? "strong down" : "strong up"), ("Signed", y => Words.N(y.Signed), _ => ""),
             };
+            if (page.Cap.All(y => y.Qualifying <= 0)) rows.RemoveAt(2);
             if (Team.Mine)
             {
                 rows.Add(("Offers out", y => y.Offered > 0 ? Words.Money(y.Offered) : "–", y => y.Offered > 0 ? "ends" : ""));

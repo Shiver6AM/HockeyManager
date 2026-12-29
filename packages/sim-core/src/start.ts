@@ -20,7 +20,7 @@
  * clock (or let the AI pick for them); afterwards farm teams are stocked,
  * leftovers become free agents, and the league carries on to the start point.
  */
-import { askingContract, capRoom, LEAGUE_MIN_SALARY } from './contracts';
+import { askingContract, capRoom, LEAGUE_MIN_SALARY, salaryIn } from './contracts';
 import { contenderScore } from './negotiation';
 import { createDraft, ensureDraftClass, runDraft, scoutedPotential } from './draft';
 import { initFarm } from './farmInit';
@@ -231,7 +231,7 @@ function strictProblem(L: League, teamId: TeamId, p: Player): string | null {
     const short = (['G', 'D', 'F'] as const).filter((k) => shortOf(k) > 0).map((k) => PLURAL[k]);
     return `You need to fill your lineup first (still short of ${short.join(' and ')})`;
   }
-  const salary = p.contract?.salary ?? LEAGUE_MIN_SALARY;
+  const salary = p.contract ? salaryIn(L, p) : LEAGUE_MIN_SALARY;
   if (capRoom(L, team) - salary < left * LEAGUE_MIN_SALARY) return 'He would leave you without cap room to fill the rest of your roster';
   return null;
 }

@@ -3,7 +3,7 @@
  * Phase 4 replaces fixed asking prices with real negotiation.
  */
 import { pow as detPow } from './detmath';
-import { capHit } from './farm';
+import { BURY_EXEMPT } from './farm';
 import { clamp, deriveSeed, Rng } from './rng';
 import { age, overall } from './ratings';
 import { slider } from './sliders';
@@ -94,8 +94,48 @@ export function deadCapFor(league: League, team: Team, season = capSeason(league
   return (team.deadCap ?? []).filter((d) => d.fromSeason <= season && season <= d.untilSeason).reduce((s, d) => s + d.amount, 0);
 }
 
-export function payroll(league: League, team: Team): number {
-  return team.roster.reduce((s, id) => s + capHit(league.players[id]), 0) + deadCapFor(league, team);
+/** Until re-signing wraps up, the season that just ended is still counted in the years left. */
+export function beforeRollover(league: League): boolean {
+  if (league.phase !== 'offseason') return false;
+  const os = league.offseason;
+  return !os || os.stage === 'draft' || os.stage === 're-sign' || (os.stage === 'fantasy-draft' && league.fantasy?.then !== 'season');
+}
+
+/** The cap in a season: this one's, raised every summer until then. */
+export function capFor(league: League, season = capSeason(league)): number {
+  let cap = league.settings.salaryCap;
+  for (let s = league.season; s < season; s++) cap = Math.round((cap * capGrowth(league)) / 100_000) * 100_000;
+  return cap;
+}
+
+/**
+ * What he's down for in a season: his contract, then the new deal he has agreed
+ * to, or the qualifying offer his team has decided to make him. Nothing once
+ * his deal is up.
+ */
+export function salaryIn(league: League, p: Player, season = capSeason(league)): number {
+  const c = p.contract;
+  if (!c) return 0;
+  const before = beforeRollover(league);
+  const i = season - (league.phase === 'offseason' && !before ? league.season + 1 : league.season);
+  const left = Math.max(1, c.yearsLeft);
+  if (i < left) return c.salary;
+  if (p.extension) return i < left + p.extension.years ? p.extension.salary : 0;
+  return before && i === left && league.offseason?.qualified?.[p.id] ? qualifyingOffer(p, league).salary : 0;
+}
+
+/** What he counts against the cap in a season: on the farm, only what's above the exemption. */
+export function capHitIn(league: League, p: Player, season = capSeason(league)): number {
+  const s = salaryIn(league, p, season);
+  return p.farm ? Math.max(0, s - BURY_EXEMPT) : s;
+}
+
+/**
+ * What a team has on the cap in a season. During the summer that's next season:
+ * deals that have ended are off it, and new ones are on.
+ */
+export function payroll(league: League, team: Team, season = capSeason(league)): number {
+  return team.roster.reduce((s, id) => s + capHitIn(league, league.players[id], season), 0) + deadCapFor(league, team, season);
 }
 
 /**
@@ -106,8 +146,7 @@ export function buyoutTerms(league: League, p: Player): { perSeason: number; sea
   const c = p.contract;
   if (!c) return null;
   // Before re-signing wraps up, the season that just ended is still counted in yearsLeft.
-  const beforeRollover = league.phase === 'offseason' && (!league.offseason || league.offseason.stage === 'draft' || league.offseason.stage === 're-sign');
-  const remaining = beforeRollover ? c.yearsLeft - 1 : c.yearsLeft;
+  const remaining = beforeRollover(league) ? c.yearsLeft - 1 : c.yearsLeft;
   if (remaining <= 0) return null;
   const share = age(p, league.season) < 26 ? 1 / 3 : 2 / 3;
   const total = c.salary * remaining * share;
@@ -133,8 +172,9 @@ export function qualifyingOffer(p: Player, league?: League): ContractOffer {
   return { salary: Math.max(LEAGUE_MIN_SALARY, round25k(salary)), years: 1 };
 }
 
-export function capRoom(league: League, team: Team): number {
-  return league.settings.salaryCap - payroll(league, team);
+/** Room under the cap in a season: this one's, or next season's from the day the summer starts. Every rule and every page goes by it. */
+export function capRoom(league: League, team: Team, season = capSeason(league)): number {
+  return capFor(league, season) - payroll(league, team, season);
 }
 
 export function expiresAsFor(ageNextSeason: number, yearsInLeague: number): 'RFA' | 'UFA' {

@@ -113,7 +113,7 @@ namespace HockeyGM.Season
             // (Only positions the pool can still fill count.)
             int ShortOf(int k) => Math.Min(Math.Max(0, Need[k] - c[k]), supply.Left[k] - (k == g ? 1 : 0));
             if (ShortOf(0) + ShortOf(1) + ShortOf(2) > left) return $"You need to fill your lineup first (still short of {string.Join(" and ", new[] { 2, 1, 0 }.Where(k => ShortOf(k) > 0).Select(k => Plural[k]))})";
-            if (Contracts.CapRoom(league, team) - (p.Contract?.Salary ?? Contracts.MinSalary) < left * Contracts.MinSalary) return "He would leave you without cap room to fill the rest of your roster";
+            if (Contracts.CapRoom(league, team) - (p.Contract == null ? Contracts.MinSalary : Contracts.SalaryIn(league, p)) < left * Contracts.MinSalary) return "He would leave you without cap room to fill the rest of your roster";
             return null;
         }
 
