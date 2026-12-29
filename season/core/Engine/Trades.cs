@@ -262,9 +262,23 @@ namespace HockeyGM.Season
             return league.Players.TryGet(a.Id!, out var p) && (p.TeamId == teamId || p.ProspectOf == teamId);
         }
 
-        /// <summary>His cap hit as he moves, less whatever the sending team retains.</summary>
-        private static double SalaryOf(League league, TradeAsset a) =>
-            a.Kind != "player" || !league.Players.TryGet(a.Id!, out var p) ? 0 : (p.Contract?.Salary ?? 0) - (Retains(a) ? RetainedAmount(p, a.Retain!.Value) : 0);
+        /// <summary>What a trade does to the cap payroll of the team getting these and sending those. On the farm only what's above the exemption counts, and what a team retains stays with it.</summary>
+        public static double CapChange(League league, List<TradeAsset> coming, List<TradeAsset> leaving, double? forSeason = null)
+        {
+            var season = forSeason ?? Contracts.CapSeason(league);
+            double Hit(TradeAsset a, bool arriving)
+            {
+                if (a.Kind != "player" || !league.Players.TryGet(a.Id!, out var p)) return 0;
+                var salary = Contracts.SalaryIn(league, p, season);
+                var kept = Retains(a) && salary > 0 && !string.IsNullOrEmpty(p.TeamId) && season < Contracts.CapSeason(league) + RetainedSeasons(league, p) ? RetainedAmount(p, a.Retain!.Value) : 0;
+                var off = p.Farm == true ? Farm.BuryExempt : 0;
+                return arriving ? Math.Max(0, salary - kept - off) : Math.Max(0, salary - off) - kept;
+            }
+            double change = 0;
+            foreach (var a in coming) change += Hit(a, true);
+            foreach (var a in leaving) change -= Hit(a, false);
+            return change;
+        }
 
         private static bool OnRoster(League league, TradeAsset a) => a.Kind == "player" && league.Players.TryGet(a.Id!, out var p) && !string.IsNullOrEmpty(p.TeamId);
 
@@ -297,10 +311,7 @@ namespace HockeyGM.Season
             foreach (var (teamId, leaving, coming) in sides)
             {
                 var team = league.Teams[teamId];
-                double added = 0, removed = 0;
-                foreach (var a in coming) added += SalaryOf(league, a);
-                foreach (var a in leaving) removed += SalaryOf(league, a);
-                var delta = added - removed;
+                var delta = CapChange(league, coming, leaving);
                 if (delta > 0)
                 {
                     var room = Contracts.CapRoom(league, team);

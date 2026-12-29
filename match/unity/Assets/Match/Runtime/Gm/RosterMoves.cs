@@ -150,7 +150,7 @@ namespace HockeyGM.Game.Gm
             Say("healthy", $"{fit.Count} of {_team.ActiveMax}", fit.Count > _team.ActiveMax);
             foreach (var (pos, many, least) in Kinds) Say(many, $"{fit.Count(p => Kind(p) == pos)}", fit.Count(p => Kind(p) == pos) < least);
             Say("against the cap", by == 0 ? "No change" : $"{(by > 0 ? "+" : "")}{Words.Money(by)}");
-            Say("cap room after", Words.Money(room), room < 0);
+            Say($"{CapWords.Label(_team.Cap.Season)} after", Words.Money(room), room < 0);
             var claimed = Going(false).Where(p => _team.Notes[p.Id].Exempt == null).Select(p => p.Name).ToList();
             if (claimed.Count > 0) _sum.Text($"On waivers first, where any team can claim them: {string.Join(", ", claimed)}.", "who-text");
             if (_picked.Count > 0 && wrong.Count > 0) _sum.Text(string.Join(" ", wrong), "who-hurt");

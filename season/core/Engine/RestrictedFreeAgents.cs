@@ -151,7 +151,7 @@ namespace HockeyGM.Season
         /// <summary>Would an AI team, or a manager's assistant, match?</summary>
         internal static bool AiWouldMatch(League league, Team team, Player p, ContractOffer offer)
         {
-            if (offer.Salary > Contracts.CapRoom(league, team) + (p.Contract?.Salary ?? 0)) return false;
+            if (offer.Salary > Contracts.CapRoom(league, team) + Contracts.CapHitIn(league, p)) return false;
             var young = Ratings.Age(p, league.Season) + 1 <= 24;
             return offer.Salary <= Negotiation.AiValuation(league, team, p) * (TradeBlocks.Strategy(team) == "rebuild" && young ? 1.35 : 1.2);
         }
@@ -161,7 +161,7 @@ namespace HockeyGM.Season
         {
             var c = CaseOf(league, playerId);
             if (c == null || c.TeamId != team.Id || c.Sheet == null) throw Refuse("No offer sheet is waiting on your decision");
-            if (match && c.Sheet.Offer.Salary > Contracts.CapRoom(league, team) + (league.Players[playerId].Contract?.Salary ?? 0)) throw Refuse("Not enough cap room to match");
+            if (match && c.Sheet.Offer.Salary > Contracts.CapRoom(league, team) + Contracts.CapHitIn(league, league.Players[playerId])) throw Refuse("Not enough cap room to match");
             c.Sheet.Decision = match ? "match" : "decline";
         }
 

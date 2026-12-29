@@ -4,7 +4,9 @@ import {
   unpackParts,
   slider,
   askingContract,
-  capGrowth,
+  beforeRollover,
+  capFor,
+  capHitIn,
   isTwoWay,
   minorSalaryOf,
   waiverExemption,
@@ -58,8 +60,6 @@ import {
   unitChemistry,
   pairGames,
   age,
-  BURY_EXEMPT,
-  capHit,
   expiresAsFor,
   affiliateLabel,
   activeRoster,
@@ -469,7 +469,7 @@ export const dataRouter = router({
       isMine: ctx.membership.teamId === t.id,
       record: { ...record, rank: st.indexOf(record) + 1 },
       payroll,
-      salaryCap: L.settings.salaryCap,
+      salaryCap: capFor(L),
       deadCap: (t.deadCap ?? []).filter((x) => x.untilSeason >= capSeason(L)),
       deadCapThisSeason: deadCapFor(L, t),
       players: t.roster.map((id) => ({
@@ -578,7 +578,6 @@ export const dataRouter = router({
     if (!t) throw new TRPCError({ code: 'NOT_FOUND', message: 'No such team' });
     const isMine = ctx.membership.teamId === t.id;
     const first = capSeason(L);
-    const beforeRollover = L.phase === 'offseason' && (!L.offseason || ['fantasy-draft', 'draft', 're-sign'].includes(L.offseason.stage));
     const seasons = Array.from({ length: 7 }, (_, i) => first + i);
     const offers = isMine ? openOffers(L, t.id) : [];
     const offerFor = new Map(offers.filter((o) => o.kind === 're-sign').map((o) => [o.playerId, o]));
@@ -587,7 +586,7 @@ export const dataRouter = router({
       .filter(Boolean)
       .map((p) => {
         const c = p.contract;
-        const remaining = c ? Math.max(0, c.yearsLeft - (beforeRollover ? 1 : 0)) : 0;
+        const remaining = c ? Math.max(0, c.yearsLeft - (beforeRollover(L) ? 1 : 0)) : 0;
         const ext = p.extension ?? null;
         const pend = offerFor.get(p.id);
         const grid = seasons.map((season) => {
@@ -608,7 +607,7 @@ export const dataRouter = router({
           ...publicPlayer(L, p),
           farm: !!p.farm,
           potential: potentialView(L, ctx.membership.teamId, p),
-          capHit: capHit(p),
+          capHit: capHitIn(L, p),
           twoWay: isTwoWay(p.contract),
           minorSalary: p.contract && isTwoWay(p.contract) ? minorSalaryOf(p.contract) : null,
           remaining,
@@ -630,13 +629,9 @@ export const dataRouter = router({
       .sort((a, b) => Number(a.farm) - Number(b.farm) || b.capHit - a.capHit);
     const offeredPer = offeredBySeason(offers, seasons.length);
     const cap = seasons.map((season, i) => {
-      const projectedCap = Math.round((L.settings.salaryCap * Math.pow(capGrowth(L), i + (L.phase === 'offseason' ? 0 : 0))) / 100_000) * 100_000;
-      const committed = players.reduce((sum, p) => {
-        const g = p.grid[i];
-        if (!g.salary || g.kind === 'offer') return sum;
-        return sum + (p.farm ? Math.max(0, g.salary - BURY_EXEMPT) : g.salary);
-      }, 0);
+      const projectedCap = capFor(L, season);
       const dead = deadCapFor(L, t, season);
+      const committed = teamPayroll(L, t, season) - dead;
       const signed = players.filter((p) => p.grid[i].salary && p.grid[i].kind !== 'offer').length;
       return {
         season,

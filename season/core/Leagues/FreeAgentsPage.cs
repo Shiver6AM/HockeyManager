@@ -11,8 +11,12 @@ namespace HockeyGM.Season
         public string Stage = "season";
         /// <summary>The day of the re-signing week or of free agency, and how many there are.</summary>
         public double Day, Days;
-        /// <summary>Dollars under the cap, what's in offers nobody has answered, and how many of those there are.</summary>
-        public double Room, Offered, Payroll, Cap;
+        /// <summary>The cap this season (next season's, during the summer), and next season's while this one is on.</summary>
+        public CapYear Cap = null!;
+        public CapYear? NextCap;
+        /// <summary>Dollars under it, what's in offers nobody has answered, and how many of those there are.</summary>
+        public double Room => Cap.Room;
+        public double Offered;
         public int Offers;
         /// <summary>Healthy men on the main roster, and everybody under contract.</summary>
         public int Healthy, HealthyMost = Farm.ActiveMax, Contracts, ContractsMost = Farm.ContractMax;
@@ -23,7 +27,7 @@ namespace HockeyGM.Season
             var os = league.Phase == "offseason" ? league.Offseason : null;
             var room = new RoomInfo
             {
-                Stage = os?.Stage ?? "season", Room = Season.Contracts.CapRoom(league, mine), Payroll = Season.Contracts.Payroll(league, mine), Cap = league.Settings.SalaryCap,
+                Stage = os?.Stage ?? "season", Cap = CapYear.Of(league, mine, Season.Contracts.CapSeason(league), true), NextCap = os != null || league.Phase == "offseason" ? null : CapYear.Of(league, mine, league.Season + 1, true),
                 Healthy = Farm.ActiveRoster(league, mine).Count, Contracts = mine.Roster.Count, FarmTeam = Farm.AffiliateLabel(league, mine),
             };
             if (os == null) return room;
@@ -179,6 +183,8 @@ namespace HockeyGM.Season
         public double? MustOffer, Award;
         public string WouldAnswer = "";
         public bool CanArbitrate;
+        /// <summary>What he's down for next season already: a deal he has agreed to, or his qualifying offer. An offer takes its place.</summary>
+        public double CapHit;
     }
 
     public sealed class OwnDealsPage
@@ -188,6 +194,8 @@ namespace HockeyGM.Season
         public bool Deciding, NextDay;
         /// <summary>Next season's payroll: what's signed for already, and with those kept.</summary>
         public double Committed, WithKept;
+        /// <summary>The cap in the season new deals start: next season's.</summary>
+        public CapYear Next => Room.NextCap ?? Room.Cap;
         public List<OwnDealRow> Players = new List<OwnDealRow>();
 
         internal static OwnDealsPage Of(League league, Team mine) => Memo.Within(() =>
@@ -198,14 +206,10 @@ namespace HockeyGM.Season
             page.Deciding = os?.Stage is "draft" or "re-sign";
             var men = mine.Roster.Where(id => league.Players.TryGet(id, out _)).Select(id => league.Players[id]).ToList();
             bool Ends(Player p) => os == null ? p.Contract?.YearsLeft == 1 : before && os.Expiring.Has(p.Id);
-            page.Committed = Contracts.DeadCap(league, mine, league.Season + 1);
+            (page.Committed, page.WithKept) = (page.Next.Payroll, page.Next.Payroll);
             foreach (var p in men)
             {
-                if (!Ends(p))
-                {
-                    page.Committed += p.Contract?.Salary ?? 0;
-                    continue;
-                }
+                if (!Ends(p)) continue;
                 var status = p.Contract?.ExpiresAs ?? "UFA";
                 var row = new OwnDealRow
                 {
@@ -226,10 +230,9 @@ namespace HockeyGM.Season
                     (row.MustOffer, row.WouldAnswer, row.CanArbitrate) = (must.Salary, RestrictedFreeAgents.ResponseTo(league, p, must), RestrictedFreeAgents.CanArbitrate(league, p));
                     row.Award = Js.Round(RestrictedFreeAgents.ExpectedAward(league, p) / 250_000) * 250_000;
                 }
-                page.WithKept += row.Agreed?.Salary ?? (row.Qualified ? row.MustOffer ?? 0 : 0);
+                page.Committed -= row.CapHit = Contracts.CapHitIn(league, p, page.Next.Season);
                 page.Players.Add(row);
             }
-            page.WithKept += page.Committed;
             page.Players = page.Players.OrderByDescending(r => r.Player.Overall).ToList();
             return page;
         });
@@ -246,6 +249,8 @@ namespace HockeyGM.Season
         public string Status = "";
         public bool Arbitration;
         public double Qualified;
+        /// <summary>What he counts against his team's cap until he signs.</summary>
+        public double CapHit;
         public DealInfo? Award;
         /// <summary>The arbitrator gave him so much that the team may walk away.</summary>
         public bool CanWalkAway;
@@ -294,7 +299,7 @@ namespace HockeyGM.Season
                 if (!ours && c.Status != "unsigned") continue;
                 var row = new RestrictedRow
                 {
-                    Player = PlayerInfo.Of(league, p, mine), Team = new TeamInfo(league.Teams[c.TeamId]), Status = c.Status, Arbitration = c.Arbitration, Qualified = c.QualifyingOffer.Salary,
+                    Player = PlayerInfo.Of(league, p, mine), Team = new TeamInfo(league.Teams[c.TeamId]), Status = c.Status, Arbitration = c.Arbitration, Qualified = c.QualifyingOffer.Salary, CapHit = Contracts.CapHitIn(league, p),
                     SignedSheet = c.Sheet != null, Mine = os.Sheets != null && os.Sheets.TryGet(mine.Id, out var sheets) && sheets.TryGet(id, out var sheet) ? DealInfo.Of(sheet) : null,
                 };
                 row.StatsSeason = FreeAgentRow.LastPlayed(league, p, row.Player);

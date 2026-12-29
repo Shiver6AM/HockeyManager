@@ -376,7 +376,7 @@ namespace HockeyGM.Season
                 if (page.Opponent != null) page.Them = SideInfo.Of(league, league.Teams[page.Opponent.Team.Id], mine);
                 page.Injured = mine.Roster.Select(id => league.Players[id]).Where(p => p.Injury != null).Select(p => PlayerInfo.Of(league, p, mine)).OrderByDescending(p => p.Overall).ToList();
                 page.CapRoom = Contracts.CapRoom(league, mine);
-                page.SalaryCap = league.Settings.SalaryCap;
+                page.SalaryCap = Contracts.CapFor(league);
                 // (With the coach in charge of them, they're made again before a game.)
                 if (mine.AutoLines != true)
                     foreach (var p in page.Injured)
@@ -411,7 +411,11 @@ namespace HockeyGM.Season
         /// <summary>The average overall of its lineup, and where that puts it in the league.</summary>
         public double Rating;
         public int RatingRank;
-        public double Payroll, SalaryCap;
+        /// <summary>The cap this season (next season's, during the summer), and next season's while this one is on.</summary>
+        public CapYear Cap = null!;
+        public CapYear? NextCap;
+        public double Payroll => Cap.Payroll;
+        public double SalaryCap => Cap.Cap;
         /// <summary>Healthy players with the team, and everyone under contract, out of how many are allowed.</summary>
         public int Active, ActiveMax, Signed, SignedMax;
         /// <summary>"Rochester Lakers", its farm team.</summary>
@@ -441,8 +445,8 @@ namespace HockeyGM.Season
                 Record = RecordInfo.Table(league).Find(r => r.Team.Id == team.Id)!,
                 Rating = TeamListing.Rate(league, team),
                 RatingRank = 1 + league.Teams.Values().Count(t => TeamListing.Rate(league, t) > TeamListing.Rate(league, team)),
-                Payroll = Contracts.Payroll(league, team),
-                SalaryCap = league.Settings.SalaryCap,
+                Cap = CapYear.Of(league, team, Contracts.CapSeason(league), viewer?.Id == team.Id),
+                NextCap = league.Phase == "offseason" ? null : CapYear.Of(league, team, league.Season + 1, viewer?.Id == team.Id),
                 Active = Farm.ActiveRoster(league, team).Count,
                 ActiveMax = Farm.ActiveMax,
                 Signed = team.Roster.Count,

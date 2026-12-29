@@ -374,10 +374,7 @@ namespace HockeyGM.Season
                 {
                     decided[p.Id] = true;
                     if (p.Contract?.ExpiresAs == "RFA") continue; // settled when free agency opens
-                    double ending = 0;
-                    foreach (var x in ours)
-                        if (x.Extension == null) ending += x.Contract?.Salary ?? 0;
-                    var deal = AiResign(league, team, p, Contracts.CapRoom(league, team) + ending);
+                    var deal = AiResign(league, team, p, Contracts.CapRoom(league, team));
                     if (deal == null) continue;
                     p.Extension = deal;
                     Farm.Log(league, "extension", team, p, $"{Signings.Name(p)} re-signs: {Signings.Terms(deal)}");
@@ -395,6 +392,14 @@ namespace HockeyGM.Season
                 if (!byTeam.TryGet(p.TeamId!, out var ids)) byTeam[p.TeamId!] = ids = new List<string>();
                 ids.Add(id);
             }
+            // The room each has with nobody kept yet: they're added back below, best first.
+            var rooms = new Dictionary<string, double>();
+            foreach (var x in byTeam.Entries())
+            {
+                var free = Contracts.CapRoom(league, league.Teams[x.Key]);
+                foreach (var id in x.Value) free += Contracts.CapHitIn(league, league.Players[id]);
+                rooms[x.Key] = free;
+            }
             // Every other contract has a year less to run now.
             foreach (var t in league.Teams.Values())
                 foreach (var id in t.Roster)
@@ -407,10 +412,7 @@ namespace HockeyGM.Season
             {
                 var team = league.Teams[x.Key];
                 var human = team.Controller.Kind == "human";
-                // All the expiring cap hits come off first, then the ones kept are added back, best first.
-                double ending = 0;
-                foreach (var id in x.Value) ending += league.Players[id].Contract?.Salary ?? 0;
-                var room = Contracts.CapRoom(league, team) + ending;
+                var room = rooms[x.Key];
                 foreach (var id in Js.Sort(x.Value, (a, b) => Ratings.Overall(league.Players[b]) - Ratings.Overall(league.Players[a])))
                 {
                     var p = league.Players[id];
@@ -593,7 +595,7 @@ namespace HockeyGM.Season
                 if (t.DeadCap != null) t.DeadCap = t.DeadCap.Where(d => d.UntilSeason >= league.Season).ToList();
             league.Negotiations = new JsMap<NegotiationState>();
             var grown = Contracts.CapGrowth(league);
-            league.Settings.SalaryCap = Js.Round(league.Settings.SalaryCap * grown / 100_000) * 100_000;
+            league.Settings.SalaryCap = Contracts.CapFor(league, league.Season + 1); // (what the summer went by)
             league.Settings.SalaryFloor = Js.Round(league.Settings.SalaryFloor * grown / 100_000) * 100_000;
             if (league.Transactions.Count > 1500) league.Transactions = league.Transactions.GetRange(league.Transactions.Count - 1500, 1500);
 

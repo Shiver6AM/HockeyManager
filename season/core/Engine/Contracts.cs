@@ -79,14 +79,53 @@ namespace HockeyGM.Season
             return sum;
         }
 
-        public static double Payroll(League league, Team team)
+        /// <summary>Until re-signing wraps up, the season that just ended is still counted in the years left.</summary>
+        public static bool BeforeRollover(League league)
         {
-            double sum = 0;
-            foreach (var id in team.Roster) sum += Farm.CapHit(league.Players[id]);
-            return sum + DeadCap(league, team);
+            if (league.Phase != "offseason") return false;
+            var os = league.Offseason;
+            return os == null || os.Stage == "draft" || os.Stage == "re-sign" || os.Stage == "fantasy-draft" && league.Fantasy?.Then != "season";
         }
 
-        public static double CapRoom(League league, Team team) => league.Settings.SalaryCap - Payroll(league, team);
+        /// <summary>The cap in a season: this one's, raised every summer until then.</summary>
+        public static double CapFor(League league, double? forSeason = null)
+        {
+            var (cap, season) = (league.Settings.SalaryCap, forSeason ?? CapSeason(league));
+            for (var s = league.Season; s < season; s++) cap = Js.Round(cap * CapGrowth(league) / 100_000) * 100_000;
+            return cap;
+        }
+
+        /// <summary>What he's down for in a season: his contract, then the new deal he has agreed to, or the qualifying offer his team has decided to make him. Nothing once his deal is up.</summary>
+        public static double SalaryIn(League league, Player p, double? forSeason = null)
+        {
+            var c = p.Contract;
+            if (c == null) return 0;
+            var before = BeforeRollover(league);
+            var i = (forSeason ?? CapSeason(league)) - (league.Phase == "offseason" && !before ? league.Season + 1 : league.Season);
+            var left = Math.Max(1, c.YearsLeft);
+            if (i < left) return c.Salary;
+            if (p.Extension != null) return i < left + p.Extension.Years ? p.Extension.Salary : 0;
+            return before && i == left && (league.Offseason?.Qualified?.Or(p.Id, false) ?? false) ? Qualifying(p, league).Salary : 0;
+        }
+
+        /// <summary>What he counts against the cap in a season: on the farm, only what's above the exemption.</summary>
+        public static double CapHitIn(League league, Player p, double? forSeason = null)
+        {
+            var s = SalaryIn(league, p, forSeason);
+            return p.Farm == true ? Math.Max(0, s - Farm.BuryExempt) : s;
+        }
+
+        /// <summary>What a team has on the cap in a season. During the summer that's next season: deals that have ended are off it, and new ones are on.</summary>
+        public static double Payroll(League league, Team team, double? forSeason = null)
+        {
+            var season = forSeason ?? CapSeason(league);
+            double sum = 0;
+            foreach (var id in team.Roster) sum += CapHitIn(league, league.Players[id], season);
+            return sum + DeadCap(league, team, season);
+        }
+
+        /// <summary>Room under the cap in a season: this one's, or next season's from the day the summer starts. Every rule and every page goes by it.</summary>
+        public static double CapRoom(League league, Team team, double? forSeason = null) => CapFor(league, forSeason) - Payroll(league, team, forSeason);
 
         /// <summary>A buyout: two thirds of the remaining money (one third under 26), over twice the remaining years. Null if there's nothing left to buy out.</summary>
         public static (double PerSeason, double Seasons, double Total)? Buyout(League league, Player p)
@@ -94,8 +133,7 @@ namespace HockeyGM.Season
             var c = p.Contract;
             if (c == null) return null;
             // Before re-signing wraps up, the season that just ended is still counted in the years left.
-            var before = league.Phase == "offseason" && (league.Offseason == null || league.Offseason.Stage == "draft" || league.Offseason.Stage == "re-sign");
-            var remaining = before ? c.YearsLeft - 1 : c.YearsLeft;
+            var remaining = BeforeRollover(league) ? c.YearsLeft - 1 : c.YearsLeft;
             if (remaining <= 0) return null;
             var share = Ratings.Age(p, league.Season) < 26 ? 1.0 / 3 : 2.0 / 3;
             var total = c.Salary * remaining * share;

@@ -21,7 +21,7 @@
  */
 import { CONTRACT_MAX } from './farm';
 import { proSeasons } from './prospects';
-import { askingContract, BASE_CAP, capRoom, LEAGUE_MIN_SALARY, marketValue, qualifyingOffer, SUMMER_ROSTER_MAX } from './contracts';
+import { askingContract, BASE_CAP, capHitIn, capRoom, LEAGUE_MIN_SALARY, marketValue, qualifyingOffer, SUMMER_ROSTER_MAX } from './contracts';
 import { aiValuation, offerUtility } from './negotiation';
 import { applyContract } from './offseason';
 import { age, overall } from './ratings';
@@ -186,7 +186,7 @@ export function withdrawOfferSheet(league: League, team: Team, playerId: PlayerI
 
 /** Would an AI team (or the assistant GM) match? */
 export function aiWouldMatch(league: League, team: Team, p: Player, offer: ContractOffer): boolean {
-  const room = capRoom(league, team) + (p.contract?.salary ?? 0);
+  const room = capRoom(league, team) + capHitIn(league, p);
   if (offer.salary > room) return false;
   const strategy = team.controller.kind === 'ai' ? team.controller.strategy : 'balanced';
   const a = age(p, league.season) + 1;
@@ -198,7 +198,7 @@ export function decideOfferSheet(league: League, team: Team, playerId: PlayerId,
   const c = openCase(league, playerId);
   if (!c || c.teamId !== team.id || !c.sheet) throw new Error('No offer sheet is waiting on your decision');
   const p = league.players[playerId];
-  if (match && c.sheet.offer.salary > capRoom(league, team) + (p.contract?.salary ?? 0)) throw new Error('Not enough cap room to match');
+  if (match && c.sheet.offer.salary > capRoom(league, team) + capHitIn(league, p)) throw new Error('Not enough cap room to match');
   c.sheet.decision = match ? 'match' : 'decline';
 }
 

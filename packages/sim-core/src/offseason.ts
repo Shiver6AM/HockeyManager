@@ -25,6 +25,8 @@ import {
   capGrowth,
   buyoutTerms,
   payroll,
+  capFor,
+  capHitIn,
   capRoom,
   capSeason,
   ELC_SALARY,
@@ -52,7 +54,7 @@ import { closeBooks, newFinances, setOwnerGoals } from './finances';
 import { fantasyOnClock, finishFantasy, runFantasy } from './start';
 import { addNews, considerForHallOfFame, newsFromTransactions } from './news';
 import { offseasonSkillsCoaches } from './skills';
-import { affiliateLabel, capHit, CONTRACT_MAX, contractCount, FARM_TARGET, farmRoster, nhlRoster, sendDown, trimContracts } from './farm';
+import { affiliateLabel, CONTRACT_MAX, contractCount, FARM_TARGET, farmRoster, nhlRoster, sendDown, trimContracts } from './farm';
 import { offseasonStaff } from './staff';
 import { buildSchedule } from './schedule';
 import type { CareerLine, ContractOffer, FaHoldout, FaResult, League, OffseasonStage, Player, PlayerId, StandingsRow, Team, TeamId } from './types';
@@ -428,9 +430,6 @@ function aiResign(league: League, team: Team, p: Player, room: number): Contract
   return null;
 }
 
-/** A player's cap hit next season (farm players count only above the burying exemption). */
-const nextSeasonHit = (x: Player) => capHit(x.extension ? { ...x, contract: { ...x.contract!, salary: x.extension.salary } } : x);
-
 // ---- The re-signing week: offers are answered the next day ----
 
 export const RESIGN_DAYS = 7;
@@ -477,12 +476,9 @@ export function acceptCounter(league: League, team: Team, p: Player) {
 }
 
 function checkNextSeasonCap(league: League, team: Team, p: Player, offer: ContractOffer) {
-  const nextYear = team.roster
-    .filter((id) => id !== p.id)
-    .map((id) => league.players[id])
-    .filter((x) => x.contract && (x.contract.yearsLeft > 1 || x.extension))
-    .reduce((s, x) => s + nextSeasonHit(x), 0);
-  if (nextYear + offer.salary > league.settings.salaryCap) throw new Error('That deal would put you over next season’s cap');
+  // (A qualifying offer he has already been made comes off again.)
+  const next = league.season + 1;
+  if (offer.salary > capRoom(league, team, next) + capHitIn(league, p, next)) throw new Error('That deal would put you over next season’s cap');
 }
 
 /**
@@ -543,8 +539,7 @@ function aiResignDay(league: League, day: number) {
     for (const p of today) {
       decided[p.id] = true;
       if (p.contract?.expiresAs === 'RFA') continue; // qualifying offers are settled when free agency opens
-      const room = capRoom(league, team) + Object.keys(os.expiring).filter((x) => league.players[x]?.teamId === team.id && !league.players[x].extension).reduce((s, x) => s + (league.players[x].contract?.salary ?? 0), 0);
-      const deal = aiResign(league, team, p, room);
+      const deal = aiResign(league, team, p, capRoom(league, team));
       if (deal) {
         p.extension = deal;
         tx(league, 'extension', team.id, p, `${nm(p)} re-signs: ${deal.years} yr × $${(deal.salary / 1e6).toFixed(2)}M`);
@@ -566,6 +561,8 @@ function finishResigning(league: League): number {
     if (!p?.teamId) continue; // retired or gone
     byTeam.set(p.teamId, [...(byTeam.get(p.teamId) ?? []), id]);
   }
+  // The room each has with nobody kept yet: they're added back below, best first.
+  const rooms = new Map([...byTeam].map(([teamId, ids]) => [teamId, capRoom(league, league.teams[teamId]) + ids.reduce((s, id) => s + capHitIn(league, league.players[id]), 0)]));
   // Non-expiring contracts tick down a year now.
   for (const t of Object.values(league.teams)) {
     for (const id of t.roster) {
@@ -576,8 +573,7 @@ function finishResigning(league: League): number {
   let resigned = 0;
   for (const [teamId, ids] of byTeam) {
     const team = league.teams[teamId];
-    // Remove all expiring cap hits first, then add back the ones kept, best first.
-    let room = capRoom(league, team) + ids.reduce((s, id) => s + (league.players[id].contract?.salary ?? 0), 0);
+    let room = rooms.get(teamId)!;
     ids.sort((a, b) => overall(league.players[b]) - overall(league.players[a]));
     for (const id of ids) {
       const p = league.players[id];
@@ -903,17 +899,11 @@ export function offerExtension(league: League, team: Team, p: Player, offer: Con
   if (p.teamId !== team.id) throw new Error('Not your player');
   if (!canExtend(league, p)) throw new Error('He is not eligible for an extension right now');
   if (p.extension) throw new Error('He has already agreed to a new deal');
-  // Committed money next season, not counting this player's current deal.
-  const nextYear = team.roster
-    .filter((id) => id !== p.id)
-    .map((id) => league.players[id])
-    .filter((x) => x.contract && (x.contract.yearsLeft > 1 || x.extension))
-    .reduce((s, x) => s + nextSeasonHit(x), 0);
   const rfaCase = openCase(league, p.id);
   if (rfaCase) {
     // Unsigned RFA during free agency: his qualifying offer is already on the books.
-    if (offer.salary > capRoom(league, team) + p.contract!.salary) throw new Error('Not enough cap room for that deal');
-  } else if (nextYear + offer.salary > league.settings.salaryCap) throw new Error('That deal would put you over next season’s cap');
+    if (offer.salary > capRoom(league, team) + capHitIn(league, p)) throw new Error('Not enough cap room for that deal');
+  } else checkNextSeasonCap(league, team, p, offer);
   const ask = league.offseason?.expiring[p.id] ?? askingContract(league, p);
   const r = respondToOffer(league, p, team, offer, { ask });
   if (r.result === 'accept' && rfaCase) {
@@ -1096,7 +1086,7 @@ function startNewSeason(league: League) {
   for (const t of Object.values(league.teams)) if (t.deadCap) t.deadCap = t.deadCap.filter((d) => d.untilSeason >= league.season);
   league.negotiations = {};
   const grown = capGrowth(league);
-  league.settings.salaryCap = Math.round((league.settings.salaryCap * grown) / 100_000) * 100_000;
+  league.settings.salaryCap = capFor(league, league.season + 1); // (what the summer went by)
   league.settings.salaryFloor = Math.round((league.settings.salaryFloor * grown) / 100_000) * 100_000;
   if (league.transactions.length > 1500) league.transactions = league.transactions.slice(-1500);
 

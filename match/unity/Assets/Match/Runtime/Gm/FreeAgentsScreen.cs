@@ -93,9 +93,8 @@ namespace HockeyGM.Game.Gm
             {
                 var r = Data.Room;
                 if (r.Days > 0) yield return ($"Day {Words.N(r.Day)}", $"of {Words.N(r.Days)}", false);
-                yield return (Words.Money(r.Room), "cap room", r.Room < 0);
-                yield return (Words.Money(r.Payroll), "payroll", false);
-                if (r.Offers > 0) yield return (Words.Some(r.Offers, "offer"), $"out, {Words.Money(r.Offered)}", r.Offered > r.Room);
+                foreach (var fact in CapWords.Facts(r.Cap, r.NextCap)) yield return fact;
+                if (r.Offers > 0) yield return (Words.Money(r.Cap.RoomIfTaken), $"if your {(r.Offers == 1 ? "offer is" : $"{r.Offers} offers are")} taken", r.Cap.RoomIfTaken < 0);
                 if (_view == Wire && Data.Wire != null) yield return (Words.Place(Data.Wire.Place), "in line to claim", false);
                 yield return ($"{r.Healthy} of {r.HealthyMost}", "healthy", r.Healthy > r.HealthyMost);
                 yield return ($"{r.Contracts} of {r.ContractsMost}", "contracts", r.Contracts >= r.ContractsMost);
@@ -126,7 +125,7 @@ namespace HockeyGM.Game.Gm
 
         private static Column<T> Interest<T>(Func<T, DealTerms?> of) => new Column<T>
         {
-            Title = "In you", Help = "How much he'd like to play for you", Width = 84, Left = true, By = r => of(r)?.InterestScore ?? Cells.None,
+            Title = "In you", Help = "How much he'd like to play for you", Width = 106, Left = true, By = r => of(r)?.InterestScore ?? Cells.None,
             Draw = (cell, r) =>
             {
                 if (of(r) is not { } t) return;
@@ -215,7 +214,7 @@ namespace HockeyGM.Game.Gm
             else
                 list.Text(m.Bidding ? "Offers are sealed. He listens for a few days after his first one, then takes the best he has. You can change yours or take it back until then. If none is good enough he comes back a little cheaper."
                     : m.Signing ? "He answers at once, and signs on the spot if he says yes." : "Nobody can be signed just now.", "deal-asked");
-            if (m.Bidding && r.Offered > r.Room) list.Text("Your offers add up to more than your cap room. That's allowed, but once some are taken, those you can't afford any more are dropped.", "deal-asked warn");
+            if (m.Bidding && r.Cap.RoomIfTaken < 0) list.Text("Your offers add up to more than your cap room. That's allowed, but once some are taken, those you can't afford any more are dropped.", "deal-asked warn");
             var all = Pending ? m.Coming : m.Players;
             Filters(list, all);
             var rows = all.Where(Fits).ToList();
@@ -317,10 +316,10 @@ namespace HockeyGM.Game.Gm
             Offer.For(id, t, r.Mine);
             Offer.Under(into, new OfferTo
             {
-                Terms = t, Sealed = m.Bidding, Counts = !m.Bidding, Make = m.Bidding ? r.Mine == null ? "Make the offer" : "Change it to" : "Offer", Room = Data.Room.Room, Blocked = Full, Close = () => Under(id),
+                Terms = t, Sealed = m.Bidding, Counts = !m.Bidding, Make = m.Bidding ? r.Mine == null ? "Make the offer" : "Change it to" : "Offer", Room = Data.Room.Room, Season = Data.Room.Cap.Season, Blocked = Full, Close = () => Under(id),
                 Says = f =>
                 {
-                    var after = $"Cap room after: {Words.Money(Data.Room.Room - f.Salary)}.";
+                    var after = $"{Words.Season(Data.Room.Cap.Season)} cap room after: {Words.Money(Data.Room.Room - f.Salary)}.";
                     if (!m.Bidding) return after;
                     var others = r.Offers - (r.Mine != null ? 1 : 0);
                     return $"{(others == 0 ? "Nobody else has made him an offer." : $"{Words.Some(others, "other team is", "other teams are")} in on him.")} {(r.Holdouts > 0 && r.DecidesIn == null ? "He turned down everybody before. " : "")}{after}";
@@ -432,19 +431,20 @@ namespace HockeyGM.Game.Gm
             if (ours)
             {
                 Offer.For(id, t, null);
-                // (His old salary counts against the cap until he signs.)
-                Offer.Under(into, new OfferTo { Terms = t, Room = page.Room.Room + (r.Player.Salary ?? 0), Act = f => Extend(id, f), Close = () => Under(id) });
+                // (His qualifying offer counts against the cap until he signs.)
+                Offer.Under(into, new OfferTo { Terms = t, Room = page.Room.Room + r.CapHit, Season = page.Room.Cap.Season, Act = f => Extend(id, f), Close = () => Under(id),
+                    Says = f => $"{Words.Season(page.Room.Cap.Season)} cap room after: {Words.Money(page.Room.Room + r.CapHit - f.Salary)}, with his qualifying offer off it." });
                 return;
             }
             // (It has to beat his qualifying offer.)
             Offer.For(id, t, new DealInfo { Salary = Math.Max(t.AskSalary, r.Qualified + 25_000), Years = Math.Min(RestrictedFreeAgents.MaxSheetYears, t.AskYears) });
             Offer.Under(into, new OfferTo
             {
-                Terms = t, Longest = RestrictedFreeAgents.MaxSheetYears, Kinds = false, Sealed = true, Counts = false, Make = "Send the sheet", Room = page.Room.Room, Blocked = Full, Close = () => Under(id),
+                Terms = t, Longest = RestrictedFreeAgents.MaxSheetYears, Kinds = false, Sealed = true, Counts = false, Make = "Send the sheet", Room = page.Room.Room, Season = page.Room.Cap.Season, Blocked = Full, Close = () => Under(id),
                 Says = f =>
                 {
                     var cost = page.CostOf(f.Salary);
-                    return $"If {r.Team.City} don't match, you owe them {char.ToLowerInvariant(cost.Picks[0]) + cost.Picks.Substring(1)}{(cost.Have ? "" : ", which you no longer have")}. Cap room after: {Words.Money(page.Room.Room - f.Salary)}.";
+                    return $"If {r.Team.City} don't match, you owe them {char.ToLowerInvariant(cost.Picks[0]) + cost.Picks.Substring(1)}{(cost.Have ? "" : ", which you no longer have")}. {Words.Season(page.Room.Cap.Season)} cap room after: {Words.Money(page.Room.Room - f.Salary)}.";
                 },
                 Act = f =>
                 {
@@ -523,10 +523,10 @@ namespace HockeyGM.Game.Gm
         {
             var o = Data.Own!;
             PlayerInfo Of(OwnDealRow r) => r.Player;
-            var left = o.Room.Cap - o.WithKept;
-            Line(list, (Words.Money(o.Committed), "committed next season", false), (Words.Money(o.WithKept), "with agreed deals and qualifying offers", false), (Words.Money(left), "cap room left", left < 0));
+            Line(list, CapWords.Sum(o.Next));
+            if (CapWords.Without(o.Next, o.Room.Stage != "season") is { Length: > 0 } without) list.Text(without, "deal-asked");
             if (o.Deciding)
-                list.Text("He gets three offers from you, and answers the next day. A restricted man you qualify stays yours, though others can send him an offer sheet. Those you don't decide on, your assistant does when free agency opens.", "deal-asked");
+                list.Text("He gets three offers from you, and answers the next day. A restricted man you qualify stays yours, though others can send him an offer sheet. Those you don't decide on, your assistant does when free agency opens, and the ones he keeps use up cap room.", "deal-asked");
             if (Undone is { Count: > 0 } undone)
                 list.Text($"{Words.Some(undone.Count, "restricted man", "restricted men")} without a deal or a qualifying offer: {Words.Money(undone.Sum(r => r.MustOffer ?? 0))} to qualify {(undone.Count == 1 ? "him" : "them all")}.", "deal-asked");
             if (o.Players.Count == 0) list.Text(o.Room.Stage == "season" ? "Nobody of yours is in the last year of his deal." : o.Deciding ? "None of your deals are up." : "That's been decided. Your restricted free agents are under Restricted.", "dim");
@@ -540,7 +540,7 @@ namespace HockeyGM.Game.Gm
                 c.Add(Cells.Number<OwnDealRow>("Had", "What he makes now", r => r.Player.Salary ?? 0, r => Words.Money(r.Player.Salary ?? 0), 72, 5));
                 c.AddRange(new[] { Asks<OwnDealRow>(r => r.Terms), Term<OwnDealRow>(r => r.Terms) });
                 c.Add(Cells.Written<OwnDealRow>("Qualifying offer", "What keeps your right to match for a year, and how he'd take it", Qualifying, 200));
-                c.Add(new Column<OwnDealRow> { Title = "Where it stands", Width = 190, Left = true, ByName = Doing, Text = Doing, Class = r => r.Agreed != null || r.Qualified ? "up" : r.Pending != null ? "" : r.LettingGo ? "hot-1" : r.Answer == "counter" ? "hot-3" : "soft" });
+                c.Add(new Column<OwnDealRow> { Title = "Where it stands", Width = 168, Left = true, ByName = Doing, Text = Doing, Class = r => r.Agreed != null || r.Qualified ? "up" : r.Pending != null ? "" : r.LettingGo ? "hot-1" : r.Answer == "counter" ? "hot-3" : "soft" });
                 c.Add(Rows.Acts<OwnDealRow>(o.Players.Any(r => r.Counter != null && r.CanOffer && r.Agreed == null) ? 372 : !o.Deciding ? 158 : o.Players.Any(r => r.Pending != null) ? 320 : 236, Does));
                 return c;
             }, $"{(o.Room.Stage == "season" ? "Last year of his deal" : "Your expiring players")} ({o.Players.Count})", below: Renew);
@@ -576,7 +576,8 @@ namespace HockeyGM.Game.Gm
             Offer.For(id, r.Terms, r.Counter ?? r.Pending);
             Offer.Under(into, new OfferTo
             {
-                Terms = r.Terms, Room = o.Room.Cap - o.WithKept, Act = f => Extend(id, f), Close = () => Under(id), Says = f => $"{(o.NextDay ? "He answers tomorrow. " : "")}Next season's cap room after: {Words.Money(o.Room.Cap - o.WithKept - f.Salary)}.",
+                Terms = r.Terms, Room = o.Next.Room + r.CapHit, Season = o.Next.Season, Act = f => Extend(id, f), Close = () => Under(id),
+                Says = f => $"{(o.NextDay ? "He answers tomorrow. " : "")}{Words.Season(o.Next.Season)} cap room after: {Words.Money(o.Next.Room + r.CapHit - f.Salary)}.",
             });
         }
     }

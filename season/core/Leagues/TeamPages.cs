@@ -8,7 +8,7 @@ namespace HockeyGM.Season
     // and records.ts on the website.
 
     /// <summary>What a player's deal makes of one season.</summary>
-    public enum DealYear { None, Contract, Extension, Offer, Rfa, Ufa }
+    public enum DealYear { None, Contract, Extension, Qualifying, Offer, Rfa, Ufa }
 
     public sealed class ContractRow
     {
@@ -45,13 +45,50 @@ namespace HockeyGM.Season
         public string Status = "";
     }
 
-    /// <summary>A season's cap, as things stand.</summary>
+    /// <summary>
+    /// A team's cap in a season, as things stand. Every page that says how much room there is takes it from here, and the rules go by the
+    /// same sum (Contracts.CapRoom), so it's the same number wherever it's shown. From the day the summer starts that's next season's.
+    /// </summary>
     public sealed class CapYear
     {
         public double Season, Cap, Signed, Salaries, Dead, Offered;
-        public double Room => Cap - Salaries - Dead;
+        /// <summary>Qualifying offers, made or about to be, and to how many: they count until he signs or goes.</summary>
+        public double Qualifying, Qualified;
+        /// <summary>Men on the team now who aren't signed for this season, and what they count today. Nothing here is in the sum.</summary>
+        public double Ending, EndingPay;
+        /// <summary>Offers out that would count in it.</summary>
+        public int Offers;
+        public double Payroll => Salaries + Qualifying + Dead;
+        public double Room => Cap - Payroll;
         /// <summary>The room there'd be if every offer were taken.</summary>
         public double RoomIfTaken => Room - Offered;
+
+        internal static CapYear Of(League league, Team team, double season, bool mine)
+        {
+            var year = new CapYear { Season = season, Cap = Contracts.CapFor(league, season), Dead = Contracts.DeadCap(league, team, season) };
+            var from = season - Contracts.CapSeason(league);
+            foreach (var p in team.Roster.Select(id => league.Players[id]))
+            {
+                if (p.Contract == null) continue;
+                var (salary, hit) = (Contracts.SalaryIn(league, p, season), Contracts.CapHitIn(league, p, season));
+                if (salary <= 0) (year.Ending, year.EndingPay) = (year.Ending + 1, year.EndingPay + Farm.CapHit(p));
+                else if (from == 0 && (RestrictedFreeAgents.CaseOf(league, p.Id)?.TeamId == team.Id || ByQualifying(league, p))) (year.Qualified, year.Qualifying) = (year.Qualified + 1, year.Qualifying + hit);
+                else (year.Signed, year.Salaries) = (year.Signed + 1, year.Salaries + hit);
+            }
+            if (!mine) return year;
+            foreach (var (id, start, offer) in ContractsPage.Offers(league, team))
+            {
+                if (from < start || from >= start + offer.Years) continue;
+                year.Offers++;
+                // (A new deal takes the place of his qualifying offer.)
+                year.Offered += offer.Salary - (league.Players[id].TeamId == team.Id ? Contracts.CapHitIn(league, league.Players[id], season) : 0);
+            }
+            return year;
+        }
+
+        /// <summary>His deal is up, and what he's down for is the qualifying offer his team means to make him.</summary>
+        internal static bool ByQualifying(League league, Player p) =>
+            Contracts.BeforeRollover(league) && p.Extension == null && (p.Contract?.YearsLeft ?? 2) <= 1 && Contracts.SalaryIn(league, p) > 0;
     }
 
     public sealed class ContractsPage
@@ -72,7 +109,7 @@ namespace HockeyGM.Season
             var first = Contracts.CapSeason(league);
             var os = league.Offseason;
             // (Until re-signing wraps up, the season that just ended is still counted in the years left.)
-            var before = league.Phase == "offseason" && (os == null || os.Stage is "fantasy-draft" or "draft" or "re-sign");
+            var before = Contracts.BeforeRollover(league);
             var page = new ContractsPage { Seasons = Enumerable.Range(0, 7).Select(i => first + i).ToList() };
             foreach (var p in team.Roster.Select(id => league.Players[id]))
             {
@@ -82,12 +119,13 @@ namespace HockeyGM.Season
                 PendingOffer? offer = null;
                 if (mine && next == null && os?.PendingOffers != null && os.PendingOffers.TryGet(p.Id, out var sent) && sent.TeamId == team.Id) offer = sent;
                 var starts = c == null ? 0 : Math.Max(0, c.YearsLeft - 1);
-                var row = new ContractRow { Player = PlayerInfo.Of(league, p, viewer ?? team), CapHit = Farm.CapHit(p), RunsOut = left <= 1 && next == null, MinorSalary = Contracts.IsTwoWay(c) ? Contracts.MinorSalary(c!) : (double?)null, Years = new (double?, DealYear)[page.Seasons.Count] };
+                var row = new ContractRow { Player = PlayerInfo.Of(league, p, viewer ?? team), CapHit = Contracts.CapHitIn(league, p), RunsOut = left <= 1 && next == null, MinorSalary = Contracts.IsTwoWay(c) ? Contracts.MinorSalary(c!) : (double?)null, Years = new (double?, DealYear)[page.Seasons.Count] };
                 for (var i = 0; i < row.Years.Length; i++)
                     row.Years[i] = i < left ? (c!.Salary, DealYear.Contract)
                         : next != null && i < left + next.Years ? (next.Salary, DealYear.Extension)
                         : offer != null && i >= starts && i < starts + offer.Offer.Years ? (offer.Offer.Salary, DealYear.Offer)
-                        : i == left + (next?.Years ?? 0) ? ((double?)null, (next != null ? Contracts.ExpiresAs(Ratings.Age(p, first + left + next.Years), 99) : c?.ExpiresAs ?? "UFA") == "RFA" ? DealYear.Rfa : DealYear.Ufa)
+                        : i == left && offer == null && CapYear.ByQualifying(league, p) ? (Contracts.SalaryIn(league, p), DealYear.Qualifying)
+                        : i == left + (next?.Years ?? (offer == null && CapYear.ByQualifying(league, p) ? 1 : 0)) ? ((double?)null, (next != null ? Contracts.ExpiresAs(Ratings.Age(p, first + left + next.Years), 99) : c?.ExpiresAs ?? "UFA") == "RFA" ? DealYear.Rfa : DealYear.Ufa)
                         : (null, DealYear.None);
                 if (mine)
                 {
@@ -101,20 +139,7 @@ namespace HockeyGM.Season
                 page.Players.Add(row);
             }
             page.Players = page.Players.OrderBy(r => r.Player.Farm).ThenByDescending(r => r.CapHit).ThenBy(r => r.Player.Id, StringComparer.Ordinal).ToList();
-            var offers = mine ? Offers(league, team) : new List<(double From, ContractOffer Offer)>();
-            for (var i = 0; i < page.Seasons.Count; i++)
-            {
-                var year = new CapYear { Season = page.Seasons[i], Cap = Js.Round(league.Settings.SalaryCap * Math.Pow(Contracts.CapGrowth(league), i) / 100_000) * 100_000, Dead = Contracts.DeadCap(league, team, page.Seasons[i]) };
-                foreach (var r in page.Players)
-                    if (r.Years[i] is ({ } salary, DealYear.Contract or DealYear.Extension))
-                    {
-                        year.Signed++;
-                        year.Salaries += r.Player.Farm ? Math.Max(0, salary - Farm.BuryExempt) : salary;
-                    }
-                foreach (var (from, offer) in offers)
-                    if (i >= from && i < from + offer.Years) year.Offered += offer.Salary;
-                page.Cap.Add(year);
-            }
+            page.Cap = page.Seasons.Select(s => CapYear.Of(league, team, s, mine)).ToList();
             page.Dead = StillPaid(league, team);
             if (mine) page.Open = OpenOffers(league, team, first);
             return page;
@@ -141,17 +166,17 @@ namespace HockeyGM.Season
             return all;
         }
 
-        /// <summary>Every offer a team has out, and how many seasons from now it would start.</summary>
-        internal static List<(double From, ContractOffer Offer)> Offers(League league, Team team)
+        /// <summary>Every offer a team has out: to whom, and how many seasons from now it would start.</summary>
+        internal static List<(string Id, double From, ContractOffer Offer)> Offers(League league, Team team)
         {
-            var all = new List<(double, ContractOffer)>();
+            var all = new List<(string, double, ContractOffer)>();
             if (!(league.Offseason is { } os)) return all;
             foreach (var x in os.PendingOffers?.Entries() ?? Enumerable.Empty<KeyValuePair<string, PendingOffer>>())
-                if (x.Value.TeamId == team.Id && league.Players.TryGet(x.Key, out var p)) all.Add((p.Contract == null ? 0 : Math.Max(0, p.Contract.YearsLeft - 1), x.Value.Offer));
+                if (x.Value.TeamId == team.Id && league.Players.TryGet(x.Key, out var p)) all.Add((x.Key, p.Contract == null ? 0 : Math.Max(0, p.Contract.YearsLeft - 1), x.Value.Offer));
             foreach (var kind in new[] { os.Bids, os.Sheets })
                 if (kind != null && kind.TryGet(team.Id, out var mine))
                     foreach (var x in mine.Entries())
-                        if (league.Players.Has(x.Key)) all.Add((0, x.Value));
+                        if (league.Players.Has(x.Key)) all.Add((x.Key, 0, x.Value));
             return all;
         }
     }
@@ -176,10 +201,10 @@ namespace HockeyGM.Season
 
         internal static RosterNote Of(League league, Team team, Player p, bool mine)
         {
-            var salary = p.Contract?.Salary ?? 0;
+            var salary = Contracts.SalaryIn(league, p);
             var n = new RosterNote
             {
-                Covering = p.InjuryCallUp == true, Exempt = Waivers.Exemption(league, p), CapHit = Farm.CapHit(p), CapHitMoved = p.Farm == true ? salary : Math.Max(0, salary - Farm.BuryExempt),
+                Covering = p.InjuryCallUp == true, Exempt = Waivers.Exemption(league, p), CapHit = Contracts.CapHitIn(league, p), CapHitMoved = p.Farm == true ? salary : Math.Max(0, salary - Farm.BuryExempt),
             };
             if (league.ProspectStats != null && league.ProspectStats.TryGet(p.Id, out var m)) (n.MinorWins, n.MinorSavePct) = (m.W ?? 0, m.Sa > 0 ? 1 - (m.Ga ?? 0) / m.Sa : null);
             if (!mine) return n;

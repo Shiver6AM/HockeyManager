@@ -13,7 +13,7 @@
  * some a little generous, which is the manager's to judge.
  */
 import { assetFits, BLOCK_DISCOUNT, NEED_BONUS, positionNeeds, tradeBlock } from './block';
-import { capRoom } from './contracts';
+import { capHitIn, capRoom } from './contracts';
 import { withMemo } from './memo';
 import { age, overall } from './ratings';
 import { deriveSeed, Rng } from './rng';
@@ -337,7 +337,7 @@ function sellToManager(league: League, A: Team, H: Team, askedAbout: Set<PlayerI
   const strategy = A.controller.kind === 'ai' ? A.controller.strategy : 'balanced';
 
   for (const c of candidates) {
-    const salary = c.p.contract?.salary ?? 0;
+    const salary = capHitIn(league, c.p);
     // If he can't fit the salary, it offers to keep half of it.
     const canRetain = !!c.p.contract && retainedSeasons(league, c.p) >= 1 && retainedCount(league, A) < RETENTION.maxContracts;
     const shares = capRoom(league, H) >= salary ? [0] : canRetain ? [0, RETENTION.max] : [0];

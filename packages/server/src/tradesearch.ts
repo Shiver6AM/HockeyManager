@@ -10,6 +10,7 @@ import {
   age,
   assetFits,
   bodyOf,
+  capHitIn,
   capRoom,
   coachability,
   overall,
@@ -225,7 +226,7 @@ export function searchPlayers(L: League, viewer: string | null, q: SearchInput) 
       if (q.expiresAs === 'unsigned' ? !!c : q.expiresAs === 'ELC' ? c?.kind !== 'ELC' : q.expiresAs !== 'any' && c?.expiresAs !== q.expiresAs) continue;
       if (q.health === 'healthy' && p.injury) continue;
       if (q.health === 'injured' && !p.injury) continue;
-      if (q.affordable && (c?.salary ?? 0) > room) continue;
+      if (q.affordable && capHitIn(L, p) > room) continue;
       const onBlock = block.has(id);
       if (q.onBlock && !onBlock) continue;
       const fits = assetFits(L, { kind: 'player', id }, myNeeds);

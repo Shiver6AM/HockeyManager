@@ -49,7 +49,9 @@ public sealed class FreeAgentsPageTests : IDisposable
         page = await league.OwnDeals();
         Assert.Equal(restricted.Select(r => r.Player.Id).OrderBy(x => x), page.Players.Where(r => r.Qualified).Select(r => r.Player.Id).OrderBy(x => x));
         Assert.True(page.Players.Single(r => r.LettingGo).Player.Id == gone.Player.Id);
-        Assert.Equal(page.Committed + restricted.Sum(r => r.MustOffer!.Value), page.WithKept);
+        // (On the farm he counts less.)
+        Assert.Equal(page.Committed + page.Players.Sum(r => r.CapHit), page.WithKept);
+        Assert.All(page.Players.Where(r => r.Qualified && !r.Player.Farm), r => Assert.Equal(r.MustOffer!.Value, r.CapHit));
         await league.LetGo(gone.Player.Id, false);
         Assert.DoesNotContain((await league.OwnDeals()).Players, r => r.LettingGo);
         await Assert.ThrowsAsync<InvalidOperationException>(() => league.Qualify(gone.Player.Id, true));
@@ -61,6 +63,61 @@ public sealed class FreeAgentsPageTests : IDisposable
         Assert.Contains(market.Coming, r => !r.Ours && r.Player.Team != null);
         Assert.False((await league.Restricted()).Known);
         await Assert.ThrowsAsync<InvalidOperationException>(() => league.OfferFreeAgent(market.Coming[0].Player.Id, 5e6, 3));
+    }
+
+    /// <summary>What every page says there is, which has to be the same: by the team, its contracts, the market, its own deals, and a trade.</summary>
+    private static async Task<double> SameEverywhere(LocalLeague league, double season)
+    {
+        var team = await league.Team("HAL");
+        var (contracts, market, own, trades) = (await league.TeamContracts("HAL"), await league.FreeAgents(), await league.OwnDeals(), await league.TradeCenter());
+        var room = team.Cap.Room;
+        Assert.Equal(season, team.Cap.Season);
+        Assert.Equal((room, season), (contracts.Cap[0].Room, contracts.Cap[0].Season));
+        Assert.Equal((room, season), (market.Room.Room, market.Room.Cap.Season));
+        Assert.Equal((room, season), (trades.Room, trades.Season));
+        Assert.Equal(room, team.SalaryCap - team.Payroll);
+        // What it comes to, man by man.
+        Assert.Equal(team.Cap.Salaries + team.Cap.Qualifying, contracts.Players.Sum(r => r.CapHit));
+        Assert.Equal(contracts.Cap[0].Salaries + contracts.Cap[0].Qualifying, team.Notes.Values.Sum(n => n.CapHit));
+        // Next season's, where that's another one.
+        var ahead = team.NextCap ?? team.Cap;
+        Assert.Equal((ahead.Room, ahead.Cap), (own.Next.Room, own.Next.Cap));
+        Assert.Equal(ahead.Room, contracts.Cap.Single(y => y.Season == ahead.Season).Room);
+        Assert.Equal(team.NextCap?.Room, trades.NextRoom);
+        return ahead.Room;
+    }
+
+    [Fact]
+    public async Task TheCapIsTheSameOnEveryPageAllSummer()
+    {
+        using (var drafting = MakeLeague("draft")) await SameEverywhere(drafting, 2026);
+        using var league = MakeLeague("re-sign");
+        const double next = 2026;
+        var room = await SameEverywhere(league, next);
+
+        // An offer isn't counted until he takes it, but it's said what there'd be then. A qualifying offer is, at once.
+        var own = await league.OwnDeals();
+        var man = own.Players.First(r => r.Status == "UFA" && !r.Player.Farm);
+        await league.OfferExtension(man.Player.Id, man.Terms.AskSalary, man.Terms.AskYears);
+        Assert.Equal(room, await SameEverywhere(league, next));
+        own = await league.OwnDeals();
+        Assert.Equal((1, room - own.Players.First(r => r.Pending != null).Pending!.Salary), (own.Next.Offers, own.Next.RoomIfTaken));
+        await league.WithdrawExtension(man.Player.Id);
+        await league.QualifyEveryone(true);
+        foreach (var r in own.Players.Where(r => r.Status == "UFA")) await league.LetGo(r.Player.Id, true);
+        var kept = await SameEverywhere(league, next);
+        Assert.True(kept <= room); // (nothing, when they are all on the farm)
+
+        // With all of that decided, nothing changes when free agency opens.
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.FreeAgency));
+        Assert.Equal(kept, await SameEverywhere(league, next));
+        var cap = (await league.Team("HAL")).SalaryCap;
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.TrainingCamp));
+        await SameEverywhere(league, next);
+        await league.Advance(AdvanceTarget.Until(AdvanceTarget.NextSeason));
+        await SameEverywhere(league, next);
+        Assert.Equal(cap, (await league.Team("HAL")).SalaryCap);
+        Assert.NotNull((await league.Team("HAL")).NextCap);
     }
 
     [Fact]

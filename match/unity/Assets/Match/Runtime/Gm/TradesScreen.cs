@@ -112,7 +112,8 @@ namespace HockeyGM.Game.Gm
             get
             {
                 var p = Data.Page;
-                yield return (Words.Money(p.Room), "cap room", p.Room < 0);
+                yield return (Words.Money(p.Room), CapWords.Label(p.Season), p.Room < 0);
+                if (p.NextRoom is double next) yield return (Words.Money(next), $"in {Words.Season(p.Season + 1)}", next < 0);
                 if (p.Closed != null) yield return (p.Closed, "", true);
                 else if (p.DaysToDeadline is double d) yield return d == 0 ? ("Today", "is the deadline", true) : (Words.Some(d, "day"), "to the deadline", d <= 7);
                 yield return ($"{p.Shared} of {Words.N(TradesPage.SharedMost)}", "salaries shared", false);
@@ -332,7 +333,7 @@ namespace HockeyGM.Game.Gm
             head.Logo(side.Record.Team, "crest-row");
             head.Text($"You {(mine ? "give" : "get")} ({side.Record.Team.City})", "strong");
             head.Box("apart");
-            head.Text($"Cap room {Words.Money(side.Room)}", "deal-soft");
+            head.Text($"{Words.Money(side.Room)} {CapWords.Label(Data.Page.Season)}", "deal-soft");
             var list = sheet.Add(new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden }, "deal-list");
             _lists[k] = list;
             // (It stays where it was when the page is drawn again.)
@@ -500,7 +501,8 @@ namespace HockeyGM.Game.Gm
                     line.Text(say(v.After), "strong deal-is " + (!better || Math.Abs(v.After - v.Now) < 0.05 ? "" : v.After > v.Now ? "up" : "down"));
                 }
                 static string One(double v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-                After("Your cap room", x.Room, Words.Money);
+                After($"Your {CapWords.Label(x.Season)}", x.Room, Words.Money);
+                if (x.NextRoom is { } next) After($"In {Words.Season(x.Season + 1)}", next, Words.Money);
                 After("Theirs", x.TheirRoom, Words.Money);
                 After("Your forwards", x.Forwards, One, true);
                 After("Your defense", x.Defense, One, true);
@@ -825,7 +827,7 @@ namespace HockeyGM.Game.Gm
             bar.Many("Traits", TradesPage.AllTraits.Where(t => t.Goalie ? goalies : skaters).Select(t => (t.Id, t.Label, t.Goalie ? "Goalies" : "Skaters")).ToList(), q.Traits, "Any");
             bar.Toggle("On their block", q.OnBlock, v => q.OnBlock = v);
             bar.Toggle("Fits my needs", q.Fits, v => q.Fits = v, "Fills one of the needs on your trade block");
-            bar.Toggle("Fits my cap room", q.Affordable, v => q.Affordable = v, $"At most {Words.Money(p.Room)}");
+            bar.Toggle("Fits my cap room", q.Affordable, v => q.Affordable = v, $"At most {Words.Money(p.Room)} against the {Words.Season(p.Season)} cap");
 
             Span Stat(string key) => q.Stats.TryGetValue(key, out var s) ? s : q.Stats[key] = new Span();
             Span Rating(int key) => q.Ratings.TryGetValue(key, out var s) ? s : q.Ratings[key] = new Span();
