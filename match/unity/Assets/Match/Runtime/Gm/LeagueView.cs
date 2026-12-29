@@ -544,7 +544,7 @@ namespace HockeyGM.Game.Gm
             }
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             if (_tabs.TryGetValue("Trades", out var trades)) trades.text = o.TradeOffers.Count > 0 ? $"Trades ({o.TradeOffers.Count})" : "Trades";
-            trades?.EnableInClassList("calls", o.TradeOffers.Count > 0);
+            trades?.EnableInClassList("asking", o.TradeOffers.Count > 0);
             _title.text = Page.Title;
             Crashes.Where = $"Season, {Page.Title}";
             Tell();
