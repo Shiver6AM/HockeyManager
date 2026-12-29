@@ -297,8 +297,8 @@ right stick. What each push does is in the table of stage 15.16, which replaced 
   is harder to poke (up to 45% less at a full stroke) and the goalie's tracking lags it, but quick
   hands and a puck at the edge of his reach make it wobble more, and a big wobble loses it; good
   `handling` pays less for both.
-- *Shooting:* with the puck pulled back beside him the shot's windup is under way (`PlayerState.Drawback`), so
-  the shot off it has only the swing left.
+- *Shooting:* pulled back, the shot's windup is under way (`PlayerState.Drawback`), so the shot off it has only the
+  swing left. The stick goes up behind him while the puck waits where he'll hit it (`Stick.Winding`).
 - *Protecting* (Z): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
   For everyone, a poke can't reach a puck through the carrier's body: the stick catches the man.
 - *Calling for the puck* (Q): the AI carrier rethinks at once and values a pass to you a little
@@ -775,7 +775,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 |---|---|
 | Left, right | handles it to his own left or right, in front of him, as far as it's pushed |
 | Up | shoots, however fast it's pushed: a snap shot from the middle, a wrist shot from out wide on his forehand or off a short pull |
-| Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s); a longer hold leaves less of the swing to come |
+| Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s). Pulling back is the windup and the push only swings: 8 ticks, however long it was held. The longer the pull, the higher the stick and the harder the shot, up to 24 ticks (0.47.0) |
 | Out to his backhand, then up | a backhand |
 | Down, then let go | a fake |
 | Rolled around the bottom | a toe drag (stage 15.17) |
@@ -784,6 +784,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
   Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
 - **One push, one shot:** the stick has to have been down below 0.3 since the last shot, or since he got the puck, so a stick still held up when a pass arrives doesn't fire it.
 - **Aim** is the left stick (or the cursor), exactly as for the shoot button, and it picks the height too (stage 15.26). How hard it goes is down to the shot and the shooter, not how fast the thumb moved.
+- **After a shot** he finishes his swing before he turns (`Skating.FollowingThrough`), and a left stick still where it picked the corner doesn't steer for 0.6 s (`ShotPicker.ThumbStays`): he used to whip round to face it.
 - **One-timer:** up while the pass is on its way, or back to wind up for it. To the side doesn't count.
 - Without the puck his blade follows the stick the same way, and with the stick held out a flick up pokes ahead of him. A flick that throws a hit is the one thing that goes the way it points on the screen: it's aimed at a man, not at a side. The mouse's skill stick (middle button) works the same way as the gamepad's.
 - Not there yet, from EA's list: the special dekes (between the legs, one-handed, the lacrosse move). They need motions of their own.
@@ -1368,3 +1369,52 @@ The trial with made-up lag, a scripted person on each side:
   to get out, a second man digs the puck out, and after 3.5 s it's whistled. *Win the Wall* lets him kick it free.
 - **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
 - `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.
+
+### What only the website had (core 0.50.0)
+
+Compared page by page with the website, the game now has these too:
+
+- **Simcasts.** A goal goes up over the ice with the crest, the scorer, who set it up and the score (`WatchScreen.Pop`). They're heard as well
+  (`WatchScreen.Hear`): the horn and the roar at home, a groan the other way, whistles, faceoffs and the buzzer, and at the two slower speeds saves, blocks and
+  hits, over a building that gets louder late in a close one (`LeaguePage.Noise`, which `MatchApp.Sounds` plays in the menus). The latest play lights up,
+  the latest shot ripples, and the mouse on a shot says what it was.
+- **Simcasts together.** In a friends' league a simcast is shared (`ILeague.Watch`, `WatchOn`, `RunWatch`; `SharedWatch`): whoever starts it, or the commissioner,
+  runs it, and the others join from the home page or the schedule. The website tells the app who did what, only as far as it has been shown (`simcast.state` with `app`).
+- **The commissioner.** Trades that wait for approval are at the top of Trades, to approve or veto; whether they wait, whether games between managers can be
+  played, and how long the league waits for one are in the league's settings. So is how the league has moved on lately.
+- **Who's in it.** There too the commissioner lets somebody else sim, takes a manager's team from him, makes a new code to join with, and sets when the league
+  moves on by itself (`LeagueClock`: the website's usual times; others are set on the website). Making a code for a forgotten password stays on the website.
+- **Filter** on a team's page narrows its roster as in a trade (`PlayerFilters`). Goal difference by game and points by season are columns (`ChartLine.Bars`).
+- **Notices.** A chime (`Sfx.Chime`) for a new offer or notice and when it's your pick, the Trades tab lit while an offer waits, and a sign of what each
+  notice is about (`NoticeSign`). What a sim did, or that it was stopped early, is said when it ends.
+- **Numbers.** Charts say what's under the mouse; games on the home page have crests and dim the loser; a bar shows how much of the cap a team has spent.
+
+The website has to be deployed with `simcast.state`'s `app` before simcasts together work, and with `seenBy`'s `boss` before the commissioner sees others' trades.
+
+## Nobody stands like a statue (core 0.48.0)
+
+- **Standing and coasting** he shifts his weight, breathes and looks round, on slow waves that never line up (`SkaterMotion.Drift`). In the stride his trunk goes down into a push and up out of it.
+- **Passes, pokes, lifts and blocks** go through one curve for the whole body (`Swing` in `SkaterMotion.Playing`): hips, then chest, then arms, fastest at the puck.
+- **Shots and passes off to the side** turn him toward where the puck is going (`SkaterFigure.Square`, from `ViewPlayer.Aim`), as far as the puck beside him allows. Drawing only: nothing in the game's results changes.
+- `AliveTests` asks for a least amount of movement. What was measured is in `docs/motion-review.md`.
+
+### Taking what's there (core 0.49.0)
+
+From the owner watching the computer play itself: men on a breakaway pulled up and passed it back, nobody looked up the ice, passes went straight into sticks, and a side
+that had lost the puck kept skating the wrong way.
+
+- **In the clear** (`Decisions.InTheClear`: nobody but the goalie nearer the net) he goes at it all out, and only passes to a man going in with him.
+- **The blue line** (`TeamAI.WaitForThem`): the carrier only eases off for a teammate who is really over it and won't be out in time. A man still onside is no reason to stop.
+- **Ice in front of him** (`Decisions.RoomAhead`, `TeamBrain.OpenIce`): he picks the open way up, and skates all out from the first stride. A defenceman at the point with room steps in.
+- **Passes**: a man standing in the lane counts (`InTheWay`; he was barely read before), going up the ice is worth something and going back costs, a man alone in the slot on a
+  power play is what they're looking for, and a missed long pass isn't priced like a certain icing any more. Covered with nothing on, he skates on rather than throwing it away.
+- **A pass back to the line** is met from behind (`ReceiveByLine`), so fewer slip out and put everybody offside.
+- **Lost it** (`TeamAI.JustLostIt`): for a second and a half nobody goes up the ice for anything but the puck: they stop hard and come back.
+- **Loose in their zone**, the first man goes flat out, whoever else is near.
+- `match-harness chances` measures all of it (`--causes` breaks it down); `core.tests/ChancesTests.cs`.
+
+### Games together add up (0.51.0)
+
+Every two players keep the games they've been linemates or partners, for their whole careers and any team (`Chemistry.GamesTogether`,
+twin of `sim-core/src/chemistry.ts`); a line knows each other as well as its pairs do on average. Before, whole lines were counted, up
+to 30, and forgotten when the lines changed. A league from then has its lines split into pairs before its next game (`SplitLines`).

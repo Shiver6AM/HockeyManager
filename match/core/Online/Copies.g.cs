@@ -75,6 +75,8 @@ namespace HockeyGM.Match.AI
             Copy.Array(o._shotAim, _shotAim);
             _personsPass = o._personsPass;
             _tick = o._tick;
+            Copy.Array(o._hadAt, _hadAt);
+            Copy.Array(o._lostAt, _lostAt);
             Copy.Array(o._dumpedAt, _dumpedAt);
             _alone = o._alone;
             _move = o._move;
@@ -500,9 +502,12 @@ namespace HockeyGM.Match.View
         internal void CopyFrom(ShotPicker o)
         {
             _held = o._held;
+            _picked = o._picked;
             _taken = o._taken;
             _side = o._side;
             _since = o._since;
+            _shooter = o._shooter;
+            _after = o._after;
             On = o.On;
             Spot = o.Spot;
         }

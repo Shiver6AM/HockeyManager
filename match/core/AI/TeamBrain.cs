@@ -402,6 +402,8 @@ namespace HockeyGM.Match.AI
             var net = f.At(gl - 3.5, y * 0.25);
             if (u < gl - 1 && WayIn(m, c, net)) return net;
             // A defenceman at the line walks it to the middle, where the lane to the net is, instead of taking it down low.
+            if (c.Setup.Pos == "D" && u < gl - PointLine - 1 && Decisions.RoomAhead(m, c, (f.TheirNet - c.Position).Normalized()) >= StepIn)
+                return f.At(gl - PointLine, y * 0.6);
             if (c.Setup.Pos == "D" && u < gl - PointLine)
                 return f.At(RinkGeometry.BlueLineX + 3, System.Math.Abs(y) > 1 ? y - System.Math.Sign(y) * 7 : (c.Velocity.Y >= 0 ? 5 : -5));
             double side = System.Math.Abs(y) > 1.5 ? System.Math.Sign(y) : System.Math.Abs(c.Velocity.Y) > 1 ? System.Math.Sign(c.Velocity.Y) : StrongSide;
@@ -411,6 +413,46 @@ namespace HockeyGM.Match.AI
             if (down && u > gl - 5.5) down = false;
             if (!down && u < gl - 12) down = true;
             return down ? f.At(gl - 4, side * 9.5) : f.At(gl - 14, side * 6.5);
+        }
+
+        /// <summary>A defenceman at the point with this much ice between him and the net (metres) steps into it.</summary>
+        public const double StepIn = 7;
+        /// <summary>What one of his own men in the way takes off a way up the ice (metres of open ice).</summary>
+        private const double OwnManInTheWay = 2.5;
+        /// <summary>The ways up the ice a carrier looks at, radians off straight ahead.</summary>
+        private static readonly double[] Headings = { 0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05 };
+
+        /// <summary>
+        /// Bringing it up: into the ice that's open in front of him, a dozen metres on, so he's skating through the spot and not to it.
+        /// With nothing between the ways he goes where the team's system would have him, and keeps on as he's going.
+        /// </summary>
+        private Vec2 OpenIce(Sim.Match m, PlayerState c, AttackFrame f)
+        {
+            var page = Anchors.Spot(Role.Carrier, Situation, f, PuckSpot, Tactics ?? m.Team(Side).Setup.Tactics, StrongSide);
+            var toPage = (page - c.Position).Normalized();
+            var (best, pick) = (double.MinValue, page);
+            foreach (var h in Headings)
+            {
+                var way = f.At(DetMath.Cos(h), DetMath.Sin(h));
+                var at = c.Position + way * 12;
+                if (System.Math.Abs(at.Y) > RinkGeometry.HalfWidth - 2)
+                {
+                    // He comes to the boards on the way: up along them from there.
+                    if (System.Math.Abs(h) > 0.4) continue;
+                    at = new Vec2(at.X, System.Math.Sign(at.Y) * (RinkGeometry.HalfWidth - 2));
+                }
+                var v = Decisions.RoomAhead(m, c, (at - c.Position).Normalized()) * DetMath.Cos(h) + 1.5 * Vec2.Dot(way, toPage) + 0.35 * Vec2.Dot(way, c.Velocity);
+                // Not through his own men.
+                foreach (var q in m.Players)
+                {
+                    if (!q.OnIce || q.IsGoalie || q == c || q.Side != Side) continue;
+                    var off = q.Position - c.Position;
+                    var along = Vec2.Dot(off, (at - c.Position).Normalized());
+                    if (along > 0 && along < 9 && (off - (at - c.Position).Normalized() * along).Length < 2.5) v -= OwnManInTheWay;
+                }
+                if (v > best) (best, pick) = (v, at);
+            }
+            return pick;
         }
 
         /// <summary>Farther from the goal line than this (metres), a defenceman with the puck is at the point.</summary>
@@ -658,6 +700,8 @@ namespace HockeyGM.Match.AI
                 var own = Playbook.PowerPlaySpot(CarrierSlot, Tactics!.Pp, _skaters, f, PuckSpot, PowerPlaySide);
                 return m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side ? PowerPlayWalk(m, m.Players[m.Puck.Carrier], f, own) : own;
             }
+            if (r == Role.Carrier && (Situation == Situation.Regroup || Situation == Situation.Breakout) && m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side
+                && f.U(m.Players[m.Puck.Carrier].Position) > -RinkGeometry.GoalLineX + 3) return OpenIce(m, m.Players[m.Puck.Carrier], f);
             // Defending, read where the carrier is going, not where he is: gaps open before he arrives.
             var from = PuckSpot;
             if (!Roles.Attacking(Situation) && m.Puck.Carrier >= 0) from += m.Players[m.Puck.Carrier].Velocity * Lead;

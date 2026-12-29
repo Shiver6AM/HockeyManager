@@ -297,7 +297,7 @@ namespace HockeyGM.Match.Sim
         public double WobblePhase;
         /// <summary>Ticks since anyone had it: the other team's sticks take a moment to react to a pass.</summary>
         public int LooseTicks;
-        /// <summary>Flipped, and not down yet: it lands tumbling, on its edge, and most of its way dies there.</summary>
+        /// <summary>Flipped, and not down yet: it lands tumbling, on its edge, and some of its way dies there.</summary>
         public bool Flipped;
 
         public void Write(BinaryWriter w)

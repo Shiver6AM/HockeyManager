@@ -37,7 +37,7 @@ namespace HockeyGM.Match.Sim
         Spin = 18,
         /// <summary>A shot with one hand on the stick, the other arm holding a man off.</summary>
         OneHand = 19,
-        /// <summary>Flipped up over everybody to come down flat ahead of them, and stay there: soft hands' way of getting it deep, or out.</summary>
+        /// <summary>Flipped up over everybody to come down flat ahead of them, and skid on from there: soft hands' way of getting it deep, or out.</summary>
         FlipDump = 20,
         /// <summary>A fight's two punches (<see cref="Match"/>, Match.Fight.cs): over the top, and from underneath. Nothing outside one.</summary>
         Overhand = 21,
@@ -78,10 +78,24 @@ namespace HockeyGM.Match.Sim
         public int Total => Windup + Release + Recovery;
 
         /// <summary>The swing itself, in ticks: with the puck already drawn back, this much of the windup is still to come.</summary>
-        public int Swing => Kind == ActionKind.SlapShot || Kind == ActionKind.SlapPass ? 8 : 4;
+        public int Swing => Kind == ActionKind.SlapShot || Kind == ActionKind.SlapPass ? SlapSwing : 4;
+        private const int SlapSwing = 8;
 
         /// <summary>Ticks from the start of this action to the puck leaving, with the puck drawn back for that long already.</summary>
-        public int Until(int drawback) => DrawnBack ? Math.Max(Swing, Windup - drawback) : Windup;
+        public int Until(int drawback) => !DrawnBack ? Windup : Swing == SlapSwing && drawback >= SlapFrom ? Swing : Math.Max(Swing, Windup - drawback);
+
+        /// <summary>
+        /// A slap shot wound up by hand: drawn back this many ticks the stick is up and pushing forward only brings it down; by the second it's
+        /// as high as it goes. In between he gets less into it, down to <see cref="ShortSlap"/> of the speed.
+        /// </summary>
+        public const int SlapFrom = 8, SlapFull = 24;
+        public const double ShortSlap = 0.80;
+
+        /// <summary>How far up the stick is after being drawn back this long, 0 to 1.</summary>
+        public static double Wound(int drawback) => Math.Max(0, Math.Min(1, drawback / (double)SlapFull));
+
+        /// <summary>The share of its speed a slap shot has, by how far it was wound up. One not wound up by hand has its whole windup to come.</summary>
+        public static double SlapPower(int drawback) => drawback <= 0 ? 1 : ShortSlap + (1 - ShortSlap) * Math.Max(0, Math.Min(1, (drawback - SlapFrom) / (double)(SlapFull - SlapFrom)));
 
         /// <summary>It starts from a puck drawn back, if it has been.</summary>
         public bool DrawnBack => NeedsPuck && (IsShot || Kind == ActionKind.SlapPass);

@@ -56,6 +56,7 @@ import {
   type Player,
   type ScheduledGame,
   unitChemistry,
+  pairGames,
   age,
   BURY_EXEMPT,
   capHit,
@@ -535,12 +536,12 @@ export const dataRouter = router({
       active: activeRoster(L, t).length,
       activeMax: ACTIVE_MAX,
       statsSeasons: statsSeasons(L, t),
-      /** Games each line/pair has played together recently (for live chemistry in the editor). */
-      chemistryGames: t.chemistry ?? {},
+      /** Games every two of them have played together in their careers (for live chemistry in the editor). */
+      chemistryGames: pairGames(L, t.roster),
       /** Chemistry of each forward line and defense pair: style fit + familiarity, in rating points. */
       chemistry: {
-        forwards: t.lines.forwards.map((ids) => chemView(unitChemistry(t, ids.map((id) => L.players[id]).filter(Boolean), false))),
-        defense: t.lines.defense.map((ids) => chemView(unitChemistry(t, ids.map((id) => L.players[id]).filter(Boolean), true))),
+        forwards: t.lines.forwards.map((ids) => chemView(unitChemistry(L, ids.map((id) => L.players[id]).filter(Boolean), false))),
+        defense: t.lines.defense.map((ids) => chemView(unitChemistry(L, ids.map((id) => L.players[id]).filter(Boolean), true))),
       },
       autoLines: t.controller.kind === 'human' ? !!t.autoLines : true,
       /** Where the manager wants players used when the assistant coach sets the lines. */

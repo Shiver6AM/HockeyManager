@@ -333,6 +333,10 @@ namespace HockeyGM.Season
 
         /// <summary>There's nobody to wait for.</summary>
         public Task SetReady(bool ready) => throw No("You're the only manager here");
+        public Task SetHelper(string member, bool on) => throw No("You're the only manager here");
+        public Task TakeTeam(string member) => throw No("You're the only manager here");
+        public Task NewInvite() => throw No("Nobody else can join this league");
+        public Task SetClock(LeagueClock? clock) => throw No("Only a friends' league moves on by itself");
 
         /// <summary>A game that's left half way holds nothing up.</summary>
         public Task GiveToSim(double gameId) => Task.CompletedTask;

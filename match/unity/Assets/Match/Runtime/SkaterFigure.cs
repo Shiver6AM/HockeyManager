@@ -1,4 +1,6 @@
 #nullable enable
+using HockeyGM.Match.Physics;
+using HockeyGM.Match.Sim;
 using UnityEngine;
 
 namespace HockeyGM.Game
@@ -29,12 +31,18 @@ namespace HockeyGM.Game
         private const float DigFrom = 7f;
         /// <summary>His body follows the way he faces about this many seconds behind, so quick turns look turned, not cut.</summary>
         private const float Turning = 0.05f;
+        /// <summary>How far he turns to where he's sending the puck, over and above the way he's skating (degrees): a shot, and a pass.</summary>
+        private const float ShotTurn = 65, PassTurn = 30;
+        /// <summary>...keeping the puck at least this far round from straight ahead of him, on the side he's playing it from (degrees); he drags a wrist shot from further out.</summary>
+        private const float Beside = 22, Dragged = 42;
+        /// <summary>How far he's turned to it now, and how fast that's changing.</summary>
+        private float _square, _squaring;
 
         private static Material? _under;
         private readonly float _size;
         private static int _eyeFrame = -1;
         private static Camera? _eye;
-        private readonly bool _goalie;
+        private readonly bool _goalie, _left;
         private Vector3 _push;
         private float _face, _spin, _blink = 2;
         private bool _was;
@@ -42,7 +50,7 @@ namespace HockeyGM.Game
         /// <param name="faced">With a face; if not, somebody gives him his own next.</param>
         public SkaterFigure(string label, bool goalie, int hand, float height, float radius, Transform parent, Font? font, bool faced = true)
         {
-            _goalie = goalie;
+            (_goalie, _left) = (goalie, hand > 0);
             _size = height / PlayerModel.Height;
             Root = new GameObject(label).transform;
             Root.SetParent(parent, false);
@@ -139,11 +147,12 @@ namespace HockeyGM.Game
             var jumped = !_was || (Root.position - pos).sqrMagnitude > 4;
             if (jumped)
             {
-                (_face, _spin) = (turn, 0);
+                (_face, _spin, _square, _squaring) = (turn, 0, 0, 0);
                 Motion.Reset();
             }
             _face = Mathf.SmoothDampAngle(_face, turn, ref _spin, Turning, 900, Mathf.Max(1e-5f, i.Dt));
-            Root.SetPositionAndRotation(pos, Quaternion.Euler(0, _face, 0));
+            Square(i, pos);
+            Root.SetPositionAndRotation(pos, Quaternion.Euler(0, _face + _square, 0));
             Track.transform.position = pos + Vector3.up * 0.015f;
             if (jumped) Track.Clear();
             _was = true;
@@ -155,7 +164,7 @@ namespace HockeyGM.Game
 
             var home = Quaternion.Inverse(Root.rotation);
             i.Velocity = home * i.Velocity;
-            i.Spin = _spin;
+            i.Spin = _spin + _squaring;
             i.Push = home * i.Push;
             i.KnockPush = home * i.KnockPush;
             i.Toward = home * i.Toward;
@@ -186,6 +195,33 @@ namespace HockeyGM.Game
                 var off = Vector3.Angle(Quaternion.Euler(0, Motion.Along, 0) * Root.forward, velocity);
                 SkatesAcross = off > 90 ? 180 - off : off;
             }
+        }
+
+        /// <summary>
+        /// Shooting or passing off to the side of the way he's skating, his body comes round to where the puck's going, as far as it can with the
+        /// puck where it is: on his forehand he can open right up to it, but he can't turn past the puck and leave it behind him. Then he goes
+        /// back to the way he's skating, in his own time.
+        /// </summary>
+        private void Square(in MotionInput i, Vector3 pos)
+        {
+            var to = 0f;
+            var spec = i.Action == ActionKind.None ? null : ActionSpec.Of(i.Action);
+            var sends = !_goalie && !i.Down && spec != null && (spec.IsShot || spec.IsPass) && i.Action != ActionKind.OneHand && i.Toward.sqrMagnitude > 1e-6f;
+            if (sends)
+            {
+                var ahead = Quaternion.Euler(0, _face, 0) * Vector3.forward;
+                var most = spec!.IsShot ? ShotTurn : PassTurn;
+                to = Mathf.Clamp(Vector3.SignedAngle(ahead, i.Toward, Vector3.up), -most, most);
+                // Where the puck is, round from straight ahead: he keeps it between there and square off the side he's playing it from.
+                var blade = i.Blade - pos;
+                blade.y = 0;
+                var at = Vector3.SignedAngle(ahead, blade, Vector3.up);
+                var side = (_left ? -1 : 1) * (i.Action is ActionKind.Backhand or ActionKind.BackhandPass ? -1 : 1);
+                var beside = i.Action == ActionKind.WristShot ? Dragged : Beside;
+                var (least, far) = (at - (side > 0 ? 100 : -beside), at + (side > 0 ? -beside : 100));
+                to = Mathf.Clamp(to, Mathf.Min(0, least), Mathf.Max(0, far));
+            }
+            _square = Mathf.SmoothDamp(_square, to, ref _squaring, sends ? Mathf.Clamp(spec!.Windup * 0.0055f, 0.07f, 0.16f) : 0.22f, 600, Mathf.Max(1e-5f, i.Dt));
         }
 
         /// <summary>What his face, hair and beard do: his eyes stay on the puck, he blinks (as they get past him, mostly), and what hangs swings.</summary>

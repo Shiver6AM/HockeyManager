@@ -653,6 +653,9 @@ namespace HockeyGM.Game
         /// <summary>The league that's open, with its pages. It stays open while its games are played.</summary>
         public LeagueView? Season { get; private set; }
 
+        /// <summary>What the page that's open sounds like, if it's more than a menu (<see cref="LeaguePage.Noise"/>).</summary>
+        internal (double Buzz, double Cheer)? Noise => Open == Page.Season ? Season?.Page.Noise : null;
+
         /// <summary>Into a league: its first page, or choosing a team if it has none yet.</summary>
         public void Enter(ILeague league)
         {

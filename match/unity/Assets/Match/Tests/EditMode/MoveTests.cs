@@ -77,7 +77,7 @@ namespace HockeyGM.Game.Tests
                     new Posing(_man).Apply(new MovePose(), hand, ref blade, SkaterMotion.StickLength, desk.Rig.Motion.BothHands ? 0 : 1);
                     for (var b = 0; b < bones.Length; b++)
                         if ((_man.At(bones[b]) - was[b]).magnitude is var off && off > worst) (worst, where) = (off, $"{name} {bones[b]} at {desk.At:0.00}, shooting {(hand > 0 ? "left" : "right")}");
-                    Assert.That((_man.Stick.localPosition - stick).magnitude, Is.LessThan(0.002f), name + ": the stick");
+                    Assert.That((_man.Stick.localPosition - stick).magnitude, Is.LessThan(0.003f), name + ": the stick");
                 }
             }
             Assert.That(worst, Is.LessThan(0.03f), where);

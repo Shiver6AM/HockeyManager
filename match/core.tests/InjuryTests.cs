@@ -97,7 +97,7 @@ namespace HockeyGM.Match.Tests
                 unit = m.Home.ForwardUnit;
                 longest = Math.Max(longest, now);
             }
-            Assert.InRange(longest, 1, 240 * CoreInfo.TickRate); // (penalties stop the lines' clocks)
+            Assert.InRange(longest, 1, 330 * CoreInfo.TickRate); // (penalties stop the lines' clocks: the longest of a whole game is 230 s on average)
             foreach (var (time, share) in new[] { (m.Home.ForwardTime, 0.45), (m.Home.DefenceTime, 0.55) })
                 Assert.All(time, t => Assert.InRange(t / (double)time.Sum(), 0.08, share));
         }

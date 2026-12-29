@@ -23,10 +23,12 @@ namespace HockeyGM.Match.View
         public ActionPhase ActionPhase;
         /// <summary>Ticks into that phase.</summary>
         public int ActionTicks;
-        /// <summary>Where he's braced for somebody, on the ice (a reverse hit).</summary>
+        /// <summary>Where he's braced for somebody, on the ice (a reverse hit), or which way he's sending the puck.</summary>
         public Vec2 Aim;
         /// <summary>Ticks the puck has been drawn back for a shot.</summary>
         public int Drawback;
+        /// <summary>He's winding up a slap shot: the stick goes up as the drawback grows.</summary>
+        public bool Winding;
         public Vec2 Move;
         /// <summary>How far his second hand is off the stick, 0 to 1.</summary>
         public float HandOff;
@@ -129,8 +131,9 @@ namespace HockeyGM.Match.View
                     Action = p.Action,
                     ActionPhase = p.ActionPhase,
                     ActionTicks = p.ActionTicks,
-                    Aim = p.Action == ActionKind.ReverseHit ? p.ActionAim : Vec2.Zero,
+                    Aim = p.Action == ActionKind.ReverseHit || p.Action != ActionKind.None && (ActionSpec.Of(p.Action).IsShot || ActionSpec.Of(p.Action).NeedsPuck) ? p.ActionAim : Vec2.Zero,
                     Drawback = p.Drawback,
+                    Winding = Physics.Stick.Winding(p, m.Puck.Carrier == i),
                     Struck = p.Action != ActionKind.None && p.ActionLanded,
                     Move = p.Intent.Move,
                     Lifted = p.LiftedTicks / (float)Sim.Match.LiftedTicks, Pinned = p.PinnedBy >= 0, Pinning = p.Intent.Has(IntentButtons.Check) && m.Holds(p) != null,

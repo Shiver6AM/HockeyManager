@@ -424,7 +424,7 @@ export function LinesBoard({
       <span
         className="tabular rounded px-1.5 py-1 text-[11px] font-semibold whitespace-nowrap"
         style={{ background: bonusColor(c.total, 3).bg, color: bonusColor(c.total, 3).fg }}
-        title={`Chemistry ${signed1(c.total)} rating points for this unit: styles ${signed1(c.style)} (a playmaker, a finisher and a net-front/forechecker mesh; a puck mover with a stay-at-home partner), familiarity ${signed1(c.familiarity)} (${Math.round(c.settled * 100)}% settled; lines gel over ~15 games together).`}
+        title={`Chemistry ${signed1(c.total)} rating points for this unit: styles ${signed1(c.style)} (a playmaker, a finisher and a net-front/forechecker mesh; a puck mover with a stay-at-home partner), familiarity ${signed1(c.familiarity)} (${Math.round(c.settled * 100)}% settled; players get to know each other over ~15 games together, and keep it).`}
       >
         Chem {signed1(c.total)}
       </span>

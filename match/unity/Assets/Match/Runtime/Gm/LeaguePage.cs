@@ -59,6 +59,8 @@ namespace HockeyGM.Game.Gm
         public virtual (string Words, Action Act)? Moves => null;
         /// <summary>It moves by itself: once a frame, while nothing is being asked for.</summary>
         internal virtual void Tick(float dt) { }
+        /// <summary>What a building sounds like on it: how full of talk it is, and how loud it's cheering. Null for the usual hush behind the menus.</summary>
+        public virtual (double Buzz, double Cheer)? Noise => null;
         /// <summary>What A does on it.</summary>
         public virtual string Press => "Select";
         /// <summary>What B does on it, if it isn't to leave it; and doing it.</summary>

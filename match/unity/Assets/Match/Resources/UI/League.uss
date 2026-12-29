@@ -1285,3 +1285,42 @@
 .gm .summer-next { flex-direction: row; align-items: center; margin: 10px 0 0 14px; }
 .gm .summer-next .who-hurt, .gm .summer-next .home-words { margin: 0; flex-shrink: 0; white-space: nowrap; }
 .gm .summer-next .row-act { height: 32px; font-size: 21px; margin-left: 16px; }
+
+/* A goal over the ice of a simcast, and what has just come in */
+.gm .goal-pop { position: absolute; left: 50%; top: 50%; translate: -50% -50%; scale: 0.7; opacity: 0; align-items: center; padding: 14px 34px 16px 34px; background-color: #14171B;
+    border-width: 3px; border-color: #F0DC64; border-radius: 12px; transition-property: opacity, scale; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
+.gm .goal-pop.there { opacity: 1; scale: 1; }
+.gm .goal-pop-top { flex-direction: row; align-items: center; }
+.gm .goal-pop-word { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 68px; letter-spacing: 6px; color: #F0DC64; }
+.gm .goal-pop-who { -unity-font-definition: url("BarlowCondensed-Bold.ttf"); font-size: 32px; color: #FFFFFF; }
+.gm .goal-pop-how { font-size: 23px; color: #CDD3DA; }
+.gm .play { transition-property: background-color; transition-duration: 1.6s; }
+.gm .play.fresh { background-color: rgba(240, 220, 100, 0.34); transition-duration: 0s; }
+.gm .watch-clock .held { color: #F2A950; }
+.rink-crest { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; translate: -50% -50%; opacity: 0.3; }
+.rink-shots { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+/* What a chart says under the mouse */
+.gm .chart-note { position: absolute; opacity: 0; padding: 4px 12px; border-radius: 5px; background-color: #EDEFF2; color: #121417; font-size: 21px; white-space: nowrap; }
+.gm .chart-note.there { opacity: 1; }
+/* Somebody is waiting for an answer there */
+.gm .rail-item.calls { color: #F0DC64; }
+
+/* A game on the home page: each team's badge, letters and goals */
+.gm .team-game { flex-direction: row; align-items: center; }
+.gm .team-game .crest-play { margin: 0 6px 0 0; }
+.gm .tile-team { width: 46px; font-size: 23px; color: #EDEFF2; }
+.gm .tile-goals { width: 26px; margin-right: 8px; font-size: 23px; color: #EDEFF2; -unity-font-definition: url("BarlowCondensed-Bold.ttf"); }
+.gm .team-game .lost { color: #A2AAB5; }
+.gm .tile-how { font-size: 19px; color: #A2AAB5; }
+.gm .cap-bar { margin: 0 20px 6px 20px; height: 8px; flex-shrink: 0; }
+.gm .draft-clock { transition-property: background-color; transition-duration: 1.8s; }
+.gm .draft-clock.called { background-color: #F0DC64; transition-duration: 0s; }
+.gm .home-live { align-self: flex-start; margin: 8px 0; }
+.gm .notice-sign { position: absolute; left: 10px; top: 12px; width: 24px; height: 24px; color: #A2AAB5; }
+.gm .notice.unread .notice-sign { color: #F0DC64; }
+.gm .notice, .gm .notice.opens, .gm .roster > .notice, .gm .notice.opens:hover, .gm .notice.opens:focus { padding-left: 46px; }
+
+.gm .member-acts { flex-direction: row; flex-shrink: 0; margin: 2px 0 8px 0; }
+.gm .member-acts .solid { height: 34px; margin: 0 8px 0 0; padding: 0 12px; font-size: 20px; }
+.gm .man-side .setting.long { flex-direction: column; align-items: flex-start; height: auto; margin: 6px 0; }
+.gm .man-side .setting.long .setting-label { width: auto; }

@@ -124,10 +124,20 @@ namespace HockeyGM.Game.Gm
 
         // ------------------------------------------------------------------ where it stands
 
+        private static string _heard = "";
+
         /// <summary>Whose pick it is, along the top of the page. What can be done about it is added at the right.</summary>
         internal static VisualElement OnTheClock(VisualElement strip, PickRow now, string more)
         {
             var row = strip.Box("draft-clock" + (now.Mine ? " mine" : ""));
+            // (Your turn has come round: it's heard, and the bar lights up as it does.)
+            if (now.Mine && _heard != now.Key)
+            {
+                Ui.Heard?.Invoke(HockeyGM.Match.Sound.Sfx.Chime, 1.8f);
+                row.AddToClassList("called");
+                row.schedule.Execute(() => row.RemoveFromClassList("called")).ExecuteLater(120);
+            }
+            _heard = now.Mine ? now.Key : "";
             row.Logo(now.Team, "crest-pick");
             var words = row.Box("draft-who");
             words.Text(now.Mine ? "You're on the clock" : $"{now.Team.City} {now.Team.Name}", "draft-team");

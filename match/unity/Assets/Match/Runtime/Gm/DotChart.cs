@@ -25,7 +25,8 @@ namespace HockeyGM.Game.Gm
         private readonly double _lo, _hi, _step;
         private readonly List<(Label Label, double At, bool Up)> _scale = new List<(Label, double, bool)>();
         private readonly List<Label> _names = new List<Label>();
-        private readonly Label _across, _up;
+        private readonly Label _across, _up, _said;
+        private readonly string _xs, _ys;
 
         public DotChart(IReadOnlyList<Dot> dots, string across, string up)
         {
@@ -33,7 +34,6 @@ namespace HockeyGM.Game.Gm
             var (lo, hi) = (dots.Min(d => Math.Min(d.X, d.Y)), dots.Max(d => Math.Max(d.X, d.Y)));
             _step = new[] { 1.0, 2, 5, 10, 20, 25, 50, 100 }.First(s => (hi - lo) / s <= 7 || s == 100);
             (_lo, _hi) = (Math.Floor(lo / _step) * _step, Math.Ceiling((hi + _step * 0.2) / _step) * _step);
-            pickingMode = PickingMode.Ignore;
             AddToClassList("chart");
             for (var v = _lo; v <= _hi + _step * 0.01; v += _step)
             {
@@ -48,11 +48,26 @@ namespace HockeyGM.Game.Gm
             }
             RegisterCallback<GeometryChangedEvent>(_ => Lay());
             generateVisualContent += Paint;
+            (_xs, _ys) = (across, up);
+            _said = this.Text("", "chart-note");
+            RegisterCallback<PointerMoveEvent>(e => Point(e.localPosition));
+            RegisterCallback<PointerLeaveEvent>(_ => Point(null));
         }
 
         private Rect Inside => new Rect(Side, Top, Mathf.Max(1, contentRect.width - Side - End), Mathf.Max(1, contentRect.height - Top - Foot));
         private float X(double v) => Inside.xMin + Inside.width * (float)((v - _lo) / (_hi - _lo));
         private float Y(double v) => Inside.yMax - Inside.height * (float)((v - _lo) / (_hi - _lo));
+
+        /// <summary>With the mouse on a team, its two numbers.</summary>
+        private void Point(Vector2? at)
+        {
+            var on = at is { } m ? _dots.OrderBy(d => Vector2.Distance(m, new Vector2(X(d.X), Y(d.Y)))).FirstOrDefault(d => Vector2.Distance(m, new Vector2(X(d.X), Y(d.Y))) < 18) : null;
+            _said.EnableInClassList("there", on != null);
+            if (on == null) return;
+            _said.text = $"{on.Name}: {_xs.ToLowerInvariant()} {Words.N(on.X)}, {_ys.ToLowerInvariant()} {Words.N(on.Y)}";
+            var right = X(on.X) > Inside.center.x;
+            (_said.style.top, _said.style.left, _said.style.right) = (Mathf.Max(0, Y(on.Y) - 46), right ? StyleKeyword.Auto : X(on.X) + 12, right ? contentRect.width - X(on.X) + 12 : StyleKeyword.Auto);
+        }
 
         private void Lay()
         {

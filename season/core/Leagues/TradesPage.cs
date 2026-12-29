@@ -170,6 +170,8 @@ namespace HockeyGM.Season
         public double? DaysToDeadline;
         /// <summary>For us to answer; ours that are waiting; and what became of the others, the latest first.</summary>
         public List<DealRow> Offers = new List<DealRow>(), Sent = new List<DealRow>(), Before = new List<DealRow>();
+        /// <summary>Accepted, and waiting for the commissioner. (Only he is told of those between others.)</summary>
+        public List<DealRow> ToApprove = new List<DealRow>();
         /// <summary>Deals done anywhere, the latest first.</summary>
         public List<DealRow> League = new List<DealRow>();
         public List<PartnerRow> Teams = new List<PartnerRow>();
@@ -195,6 +197,7 @@ namespace HockeyGM.Season
                 if (t.Status == "pending" && t.ToTeam == team.Id) page.Offers.Add(DealRow.Of(league, team, t));
                 else if (waiting && t.FromTeam == team.Id) page.Sent.Add(DealRow.Of(league, team, t));
                 else if (ours && !waiting && page.Before.Count < 20) page.Before.Add(DealRow.Of(league, team, t));
+                if (t.Status == "awaiting-approval") page.ToApprove.Add(DealRow.Of(league, team, t));
                 if (t.Status == "completed" && page.League.Count < 30) page.League.Add(DealRow.Of(league, team, t));
             }
             page.Types = league.Players.Values().Select(p => (p.Archetype, Of: p.Pos is "G" or "D" ? p.Pos : "F")).Distinct().OrderBy(x => x.Archetype, StringComparer.Ordinal).ToList();

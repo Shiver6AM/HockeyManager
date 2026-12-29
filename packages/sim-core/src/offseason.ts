@@ -47,6 +47,7 @@ import { age, overall } from './ratings';
 import { deriveSeed, Rng } from './rng';
 import { aiRosterMoves, ensureBodies, freeAgents, healthyRoster, isFreeAgent, teamLines } from './roster';
 import { standings } from './league';
+import { forgetGone } from './chemistry';
 import { closeBooks, newFinances, setOwnerGoals } from './finances';
 import { fantasyOnClock, finishFantasy, runFantasy } from './start';
 import { addNews, considerForHallOfFame, newsFromTransactions } from './news';
@@ -1071,6 +1072,7 @@ function startNewSeason(league: League) {
   for (const id of Object.keys(league.retired ?? {})) delete league.players[id];
   const fa = freeAgents(league).sort((a, b) => overall(b) - overall(a));
   for (const p of fa.slice(120)) delete league.players[p.id];
+  forgetGone(league);
 
   if (league.freshStart) {
     // No season was played before this one: nothing to close.

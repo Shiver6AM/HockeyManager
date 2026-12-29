@@ -170,6 +170,7 @@ namespace HockeyGM.Season
         /// <summary>Call before a team's game.</summary>
         public static void PrepareForGame(League league, Team team)
         {
+            Chemistry.SplitLines(team);
             EnsureBodies(league, team);
             // Back to 23 healthy: when injured players return, the extra bodies go to the farm.
             Farm.Balance(league, team);

@@ -266,7 +266,7 @@ namespace HockeyGM.Game
             {
                 Velocity = velocity, Push = push, Driving = p.Move.Length > 0.2, Down = p.Down, Blade = blade, Action = p.Action,
                 Progress = (int)p.ActionPhase + Mathf.Clamp01((p.ActionTicks + t) / Mathf.Max(1, ticks)),
-                Drawback = Mathf.Clamp01(p.Drawback / 20f), Dt = dt, HandOff = p.HandOff,
+                Drawback = Mathf.Clamp01(p.Drawback / 20f), Winding = p.Winding, Wound = (float)ActionSpec.Wound(p.Drawback), Dt = dt, HandOff = p.HandOff,
                 Hustle = p.Hustle, Carrying = b.Carrier == i, Reaching = p.Reaching, Cocked = p.Cocked, Toe = p.Toe, Struck = p.Struck, Watch = Coords.ToUnity(b.Puck),
             };
             if (b.Scorer >= 0 && !p.Down) Enjoy(b, i, pos, ref input);

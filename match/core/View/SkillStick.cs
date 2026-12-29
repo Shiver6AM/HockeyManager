@@ -11,7 +11,7 @@ namespace HockeyGM.Match.View
     /// right match the screen instead (the owner's call): they change over when he turns to skate toward the camera.
     /// <list type="bullet">
     /// <item>Left and right move the puck to his left and right, in front of him, as far as it's pushed.</item>
-    /// <item>Back draws it back beside him: the windup. Letting go from there is a fake.</item>
+    /// <item>Back winds up a slap shot: the stick goes up as long as it's held, and the puck waits in front of him. Letting go from there is a fake.</item>
     /// <item>Up shoots, however fast it's pushed: a slap shot off a windup, a wrist shot off a short pull or from out wide, a
     /// snap shot straight from the middle, a backhand from the backhand side.</item>
     /// <item>Rolled around the bottom from out on his forehand, or pulled down with the stick clicked in: a toe drag. The puck is

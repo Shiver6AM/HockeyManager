@@ -322,14 +322,14 @@ namespace HockeyGM.Game.Gm
             var years = rows.Where(x => (x.Skater?.Gp ?? x.Goalie?.Gp ?? 0) > 0).GroupBy(x => x.Season).OrderBy(g => g.Key).ToList();
             if (years.Count < 2) return;
             var all = body.Box("charts team-charts");
-            void Chart(string title, string end, List<double?> at, double step, double least, Func<double, string> words)
+            void Chart(string title, string end, List<double?> at, double step, double least, Func<double, string> words, bool bars = false)
             {
                 var known = at.Where(x => x != null).Select(x => x!.Value).DefaultIfEmpty(0).ToList();
-                var lo = Math.Max(least, Math.Floor(known.Min() / step) * step);
+                var lo = bars ? 0 : Math.Max(least, Math.Floor(known.Min() / step) * step);
                 var hi = Math.Max(lo + step, Math.Ceiling(known.Max() / step) * step);
                 var one = all.Box("chart-box");
                 one.Text(title, "section");
-                one.Add(new LineChart(new[] { new ChartLine { Name = end, At = at } }, lo, hi, step * Math.Max(1, Math.Ceiling((hi - lo) / step / 5)), words, Words.Season(years[0].Key), Words.Season(years[^1].Key)));
+                one.Add(new LineChart(new[] { new ChartLine { Name = end, At = at, Bars = bars } }, lo, hi, step * Math.Max(1, Math.Ceiling((hi - lo) / step / 5)), words, Words.Season(years[0].Key), Words.Season(years[^1].Key)) { Steps = i => Words.Season(years[i].Key) });
             }
             if (P.Goalie)
             {
@@ -339,7 +339,7 @@ namespace HockeyGM.Game.Gm
             else
             {
                 var points = years.Select(g => (double?)g.Sum(x => x.Skater?.P ?? 0)).ToList();
-                Chart("Points by season", Words.Some(points[^1]!.Value, "point"), points, 10, 0, Words.N);
+                Chart("Points by season", Words.Some(points[^1]!.Value, "point"), points, 10, 0, Words.N, true);
             }
             // (The season that's on has no rating of its own yet: it's what he is now.)
             var rated = years.Select(g => g.Max(x => x.Overall ?? (P.Scouted ? P.Overall : (double?)null))).ToList();

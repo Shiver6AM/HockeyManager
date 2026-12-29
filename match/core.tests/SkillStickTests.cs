@@ -82,6 +82,56 @@ namespace HockeyGM.Match.Tests
             Assert.Equal(ActionKind.SnapShot, fake.To(0, 1, 3).Seen.Single()); // the fake is forgotten
         }
 
+        /// <summary>The owner's call: pulling back is the windup, and pushing forward only swings. It used to start the windup over.</summary>
+        [Fact]
+        public void PushingForwardOnlySwingsHoweverLongItWasPulled()
+        {
+            var speeds = new List<double>();
+            foreach (var hold in new[] { 7, 14, 24, 60 })
+            {
+                var r = new Rig().To(0, -1, 3, hold);
+                Assert.True(r.P.Drawback >= ActionSpec.SlapFrom, $"held {hold}: {r.P.Drawback}");
+                Assert.True(Vec2.Dot(r.P.Blade - r.P.Position, Vec2.FromAngle(r.P.Facing)) > 0.3 * r.P.Reach, "the puck waits in front of him while the stick goes up");
+                var ticks = 0;
+                for (; ticks < 40 && r.M.Puck.Carrier >= 0; ticks++) r.To(0, 1, 1);
+                Assert.Equal(ActionKind.SlapShot, r.Seen.Single());
+                Assert.InRange(ticks, 6, 10);
+                speeds.Add(r.M.Puck.Velocity.XY.Length);
+            }
+            for (var k = 1; k < 3; k++) Assert.True(speeds[k] > speeds[k - 1] + 1, "further back, harder: " + string.Join(" ", speeds));
+            Assert.InRange(speeds[3] / speeds[2], 0.98, 1.02); // it's as high as it goes
+            Assert.InRange(speeds[0] / speeds[3], 0.75, 0.9);
+        }
+
+        /// <summary>The left stick picks the corner. Once the puck has gone that thumb used to be steering again, and he whipped round to face it.</summary>
+        [Fact]
+        public void AimingAtALowCornerDoesntSpinHimRoundAfterTheShot()
+        {
+            foreach (var back in new[] { 3, 25 })
+            foreach (var move in new[] { new Vec2(-1, 0), new Vec2(-0.7, -0.7), new Vec2(0, 1) })
+            {
+                var m = Ready();
+                var p = Skater(m, Side.Home);
+                Place(p, new Vec2(16 * m.AttackSign(Side.Home), 1), m.AttackSign(Side.Home) > 0 ? 0 : Math.PI);
+                Give(m, p);
+                var pad = new PadControl();
+                var (gone, facing, most) = (0, 0.0, 0.0);
+                var up = new Vec2(m.AttackSign(Side.Home), 0);
+                for (var t = 0; t < 120 && gone < 30; t++)
+                {
+                    var y = gone > 0 ? 0 : t < 3 ? -(t + 1) / 3.0 : t < back ? -1 : Math.Min(1, (t - back) * 0.5);
+                    var input = new TickInput();
+                    input.SetIntent(p.Index, pad.Produce(m, p.Index, new PadState { StickMode = Math.Abs(y) > 0.15, Stick = up * y, Up = up, Move = t < 2 ? Vec2.Zero : move * m.AttackSign(Side.Home) }));
+                    m.Step(input);
+                    if (gone == 0 && m.Puck.Carrier == p.Index) continue;
+                    if (gone++ == 0) facing = p.Facing;
+                    most = Math.Max(most, Math.Abs(Skating.Normalize(p.Facing - facing)));
+                }
+                Assert.True(gone == 30, "he shot");
+                Assert.True(most < 0.9, $"pulled {back}, aiming {move.X:0.0} {move.Y:0.0}: he turned {most * 180 / Math.PI:0} degrees");
+            }
+        }
+
         [Fact]
         public void LeftIsHisLeftAndRightIsHisRightWhicheverWayHesFacing()
         {

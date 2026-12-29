@@ -11,7 +11,10 @@ public sealed class FriendsTests : IDisposable
     private readonly Website _site = new();
 
     public FriendsTests() => SynchronizationContext.SetSynchronizationContext(null);
-    public void Dispose() => Directory.Delete(_folder, true);
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
 
     private sealed class Website : IWebsite
     {
@@ -120,6 +123,95 @@ public sealed class FriendsTests : IDisposable
         Assert.Single(_site.Asked);
         _site.No = "Only the commissioner can do that";
         Assert.Equal(_site.No, (await Assert.ThrowsAsync<InvalidOperationException>(() => league.SetDeadline(90))).Message);
+        await league.Close();
+    }
+
+    [Fact]
+    public async Task ASimcastIsWatchedTogether()
+    {
+        var game = _site.League.Schedule.First(g => g.Day == _site.League.Day);
+        var (scorer, helper, goalie) = (_site.League.Teams[game.Home].Roster[0], _site.League.Teams[game.Home].Roster[1], _site.League.Teams[game.Away].Roster[^1]);
+        string State(string sid, int from, bool done, string plays, string who, string dressed) => $"{{\"sid\":\"{sid}\",\"gameId\":{game.Id},\"host\":\"Sam\",\"viewers\":[\"Sam\",\"Pat\"],\"speed\":4,\"paused\":false,\"done\":{(done ? "true" : "false")},"
+            + $"\"progress\":0.25,\"playoff\":false,\"seriesNote\":null,\"canControl\":false,\"from\":{from},\"plays\":[{plays}],\"app\":{{\"at\":310.5,\"pace\":32,\"who\":[{who}],\"dressed\":{dressed},\"ended\":null}}}}";
+        const string start = "{\"t\":0,\"period\":1,\"clock\":0,\"type\":\"period-start\",\"side\":null,\"text\":\"Start\",\"homeScore\":0,\"awayScore\":0,\"homeShots\":0,\"awayShots\":0}";
+        const string nobody = "{\"by\":null,\"to\":null,\"helped\":[],\"minutes\":0,\"home\":[],\"away\":[],\"pulled\":null}";
+        _site.About = $",\"next\":null,\"simcast\":{{\"gameId\":{game.Id},\"host\":\"Sam\",\"live\":true,\"home\":{{\"city\":\"Halifax\"}},\"away\":{{\"city\":\"Ottawa\"}}}}";
+        _site.Answers["simcast.state"] = State("s1", 0, false, start, nobody, $"{{\"home\":[\"{scorer}\",\"{helper}\"],\"away\":[\"{goalie}\"]}}");
+        var league = await Open();
+        var live = (await league.Overview()).Friends!.Live!;
+        Assert.Equal((game.Id, "Sam", "Ottawa at Halifax"), (live.Id, live.Host, live.Of));
+
+        // It's on already, so it's joined and not started again.
+        var w = await league.Watch(game.Id);
+        Assert.DoesNotContain(_site.Asked, a => a.What == "simcast.start");
+        Assert.Equal((310.5, 32, false, false), (w.Shared!.At, w.Shared.Pace, w.Shared.Runs, w.Shared.Done));
+        Assert.Equal((1, 3), (w.Plays.Count, w.Men.Count));
+        Assert.Equal(game.Home, w.Home.Team.Id);
+
+        // Only what's new is asked for, and it comes with who did it.
+        _site.Answers["simcast.state"] = State("s1", 1, false, "{\"t\":400,\"period\":1,\"clock\":400,\"type\":\"goal\",\"side\":\"home\",\"text\":\"GOAL!\",\"x\":70,\"y\":-4,\"homeScore\":1,\"awayScore\":0,\"homeShots\":1,\"awayShots\":0}",
+            $"{{\"by\":\"{scorer}\",\"to\":\"{goalie}\",\"helped\":[\"{helper}\"],\"minutes\":0,\"home\":[],\"away\":[88],\"pulled\":\"away\"}}", "null");
+        await league.WatchOn(w);
+        Assert.Contains("\"sid\":\"s1\",\"after\":1", _site.Asked[^1].Input);
+        var goal = w.Plays[1];
+        Assert.Equal(("goal", true, scorer, goalie, helper), (goal.Kind, goal.Home!.Value, goal.By, goal.To, goal.Helped.Single()));
+        Assert.Equal((70.0, -4.0, 88.0, false), (goal.X!.Value, goal.Y!.Value, goal.AwayBox.Single(), goal.HomePulled!.Value));
+        Assert.Equal(3, w.Men.Count);
+
+        await league.RunWatch("speed", 10);
+        Assert.Equal(("simcast.control", "{\"leagueId\":\"L1\",\"action\":\"speed\",\"speed\":10}"), _site.Asked[^1]);
+        // Another can't be started over it, and once it's gone that's known.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => league.Watch(game.Id + 1));
+        _site.Answers["simcast.state"] = "null";
+        await league.WatchOn(w);
+        Assert.True(w.Shared.Gone);
+        await league.Close();
+    }
+
+    /// <summary>Who's who, who may help, the code and the hours: the commissioner's from here too.</summary>
+    [Fact]
+    public async Task TheCommissionerLooksAfterWhosInItAndWhenItMovesOn()
+    {
+        _site.About = ",\"next\":null,\"clock\":{\"mode\":\"scheduled\",\"cron\":\"0 20 * * 0\",\"timezone\":\"America/Halifax\",\"daysPerTick\":7,\"advanceEarlyWhenAllReady\":true}";
+        var league = await Open();
+        var clock = (await league.Overview()).Friends!.Clock!;
+        Assert.Equal(("0 20 * * 0", "America/Halifax", 7, true), (clock.Cron, clock.Zone, clock.Days, clock.Early));
+        await league.SetHelper("u1", true);
+        await league.TakeTeam("u1");
+        await league.NewInvite();
+        await league.SetClock(clock);
+        await league.SetClock(null);
+        Assert.Equal(new[]
+        {
+            ("leagues.setCoCommissioner", "{\"leagueId\":\"L1\",\"userId\":\"u1\",\"value\":true}"), ("leagues.releaseTeam", "{\"leagueId\":\"L1\",\"userId\":\"u1\"}"), ("leagues.regenerateInvite", "{\"leagueId\":\"L1\"}"),
+            ("leagues.updateAdvance", "{\"leagueId\":\"L1\",\"advance\":{\"mode\":\"scheduled\",\"cron\":\"0 20 * * 0\",\"timezone\":\"America/Halifax\",\"daysPerTick\":7,\"advanceEarlyWhenAllReady\":true}}"),
+            ("leagues.updateAdvance", "{\"leagueId\":\"L1\",\"advance\":{\"mode\":\"commissioner\"}}"),
+        }, _site.Asked);
+        await league.Close();
+    }
+
+    [Theory]
+    [InlineData("Atlantic Standard Time", -4, "America/Halifax")]
+    [InlineData("Europe/Oslo", 1, "Europe/Oslo")]
+    [InlineData("Somewhere Standard Time", 5, "Etc/GMT-5")]
+    [InlineData("Elsewhere Standard Time", -3, "Etc/GMT+3")]
+    public void AWindowsTimeZoneIsNamedAsTheWebsiteDoes(string windows, int hours, string site) =>
+        Assert.Equal(site, LeagueClock.ZoneOf(TimeZoneInfo.CreateCustomTimeZone(windows, TimeSpan.FromHours(hours), windows, windows)));
+
+    [Fact]
+    public async Task TheCommissionerDecidesOnTradesAndHowItsPlayed()
+    {
+        _site.League.Trades = new List<TradeProposal> { new() { Id = "T9", Status = "awaiting-approval", FromTeam = "ATL", ToTeam = _site.League.Teams.Keys().First(t => t is not ("ATL" or "HAL")), Season = _site.League.Season } };
+        var league = await Open();
+        var trades = await league.TradeCenter();
+        Assert.Equal("T9", Assert.Single(trades.ToApprove).Id);
+        Assert.Empty(trades.Offers.Concat(trades.Sent).Concat(trades.Before));
+        await league.ReviewDeal("T9", false);
+        await league.SetReview(true);
+        await league.SetPlaying(true, "pro", 5, 6, true);
+        Assert.Equal(new[] { "{\"leagueId\":\"L1\",\"tradeId\":\"T9\",\"approve\":false}", "{\"leagueId\":\"L1\",\"review\":\"commissioner\"}" }, _site.Asked.Take(2).Select(a => a.Input));
+        Assert.Contains("\"hours\":6", _site.Asked[2].Input);
+        Assert.Contains("\"versusManagers\":true", _site.Asked[2].Input);
         await league.Close();
     }
 

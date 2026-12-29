@@ -130,11 +130,11 @@ namespace HockeyGM.Season
             league.Settings.TradeDeadlineDay = day;
         });
 
-        public Task SetPlaying(bool on, string easiest, double shortest) => Change(league =>
+        public Task SetPlaying(bool on, string easiest, double shortest, double? hours = null, bool? versus = null) => Change(league =>
         {
             if (!RulesPage.Levels.Contains(easiest) || !RulesPage.Minutes.Contains(shortest)) throw No("No such level or length");
             var was = league.Settings.Playable;
-            league.Settings.Playable = new PartialPlayableRules { On = on, MinDifficulty = easiest, MinMinutes = shortest, Hours = was?.Hours, VersusManagers = was?.VersusManagers };
+            league.Settings.Playable = new PartialPlayableRules { On = on, MinDifficulty = easiest, MinMinutes = shortest, Hours = hours ?? was?.Hours, VersusManagers = versus ?? was?.VersusManagers };
         });
     }
 }

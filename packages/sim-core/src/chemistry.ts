@@ -6,7 +6,9 @@
  *   someone who goes to the net or wins pucks back; three snipers step on each
  *   other's toes. A defense pair wants a puck mover and a stay-at-home partner.
  * - **Familiarity.** Linemates who keep playing together read each other
- *   better. It builds over roughly 15 games and fades when a line is broken up.
+ *   better. It builds over roughly 15 games, and they never lose it: every two
+ *   players keep the games they've been linemates or partners for as long as
+ *   they play, whoever else was with them and whichever team it was for.
  *
  * Slot fit is the same idea on special teams: how well a player suits his
  * spot compared with his own other skills (a sniper on the flank, not in front
@@ -16,7 +18,7 @@
  * that a typical line is neutral and league scoring stays calibrated.
  */
 import { roleSkill, roleSkills, type Role, type Slot } from './systems';
-import type { Player, PlayerId, Team } from './types';
+import type { League, Player, PlayerId, Team } from './types';
 
 export const CHEMISTRY = {
   /** Rating points per point of style complementarity above a typical line. */
@@ -75,10 +77,37 @@ export function styleComplement(players: Player[], defense: boolean): number {
 
 export const unitKey = (ids: PlayerId[]) => [...ids].sort().join('|');
 
-/** Familiarity 0 (never together) … 1 (fully familiar). */
-export function familiarity(team: Team, ids: PlayerId[]): number {
-  const games = team.chemistry?.[unitKey(ids)] ?? 0;
-  return Math.min(1, games / CHEMISTRY.famGames);
+/** Every two of them. */
+export function pairsOf(ids: PlayerId[]): [PlayerId, PlayerId][] {
+  const out: [PlayerId, PlayerId][] = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push([ids[i], ids[j]]);
+  return out;
+}
+
+/** Games two players have been linemates or partners, in their whole careers. (Each team keeps the games played for it.) */
+export function gamesTogether(league: League, a: PlayerId, b: PlayerId): number {
+  const key = unitKey([a, b]);
+  let games = 0;
+  for (const id in league.teams) games += league.teams[id].chemistry?.[key] ?? 0;
+  return games;
+}
+
+/** The same for every two of these players who have any, by unitKey. */
+export function pairGames(league: League, ids: Iterable<PlayerId>): Record<string, number> {
+  const of = new Set(ids);
+  const out: Record<string, number> = {};
+  for (const t of Object.values(league.teams))
+    for (const [key, games] of Object.entries(t.chemistry ?? {}))
+      for (const [a, b] of pairsOf(key.split('|'))) if (of.has(a) && of.has(b)) out[unitKey([a, b])] = (out[unitKey([a, b])] ?? 0) + games;
+  return out;
+}
+
+/** Familiarity 0 (never together) … 1 (fully familiar): how well every two of them know each other, on average. */
+export function familiarity(league: League, ids: PlayerId[]): number {
+  const pairs = pairsOf(ids);
+  let sum = 0;
+  for (const [a, b] of pairs) sum += Math.min(1, gamesTogether(league, a, b) / CHEMISTRY.famGames);
+  return pairs.length ? sum / pairs.length : 0;
 }
 
 export interface Chemistry {
@@ -91,11 +120,11 @@ export interface Chemistry {
 }
 
 /** Chemistry of a forward line or defense pair. */
-export function unitChemistry(team: Team, players: Player[], defense: boolean): Chemistry {
+export function unitChemistry(league: League, players: Player[], defense: boolean): Chemistry {
   const C = CHEMISTRY;
   const center = defense ? C.styleCenterD : C.styleCenterF;
   const style = C.styleK * (styleComplement(players, defense) - center);
-  const fam = familiarity(team, players.map((p) => p.id));
+  const fam = familiarity(league, players.map((p) => p.id));
   // Linear from famNew (0 games) to famMax (fully familiar), then shifted so typical familiarity is neutral.
   const at = (x: number) => C.famNew + (C.famMax - C.famNew) * x;
   const famAdj = at(fam) - at(C.famCenter);
@@ -103,19 +132,29 @@ export function unitChemistry(team: Team, players: Player[], defense: boolean): 
   return { total, style, familiarity: famAdj, fam };
 }
 
-/**
- * After a game: every forward line and pair that dressed together gains a game
- * of familiarity; combinations that didn't play fade.
- */
+/** Leagues from before counted whole lines, and forgot them: what's there goes to every two on the line. */
+export function splitLines(team: Team) {
+  const chem = team.chemistry ?? {};
+  for (const key of Object.keys(chem)) {
+    const ids = key.split('|');
+    if (ids.length < 3) continue;
+    const games = chem[key];
+    delete chem[key];
+    for (const p of pairsOf(ids)) chem[unitKey(p)] = (chem[unitKey(p)] ?? 0) + games;
+  }
+}
+
+/** After a game: every two who dressed on the same forward line or as a pair have a game more together. */
 export function recordChemistry(team: Team) {
   const chem = (team.chemistry ??= {});
-  const used = new Set([...team.lines.forwards, ...team.lines.defense].map(unitKey));
-  for (const k of used) chem[k] = Math.min(CHEMISTRY.famGames * 2, (chem[k] ?? 0) + 1);
-  for (const k of Object.keys(chem)) {
-    if (used.has(k)) continue;
-    chem[k] -= 2;
-    if (chem[k] <= 0) delete chem[k];
-  }
+  const used = new Set([...team.lines.forwards, ...team.lines.defense].flatMap(pairsOf).map(unitKey));
+  for (const k of used) chem[k] = (chem[k] ?? 0) + 1;
+}
+
+/** Before a new season: pairs with somebody who's gone for good are forgotten. */
+export function forgetGone(league: League) {
+  for (const t of Object.values(league.teams))
+    for (const key of Object.keys(t.chemistry ?? {})) if (key.split('|').some((id) => !league.players[id])) delete t.chemistry![key];
 }
 
 /** Roles a slot competes against when judging a player's fit for it. */

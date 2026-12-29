@@ -92,6 +92,10 @@ namespace HockeyGM.Season
         Task<DealRow> OfferDeal(string teamId, IReadOnlyList<DealPart> give, IReadOnlyList<DealPart> get);
         Task<DealRow> AnswerDeal(string id, bool accept);
         Task WithdrawDeal(string id);
+        /// <summary>The commissioner's word on a trade that waits for it.</summary>
+        Task ReviewDeal(string id, bool approve);
+        /// <summary>Whether trades wait for the commissioner in a friends' league.</summary>
+        Task SetReview(bool on);
         /// <summary>Tell the league who and what is up for trade, and what's wanted for it.</summary>
         Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note);
         /// <summary>Players on other teams, the most valuable first.</summary>
@@ -154,7 +158,9 @@ namespace HockeyGM.Season
         Task<RulesPage> Rules();
         /// <summary>Move the trade deadline. Null puts it back.</summary>
         Task SetDeadline(double? day);
-        Task SetPlaying(bool on, string easiest, double shortest);
+        /// <param name="hours">How long a friends' league waits for somebody who's playing his. Null leaves it.</param>
+        /// <param name="versus">Whether a game against another manager's team can be played too. Null leaves it.</param>
+        Task SetPlaying(bool on, string easiest, double shortest, double? hours = null, bool? versus = null);
 
         /// <summary>Give a prospect his entry-level deal.</summary>
         Task SignProspect(string playerId, bool toFarm);
@@ -168,6 +174,10 @@ namespace HockeyGM.Season
         Task<GamePage?> Game(double gameId);
         /// <summary>One of today's games, to be watched play by play. It's played now, and the day uses its result.</summary>
         Task<WatchedGame> Watch(double gameId);
+        /// <summary>What has happened since in a game several people are watching. Does nothing to one's own.</summary>
+        Task WatchOn(WatchedGame game);
+        /// <summary>Run one of those: "pause", "resume", "skip-period", "skip-end", "end", or "speed" with 1, 2, 4, 10 or 30.</summary>
+        Task RunWatch(string what, double speed = 0);
         /// <summary>
         /// One of today's games for the 3D match to play by itself while the player watches: a MatchSetup, as for <see cref="PlayOwnGame"/>.
         /// The league doesn't change until <see cref="BookWatched"/>.
@@ -198,6 +208,14 @@ namespace HockeyGM.Season
         Task ClaimTeam(string teamId);
         /// <summary>Hand the team back to the AI.</summary>
         Task ReleaseTeam();
+        /// <summary>For the commissioner of a friends' league: let somebody else move it on too, or no longer.</summary>
+        Task SetHelper(string member, bool on);
+        /// <summary>His too: take a manager's team from him, which the AI then runs. He stays in the league, and can pick another.</summary>
+        Task TakeTeam(string member);
+        /// <summary>His too: a new code to join with. The old one stops working.</summary>
+        Task NewInvite();
+        /// <summary>His too: when the league moves on by itself. Null for by hand.</summary>
+        Task SetClock(LeagueClock? clock);
 
         Task<List<SliderSetting>> SimSettings();
         Task UpdateSimSettings(IReadOnlyDictionary<string, double> values);

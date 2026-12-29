@@ -566,6 +566,7 @@ namespace HockeyGM.Season
             // Retired players and the long tail of unwanted free agents leave.
             foreach (var id in league.Retired?.Keys() ?? new List<string>()) league.Players.Remove(id);
             foreach (var p in Js.Sort(Rosters.FreeAgents(league), (a, b) => Ratings.Overall(b) - Ratings.Overall(a)).Skip(120).ToList()) league.Players.Remove(p.Id);
+            Chemistry.ForgetGone(league);
 
             if (league.FreshStart == true)
             {

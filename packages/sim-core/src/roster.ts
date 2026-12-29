@@ -16,6 +16,7 @@ import { activeRoster, balanceRoster, bestOnFarm, callUp as callUpFromFarm, capH
 import { assignToFarm, needsWaivers } from './waivers';
 import { capRoom } from './contracts';
 import { generatePlayer } from './generate';
+import { splitLines } from './chemistry';
 import { autoLines, completeLines } from './lines';
 import { suggestTactics } from './systems';
 import { deriveSeed, Rng } from './rng';
@@ -219,6 +220,7 @@ export function coachLines(league: League, team: Team): { lines: Lines; calledUp
 
 /** Call before simulating a team's game. */
 export function prepareTeamForGame(league: League, team: Team) {
+  splitLines(team);
   ensureBodies(league, team);
   // Back to 23 healthy: when injured players return, the extra bodies go to the farm.
   const sent = balanceRoster(league, team);

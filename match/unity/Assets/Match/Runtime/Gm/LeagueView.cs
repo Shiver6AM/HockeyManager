@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using HockeyGM.Match.Design;
+using HockeyGM.Match.Sound;
 using HockeyGM.Match.View;
 using HockeyGM.Season;
 using UnityEngine;
@@ -135,6 +136,7 @@ namespace HockeyGM.Game.Gm
         private Task<LeagueOverview>? _asking;
         private double _designs;
         private HashSet<string> _offers = new HashSet<string>();
+        private double _unread;
         private Task? _askingPage;
         private bool _stale = true;
         /// <summary>Counts down once the mouse button is let go: a page isn't drawn again under a press, or before the press has been heard.</summary>
@@ -474,6 +476,9 @@ namespace HockeyGM.Game.Gm
                 // One that came while another page was open would run out unseen.
                 if (!opened && Page is not (HomeScreen or TradesScreen) && Overview.TradeOffers.Find(x => !_offers.Contains(x.Id)) is { } offer)
                     Say($"{offer.From.City} {(offer.FromAi ? "called" : "sent an offer")} about a trade: see Trades.");
+                // (A chime for anything that has come since the last look.)
+                if (!opened && !Looking && _shown is not { Running: true } && (Overview.UnreadNotices > _unread || Overview.TradeOffers.Any(x => !_offers.Contains(x.Id)))) Ui.Heard?.Invoke(Sfx.Chime, 1.6f);
+                _unread = Overview.UnreadNotices;
                 _offers = new HashSet<string>(Overview.TradeOffers.Select(x => x.Id));
                 if (opened && Overview.MyTeam == null && !Looking)
                 {
@@ -539,6 +544,7 @@ namespace HockeyGM.Game.Gm
             }
             if (_tabs.TryGetValue("My team", out var mine)) mine.text = o.MyTeam == null ? "Choose a team" : "My team";
             if (_tabs.TryGetValue("Trades", out var trades)) trades.text = o.TradeOffers.Count > 0 ? $"Trades ({o.TradeOffers.Count})" : "Trades";
+            trades?.EnableInClassList("calls", o.TradeOffers.Count > 0);
             _title.text = Page.Title;
             Crashes.Where = $"Season, {Page.Title}";
             Tell();
@@ -735,6 +741,8 @@ namespace HockeyGM.Game.Gm
             _shown = p;
             Strip();
             if (p.Status == "failed") Say($"That didn't work, and the league is back as it was last saved. ({p.Error})");
+            else if (was?.Running == true && !p.Running && (p.Status == "cancelled" || p.Done > 1))
+                Say($"{(p.Status == "cancelled" ? "Stopped early. " : "")}{Words.Some(p.Games, "game")} played, {Words.Some(Math.Round(p.Done), "day")}.");
             if (was?.Running != p.Running && Overview != null && _content.contentContainer.childCount > 0) Reframe();
         }
 
@@ -1007,6 +1015,7 @@ namespace HockeyGM.Game.Gm
             var row = to != null ? into.Press("", to, "notice opens") : into.Box("notice");
             row.name = $"notice {Words.N(n.Id)}";
             if (!n.Read) row.AddToClassList("unread");
+            row.Add(new NoticeSign(n.Kind));
             row.Text(n.Text, "notice-text");
             var foot = row.Box("notice-foot");
             foot.Text(Words.Ago(n.At, DateTimeOffset.UtcNow), "dim");

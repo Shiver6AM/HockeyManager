@@ -193,13 +193,112 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Find("I'm ready") != null, "the league");
             lock (_site.Asked) StringAssert.Contains("\"ABC\"", _site.Asked.Last(a => a.What == "leagues.join").Body);
             StringAssert.Contains("Not ready yet: Sam.", Words("home-waits"));
-            Assert.That(Find("Watch"), Is.Null, "those are watched on the website");
+            Assert.That(Find("Watch in 3D"), Is.Null, "only one's own game is, there");
 
             // Saying so is asked of the website, and what it answers is what's shown.
             _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":null,\"text\":{{}},{About(1, true)}}}");
             Press(Find("I'm ready"));
             yield return Until(() => Find("Not ready after all") != null, "being ready");
             lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
+        }
+
+        /// <summary>Whoever made a friends' league looks after who's in it, when it moves on, and what's traded.</summary>
+        [UnityTest]
+        public IEnumerator TheCommissionerLooksAfterAFriendsLeague()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            league.Teams["ATL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            league.Trades = new System.Collections.Generic.List<HockeyGM.Season.TradeProposal> { new HockeyGM.Season.TradeProposal { Id = "T9", Status = "awaiting-approval", FromTeam = "ATL", ToTeam = "QUE", Season = league.Season } };
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F4\"}"); _site.Data("sim.log", "[]");
+            foreach (var what in new[] { "leagues.setCoCommissioner", "leagues.releaseTeam", "leagues.regenerateInvite", "leagues.updateAdvance", "trades.review" }) _site.Data(what, "{\"ok\":true}");
+            _site.Answers["/api/leagues/F4/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league))}}},\"about\":{{\"version\":1,\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":true,\"canAdvance\":true,\"ready\":false,"
+                + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"id\":\"u2\",\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":false,\"me\":false,\"boss\":false,\"helps\":false},{\"id\":\"u1\",\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true,\"boss\":true,\"helps\":false}],"
+                + "\"playing\":[],\"next\":null,\"job\":null,\"clock\":null}}");
+
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = "ABC";
+            Press(Find("Join"));
+            yield return Until(() => _ui.Screens.Season is { Overview: not null } s && s.Page is HockeyGM.Game.Gm.HomeScreen { Has: true }, "the league");
+            _ui.Screens.Season.Tab("Settings");
+            yield return Until(() => Find("helper Sam") != null, "the settings");
+            Assert.That(Find("helper Pat"), Is.Null, "he made it");
+            IEnumerator Asks(string what, string of)
+            {
+                yield return Until(() =>
+                {
+                    lock (_site.Asked) return _site.Asked.Any(a => a.What == what);
+                }, what);
+                lock (_site.Asked) StringAssert.Contains(of, _site.Asked.Last(a => a.What == what).Body);
+                yield return Until(() => Find("helper Sam") != null || _ui.Screens.Season.Page is HockeyGM.Game.Gm.TradesScreen, "the page again");
+            }
+            Press(Find("helper Sam"));
+            yield return Asks("leagues.setCoCommissioner", "\"u2\"");
+            Press(Find("take Sam"));
+            Press(Find("yes"));
+            yield return Asks("leagues.releaseTeam", "\"u2\"");
+            Press(Find("new code"));
+            Press(Find("yes"));
+            yield return Asks("leagues.regenerateInvite", "F4");
+            Press(Find("when"));
+            Press(Find(HockeyGM.Season.LeagueClock.Usual[3].Words));
+            yield return Asks("leagues.updateAdvance", "0 20 * * 0");
+            _ui.Screens.Season.Tab("Trades");
+            yield return Until(() => Find("Approve") != null, "the trade that waits");
+            Press(Find("Approve"));
+            yield return Asks("trades.review", "\"approve\":true");
+        }
+
+        /// <summary>A simcast somebody has started is joined from the home page: it goes as fast as they say, and ends when theirs does.</summary>
+        [UnityTest]
+        public IEnumerator AFriendsSimcastIsWatchedHere()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            league.Teams["ATL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            var game = league.Schedule.First(g => g.Day == league.Day);
+            var scorer = league.Teams[game.Home].Roster.First(id => league.Players[id].Pos == "C");
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F3\"}");
+            _site.Answers["/api/leagues/F3/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league))}}},\"about\":{{\"version\":1,\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,\"ready\":false,"
+                + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":false,\"me\":false},{\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true}],\"playing\":[],\"next\":null,\"job\":null,"
+                + $"\"simcast\":{{\"gameId\":{game.Id},\"host\":\"Sam\",\"live\":true,\"home\":{{\"city\":\"Halifax\"}},\"away\":{{\"city\":\"Ottawa\"}}}}}}}}");
+            string State(int from, double at, bool done, string play, string who) => $"{{\"sid\":\"s\",\"gameId\":{game.Id},\"host\":\"Sam\",\"viewers\":[\"Sam\",\"Pat\"],\"speed\":1,\"paused\":false,\"done\":{(done ? "true" : "false")},\"progress\":0.1,\"playoff\":false,\"canControl\":false,"
+                + $"\"from\":{from},\"plays\":[{play}],\"app\":{{\"at\":{at.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"pace\":8,\"who\":[{who}],\"dressed\":{(from == 0 ? $"{{\"home\":[\"{scorer}\"],\"away\":[]}}" : "null")},\"ended\":null}}}}";
+            string Play(int t, string kind, string side, int goals) => $"{{\"t\":{t},\"period\":1,\"clock\":{t},\"type\":\"{kind}\",\"side\":{side},\"text\":\"{kind}\",\"homeScore\":{goals},\"awayScore\":0,\"homeShots\":{goals},\"awayShots\":0}}";
+            const string nobody = "{\"by\":null,\"to\":null,\"helped\":[],\"minutes\":0,\"home\":[],\"away\":[],\"pulled\":null}";
+            _site.Data("simcast.state", State(0, 100, false, Play(0, "period-start", "null", 0), nobody));
+
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = "ABC";
+            Press(Find("Join"));
+            yield return Until(() => Find("Sam is showing Ottawa at Halifax: watch it") != null, "the league");
+            Press(Find("Sam is showing Ottawa at Halifax: watch it"));
+            yield return Until(() => _ui.Screens.Season?.Page is HockeyGM.Game.Gm.WatchScreen { Has: true }, "the simcast");
+            var watch = (HockeyGM.Game.Gm.WatchScreen)_ui.Screens.Season.Page;
+            Assert.That(watch.At, Is.GreaterThanOrEqualTo(100));
+            Assert.That(Find("to the end"), Is.Null, "that is up to Sam");
+            Assert.That(Find("Leave"), Is.Not.Null);
+
+            _site.Data("simcast.state", State(1, 130, false, Play(120, "goal", "\"home\"", 1), nobody.Replace("\"by\":null", $"\"by\":\"{scorer}\"")));
+            yield return Until(() => watch.Shown != null, "the goal");
+            Assert.That(watch.Score, Is.EqualTo((0.0, 1.0)));
+
+            _site.Data("simcast.state", "null");
+            yield return Until(() => _ui.Screens.Season.Page is HockeyGM.Game.Gm.HomeScreen, "it to be over");
         }
 
         /// <summary>A friends' league is worn as its managers designed it, pictures and all, and the player's own team is designed from its page.</summary>

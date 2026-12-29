@@ -355,6 +355,12 @@ namespace HockeyGM.Season
         public bool Play;
         public string Easiest = "";
         public double Shortest;
+        /// <summary>In a friends' league: how many hours it waits for somebody's game, whether games between managers can be played, and whether trades need the commissioner's word.</summary>
+        public double Hours;
+        public bool Versus, Review;
+        /// <summary>The trades waiting for that word. (On the trades page too, for a commissioner with a team.)</summary>
+        public List<DealRow> ToApprove = new List<DealRow>();
+        public static readonly IReadOnlyList<double> Waits = new double[] { 1, 2, 3, 6, 12, 24 };
         public static readonly IReadOnlyList<string> Levels = new[] { "rookie", "pro", "allstar", "superstar" };
         public static readonly IReadOnlyList<double> Minutes = new double[] { 3, 5, 10, 20 };
 
@@ -364,8 +370,10 @@ namespace HockeyGM.Season
             var p = league.Settings.Playable;
             return new RulesPage
             {
+                ToApprove = ((IEnumerable<TradeProposal>?)league.Trades ?? Array.Empty<TradeProposal>()).Where(t => t.Status == "awaiting-approval").Select(t => DealRow.Of(league, null, t)).ToList(),
                 LastDay = last == 0 ? 181 : last, DeadlineDay = Trades.Deadline(league), UsualDeadline = Js.Round(last * 0.78),
                 Play = p?.On ?? true, Easiest = p?.MinDifficulty ?? "rookie", Shortest = p?.MinMinutes ?? 5,
+                Hours = p?.Hours ?? 3, Versus = p?.VersusManagers ?? false, Review = league.Settings.TradeReview == "commissioner",
             };
         }
     }

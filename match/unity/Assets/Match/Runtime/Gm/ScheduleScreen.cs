@@ -111,7 +111,12 @@ namespace HockeyGM.Game.Gm
             if (g is { Played: true }) yield return new RowAct("Box score", () => Frame.OpenGame(g.Id));
             else if (g != null && Data.Watchable.Contains(g.Id))
             {
-                if (Frame.Overview?.Friends == null) yield return new RowAct("Simcast", () => Frame.Go(new WatchScreen(g.Id))) { Help = "Watch it play by play. It counts as you see it.", Why = Frame.Running ? "The days are going by" : null };
+                var live = Frame.Overview?.Friends?.Live;
+                yield return new RowAct(live?.Id == g.Id ? "Join" : "Simcast", () => Frame.Go(new WatchScreen(g.Id)))
+                {
+                    Help = live?.Id == g.Id ? $"{live.Host} is showing it now" : Frame.Overview?.Friends != null ? "Watch it play by play, and the others can join you. It counts as you see it." : "Watch it play by play. It counts as you see it.",
+                    Why = Frame.Running ? "The days are going by" : live != null && live.Id != g.Id ? $"{live.Host} is showing another game" : null,
+                };
                 if (Frame.Watches) yield return new RowAct("Watch in 3D", () => Frame.WatchOnIce(g.Id)) { Help = "Watch the AI play it on the ice. It counts if you see it out.", Why = Frame.Running ? "The days are going by" : Data.Simmed.Contains(g.Id) ? "It has been simmed: go in from its simcast" : null };
                 if (g.Has(Mine)) yield return new RowAct("Go to the game", () => Frame.Tab("Home")) { Help = "The day of the game: play it, or sim it" };
             }

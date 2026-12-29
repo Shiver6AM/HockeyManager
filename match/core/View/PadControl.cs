@@ -106,8 +106,8 @@ namespace HockeyGM.Match.View
 
         /// <summary>The last flick's speed (stick lengths a second), for the heads-up display; 0 if none.</summary>
         public double LastFlick { get; private set; }
-        /// <summary>How far a shot is wound up, by the button or the stick: 0 not at all, 1 a slap shot. For the heads-up display.</summary>
-        public double Charge => Math.Min(1, Math.Max(_shootHeld / (double)SlapHoldTicks, _skill.Back / (double)SkillStick.SlapTicks));
+        /// <summary>How far a shot is wound up, by the button or the stick: 0 not at all, 1 all the way. For the heads-up display.</summary>
+        public double Charge => Math.Min(1, Math.Max(_shootHeld / (double)SlapHoldTicks, ActionSpec.Wound(_skill.Back)));
 
         /// <summary>He has just got his goalie, and is still holding what he pressed as somebody else.</summary>
         private bool _taken, _spent, _flick;
@@ -449,7 +449,7 @@ namespace HockeyGM.Match.View
                     var to = lead - me.Blade;
                     var off = Math.Abs(Skating.AngleBetween(stick, to));
                     if (off > PassCone) continue;
-                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead));
+                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead, standing: 0));
                 }
                 else score = Vec2.Distance(lead, me.Blade);
                 if (score < bestScore)

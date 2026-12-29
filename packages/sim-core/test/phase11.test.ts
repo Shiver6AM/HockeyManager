@@ -124,11 +124,11 @@ describe('skills coaches', () => {
 });
 
 describe('line chemistry', () => {
-  it('builds with games together and fades when lines change', () => {
+  it('builds with games together', () => {
     const L = generateLeague({ seed: 8 });
     const t = Object.values(L.teams)[0];
     const line = [...t.lines.forwards[0]];
-    expect(familiarity(t, line)).toBe(0);
+    expect(familiarity(L, line)).toBe(0);
     advanceDays(L, 20);
     // (Injuries reshuffle lines, so look at the longest-lived unit.)
     const games = Math.max(0, ...Object.values(t.chemistry ?? {}));

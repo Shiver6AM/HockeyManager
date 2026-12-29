@@ -112,7 +112,9 @@ namespace HockeyGM.Game.Gm
             var (words, on) = Frame.Onward(own is { Simmed: true } ? "Finish the day" : "Sim it", () => Frame.Advance(AdvanceTarget.For(1)));
             page.Press(words, on, plays ? "solid tall quiet" : "solid tall first");
             var two = page.Box("team-pair");
-            if (Frame.Overview!.Friends == null) two.Press("Simcast", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
+            var live = Frame.Overview!.Friends?.Live;
+            if (live == null || live.Id == g.Id) two.Press(live == null ? "Simcast" : "Join the simcast", () => Frame.Go(new WatchScreen(g.Id)), "solid tall quiet");
+            else two.Press($"Watch {live.Host}'s simcast", () => Frame.Go(new WatchScreen(live.Id)), "solid tall quiet").name = "join tonight";
             var watch = Frame.Watches && own is { Simmed: false };
             if (watch) two.Press("Watch in 3D", () => Frame.WatchOnIce(g.Id), "solid tall quiet").name = "on the ice";
             (watch ? page : two).Press("Back to the room", Out, "solid tall quiet");
@@ -226,24 +228,32 @@ namespace HockeyGM.Game.Gm
         /// <summary>Every game of today, and of the last day there were any: your own first.</summary>
         private void Games(VisualElement page, LeagueOverview o)
         {
-            void All(IEnumerable<GameInfo> games, Func<GameInfo, string> said)
+            void All(IEnumerable<GameInfo> games, bool over)
             {
                 var grid = page.Box("team-games");
                 foreach (var g in games)
                 {
-                    var b = grid.Press(said(g), () => Frame.OpenGame(g.Id), "team-game" + (g.Has(Data.Mine?.Team.Id) ? " on" : ""));
+                    var b = grid.Press("", () => Frame.OpenGame(g.Id), "team-game" + (g.Has(Data.Mine?.Team.Id) ? " on" : ""));
                     (b.name, b.tooltip) = ($"game {Words.N(g.Id)}", $"{g.Away.City} at {g.Home.City}");
+                    foreach (var (team, goals, won) in new[] { (g.Away, g.AwayScore, g.AwayScore > g.HomeScore), (g.Home, g.HomeScore, g.HomeScore > g.AwayScore) })
+                    {
+                        b.Logo(team, "crest-play");
+                        b.Text(team.Abbr, "tile-team" + (over && !won ? " lost" : ""));
+                        if (over) b.Text(Words.N(goals), "tile-goals" + (won ? "" : " lost"));
+                        else if (team == g.Away) b.Text("at", "tile-goals lost");
+                    }
+                    if (over && (g.Shootout || g.Overtime)) b.Text(g.Shootout ? "SO" : "OT", "tile-how");
                 }
             }
             if (Data.Today.Count > 0)
             {
                 Head(page, "Today", "Schedule", () => Frame.Tab("Schedule"));
-                All(Data.Today, g => $"{g.Away.Abbr} at {g.Home.Abbr}");
+                All(Data.Today, false);
             }
             else if (o.Phase != "offseason") page.Text("No games today", "home-head");
             if (Data.Results.Count == 0 || Data.ResultsDay is not double day) return;
             Head(page, o.Phase == "offseason" ? "The last game" : day == o.Day - 1 ? "Last night" : Words.Date(o.Season, day), "All scores", () => Frame.Tab("Schedule"));
-            All(Data.Results, g => $"{g.Away.Abbr} {Words.N(g.AwayScore)}, {g.Home.Abbr} {Words.N(g.HomeScore)}{(g.Shootout ? " SO" : g.Overtime ? " OT" : "")}");
+            All(Data.Results, true);
         }
 
         private void Points(VisualElement page, LeagueOverview o)
@@ -275,8 +285,14 @@ namespace HockeyGM.Game.Gm
             var news = Data.News.Where(n => Kinds[_kind].Fits(n, Data.Mine?.Team.Id)).Take(10).ToList();
             if (news.Count == 0) page.Text("Nothing lately.", "home-words");
             foreach (var item in news)
-                Line(page, $"story {Data.News.IndexOf(item)}", item.Headline, Words.Since(o, item.Season, item.Day), "", item.Players.Count > 0 ? () => Frame.OpenPlayer(item.Players[0].Id, item.Players.Select(p => p.Id).ToList())
-                    : item.Teams.Count > 0 ? () => Frame.OpenTeam(item.Teams[0].Id) : (Action?)null).AddToClassList("team-story");
+            {
+                var line = Line(page, $"story {Data.News.IndexOf(item)}", item.Headline, Words.Since(o, item.Season, item.Day), "", item.Players.Count > 0 ? () => Frame.OpenPlayer(item.Players[0].Id, item.Players.Select(p => p.Id).ToList())
+                    : item.Teams.Count > 0 ? () => Frame.OpenTeam(item.Teams[0].Id) : (Action?)null);
+                line.AddToClassList("team-story");
+                if (item.Teams.Count == 0) continue;
+                var crest = line.Logo(item.Teams[0], "crest-row");
+                crest.SendToBack(); // (before the words)
+            }
         }
 
         private void Dates(VisualElement page, LeagueOverview o)
@@ -290,7 +306,10 @@ namespace HockeyGM.Game.Gm
         private void Further(VisualElement page, LeagueOverview o)
         {
             if (!Frame.Running)
+            {
+                if (o.Friends?.Live is { } live) page.Press($"{live.Host} is showing {live.Of}: watch it", () => Frame.Go(new WatchScreen(live.Id)), "solid home-live").name = "join";
                 foreach (var line in Frame.Waiting()) page.Text(line, "home-words home-waits");
+            }
             if (!o.CanAdvance || Frame.Running || o.OffseasonStage is "draft" or "fantasy-draft") return;
             var row = page.Box("team-further");
             row.Text("Move on", "home-words");

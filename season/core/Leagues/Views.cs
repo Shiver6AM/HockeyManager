@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -94,8 +95,20 @@ namespace HockeyGM.Season
         /// <summary>The league moves on by itself: when, in milliseconds since 1970, and whether it does so early once everybody is ready.</summary>
         public double? NextAdvance;
         public bool Early;
+        /// <summary>When it moves on by itself. Null if somebody does it by hand.</summary>
+        public LeagueClock? Clock;
         /// <summary>The day's games being played on the ice now. The league waits for them.</summary>
         public List<HeldGame> Playing = new List<HeldGame>();
+        /// <summary>A game being simcast now, which everybody can watch together. Null if there's none.</summary>
+        public LiveGame? Live;
+    }
+
+    /// <summary>A game somebody is showing the others.</summary>
+    public sealed class LiveGame
+    {
+        public double Id;
+        /// <summary>Whose simcast it is, and who's playing: "Ottawa at Halifax".</summary>
+        public string Host = "", Of = "";
     }
 
     public sealed class HeldGame
@@ -112,6 +125,44 @@ namespace HockeyGM.Season
         /// <summary>Null if he hasn't chosen a team.</summary>
         public string? TeamId;
         public bool Ready, Me;
+        /// <summary>What the website knows him by. Empty from a website that doesn't say.</summary>
+        public string Id = "";
+        /// <summary>He made the league; or he may move it on as well as whoever did.</summary>
+        public bool Boss, Helps;
+    }
+
+    /// <summary>A friends' league that moves on by itself: when, as the website writes it, and how many days at a time.</summary>
+    public sealed class LeagueClock
+    {
+        public string Cron = "", Zone = "";
+        public double Days = 1;
+        /// <summary>It doesn't wait for the hour once everybody is ready.</summary>
+        public bool Early = true;
+
+        /// <summary>The times the website offers.</summary>
+        public static readonly IReadOnlyList<(string Words, string Cron, double Days)> Usual = new[]
+        {
+            ("Every night at 11 PM, a day at a time", "0 23 * * *", 1.0), ("At 9 AM and 9 PM, a day at a time", "0 9,21 * * *", 1.0), ("Weeknights at 10 PM, two days at a time", "0 22 * * 1-5", 2.0),
+            ("Sundays at 8 PM, a week at a time", "0 20 * * 0", 7.0),
+        };
+
+        private static readonly Dictionary<string, string> Zones = new Dictionary<string, string>
+        {
+            ["Newfoundland Standard Time"] = "America/St_Johns", ["Atlantic Standard Time"] = "America/Halifax", ["Eastern Standard Time"] = "America/Toronto", ["Central Standard Time"] = "America/Winnipeg",
+            ["Canada Central Standard Time"] = "America/Regina", ["Mountain Standard Time"] = "America/Edmonton", ["US Mountain Standard Time"] = "America/Phoenix", ["Pacific Standard Time"] = "America/Vancouver",
+            ["Yukon Standard Time"] = "America/Whitehorse", ["Alaskan Standard Time"] = "America/Anchorage", ["Hawaiian Standard Time"] = "Pacific/Honolulu", ["GMT Standard Time"] = "Europe/London",
+            ["Romance Standard Time"] = "Europe/Paris", ["W. Europe Standard Time"] = "Europe/Berlin", ["Central Europe Standard Time"] = "Europe/Prague", ["Central European Standard Time"] = "Europe/Warsaw",
+            ["FLE Standard Time"] = "Europe/Helsinki", ["AUS Eastern Standard Time"] = "Australia/Sydney", ["New Zealand Standard Time"] = "Pacific/Auckland",
+        };
+
+        /// <summary>A time zone as the website names it. Windows has names of its own; one that isn't known goes by its hours from Greenwich, which summer time doesn't change.</summary>
+        public static string ZoneOf(TimeZoneInfo zone)
+        {
+            if (zone.Id.Contains('/') || zone.Id == "UTC") return zone.Id;
+            if (Zones.TryGetValue(zone.Id, out var known)) return known;
+            var hours = (int)Math.Round(zone.BaseUtcOffset.TotalHours);
+            return hours == 0 ? "UTC" : $"Etc/GMT{(hours > 0 ? "-" : "+")}{Math.Abs(hours)}"; // (they're written the other way round)
+        }
     }
 
     /// <summary>One of the league's sliders and where it's set.</summary>

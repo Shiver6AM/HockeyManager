@@ -45,6 +45,8 @@ namespace HockeyGM.Match.Sound
         Lift,
         /// <summary>What's played while the home team comes out in the dark.</summary>
         Entrance,
+        /// <summary>Something has come for you in a league: an offer, a note, your turn to pick.</summary>
+        Chime,
     }
 
     /// <summary>What a sound's volume setting is.</summary>
@@ -109,6 +111,16 @@ namespace HockeyGM.Match.Sound
                 case Sfx.Stop: return Scrape(0.34, 4200, 0.03).Echo(0.1).Finish(0.5);
                 case Sfx.Stride: return Scrape(0.17, 3000, 0.05).Echo(0.06).Finish(0.25);
                 case Sfx.Drop: return Tap(520, 0.8, 0.06).Echo(0.2).Finish(0.45);
+                case Sfx.Chime:
+                {
+                    var bell = new Synth(1.5);
+                    foreach (var (at, key) in new[] { (0.0, 76), (0.13, 83) })
+                    {
+                        bell.Ping(at, Key(key), 0.7, 0.42);
+                        bell.Ping(at, Key(key) * 2.76, 0.12, 0.12);
+                    }
+                    return bell.Echo(0.12, 0.7).Finish(0.4);
+                }
                 case Sfx.Whistle: return Whistle(0.62).Echo(0.22).Finish(0.55);
                 case Sfx.Buzzer: return Buzzer().Echo(0.3).Finish(0.7);
                 case Sfx.Horn: return Horn(new[] { 155.6, 196, 233.1 }, 3.0, 1700).Echo(0.34, 2.2).Finish(0.9);
