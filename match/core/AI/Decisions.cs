@@ -39,7 +39,7 @@ namespace HockeyGM.Match.AI
         private static double Judged(double chance) => chance * (JudgedScale / ShotQuality.Scale);
 
         /// <summary>What an icing costs a pass that might miss (a defensive-zone faceoff, no change).</summary>
-        public const double IcingCost = 0.3;
+        public const double IcingCost = 0.03;
 
         /// <summary>What each second of holding the puck costs the carry option (so a stalled carrier does something).</summary>
         public const double HoldCost = 0.002;
@@ -51,7 +51,9 @@ namespace HockeyGM.Match.AI
         /// What taking the shot now costs over and above that: he'd rather carry it closer than shoot
         /// from where he is (a spot's worth still counts the shot he could take there at the lower cost).
         /// </summary>
-        public const double ShootNowCost = 0.021;
+        public const double ShootNowCost = 0.06;
+        /// <summary>...and what it costs a defenceman up at the point, whose shot is for the tip and the rebound.</summary>
+        public const double PointNowCost = 0.018;
 
         // The slot (from the owner's playtest: carriers skated in between the hashmarks, stopped, and passed
         // it off). There's nowhere better to carry it to, so the shot is the play, and at once.
@@ -67,6 +69,8 @@ namespace HockeyGM.Match.AI
         public const double SlotPassCost = 0.025;
         /// <summary>How much less likely a pass into the slot is to come off than its lane looks: that's where everyone is.</summary>
         public const double SlotTraffic = 0.42;
+        /// <summary>...times this at even strength for a man with room, where the room closes. On a power play a man alone there is what it's all for.</summary>
+        public const double EvenTraffic = 2.2;
         /// <summary>What a shot from there has to beat: enough that a clearly better play beside him still gets made.</summary>
         public const double SlotShotCost = 0.006;
 
@@ -214,8 +218,61 @@ namespace HockeyGM.Match.AI
             return false;
         }
 
+        // Taking what's there (from the owner watching the computer play itself: a man on a breakaway pulled up and passed it back, a man
+        // open up the ice never got it, and a carrier with room looked for a pass).
+        /// <summary>What open ice in front of him is worth to a carrier: nothing with this much of it (metres), and all of that with so much more.</summary>
+        public const double RoomWorth = 0.012, RoomLeast = 4, RoomFull = 8;
+        /// <summary>Until it's in their zone: what each metre a pass gains is worth, what each metre back costs, and what a receiver's speed up the ice is worth (for each m/s).</summary>
+        public const double GainWorth = 0.0008, BackWorth = 0.0004, MoveWorth = 0.001;
+        /// <summary>In their zone, what each metre back toward the line costs, and what a miss costs to a man near it: it slips out, and everybody has to come out after it.</summary>
+        public const double ZoneBack = 0.0004, LineCost = 0.04, NearLine = 4;
+        /// <summary>A lane with less of a way through than this is no pass at all, and what each bit less costs.</summary>
+        public const double LaneWants = 0.7, LaneCost = 0.06;
+        /// <summary>In alone he keeps it until this near the net (metres), unless somebody is going in with him, this near it.</summary>
+        public const double AloneWorth = 0.2, ClearFinish = 9, ClearMate = 11;
+        /// <summary>A man covered and going nowhere makes a play this likely to come off, or skates on; he settles for less and less over the next while (seconds).</summary>
+        public const double PlayWants = 0.35, SettlesIn = 1;
+        /// <summary>...and outside the slot a shot has to be worth this much, or it only goes into somebody's shins.</summary>
+        public const double ForcedShot = 0.02;
+        /// <summary>From here up the ice (attack frame u) nobody between him and the net means he goes.</summary>
+        public const double ClearFrom = -RinkGeometry.BlueLineX;
+
+        /// <summary>
+        /// Nobody but the goalie between him and the net: every man of theirs is farther from it than he is, the way they're all going.
+        /// </summary>
+        public static bool InTheClear(Sim.Match m, PlayerState p, AttackFrame f)
+        {
+            var u = f.U(p.Position);
+            if (u < ClearFrom || u > RinkGeometry.GoalLineX - 3) return false;
+            var net = f.TheirNet;
+            var mine = Vec2.Distance(p.Position, net) + 0.5 - f.U(p.Velocity) * 0.4;
+            foreach (var q in m.Players)
+                if (q.OnIce && !q.IsGoalie && q.Side != p.Side && q.DownTicks == 0 && Vec2.Distance(q.Position + q.Velocity * 0.4, net) < mine) return false;
+            return true;
+        }
+
+        /// <summary>How far he can skate that way (a unit vector) before somebody of theirs could be in it, in metres, up to <see cref="RoomSeen"/>.</summary>
+        public static double RoomAhead(Sim.Match m, PlayerState p, Vec2 way)
+        {
+            var room = RoomSeen;
+            foreach (var q in m.Players)
+            {
+                if (!q.OnIce || q.IsGoalie || q.Side == p.Side || q.DownTicks > 0) continue;
+                var d = q.Position + q.Velocity * 0.4 - p.Position;
+                var along = Vec2.Dot(d, way);
+                if (along < 0 || along > RoomSeen) continue;
+                var off = Math.Abs(d.X * way.Y - d.Y * way.X);
+                // He closes in on the lane while the carrier comes: the farther up it is, the wider he can be and still get there.
+                if (off < 1.5 + 0.35 * along) room = Math.Min(room, along);
+            }
+            return room;
+        }
+
+        /// <summary>He looks this far up it (metres).</summary>
+        public const double RoomSeen = 14;
+
         /// <summary>How hard he puts it in (of all he can), and what a second's start on the other team to it is worth to him.</summary>
-        public const double DumpPower = 0.6, ChaseWorth = 0.006;
+        public const double DumpPower = 0.6, ChaseWorth = 0.010;
 
         /// <summary>How many seconds sooner his side gets to a spot deep in the zone than theirs, as everybody is skating now.</summary>
         private static double ChaseRace(Sim.Match m, PlayerState p, Vec2 at)
@@ -291,8 +348,9 @@ namespace HockeyGM.Match.AI
         /// Will a pass along this line get by the other team? 1 is clear. Reads it in time: how far each
         /// defender can get his stick by the time the puck reaches each part of the lane, once he has
         /// reacted. A puck in the air (<paramref name="lift"/>, radians) goes over sticks while it's high enough.
+        /// <paramref name="standing"/>: how much whoever is already in the way counts too (0..1), beside who could get there.
         /// </summary>
-        public static double LaneOdds(Sim.Match m, Side side, Vec2 from, Vec2 to, double speed = 16, double lift = 0, double windup = 0.15)
+        public static double LaneOdds(Sim.Match m, Side side, Vec2 from, Vec2 to, double speed = 16, double lift = 0, double windup = 0.15, double standing = 1)
         {
             var d = to - from;
             var len = d.Length;
@@ -304,7 +362,7 @@ namespace HockeyGM.Match.AI
             foreach (var q in m.Players)
             {
                 if (!q.OnIce || q.Side == side) continue;
-                var worst = 1.0;
+                var worst = !q.IsGoalie && standing > 0 ? 1 - standing * (1 - InTheWay(q, from, d, len, flat, up)) : 1.0;
                 for (var k = 1; k <= steps; k++)
                 {
                     var t = k / (double)steps;
@@ -325,7 +383,27 @@ namespace HockeyGM.Match.AI
             return odds;
         }
 
-        /// <summary>Could this carrier hit this teammate with an ordinary pass now: a clear lane, room to take it, and onside?</summary>
+        /// <summary>
+        /// A man standing in the lane as it leaves: he needn't move, or even see it, to have it hit his stick or his skates. (Men in the
+        /// way used to be read only by how far they could get, and one pass in six went straight into somebody.)
+        /// </summary>
+        private static double InTheWay(PlayerState q, Vec2 from, Vec2 d, double len, double flat, double up)
+        {
+            var near = 9.0;
+            for (var k = 0; k < 2; k++)
+            {
+                var at = k == 0 ? q.Blade : q.Position;
+                var t = Vec2.Dot(at - from, d) / (len * len);
+                if (t <= 0 || t >= 1) continue;
+                var tau = t * len / flat;
+                if (up * tau - 4.9 * tau * tau > Sim.Match.StickHeight + WellOver) continue;
+                // Most of a stride of his by the time it's there.
+                near = Math.Min(near, Vec2.Distance(at + q.Velocity * (0.6 * tau), from + d * t));
+            }
+            return Math.Min(1, 0.8 * near);
+        }
+
+        /// <summary>Could this carrier hit this teammate with an ordinary pass now: a lane nobody can get into, room to take it, and onside? (A measure of the support he gets; the carrier's own choice looks harder.)</summary>
         public static bool IsOpen(Sim.Match m, PlayerState p, PlayerState q)
         {
             if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p || q.Changing) return false;
@@ -334,7 +412,7 @@ namespace HockeyGM.Match.AI
             if (d < 3 || d > 25 || Space(m, p.Side, to) < 2) return false;
             var f = new AttackFrame(m.AttackSign(p.Side));
             if (f.U(p.Position) < Sim.Match.ZoneEdge && f.U(to) > Sim.Match.ZoneEdge) return false;
-            return LaneOdds(m, p.Side, from, to, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(p.Ratings, PassPower(d))) > 0.7;
+            return LaneOdds(m, p.Side, from, to, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(p.Ratings, PassPower(d)), standing: 0) > 0.7;
         }
 
         /// <summary>How many teammates are open for this carrier.</summary>
@@ -345,6 +423,9 @@ namespace HockeyGM.Match.AI
             return n;
         }
 
+        /// <summary>How often the worst passer's saucer comes down flat with nobody near it (the best add 0.15), and how far over a stick it has to be (metres).</summary>
+        public const double SaucerOdds = 0.6, WellOver = 0.2;
+
         /// <summary>The loft (0..1) that keeps a saucer pass up for most of its way, landing before it gets there.</summary>
         public static double SaucerLoft(PlayerState p, double distance, out double speed, out double lift)
         {
@@ -354,6 +435,9 @@ namespace HockeyGM.Match.AI
             lift = Math.Max(spec.MinLift, Math.Min(spec.MaxLift, DetMath.Asin(Math.Min(0.6, 4.9 * flight / speed))));
             return (lift - spec.MinLift) / (spec.MaxLift - spec.MinLift);
         }
+
+        /// <summary>Within this of a shot's way (metres) a man, his legs and his stick are in it.</summary>
+        public const double BodyWide = 1.8;
 
         /// <summary>Odds a shot gets through the skaters (not the goalie) between the puck and the net.</summary>
         public static double SkaterLane(Sim.Match m, PlayerState p, Vec2 to)
@@ -368,7 +452,7 @@ namespace HockeyGM.Match.AI
                 var t = Vec2.Dot(q.Position - from, d) / len2;
                 if (t < 0.03 || t > 0.97) continue;
                 var off = Vec2.Distance(from + d * t, q.Position);
-                if (off < 0.9) odds *= 0.2 + 0.8 * off / 0.9;
+                if (off < BodyWide) odds *= 0.2 + 0.8 * off / BodyWide;
             }
             return odds;
         }
@@ -391,14 +475,14 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>
-        /// Where a flip the way he's pointing should come down. From his own half that's just past centre: out, a change for his side, and not
-        /// so far that it slides for icing. Past centre it's inside their blue line, with room to die in the corner.
+        /// Where a flip the way he's pointing should come down. From his own half that's just short of centre: out, a change for his side, and it
+        /// skids on from there without going all the way for icing. Past centre it's inside their blue line, and it runs on into the corner.
         /// </summary>
         public static Vec2 FlipSpot(Sim.Match m, PlayerState p, Vec2 way)
         {
             var f = new AttackFrame(m.AttackSign(p.Side));
             var u = f.U(p.Blade);
-            var deep = u < 0 ? 3.0 : RinkGeometry.BlueLineX + 5;
+            var deep = u < 0 ? -3.0 : RinkGeometry.BlueLineX + 3;
             var ahead = Vec2.Dot(way.Normalized(), f.At(1, 0));
             var far = ahead > 0.25 ? Math.Max(7, (deep - u) / ahead) : 12;
             // In play with room to spare, however he aimed it.
@@ -493,6 +577,10 @@ namespace HockeyGM.Match.AI
             if (powerPlay) carry -= (1 - keep) * PowerPlayLoss;
             if (powerPlay && u > EntryFrom && u < RinkGeometry.BlueLineX + 3 && pressure < EntryPress) carry += PowerPlayEntry * (1 - pressure / EntryPress);
             carry -= slot * SlotHoldCost * (0.5 + holdSeconds);
+            var inClear = callingForIt < 0 && InTheClear(m, p, f);
+            if (inClear && dist > ClearFinish) carry += AloneWorth;
+            if (u < RinkGeometry.GoalLineX - 10 && !inClear && callingForIt < 0)
+                carry += RoomWorth * Math.Max(0, Math.Min(1, (RoomAhead(m, p, dir.X * f.Sign > 0.3 ? dir : f.At(1, 0)) - RoomLeast) / RoomFull)) * (1 - pressure);
             carry -= HoldCost * held; // and standing on it gets worse, not just less good
             scratch.Add(new PuckOption { Action = ActionKind.None, Value = carry, To = -1, Label = "carry" });
 
@@ -511,7 +599,7 @@ namespace HockeyGM.Match.AI
                 var chance = g.OnIce ? Judged(m.Chance(p, g, p.Position, speed)) : 0.9;
                 var accuracy = Accuracy(p, dist, angle) * (1 - HurryCost * m.Hurried(p)) * lane; // bodies in the way get blocked
                 // A shot usually gives the puck up, though rebounds and the forecheck win some back.
-                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - ShootNowCost * (1 - slot);
+                var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - (p.Setup.Pos == "D" && dist > PointDistance ? PointNowCost : ShootNowCost) * (1 - slot);
                 if (Playbook.IsSniper(p.Setup)) value *= 1.2;
                 if (p.Setup.Pos == "D") value *= Playbook.IsOffensiveD(p.Setup) ? 1.15 : Playbook.IsShutdown(p.Setup) ? 0.85 : 1;
                 if (arch.Contains("Playmaker")) value *= 0.9;
@@ -549,6 +637,8 @@ namespace HockeyGM.Match.AI
                 if (d < 3 || d > 45) continue;
                 if (offsideMate && f.U(lead) > zoneEdge) continue;
                 if (u > zoneEdge && f.U(lead) < zoneEdge + LineRoom) continue; // back to a man on the line: it slips out and everyone's offside
+                // In alone he only looks for a man going in with him.
+                if (inClear && (f.U(lead) < u - 1 || Vec2.Distance(lead, net.GoalCentre) > ClearMate)) continue;
                 var stretch = d > 25;
                 if (stretch && passing < 0.35) continue;
                 var odds = LaneOdds(m, p.Side, from, lead, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(r, PassPower(d)));
@@ -559,7 +649,7 @@ namespace HockeyGM.Match.AI
                     // A saucer pass gets over sticks, at some cost in accuracy.
                     var (from2, lead2) = Lead(p, q, ActionKind.SaucerPass);
                     var loft2 = SaucerLoft(p, Vec2.Distance(from2, lead2), out var speed, out var lift);
-                    var saucer = (0.75 + 0.15 * passing) * LaneOdds(m, p.Side, from2, lead2, speed, lift, 0.22);
+                    var saucer = (SaucerOdds + 0.15 * passing) * LaneOdds(m, p.Side, from2, lead2, speed, lift, 0.22);
                     if (saucer > odds)
                     {
                         kind = ActionKind.SaucerPass;
@@ -573,7 +663,7 @@ namespace HockeyGM.Match.AI
                 var receiverSpace = Space(m, p.Side, lead);
                 if (receiverSpace < 2) success *= 0.6;
                 var (rd, ra) = ShotQuality.Geometry(lead, net);
-                success *= 1 - SlotTraffic * InSlot(rd, ra); // sticks and bodies his read of the lane doesn't count
+                success *= 1 - SlotTraffic * (receiverSpace < 2.2 ? 1 : powerPlay ? 0 : EvenTraffic) * InSlot(rd, ra); // sticks and bodies his read of the lane doesn't count
                 var worth = (SpotValue(m, q, lead) + GoalieMoves(m, p, q, lead, d / 20.0)) * (receiverSpace > 4 ? 1.1 : 1.0);
                 var value = success * worth - (1 - success) * (TurnoverCost(f.U(lead)) + (powerPlay ? PowerPlayLoss : 0));
                 if (d < 5 && pressure < 0.6) value -= 0.004; // a flip to the man beside him changes nothing
@@ -588,6 +678,15 @@ namespace HockeyGM.Match.AI
                 if (f.U(lead) < u - 3 && pressure < 0.3) value *= 0.7; // no need to go back with time and space
                 if (openAhead && f.U(lead) < u - 2) value -= BackCost * (1 - 0.5 * pressure);
                 value -= RiskCost * (1 - success);
+                if (q.Index != callingForIt)
+                {
+                    value -= LaneCost * Math.Max(0, LaneWants - odds);
+                    var gain = f.U(lead) - u;
+                    if (u < RinkGeometry.BlueLineX)
+                        value += (gain > 0 ? GainWorth * success * Math.Min(gain, 25) : BackWorth * Math.Max(gain, -15) * (1 - pressure)) + MoveWorth * success * Math.Max(-3, Math.Min(8, f.U(q.Velocity)));
+                    else if (gain < 0) value += ZoneBack * Math.Max(gain, -10) * (1 - pressure);
+                    if (u > zoneEdge && f.U(lead) < zoneEdge + NearLine) value -= (1 - success) * LineCost;
+                }
                 if (arch.Contains("Playmaker")) value *= 1.15;
                 if (kind == ActionKind.ForehandPass && pressure < 0.4 && p.Can(Skill.SlapPass) && dist > 7 && dist < 20 && rd < 7 && u > RinkGeometry.BlueLineX)
                 {
@@ -648,8 +747,16 @@ namespace HockeyGM.Match.AI
             }
 
             // Covered and going nowhere: he makes a play, any play, while it's still his.
-            if (pressure > 0.7 && holdSeconds > (powerPlay ? CoveredPowerPlay : CoveredFor) && p.Velocity.Length < 0.45 * p.Skating.TopSpeed && scratch.Any(o => o.Action != ActionKind.None && o.Value > -0.06))
-                scratch.RemoveAll(o => o.Action == ActionKind.None);
+            var covered = holdSeconds - (powerPlay ? CoveredPowerPlay : CoveredFor);
+            if (pressure > 0.7 && covered > 0 && p.Velocity.Length < 0.45 * p.Skating.TopSpeed)
+            {
+                // Not just anything, though: not a pass with a man in the way, or a shot into somebody's shins.
+                // (How likely it is to get through: a pass, a shot, anything else goes where he likes.)
+                double Way(PuckOption o) => o.To >= 0 ? o.Success : !ActionSpec.Of(o.Action).IsShot ? 1 : slot < 0.5 && o.Value < ForcedShot ? 0 : lane;
+                var least = PlayWants * Math.Max(0, 1 - covered / SettlesIn);
+                if (scratch.Any(o => o.Action != ActionKind.None && o.Value > -0.06 && Way(o) > least))
+                    scratch.RemoveAll(o => o.Action == ActionKind.None || Way(o) <= least);
+            }
             // Pick among the best few: noisier for a low offIQ.
             scratch.Sort((a, b) => b.Value.CompareTo(a.Value));
             var top = Math.Min(3, scratch.Count);

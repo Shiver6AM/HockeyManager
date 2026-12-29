@@ -148,6 +148,45 @@ namespace HockeyGM.Match.Tests
         }
 
         [Fact]
+        public void AFlipKeepsSlidingWhereItLandsAndFromHisOwnHalfItIsntIcing()
+        {
+            var (kept, slid) = (new List<double>(), new List<double>());
+            foreach (var u in new[] { -25.0, -20, -15, -10, -5, -1, 3, 6 })
+                foreach (var y in new[] { -6.0, 0, 6 })
+                {
+                    var m = Ready(s => s.Seed = 5);
+                    var p = Skater(m, Side.Home);
+                    var f = new AttackFrame(m.AttackSign(Side.Home));
+                    // Nobody in its way.
+                    foreach (var q in m.Players) if (q.OnIce && q != p) Place(q, f.At(-28.5, 9) + Vec2.FromAngle(q.Index) * 0.5);
+                    Place(p, f.At(u, y), f.Sign > 0 ? 0 : Math.PI);
+                    Give(m, p);
+                    var (aim, loft) = Decisions.Flip(p, Decisions.FlipSpot(m, p, f.At(1, 0)));
+                    double before = 0, after = 0, farthest = -99;
+                    Vec2? landed = null;
+                    for (var i = 0; i < 900 && m.Phase == MatchPhase.Play; i++)
+                    {
+                        var input = new TickInput();
+                        if (i == 2) input.SetIntent(p.Index, SkaterIntent.Idle.WithAction(ActionKind.FlipDump, aim, loft));
+                        else input.SetIntent(p.Index, SkaterIntent.Idle);
+                        var flying = m.Puck.Flipped;
+                        if (flying) before = m.Puck.Velocity.XY.Length;
+                        m.Step(input);
+                        if (flying && !m.Puck.Flipped) (landed, after) = (m.Puck.Position.XY, m.Puck.Velocity.XY.Length);
+                        if (landed != null) farthest = Math.Max(farthest, f.U(m.Puck.Position.XY));
+                        if (landed != null && m.Puck.Velocity.XY.Length < 0.1) break;
+                    }
+                    Assert.True(landed != null, $"from {u}, {y} it never came down");
+                    kept.Add(after / before);
+                    slid.Add(farthest - f.U(landed!.Value));
+                    if (u < 0) Assert.True(farthest < RinkGeometry.GoalLineX - 1, $"from {u}, {y} it runs to {farthest:0.0}: icing");
+                }
+            _out.WriteLine($"keeps {kept.Average():0.00} of its speed ({kept.Min():0.00} to {kept.Max():0.00}) and slides {slid.Average():0.0} m on, {slid.Min():0.0} to {slid.Max():0.0}");
+            Assert.True(kept.Min() > 0.5, "it all but stops where it lands");
+            Assert.True(slid.Average() > 9 && slid.Min() > 5, "it doesn't get anywhere once it's down");
+        }
+
+        [Fact]
         public void SentTheLengthOfTheIceItStaysUnderTheGlass()
         {
             foreach (var x in new[] { -24.0, -15, -9 })

@@ -449,7 +449,7 @@ namespace HockeyGM.Match.View
                     var to = lead - me.Blade;
                     var off = Math.Abs(Skating.AngleBetween(stick, to));
                     if (off > PassCone) continue;
-                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead));
+                    score = off + to.Length * 0.01 + LaneHelp * (1 - AI.Decisions.LaneOdds(m, me.Side, me.Blade, lead, standing: 0));
                 }
                 else score = Vec2.Distance(lead, me.Blade);
                 if (score < bestScore)

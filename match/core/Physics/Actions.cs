@@ -37,7 +37,7 @@ namespace HockeyGM.Match.Sim
         Spin = 18,
         /// <summary>A shot with one hand on the stick, the other arm holding a man off.</summary>
         OneHand = 19,
-        /// <summary>Flipped up over everybody to come down flat ahead of them, and stay there: soft hands' way of getting it deep, or out.</summary>
+        /// <summary>Flipped up over everybody to come down flat ahead of them, and skid on from there: soft hands' way of getting it deep, or out.</summary>
         FlipDump = 20,
         /// <summary>A fight's two punches (<see cref="Match"/>, Match.Fight.cs): over the top, and from underneath. Nothing outside one.</summary>
         Overhand = 21,

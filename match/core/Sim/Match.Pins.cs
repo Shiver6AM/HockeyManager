@@ -89,8 +89,8 @@ namespace HockeyGM.Match.Sim
             double Strong(PlayerState p) => (0.5 + BodyContact.Strength(p)) * (0.6 + 0.4 * SkatingLimits.Fatigue(p.Energy));
             var fights = q.Intent.Move.Length * (Vec2.Dot(q.Intent.Move, RinkGeometry.InwardNormal(q.Position)) < -0.5 ? 0.4 : 1);
             q.PinFree += CoreInfo.Dt * (PinSlips + PinFights * Math.Min(1, fights) + (q.Intent.Has(IntentButtons.Protect) ? 0.06 : 0)) * Strong(q) / Strong(by);
-            q.Energy = Math.Max(0, q.Energy - 1.5 * CoreInfo.Dt);
-            by.Energy = Math.Max(0, by.Energy - 1.5 * CoreInfo.Dt);
+            q.Energy = Math.Max(0, q.Energy - 1.5 * CoreInfo.Dt * Tiring);
+            by.Energy = Math.Max(0, by.Energy - 1.5 * CoreInfo.Dt * Tiring);
             if (q.PinFree >= 1)
             {
                 LetGo(q, by, true);

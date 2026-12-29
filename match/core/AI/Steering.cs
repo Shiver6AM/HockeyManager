@@ -87,7 +87,7 @@ namespace HockeyGM.Match.AI
         /// Take a pass: if it will come within his stick's reach the way he's going, he keeps going and lets
         /// it come; if not, he heads for where he can meet it.
         /// </summary>
-        public static Vec2 Receive(PlayerState p, Vec2 meet, Vec2 puck, Vec2 velocity)
+        public static Vec2 Receive(PlayerState p, Vec2 meet, Vec2 puck, Vec2 velocity, double within = 0.75)
         {
             var to = puck - p.Position;
             var rel = velocity - p.Velocity;
@@ -97,9 +97,9 @@ namespace HockeyGM.Match.AI
                 var by = to + rel * t;
                 if (t > 0 && t < 1.5)
                 {
-                    if (by.Length < p.Reach * 0.75) return p.Velocity;
+                    if (by.Length < p.Reach * within) return p.Velocity;
                     // Lean toward its way: enough to bring it onto his stick by the time it's here.
-                    var fix = by * ((by.Length - p.Reach * 0.5) / by.Length) / Math.Max(0.15, t);
+                    var fix = by * ((by.Length - p.Reach * within * 0.67) / by.Length) / Math.Max(0.15, t);
                     if (fix.Length < 4) return (p.Velocity + fix * 1.5).ClampLength(p.Skating.TopSpeed);
                 }
             }

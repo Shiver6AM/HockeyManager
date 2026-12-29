@@ -250,6 +250,18 @@ switch (args[0])
         Console.WriteLine($"  ({n} games in {sw.Elapsed.TotalSeconds:0} s)");
         return 0;
     }
+    case "chances":
+    {
+        // Does the AI take what's there: clear ice, open men up the ice, loose pucks, and turning round when it's lost.
+        var n = int.Parse(Opt(args, "--games") ?? "48");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        Chances.Causes = args.Contains("--causes");
+        var rs = new Chances[n];
+        System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 3) }, k => rs[k] = Chances.Play(setups[k % setups.Count], (uint)k));
+        Chances.Print(rs);
+        return 0;
+    }
     case "turnovers":
     {
         // When the puck changes hands: who's back, and what comes of it.
