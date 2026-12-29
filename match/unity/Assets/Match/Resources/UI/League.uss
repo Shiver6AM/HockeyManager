@@ -1287,7 +1287,7 @@
 .gm .summer-next .row-act { height: 32px; font-size: 21px; margin-left: 16px; }
 
 /* A goal over the ice of a simcast, and what has just come in */
-.gm .goal-pop { position: absolute; left: 50%; top: 50%; translate: -50% -50%; scale: 0.7; opacity: 0; align-items: center; padding: 14px 34px 16px 34px; background-color: rgba(18, 20, 23, 0.95);
+.gm .goal-pop { position: absolute; left: 50%; top: 50%; translate: -50% -50%; scale: 0.7; opacity: 0; align-items: center; padding: 14px 34px 16px 34px; background-color: #14171B;
     border-width: 3px; border-color: #F0DC64; border-radius: 12px; transition-property: opacity, scale; transition-duration: 0.35s; transition-timing-function: ease-out-back; }
 .gm .goal-pop.there { opacity: 1; scale: 1; }
 .gm .goal-pop-top { flex-direction: row; align-items: center; }

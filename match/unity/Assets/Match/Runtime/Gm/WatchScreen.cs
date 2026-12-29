@@ -123,7 +123,7 @@ namespace HockeyGM.Game.Gm
         public PlayRow? Shown => _goalFor > 0 ? _goal : null;
 
         /// <summary>The home team's building: busier late in a close one, and quiet while it's paused.</summary>
-        internal override (double Buzz, double Cheer)? Noise
+        public override (double Buzz, double Cheer)? Noise
         {
             get
             {
@@ -160,7 +160,7 @@ namespace HockeyGM.Game.Gm
         }
 
         /// <summary>Somebody who's dressed for it, by name.</summary>
-        internal string? Named(string? id) => id != null && Data.Men.TryGetValue(id, out var m) ? m.Name : null;
+        public string? Named(string? id) => id != null && Data.Men.TryGetValue(id, out var m) ? m.Name : null;
 
         /// <summary>A goal: whose, who scored it and who set it up, over the ice for a few seconds.</summary>
         private void Pop()
@@ -233,7 +233,7 @@ namespace HockeyGM.Game.Gm
 
         internal override void Tick(float dt)
         {
-            if (_clock?.panel == null) return;
+            if (_clock?.parent == null) return;
             _cheer = Math.Max(0, _cheer - dt / 5);
             _rink?.Step(dt);
             if (_goalFor > 0 && (_goalFor -= dt) <= 0.4f)

@@ -493,7 +493,7 @@ namespace HockeyGM.Game.Tests
                 yield return Until(() => Season.Overview.Day > day && Season.League.Progress is not { Running: true } && Season.Page.Has, "a day");
                 for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
             }
-            var heard = new List<HockeyGM.Match.Sound.Sfx>();
+            var heard = new System.Collections.Generic.List<HockeyGM.Match.Sound.Sfx>();
             Ui.Heard = (sound, level) => heard.Add(sound);
             Press(Find("Simcast"));
             yield return Until(() => Season.Page is WatchScreen { Has: true }, "the simcast");

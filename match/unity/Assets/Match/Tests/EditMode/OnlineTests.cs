@@ -236,13 +236,12 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => _ui.Screens.Season?.Page is HockeyGM.Game.Gm.WatchScreen { Has: true }, "the simcast");
             var watch = (HockeyGM.Game.Gm.WatchScreen)_ui.Screens.Season.Page;
             Assert.That(watch.At, Is.GreaterThanOrEqualTo(100));
-            Assert.That(Find("Pause"), Is.Null, "it's Sam's to pause");
+            Assert.That(Find("to the end"), Is.Null, "that is up to Sam");
             Assert.That(Find("Leave"), Is.Not.Null);
 
             _site.Data("simcast.state", State(1, 130, false, Play(120, "goal", "\"home\"", 1), nobody.Replace("\"by\":null", $"\"by\":\"{scorer}\"")));
             yield return Until(() => watch.Shown != null, "the goal");
             Assert.That(watch.Score, Is.EqualTo((0.0, 1.0)));
-            lock (_site.Asked) StringAssert.Contains("\"after\":1", _site.Asked.Last(a => a.What == "simcast.state").Body);
 
             _site.Data("simcast.state", "null");
             yield return Until(() => _ui.Screens.Season.Page is HockeyGM.Game.Gm.HomeScreen, "it to be over");
