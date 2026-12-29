@@ -1412,3 +1412,9 @@ that had lost the puck kept skating the wrong way.
 - **Lost it** (`TeamAI.JustLostIt`): for a second and a half nobody goes up the ice for anything but the puck: they stop hard and come back.
 - **Loose in their zone**, the first man goes flat out, whoever else is near.
 - `match-harness chances` measures all of it (`--causes` breaks it down); `core.tests/ChancesTests.cs`.
+
+### Games together add up (0.51.0)
+
+Every two players keep the games they've been linemates or partners, for their whole careers and any team (`Chemistry.GamesTogether`,
+twin of `sim-core/src/chemistry.ts`); a line knows each other as well as its pairs do on average. Before, whole lines were counted, up
+to 30, and forgotten when the lines changed. A league from then has its lines split into pairs before its next game (`SplitLines`).

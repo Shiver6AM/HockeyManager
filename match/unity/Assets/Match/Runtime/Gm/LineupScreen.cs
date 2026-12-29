@@ -199,10 +199,10 @@ namespace HockeyGM.Game.Gm
                 if (Data.Together(Now, spot.Kind, spot.Unit) is not { } t) return;
                 Points($"{Words.First(Unit(spot))}'s chemistry", t.Total);
                 Points("how their styles go together", t.Style);
-                Points("how well they know each other", t.Familiarity);
+                Points("knowing each other", t.Familiarity);
                 foreach (var id in LineupPage.Unit(Now, spot.Kind, spot.Unit)!)
-                    if (id != p.Id && Data.Man(id) is { } mate) box.Text($"{Words.Some(Data.GamesTogether(p.Id, id), "game")} with {mate.Player.Name}", "about-what");
-                box.Text("(in their careers; it takes about 15)", "about-what soft");
+                    if (id != p.Id && Data.Man(id) is { } mate) box.Text($"{Words.Some(Data.GamesTogether(p.Id, id), "game")} with {mate.Player.Name.Substring(mate.Player.Name.IndexOf(' ') + 1)}", "about-what");
+                box.Text("(it takes about 15)", "about-what soft");
             }
             else
             {
