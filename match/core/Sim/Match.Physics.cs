@@ -594,8 +594,8 @@ namespace HockeyGM.Match.Sim
 
         // ------------------------------------------------------------------ the puck
 
-        /// <summary>A flipped puck comes down tumbling, and keeps this much of its way along the ice.</summary>
-        public const double FlipKeeps = 0.45;
+        /// <summary>A flipped puck comes down tumbling, and keeps this much of its way along the ice: it skids on, a good deal slower than a flat one. (At 0.45 it looked stuck where it fell.)</summary>
+        public const double FlipKeeps = 0.75;
 
         /// <summary>Stick lifts that got a stick (for tests, and to be heard).</summary>
         public int Lifts { get; private set; }

@@ -391,14 +391,14 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>
-        /// Where a flip the way he's pointing should come down. From his own half that's just past centre: out, a change for his side, and not
-        /// so far that it slides for icing. Past centre it's inside their blue line, with room to die in the corner.
+        /// Where a flip the way he's pointing should come down. From his own half that's just short of centre: out, a change for his side, and it
+        /// skids on from there without going all the way for icing. Past centre it's inside their blue line, and it runs on into the corner.
         /// </summary>
         public static Vec2 FlipSpot(Sim.Match m, PlayerState p, Vec2 way)
         {
             var f = new AttackFrame(m.AttackSign(p.Side));
             var u = f.U(p.Blade);
-            var deep = u < 0 ? 3.0 : RinkGeometry.BlueLineX + 5;
+            var deep = u < 0 ? -3.0 : RinkGeometry.BlueLineX + 3;
             var ahead = Vec2.Dot(way.Normalized(), f.At(1, 0));
             var far = ahead > 0.25 ? Math.Max(7, (deep - u) / ahead) : 12;
             // In play with room to spare, however he aimed it.
