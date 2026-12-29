@@ -5,7 +5,8 @@ using System.Linq;
 namespace HockeyGM.Season
 {
     /// <summary>
-    /// What makes a line more than the sum of its ratings: styles that complement each other, and having played together. On
+    /// What makes a line more than the sum of its ratings: styles that complement each other, and having played together:
+    /// every two players keep the games they've been linemates or partners for as long as they play, whoever else was there. On
     /// special teams, how well each player suits his spot. Every effect is in rating points, and a typical line gets none.
     /// The twin of sim-core's chemistry.ts.
     /// </summary>
@@ -62,8 +63,50 @@ namespace HockeyGM.Season
             return string.Join("|", sorted);
         }
 
-        /// <summary>0 (never together) to 1 (fully familiar).</summary>
-        public static double Familiarity(Team team, List<string> ids) => Math.Min(1, (team.Chemistry?.Or(UnitKey(ids), 0) ?? 0) / FamiliarGames);
+        private static string PairKey(string a, string b) => string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a;
+
+        /// <summary>Every two of them.</summary>
+        public static IEnumerable<(string A, string B)> PairsOf(IReadOnlyList<string> ids)
+        {
+            for (var i = 0; i < ids.Count; i++)
+                for (var j = i + 1; j < ids.Count; j++) yield return (ids[i], ids[j]);
+        }
+
+        /// <summary>Games two players have been linemates or partners, in their whole careers. (Each team keeps the games played for it.)</summary>
+        public static double GamesTogether(League league, string a, string b)
+        {
+            var key = PairKey(a, b);
+            double games = 0;
+            foreach (var t in league.Teams.Values()) games += t.Chemistry?.Or(key, 0) ?? 0;
+            return games;
+        }
+
+        /// <summary>The same for every two of these players who have any, by <see cref="UnitKey"/>.</summary>
+        public static Dictionary<string, double> PairGames(League league, IEnumerable<string> ids)
+        {
+            var of = new HashSet<string>(ids);
+            var all = new Dictionary<string, double>();
+            foreach (var t in league.Teams.Values())
+                foreach (var e in t.Chemistry?.Entries() ?? Enumerable.Empty<KeyValuePair<string, double>>())
+                    foreach (var (a, b) in PairsOf(e.Key.Split('|')))
+                        if (of.Contains(a) && of.Contains(b)) all[PairKey(a, b)] = (all.TryGetValue(PairKey(a, b), out var n) ? n : 0) + e.Value;
+            return all;
+        }
+
+        /// <summary>0 (never together) to 1 (fully familiar): how well every two of them know each other, on average.</summary>
+        public static double Familiarity(IReadOnlyList<string> ids, Func<string, string, double> games)
+        {
+            double sum = 0;
+            var pairs = 0;
+            foreach (var (a, b) in PairsOf(ids))
+            {
+                sum += Math.Min(1, games(a, b) / FamiliarGames);
+                pairs++;
+            }
+            return pairs > 0 ? sum / pairs : 0;
+        }
+
+        public static double Familiarity(League league, IReadOnlyList<string> ids) => Familiarity(ids, (a, b) => GamesTogether(league, a, b));
 
         public readonly struct Unit
         {
@@ -75,7 +118,7 @@ namespace HockeyGM.Season
             public Unit(double total, double style, double familiarity, double together) => (Total, Style, Familiarity, Together) = (total, style, familiarity, together);
         }
 
-        public static Unit Of(Team team, List<Player> players, bool defense) => Of(players.Select(Systems.RoleSkills).ToList(), Familiarity(team, players.Select(p => p.Id).ToList()), defense);
+        public static Unit Of(League league, List<Player> players, bool defense) => Of(players.Select(Systems.RoleSkills).ToList(), Familiarity(league, players.Select(p => p.Id).ToList()), defense);
 
         /// <param name="players">Each one's role skills.</param>
         /// <param name="together">0 (never together) to 1 (fully familiar).</param>
@@ -87,20 +130,36 @@ namespace HockeyGM.Season
             return new Unit(Math.Max(-Cap, Math.Min(Cap, style + familiarity)), style, familiarity, together);
         }
 
-        /// <summary>After a game: the lines and pairs that dressed together gain a game, the others fade.</summary>
+        /// <summary>Leagues from before counted whole lines, and forgot them: what's there goes to every two on the line.</summary>
+        public static void SplitLines(Team team)
+        {
+            if (!(team.Chemistry is { } chem)) return;
+            foreach (var key in chem.Keys())
+            {
+                var ids = key.Split('|');
+                if (ids.Length < 3) continue;
+                var games = chem[key];
+                chem.Remove(key);
+                foreach (var (a, b) in PairsOf(ids)) chem[PairKey(a, b)] = chem.Or(PairKey(a, b), 0) + games;
+            }
+        }
+
+        /// <summary>After a game: every two who dressed on the same forward line or as a pair have a game more together.</summary>
         public static void Record(Team team)
         {
             var chem = team.Chemistry ??= new JsMap<double>();
-            var used = new JsMap<bool>();
-            foreach (var unit in team.Lines.Forwards) used[UnitKey(unit)] = true;
-            foreach (var unit in team.Lines.Defense) used[UnitKey(unit)] = true;
-            foreach (var k in used.Keys()) chem[k] = Math.Min(FamiliarGames * 2, chem.Or(k, 0) + 1);
-            foreach (var k in chem.Keys())
-            {
-                if (used.Has(k)) continue;
-                chem[k] -= 2;
-                if (chem[k] <= 0) chem.Remove(k);
-            }
+            var used = new HashSet<string>();
+            foreach (var unit in team.Lines.Forwards.Concat(team.Lines.Defense))
+                foreach (var (a, b) in PairsOf(unit))
+                    if (used.Add(PairKey(a, b))) chem[PairKey(a, b)] = chem.Or(PairKey(a, b), 0) + 1;
+        }
+
+        /// <summary>Before a new season: pairs with somebody who's gone for good are forgotten.</summary>
+        public static void ForgetGone(League league)
+        {
+            foreach (var t in league.Teams.Values())
+                foreach (var key in t.Chemistry?.Keys() ?? new List<string>())
+                    if (key.Split('|').Any(id => !league.Players.Has(id))) t.Chemistry!.Remove(key);
         }
 
         /// <summary>His edge at a spot over his own average at that situation's roles, less what a well-placed player typically has.</summary>

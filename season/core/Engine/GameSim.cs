@@ -507,7 +507,7 @@ namespace HockeyGM.Season
             if (!line.All(chosen.Contains)) return;
             // Line chemistry doesn't change during a game.
             var key = string.Join("|", line);
-            if (!s.Chemistry.TryGetValue(key, out var c)) s.Chemistry[key] = c = Chemistry.Of(s.Team, line.Select(id => _league.Players[id]).ToList(), defense).Total * _chemistry;
+            if (!s.Chemistry.TryGetValue(key, out var c)) s.Chemistry[key] = c = Chemistry.Of(_league, line.Select(id => _league.Players[id]).ToList(), defense).Total * _chemistry;
             foreach (var id in line)
             {
                 var i = chosen.IndexOf(id);

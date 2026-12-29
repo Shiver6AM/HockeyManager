@@ -39,7 +39,8 @@ export interface LiveChem {
 
 export function lineChemistry(ids: string[], roles: Roles[], defense: boolean, games: Record<string, number>, C: Chem): LiveChem {
   const style = C.styleK * (styleComplement(roles, defense, C) - (defense ? C.styleCenterD : C.styleCenterF));
-  const settled = Math.min(1, (games[unitKey(ids)] ?? 0) / C.famGames);
+  const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => Math.min(1, (games[unitKey([a, b])] ?? 0) / C.famGames)));
+  const settled = mean(pairs);
   const at = (x: number) => C.famNew + (C.famMax - C.famNew) * x;
   const familiarity = at(settled) - at(C.famCenter);
   const total = Math.max(-C.cap, Math.min(C.cap, style + familiarity));

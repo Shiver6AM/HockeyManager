@@ -60,7 +60,7 @@ namespace HockeyGM.Season
         public Lines Lines = null!;
         /// <summary>Everybody on the main roster, hurt or not, the best first.</summary>
         public List<LineupMan> Men = new List<LineupMan>();
-        /// <summary>By unit, games the men on it have played together of late.</summary>
+        /// <summary>Games every two of them have been linemates or partners in their careers, by <see cref="Chemistry.UnitKey"/>.</summary>
         public Dictionary<string, double> Games = new Dictionary<string, double>();
         /// <summary>The forecheck, with the puck, the power play, the penalty kill.</summary>
         public List<SystemGroup> Systems = new List<SystemGroup>();
@@ -95,7 +95,7 @@ namespace HockeyGM.Season
             foreach (var e in team.LinePins?.Entries() ?? Enumerable.Empty<KeyValuePair<string, LinePin>>())
                 if (page.Man(e.Key) == null && league.Players.TryGet(e.Key, out var p) && p.TeamId == team.Id) page.Away.Add(new LineupMan { Player = PlayerInfo.Of(league, p, team), Placed = e.Value.Slot, PlacedAt = e.Value.Pos });
             if (!page.Coach) page.SittingOut = Sitting(page.Men, team.Lines);
-            foreach (var (key, games) in team.Chemistry?.Entries().Select(e => (e.Key, e.Value)) ?? Enumerable.Empty<(string, double)>()) page.Games[key] = games;
+            page.Games = Chemistry.PairGames(league, page.Men.Select(m => m.Player.Id));
             var skaters = Farm.ActiveRoster(league, team).Where(p => p.Pos != "G").ToList();
             var tactics = team.Tactics ?? Season.Systems.DefaultTactics();
             var fits = Season.Systems.SystemFits(skaters);
@@ -236,12 +236,17 @@ namespace HockeyGM.Season
         /// <summary>How a line or pair goes together, in rating points for all of them. Null if it isn't whole.</summary>
         public Chemistry.Unit? Together(Lines lines, UnitKind kind, int unit)
         {
-            var men = Unit(lines, kind, unit)!.Select(Man).ToList();
+            var ids = Unit(lines, kind, unit)!;
+            var men = ids.Select(Man).ToList();
             if (kind > UnitKind.Pair || men.Any(m => m == null || m.Player.Goalie)) return null;
-            return Chemistry.Of(men.Select(m => m!.Player.Roles).ToList(), Math.Min(1, GamesTogether(lines, kind, unit) / Chemistry.FamiliarGames), kind == UnitKind.Pair);
+            return Chemistry.Of(men.Select(m => m!.Player.Roles).ToList(), Chemistry.Familiarity(ids, GamesTogether), kind == UnitKind.Pair);
         }
 
-        public double GamesTogether(Lines lines, UnitKind kind, int unit) => Games.TryGetValue(Chemistry.UnitKey(Unit(lines, kind, unit)!), out var n) ? n : 0;
+        /// <summary>Games two men have been linemates or partners in their careers.</summary>
+        public double GamesTogether(string a, string b) => Games.TryGetValue(Chemistry.UnitKey(new List<string> { a, b }), out var n) ? n : 0;
+
+        /// <summary>The same for a line or pair: the average of every two on it.</summary>
+        public double GamesTogether(Lines lines, UnitKind kind, int unit) => Chemistry.PairsOf(Unit(lines, kind, unit)!).Select(p => GamesTogether(p.A, p.B)).DefaultIfEmpty(0).Average();
 
         /// <summary>The average of the men on a line or pair, where they play.</summary>
         public double Overall(Lines lines, UnitKind kind, int unit)

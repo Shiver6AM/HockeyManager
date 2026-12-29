@@ -6153,7 +6153,7 @@ namespace HockeyGM.Season
         public SkillsCoach? GoalieCoach;
         /// <summary>This week's practice plan, so a league plays on the same after a restart: who and what (coach, player and skill), and a hash of what it was made for.</summary>
         public TeamPractice? Practice;
-        /// <summary>Games each forward line / defense pair (sorted ids joined by "|") has played together recently.</summary>
+        /// <summary>Games every two players (sorted ids joined by "|") have been linemates or partners for this team. Older leagues have whole lines here until their next game.</summary>
         public JsMap<double>? Chemistry;
 
         public static Team Read(JsReader r)

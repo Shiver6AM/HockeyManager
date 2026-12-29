@@ -322,8 +322,9 @@ player a little different. Player pages show each role skill.
   compared with his other skills. Specialists shine in their spot and struggle out of it;
   all-rounders are fine anywhere. The lines editor shades each card and shows the bonus.
 - **Line chemistry:** forward lines want a playmaker, a finisher and a net-front or
-  forechecking presence; pairs want a puck mover with a stay-at-home partner. Lines also
-  **gel** over about 15 games together and lose it when they're broken up. Each line and
+  forechecking presence; pairs want a puck mover with a stay-at-home partner. Players also
+  **gel** over about 15 games together, counted for every two of them over their whole careers,
+  so a line that's broken up and put back together still has it. Each line and
   pair shows a live chemistry chip as you move players around.
 
 How much it all matters, measured over ~1,500 games per scenario for three teams (points

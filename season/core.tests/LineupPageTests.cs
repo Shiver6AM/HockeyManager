@@ -33,7 +33,7 @@ public sealed class LineupPageTests : IDisposable
             for (var i = 0; i < 3; i++) Same(team.Lines.Defense[i], UnitKind.Pair, i);
             void Same(List<string> ids, UnitKind kind, int unit)
             {
-                var real = Chemistry.Of(team, ids.Select(id => L.Players[id]).ToList(), kind == UnitKind.Pair);
+                var real = Chemistry.Of(L, ids.Select(id => L.Players[id]).ToList(), kind == UnitKind.Pair);
                 Assert.Equal(real.Total, page.Together(page.Lines, kind, unit)!.Value.Total, 9);
             }
             return 0;
@@ -42,6 +42,41 @@ public sealed class LineupPageTests : IDisposable
         Assert.Contains(Enumerable.Range(0, 4), i => page.GamesTogether(page.Lines, UnitKind.Line, i) > 0);
         Assert.True(page.Men.Count >= 20);
         Assert.Equal(20, page.Men.Count(m => LineupPage.Where(page.Lines, m.Player.Id, UnitKind.Line) != null));
+    }
+
+    [Fact]
+    public async Task GamesTogetherAddUpWhoeverElseIsThere()
+    {
+        using var league = Opening();
+        var (line, mate) = await league.Change(L =>
+        {
+            var (team, other) = (L.Teams["HAL"], L.Teams.Values().First(t => t.Id != "HAL"));
+            var ids = team.Lines.Forwards[0].ToList();
+            // A league from before: whole lines, two of the men on both of them.
+            team.Chemistry = new JsMap<double> { [Chemistry.UnitKey(ids)] = 20, [Chemistry.UnitKey(new List<string> { ids[0], ids[1], team.Lines.Forwards[1][2] })] = 5 };
+            other.Chemistry = new JsMap<double> { [Chemistry.UnitKey(new List<string> { ids[0], ids[1] })] = 100 }; // and years on another team
+            return (ids, team.Lines.Forwards[1][2]);
+        });
+        var page = await league.Lineup();
+        Assert.Equal(125, page.GamesTogether(line[1], line[0]));
+        Assert.Equal(20, page.GamesTogether(line[0], line[2]));
+        Assert.Equal(5, page.GamesTogether(mate, line[0]));
+        await league.Change(L =>
+        {
+            var team = L.Teams["HAL"];
+            Chemistry.SplitLines(team);
+            Assert.All(team.Chemistry!.Keys(), k => Assert.Equal(2, k.Split('|').Length));
+            team.Lines.Forwards[0][2] = mate; // the third man changes, and the two who stay lose nothing
+            team.Lines.Forwards[1][2] = line[2];
+            Chemistry.Record(team);
+            Assert.Equal(126, Chemistry.GamesTogether(L, line[0], line[1]));
+            Assert.Equal(20, Chemistry.GamesTogether(L, line[0], line[2]));
+            Assert.Equal(6, Chemistry.GamesTogether(L, line[0], mate));
+            L.Players.Remove(line[1]);
+            Chemistry.ForgetGone(L);
+            Assert.Equal(0, Chemistry.GamesTogether(L, line[0], line[1]));
+            return 0;
+        });
     }
 
     [Fact]

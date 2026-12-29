@@ -416,7 +416,7 @@ export function simulateGame(
     const k = s.key + ids.join('|');
     let v = chemCache.get(k);
     if (v === undefined) {
-      v = unitChemistry(s.team, ids.map((id) => league.players[id]), defense).total * K.chemistry;
+      v = unitChemistry(league, ids.map((id) => league.players[id]), defense).total * K.chemistry;
       chemCache.set(k, v);
     }
     return v;
