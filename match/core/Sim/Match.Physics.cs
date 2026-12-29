@@ -151,8 +151,9 @@ namespace HockeyGM.Match.Sim
             if (spec.DrawnBack && p.Drawback > 0)
             {
                 p.ActionTicks = spec.Windup - spec.Until(p.Drawback);
-                p.Drawback = 0;
-                p.DrawbackGrace = 0;
+                // How far a slap shot was wound up is how hard it goes: remembered until it's gone.
+                if (kind == ActionKind.SlapShot) p.DrawbackGrace = Stick.DrawbackGraceTicks;
+                else (p.Drawback, p.DrawbackGrace) = (0, 0);
             }
         }
 
@@ -212,6 +213,7 @@ namespace HockeyGM.Match.Sim
         public double ShotSpeed(PlayerState p, ActionSpec spec)
         {
             var speed = spec.ShotSpeed(p.Ratings, p.Energy);
+            if (spec.Kind == ActionKind.SlapShot) speed *= ActionSpec.SlapPower(p.Drawback);
             if (spec.Kind != ActionKind.OneTimer) speed *= 1 - RushedSpeed * Rush(p); // a man on him, he can't lean into it
             if (p.Has != null)
             {

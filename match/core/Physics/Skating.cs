@@ -161,6 +161,7 @@ namespace HockeyGM.Match.Physics
 
             // The body faces the way he's going, or away from it skating backward.
             if (p.Action == ActionKind.Spin) { } // (the match turns him)
+            else if (FollowingThrough(p)) { } // his shoulders are still coming round after the shot: he doesn't turn till he's done
             else if (p.DownTicks == 0 && direct && speedScale > 0 && want0 > 0.1)
             {
                 // Steered by a person, he turns to where he's told to go, before his feet get there.
@@ -178,6 +179,9 @@ namespace HockeyGM.Match.Physics
             if (p.StumbleTicks > 0) p.StumbleTicks--;
             Settle(p, dt);
         }
+
+        /// <summary>His shot has gone and he's finishing the swing.</summary>
+        public static bool FollowingThrough(PlayerState p) => p.ActionLanded && p.DownTicks == 0 && p.Action != ActionKind.None && ActionSpec.Of(p.Action).IsShot;
 
         /// <summary>A knock wears off.</summary>
         public static void Settle(PlayerState p, double dt)
@@ -379,6 +383,7 @@ namespace HockeyGM.Match.Physics
             if (spec == null && carrying && p.Intent.Has(IntentButtons.Shoot))
                 return p.Position - f * 0.15 * r + side * 0.6 * r; // drawn back, winding up the shot
             if (!carrying && spec == null && p.Intent.Has(IntentButtons.Reach)) return Grip.Spot(p, p.Intent.Aim);
+            if (Winding(p, carrying)) return p.Position + f * 0.45 * r + side * 0.5 * r; // the stick goes up; the puck waits where he'll hit it
             if (spec == null && p.Intent.Has(IntentButtons.Stick)) return StickSpot(p, p.Intent.Aim);
             var ready = p.Position + f * ReadyAhead * r + side * ReadySide * r;
             // A loose puck within reach: the blade goes for it (in front of him, not behind).
@@ -420,7 +425,7 @@ namespace HockeyGM.Match.Physics
 
             // The drawback: the puck pulled back beside the skates is a shot's windup already done.
             var forward = Vec2.Dot(p.Blade - p.Position, Vec2.FromAngle(p.Facing)) / p.Reach;
-            if (carrying && p.Action == ActionKind.None && forward < DrawbackLine && !Dragging(p, carrying) && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
+            if (Winding(p, carrying) || carrying && p.Action == ActionKind.None && forward < DrawbackLine && !Dragging(p, carrying) && (p.Intent.Has(IntentButtons.Stick) || p.Intent.Has(IntentButtons.Shoot)))
             {
                 p.Drawback = Math.Min(MaxDrawback, p.Drawback + 1);
                 p.DrawbackGrace = DrawbackGraceTicks;
@@ -431,6 +436,11 @@ namespace HockeyGM.Match.Physics
 
         /// <summary>Is he pulling the puck in with the toe of his blade?</summary>
         public static bool Dragging(PlayerState p, bool carrying) => carrying && p.Action == ActionKind.None && p.DownTicks == 0 && p.Intent.Has(IntentButtons.Toe);
+
+        /// <summary>Is he winding up a slap shot: the skill stick pulled back behind this much of his reach?</summary>
+        public static bool Winding(PlayerState p, bool carrying) => carrying && p.Action == ActionKind.None && p.DownTicks == 0 && !p.IsGoalie
+            && p.Intent.Has(IntentButtons.Stick) && !p.Intent.Has(IntentButtons.Toe) && !p.Intent.Has(IntentButtons.Shoot) && p.Intent.Aim.X < WindLine;
+        public const double WindLine = 0.2;
 
         /// <summary>The blade counts as drawn back behind this much of his reach ahead of his centre.</summary>
         public const double DrawbackLine = 0.1;

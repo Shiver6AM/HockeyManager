@@ -1,5 +1,7 @@
 # Hockey motion notes
 
+Newer: [skating-research.md](skating-research.md) on how the body goes with a stride, and [motion-review.md](motion-review.md), which checks every motion in the game.
+
 What real hockey movement looks like, for the stage 9 animations: what the sources say, then how the
 motions join. Where a line has no source it's marked as our own choice.
 

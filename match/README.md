@@ -297,8 +297,8 @@ right stick. What each push does is in the table of stage 15.16, which replaced 
   is harder to poke (up to 45% less at a full stroke) and the goalie's tracking lags it, but quick
   hands and a puck at the edge of his reach make it wobble more, and a big wobble loses it; good
   `handling` pays less for both.
-- *Shooting:* with the puck pulled back beside him the shot's windup is under way (`PlayerState.Drawback`), so
-  the shot off it has only the swing left.
+- *Shooting:* pulled back, the shot's windup is under way (`PlayerState.Drawback`), so the shot off it has only the
+  swing left. The stick goes up behind him while the puck waits where he'll hit it (`Stick.Winding`).
 - *Protecting* (Z): 70% of his speed, a 30% tighter puck and a poke 40% less likely to work.
   For everyone, a poke can't reach a puck through the carrier's body: the stick catches the man.
 - *Calling for the puck* (Q): the AI carrier rethinks at once and values a pass to you a little
@@ -775,7 +775,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
 |---|---|
 | Left, right | handles it to his own left or right, in front of him, as far as it's pushed |
 | Up | shoots, however fast it's pushed: a snap shot from the middle, a wrist shot from out wide on his forehand or off a short pull |
-| Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s); a longer hold leaves less of the swing to come |
+| Down, then up | a slap shot, once it's been held down for 8 ticks (0.13 s). Pulling back is the windup and the push only swings: 8 ticks, however long it was held. The longer the pull, the higher the stick and the harder the shot, up to 24 ticks (0.47.0) |
 | Out to his backhand, then up | a backhand |
 | Down, then let go | a fake |
 | Rolled around the bottom | a toe drag (stage 15.17) |
@@ -784,6 +784,7 @@ facing up the screen, and a shot needed a flick of 5 stick lengths a second. Ska
   Playing the **away** team, left and right match the screen instead, also the owner's call: they change over when he turns to skate toward the camera, but never while the stick is held to a side.
 - **One push, one shot:** the stick has to have been down below 0.3 since the last shot, or since he got the puck, so a stick still held up when a pass arrives doesn't fire it.
 - **Aim** is the left stick (or the cursor), exactly as for the shoot button, and it picks the height too (stage 15.26). How hard it goes is down to the shot and the shooter, not how fast the thumb moved.
+- **After a shot** he finishes his swing before he turns (`Skating.FollowingThrough`), and a left stick still where it picked the corner doesn't steer for 0.6 s (`ShotPicker.ThumbStays`): he used to whip round to face it.
 - **One-timer:** up while the pass is on its way, or back to wind up for it. To the side doesn't count.
 - Without the puck his blade follows the stick the same way, and with the stick held out a flick up pokes ahead of him. A flick that throws a hit is the one thing that goes the way it points on the screen: it's aimed at a man, not at a side. The mouse's skill stick (middle button) works the same way as the gamepad's.
 - Not there yet, from EA's list: the special dekes (between the legs, one-handed, the lacrosse move). They need motions of their own.

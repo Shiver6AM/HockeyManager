@@ -50,6 +50,9 @@ namespace HockeyGM.Game
         public bool Struck;
         /// <summary>0 to 1: how far he has drawn the puck back for a shot.</summary>
         public float Drawback;
+        /// <summary>He's winding up a slap shot by hand, and how far up the stick is, 0 to 1.</summary>
+        public bool Winding;
+        public float Wound;
         /// <summary>Goalies: the stance, hands and edges the match has him in, and the puck he's watching.</summary>
         public GoalieBody Keeper;
         public Vector3 Watch;
@@ -1674,6 +1677,10 @@ namespace HockeyGM.Game
 
         // ------------------------------------------------------------------ actions
 
+        /// <summary>He's bringing a slap shot down: where in the swing he started from (0 if he has it all to do), and how far along the core was then.</summary>
+        private bool _swinging;
+        private float _swingFrom, _swingAt;
+
         /// <summary>
         /// Where he is in a shot (<see cref="Shots"/>). Up to the moment the puck leaves, the core's windup sets the clock; after
         /// it the clock is his own, so the swing goes on through and he holds his finish, whatever the core has him do next.
@@ -1689,6 +1696,7 @@ namespace HockeyGM.Game
             }
             var (kind, at, rate) = (_shotKind, _shotAt, 0f);
             var p = i.Progress;
+            if (i.Action != ActionKind.SlapShot && i.Action != ActionKind.SlapPass || p >= 1) _swinging = false;
             var act = i.Action == ActionKind.SlapPass ? ActionKind.SlapShot : i.Action; // to look at, there's nothing between them
             if (Shots.Has(act))
             {
@@ -1699,6 +1707,12 @@ namespace HockeyGM.Game
                 else if (first && p < 2 && !i.Struck) at = Mathf.Lerp(-0.02f, -0.004f, p - 1); // the blade's down and coming: it waits for the puck
                 else at = _shotKind != kind || _shotAt < 0 ? 0 : _shotAt + dt;
                 rate = p >= 1 ? 30 : kind == ActionKind.SlapShot ? 11 : 18;
+                if (kind == ActionKind.SlapShot && p < 1)
+                {
+                    // Wound up already, he only comes down: from where the stick is, never back up first.
+                    if (!_swinging) (_swinging, _swingFrom, _swingAt) = (true, _shot > 0.01f && _shotKind == kind && _shotAt < 0 && p > 0.5f ? Shots.Down(_pose.Blade.y) : 0, p);
+                    if (_swingFrom < 0) (at, rate) = (Mathf.Lerp(_swingFrom, 0, Mathf.InverseLerp(_swingAt, 1, p)), 30);
+                }
             }
             else if (i.Cocked)
             {
@@ -1706,6 +1720,7 @@ namespace HockeyGM.Game
                 var begun = _shot > 0.01f && Shots.Swung(_shotKind) && _shotAt < 0;
                 (kind, at, rate) = (ActionKind.OneTimer, Mathf.Min(Shots.Top, (begun ? _shotAt : -0.50f) + 1.0f * dt), 14);
             }
+            else if (i.Winding && i.Carrying) (kind, at, rate) = (ActionKind.SlapShot, Mathf.Lerp(Shots.Begins, Shots.Held, i.Wound), 16);
             else if (i.Drawback > 0 && i.Carrying) (kind, at, rate) = i.Drawback >= 1 ? (ActionKind.SlapShot, -0.20f, 12) : (ActionKind.WristShot, -0.12f, 10 * i.Drawback);
             else if (_shot > 0)
             {

@@ -46,7 +46,7 @@ namespace HockeyGM.Match.Tests
         public void HisGoalsAreCutAndNamed()
         {
             var (goals, cut, titles) = (0, 0, new List<string>());
-            for (uint k = 1; k <= 5; k++)
+            for (uint k = 1; k <= 5 || goals < 2 && k <= 20; k++) // (until he has scored: some weeks he doesn't)
             {
                 var (m, w, clips) = Night(k);
                 foreach (var c in clips)

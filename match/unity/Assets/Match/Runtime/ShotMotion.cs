@@ -52,6 +52,15 @@ namespace HockeyGM.Game
         private const float ArmsLength = 0.63f;
         /// <summary>When a stick held up for a one-timer is at the top.</summary>
         public const float Top = -0.24f;
+        /// <summary>A slap shot wound up by hand: where the stick leaves the ice, and where he holds it until he swings.</summary>
+        public const float Begins = -0.44f, Held = -0.20f;
+
+        /// <summary>The moment on the way down when the blade is at this height.</summary>
+        public static float Down(float height)
+        {
+            for (var t = Held; t < -0.04f; t += 0.01f) if (Pose(ActionKind.SlapShot, t, 0).Blade.y <= height + 0.01f) return t;
+            return -0.04f;
+        }
 
         /// <summary>The shots there are poses for; a one-timer is a slap shot at a puck that's coming.</summary>
         public static readonly string[] Names = { "Slap", "Wrist", "Snap", "Backhand" };

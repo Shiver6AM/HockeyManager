@@ -114,6 +114,56 @@ namespace HockeyGM.Game.Tests
             Assert.That(s[s.Count - 1].Blade.y, Is.LessThan(0.25f), "then the stick comes back down to the ice");
         }
 
+        /// <summary>Wound up by hand (the skill stick pulled back): the stick goes up with the pull, and the push only brings it down.</summary>
+        [TestCase(9, 0)]
+        [TestCase(16, 0)]
+        [TestCase(24, 0)]
+        [TestCase(50, 0)]
+        [TestCase(24, 6)]
+        public void WoundUpByHandThePushOnlySwings(int pulled, float pace)
+        {
+            var man = new GameObject("Shooter").transform;
+            try
+            {
+                var fig = new SkaterFigure("Shooter", false, 1, 1.85f, 0.4f, man, null);
+                var spec = ActionSpec.Of(ActionKind.SlapShot);
+                var from = spec.Windup - spec.Until(pulled);
+                var high = new List<float>();
+                Vector3 hips = default, knob = default;
+                float chest = 0, top = 0;
+                for (var t = -40; t < pulled + spec.Swing + 45; t++)
+                {
+                    var i = new MotionInput { Velocity = new Vector3(0, 0, pace), Blade = PuckAt, Dt = 1 / 60f, Watch = new Vector3(0, 0, 9), Carrying = t < pulled + spec.Swing };
+                    var k = from + t - pulled;
+                    if (t >= 0 && t < pulled) (i.Winding, i.Drawback, i.Wound) = (true, Mathf.Clamp01(t / 20f), (float)ActionSpec.Wound(t + 1));
+                    else if (t >= pulled && k < spec.Total)
+                    {
+                        i.Action = ActionKind.SlapShot;
+                        i.Struck = k >= spec.Windup;
+                        i.Progress = k < spec.Windup ? k / (float)spec.Windup : k < spec.Windup + spec.Release ? 1 + (k - spec.Windup) / (float)spec.Release : 2 + (k - spec.Windup - spec.Release) / (float)spec.Recovery;
+                    }
+                    fig.Draw(Vector3.zero, Math.PI / 2, i);
+                    var (h, n) = (fig.Model.At(Bone.Hips), fig.Model.At(Bone.HandR));
+                    var c = fig.Model.Facing(Bone.Chest).eulerAngles.y;
+                    if (t > -10)
+                    {
+                        Assert.That((h - hips).magnitude * 60, Is.LessThan(5.2f), $"his hips jump at {t}");
+                        Assert.That((n - knob).magnitude * 60, Is.LessThan(15), $"his top hand jumps at {t}");
+                        Assert.That(Mathf.Abs(Mathf.DeltaAngle(c, chest)) * 60, Is.LessThan(1500), $"his chest snaps round at {t}");
+                    }
+                    (hips, knob, chest) = (h, n, c);
+                    var y = fig.Motion.BladeAt.y;
+                    if (t < pulled) top = Mathf.Max(top, y);
+                    else if (t <= pulled + spec.Swing) high.Add(y);
+                }
+                TestContext.WriteLine($"up to {top:0.00}, then " + string.Join(" ", high.ConvertAll(y => y.ToString("0.00"))));
+                if (pulled >= 24) Assert.That(top, Is.GreaterThan(0.8f), "the stick is up behind him while he holds it back");
+                Assert.That(Mathf.Max(high.ToArray()), Is.LessThan(top + 0.12f), "it doesn't go back up when he pushes forward");
+                Assert.That(high[high.Count - 1], Is.LessThan(0.2f), "and it's down at the puck as it goes");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(man.gameObject); }
+        }
+
         [TestCase(ActionKind.SlapShot, 1)]
         [TestCase(ActionKind.SlapShot, -1)]
         [TestCase(ActionKind.OneTimer, 1)]

@@ -271,6 +271,7 @@ namespace HockeyGM.Match.Tests
                 Assert.False(m.Fight.On);
                 Assert.True(m.SaidNo(mine, m.Players[m.Fight.B.Man]));
                 if (m.Phase != MatchPhase.Stoppage || m.CouldJump(mine) < 0) continue;
+                var (home, away) = (m.SkatersFor(Side.Home), m.SkatersFor(Side.Away)); // (somebody may be in the box already)
                 Run(m, me, _ => Yes, Sim.Match.HoldToJump + 1);
                 if (!m.Fight.On) continue;
                 Assert.True(m.Fight.Jumped);
@@ -278,8 +279,8 @@ namespace HockeyGM.Match.Tests
                 var mins = m.PenaltyEvents.Where(e => e.PlayerId == mine.Id).ToList();
                 Assert.Contains(mins, e => e.Infraction == "Instigating" && e.Minutes == 2);
                 Assert.Contains(mins, e => e.Infraction == "Misconduct" && e.Minutes == 10);
-                Assert.Equal(4, m.SkatersFor(Side.Home));
-                Assert.Equal(5, m.SkatersFor(Side.Away));
+                Assert.Equal(Math.Max(3, home - 1), m.SkatersFor(Side.Home));
+                Assert.Equal(away, m.SkatersFor(Side.Away));
                 instigated++;
             }
             _out.WriteLine($"asked {yes + no}: yes {yes}, no {no}, gone after {instigated}");

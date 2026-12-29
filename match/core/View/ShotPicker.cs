@@ -44,14 +44,16 @@ namespace HockeyGM.Match.View
         public const double SideHolds = 0.15;
         /// <summary>With the stick aiming he skates on for this long, then glides.</summary>
         public const int SkateOn = 60;
+        /// <summary>The shot gone, a thumb still where it picked the spot doesn't steer for this long.</summary>
+        public const int ThumbStays = 36;
         /// <summary>The cursor this near the net points at a spot on it; from further off, only at a side.</summary>
         public const double CursorNear = 4;
         /// <summary>The overhead camera sees a spot this high over the goal line as ice one metre behind it.</summary>
         private const double CursorRise = 0.9;
 
-        private Vec2 _held;
+        private Vec2 _held, _picked;
         private bool _taken;
-        private int _side, _since;
+        private int _side, _since, _shooter, _after;
 
         /// <summary>A shot is being aimed, so the mark is on the net.</summary>
         public bool On { get; private set; }
@@ -64,6 +66,9 @@ namespace HockeyGM.Match.View
         public Vec2 Step(Sim.Match m, PlayerState me, in PadState pad, bool aiming)
         {
             var move = pad.Move.ClampLength(1);
+            // The puck's gone, but his thumb is still on the corner he picked: that isn't a way to skate until he moves it, or it's been there a while.
+            if (aiming) (_shooter, _after) = (me.Index, 0);
+            else if (Picking && me.Index == _shooter && _after++ < ThumbStays && Vec2.Distance(move, _picked) <= TakeAt) return Vec2.Zero;
             if (!aiming) (On, _taken) = (false, false);
             else if (!On) (On, _taken, _held, _since) = (true, false, move, 0);
             _side = OpenSide(m, me, _side);
@@ -79,6 +84,7 @@ namespace HockeyGM.Match.View
                 Spot = rest;
                 return move;
             }
+            _picked = move;
             Spot = Pick(m.AttackSign(me.Side), move, pad.Up, rest);
             return _since++ < SkateOn ? _held : Vec2.Zero;
         }
