@@ -152,6 +152,10 @@ namespace HockeyGM.Game.Gm
                 $"Payroll {Words.Money(Team.Payroll)} of {Words.Money(Team.SalaryCap)}, {(room >= 0 ? $"{Words.Money(room)} of room" : $"{Words.Money(-room)} over")}", $"{Team.Active} of {Team.ActiveMax} healthy (the hurt don't count)",
                 $"{Team.Signed} of {Team.SignedMax} contracts", $"Farm team: {Team.Affiliate}", Team.Mine ? "You run it" : Team.Team.Controller == "human" ? $"Run by {Frame.Overview!.Friends?.Members.Find(m => m.TeamId == Id)?.Name ?? "a manager"}" : "Run by the AI",
             };
+            // How much of the cap is spent: it turns as the room runs out.
+            var spent = Team.Payroll / Math.Max(1, Team.SalaryCap);
+            var fill = sheet.Box("bar cap-bar").Box("bar-fill " + (spent > 1 ? "down" : spent > 0.97 ? "hot-2" : spent > 0.9 ? "hot-3" : "hot-5"));
+            fill.style.width = Length.Percent((float)Math.Min(100, 100 * spent));
             sheet.Text(string.Join(".  ", words) + ".", "team-line");
             if (Team.DeadNow > 0) sheet.Text($"{Words.Money(Team.DeadNow)} of the payroll goes to men who've left: {string.Join("; ", Team.Dead.Select(d => $"{d.Name}, {Words.Money(d.Amount)} through {Words.Season(d.Until)}"))}.", "team-line team-bad");
             var hurt = Team.Players.Where(p => p.Injury != null).OrderByDescending(p => p.Overall).ToList();
@@ -516,7 +520,7 @@ namespace HockeyGM.Game.Gm
                 one.style.height = 400; // (five of them: the page is scrolled for the last)
                 one.Text(title, "section");
                 one.Text(words, "who-text");
-                one.Add(new LineChart(lines, lo, hi, step, scale, "Game 1", $"Game {n}"));
+                one.Add(new LineChart(lines, lo, hi, step, scale, "Game 1", $"Game {n}") { Steps = i => $"Game {i + 1}" });
             }
             string F(double? v, string format) => v?.ToString(format, CultureInfo.InvariantCulture) ?? "–";
             List<double?> Flat(double? v) => Enumerable.Repeat(v, n).ToList();

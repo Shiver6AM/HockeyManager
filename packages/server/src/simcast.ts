@@ -265,8 +265,9 @@ export function startSimcast(L: League, leagueId: string, gameId: number, host: 
  * What everyone watching sees now (and note that this viewer is watching).
  * `after` is how many plays the browser already has for this simcast (`sid`):
  * only the plays after those are sent, and the box score only when it changed.
+ * The desktop app (`app`) adds the numbers up itself, so it's told who did what instead.
  */
-export function simcastView(leagueId: string, viewer: { id: string; name: string } | null, have: { sid?: string; after?: number } = {}) {
+export function simcastView(leagueId: string, viewer: { id: string; name: string } | null, have: { sid?: string; after?: number; app?: boolean } = {}) {
   const s = sweep(leagueId);
   if (!s) return null;
   const now = Date.now();
@@ -314,8 +315,21 @@ export function simcastView(leagueId: string, viewer: { id: string; name: string
     penalties: penaltyState(s, shown.length, clock, periodEnded),
     /** A team with its goalie pulled for an extra attacker. */
     emptyNet: shown.length && !periodEnded ? (s.raw[shown.length - 1].pulled ?? null) : null,
-    box: s.finishedAt ? finalBox(s) : from === 0 || shown.length > from ? liveBox(s, shown.length) : null,
+    app: have.app ? forTheApp(s, from, shown.length, pos) : null,
+    box: have.app ? null : s.finishedAt ? finalBox(s) : from === 0 || shown.length > from ? liveBox(s, shown.length) : null,
     serverNow: now,
+  };
+}
+
+/** Who did what in the plays from one to another, who's dressed, and once it's over each skater's plus-minus and ice time. */
+function forTheApp(s: Session, from: number, to: number, pos: number) {
+  return {
+    at: pos,
+    /** Seconds of the game in one of ours. */
+    pace: SIMCAST_SPEEDS[s.speed],
+    who: s.raw.slice(from, to).map((r) => ({ by: r.pid ?? null, to: r.oid ?? null, helped: r.aids ?? [], minutes: r.pim ?? 0, home: r.box?.home ?? [], away: r.box?.away ?? [], pulled: r.pulled ?? null })),
+    dressed: from === 0 ? { home: s.dressed.home.map((p) => p.id), away: s.dressed.away.map((p) => p.id) } : null,
+    ended: s.finishedAt ? Object.entries(s.result.box.skaters).map(([id, l]) => ({ id, pm: l.pm, toi: l.toi })) : null,
   };
 }
 

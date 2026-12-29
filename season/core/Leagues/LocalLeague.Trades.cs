@@ -21,6 +21,9 @@ namespace HockeyGM.Season
             return DealRow.Of(league, mine, Trades.Respond(league, id, mine.Id, accept));
         });
 
+        public Task ReviewDeal(string id, bool approve) => Change(league => Trades.Review(league, id, approve));
+        /// <summary>(There's nobody to wait for.)</summary>
+        public Task SetReview(bool on) => Task.CompletedTask;
         public Task WithdrawDeal(string id) => Change(league => Trades.Withdraw(league, id, Ours(league).Id));
 
         public Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note) => Change(league => TradeBlocks.Set(league, Ours(league), new TradeBlock

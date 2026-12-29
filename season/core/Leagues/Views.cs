@@ -96,6 +96,16 @@ namespace HockeyGM.Season
         public bool Early;
         /// <summary>The day's games being played on the ice now. The league waits for them.</summary>
         public List<HeldGame> Playing = new List<HeldGame>();
+        /// <summary>A game being simcast now, which everybody can watch together. Null if there's none.</summary>
+        public LiveGame? Live;
+    }
+
+    /// <summary>A game somebody is showing the others.</summary>
+    public sealed class LiveGame
+    {
+        public double Id;
+        /// <summary>Whose simcast it is, and who's playing: "Ottawa at Halifax".</summary>
+        public string Host = "", Of = "";
     }
 
     public sealed class HeldGame

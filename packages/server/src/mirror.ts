@@ -10,6 +10,7 @@ import type { BoxScore, League, OffseasonState, Team } from '@hockey-gm/sim-core
 import { jobView, noteDraftClock, simJob } from './advance';
 import type { Db, Queryable } from './db';
 import { heldGames, myNextGame } from './play';
+import { simcastSummary } from './simcast';
 import { boxOf, leagueMeta, readLeague } from './state';
 
 /** What the desktop app calls the person it belongs to, as in his solo leagues. */
@@ -23,7 +24,8 @@ const only = <T>(o: Record<string, T> | undefined, keep: (id: string, x: T) => b
  *
  * Players go over whole, with what scouts are there to find out. The app never shows that, but somebody who takes the app apart could read it.
  */
-export function seenBy(L: League, mine: string | null): League {
+/** `boss`: he's the commissioner, who has to see the trades that wait for his word. */
+export function seenBy(L: League, mine: string | null, boss = false): League {
   const theirs = new Set(Object.values(L.teams).filter((t) => t.controller.kind === 'human' && t.id !== mine).map((t) => t.id));
   const teams: League['teams'] = {};
   for (const [id, t] of Object.entries(L.teams)) {
@@ -40,7 +42,7 @@ export function seenBy(L: League, mine: string | null): League {
     scouting: only(L.scouting, (id) => !theirs.has(id)),
     negotiations: only(L.negotiations, (_, n) => n.teamId === mine),
     waivers: L.waivers?.map((w) => ({ ...w, claims: w.claims.filter((c) => c === mine) })),
-    trades: L.trades?.filter((t) => t.status === 'completed' || t.fromTeam === mine || t.toTeam === mine),
+    trades: L.trades?.filter((t) => t.status === 'completed' || t.fromTeam === mine || t.toTeam === mine || (boss && t.status === 'awaiting-approval')),
     // (Games played out for a simcast or on the ice, before their day: only that mine is in, and its score.)
     presimmed: L.presimmed
       ?.filter((g) => {
@@ -126,7 +128,7 @@ export async function mirror(db: Db, leagueId: string, user: { id: string }, hav
   noteDraftClock(db, leagueId, L); // (picks a draft's clock back up after a restart)
   // Nothing has changed but, perhaps, who's in it: then that's all there is to say.
   const same = version === meta.version;
-  const all = same ? [] : pieces(seenBy(L, teamId));
+  const all = same ? [] : pieces(seenBy(L, teamId, meta.commissioner_id === user.id));
   const next = teamId ? await myNextGame(db, leagueId, L, teamId, user.id) : null;
   const job = simJob(leagueId);
   const text: Record<string, string> = {};
@@ -147,6 +149,8 @@ export async function mirror(db: Db, leagueId: string, user: { id: string }, hav
       nextAdvanceAt: meta.next_advance_at ? new Date(meta.next_advance_at).getTime() : null,
       unread: Number(unread[0].n),
       members: members.map((m) => ({ name: m.display_name, teamId: m.team_id, ready: m.ready, me: m.user_id === user.id })),
+      /** A game being simcast, which everybody can watch. */
+      simcast: simcastSummary(leagueId),
       /** Who's playing one of the day's games in the app now. The league waits for them. */
       playing: (await heldGames(db, leagueId)).map((g) => ({ by: g.by, mine: g.userId === user.id, gameId: g.gameId })),
       next: next && { gameId: next.gameId, state: next.state, why: next.why, rival: next.rival, online: next.online, room: next.room },

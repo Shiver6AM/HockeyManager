@@ -13,6 +13,8 @@ namespace HockeyGM.Game.Gm
     {
         public List<SliderSetting> Sliders = null!;
         public RulesPage Rules = null!;
+        /// <summary>When the league has moved on, the latest first.</summary>
+        public List<AdvanceEntry> Moves = new List<AdvanceEntry>();
     }
 
     /// <summary>The game's settings and this league's: how it's simmed, the trade deadline, games played by hand, and its save.</summary>
@@ -35,7 +37,10 @@ namespace HockeyGM.Game.Gm
 
         private static bool Moved(SliderSetting s) => Math.Abs(s.Value - 1) > 0.001;
 
-        protected override async Task<SettingsData> Read(ILeague league) => new SettingsData { Sliders = await league.SimSettings().ConfigureAwait(false), Rules = await league.Rules().ConfigureAwait(false) };
+        protected override async Task<SettingsData> Read(ILeague league) => new SettingsData
+        {
+            Sliders = await league.SimSettings().ConfigureAwait(false), Rules = await league.Rules().ConfigureAwait(false), Moves = await league.AdvanceLog().ConfigureAwait(false),
+        };
 
         public void Show(int view)
         {
@@ -89,7 +94,7 @@ namespace HockeyGM.Game.Gm
             void Set(Action change)
             {
                 change();
-                Frame.Do(Frame.League.SetPlaying(r.Play, r.Easiest, r.Shortest));
+                Frame.Do(Frame.League.SetPlaying(r.Play, r.Easiest, r.Shortest, r.Hours, r.Versus));
             }
             if (o.Friends is { } f)
             {
@@ -107,6 +112,11 @@ namespace HockeyGM.Game.Gm
                 if (Mine && r.DeadlineDay != r.UsualDeadline && r.UsualDeadline > o.Day) side.Press($"Back to {Words.Date(o.Season, r.UsualDeadline)}", () => Frame.Do(Frame.League.SetDeadline(null)), "solid offer-make").name = "usual";
             }
             else side.Text("This season's deadline has passed. It can be moved again once a new season begins.", "who-text soft");
+            if (o.Friends != null)
+            {
+                side.Pick("Trades wait for the commissioner", new[] { "No", "Yes" }, r.Review ? 1 : 0, i => Frame.Do(Frame.League.SetReview(i == 1))).SetEnabled(Mine);
+                side.Text("If they do, one between managers, or with a team the computer runs, only goes through once the commissioner approves it.", "who-text soft");
+            }
             side.Text("Playing games yourself", "side-title spaced");
             side.Text("You can play your team's next game yourself, and the result counts.", "who-text soft");
             side.Pick("Your own games", new[] { "On", "Off" }, r.Play ? 0 : 1, i => Set(() => r.Play = i == 0)).SetEnabled(Mine);
@@ -114,6 +124,13 @@ namespace HockeyGM.Game.Gm
             side.Add(new Dial("Easiest level", 0, levels.Count - 1, Math.Max(0, levels.IndexOf(r.Easiest)), 1, v => Set(() => r.Easiest = levels[(int)v]), v => LevelNames[(int)v]), "wordy").SetEnabled(r.Play && Mine);
             var minutes = RulesPage.Minutes.ToList();
             side.Add(new Dial("Shortest periods", 0, minutes.Count - 1, Math.Max(0, minutes.IndexOf(r.Shortest)), 1, v => Set(() => r.Shortest = minutes[(int)v]), v => $"{Words.N(minutes[(int)v])} min"), "wordy").SetEnabled(r.Play && Mine);
+            if (o.Friends != null)
+            {
+                side.Pick("Against another manager's team", new[] { "Simmed", "Playable" }, r.Versus ? 1 : 0, i => Set(() => r.Versus = i == 1)).SetEnabled(r.Play && Mine);
+                var waits = RulesPage.Waits.Append(r.Hours).Distinct().OrderBy(h => h).ToList();
+                side.Add(new Dial("The league waits", 0, waits.Count - 1, waits.IndexOf(r.Hours), 1, v => Set(() => r.Hours = waits[(int)v]), v => Words.Some(waits[(int)v], "hour")), "wordy").SetEnabled(r.Play && Mine);
+                side.Text("Nobody can sim while somebody is playing a game, for that long at most.", "who-text soft");
+            }
             side.Text("Games with short periods have fewer goals and shots than simmed ones, and count that way in the stats.", "who-text soft");
             if (o.MyTeam is { } mine)
             {
@@ -121,6 +138,12 @@ namespace HockeyGM.Game.Gm
                 side.Text("Give it up and the computer runs it. You can take over any other team, or this one again.", "who-text soft");
                 side.Press($"Give up {mine.City}", () => Frame.Sure($"Give up the {mine.Name}?", $"The computer runs {mine.City} from now on. Its lines, contracts and picks stay as they are, and you can pick another team.",
                     "Give it up", () => Frame.Do(Frame.League.ReleaseTeam(), () => Frame.Go(new PickTeamScreen()))), "solid offer-make").name = "release";
+            }
+            if (Data.Moves.Count > 0)
+            {
+                side.Text("How the league has moved on", "side-title spaced").name = "moves";
+                foreach (var m in Data.Moves.Take(8))
+                    side.Text($"{DateTimeOffset.FromUnixTimeMilliseconds((long)m.At).ToLocalTime():MMM d, h:mm tt}: {(m.Games > 0 ? Words.Some(m.Games, "game") + " played" : "no games")}{(m.Phases.Count > 0 ? $", on to the {string.Join(", ", m.Phases.Select(p => p.Replace('-', ' ')))}" : "")}", "who-text");
             }
             if (Frame.CopySave == null || Frame.DeleteSave == null) return;
             side.Text("League data", "side-title spaced");

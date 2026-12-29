@@ -224,6 +224,8 @@ namespace HockeyGM.Game
         public int? EveningOf;
         /// <summary>The sounds; none in tests.</summary>
         public SoundBooth? Booth { get; private set; }
+        /// <summary>What the menu's page sounds like, if it's more than a menu.</summary>
+        internal Func<(double Buzz, double Cheer)?>? Noise;
         public Cues Cues => _cues;
         public RinkTrim? Trim => _trim;
 
@@ -906,6 +908,12 @@ namespace HockeyGM.Game
             _arena?.Cheer((float)cheer, dt);
             if (_view != null) ArenaView.Watch(Stage?.Watched ?? (Opening ? Evening!.Watched : _view.Puck.position));
             if (Booth == null) return;
+            if (Current == Mode.Menu && Noise?.Invoke() is { } on) // a game followed from the league's pages
+            {
+                Booth.Master = 0.7f;
+                Booth.Tick(on.Buzz, on.Cheer, dt);
+                return;
+            }
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
             // (Three thousand people don't sound like fifteen.)
             var few = _arena is { Small: true } ? 0.6 : 1;

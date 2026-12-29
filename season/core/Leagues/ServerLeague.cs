@@ -322,7 +322,10 @@ namespace HockeyGM.Season
             };
             foreach (var m in All(a, "members")) f.Members.Add(new Friend { Name = S(m, "name") ?? "", TeamId = S(m, "teamId"), Ready = B(m, "ready"), Me = B(m, "me") });
             foreach (var g in All(a, "playing")) f.Playing.Add(new HeldGame { Id = N(g, "gameId"), By = S(g, "by") ?? "", Mine = B(g, "mine") });
+            if (a.TryGetValue("simcast", out var x) && x is Dictionary<string, object?> live && B(live, "live"))
+                f.Live = new LiveGame { Id = N(live, "gameId"), Host = S(live, "host") ?? "", Of = $"{City(live, "away")} at {City(live, "home")}" };
             return o;
+            string City(Dictionary<string, object?> of, string side) => of.TryGetValue(side, out var t) && t is Dictionary<string, object?> team ? S(team, "city") ?? "" : "";
         });
 
         /// <summary>The website knows more about the player's next game: that somebody else has it, or that its time has run out.</summary>

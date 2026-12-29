@@ -481,6 +481,42 @@ namespace HockeyGM.Game.Tests
             Assert.That(_ui.Root.Query<Button>(className: "data-row").ToList().Count, Is.GreaterThanOrEqualTo(36), "both teams' men");
         }
 
+        /// <summary>A goal in a simcast goes up over the ice with whose it was, and is heard: the horn at home, a groan if it's against them.</summary>
+        [UnityTest]
+        public IEnumerator AGoalInASimcastIsShownAndHeard()
+        {
+            yield return Opened();
+            for (var i = 0; i < 10 && Find("Simcast") == null; i++)
+            {
+                var day = Season.Overview.Day;
+                Press(Find("Sim 1 day"));
+                yield return Until(() => Season.Overview.Day > day && Season.League.Progress is not { Running: true } && Season.Page.Has, "a day");
+                for (var n = 0; n < 5; n++) _ui.Tick(0.05f);
+            }
+            var heard = new List<HockeyGM.Match.Sound.Sfx>();
+            Ui.Heard = (sound, level) => heard.Add(sound);
+            Press(Find("Simcast"));
+            yield return Until(() => Season.Page is WatchScreen { Has: true }, "the simcast");
+            var watch = (WatchScreen)Season.Page;
+            watch.Step(4);
+            for (var i = 0; i < 400 && watch.Shown == null; i++) _ui.Tick(0.1f);
+            var goal = watch.Shown;
+            Assert.That(goal, Is.Not.Null, "a goal");
+            var pop = _ui.Root.Q(className: "goal-pop");
+            var words = pop.Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(words, Does.Contain("GOAL!"));
+            Assert.That(words, Does.Contain(watch.Named(goal.By)));
+            Assert.That(heard.Contains(goal.Home == true ? HockeyGM.Match.Sound.Sfx.Horn : HockeyGM.Match.Sound.Sfx.Groan), string.Join(", ", heard));
+            Assert.That(watch.Noise, Is.Not.Null);
+
+            // It's gone again by itself, and paused, nothing more happens.
+            Press(Find("pause"));
+            StringAssert.Contains("Paused", _ui.Root.Q(className: "watch-clock").Query<Label>().ToList().Aggregate("", (all, l) => all + l.text));
+            var at = watch.At;
+            for (var i = 0; i < 45; i++) _ui.Tick(0.1f);
+            Assert.That((watch.Shown, _ui.Root.Q(className: "goal-pop"), watch.At), Is.EqualTo(((PlayRow)null, (VisualElement)null, at)));
+        }
+
         /// <summary>From late in a simcast onto the ice: the same score and clock, nobody playing, and how it ends there is how it ended.</summary>
         [UnityTest]
         public IEnumerator ASimcastIsWatchedOnTheIceAndCounts()

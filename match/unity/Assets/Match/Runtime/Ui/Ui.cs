@@ -24,6 +24,8 @@ namespace HockeyGM.Game
 
         /// <summary>Something was pressed (the sound of it).</summary>
         public static Action? Pressed;
+        /// <summary>A sound a page makes, and how loud. Null where there are none.</summary>
+        public static Action<HockeyGM.Match.Sound.Sfx, float>? Heard;
 
         public static Button Press(this VisualElement parent, string text, Action act, string classes = "button") =>
             parent.Add(new Button(() =>

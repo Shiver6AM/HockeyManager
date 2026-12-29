@@ -9,6 +9,8 @@ namespace HockeyGM.Season
     {
 
         public Task<WatchedGame> Watch(double gameId) => Change(league => WatchedGame.Of(league, gameId));
+        public Task WatchOn(WatchedGame game) => Task.CompletedTask;
+        public Task RunWatch(string what, double speed = 0) => Task.CompletedTask;
 
         public Task WatchProspect(string playerId, bool on) => Change(league =>
         {

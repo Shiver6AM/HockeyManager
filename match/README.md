@@ -1370,7 +1370,25 @@ The trial with made-up lag, a scripted person on each side:
 - **A lifted stick** jumps, is heard (`Sfx.Lift`) and felt in the pad.
 - `match-harness fouls [--person]` counts the penalties, the pokes and lifts by side, what's sent and the pins. `PlaytestListTests`.
 
-### Nobody stands like a statue (core 0.48.0)
+### What only the website had (core 0.50.0)
+
+Compared page by page with the website, the game now has these too:
+
+- **Simcasts.** A goal goes up over the ice with the crest, the scorer, who set it up and the score (`WatchScreen.Pop`). They're heard as well
+  (`WatchScreen.Hear`): the horn and the roar at home, a groan the other way, whistles, faceoffs and the buzzer, and at the two slower speeds saves, blocks and
+  hits, over a building that gets louder late in a close one (`LeaguePage.Noise`, which `MatchApp.Sounds` plays in the menus). The latest play lights up,
+  the latest shot ripples, and the mouse on a shot says what it was.
+- **Simcasts together.** In a friends' league a simcast is shared (`ILeague.Watch`, `WatchOn`, `RunWatch`; `SharedWatch`): whoever starts it, or the commissioner,
+  runs it, and the others join from the home page or the schedule. The website tells the app who did what, only as far as it has been shown (`simcast.state` with `app`).
+- **The commissioner.** Trades that wait for approval are at the top of Trades, to approve or veto; whether they wait, whether games between managers can be
+  played, and how long the league waits for one are in the league's settings. So is how the league has moved on lately.
+- **Notices.** A chime (`Sfx.Chime`) for a new offer or notice and when it's your pick, the Trades tab lit while an offer waits, and a sign of what each
+  notice is about (`NoticeSign`). What a sim did, or that it was stopped early, is said when it ends.
+- **Numbers.** Charts say what's under the mouse; games on the home page have crests and dim the loser; a bar shows how much of the cap a team has spent.
+
+The website has to be deployed with `simcast.state`'s `app` before simcasts together work, and with `seenBy`'s `boss` before the commissioner sees others' trades.
+
+## Nobody stands like a statue (core 0.48.0)
 
 - **Standing and coasting** he shifts his weight, breathes and looks round, on slow waves that never line up (`SkaterMotion.Drift`). In the stride his trunk goes down into a push and up out of it.
 - **Passes, pokes, lifts and blocks** go through one curve for the whole body (`Swing` in `SkaterMotion.Playing`): hips, then chest, then arms, fastest at the puck.

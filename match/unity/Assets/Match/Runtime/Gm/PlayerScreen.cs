@@ -329,7 +329,7 @@ namespace HockeyGM.Game.Gm
                 var hi = Math.Max(lo + step, Math.Ceiling(known.Max() / step) * step);
                 var one = all.Box("chart-box");
                 one.Text(title, "section");
-                one.Add(new LineChart(new[] { new ChartLine { Name = end, At = at } }, lo, hi, step * Math.Max(1, Math.Ceiling((hi - lo) / step / 5)), words, Words.Season(years[0].Key), Words.Season(years[^1].Key)));
+                one.Add(new LineChart(new[] { new ChartLine { Name = end, At = at } }, lo, hi, step * Math.Max(1, Math.Ceiling((hi - lo) / step / 5)), words, Words.Season(years[0].Key), Words.Season(years[^1].Key)) { Steps = i => Words.Season(years[i].Key) });
             }
             if (P.Goalie)
             {

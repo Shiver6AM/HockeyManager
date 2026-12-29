@@ -48,6 +48,8 @@ namespace HockeyGM.Game
             ui.Screens.Go(Screens.Page.Main);
             if (Site.Here is { Menu: false } site && site.LeagueId != "") ui.Screens.Go(Screens.Page.League); // opened from a league: straight to its game
             Ui.Pressed = () => app.Booth?.Say(Sfx.Click, 0.6f);
+            Ui.Heard = (sound, level) => app.Booth?.Say(sound, level);
+            app.Noise = () => ui.Screens.Noise;
             _ = ui.Account.Send(); // a result that couldn't be sent last time
             return ui;
         }
@@ -73,7 +75,7 @@ namespace HockeyGM.Game
         private void OnDestroy()
         {
             Device.Changed -= Redevice;
-            Ui.Pressed = null; // (its sounds are gone too)
+            (Ui.Pressed, Ui.Heard) = (null, null); // (its sounds are gone too)
             Screens?.Quit();
         }
 

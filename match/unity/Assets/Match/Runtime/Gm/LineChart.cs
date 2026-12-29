@@ -30,14 +30,18 @@ namespace HockeyGM.Game.Gm
         private readonly bool _down;
         private readonly List<(Label Label, double Value)> _scale = new List<(Label, double)>();
         private readonly List<(Label Label, ChartLine Line, double Value)> _ends = new List<(Label, ChartLine, double)>();
-        private readonly Label _first, _last;
+        private readonly Label _first, _last, _said;
+        private readonly Func<double, string> _words;
+        /// <summary>What each step along the bottom is called, for the numbers under the mouse: "Game 12".</summary>
+        public Func<int, string>? Steps;
+        private int _on = -1;
 
         /// <param name="down">The least is at the top: for places, where first is best.</param>
         public LineChart(IReadOnlyList<ChartLine> lines, double lo, double hi, double step, Func<double, string> words, string first, string last, bool down = false)
         {
             (_lines, _lo, _hi, _step, _down) = (lines, lo, hi, step, down);
             _count = Math.Max(2, lines.Count == 0 ? 0 : lines.Max(l => l.At.Count));
-            pickingMode = PickingMode.Ignore;
+            _words = words;
             AddToClassList("chart");
             for (var v = lo; v <= hi + step * 0.01; v += step) _scale.Add((this.Text(words(v), "chart-scale"), v));
             foreach (var l in lines)
@@ -50,6 +54,9 @@ namespace HockeyGM.Game.Gm
             (_first, _last) = (this.Text(first, "chart-foot"), this.Text(last, "chart-foot right"));
             RegisterCallback<GeometryChangedEvent>(_ => Lay());
             generateVisualContent += Paint;
+            _said = this.Text("", "chart-note");
+            RegisterCallback<PointerMoveEvent>(e => Point(e.localPosition));
+            RegisterCallback<PointerLeaveEvent>(_ => Point(null));
         }
 
         private Rect Inside => new Rect(Side, Top, Mathf.Max(1, contentRect.width - Side - End), Mathf.Max(1, contentRect.height - Top - Foot));
@@ -57,6 +64,22 @@ namespace HockeyGM.Game.Gm
         {
             var (r, k) = (Inside, (float)((v - _lo) / (_hi - _lo)));
             return _down ? r.yMin + k * r.height : r.yMax - k * r.height;
+        }
+
+        /// <summary>With the mouse on it, each line's number there.</summary>
+        private void Point(Vector2? at)
+        {
+            var r = Inside;
+            var on = at is { } m && m.x > r.xMin - 12 && m.x < r.xMax + 12 && m.y > r.yMin - 6 && m.y < r.yMax + 6 ? Mathf.Clamp(Mathf.RoundToInt((m.x - r.xMin) / r.width * (_count - 1)), 0, _count - 1) : -1;
+            if (on == _on) return;
+            _on = on;
+            MarkDirtyRepaint();
+            var said = on < 0 ? new List<string>() : _lines.Where(l => on < l.At.Count && l.At[on] != null).Select(l => _lines.Count == 1 ? _words(l.At[on]!.Value) : $"{l.Name} {_words(l.At[on]!.Value)}").ToList();
+            _said.EnableInClassList("there", said.Count > 0);
+            if (said.Count == 0) return;
+            _said.text = (Steps == null ? "" : Steps(on) + ": ") + string.Join(",  ", said);
+            var right = X(on) > r.center.x;
+            (_said.style.top, _said.style.left, _said.style.right) = (r.yMin, right ? StyleKeyword.Auto : X(on) + 10, right ? contentRect.width - X(on) + 10 : StyleKeyword.Auto);
         }
 
         private float X(int i) => Inside.xMin + Inside.width * i / (_count - 1);
@@ -90,6 +113,14 @@ namespace HockeyGM.Game.Gm
                 p.BeginPath();
                 p.MoveTo(new Vector2(r.xMin, Y(v)));
                 p.LineTo(new Vector2(r.xMax, Y(v)));
+                p.Stroke();
+            }
+            if (_on >= 0)
+            {
+                (p.lineWidth, p.strokeColor) = (2, new Color32(0x6E, 0x77, 0x82, 255));
+                p.BeginPath();
+                p.MoveTo(new Vector2(X(_on), r.yMin));
+                p.LineTo(new Vector2(X(_on), r.yMax));
                 p.Stroke();
             }
             foreach (var l in _lines)

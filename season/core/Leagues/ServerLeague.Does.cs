@@ -245,6 +245,8 @@ namespace HockeyGM.Season
             .Add("give", w => w.List(Parts(give), (to, a) => a.Write(to))).Add("get", w => w.List(Parts(get), (to, a) => a.Write(to)))).ConfigureAwait(false)).ConfigureAwait(false);
 
         public async Task<DealRow> AnswerDeal(string id, bool accept) => await Deal(await Do("trades.respond", i => i.Add("tradeId", id).Add("accept", accept)).ConfigureAwait(false)).ConfigureAwait(false);
+        public Task ReviewDeal(string id, bool approve) => Do("trades.review", i => i.Add("tradeId", id).Add("approve", approve));
+        public Task SetReview(bool on) => Do("trades.setReview", i => i.Add("review", on ? "commissioner" : "none"));
         public Task WithdrawDeal(string id) => Do("trades.withdraw", i => i.Add("tradeId", id));
 
         public Task SetTradeBlock(IReadOnlyList<string> assets, IReadOnlyList<string> needs, string note) => Do("trades.setBlock", i =>
@@ -279,10 +281,10 @@ namespace HockeyGM.Season
             else w.Null();
         }));
 
-        public async Task SetPlaying(bool on, string easiest, double shortest)
+        public async Task SetPlaying(bool on, string easiest, double shortest, double? hours = null, bool? versus = null)
         {
             var was = await Read(league => league.Settings.Playable).ConfigureAwait(false);
-            await Do("play.updateRules", i => i.Add("rules", new PartialPlayableRules { On = on, MinDifficulty = easiest, MinMinutes = shortest, Hours = was?.Hours ?? 3, VersusManagers = was?.VersusManagers ?? false }.Write)).ConfigureAwait(false);
+            await Do("play.updateRules", i => i.Add("rules", new PartialPlayableRules { On = on, MinDifficulty = easiest, MinMinutes = shortest, Hours = hours ?? was?.Hours ?? 3, VersusManagers = versus ?? was?.VersusManagers ?? false }.Write)).ConfigureAwait(false);
         }
 
         public Task UpdateSimSettings(IReadOnlyDictionary<string, double> values) => Do("leagues.updateSimSettings", i => i.Add("sim", w =>
@@ -298,8 +300,75 @@ namespace HockeyGM.Season
 
         // ---- Games ----
 
-        /// <summary>Several people watch those at once, on the website.</summary>
-        public Task<WatchedGame> Watch(double gameId) => Task.FromException<WatchedGame>(No("In a friends' league, games are watched together on the website"));
+        /// <summary>Everybody can watch those at once: the one that's on, or else a new one the others can join.</summary>
+        public async Task<WatchedGame> Watch(double gameId)
+        {
+            var state = await OnNow(null).ConfigureAwait(false);
+            if (state.Count > 0 && N(state, "gameId") != gameId && !B(state, "done")) throw No($"{S(state, "host")} is showing another game now. Join that one, or wait until it's over.");
+            if (state.Count == 0 || N(state, "gameId") != gameId)
+            {
+                await Do("simcast.start", i => i.Add("gameId", gameId)).ConfigureAwait(false);
+                state = await OnNow(null).ConfigureAwait(false);
+            }
+            var w = await Read(league =>
+            {
+                var game = league.Schedule.Find(g => g.Id == gameId) ?? throw No("That game isn't there any more");
+                var table = RecordInfo.Table(league);
+                return new WatchedGame { Game = GameInfo.Of(league, game), Home = table.Find(r => r.Team.Id == game.Home)!, Away = table.Find(r => r.Team.Id == game.Away)!, Series = S(state, "seriesNote"), Playoffs = B(state, "playoff"), Shared = new SharedWatch() };
+            }).ConfigureAwait(false);
+            await Take(w, state).ConfigureAwait(false);
+            return w;
+        }
+
+        private async Task<Dictionary<string, object?>> OnNow(WatchedGame? have) => Dict(await Ask("simcast.state", i =>
+        {
+            i.Add("app", true);
+            return have == null ? i : i.Add("sid", have.Shared!.Sid).Add("after", have.Plays.Count);
+        }, false).ConfigureAwait(false));
+
+        public async Task WatchOn(WatchedGame game)
+        {
+            if (game.Shared != null) await Take(game, await OnNow(game).ConfigureAwait(false)).ConfigureAwait(false);
+        }
+
+        public Task RunWatch(string what, double speed = 0) => Ask("simcast.control", i => what == "speed" ? i.Add("action", what).Add("speed", speed) : i.Add("action", what), true);
+
+        /// <summary>Add what the website said of it to what's here.</summary>
+        private Task Take(WatchedGame w, Dictionary<string, object?> state) => Read(league =>
+        {
+            var s = w.Shared!;
+            if (state.Count == 0 || s.Sid != "" && S(state, "sid") != s.Sid)
+            {
+                s.Gone = true;
+                return true;
+            }
+            var app = state.TryGetValue("app", out var x) && x is Dictionary<string, object?> known ? known : throw No("The website doesn't know this version of the game yet");
+            static List<string> Names(Dictionary<string, object?> of, string key) => of.TryGetValue(key, out var l) && l is List<object?> list ? list.OfType<string>().ToList() : new List<string>();
+            static List<double> Numbers(Dictionary<string, object?> of, string key) => of.TryGetValue(key, out var l) && l is List<object?> list ? list.OfType<double>().ToList() : new List<double>();
+            (s.Sid, s.Host, s.Watching) = (S(state, "sid") ?? "", S(state, "host") ?? "", Names(state, "viewers"));
+            (s.At, s.Pace, s.Shown, s.Speed) = (N(app, "at"), N(app, "pace"), N(state, "progress"), N(state, "speed"));
+            (s.Paused, s.Done, s.Runs) = (B(state, "paused"), B(state, "done"), B(state, "canControl"));
+            if (app.TryGetValue("dressed", out var d) && d is Dictionary<string, object?> dressed)
+            {
+                (w.HomeMen, w.AwayMen) = (Names(dressed, "home"), Names(dressed, "away"));
+                foreach (var id in w.HomeMen.Concat(w.AwayMen).Where(league.Players.Has)) w.Men[id] = HomePage.Named(league, id)!;
+            }
+            // (Asked twice before the first answer came, a play would be here already.)
+            var skip = w.Plays.Count - (int)N(state, "from");
+            // (New lists each time: the page is reading the old ones.)
+            var plays = w.Plays.ToList();
+            foreach (var (p, who) in All(state, "plays").Zip(All(app, "who"), (p, who) => (p, who)).Skip(Math.Max(0, skip)))
+                plays.Add(new PlayRow
+                {
+                    Period = N(p, "period"), Clock = N(p, "clock"), T = N(p, "t"), Kind = S(p, "type") ?? "", Text = S(p, "text") ?? "", Home = S(p, "side") is { } side ? side == "home" : (bool?)null,
+                    By = S(who, "by"), To = S(who, "to"), Helped = Names(who, "helped"), Minutes = N(who, "minutes"), X = p.TryGetValue("x", out var px) ? px as double? : null, Y = p.TryGetValue("y", out var py) ? py as double? : null,
+                    HomeScore = N(p, "homeScore"), AwayScore = N(p, "awayScore"), HomeShots = N(p, "homeShots"), AwayShots = N(p, "awayShots"), HomeBox = Numbers(who, "home"), AwayBox = Numbers(who, "away"),
+                    HomePulled = S(who, "pulled") is { } pulled ? pulled == "home" : (bool?)null,
+                });
+            w.Plays = plays;
+            w.Ended = All(app, "ended").ToDictionary(m => S(m, "id") ?? "", m => (N(m, "pm"), N(m, "toi")));
+            return true;
+        });
         public Task<string> WatchOnIce(double gameId, double? from) => Task.FromException<string>(No("In a friends' league, only your own game can be watched in 3D"));
         public Task BookWatched(string result) => Task.FromException(No("In a friends' league, only your own game can be watched in 3D"));
 

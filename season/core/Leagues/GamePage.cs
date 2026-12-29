@@ -169,6 +169,27 @@ namespace HockeyGM.Season
         public bool? HomePulled;
     }
 
+    /// <summary>
+    /// A simcast on the website, the same for everybody who's watching: where it is and how fast it goes is up to whoever started it
+    /// (or the commissioner). <see cref="WatchedGame.Plays"/> has only what has been shown so far (<see cref="ILeague.WatchOn"/>).
+    /// </summary>
+    public sealed class SharedWatch
+    {
+        internal string Sid = "";
+        public string Host = "";
+        /// <summary>Everybody who's watching, the player too.</summary>
+        public List<string> Watching = new List<string>();
+        /// <summary>Seconds into it, intermissions among them; seconds of it in one of ours; and how much of it has been shown, 0 to 1.</summary>
+        public double At, Pace, Shown;
+        /// <summary>1, 2, 4, 10 or 30.</summary>
+        public double Speed;
+        public bool Paused, Done;
+        /// <summary>It has been ended, or everybody left.</summary>
+        public bool Gone;
+        /// <summary>The player may pause it and skip.</summary>
+        public bool Runs;
+    }
+
     /// <summary>A game to be watched as it happens. It has been played, and the day will use its result.</summary>
     public sealed class WatchedGame
     {
@@ -183,6 +204,8 @@ namespace HockeyGM.Season
         public List<string> HomeMen = new List<string>(), AwayMen = new List<string>();
         /// <summary>For when it's over: each skater's plus-minus and ice time.</summary>
         public Dictionary<string, (double Pm, double Toi)> Ended = new Dictionary<string, (double, double)>();
+        /// <summary>Several people are watching it, in a friends' league. Null when it's one's own.</summary>
+        public SharedWatch? Shared;
 
         internal static WatchedGame Of(League league, double gameId)
         {

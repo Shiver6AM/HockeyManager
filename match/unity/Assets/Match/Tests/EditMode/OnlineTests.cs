@@ -193,13 +193,59 @@ namespace HockeyGM.Game.Tests
             yield return Until(() => Find("I'm ready") != null, "the league");
             lock (_site.Asked) StringAssert.Contains("\"ABC\"", _site.Asked.Last(a => a.What == "leagues.join").Body);
             StringAssert.Contains("Not ready yet: Sam.", Words("home-waits"));
-            Assert.That(Find("Watch"), Is.Null, "those are watched on the website");
+            Assert.That(Find("Watch in 3D"), Is.Null, "only one's own game is, there");
 
             // Saying so is asked of the website, and what it answers is what's shown.
             _site.Answers["/api/leagues/F1/mirror"] = (200, $"{{\"pieces\":null,\"text\":{{}},{About(1, true)}}}");
             Press(Find("I'm ready"));
             yield return Until(() => Find("Not ready after all") != null, "being ready");
             lock (_site.Asked) Assert.That(_site.Asked.Any(a => a.What == "sim.setReady"));
+        }
+
+        /// <summary>A simcast somebody has started is joined from the home page: it goes as fast as they say, and ends when theirs does.</summary>
+        [UnityTest]
+        public IEnumerator AFriendsSimcastIsWatchedHere()
+        {
+            var league = HockeyGM.Season.LeagueMaker.Create(new HockeyGM.Season.NewLeague { Seed = 5, Name = "Thursday", Start = "season" });
+            league.Teams["ATL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "another" };
+            league.Teams["HAL"].Controller = new HockeyGM.Season.TeamController { Kind = "human", UserId = "me" };
+            var game = league.Schedule.First(g => g.Day == league.Day);
+            var scorer = league.Teams[game.Home].Roster.First(id => league.Players[id].Pos == "C");
+            _site.Data("play.mine", "{\"leagues\":[]}");
+            _site.Data("leagues.mine", "[]");
+            _site.Data("leagues.join", "{\"id\":\"F3\"}");
+            _site.Answers["/api/leagues/F3/mirror"] = (200, $"{{\"pieces\":[\"a\"],\"text\":{{\"a\":{Newtonsoft.Json.JsonConvert.SerializeObject(HockeyGM.Season.LeagueFile.ToJson(league))}}},\"about\":{{\"version\":1,\"now\":1000,\"name\":\"Thursday\",\"inviteCode\":\"ABC\",\"commissioner\":false,\"canAdvance\":false,\"ready\":false,"
+                + "\"early\":false,\"nextAdvanceAt\":null,\"unread\":0,\"members\":[{\"name\":\"Sam\",\"teamId\":\"ATL\",\"ready\":false,\"me\":false},{\"name\":\"Pat\",\"teamId\":\"HAL\",\"ready\":false,\"me\":true}],\"playing\":[],\"next\":null,\"job\":null,"
+                + $"\"simcast\":{{\"gameId\":{game.Id},\"host\":\"Sam\",\"live\":true,\"home\":{{\"city\":\"Halifax\"}},\"away\":{{\"city\":\"Ottawa\"}}}}}}}}");
+            string State(int from, double at, bool done, string play, string who) => $"{{\"sid\":\"s\",\"gameId\":{game.Id},\"host\":\"Sam\",\"viewers\":[\"Sam\",\"Pat\"],\"speed\":1,\"paused\":false,\"done\":{(done ? "true" : "false")},\"progress\":0.1,\"playoff\":false,\"canControl\":false,"
+                + $"\"from\":{from},\"plays\":[{play}],\"app\":{{\"at\":{at.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"pace\":8,\"who\":[{who}],\"dressed\":{(from == 0 ? $"{{\"home\":[\"{scorer}\"],\"away\":[]}}" : "null")},\"ended\":null}}}}";
+            string Play(int t, string kind, string side, int goals) => $"{{\"t\":{t},\"period\":1,\"clock\":{t},\"type\":\"{kind}\",\"side\":{side},\"text\":\"{kind}\",\"homeScore\":{goals},\"awayScore\":0,\"homeShots\":{goals},\"awayShots\":0}}";
+            const string nobody = "{\"by\":null,\"to\":null,\"helped\":[],\"minutes\":0,\"home\":[],\"away\":[],\"pulled\":null}";
+            _site.Data("simcast.state", State(0, 100, false, Play(0, "period-start", "null", 0), nobody));
+
+            Press(Find("Friends' leagues"));
+            _ui.Root.Q<TextField>("website").value = _site.Url;
+            _ui.Root.Q<TextField>("code").value = "abcd-2345";
+            Press(Find("Sign in"));
+            yield return Until(() => Find("Join with a code") != null, "signing in");
+            Press(Find("Join with a code"));
+            _ui.Root.Q<TextField>("invite").value = "ABC";
+            Press(Find("Join"));
+            yield return Until(() => Find("Sam is showing Ottawa at Halifax: watch it") != null, "the league");
+            Press(Find("Sam is showing Ottawa at Halifax: watch it"));
+            yield return Until(() => _ui.Screens.Season?.Page is HockeyGM.Game.Gm.WatchScreen { Has: true }, "the simcast");
+            var watch = (HockeyGM.Game.Gm.WatchScreen)_ui.Screens.Season.Page;
+            Assert.That(watch.At, Is.GreaterThanOrEqualTo(100));
+            Assert.That(Find("Pause"), Is.Null, "it's Sam's to pause");
+            Assert.That(Find("Leave"), Is.Not.Null);
+
+            _site.Data("simcast.state", State(1, 130, false, Play(120, "goal", "\"home\"", 1), nobody.Replace("\"by\":null", $"\"by\":\"{scorer}\"")));
+            yield return Until(() => watch.Shown != null, "the goal");
+            Assert.That(watch.Score, Is.EqualTo((0.0, 1.0)));
+            lock (_site.Asked) StringAssert.Contains("\"after\":1", _site.Asked.Last(a => a.What == "simcast.state").Body);
+
+            _site.Data("simcast.state", "null");
+            yield return Until(() => _ui.Screens.Season.Page is HockeyGM.Game.Gm.HomeScreen, "it to be over");
         }
 
         /// <summary>A friends' league is worn as its managers designed it, pictures and all, and the player's own team is designed from its page.</summary>
