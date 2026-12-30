@@ -772,8 +772,12 @@ namespace HockeyGM.Match.AI
             var behind = 0;
             foreach (var q in m.Players)
                 if (q != p && q.OnIce && !q.IsGoalie && !q.Changing && q.DownTicks == 0 && q.Side == p.Side && f.U(q.Position) < u + 1) behind++;
-            return behind == 0;
+            // A defenceman facing a man at speed plays it like that with his partner behind him too: go at him and he's round the both of them.
+            return behind == 0 || behind == 1 && p.Setup.Pos == "D" && f.U(carrier.Velocity) < -AtSpeed;
         }
+
+        /// <summary>A carrier coming this fast (m/s) isn't stepped up on.</summary>
+        private const double AtSpeed = 4.5;
 
         /// <summary>The last man gives ground until the carrier is this near our goal line; the room he keeps between them, standing and for each m/s the carrier has; and how far ahead he reads him (metres, seconds).</summary>
         private const double GiveGroundTo = 11, GapLeast = 2.5, GapSpeed = 0.45, GapRead = 0.5;
@@ -865,8 +869,8 @@ namespace HockeyGM.Match.AI
             var pressed = Decisions.Space(m, p.Side, p.Position) < 2.2;
             var settle = Decisions.InSlot(m, p) ? SlotSettleTicks : (SettleTicks - 5 * offIq) * (pressed ? 0.6 : 1);
             settle *= 1 - 0.7 * nervy;
-            if (m.Puck.CarryTicks < m.Level(p.Side).Ticks(settle) && calling < 0) return intent;
-            _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks((15 - 9 * offIq) * (pressed ? 0.6 : 1));
+            if (m.Puck.CarryTicks < m.Level(p.Side).Quick(settle) && calling < 0) return intent;
+            _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Quick((15 - 9 * offIq) * (pressed ? 0.6 : 1));
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
             var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt + 2 * nervy, _scratch, calling, m.Level(p.Side).Noise * (1 + 2.5 * nervy), owed?.Index ?? -1);
             Decided?.Invoke(p, _scratch, pick);

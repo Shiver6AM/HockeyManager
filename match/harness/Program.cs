@@ -270,6 +270,7 @@ switch (args[0])
         var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
         if (setups.Count == 0) return Usage();
         Attack.Traces = int.Parse(Opt(args, "--trace") ?? "0");
+        Attack.Stood = int.Parse(Opt(args, "--looks") ?? "0"); // where they all stood when somebody had one with time
         var rs = new Attack[n];
         System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, k => rs[k] = Attack.Play(setups[k % setups.Count], (uint)k, Opt(args, "--level")));
         Attack.Print(rs);

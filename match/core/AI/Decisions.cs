@@ -403,7 +403,7 @@ namespace HockeyGM.Match.AI
         /// Where a pass will leave from (his blade once the pass is wound up: he's moving) and where the
         /// receiver's blade will be when it gets there.
         /// </summary>
-        public static (Vec2 From, Vec2 To) Lead(PlayerState p, PlayerState q, ActionKind kind)
+        public static (Vec2 From, Vec2 To) Lead(PlayerState p, PlayerState q, ActionKind kind, double zip = 1)
         {
             var spec = ActionSpec.Of(kind);
             var windup = (spec.Windup + 1) * CoreInfo.Dt;
@@ -412,7 +412,7 @@ namespace HockeyGM.Match.AI
             for (var i = 0; i < 2; i++)
             {
                 var d = Vec2.Distance(from, to);
-                to = q.Blade + q.Velocity * (windup + d / Math.Max(5, spec.PassSpeed(p.Ratings, PassPower(d)) - 1));
+                to = q.Blade + q.Velocity * (windup + d / Math.Max(5, spec.PassSpeed(p.Ratings, PassPower(d, zip)) - 1));
             }
             return (from, RinkGeometry.ClampInside(to, 0.5));
         }
@@ -435,7 +435,7 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>How hard to pass (0..1 of the pass's range) for the distance: crisp, harder for longer ones.</summary>
-        public static double PassPower(double distance) => Math.Min(1, 0.4 + 0.6 * distance / 25);
+        public static double PassPower(double distance, double zip = 1) => Math.Min(1, (0.4 + 0.6 * distance / 25) * zip);
 
         /// <summary>
         /// Will a pass along this line get by the other team? 1 is clear. Reads it in time: how far each
@@ -643,6 +643,7 @@ namespace HockeyGM.Match.AI
             scratch.Clear();
             var f = brain.Frame(m);
             var u = f.U(p.Position);
+            var zip = m.Level(p.Side).Zip;
             var r = p.Ratings;
             var offIq = ActionSpec.Scale(r?.OffIQ ?? 50);
             var passing = ActionSpec.Scale(r?.Passing ?? 50);
@@ -731,7 +732,7 @@ namespace HockeyGM.Match.AI
             {
                 if (!q.OnIce || q.IsGoalie || q.Side != p.Side || q == p || q.Changing) continue;
                 // Aim where his blade will be when the puck gets there.
-                var (from, lead) = Lead(p, q, ActionKind.ForehandPass);
+                var (from, lead) = Lead(p, q, ActionKind.ForehandPass, zip);
                 var d = Vec2.Distance(from, lead);
                 if (d < 3 || d > 45) continue;
                 if (offsideMate && f.U(lead) > zoneEdge) continue;
@@ -740,13 +741,13 @@ namespace HockeyGM.Match.AI
                 if (inClear && (f.U(lead) < u - 1 || Vec2.Distance(lead, net.GoalCentre) > ClearMate)) continue;
                 var stretch = d > 25;
                 if (stretch && passing < 0.35) continue;
-                var odds = LaneOdds(m, p.Side, from, lead, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(r, PassPower(d)));
+                var odds = LaneOdds(m, p.Side, from, lead, ActionSpec.Of(ActionKind.ForehandPass).PassSpeed(r, PassPower(d, zip)));
                 var passLoft = 0.0;
                 var kind = ActionKind.ForehandPass;
                 if (odds < 0.6 && d < 22)
                 {
                     // A saucer pass gets over sticks, at some cost in accuracy.
-                    var (from2, lead2) = Lead(p, q, ActionKind.SaucerPass);
+                    var (from2, lead2) = Lead(p, q, ActionKind.SaucerPass, 1);
                     var loft2 = SaucerLoft(p, Vec2.Distance(from2, lead2), out var speed, out var lift);
                     var saucer = (SaucerOdds + 0.15 * passing) * LaneOdds(m, p.Side, from2, lead2, speed, lift, 0.22);
                     if (saucer > odds)
@@ -792,11 +793,11 @@ namespace HockeyGM.Match.AI
                 {
                     // Time to draw it back, and a stick beside the net: they'll all look at him.
                     kind = ActionKind.SlapPass;
-                    (from, lead) = Lead(p, q, kind);
+                    (from, lead) = Lead(p, q, kind, zip);
                     d = Vec2.Distance(from, lead);
                     value += 0.02;
                 }
-                var power = PassPower(d);
+                var power = PassPower(d, kind == ActionKind.SaucerPass ? 1 : zip);
                 scratch.Add(new PuckOption { Action = kind, Aim = (lead - from).Normalized() * power, Loft = passLoft, To = q.Index, Value = value, Success = success, Label = stretch ? "stretch pass" : kind == ActionKind.SaucerPass ? "saucer pass" : "pass" });
             }
 

@@ -25,12 +25,16 @@ namespace HockeyGM.Match.Sim
     {
         public string Name { get; private set; } = "pro";
         /// <summary>Times the time before a stick goes after a pass, and before a defender answers a shot being wound up.</summary>
-        public double Reaction { get; private set; } = 1;
+        public double Reaction { get; private set; } = 0.7;
         /// <summary>
-        /// Times the ticks between decisions: the team's and the carrier's. Not a defender's checks: trying
+        /// Times the ticks between the team's decisions: who goes where. Not a defender's checks: trying
         /// one more often only takes him out of the play, which made the top level easier.
         /// </summary>
-        public double Rethink { get; private set; } = 1;
+        public double Rethink { get; private set; } = 0.8;
+        /// <summary>Times how long a man has the puck before he looks up and does something with it, and how long between one look and the next: how soon he sees an open man or an open shot.</summary>
+        public double Snap { get; private set; } = 0.7;
+        /// <summary>Times how hard he passes it for the distance (never harder than he can): how a good team snaps it around.</summary>
+        public double Zip { get; private set; } = 1.1;
         /// <summary>Times the randomness in the carrier's pick among his best options.</summary>
         public double Noise { get; private set; } = 1;
         /// <summary>A second man goes to a carrier who has held the puck this long (seconds).</summary>
@@ -47,12 +51,12 @@ namespace HockeyGM.Match.Sim
         /// Who cuts and stops as sharply as a person's skater does (<see cref="IntentButtons.Direct"/>): it's
         /// his steering they get, no better. The rest leave him the edge.
         /// </summary>
-        public SharpMen Sharp { get; private set; }
+        public SharpMen Sharp { get; private set; } = SharpMen.OnThePuck;
 
-        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
+        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Sharp = SharpMen.Nobody, Snap = 1.8, Zip = 1, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
         public static readonly Difficulty Pro = new Difficulty();
-        public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.65, Rethink = 0.85, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2, DrawTiming = 0.8, DrawHabit = 0.42, Sharp = SharpMen.OnThePuck };
-        public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.25, Rethink = 0.75, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5, DrawTiming = 0.62, DrawHabit = 0.36, Sharp = SharpMen.Defending };
+        public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.45, Rethink = 0.7, Snap = 0.45, Zip = 1.2, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2, DrawTiming = 0.8, DrawHabit = 0.42, Sharp = SharpMen.Defending };
+        public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.2, Rethink = 0.55, Snap = 0.2, Zip = 1.35, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5, DrawTiming = 0.62, DrawHabit = 0.36, Sharp = SharpMen.Defending };
         public static readonly Difficulty[] All = { Rookie, Pro, AllStar, Superstar };
 
         public static Difficulty Named(string name)
@@ -83,6 +87,7 @@ namespace HockeyGM.Match.Sim
             if (skaters == 1 && goalie == 1) return this;
             var d = (Difficulty)MemberwiseClone();
             (d.Reaction, d.Noise, d.DoubleAfter, d.DrawTiming) = (Reaction / skaters, Noise / skaters, DoubleAfter / skaters, DrawTiming / skaters);
+            d.Snap = Snap / skaters;
             d.Rethink = Rethink * (0.5 + 0.5 / skaters); // (thinking all the time makes a team dither)
             (d.GoalieRead, d.GoalieLag) = (GoalieRead * goalie, GoalieLag / goalie);
             return d;
@@ -96,6 +101,9 @@ namespace HockeyGM.Match.Sim
             foreach (var p in setup.People) if (p.Side == name) return true;
             return false;
         }
+
+        /// <summary>A number of ticks with the puck on his stick, at how quick this level is with it, at least one.</summary>
+        public int Quick(double ticks) => Math.Max(1, (int)Math.Round(ticks * Snap));
 
         /// <summary>A number of ticks at this level's rethink rate, at least one.</summary>
         public int Ticks(double ticks) => Math.Max(1, (int)Math.Round(ticks * Rethink));

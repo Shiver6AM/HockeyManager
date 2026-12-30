@@ -240,7 +240,7 @@ namespace HockeyGM.Match.AI
         /// <summary>Who has stepped into the way of a carrier with a lane to our net, or -1.</summary>
         public int LaneMan { get; private set; } = -1;
         /// <summary>He goes from this near (metres), and stands this far in front of the carrier, or this share of the way to the net from him if that's less.</summary>
-        public const double LaneReach = 12, LaneGap = 2.4, LaneShare = 0.4;
+        public const double LaneReach = 12, LaneGap = 3.2, LaneShare = 0.45;
 
         /// <summary>
         /// Their man has a way to our net: somebody who isn't already on him steps into it, the one who'd be there first. Leaving a man in
@@ -254,8 +254,6 @@ namespace HockeyGM.Match.AI
             var c = m.Players[m.Puck.Carrier];
             var f = Frame(m);
             if (c.Side == Side || c.IsGoalie || f.U(c.Position) > 2 || before < 0 && Decisions.LaneIn(m, c, c.Position).Open < 0.2) return;
-            // In close he's the danger, whoever else is in front.
-            var close = Vec2.Distance(c.Position, f.OwnNet) < 11;
             var spot = LaneSpot(m);
             var least = LaneReach;
             foreach (var p in m.Players)
@@ -264,7 +262,7 @@ namespace HockeyGM.Match.AI
                 if (f.U(p.Position) > f.U(c.Position) + 1) continue; // he's behind the play
                 var man = _mark[p.Index];
                 var d = Vec2.Distance(p.Position + p.Velocity * 0.3, spot) - (before == p.Index ? 2.5 : 0)
-                    + (man >= 0 && Vec2.Distance(m.Players[man].Position, f.OwnNet) < 6 && !close ? 5 : man >= 0 ? 1.5 : 0);
+                    + (man >= 0 && Vec2.Distance(m.Players[man].Position, f.OwnNet) < 8 ? 8 : man >= 0 ? 1.5 : 0);
                 if (d >= least) continue;
                 (least, LaneMan) = (d, p.Index);
             }
@@ -784,7 +782,7 @@ namespace HockeyGM.Match.AI
         private static Vec2 Between(Vec2 a, Vec2 b, double t) => a + (b - a) * t;
 
         /// <summary>How much of the way to the net the far man goes while the puck is worked around in their zone, by the team's system.</summary>
-        private double NetShare => Tactics?.Offense switch { "crash" => 0.9, "rush" => 0.7, "perimeter" => 0.45, _ => 0.65 };
+        private double NetShare => Tactics?.Offense switch { "crash" => 0.8, "rush" => 0.55, "perimeter" => 0.3, _ => 0.5 };
 
         /// <summary>
         /// The forwards without it, once it's in their zone. One is always near the net, for the pass, in the goalie's eyes and for the

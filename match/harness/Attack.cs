@@ -48,7 +48,7 @@ sealed class Attack
 
     private sealed class Chance { public int Who, Since; public double From, Slowest = 99; public bool Shot; public string Last = ""; public List<string> Log = new List<string>(); }
 
-    public static int Traces;
+    public static int Traces, Stood;
     private static readonly List<string> Told = new List<string>();
 
     public static MatchSetup Watched(string json, uint k, string? level)
@@ -78,6 +78,7 @@ sealed class Attack
         int last = -1, lastSide = -1, seen = 0, done = -1;
         var had = 0;
         var got = new string[m.Players.Count]; // how each man came by the puck
+        var lastTurn = -999;
         var lastShot = new[] { -999, -999 };
         var tried = new int[m.Players.Count];
         (Side Side, int Tick)? rush = null;
@@ -136,6 +137,7 @@ sealed class Attack
             ai.Produce(m, input);
             m.Step(input);
             h.Add("ticks");
+            var even0 = m.SkatersFor(Side.Home) == 5 && m.SkatersFor(Side.Away) == 5;
             foreach (var q in m.Players)
                 if (q.Attempts > tried[q.Index])
                 {
@@ -154,6 +156,12 @@ sealed class Attack
                     var home = m.Players.Count(x => x.OnIce && !x.IsGoalie && x.Side != q.Side && Vec2.Distance(x.Position, fs.TheirNet) < dist);
                     h.Add($"shot got it by {got[q.Index]}");
                     h.Add($"shot men goal side {Math.Min(home, 4)}");
+                    var them = q.Side == Side.Home ? Side.Away : Side.Home;
+                    if (even0 && dist < 10 && way > 0.85 && m.Hurried(q) < 0.4)
+                    {
+                        h.Add("loose looks " + ai.Brain(them).Situation + (home == 0 ? " nobody home" : ""));
+                        lock (Told) if (Stood > 0 && (k * 7 + m.Tick) % 5 == 0) { Stood--; Told.Add($"  LOOK game {k} #{m.Tick} {q.Setup.Pos} at {fs.U(q.Position):0},{q.Position.Y:0} v {fs.U(q.Velocity):0},{q.Velocity.Y:0} ({got[q.Index]}) {ai.Brain(them).Situation}{(m.Tick - lastTurn < 240 ? $", won {(m.Tick - lastTurn) / 60.0:0.0}s ago" : "")}: " + string.Join("; ", m.Players.Where(x => x.OnIce && x.Side == them).Select(x => x.IsGoalie ? $"G {fs.U(x.Position):0.0},{x.Position.Y:0.0}" : $"{ai.RoleOf(x.Index, them)}{(ai.Brain(them).LaneMan == x.Index ? "*" : "")}{(ai.Brain(them).MarkOf(x.Index) >= 0 ? "(" + (ai.Brain(them).MarkOf(x.Index) == q.Index ? "HIM" : "man") + ")" : "")}{(x.DownTicks > 0 ? " down" : "")}{(x.Changing ? " off" : "")} {fs.U(x.Position):0},{x.Position.Y:0} v {fs.U(x.Velocity):0},{x.Velocity.Y:0}"))); }
+                    }
                     if (m.Shot.OnNet) h.Add("shot on net " + (dist < 6 ? "0-6" : dist < 10 ? "6-10" : "10+"));
                 }
             var even = m.Phase == MatchPhase.Play && m.SkatersFor(Side.Home) == 5 && m.SkatersFor(Side.Away) == 5;
@@ -192,6 +200,7 @@ sealed class Attack
                 if (lastSide >= 0 && lastSide != (int)carrier.Side)
                 {
                     h.Add("changed hands");
+                    lastTurn = m.Tick;
                     if (had > 30) h.Add("given up");
                     // A rush the other way: how many of theirs are ahead of the puck, against ours on the way up, two seconds on.
                     rush = (carrier.Side, m.Tick);
