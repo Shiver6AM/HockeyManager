@@ -115,7 +115,7 @@ namespace HockeyGM.Match.Tests
                 if (off) worse++;
                 if (him) hurt++;
             }
-            Assert.True(landed > 0.8 * Tries, $"landed {landed} of {Tries}");
+            Assert.True(landed > 0.75 * Tries, $"landed {landed} of {Tries}");
             Assert.True(hurt > 0.7 * Tries, $"did something {hurt} of {Tries}");
             Assert.True(worse < 0.08 * Tries, $"left the hitter off balance {worse} of {Tries}");
         }

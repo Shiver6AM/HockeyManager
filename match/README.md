@@ -363,7 +363,7 @@ Stage 11 settled those.
 - **Difficulty** (`Sim/Difficulty`): rookie, pro, allstar and superstar, from the setup's `difficulty`.
   It changes how the team against a person thinks and never what its players can do: how soon sticks
   react to a pass and defenders to a shot, how often the team and the carrier rethink, how noisy the
-  carrier's choices are, how soon a second man goes to a carrier who holds the puck, and how far
+  carrier's choices are, how quick they are with the puck and how well they see the net (`Snap`, `Zip`, `Nose`, core 0.53.0), how soon a second man goes to a carrier who holds the puck, and how far
   ahead of a pass the goalie plays. A person's teammates always play at pro, and so do both teams in a
   game with no `controlledSide`, so the calibration doesn't depend on the level.
 - **Teammates:** with a person on the puck they rethink twice as often and go further from their spots
@@ -1418,6 +1418,45 @@ that had lost the puck kept skating the wrong way.
 Songs (mp3, ogg or wav) in the `Music` folder beside the saves (`AppData\LocalLow\DefaultCompany\Hockey Manager\Music`, made when the game starts) play in the menus, shuffled, one after another and
 round again (`Jukebox.cs`). The folder is read again each time round, so songs can be added while the game runs. They fade out for a match and carry on after it, and their loudness is the
 music setting. With none there the menus sound as before.
+
+### Killer instinct (core 0.53.0)
+
+From the owner watching the computer play itself: "any time they have a lane to the net or an opportunity for a shot they just stop and make a stupid pass". What was wrong,
+from `match-harness attack` (what a man with a lane or a good shot does with it, which choice beat the shot, and why passes go back; `--trace N` follows some through, `--looks N` says
+where everybody stood, `--level L` plays both sides at a level):
+
+- **Not one scale.** His own shot paid for bodies in the way, for a man on him and for being taken now. A teammate's shot, his own a second later, and just standing there shielding
+  the puck paid for none of it. So everything beat the shot: with a good one he shielded it on 55% of his looks and shot on 7%.
+- **He wasn't skating at the net.** A lane needed nobody within five metres of it, so there never was one, and he went round the circle instead.
+- **He was made to pass.** Covered for half a second, keeping it was struck off his list. More than half of the passes back in their zone were that.
+
+What he does now, in this order because it falls out of one measure (`Decisions.ShotFrom`, `LaneIn`, `AttackFrom`: the shot that comes of it, whoever takes it, less for each second until then):
+
+- **The shot, the lane, a better chance, and only then back.** Going back costs a share of what he could make of it himself (`TurnsAway`). Covered, holding on gets dearer but stays a choice.
+- **A lane** (`WayTo`) is a way nobody can be in by the time he's there. `TeamBrain.Anchor` skates him down the same one. With none he takes the stride that opens one (`BetterIce`).
+- **The others** (`AtTheNet`): the far man near the net, and the second forward in behind him when somebody goes in or it's shot. The defencemen stay.
+- **Defending it**: somebody steps into the lane (`StepIntoTheLane`), and defencemen give ground in pairs to a man at speed.
+- **Quicker, by the level** (`Difficulty`): `Snap` (how soon he sees an open man or an open shot), `Zip` (how hard he passes), sooner reactions, and from pro up sharper feet for the man at the
+  puck. `Nose` keeps the rookie level down: it misses its lanes and doesn't close yours.
+- **On the wall with a man on him** he moves it before he's pinned (`WallCost`), and checkers throw half as many body checks (`HitLooks`): with carriers taking it at them there were twice as many hits.
+
+The same 48 games (60 minutes, pro, both teams together), before and after:
+
+| | before | after |
+|---|---|---|
+| goals | 5.7 | 9.1 |
+| shots on goal | 56 | 92 |
+| attempts (about a third are blocked now) | 132 | 323 |
+| with a good shot: took it / passed it back | 38% / 27% | 75% / 4% |
+| with a lane and no shot: went for it / passed it back | 38% / 34% | 46% / 19% |
+| ...and lost it | 9% | 17% |
+| with a chance, heading at the net | 53% | 78% |
+| passes back | 479 | 232 |
+| the puck changed hands | 470 | 575 |
+| rushes against with nobody back | 13.7 | 13.0 |
+| icings | 11.8 | 13.1 |
+
+The price is a busier game: about 88 whistles (61 before), 10 penalties (8) and 64 hits (50). Every level from pro up is harder to play against than it was.
 
 ### Games together add up (0.51.0)
 

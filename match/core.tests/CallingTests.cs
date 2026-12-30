@@ -235,7 +235,7 @@ namespace HockeyGM.Match.Tests
                 Assert.True(me.Feats.SeenTwice != 0 && s.From.Side != me.Side && s.To.Side == s.From.Side);
                 shown++;
                 seen = (s.From.Index, s.To.Index);
-            }, 300, ("seen-this-before", 1));
+            }, 900, ("seen-this-before", 1)); // (he's right a bit more than half the time over 1,500)
             Assert.True(shown >= 5 && right >= 0.3 * shown, $"{right} of {shown}");
         }
 

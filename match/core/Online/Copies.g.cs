@@ -114,11 +114,16 @@ namespace HockeyGM.Match.AI
             _zone = o._zone;
             Receiver = o.Receiver;
             AfterIt = o.AfterIt;
+            LaneMan = o.LaneMan;
             _presser = o._presser;
+            _step = o._step;
+            _stepTick = o._stepTick;
+            _stepFor = o._stepFor;
             _walk = o._walk;
             _walkTick = o._walkTick;
             _walkFor = o._walkFor;
             Copy.Array(o._mark, _mark);
+            _shotAt = o._shotAt;
         }
     }
 }

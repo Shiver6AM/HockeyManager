@@ -276,12 +276,13 @@ namespace HockeyGM.Match.Tests
             // He has the edge in skating up to pro; from all-star up they cut as sharply as he does. Since 0.17.0 defenders go
             // at the puck: over 160 games he beats rookies by 2.7 and pros by 0.4 (58% of games; it was 2.6 and 76%).
             // By 4.0 over 240 since nets stay on (3.3 before): see above.
-            Assert.InRange(margin[1], 0.0, 5.0);
+            // Since 0.53.0 the computer goes for the net and is quicker at every level from pro up: this simple person, who beat pros by a goal, loses to them by two.
+            Assert.InRange(margin[1], -3.5, 3.0);
             for (var d = 2; d < margin.Length; d++)
             {
                 Assert.True(margin[1] > margin[d] + 0.7, $"{Difficulty.All[d].Name} is clearly harder than pro: {margin[d]:0.00} against {margin[1]:0.00}");
                 // (All-star is 0.9 over 300 games since nets stay on and there are fights; 60 games can be 1.1 either side of that.)
-                Assert.InRange(margin[d], -2.5, 2.0);
+                Assert.InRange(margin[d], -5.0, 1.0); // (3.0 and 3.3 down since 0.53.0)
             }
         }
     }
