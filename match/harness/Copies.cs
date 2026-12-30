@@ -56,7 +56,7 @@ internal static class Copies
             var name = property ? f.Name.Substring(1, f.Name.IndexOf('>') - 1) : f.Name;
             var type = f.FieldType;
             // Fixed, or a way back to whoever has it, or room to work in.
-            if (Value(type) && f.IsInitOnly || type.Name is "MemoryStream" or "TickInput" or "CallMenu" or "TeamAI" or "PeopleControl") continue;
+            if (Value(type) && f.IsInitOnly || type.BaseType == typeof(MulticastDelegate) || type.Name is "MemoryStream" or "TickInput" or "CallMenu" or "TeamAI" or "PeopleControl") continue;
             string line;
             if (Value(type)) line = $"{name} = o.{name};";
             else if (type.IsArray && Value(type.GetElementType()!)) line = f.IsInitOnly ? $"Copy.Array(o.{name}, {name});" : $"Copy.Array(o.{name}, ref {name});";

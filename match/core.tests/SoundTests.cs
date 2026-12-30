@@ -86,7 +86,7 @@ namespace HockeyGM.Match.Tests
             _out.WriteLine(string.Join(", ", count.Where(c => c.Value > 0).Select(c => $"{c.Key} {c.Value}")) + $"; at most {busiest} at once");
             Assert.Equal(homeGoals, count[Sfx.Horn]);
             Assert.InRange(whistles, 20, stoppages);
-            Assert.InRange(count[Sfx.Pad] + count[Sfx.Glove], 30, 90);
+            Assert.InRange(count[Sfx.Pad] + count[Sfx.Glove], 30, 130); // (more shots since 0.53.0)
             Assert.InRange(count[Sfx.Boards] + count[Sfx.Glass], 100, 2500);
             Assert.True(count[Sfx.Pass] > 200 && count[Sfx.Receive] > 150, "passes and catches");
             Assert.True(count[Sfx.WristShot] + count[Sfx.SlapShot] > 60, "shots");

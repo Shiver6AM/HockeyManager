@@ -134,7 +134,7 @@ namespace HockeyGM.Match.Tests
         public void TheLineHeCallsIsTheLineThatGoes()
         {
             var (firsts, evens, late) = (0, 0, 0);
-            for (var k0 = 0; k0 < 8; k0++)
+            for (var k0 = 0; k0 < 16; k0++)
             {
                 var (m, ai, me) = Whistled((uint)k0, "never-off-duty");
                 var line = (m.Home.ForwardUnit + 2) % m.Home.ForwardLines.Length;
@@ -165,7 +165,7 @@ namespace HockeyGM.Match.Tests
                 }
                 (firsts, evens) = (firsts + first, evens + even);
             }
-            Assert.True(late <= 2, $"{late} of 8 had to wait");
+            Assert.True(late <= 6, $"{late} of 16 had to wait"); // (a quarter of them over 32, before 0.53.0 and since)
             Assert.True(firsts > 0.4 * evens, $"{firsts} of {evens}");
         }
 
@@ -173,7 +173,11 @@ namespace HockeyGM.Match.Tests
         public void HeSeesThePassAndTheyMakeItHalfASecondLater()
         {
             var id = "";
-            var m = Ready(s => (OnIce(s, Side.Home, "C").Skills, id) = (Skills("the-thief"), OnIce(s, Side.Home, "C").Id));
+            var m = Ready(s =>
+            {
+                (OnIce(s, Side.Home, "C").Skills, id) = (Skills("the-thief"), OnIce(s, Side.Home, "C").Id);
+                s.Rules.Sliders.InjuryRate = 0; // (hurt, he sees nothing more)
+            });
             var me = m.Players[m.IndexOf(id)];
             var ai = new TeamAI(m);
             var them = m.Players.Where(p => p.OnIce && !p.IsGoalie && p.Side == Side.Away).ToList();
