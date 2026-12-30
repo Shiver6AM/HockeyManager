@@ -95,24 +95,26 @@ namespace HockeyGM.Match.Tests
             }
             // A team a game. The NHL: 3.05 goals, 28.8 shots, 57 attempts, 14 blocks, 22 hits, 7.5 PIM, 3 power plays.
             const double T = 2 * N;
-            Hold("goals", Sum(g => g.Goals) / T, 2.1, 3.8); // these three setups run low: good goalies
-            Hold("shots", Sum(g => g.Shots) / T, 25, 34);
-            Hold("shot attempts", Sum(g => g.Attempts) / T, 49, 68);
-            Hold("blocked shots", Sum(g => g.Blocks) / T, 9, 17);
-            Hold("hits", Sum(g => g.Hits) / T, 16, 28);
-            Hold("penalty minutes", Sum(g => g.Pim) / T, 4.5, 11);
-            Hold("power plays", Sum(g => g.PowerPlays) / T, 2, 4.2);
+            // Since 0.53.0 they go for the net, because the owner wanted more goals and shots than that to watch: these hold what the game is
+            // now (4.0 goals, 45 shots, 159 attempts, 53 blocks, 32 hits), not the NHL's figures.
+            Hold("goals", Sum(g => g.Goals) / T, 3.0, 5.0); // these three setups run low: good goalies
+            Hold("shots", Sum(g => g.Shots) / T, 36, 54);
+            Hold("shot attempts", Sum(g => g.Attempts) / T, 110, 185);
+            Hold("blocked shots", Sum(g => g.Blocks) / T, 30, 62);
+            Hold("hits", Sum(g => g.Hits) / T, 16, 38);
+            Hold("penalty minutes", Sum(g => g.Pim) / T, 4.5, 12.5);
+            Hold("power plays", Sum(g => g.PowerPlays) / T, 2, 5.6);
             Hold("power-play success", Sum(g => g.PpGoals) / Sum(g => g.PowerPlays), 0.12, 0.30);
             Hold("assists a goal", Sum(g => g.Assists) / Sum(g => g.Goals), 1.35, 1.85);
             // A game. The NHL: 9 icings, 6 or 7 offsides, about 60 faceoffs.
             Hold("icings a game", Sum(g => g.Icings) / N, 4, 15);
             Hold("offsides a game", Sum(g => g.Offsides) / N, 3, 13);
-            Hold("stoppages a game", Sum(g => g.Stoppages) / N, 48, 82);
+            Hold("stoppages a game", Sum(g => g.Stoppages) / N, 48, 100);
             Hold("longest play, seconds", Sum(g => g.LongestPlay) / N, 90, 400);
             // Men who turn back and forth: about 0.82 a minute each, with sticks and legs colliding or not.
             Hold("dithers a minute", Sum(g => g.Dithers) / N, 0, 0.95);
             // The owner's playtest: men in the slot shoot, they don't skate in and pass it off.
-            Hold("slot looks a game", Sum(g => g.Looks) / N, 60, 150);
+            Hold("slot looks a game", Sum(g => g.Looks) / N, 60, 280);
             Hold("slot shots for each slot pass", Sum(g => g.SlotShots) / Sum(g => g.SlotPasses), 4, 100);
             Assert.True(bad.Count == 0, string.Join("; ", bad));
         }

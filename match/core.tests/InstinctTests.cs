@@ -193,7 +193,7 @@ namespace HockeyGM.Match.Tests
                 Assert.True(harder.Snap < easier.Snap && harder.Reaction < easier.Reaction && harder.Rethink < easier.Rethink && harder.Zip > easier.Zip, harder.Name);
             }
             Assert.True(Difficulty.Rookie.Nose < 0.5 && Difficulty.Pro.Nose == 1, "a rookie doesn't smell blood");
-            // A man alone in the slot who has just been given it: how long until it's on its way.
+            // A man who has just been given it: how long until he has made up his mind.
             double Wait(string level)
             {
                 var sum = 0.0;
@@ -201,7 +201,9 @@ namespace HockeyGM.Match.Tests
                 {
                     var (m, ai, ours, _) = Start(k, new[] { (V(GL - 7, 1), V(1, 0)), (V(10, 6), V(0, 0)), (V(10, -6), V(0, 0)), (V(10, 9), V(0, 0)), (V(10, -9), V(0, 0)) }, Wide, level);
                     var ticks = 0;
-                    Run(m, ai, 4, () => { ticks++; return m.Home.ShotAttempts > 0 || m.Puck.Carrier >= 0 && m.Puck.Carrier != ours[0].Index; });
+                    var decided = false;
+                    ai.Decided = (p, _, _) => decided |= p.Index == ours[0].Index;
+                    Run(m, ai, 4, () => { ticks++; return decided; });
                     sum += ticks / (double)CoreInfo.TickRate;
                 }
                 return sum / Tries;

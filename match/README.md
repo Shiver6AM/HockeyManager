@@ -1431,7 +1431,26 @@ What he does now, in this order because it falls out of one measure (`Decisions.
 - **The others** (`AtTheNet`): the far man near the net, and the second forward in behind him when somebody goes in or it's shot. The defencemen stay.
 - **Defending it**: somebody steps into the lane (`StepIntoTheLane`), and defencemen give ground in pairs to a man at speed.
 - **Quicker, by the level** (`Difficulty`): `Snap` (how soon he sees an open man or an open shot), `Zip` (how hard he passes), sooner reactions, and from pro up sharper feet for the man at the
-  puck. `Nose` keeps the rookie level as it was: it misses its lanes and doesn't close yours.
+  puck. `Nose` keeps the rookie level down: it misses its lanes and doesn't close yours.
+- **On the wall with a man on him** he moves it before he's pinned (`WallCost`), and checkers throw half as many body checks (`HitLooks`): with carriers taking it at them there were twice as many hits.
+
+The same 48 games (60 minutes, pro, both teams together), before and after:
+
+| | before | after |
+|---|---|---|
+| goals | 5.7 | 9.1 |
+| shots on goal | 56 | 92 |
+| attempts (about a third are blocked now) | 132 | 323 |
+| with a good shot: took it / passed it back | 38% / 27% | 75% / 4% |
+| with a lane and no shot: went for it / passed it back | 38% / 34% | 46% / 19% |
+| ...and lost it | 9% | 17% |
+| with a chance, heading at the net | 53% | 78% |
+| passes back | 479 | 232 |
+| the puck changed hands | 470 | 575 |
+| rushes against with nobody back | 13.7 | 13.0 |
+| icings | 11.8 | 13.1 |
+
+The price is a busier game: about 88 whistles (61 before), 10 penalties (8) and 64 hits (50). Every level from pro up is harder to play against than it was.
 
 ### Games together add up (0.51.0)
 

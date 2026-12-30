@@ -192,7 +192,7 @@ namespace HockeyGM.Match.Tests
                     ai.Produce(m, input);
                     m.Step(input);
                     var c = m.Phase == MatchPhase.Play && m.Puck.Carrier >= 0 ? m.Players[m.Puck.Carrier] : null;
-                    run = c != null && !c.IsGoalie && c.Velocity.Length < 1.2 && c.Action == ActionKind.None ? run + 1 : 0;
+                    run = c != null && !c.IsGoalie && c.Velocity.Length < 1.2 && c.Action == ActionKind.None && c.PinnedBy < 0 ? run + 1 : 0;
                     if (run == CoreInfo.TickRate) got[k].Stood++;
                     if (!m.Shot.Active || m.Shot.Tick == shot || m.InShootout) continue;
                     shot = m.Shot.Tick;
@@ -202,7 +202,7 @@ namespace HockeyGM.Match.Tests
             });
             var far = got.Sum(g => g.Far) / (double)got.Sum(g => g.Shots);
             _out.WriteLine($"stood still for a second {got.Average(g => g.Stood):0.0} times a game (it was 17); {far:P0} of shots from over 12 m");
-            Assert.True(got.Average(g => g.Stood) < 3);
+            Assert.True(got.Average(g => g.Stood) < 3); // (held on the boards by a man isn't standing on it)
             Assert.InRange(far, 0.10, 0.40);
         }
     }
