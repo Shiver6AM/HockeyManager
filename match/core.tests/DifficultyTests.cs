@@ -82,9 +82,9 @@ namespace HockeyGM.Match.Tests
             Assert.Same(Difficulty.Superstar, Difficulty.For(s, Side.Away));
             s.ControlledSide = "away";
             Assert.Same(Difficulty.Superstar, Difficulty.For(s, Side.Home));
-            s.ControlledSide = null; // nobody playing: the calibrated game, whatever the setup says
-            Assert.Same(Difficulty.Pro, Difficulty.For(s, Side.Home));
-            Assert.Same(Difficulty.Pro, Difficulty.For(s, Side.Away));
+            s.ControlledSide = null; // nobody playing: both of them
+            Assert.Same(Difficulty.Superstar, Difficulty.For(s, Side.Home));
+            Assert.Same(Difficulty.Superstar, Difficulty.For(s, Side.Away));
             Assert.Throws<ArgumentException>(() => Difficulty.Named("legend"));
         }
 
@@ -135,7 +135,7 @@ namespace HockeyGM.Match.Tests
             // Normal is the level itself, and two people against each other, or a game with nobody in it, have none.
             Assert.Same(usual, Difficulty.For(Set(s => (s.Opponents, s.OpponentGoalie) = (1, 1)), Side.Away));
             hard.ControlledSide = null;
-            Assert.Same(Difficulty.Pro, Difficulty.For(hard, Side.Away));
+            Assert.Same(usual, Difficulty.For(hard, Side.Away));
             hard.People = new System.Collections.Generic.List<Person> { new Person { Side = "home" }, new Person { Side = "away" } };
             Assert.Same(usual, Difficulty.For(hard, Side.Away));
             Assert.Same(usual, Difficulty.For(hard, Side.Home));

@@ -19,7 +19,7 @@ namespace HockeyGM.Match.Sim
     /// Never abilities: skating, shots, passes and saves are the players' ratings at every level.
     ///
     /// Pro is the level the calibration is done at. It's what both teams play at in a game with no
-    /// person in it, and what a person's own teammates play at in every game.
+    /// person in it unless its setup says otherwise, and what a person's own teammates play at in every game.
     /// </summary>
     public sealed class Difficulty
     {
@@ -69,13 +69,13 @@ namespace HockeyGM.Match.Sim
 
         /// <summary>
         /// The level a side plays at: the setup's for the team against a person, pro for his own. With people on both
-        /// sides both play at the setup's, so neither gets better teammates.
+        /// sides, or nobody on either, both play at the setup's, so neither gets better teammates.
         /// </summary>
         public static Difficulty For(MatchSetup setup, Side side)
         {
             var other = side == Side.Home ? Side.Away : Side.Home;
             var (mine, his) = (HasPerson(setup, side), HasPerson(setup, other));
-            var level = his ? Named(setup.Difficulty) : Pro;
+            var level = his || !mine ? Named(setup.Difficulty) : Pro;
             // The sliders are between a person and the computer: with people on both sides, or nobody, there's nothing to tip.
             if (mine == his) return level;
             var s = setup.Rules.Sliders;

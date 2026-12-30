@@ -446,6 +446,7 @@ namespace HockeyGM.Game
             NextSetup = null;
             League = game;
             if (game.Solo) TuneUp(setup.Rules.Sliders);
+            if (game.Solo) setup.Difficulty = Prefs.WatchLevel; // (in a friends' league everybody's games are the same)
             You = yours ?? Side.Home;
             (Watching, WatchSpeed) = (true, 1);
             if (Application.isPlaying) _broadcast.View = (GameView)Mathf.Clamp(PlayerPrefs.GetInt("view.watch", (int)GameView.Broadcast), 0, ViewNames.Length - 1);

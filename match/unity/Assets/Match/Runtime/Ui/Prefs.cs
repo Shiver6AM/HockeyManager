@@ -34,6 +34,8 @@ namespace HockeyGM.Game
         public static bool Hints { get => Get("hints", 1, 1) == 1; set => Set("hints", value ? 1 : 0); }
         public static string Mine { get => PlayerPrefs.GetString("mine", "REG"); set => Text("mine", value); }
         public static string Theirs { get => PlayerPrefs.GetString("theirs", "MIL"); set => Text("theirs", value); }
+        /// <summary>The level both teams play at in a game you only watch.</summary>
+        public static string WatchLevel { get => PlayerPrefs.GetString("level.watch", "superstar"); set => Text("level.watch", value); }
         public static string Level { get => PlayerPrefs.GetString("level", "pro"); set => Text("level", value); }
         public static int Minutes { get => PlayerPrefs.GetInt("minutes", 5); set => Set("minutes", value); }
         /// <summary>Online: people on your team, yourself too, and on the other one; and the position you keep when everybody keeps one.</summary>
