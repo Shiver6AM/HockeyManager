@@ -469,8 +469,13 @@ namespace HockeyGM.Match.AI
                         target = f.At(RinkGeometry.GoalLineX - 3, p.Position.Y * 0.35);
                         v = Steering.Seek(p, target, 1.0);
                     }
-                    else v = Steering.Arrive(p, target).ClampLength(top * 0.95);
-                    if (!clear) v = Escape(m, p, v, top);
+                    else if (Decisions.LaneIn(m, p, p.Position) is var lane && lane.Open >= Decisions.LaneOpen)
+                    {
+                        // There's a lane: he goes, and only a man in front of him turns him out of it.
+                        v = Steering.Seek(p, target, 1.0);
+                        if (Decisions.Challenged(m, p, f)) v = Escape(m, p, v, top);
+                    }
+                    else v = Escape(m, p, Steering.Arrive(p, target).ClampLength(top * 0.95), top);
                     if (m.KeptOutside(p) && v.Y * p.Position.Y < 0) v = new Vec2(v.X, 0); // there's a man between him and the middle
                     if (m.Berth(p) is var away && away != 0 && v.Y * away < 0.3 * v.Length) v = new Vec2(v.X, away * 0.5 * v.Length); // and one he'd rather not meet
                     v = WaitForThem(m, p, f, v);
@@ -534,7 +539,15 @@ namespace HockeyGM.Match.AI
                     var doubles = Doubles(m, p, role, carrier, brain);
                     target = doubles ? DoubleSpot(m, p, carrier!, f) : _eased[p.Index];
                     if (!doubles && brain.MarkOf(p.Index) is int man && man >= 0 && m.Players[man].OnIce) target = brain.MarkSpot(m, man);
+                    var blocks = !doubles && brain.LaneMan == p.Index && carrier != null && carrier.Side != p.Side;
+                    if (blocks) target = brain.LaneSpot(m);
                     v = Steering.Arrive(p, target);
+                    if (blocks)
+                    {
+                        // Coming at him he gives ground at the carrier's own speed, in front of him; from the circles in he stays between him and the net.
+                        if (f.U(carrier!.Position) > -RinkGeometry.GoalLineX + GiveGroundTo && f.U(carrier.Velocity) < -3) v = BackUp(p, carrier, f, out target);
+                        else v = (carrier.Velocity * 0.8 + (target - carrier.Velocity * 0.45 - p.Position) * 2.5).ClampLength(top);
+                    }
                     if (JustLostIt(m, p.Side))
                     {
                         // They've just taken it: he stops where he is and comes back, whatever spot up the ice his new job has.
@@ -591,6 +604,7 @@ namespace HockeyGM.Match.AI
             var hustle = Hustles(m, p, role, carrier, f, v, target);
             if (lost && f.U(p.Position) > f.U(m.Puck.Position.XY) - 1 && p.Energy > SpentEnergy) hustle = true; // it's gone by him, or will
             if (role == Role.Pressure && JustLostIt(m, p.Side)) hustle = true;
+            if (brain.LaneMan == p.Index && carrier != null && carrier.Side != p.Side && v.Length > top * Physics.Skating.Cruise) hustle = true;
             // Not hustling, a full push of the stick is only his ordinary pace.
             var effort = Math.Min(1, v.Length / (hustle ? top : top * Physics.Skating.Cruise));
             // At his spot he stands still, but still decides: a carrier at his spot passes or shoots, a defender on the carrier pokes.
@@ -703,7 +717,8 @@ namespace HockeyGM.Match.AI
                     && closing > 1.5 && f.U(carrier.Position) - f.U(p.Position) < 4 + closing * 1.6;
                 go = beaten && mine > 4 || caught || role == Role.Pressure && LastMan(m, p, carrier, f) && closing > 1 || role == Role.Pressure && mine > 6 && !spent;
             }
-            else go = !spent && mine > 9 && f.U(target) > f.U(p.Position) + 6 && f.U(carrier.Position) > -4; // up with a rush
+            else go = !spent && f.U(carrier.Position) > -4 && f.U(target) > f.U(p.Position) + 3 // up with a rush, and hard to the net once it's in
+                && mine > (f.U(carrier.Position) > Sim.Match.ZoneEdge && (role == Role.Far || role == Role.Support) ? 4 : 9);
             if (go) _hustleUntil[p.Index] = m.Tick + HustleTicks;
             return go;
         }

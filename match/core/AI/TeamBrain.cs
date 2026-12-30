@@ -93,6 +93,7 @@ namespace HockeyGM.Match.AI
         public void Think(Sim.Match m, IReadOnlyList<int> humans, LooseRead loose)
         {
             var carrier = m.Puck.Carrier;
+            if (m.Shot.Active && m.Shot.Shooter >= 0 && m.Players[m.Shot.Shooter].Side == Side) _shotAt = m.Tick;
             var key = 0;
             foreach (var p in m.Players) if (p.OnIce && p.Side == Side && !p.IsGoalie && !p.Changing) key = key * 31 + p.Index + 1;
             var due = m.Tick - _lastThink >= m.Level(Side).Ticks(humans.Contains(carrier) ? ThinkTicks / 2 : ThinkTicks) || carrier != _lastCarrier || key != _onIceKey
@@ -233,6 +234,49 @@ namespace HockeyGM.Match.AI
                 }
             }
             PickUpMen(m, humans);
+            StepIntoTheLane(m, humans);
+        }
+
+        /// <summary>Who has stepped into the way of a carrier with a lane to our net, or -1.</summary>
+        public int LaneMan { get; private set; } = -1;
+        /// <summary>He goes from this near (metres), and stands this far in front of the carrier, or this share of the way to the net from him if that's less.</summary>
+        public const double LaneReach = 12, LaneGap = 2.4, LaneShare = 0.4;
+
+        /// <summary>
+        /// Their man has a way to our net: somebody who isn't already on him steps into it, the one who'd be there first. Leaving a man in
+        /// front of the net for it is the last choice.
+        /// </summary>
+        private void StepIntoTheLane(Sim.Match m, IReadOnlyList<int> humans)
+        {
+            var before = LaneMan;
+            LaneMan = -1;
+            if (m.Puck.Carrier < 0 || Situation != Situation.DefensiveZone && Situation != Situation.NeutralDefence) return;
+            var c = m.Players[m.Puck.Carrier];
+            var f = Frame(m);
+            if (c.Side == Side || c.IsGoalie || f.U(c.Position) > 2 || before < 0 && Decisions.LaneIn(m, c, c.Position).Open < 0.2) return;
+            // In close he's the danger, whoever else is in front.
+            var close = Vec2.Distance(c.Position, f.OwnNet) < 11;
+            var spot = LaneSpot(m);
+            var least = LaneReach;
+            foreach (var p in m.Players)
+            {
+                if (!p.OnIce || p.IsGoalie || p.Side != Side || p.Changing || p.DownTicks > 0 || humans.Contains(p.Index) || Roles.Chases(_role[p.Index])) continue;
+                if (f.U(p.Position) > f.U(c.Position) + 1) continue; // he's behind the play
+                var man = _mark[p.Index];
+                var d = Vec2.Distance(p.Position + p.Velocity * 0.3, spot) - (before == p.Index ? 2.5 : 0)
+                    + (man >= 0 && Vec2.Distance(m.Players[man].Position, f.OwnNet) < 6 && !close ? 5 : man >= 0 ? 1.5 : 0);
+                if (d >= least) continue;
+                (least, LaneMan) = (d, p.Index);
+            }
+        }
+
+        /// <summary>Where the man in the lane stands: between the carrier, as he's going, and the net.</summary>
+        public Vec2 LaneSpot(Sim.Match m)
+        {
+            var c = m.Players[m.Puck.Carrier];
+            var at = c.Position + c.Velocity * 0.45;
+            var d = Frame(m).OwnNet - at;
+            return at + d.Normalized() * System.Math.Min(LaneGap, d.Length * LaneShare);
         }
 
         /// <summary>One of our defencemen has the puck, or a pass is on its way to him.</summary>
@@ -391,28 +435,45 @@ namespace HockeyGM.Match.AI
         }
 
         /// <summary>
-        /// Where a carrier takes it in the attacking zone: at the net if the middle is open; otherwise
-        /// round the wall and the circle on his side, always moving, until it opens or a pass does.
+        /// Where a carrier takes it in the attacking zone when there's no lane to the net (<see cref="Decisions.LaneIn"/>): wherever one opens, always
+        /// moving. (He used to go round and round the circle on his side.)
         /// </summary>
         private Vec2 WorkTheZone(Sim.Match m, PlayerState c, AttackFrame f)
         {
             const double gl = RinkGeometry.GoalLineX;
             var u = f.U(c.Position);
             var y = c.Position.Y;
-            var net = f.At(gl - 3.5, y * 0.25);
-            if (u < gl - 1 && WayIn(m, c, net)) return net;
             // A defenceman at the line walks it to the middle, where the lane to the net is, instead of taking it down low.
             if (c.Setup.Pos == "D" && u < gl - PointLine - 1 && Decisions.RoomAhead(m, c, (f.TheirNet - c.Position).Normalized()) >= StepIn)
                 return f.At(gl - PointLine, y * 0.6);
             if (c.Setup.Pos == "D" && u < gl - PointLine)
                 return f.At(RinkGeometry.BlueLineX + 3, System.Math.Abs(y) > 1 ? y - System.Math.Sign(y) * 7 : (c.Velocity.Y >= 0 ? 5 : -5));
-            double side = System.Math.Abs(y) > 1.5 ? System.Math.Sign(y) : System.Math.Abs(c.Velocity.Y) > 1 ? System.Math.Sign(c.Velocity.Y) : StrongSide;
-            if (u > gl - 1.5) return f.At(gl - 5, side * 10); // from below the goal line, up the wall
-            // Round and round: down the wall and up the circle, or the other way, as he's already going.
-            var down = f.U(c.Velocity) >= 0;
-            if (down && u > gl - 5.5) down = false;
-            if (!down && u < gl - 12) down = true;
-            return down ? f.At(gl - 4, side * 9.5) : f.At(gl - 14, side * 6.5);
+            if (u > gl - 1.5) return f.At(gl - 5, (System.Math.Abs(y) > 1.5 ? System.Math.Sign(y) : StrongSide) * 9); // from below the goal line, out in front of it
+            return BetterIce(m, c, f);
+        }
+
+        private Vec2 _step;
+        private int _stepTick = int.MinValue / 2, _stepFor = -1;
+
+        /// <summary>
+        /// No way to the net from here: the stride or two that opens one, or a shot, or is nearer to it. He keeps his feet moving and
+        /// doesn't go back out with it unless there's nothing else.
+        /// </summary>
+        private Vec2 BetterIce(Sim.Match m, PlayerState c, AttackFrame f)
+        {
+            if (_stepFor == c.Index && m.Tick - _stepTick < 15 && Vec2.Distance(_step, c.Position) > 1.5) return _step;
+            var (best, pick) = (double.MinValue, f.At(RinkGeometry.GoalLineX - 7, c.Position.Y * 0.5));
+            for (var k = 0; k < 16; k++)
+            {
+                var way = Vec2.FromAngle(k * System.Math.PI / 8);
+                var at = c.Position + way * 5;
+                if (RinkGeometry.BoardDistance(at) > -1.2 || f.U(at) < RinkGeometry.BlueLineX + 2 || f.U(at) > RinkGeometry.GoalLineX - 1.5) continue;
+                var room = System.Math.Min(4, Decisions.Space(m, Side, at)) / 4 * (0.4 + 0.6 * Decisions.WayTo(m, Side, c.Position, at));
+                var v = 22 * Decisions.AttackFrom(m, c, at) + 0.9 * room - 0.035 * Vec2.Distance(at, f.TheirNet) + 0.35 * Vec2.Dot(way, c.Velocity) / c.Skating.TopSpeed;
+                if (v > best) (best, pick) = (v, at);
+            }
+            (_step, _stepTick, _stepFor) = (pick, m.Tick, c.Index);
+            return pick;
         }
 
         /// <summary>A defenceman at the point with this much ice between him and the net (metres) steps into it.</summary>
@@ -522,24 +583,6 @@ namespace HockeyGM.Match.AI
             return f.At(System.Math.Max(-2, u), spot.Y);
         }
 
-        /// <summary>Is the way to a spot in front of the net open, with nobody to skate through?</summary>
-        private bool WayIn(Sim.Match m, PlayerState c, Vec2 to)
-        {
-            var d = to - c.Position;
-            var len2 = System.Math.Max(1e-6, d.LengthSquared);
-            foreach (var q in m.Players)
-            {
-                if (!q.OnIce || q.IsGoalie || q.Side == Side || q.DownTicks > 0) continue;
-                var at = q.Position + q.Velocity * 0.3 - c.Position;
-                var t = Vec2.Dot(at, d) / len2;
-                if (t < 0.05 || t > 1) continue;
-                if ((at - d * t).Length < WayInGap) return false;
-            }
-            return true;
-        }
-
-        // Marking, in our own end: men in front of our net each get a defender, goal side with a stick in
-        // the lane. Playing spots alone left the high slot open all night.
         /// <summary>An opponent this close to our net (metres), in front of it, is somebody's man.</summary>
         public const double MarkWithin = 14;
         /// <summary>A defender goes no farther than this to pick up a man; beyond it he holds his spot.</summary>
@@ -550,8 +593,6 @@ namespace HockeyGM.Match.AI
         public const double MarkShade = 1.6;
         /// <summary>A loose puck in our end is ours only when we're this much (seconds) quicker to it.</summary>
         public const double SafeLead = 0.6;
-        /// <summary>The carrier drives the net only with this much room (metres) either side of his way in.</summary>
-        public const double WayInGap = 5;
         private readonly int[] _mark;
 
         /// <summary>The opponent this defender has, or -1.</summary>
@@ -694,6 +735,9 @@ namespace HockeyGM.Match.AI
         {
             var f = Frame(m);
             if (r == Role.Retrieve) return loose.AtFor(Side);
+            // A lane to the net: he takes it, whatever the page says.
+            if (r == Role.Carrier && m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier] is var has && has.Side == Side && !has.IsGoalie
+                && Decisions.LaneIn(m, has, has.Position) is var lane && lane.Open >= Decisions.LaneOpen) return lane.To;
             if (r == Role.Carrier && Special != SpecialPlay.PowerPlay && Situation == Situation.OffensiveZone && m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side) return WorkTheZone(m, m.Players[m.Puck.Carrier], f);
             if (Special == SpecialPlay.PowerPlay && r == Role.Carrier)
             {
@@ -719,6 +763,7 @@ namespace HockeyGM.Match.AI
             }
             if (who != null && !Playbook.IsPowerPlay(r) && !Playbook.IsPenaltyKill(r)) spot = Playbook.ForPlayer(spot, r, Situation, f, who.Setup, StrongSide);
             if (who != null && GoesUp(r)) spot = UpIce(m, spot, f, who);
+            if (r == Role.Far || r == Role.Support || r == Role.Wide) spot = AtTheNet(m, r, spot, f, who);
             spot = KeepOff(spot, m.Puck.Position.XY, Playbook.Berth(r));
             if (Early(m))
             {
@@ -728,6 +773,41 @@ namespace HockeyGM.Match.AI
             if (m.AllGo(Side) && Roles.ForDefence(r) && Roles.Attacking(Situation)) spot = f.At(System.Math.Max(f.U(spot), System.Math.Min(f.U(PuckSpot) - 2.5, RinkGeometry.GoalLineX - 7)), spot.Y); // all five
             else if (Special == SpecialPlay.None && Roles.ForDefence(r) && Situation != Situation.DefensiveZone && Situation != Situation.Breakout) spot = StayBack(m, spot, r, f, loose);
             return Anchors.Onside(spot, f, m.Puck.Position.XY);
+        }
+
+        /// <summary>The puck was last on its way to their net off one of our sticks at this tick, and the men in front go for what comes back this long.</summary>
+        private int _shotAt = int.MinValue / 2;
+        public const int ReboundTicks = 75;
+        /// <summary>One of ours has just shot it: there's a rebound to get.</summary>
+        public bool ShotIsUp(Sim.Match m) => m.Tick - _shotAt < ReboundTicks;
+
+        private static Vec2 Between(Vec2 a, Vec2 b, double t) => a + (b - a) * t;
+
+        /// <summary>How much of the way to the net the far man goes while the puck is worked around in their zone, by the team's system.</summary>
+        private double NetShare => Tactics?.Offense switch { "crash" => 0.9, "rush" => 0.7, "perimeter" => 0.45, _ => 0.65 };
+
+        /// <summary>
+        /// The forwards without it, once it's in their zone. One is always near the net, for the pass, in the goalie's eyes and for the
+        /// rebound. When the man with it goes at the net, or it has been shot, the other comes in too, a step behind on the other side.
+        /// </summary>
+        private Vec2 AtTheNet(Sim.Match m, Role r, Vec2 spot, AttackFrame f, PlayerState? who)
+        {
+            if (Special != SpecialPlay.None || Situation != Situation.OffensiveZone && !ShotIsUp(m)) return spot;
+            const double gl = RinkGeometry.GoalLineX;
+            var puck = PuckSpot;
+            var c = m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side ? m.Players[m.Puck.Carrier] : null;
+            var going = ShotIsUp(m) || c != null && f.U(c.Position) > gl - 16 && Decisions.LaneIn(m, c, c.Position).Open >= Decisions.LaneOpen;
+            double other = System.Math.Abs(puck.Y) > 1 ? -System.Math.Sign(puck.Y) : -StrongSide;
+            if (r == Role.Far)
+            {
+                // The far post, or with it up high right in front.
+                var high = f.U(puck) < gl - 10;
+                var net = f.At(gl - (high ? 2.2 : 2.6), other * (high ? 0.5 : 2.3));
+                return Between(spot, net, going ? 1 : NetShare);
+            }
+            if (!going) return spot;
+            // Trailing: the slot, where the rebound or the pass back comes out.
+            return Between(spot, f.At(gl - (r == Role.Wide ? 3.5 : 6), other * (r == Role.Wide ? -2.5 : 1.8)), 0.85);
         }
 
         /// <summary>

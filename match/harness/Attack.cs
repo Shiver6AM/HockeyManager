@@ -77,10 +77,27 @@ sealed class Attack
         Chance? now = null;
         int last = -1, lastSide = -1, seen = 0, done = -1;
         var had = 0;
+        var got = new string[m.Players.Count]; // how each man came by the puck
+        var lastShot = new[] { -999, -999 };
         var tried = new int[m.Players.Count];
         (Side Side, int Tick)? rush = null;
         ai.Decided = (p, options, pick) =>
         {
+            if (pick.To >= 0)
+            {
+                // Why it went back: nothing else was left to him, or he thought better of it than of keeping it.
+                var fb = new AttackFrame(m.AttackSign(p.Side));
+                if (f_(fb, m.Players[pick.To]) < f_(fb, p) - 3)
+                {
+                    var kept = options.Where(o => o.Label == "carry").Select(o => (double?)o.Value).FirstOrDefault();
+                    var near = Decisions.Space(m, p.Side, p.Position);
+                    var place = f_(fb, p) > Match.ZoneEdge ? "their zone" : "outside";
+                    h.Add($"why {place}: " + (kept == null ? "made to" : pick.Value > kept ? "worth more" : "by chance"));
+                    h.Add($"why {place}: man {(near < 1.8 ? "on him" : near < 3 ? "near" : "far off")}");
+                    if (kept is double kv) h.Add($"why {place} by", pick.Value - kv);
+                    h.Add($"why {place}: had it {(m.Puck.CarryTicks < 30 ? "under half a second" : m.Puck.CarryTicks < 75 ? "a second" : "longer")}");
+                }
+            }
             if (now == null || now.Who != p.Index) return;
             var shot = options.Where(o => o.Label == "shoot").Select(o => (double?)o.Value).FirstOrDefault();
             var carry = options.Where(o => o.Label == "carry").Select(o => (double?)o.Value).FirstOrDefault();
@@ -98,6 +115,7 @@ sealed class Attack
             if (shot is double s && pick.Label != "shoot") { h.Add(key + " short"); h.Add(key + " short by", pick.Value - s); }
             if (carry is double c && pick.Label != "carry") { h.Add(key + " cshort"); h.Add(key + " cshort by", pick.Value - c); }
         };
+        static double f_(AttackFrame f, PlayerState p) => f.U(p.Position);
         void End(string how)
         {
             var n = now!;
@@ -126,6 +144,17 @@ sealed class Attack
                     var (dist, _) = ShotQuality.Geometry(m.Shot.From, RinkGeometry.Net(m.AttackSign(q.Side)));
                     h.Add("from " + (dist < 6 ? "0-6" : dist < 10 ? "6-10" : dist < 15 ? "10-15" : "15+"));
                     if (q.Action == ActionKind.OneTimer) h.Add("one-timers");
+                    // What it was like when he let it go.
+                    var side = (int)q.Side;
+                    h.Add("shot " + (m.Tick - lastShot[side] < 120 ? "again" : "first"));
+                    lastShot[side] = m.Tick;
+                    h.Add("shot with " + (Decisions.SkaterLane(m, q, RinkGeometry.Net(m.AttackSign(q.Side)).GoalCentre) is var way && way > 0.85 ? "a clear way" : way > 0.6 ? "most of one" : "bodies in it"));
+                    h.Add("shot " + (m.Hurried(q) > 0.75 ? "covered" : m.Hurried(q) > 0.3 ? "hurried" : "with time"));
+                    var fs = new AttackFrame(m.AttackSign(q.Side));
+                    var home = m.Players.Count(x => x.OnIce && !x.IsGoalie && x.Side != q.Side && Vec2.Distance(x.Position, fs.TheirNet) < dist);
+                    h.Add($"shot got it by {got[q.Index]}");
+                    h.Add($"shot men goal side {Math.Min(home, 4)}");
+                    if (m.Shot.OnNet) h.Add("shot on net " + (dist < 6 ? "0-6" : dist < 10 ? "6-10" : "10+"));
                 }
             var even = m.Phase == MatchPhase.Play && m.SkatersFor(Side.Home) == 5 && m.SkatersFor(Side.Away) == 5;
             if (m.Phase != MatchPhase.Play) { now = null; last = -1; lastSide = -1; continue; }
@@ -156,6 +185,8 @@ sealed class Attack
             {
                 var f = new AttackFrame(m.AttackSign(carrier.Side));
                 var u = f.U(carrier.Position);
+                if (c != last)
+                    got[c] = (m.Puck.CarryTicks > 3 && got[c] != null ? got[c].Replace(", carried in", "") : ai.LastPass.To == c && m.Tick - ai.LastPass.Tick < 150 ? "a pass" : lastSide == (int)carrier.Side ? "a loose one kept" : lastSide >= 0 ? "taking it" : "the draw") + (u < Match.ZoneEdge ? " outside" : u < RinkGeometry.GoalLineX - 11 ? " up high" : " down low");
                 if (u > Match.ZoneEdge) { h.Add("zone"); if (carrier.Velocity.Length < 1.5) h.Add("zone still"); if (f.U(carrier.Velocity) < -1 && u < RinkGeometry.GoalLineX - 1) h.Add("zone back"); }
                 // It has changed hands.
                 if (lastSide >= 0 && lastSide != (int)carrier.Side)
@@ -232,6 +263,7 @@ sealed class Attack
         var mean = G("goals") / all.Count;
         Console.WriteLine($"{all.Count} games, both sides: goals {mean:0.00} (give or take {Math.Sqrt((G("goals squared") / all.Count - mean * mean) / all.Count):0.00}), shots {Per("shots")}, attempts {Per("attempts")}, goals a shot {Of("goals", "shots")}, offsides {Per("offsides")}, icings {Per("icings")}");
         Console.WriteLine($"  attempts from (m): " + string.Join(", ", new[] { "0-6", "6-10", "10-15", "15+" }.Select(d => $"{d}: {Per("from " + d)}")) + $"; one-timers {Per("one-timers")}");
+        Console.WriteLine("  each " + string.Join(", ", s.Keys.Where(k => k.StartsWith("shot ")).OrderBy(k => k).Select(k => $"{k.Substring(5)} {Per(k)}")));
         foreach (var (key, name) in new[] { ("S", "a good shot"), ("L", "a lane and no shot yet") })
         {
             Console.WriteLine($"{name}: {Per(key)} a game; went for it {Of(key + " went", key)}; shot {Of(key + " shot", key)}, passed up {Of(key + " passed up", key)}, across {Of(key + " passed across", key)}, back {Of(key + " passed back", key)}, dumped {Of(key + " dumped it", key)}, lost {Of(key + " lost it", key)}, still had it 2.5 s on {Of(key + " kept it", key)}; got 4 m nearer {Of(key + " drove first", key)}, came to a stop {Of(key + " stopped", key)}");
@@ -240,6 +272,7 @@ sealed class Attack
         Console.WriteLine($"with a chance, heading at the net {Of("at the net", "chance ticks")} of the time");
         Console.WriteLine($"with the puck in their zone: {G("zone") / all.Count / 60:0} s a game, standing {Of("zone still", "zone")}, going back out {Of("zone back", "zone")}; {G("at net") / Math.Max(1, G("set")):0.00} others at the net");
         Console.WriteLine($"passes {Per("passes")}: up {Of("passed up", "passes")}, across {Of("passed across", "passes")}, back {Of("passed back", "passes")} ({Per("passed back")}); " + string.Join("; ", new[] { "own zone", "neutral", "their zone" }.Select(z => $"{z} back {Per(z + " passed back")}, up {Per(z + " passed up")}, across {Per(z + " passed across")}")));
+        Console.WriteLine("  back because: " + string.Join(", ", s.Keys.Where(k => k.StartsWith("why ") && k.Contains(": ")).OrderBy(k => k).Select(k => $"{k.Substring(4)} {Per(k)}")));
         Console.WriteLine($"changed hands {Per("changed hands")}; odd-man rushes after that {Per("odd-man rushes")}, with nobody back {Per("nobody back")}");
         Console.WriteLine("  picks: " + string.Join(", ", s.Keys.Where(k => k.StartsWith("pick ")).OrderByDescending(G).Select(k => $"{k.Substring(5)} {Per(k)}")));
         foreach (var t in Told) Console.WriteLine(t);
