@@ -1172,6 +1172,7 @@ namespace HockeyGM.Game
                 Quality.Apply();
             });
             p.Pick("Names on the ice", new[] { "Everyone", "Your team", "Off" }, (int)Prefs.Names, i => Prefs.Names = (Names)i);
+            p.Pick("Games you watch", MatchApp.LevelNames, Math.Max(0, Array.IndexOf(MatchApp.Levels, Prefs.WatchLevel)), i => Prefs.WatchLevel = MatchApp.Levels[i]);
             p.Pick("Pre-game show", PreGame.Lengths, Prefs.Evening, i => Prefs.Evening = i);
             p.Pick("Replays and intros", new[] { "On", "Off" }, Prefs.Broadcast ? 0 : 1, i => Prefs.Broadcast = i == 0);
             if (!Application.isEditor)
