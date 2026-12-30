@@ -65,6 +65,8 @@ namespace HockeyGM.Match.AI
         public const double OnNetWithin = 8.5, OnNetFade = 4, Rebounds = 0.004;
         /// <summary>What a shot into somebody costs, by how likely it is: it goes the other way off his shins, with everybody up the ice.</summary>
         public const double BlockCost = 0.03;
+        /// <summary>A team with no nose for the net thinks twice about a shot (a rookie, nearly all of this).</summary>
+        public const double Hesitates = 0.035;
         /// <summary>He goes in to about here in front of the goal line (metres), and a way there at least this open (0 to 1) is a lane.</summary>
         public const double NetFront = 3.5, LaneOpen = 0.5;
         /// <summary>A lane counts from here up the ice (attack frame u).</summary>
@@ -189,7 +191,7 @@ namespace HockeyGM.Match.AI
             var lane = SkaterLane(m, p.Side, at, net.GoalCentre);
             var hurry = Math.Max(0, Math.Min(1, (2.6 - Space(m, p.Side, at)) / 1.6));
             var q = Judged(ShotQuality.Chance(dist, angle, 31, 0, 0, false, p.Ratings?.Shooting ?? 50, 60, 60));
-            return Math.Max(0, q * Accuracy(p, dist, angle) * lane * (1 - HurryCost * hurry) + OnNetWorth(dist, angle, lane) * (1 - 0.5 * hurry) - 0.5 * ShotGivesUp - 0.5 * BlockCost * (1 - lane));
+            return Math.Max(0, q * Accuracy(p, dist, angle) * lane * (1 - HurryCost * hurry) + OnNetWorth(dist, angle, lane) * (1 - 0.5 * hurry) - 0.5 * ShotGivesUp - 0.5 * BlockCost * (1 - lane)) * (0.4 + 0.6 * m.Level(p.Side).Nose);
         }
 
         /// <summary>What there is in putting it on net from there besides the goal.</summary>
@@ -248,7 +250,8 @@ namespace HockeyGM.Match.AI
                 var w = way * (q + OnNet + DriveWorth * Math.Min(1, far / 5)) * DetMath.Exp(-(far / (0.85 * p.Skating.TopSpeed) + 0.5 * turn) / SoonerBy);
                 if (w > worth) (to, open, worth) = (front, way, w);
             }
-            return (to, open, worth);
+            var nose = m.Level(p.Side).Nose;
+            return (to, open * (0.5 + 0.5 * nose), worth * nose);
         }
 
         /// <summary>What a man could make of it from there: his shot, or the net if there's a way to it.</summary>
@@ -699,10 +702,11 @@ namespace HockeyGM.Match.AI
                 // A shot usually gives the puck up, though rebounds and the forecheck win some back.
                 var atPoint = p.Setup.Pos == "D" && dist > PointDistance;
                 var value = chance * accuracy + 0.3 * Advance(u) - ShotGivesUp - (atPoint ? 0 : BlockCost * (1 - lane) * (1 - 0.5 * InSlot(dist, angle))) - (atPoint ? PointNowCost * (1 - slot) : 0)
-                    + (atPoint ? 0 : (OnNetWorth(dist, angle, lane) + Rebounds * Math.Min(2, Traffic(m, p)) * lane) * (1 - 0.5 * m.Hurried(p)));
+                    + (atPoint ? 0 : m.Level(p.Side).Nose * (OnNetWorth(dist, angle, lane) + Rebounds * Math.Min(2, Traffic(m, p)) * lane) * (1 - 0.5 * m.Hurried(p)));
                 if (Playbook.IsSniper(p.Setup)) value *= 1.2;
                 if (p.Setup.Pos == "D") value *= Playbook.IsOffensiveD(p.Setup) ? 1.15 : Playbook.IsShutdown(p.Setup) ? 0.85 : 1;
                 if (arch.Contains("Playmaker")) value *= 0.9;
+                value -= Hesitates * (1 - m.Level(p.Side).Nose);
                 value += 0.5 * HoldCost * held;
                 // From out there it's for the traffic: a way through the first bodies, and somebody in the goalie's eyes.
                 if (dist > PointDistance) value += ((p.Setup.Pos == "D" ? PointShot : 0) + TrafficShot * Math.Min(2, Traffic(m, p))) * Math.Max(0, Math.Min(1, (lane - PointLane) / (0.8 - PointLane)));

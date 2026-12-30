@@ -250,7 +250,7 @@ namespace HockeyGM.Match.AI
         {
             var before = LaneMan;
             LaneMan = -1;
-            if (m.Puck.Carrier < 0 || Situation != Situation.DefensiveZone && Situation != Situation.NeutralDefence) return;
+            if (m.Puck.Carrier < 0 || m.Level(Side).Nose < 1 || Situation != Situation.DefensiveZone && Situation != Situation.NeutralDefence) return;
             var c = m.Players[m.Puck.Carrier];
             var f = Frame(m);
             if (c.Side == Side || c.IsGoalie || f.U(c.Position) > 2 || before < 0 && Decisions.LaneIn(m, c, c.Position).Open < 0.2) return;
@@ -790,7 +790,7 @@ namespace HockeyGM.Match.AI
         /// </summary>
         private Vec2 AtTheNet(Sim.Match m, Role r, Vec2 spot, AttackFrame f, PlayerState? who)
         {
-            if (Special != SpecialPlay.None || Situation != Situation.OffensiveZone && !ShotIsUp(m)) return spot;
+            if (Special != SpecialPlay.None || m.Level(Side).Nose < 1 || Situation != Situation.OffensiveZone && !ShotIsUp(m)) return spot;
             const double gl = RinkGeometry.GoalLineX;
             var puck = PuckSpot;
             var c = m.Puck.Carrier >= 0 && m.Players[m.Puck.Carrier].Side == Side ? m.Players[m.Puck.Carrier] : null;

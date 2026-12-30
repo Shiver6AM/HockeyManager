@@ -33,6 +33,8 @@ namespace HockeyGM.Match.Sim
         public double Rethink { get; private set; } = 0.8;
         /// <summary>Times how long a man has the puck before he looks up and does something with it, and how long between one look and the next: how soon he sees an open man or an open shot.</summary>
         public double Snap { get; private set; } = 0.7;
+        /// <summary>How well a team sees its way to the net and closes the other's (0 to 1): a rookie misses half the lanes he has, and nobody steps into the ones he gives up.</summary>
+        public double Nose { get; private set; } = 1;
         /// <summary>Times how hard he passes it for the distance (never harder than he can): how a good team snaps it around.</summary>
         public double Zip { get; private set; } = 1.1;
         /// <summary>Times the randomness in the carrier's pick among his best options.</summary>
@@ -53,7 +55,7 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         public SharpMen Sharp { get; private set; } = SharpMen.OnThePuck;
 
-        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Sharp = SharpMen.Nobody, Snap = 1.8, Zip = 1, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
+        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Sharp = SharpMen.Nobody, Snap = 1.8, Zip = 1, Nose = 0.1, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
         public static readonly Difficulty Pro = new Difficulty();
         public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.45, Rethink = 0.7, Snap = 0.45, Zip = 1.2, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2, DrawTiming = 0.8, DrawHabit = 0.42, Sharp = SharpMen.Defending };
         public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.2, Rethink = 0.55, Snap = 0.2, Zip = 1.35, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5, DrawTiming = 0.62, DrawHabit = 0.36, Sharp = SharpMen.Defending };

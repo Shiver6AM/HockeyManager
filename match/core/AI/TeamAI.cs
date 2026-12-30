@@ -773,7 +773,7 @@ namespace HockeyGM.Match.AI
             foreach (var q in m.Players)
                 if (q != p && q.OnIce && !q.IsGoalie && !q.Changing && q.DownTicks == 0 && q.Side == p.Side && f.U(q.Position) < u + 1) behind++;
             // A defenceman facing a man at speed plays it like that with his partner behind him too: go at him and he's round the both of them.
-            return behind == 0 || behind == 1 && p.Setup.Pos == "D" && f.U(carrier.Velocity) < -AtSpeed;
+            return behind == 0 || behind == 1 && m.Level(p.Side).Nose >= 1 && p.Setup.Pos == "D" && f.U(carrier.Velocity) < -AtSpeed;
         }
 
         /// <summary>A carrier coming this fast (m/s) isn't stepped up on.</summary>
