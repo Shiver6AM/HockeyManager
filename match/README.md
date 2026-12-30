@@ -1413,6 +1413,12 @@ that had lost the puck kept skating the wrong way.
 - **Loose in their zone**, the first man goes flat out, whoever else is near.
 - `match-harness chances` measures all of it (`--causes` breaks it down); `core.tests/ChancesTests.cs`.
 
+### Your own menu music
+
+Songs (mp3, ogg or wav) in the `Music` folder beside the saves (`AppData\LocalLow\DefaultCompany\Hockey Manager\Music`, made when the game starts) play in the menus, shuffled, one after another and
+round again (`Jukebox.cs`). The folder is read again each time round, so songs can be added while the game runs. They fade out for a match and carry on after it, and their loudness is the
+music setting. With none there the menus sound as before.
+
 ### Games together add up (0.51.0)
 
 Every two players keep the games they've been linemates or partners, for their whole careers and any team (`Chemistry.GamesTogether`,
