@@ -895,6 +895,9 @@ namespace HockeyGM.Match.AI
             return intent.WithAction(pick.Action, pick.Aim, pick.Loft);
         }
 
+        /// <summary>He goes for the body on this share of his chances to (carriers take it at them now, so there are twice as many).</summary>
+        private const double HitLooks = 0.5;
+
         /// <summary>How often a man who could pin the carrier does (each time he thinks about it), and how often one behind him still tries to reach round him, next to one in front.</summary>
         private const double PinShare = 0.5, ReachRound = 0.4;
 
@@ -935,7 +938,7 @@ namespace HockeyGM.Match.AI
             _cooldown[p.Index] = m.Tick + (int)(DefendCooldown * (1 - 0.5 * m.Overheld));
             var closing = Vec2.Dot(p.Velocity - carrier.Velocity, toCarrier / Math.Max(0.1, dBody));
             // The more speed he has on him, the likelier he is to finish it.
-            if (dBody < 3.0 && closing > 0.8 && !carrier.IsGoalie && _rng.Chance(m.HitShare(carrier) * (0.27 + 0.05 * Math.Min(6, closing)) * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
+            if (dBody < 3.0 && closing > 0.8 && !carrier.IsGoalie && _rng.Chance(m.HitShare(carrier) * HitLooks * (0.27 + 0.05 * Math.Min(6, closing)) * (0.25 + 0.5 * checking + (Playbook.IsHitter(p.Setup) ? 0.15 : 0))))
             {
                 _decision[p.Index] = "body check";
                 return intent.WithAction(ActionKind.BodyCheck, toCarrier.Normalized());

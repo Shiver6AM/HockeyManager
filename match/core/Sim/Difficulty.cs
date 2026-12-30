@@ -55,7 +55,7 @@ namespace HockeyGM.Match.Sim
         /// </summary>
         public SharpMen Sharp { get; private set; } = SharpMen.OnThePuck;
 
-        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Sharp = SharpMen.Nobody, Snap = 1.8, Zip = 1, Nose = 0.1, Noise = 5, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
+        public static readonly Difficulty Rookie = new Difficulty { Name = "rookie", Reaction = 1.8, Rethink = 1.8, Sharp = SharpMen.Nobody, Snap = 1.8, Zip = 1, Nose = 0.1, Noise = 7, DoubleAfter = 8, GoalieRead = 0.4, DrawTiming = 1.6, DrawHabit = 0.7 };
         public static readonly Difficulty Pro = new Difficulty();
         public static readonly Difficulty AllStar = new Difficulty { Name = "allstar", Reaction = 0.45, Rethink = 0.7, Snap = 0.45, Zip = 1.2, Noise = 0.5, DoubleAfter = 3, GoalieRead = 1.2, DrawTiming = 0.8, DrawHabit = 0.42, Sharp = SharpMen.Defending };
         public static readonly Difficulty Superstar = new Difficulty { Name = "superstar", Reaction = 0.2, Rethink = 0.55, Snap = 0.2, Zip = 1.35, Noise = 0.15, DoubleAfter = 2, GoalieRead = 1.5, DrawTiming = 0.62, DrawHabit = 0.36, Sharp = SharpMen.Defending };

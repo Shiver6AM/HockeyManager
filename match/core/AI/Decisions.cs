@@ -65,8 +65,10 @@ namespace HockeyGM.Match.AI
         public const double OnNetWithin = 8.5, OnNetFade = 4, Rebounds = 0.004;
         /// <summary>What a shot into somebody costs, by how likely it is: it goes the other way off his shins, with everybody up the ice.</summary>
         public const double BlockCost = 0.03;
+        /// <summary>...and with less of a way through than this it's a shot into a crowd, which costs up to this much more.</summary>
+        public const double CrowdLane = 0.4, CrowdCost = 0.03;
         /// <summary>A team with no nose for the net thinks twice about a shot (a rookie, nearly all of this).</summary>
-        public const double Hesitates = 0.035;
+        public const double Hesitates = 0.06;
         /// <summary>He goes in to about here in front of the goal line (metres), and a way there at least this open (0 to 1) is a lane.</summary>
         public const double NetFront = 3.5, LaneOpen = 0.5;
         /// <summary>A lane counts from here up the ice (attack frame u).</summary>
@@ -101,6 +103,8 @@ namespace HockeyGM.Match.AI
         public const double PointLane = 0.36;
         /// <summary>A man covered this long (seconds) moves it: skating nowhere with a stick in his ribs isn't a choice any more.</summary>
         public const double CoveredFor = 0.45;
+        /// <summary>This near the boards (metres) with a man on him, keeping it costs this much: that's how he's pinned.</summary>
+        public const double WallNear = 2, WallCost = 0.02;
         /// <summary>...and on the power play this long: there's an open man somewhere, and time to find him.</summary>
         public const double CoveredPowerPlay = 1.0;
 
@@ -709,6 +713,7 @@ namespace HockeyGM.Match.AI
                 if (p.Setup.Pos == "D") value *= Playbook.IsOffensiveD(p.Setup) ? 1.15 : Playbook.IsShutdown(p.Setup) ? 0.85 : 1;
                 if (arch.Contains("Playmaker")) value *= 0.9;
                 value -= Hesitates * (1 - m.Level(p.Side).Nose);
+                if (!atPoint) value -= CrowdCost * Math.Max(0, 1 - lane / CrowdLane);
                 value += 0.5 * HoldCost * held;
                 // From out there it's for the traffic: a way through the first bodies, and somebody in the goalie's eyes.
                 if (dist > PointDistance) value += ((p.Setup.Pos == "D" ? PointShot : 0) + TrafficShot * Math.Min(2, Traffic(m, p))) * Math.Max(0, Math.Min(1, (lane - PointLane) / (0.8 - PointLane)));
@@ -866,6 +871,10 @@ namespace HockeyGM.Match.AI
                     else if (o.To >= 0) o.Value -= LaneCost * Math.Max(0, PlayWants - o.Success);
                     scratch[i] = o;
                 }
+            // On the wall with a man on him, he's about to be pinned there: it goes, or he does. (In his own end that would only be another icing.)
+            if (pressure > 0.7 && u > -RinkGeometry.BlueLineX && -RinkGeometry.BoardDistance(p.Position) < WallNear)
+                for (var i = 0; i < scratch.Count; i++)
+                    if (scratch[i] is { Action: ActionKind.None } o) { o.Value -= WallCost; scratch[i] = o; }
             // Pick among the best few: noisier for a low offIQ.
             scratch.Sort((a, b) => b.Value.CompareTo(a.Value));
             var top = Math.Min(3, scratch.Count);
