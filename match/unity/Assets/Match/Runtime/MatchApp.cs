@@ -222,6 +222,8 @@ namespace HockeyGM.Game
         public PreGame? Evening { get; private set; }
         /// <summary>How much of it to show, whatever the setting is (tests, and a build checking itself).</summary>
         public int? EveningOf;
+        /// <summary>The player's own songs, in the menus.</summary>
+        private Jukebox? _jukebox;
         /// <summary>The sounds; none in tests.</summary>
         public SoundBooth? Booth { get; private set; }
         /// <summary>What the menu's page sounds like, if it's more than a menu.</summary>
@@ -342,6 +344,7 @@ namespace HockeyGM.Game
             Booth = SoundBooth.Build(transform);
             var checking = SmokeCheck.Asked(out var dir);
             Prefs.ReadOnly = checking;
+            if (!checking && Application.isPlaying) _jukebox = Jukebox.Build(transform, Path.Combine(Site.Lasting, "Music"));
             OnlineRoom.Remembered = checking ? null : Path.Combine(Site.Lasting, "relay.txt");
             Designs.Folder = checking ? Path.Combine(dir, "designs") : Path.Combine(Site.Lasting, "designs");
             if (!checking && Updater.Tidy() is { Length: > 0 } words) Status = words; // (before the menu that says so)
@@ -907,8 +910,10 @@ namespace HockeyGM.Game
             var cheer = Current == Mode.Film ? _filmCheer : Opening ? Evening!.Cheer : _cues.Cheer;
             _arena?.Cheer((float)cheer, dt);
             if (_view != null) ArenaView.Watch(Stage?.Watched ?? (Opening ? Evening!.Watched : _view.Puck.position));
+            var followed = Current == Mode.Menu ? Noise?.Invoke() : null;
+            _jukebox?.Tick(Current == Mode.Menu && followed == null, Prefs.Volume(HockeyGM.Match.Sound.SoundGroup.Music), Time.unscaledDeltaTime);
             if (Booth == null) return;
-            if (Current == Mode.Menu && Noise?.Invoke() is { } on) // a game followed from the league's pages
+            if (followed is { } on) // a game followed from the league's pages
             {
                 Booth.Master = 0.7f;
                 Booth.Tick(on.Buzz, on.Cheer, dt);
@@ -917,7 +922,7 @@ namespace HockeyGM.Game
             Booth.Master = Current == Mode.Menu ? 0.22f : Paused ? 0.3f : 1;
             // (Three thousand people don't sound like fifteen.)
             var few = _arena is { Small: true } ? 0.6 : 1;
-            Booth.Tick(_alone ? 0 : (Stage?.Buzz ?? (Opening ? Evening!.Buzz : _cues.Buzz)) * few, cheer * (few < 1 ? 0.8 : 1), dt);
+            Booth.Tick(_alone || Current == Mode.Menu && _jukebox is { Playing: true } ? 0 : (Stage?.Buzz ?? (Opening ? Evening!.Buzz : _cues.Buzz)) * few, cheer * (few < 1 ? 0.8 : 1), dt);
         }
 
         /// <summary>Listen to the tick just played.</summary>
