@@ -254,6 +254,8 @@ namespace HockeyGM.Match.AI
             var c = m.Players[m.Puck.Carrier];
             var f = Frame(m);
             if (c.Side == Side || c.IsGoalie || f.U(c.Position) > 2 || before < 0 && Decisions.LaneIn(m, c, c.Position).Open < 0.2) return;
+            // Out past our line a man who isn't coming doesn't need meeting.
+            if (Situation == Situation.NeutralDefence && f.U(c.Velocity) > -2) return;
             var spot = LaneSpot(m);
             var least = LaneReach;
             foreach (var p in m.Players)

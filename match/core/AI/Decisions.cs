@@ -328,6 +328,8 @@ namespace HockeyGM.Match.AI
         public const double PlayWants = 0.35;
         /// <summary>...and what each second of it costs him to hold on (twice that outside their zone, where there's nothing to battle for), up to this many.</summary>
         public const double CoveredCost = 0.012, CoveredMost = 2.5;
+        /// <summary>...and this many times that at a standstill (m/s): a stopped man is a beaten one.</summary>
+        public const double StoppedCost = 4, Stopped = 1.8;
         /// <summary>Going back with it costs this share of what he could make of it himself: he doesn't turn away from a lane or a shot.</summary>
         public const double TurnsAway = 0.4;
         /// <summary>From here up the ice (attack frame u) nobody between him and the net means he goes.</summary>
@@ -859,7 +861,7 @@ namespace HockeyGM.Match.AI
                 for (var i = 0; i < scratch.Count; i++)
                 {
                     var o = scratch[i];
-                    if (o.Action == ActionKind.None) o.Value -= CoveredCost * Math.Min(CoveredMost, covered) * (inTheirs ? 1 : 2);
+                    if (o.Action == ActionKind.None) o.Value -= CoveredCost * Math.Min(CoveredMost, covered) * (inTheirs ? 1 : 2) * (p.Velocity.Length < Stopped ? StoppedCost : 1);
                     // Not just anything, though: not a pass with a man in the way, or a shot into somebody's shins.
                     else if (o.To >= 0) o.Value -= LaneCost * Math.Max(0, PlayWants - o.Success);
                     scratch[i] = o;

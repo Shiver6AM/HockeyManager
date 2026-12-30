@@ -473,7 +473,8 @@ namespace HockeyGM.Match.AI
                     {
                         // There's a lane: he goes, and only a man in front of him turns him out of it.
                         v = Steering.Seek(p, target, 1.0);
-                        if (Decisions.Challenged(m, p, f)) v = Escape(m, p, v, top);
+                        // (And going nowhere, a man leaning on him: he spins off him rather than push.)
+                        if (Decisions.Challenged(m, p, f) || p.Velocity.Length < Stalled) v = Escape(m, p, v, top);
                     }
                     else v = Escape(m, p, Steering.Arrive(p, target).ClampLength(top * 0.95), top);
                     if (m.KeptOutside(p) && v.Y * p.Position.Y < 0) v = new Vec2(v.X, 0); // there's a man between him and the middle
@@ -725,6 +726,8 @@ namespace HockeyGM.Match.AI
 
         /// <summary>With this much ice in front of him (metres) a man with the puck skates all out.</summary>
         private const double OpenIce = 6;
+        /// <summary>Slower than this (m/s) with a man on him, a carrier is being held up.</summary>
+        private const double Stalled = 3;
         /// <summary>A man lets a pass come to him if it's coming this near (a share of his reach); by the line, with it going out, he gets behind it.</summary>
         private const double ReceiveWithin = 0.4, ReceiveByLine = 0.1;
 
