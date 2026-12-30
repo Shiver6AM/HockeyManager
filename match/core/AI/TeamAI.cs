@@ -46,6 +46,8 @@ namespace HockeyGM.Match.AI
         public readonly Dictionary<string, int> Picks = new Dictionary<string, int>();
         /// <summary>Each skater's last carrier decision, for tuning.</summary>
         public readonly string?[] LastPick;
+        /// <summary>Told of every choice a man with the puck makes: what he looked at, best first, and what he picked (for measuring).</summary>
+        public Action<PlayerState, IReadOnlyList<PuckOption>, PuckOption>? Decided;
         private int _passFrom = -1, _passTo = -1, _passTick = int.MinValue / 2;
         /// <summary>The last pass the AI chose: from, to, and the tick it was chosen.</summary>
         public (int From, int To, int Tick) LastPass => (_passFrom, _passTo, _passTick);
@@ -852,6 +854,7 @@ namespace HockeyGM.Match.AI
             _nextDecide[p.Index] = m.Tick + m.Level(p.Side).Ticks((15 - 9 * offIq) * (pressed ? 0.6 : 1));
             var lastPasser = _passTo == p.Index && m.Tick - _passTick < 3 * CoreInfo.TickRate ? _passFrom : -1;
             var pick = Decisions.Decide(m, p, brain, _loose, _rng, lastPasser, m.Puck.CarryTicks * CoreInfo.Dt + 2 * nervy, _scratch, calling, m.Level(p.Side).Noise * (1 + 2.5 * nervy), owed?.Index ?? -1);
+            Decided?.Invoke(p, _scratch, pick);
             _decision[p.Index] = $"{pick.Label} ({pick.Value:0.000})";
             LastPick[p.Index] = pick.Label;
             Picks[pick.Label] = (Picks.TryGetValue(pick.Label, out var n) ? n : 0) + 1;

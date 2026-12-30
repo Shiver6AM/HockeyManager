@@ -6,6 +6,7 @@
 //   soak   <dir of *.setup.json> [--games N]           play N games (default 1000) in parallel on reseeded setups:
 //                                                     stuck games, too many men, rules and shift figures
 //   pp     <dir of *.setup.json> [--games N]           N power plays (default 300) for each formation against each kill
+//   attack <dir of *.setup.json> [--games N] [--level L] [--trace N]  what the AI does with a lane to the net or a good shot, and what it thought was better (default 48 games)
 //   slot   <dir of *.setup.json> [--games N]           what men with the puck in the slot do with it (default 48 games)
 //   habits <dir of *.setup.json> [--games N] [--person]  what a person watching sees (default 96 games)
 //   dumps <dir of *.setup.json> [--games N]   pucks dumped in: who gets there, and what the goalies do about it (default 96 games)
@@ -260,6 +261,18 @@ switch (args[0])
         var rs = new Chances[n];
         System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 3) }, k => rs[k] = Chances.Play(setups[k % setups.Count], (uint)k));
         Chances.Print(rs);
+        return 0;
+    }
+    case "attack":
+    {
+        // Does the AI go for the net: what it does with a lane or a good shot, as a game is watched (or with both sides at a level).
+        var n = int.Parse(Opt(args, "--games") ?? "48");
+        var setups = Directory.GetFiles(args[1], "*.setup.json").OrderBy(f => f, StringComparer.Ordinal).Select(f => File.ReadAllText(f)).ToList();
+        if (setups.Count == 0) return Usage();
+        Attack.Traces = int.Parse(Opt(args, "--trace") ?? "0");
+        var rs = new Attack[n];
+        System.Threading.Tasks.Parallel.For(0, n, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, k => rs[k] = Attack.Play(setups[k % setups.Count], (uint)k, Opt(args, "--level")));
+        Attack.Print(rs);
         return 0;
     }
     case "turnovers":
